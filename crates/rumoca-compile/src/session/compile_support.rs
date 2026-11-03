@@ -339,22 +339,40 @@ pub(super) fn typed_model_outcome_from_instantiated(
             .cloned()
             .collect()
     };
+
+    // Observation only; see `crate::observe`. Nothing is cloned unless a
+    // capture scope is open.
+    //
+    // The overlay as instantiation left it, before typecheck annotates it.
+    crate::observe::record_instantiated(&overlay);
+
     match typecheck_instanced_with_unit_metadata_policy(
         tree,
         &mut overlay,
         model_name,
         unit_metadata_policy,
     ) {
-        Err(diags) => (
-            TypedModelOutcome::TypecheckError(diags.iter().cloned().collect()),
-            true,
-            unit_metadata_warnings(&diags),
-        ),
-        Ok(diags) => (
-            TypedModelOutcome::Success(Box::new(overlay)),
-            true,
-            unit_metadata_warnings(&diags),
-        ),
+        Err(diags) => {
+            crate::observe::record_typecheck_diagnostics(
+                &diags.iter().cloned().collect::<Vec<_>>(),
+            );
+            (
+                TypedModelOutcome::TypecheckError(diags.iter().cloned().collect()),
+                true,
+                unit_metadata_warnings(&diags),
+            )
+        }
+        Ok(diags) => {
+            // And after: typecheck mutates it, adding resolved types and
+            // dimensions, so these are two genuinely different artifacts rather
+            // than one seen twice.
+            crate::observe::record_typechecked(&overlay);
+            (
+                TypedModelOutcome::Success(Box::new(overlay)),
+                true,
+                unit_metadata_warnings(&diags),
+            )
+        }
     }
 }
 
