@@ -122,6 +122,7 @@ impl MeSimulationSession<'_, '_> {
             snapped_yield: _,
             visible_layout: _,
             indicators_held: _,
+            step_observer: _,
             lease: _,
         } = self;
         drop(backend);

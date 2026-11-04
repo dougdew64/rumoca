@@ -44,6 +44,7 @@ impl MeComponentHost<'_> {
             snapped_yield: None,
             visible_layout: RefCell::new(None),
             indicators_held: std::cell::OnceCell::new(),
+            step_observer: None,
             lease: PhantomData,
         };
         session.start_plugin()?;
