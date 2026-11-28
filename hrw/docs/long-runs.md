@@ -111,9 +111,26 @@ function Get-Stable($p) {
 Compare-Object (Get-Stable a.csv) (Get-Stable b.csv)   # no output = agreement
 ```
 
-**Part 2, optional.** Reduction is capped at 800 equations, leaving ~71 models with
-`index_reduced = skipped:too-large`. To close that gap (**hours** — it includes the Spice3
-models that once consumed 97 minutes between them):
+**On Linux** *(2026-11-28)*, the same six shards and merge:
+
+```bash
+cargo build -p hrw --release --example survey_msl
+for i in 0 1 2 3 4 5; do
+  target/release/examples/survey_msl --slice $i/6 --rebuild-every 200 --out /tmp/part-$i.csv &
+done
+wait
+target/release/examples/survey_msl --merge /tmp/part-0.csv,/tmp/part-1.csv,/tmp/part-2.csv,/tmp/part-3.csv,/tmp/part-4.csv,/tmp/part-5.csv \
+  --out hrw/docs/reports/msl-survey.csv
+```
+
+**Since 2026-11-28 the structural columns come from the run that simulates**
+(`survey::RunColumns`), so a survey from before that date is not comparable on `structural`,
+`index_reduced` or the block columns, and the run costs more: it is the full simulation
+preparation, not one analysis.
+
+**Part 2, optional.** The preparation is capped at 800 equations, leaving the largest models
+with `structural = skipped:too-large` (`index_reduced` before 2026-11-28). To close that gap
+(**hours** — it includes the Spice3 models that once consumed 97 minutes between them):
 
 ```powershell
 .\target\release\examples\survey_msl.exe --only-skipped --out hrw\docs\reports\msl-survey.csv

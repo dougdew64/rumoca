@@ -36,9 +36,16 @@
 //!
 //! Among the 1,209 models needing reduction the median is **24** equations, so
 //! `--max-reduce-eq` (default 800) skips **5.9%** of reductions and removes
-//! **~93%** of the cost, recording `index_reduced = skipped:too-large` rather
-//! than omitting the fact. **A stated bound is honest; an unfinishable run is
-//! not** (`docs/upstream-strategy.md` planning rule 3).
+//! **~93%** of the cost, recording `skipped:too-large` rather than omitting the
+//! fact. **A stated bound is honest; an unfinishable run is not**
+//! (`docs/upstream-strategy.md` planning rule 3).
+//!
+//! **Since 2026-11-28 the cap covers the whole real preparation, and the marker is
+//! in `structural`.** The structural columns now come from
+//! `rumoca_sim::prepare_runtime_observed`, the run the simulation integrates
+//! (`hrw::survey::RunColumns`), not from `prepare_for_solve` on the DAE as
+//! compiled. That run analyses and reduces in one call, so above the cap none of
+//! it runs, and `structural = skipped:too-large` says so.
 //!
 //! `--only-skipped` then revisits exactly those rows with no cap, so the survey
 //! runs in two parts and part 1 stands alone if part 2 never finishes.
@@ -86,11 +93,8 @@ use rumoca_compile::parsing::{collect_class_type_counts, collect_model_names};
 use rumoca_compile::source_roots::{parse_source_root_with_cache, source_root_source_set_key};
 use rumoca_compile::{Session, SessionConfig};
 
-use hrw::survey::{Summary, SurveyRow, classify, package_of};
+use hrw::survey::{RunColumns, SKIPPED, Summary, SurveyRow, classify, first_line, package_of};
 use rumoca_ir_dae as dae;
-
-/// Marks a reduction the cap declined to attempt. Part 2 looks for exactly this.
-const SKIPPED: &str = "skipped:too-large";
 
 /// What the parsed MSL contains, taken from the ASTs rather than from a resolution.
 struct MslInventory {
@@ -239,7 +243,7 @@ fn run(cfg: Config) {
         let prior = load_partial(&cfg.out);
         let redo: BTreeSet<String> = prior
             .iter()
-            .filter(|r| r.index_reduced == SKIPPED)
+            .filter(|r| r.structural == SKIPPED)
             .map(|r| r.name.clone())
             .collect();
         eprintln!("--only-skipped: {} rows to revisit with no cap", redo.len());
@@ -279,7 +283,7 @@ fn run(cfg: Config) {
         cfg.max_reduce_eq
     };
     eprintln!(
-        "surveying {} models; index reduction {}",
+        "surveying {} models; real preparation {}",
         todo.len(),
         if cap == usize::MAX {
             "uncapped".to_owned()
@@ -646,90 +650,32 @@ fn survey_one(session: &mut Session, name: &str, max_reduce_eq: usize) -> Survey
         .max()
         .unwrap_or(0);
 
-    match cr
-        .dae
-        .inspect(rumoca_phase_structural::build_structural_report)
-    {
-        Ok(rep) => {
-            row.structural = "ok".to_owned();
-            fill_blocks(&mut row, &rep);
-        }
-        Err(rumoca_phase_structural::StructuralError::Singular { .. }) => {
-            row.structural = "singular".to_owned();
-            // **The index-reduction column, measured again since 2026-11-07.**
-            //
-            // It was empty from the v0.10.0 rebase: the old column re-ran reduction
-            // over a clone of the DAE, and 0.10.0's `Dae` is immutable and not
-            // `Clone`. `prepare_for_solve` takes the DAE by reference and returns the
-            // admitted system as a `PreparedDae` — the same entry point the compile
-            // uses for Index Reduction, so this measures what the compiler does
-            // rather than a variant of it. The survey is a measurement tool, so it
-            // runs the phase itself; no pane presents this as the compile.
-            //
-            // **Only a singular raw system is reduced**, as before: an index-1 one has
-            // nothing for reduction to do and its column stays at the seeded value.
-            // **And that is why this is its own arm.** The 2026-11-07 version reduced in
-            // every `Err` arm, so the 629 `EmptySystem` rows were handed to
-            // `prepare_for_solve` — which admits an empty system trivially — and came
-            // back `ok` with zero blocks. The column then said reduction had rescued six
-            // times as many models as it had, and `SurveyRow::is_solvable` counted every
-            // empty one as solvable. `survey::tests::the_committed_survey_reduces_only_singular_systems`
-            // pins the artifact.
-            // Over the cap, the row says `skipped:too-large` rather than omitting the
-            // fact, and `--only-skipped` revisits exactly those rows uncapped.
-            //
-            // `ok` is not "the model simulates": since v0.10.4 solve lowering's state
-            // selection reduces some systems this reducer declines (`CartesianPendulum`),
-            // and such a row reads `singular` here. The column answers what
-            // `prepare_for_solve` admitted, which is the question it always asked.
-            row.index_reduced = if counts.continuous_scalar_rows > max_reduce_eq {
-                SKIPPED.to_owned()
-            } else {
-                match rumoca_phase_structural::prepare_for_solve(&cr.dae) {
-                    Ok(prepared) => {
-                        // The reduced system's blocks replace the raw one's, which
-                        // had none: a singular system stops before BLT.
-                        fill_blocks(&mut row, &prepared.structural_report());
-                        "ok".to_owned()
-                    }
-                    Err(rumoca_phase_structural::StructuralError::Singular { .. }) => {
-                        "singular".to_owned()
-                    }
-                    Err(other) => format!("error:{}", first_line(&other.to_string())),
-                }
-            };
-        }
-        Err(other) => {
-            // Not singular — an empty system, or a refusal about initial values or a
-            // constant call. Reduction is not the question for any of them, so
-            // `index_reduced` stays empty and the block columns stay unmeasured.
-            row.structural = format!("error:{}", first_line(&other.to_string()));
+    // **The structural columns come from the run that simulates** (2026-11-28):
+    // `RunColumns::of` runs `rumoca_sim::prepare_runtime_observed`, the preparation
+    // the simulation integrates, and reads its first source analysis and the
+    // prepared system it lowered. Until then they came from `build_structural_report`
+    // and `prepare_for_solve` on the DAE as compiled, a run Rumoca never makes;
+    // `RunColumns` carries the account and the column rules.
+    //
+    // **Over the cap the preparation is not run at all**, and `structural` says
+    // `skipped:too-large` rather than omitting the fact: preparation cost explodes on
+    // large systems (the module docs measure it). `--only-skipped` revisits exactly
+    // those rows uncapped.
+    if counts.continuous_scalar_rows > max_reduce_eq {
+        row.structural = SKIPPED.to_owned();
+    } else {
+        let run = RunColumns::of(&cr.dae);
+        row.structural = run.structural;
+        row.index_reduced = run.index_reduced;
+        if let Some((n_blocks, n_coupled, largest)) = run.blocks {
+            row.n_blocks = Some(n_blocks);
+            row.n_coupled = Some(n_coupled);
+            row.largest_coupled = Some(largest);
         }
     }
     row.secs = t.elapsed().as_secs_f64();
     row.compile_cost = SurveyRow::cost_bucket(row.secs).to_owned();
     row
-}
-
-fn fill_blocks(row: &mut SurveyRow, rep: &rumoca_phase_structural::StructuralReport) {
-    row.n_blocks = Some(rep.blocks.len());
-    let coupled: Vec<usize> = rep
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            rumoca_phase_structural::BlockReport::Coupled { unknowns, .. } => Some(unknowns.len()),
-            // **A structured-scalar family is not a coupled block.** 0.10.0
-            // reports a whole regular equation family as one compact block
-            // rather than one block per array element, and every row in it is
-            // its own scalar block — nothing is simultaneous, so it
-            // contributes no coupling. Counting it as coupled would report an
-            // algebraic loop on a model that has none.
-            rumoca_phase_structural::BlockReport::StructuredScalar { .. } => None,
-            rumoca_phase_structural::BlockReport::Scalar { .. } => None,
-        })
-        .collect();
-    row.n_coupled = Some(coupled.len());
-    row.largest_coupled = Some(coupled.into_iter().max().unwrap_or(0));
 }
 
 /// Concatenate shard CSVs into one sorted, deduplicated report.
@@ -760,7 +706,7 @@ fn merge(list: &str, out: &str) {
         slice: None,
         // The merge cannot know the shards' configured cap, and guessing one
         // would put a number nobody set into a published artifact. The
-        // observable `largest_reduction_attempted` carries the real information.
+        // observable `largest_preparation_attempted` carries the real information.
         max_reduce_eq: 0,
         rebuild_every: 0,
         slow_secs: 0.0,
@@ -792,7 +738,7 @@ fn write_meta(
         "{{\n  \"rumoca_version\": \"{}\",\n  \"hrw_version\": \"{}\",\n  \
          \"msl_roots\": [{}],\n  \"msl_libraries\": [{}],\n  \"models_surveyed\": {},\n  \"models_available\": {},\n  \
          \"partial_survey\": {},\n  \"max_reduce_equations\": {},
-  \"largest_reduction_attempted\": {},\n  \"reductions_skipped\": {},\n  \
+  \"largest_preparation_attempted\": {},\n  \"preparations_skipped\": {},\n  \
          \"seconds\": {},\n  \"generated_unix\": {},\n  \"outcomes\": {{{}}}\n}}\n",
         env!("HRW_RUMOCA_VERSION"),
         env!("CARGO_PKG_VERSION"),
@@ -827,15 +773,15 @@ fn write_meta(
             cfg.max_reduce_eq.to_string()
         },
         // A lower bound on the cap that was actually in force, observable from
-        // the data alone: the largest system reduction was ATTEMPTED on.
+        // the data alone: the largest system the real preparation was ATTEMPTED on.
         // Distinct from `max_reduce_equations`, which is the configured cap —
         // conflating them would read as a cap nobody set.
         rows.iter()
-            .filter(|r| r.index_reduced == "ok" || r.index_reduced == "singular")
+            .filter(|r| !r.structural.is_empty() && r.structural != SKIPPED)
             .filter_map(|r| r.n_equations)
             .max()
             .unwrap_or(0),
-        rows.iter().filter(|r| r.index_reduced == SKIPPED).count(),
+        rows.iter().filter(|r| r.structural == SKIPPED).count(),
         secs.map_or("null".to_owned(), |v| format!("{v:.1}")),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -882,10 +828,6 @@ fn load_partial(out: &str) -> Vec<SurveyRow> {
         .into_iter()
         .filter(|r| !r.name.is_empty() && !r.outcome.is_empty())
         .collect()
-}
-
-fn first_line(s: &str) -> String {
-    s.lines().next().unwrap_or("").chars().take(200).collect()
 }
 
 fn arg_value(args: &[String], flag: &str) -> Option<String> {

@@ -165,6 +165,146 @@ impl SurveyRow {
     }
 }
 
+/// The marker for a model above the survey's size cap, whose preparation was not run.
+pub const SKIPPED: &str = "skipped:too-large";
+
+/// The survey's structural columns, **read from the run that simulates**.
+///
+/// # Why these come from `prepare_runtime_observed` since 2026-11-28
+///
+/// Until then the survey called `build_structural_report` and `prepare_for_solve`
+/// on the DAE as compiled. Neither is a run Rumoca makes: solve lowering first
+/// folds parameters, inlines calls, quotients aliases and folds constants, and
+/// only then analyses and reduces. It is the defect the tabs had until 2026-11-26
+/// (`DECISIONS.md`, *the tabs show one real preparation*), still standing in the
+/// one artifact meant for Rumoca's maintainers, and in the columns the fidelity
+/// sample is stratified by. `CartesianPendulum` read `singular` / `singular`
+/// while it simulates.
+///
+/// - **`structural`** is the outcome of the run's first `Source` analysis, the
+///   one the Structural tab shows: `ok`, `singular`, or `error:<message>`. When
+///   preparation stopped before any analysis, it is that error.
+/// - **`index_reduced`** is measured only when that analysis was singular, as
+///   before: `ok` when the run went on to lower a model, otherwise
+///   `error:<the preparation's error>`. Empty otherwise.
+/// - **The block columns** describe the prepared system the run lowered, the one
+///   Index reduction's `after` shows, and are absent when it lowered none.
+///
+/// This is a second run of the compile's own call, with the same default
+/// options [`crate::fidelity::RealRunOracles::of`] uses, for the same reason.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RunColumns {
+    /// The `structural` column.
+    pub structural: String,
+    /// The `index_reduced` column.
+    pub index_reduced: String,
+    /// `(n_blocks, n_coupled, largest_coupled)` of the prepared system lowered.
+    pub blocks: Option<(usize, usize, usize)>,
+}
+
+impl RunColumns {
+    /// Run Rumoca's real simulation preparation of `dae` and read the columns.
+    pub fn of(dae: &rumoca_ir_dae::Dae) -> Self {
+        use rumoca_phase_structural::preparation_trace::{
+            self as trace, AnalysisContext, PreparationEvent,
+        };
+        trace::start_capture();
+        let mut blocks = None;
+        let mut lowered = false;
+        let result = rumoca_sim::prepare_runtime_observed(
+            dae,
+            &rumoca_sim::SimOptions::default(),
+            |model| {
+                lowered = true;
+                let prepared = model.prepared();
+                // Same guard as the Index reduction tab's `after`: a prepared
+                // system with no structural result has no report to read.
+                if prepared.inspect(|system| system.structural.is_some()) {
+                    blocks = Some(block_counts(&prepared.structural_report()));
+                }
+            },
+        );
+        let source = trace::take_capture()
+            .into_iter()
+            .find_map(|event| match event {
+                PreparationEvent::StructuralAnalysis {
+                    context: AnalysisContext::Source,
+                    outcome,
+                    ..
+                } => Some(outcome),
+                _ => None,
+            });
+        let prep_error = result.err().map(|e| first_line(&e.to_string()));
+        Self::from_run(source.as_ref(), lowered, prep_error, blocks)
+    }
+
+    /// The columns, from what the run reported. Separate from [`Self::of`] so the
+    /// rules are testable without compiling a model.
+    pub fn from_run(
+        source: Option<
+            &Result<
+                rumoca_phase_structural::StructuralReport,
+                rumoca_phase_structural::StructuralError,
+            >,
+        >,
+        lowered: bool,
+        prep_error: Option<String>,
+        blocks: Option<(usize, usize, usize)>,
+    ) -> Self {
+        use rumoca_phase_structural::StructuralError;
+        let failed = || format!("error:{}", prep_error.clone().unwrap_or_default());
+        let structural = match source {
+            Some(Ok(_)) => "ok".to_owned(),
+            Some(Err(StructuralError::Singular { .. })) => "singular".to_owned(),
+            Some(Err(other)) => format!("error:{}", first_line(&other.to_string())),
+            None if prep_error.is_some() => failed(),
+            // No analysis and no error would be a preparation that reported
+            // nothing; say so rather than guess.
+            None => "error:no source analysis was recorded".to_owned(),
+        };
+        let index_reduced = if structural != "singular" {
+            String::new()
+        } else if lowered {
+            "ok".to_owned()
+        } else {
+            failed()
+        };
+        RunColumns {
+            structural,
+            index_reduced,
+            blocks: if lowered { blocks } else { None },
+        }
+    }
+}
+
+/// `(n_blocks, n_coupled, largest_coupled)` of a structural report.
+///
+/// **A structured-scalar family is not a coupled block.** Rumoca reports a whole
+/// regular equation family as one compact block whose rows are each their own
+/// scalar block, so counting it as coupled would report an algebraic loop on a
+/// model that has none.
+pub fn block_counts(report: &rumoca_phase_structural::StructuralReport) -> (usize, usize, usize) {
+    use rumoca_phase_structural::BlockReport;
+    let coupled: Vec<usize> = report
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            BlockReport::Coupled { unknowns, .. } => Some(unknowns.len()),
+            BlockReport::StructuredScalar { .. } | BlockReport::Scalar { .. } => None,
+        })
+        .collect();
+    (
+        report.blocks.len(),
+        coupled.len(),
+        coupled.into_iter().max().unwrap_or(0),
+    )
+}
+
+/// The first line of a message, at most 200 characters, for a CSV cell.
+pub fn first_line(s: &str) -> String {
+    s.lines().next().unwrap_or("").chars().take(200).collect()
+}
+
 /// Cluster a failure message into a root cause.
 ///
 /// **The clustering is the analysis**, so it lives in code where it is one
@@ -243,7 +383,8 @@ pub struct Summary {
     pub outcomes: Vec<(String, usize)>,
     /// Root cause → count, over failures only, descending.
     pub causes: Vec<(String, usize)>,
-    /// Raw-DAE structural verdict among successes, descending.
+    /// Structural verdict among successes, descending: the real run's first source
+    /// analysis since 2026-11-28 ([`RunColumns`]), the raw DAE's before.
     pub structural: Vec<(String, usize)>,
     /// Compiled **and** reached a solvable system — see [`SurveyRow::is_solvable`].
     pub solvable: usize,
@@ -738,6 +879,111 @@ mod tests {
             classify("Modelica.Electrical.Analog.Basic.Resistor"),
             "Component"
         );
+    }
+
+    /// The column rules that need no compiled model: a source analysis that is not
+    /// singular measures no reduction, a preparation that stopped before any
+    /// analysis reports its own error, and blocks exist only for a lowered system.
+    #[test]
+    fn run_columns_follow_the_rules_without_a_model() {
+        use rumoca_phase_structural::StructuralError;
+        let empty: Result<rumoca_phase_structural::StructuralReport, StructuralError> =
+            Err(StructuralError::EmptySystem);
+        let cols =
+            RunColumns::from_run(Some(&empty), false, Some("refused".into()), Some((1, 0, 0)));
+        assert_eq!(
+            cols.structural,
+            "error:empty system: no equations or unknowns"
+        );
+        assert_eq!(
+            cols.index_reduced, "",
+            "only a singular analysis measures reduction"
+        );
+        assert_eq!(cols.blocks, None, "no lowered system, so no blocks");
+
+        let cols = RunColumns::from_run(None, false, Some("a transform refused".into()), None);
+        assert_eq!(cols.structural, "error:a transform refused");
+
+        let cols = RunColumns::from_run(None, true, None, Some((3, 1, 2)));
+        assert_eq!(cols.structural, "error:no source analysis was recorded");
+        assert_eq!(cols.blocks, Some((3, 1, 2)));
+    }
+
+    /// **The survey's structural columns describe the run that simulates.**
+    ///
+    /// Every specimen that reaches a DAE goes through [`RunColumns::of`], and two
+    /// things must hold against evidence the survey did not write:
+    ///
+    /// 1. **A model that integrates is never called unsolvable.** The integration
+    ///    is Rumoca's, recorded in the committed manifest's `simulation.simulated`.
+    ///    The survey before 2026-11-28 failed this on `CartesianPendulum`, which
+    ///    read `singular` / `singular` from `prepare_for_solve` on the DAE as
+    ///    compiled while the real run's state selection recovers and integrates it.
+    /// 2. **The block columns are the prepared system's**, compared with the Index
+    ///    reduction tab's `after`, which the worker's real-path tests tie to the
+    ///    run the simulation integrates.
+    ///
+    /// Must-fire: run on 2026-11-28 with [`RunColumns::of`] reading the DAE as
+    /// compiled again (`build_structural_report` and `prepare_for_solve`), it failed
+    /// on `CartesianPendulum`.
+    #[test]
+    #[cfg_attr(
+        not(feature = "slow-tests"),
+        ignore = "compile-heavy; run with --features slow-tests"
+    )]
+    fn the_survey_columns_describe_the_run_that_simulates() {
+        let notebook = std::path::Path::new(crate::manifest_path!("docs", "specimen-notebook"));
+        let mut checked = 0usize;
+        let mut problems = Vec::new();
+        let mut names: Vec<String> = std::fs::read_dir(notebook)
+            .expect("specimen notebook")
+            .flatten()
+            .filter(|e| e.path().join("trace/manifest.json").is_file())
+            .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+            .collect();
+        names.sort();
+        for name in names {
+            let manifest: serde_json::Value = serde_json::from_str(
+                &std::fs::read_to_string(notebook.join(&name).join("trace/manifest.json"))
+                    .expect("manifest"),
+            )
+            .expect("manifest json");
+            let simulated = manifest["simulation"]["simulated"].as_bool() == Some(true);
+            let crate::worker::FromWorker::Compiled { stages, dae, .. } =
+                crate::worker::test_msl::compile_specimen_shared(&name)
+            else {
+                continue;
+            };
+            let Some(dae) = dae else { continue };
+            checked += 1;
+            let cols = RunColumns::of(&dae);
+            let row = SurveyRow {
+                outcome: "success".to_owned(),
+                structural: cols.structural.clone(),
+                index_reduced: cols.index_reduced.clone(),
+                ..Default::default()
+            };
+            if simulated && !row.is_solvable() {
+                problems.push(format!(
+                    "{name}: integrates, but the survey says structural {:?}, index_reduced {:?}",
+                    cols.structural, cols.index_reduced
+                ));
+            }
+            let after_blocks = stages
+                .index_reduction
+                .value
+                .as_ref()
+                .and_then(|v| v["after"]["blocks"].as_array())
+                .map(Vec::len);
+            if cols.blocks.map(|(n, _, _)| n) != after_blocks {
+                problems.push(format!(
+                    "{name}: survey blocks {:?}, Index reduction's after {:?}",
+                    cols.blocks, after_blocks
+                ));
+            }
+        }
+        assert!(checked >= 20, "only {checked} specimens reached a DAE");
+        assert!(problems.is_empty(), "{problems:#?}");
     }
 }
 

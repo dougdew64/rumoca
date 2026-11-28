@@ -10270,6 +10270,12 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "F2's oracle, on the prepared system",
         ),
         (
+            "src/survey.rs",
+            "rumoca_sim::prepare_runtime_observed(",
+            "the MSL survey's structural columns: the same call, on the compiled DAE; \
+             no tab reads it",
+        ),
+        (
             "src/worker.rs",
             "session.strict_compile_resolved(",
             "the Resolve tab: the strict-recovery resolve the compile itself uses, and on \
