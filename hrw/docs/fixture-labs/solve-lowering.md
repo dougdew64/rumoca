@@ -124,8 +124,14 @@ Compare the parameter counts: `BouncingBall` needed 6 slots for 2 declared param
 `RcCircuit` needs 12 for 7 — five manufactured slots, although you wrote no `when` clause. They
 are condition memory (`P[7]`–`P[9]`), relation memory (`P[10]`) and the initial-event flag
 (`P[11]`), and they exist because the MSL `Resistor` carries an `assert` that the temperature
-stays in range: a condition that can become false mid-run, watched like any other. The events
-lab's Station 2 shows that relation.
+stays in range. The events lab's Station 2 shows that relation.
+
+**But on 0.11.0 nothing refreshes the condition memory.** Look at `discrete` → `update_targets`:
+it is empty, where 0.10.4 updated `P[7]` and `P[8]` at every event. No `when` reads an
+assertion's condition, and refreshing it would evaluate the failure test at every event pass, so
+Rumoca leaves the slots at zero (`crates/rumoca-phase-solve/src/lower/events/condition_memory.rs`)
+and checks the assertion at each accepted step instead. The slots are still allocated, so the
+count stays 12.
 
 ---
 

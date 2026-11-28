@@ -6124,10 +6124,16 @@ means I verified it in code; the rest are the review's reading.
   changed outcome. **(V, from the traces)**
 - **Flatten:** package constants through medium aliases, enum literal identity, and a new
   component-occurrence field. These matter for MSL medium models; plain ones only gain the field.
+  *(Corrected the same day, by the widened step 3d below: the occurrence field is in `rumoca-ir-flat`
+  but no Flatten trace carries it. It shows on DAE, where every residual row gains `occurrence`
+  (RcCircuit's DAE trace has 16, its Flatten trace 0), and in Solve lowering's
+  `program_occurrences`. Also new here: String comparisons and initial algorithms decided at
+  translation. **(V)**)*
 - **DAE construction:** the session now calls `to_dae_with_options` (793765e2b), which is identical
   to `to_dae_with_evidence` under default options. **(V)** `bridge::phase_source` still names the
   old function and needs correcting. Also new: function-body definedness and carried record-field
-  states.
+  states. *(Corrected: "record-field states" are the assigned states of a function's returned
+  record fields, not state variables, and solve lowering refuses a model that needs one.)*
 - **Simplify and Index reduction:** the state-selection priority rule changed (1091f347d), so a
   nonzero unfixed `start` now beats a default guess. `prefer` is honoured through min/max/smooth
   (94de857b2), and a refusal now prints **ES017**. **HRW dropped that warning**, because the
@@ -6141,12 +6147,52 @@ means I verified it in code; the rest are the review's reading.
   lowered. `RcCircuit` lost two (`P[7]`, `P[8]`), and the summary counts are unchanged. **(V)**
   Also new: noEvent assertions are checked at accepted steps, so a run can now fail where it
   passed.
+  *(**Corrected the same day; the cause above was false, and it carried a (V).** The (V) checked
+  that something went, not what or why. The change is 3aef2ffe3 (#746): a condition of an assert
+  that no trigger reads is no longer refreshed, and its slot stays zero
+  (`phase-solve/src/lower/events/condition_memory.rs`). **Nothing was "lost" from the layout**:
+  `condition_memory_parameter_indices` is `[7, 8, 9]` before and after, and `p_scalars` is 12.
+  What went is `discrete.update_targets`, which held `P[7]` and `P[8]` and is now empty.
+  RcCircuit's only assert is the MSL Resistor's `1 + alpha*(T_heatPort - T_ref) >= eps`,
+  triggered `always`. `solve-lowering.md`'s "watched like any other" was false on 0.11.0 and is
+  corrected; step 6's claim check missed it. The same drop shows in BenchActuator, Drivetrain,
+  MotorWithBrake, OverInitRc and ScopedConnect. And the accepted-step check covers every unclocked
+  error assertion (`has_unclocked_error_assertions`), not only noEvent ones. **(V)**)*
 - **Run:** the BDF Newton Jacobian now comes from the compiled model Jacobian (188a1372a), and
   NDF-order error control and a midpoint defect check were added. diffsol moved from `vendor/` to
   a git dependency. The traces move within solver noise; `CartesianPendulum`'s state minimum moved
   1%. **(V, from the traces)** Also new: an opt-in `SettingsCollector` that HRW does not use yet,
   and `FixedStep`, which `Auto` never selects.
-- **Unaffected:** the wasm, codegen, GPU and trace-compare work.
+- **Unaffected:** the wasm, codegen, GPU and trace-compare work. *(Corrected: one commit filed as
+  a WGSL fix, 55efe9fd8, also changes `phase-solve/src/lower/algebraic_family.rs`, turning a panic
+  into a refusal.)*
+
+**Step 3d re-run the same day over every crate on the path**, after the procedure was widened
+(R1, `docs/tech-debt.md`): 171 upstream commits, of which the first pass's lines covered 24, 99
+reach no tab, and **48 can change a tab with no line above**. A review agent classified them;
+the lines below marked **(V)** I checked in the traces or code. The rest are fixes to model
+features no specimen uses, listed so the next reader knows they were seen:
+
+- **Solve lowering:** the SolveProblem gains `cartesian_pairs` and `mechanical_step` (6af20bde9);
+  HarmonicOscillator carries `pairs [[0,1]]`. Programs gain `program_occurrences`, and their
+  registers are compacted (HarmonicOscillator `dst 3` → `2`), a renumbering with no change in
+  meaning. **(V, from the traces)**
+- **Instantiate / Typecheck:** attribute source scopes for `min` and `nominal` now end at the
+  declaring type (`ThermodynamicTemperature`), so the MSL specimens' traces changed content while
+  no outcome changed. The commit is likely 2a99a4391, not bisected. **(V, from the traces)**
+- **Index reduction, Solve lowering, Initialization** (all in 3aef2ffe3, from its body): an
+  undriven input gets a trial value in state selection; a conditional inside `smooth`
+  differentiates; an unfoldable derivative coefficient is "unknown" rather than refused;
+  input-fixed discrete equations are seeded before the first refresh.
+- **Show in no specimen trace** (every trace diffed from `pre-0.11.0-rebase`, with spans,
+  version stamps and HRW's own fields removed): Instantiate (ac80c42b9 dotted modifiers, 503cf1038, e034c555e
+  record bindings over field modifiers, b973b57e4 conditional components); Flatten (9038fb2d8,
+  5ddea5a0f, cba304204, eef6e0ade, 08e006d53, 7bcff773f, dfe658bf4, bd485ed06, 2c92b3df2); DAE
+  (88c0cdb86 `fill`, 9d0baa3b7, bdde5c93d `break`, 9afab3bef, 9be357a9a); Simplify and Index
+  reduction (aa8cc5b7f, 8bb714fe0, c3aa8ea22, 465a82f28, 1ada2c5bb); Solve lowering and
+  Initialization (bb63e7e87, 4090805aa homotopy, bcb62a0e6, 2c328af34, 8cc258033, ee33ca99e,
+  c7631c83f, b55eafce2, 26df04cf8); Events (ec7b12ff0, 6fefaaf6f `delay`); Run (7d7244565,
+  d16e5ba48).
 
 **What no tab changed:** every specimen halts or simulates where it did on 0.10.4. The 31 manifests
 differ only in version stamps and one sample count.

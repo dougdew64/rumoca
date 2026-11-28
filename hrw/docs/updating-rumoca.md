@@ -69,6 +69,29 @@ project had independently derived. **That check cost four `curl`s and saved impl
 semantic change to code upstream had already rewritten.** Do it before any fork-side fix, not
 after.
 
+## 0b. If the base is not a tag, check it against the tag when the tag appears — added 2026-11-28
+
+**A rebase onto an untagged commit is not closed until the tag exists and has been compared.** The
+0.11.0 rebase started on `ddbece0d6`, the merge of release PR #755, because Doug chose not to wait
+for the tag, on the condition that the base is checked against the tag later. Until then that
+condition lived only in `CLAUDE.md` and `DECISIONS.md`, where nothing would prompt it.
+
+```bash
+git fetch upstream --tags
+git rev-parse 'v0.11.0^{commit}'                  # the tag's commit
+git merge-base --is-ancestor <base> v0.11.0 && echo "tag descends from the base"
+git log --oneline <base>..v0.11.0                 # what the tag adds
+```
+
+- **The tag's commit is the base:** record it in the rebase's `DECISIONS.md` entry and close the
+  condition. Nothing else to do.
+- **The tag descends from the base:** rebase onto the tag (Doug's condition is to move if they
+  differ). It is a small rebase, but it is still a rebase: run step 3d on `<base>..v0.11.0`, the
+  gates, and the traces, then record both commits.
+- **The tag does not descend from the base** (the release was re-cut or force-pushed): stop and
+  tell Doug before doing anything. Our history then rests on a commit the release does not
+  contain.
+
 ## 1. Rebase the `hrw` branch on upstream
 
 **THE `upstream` REMOTE DOES NOT EXIST — add it first** *(found 2026-09-04; this step opened with
@@ -237,11 +260,27 @@ The 0.10.x releases did exactly this: solve lowering began simplifying the DAE b
 structural work, and state selection began recovering what the reducer refused. For weeks HRW
 showed a run Rumoca never makes, and no test failed.
 
-**Read the diff from the old base to the new one, restricted to the path:**
+**Read upstream's commits from the old base to the new one, restricted to every crate the path
+depends on:**
 
-```text
-git diff <old-base>..<new-base> --stat -- crates/rumoca-compile/src/session crates/rumoca-sim/src
+```bash
+crates=$(cargo tree -p rumoca-sim -p rumoca-compile -e normal --prefix none \
+  | grep -oE '^rumoca-[a-z0-9-]+' | sort -u | sed 's|^|crates/|')
+git log --oneline --no-merges <old-base>..<new-base> -- $crates ':!**/tests/**' ':!**/tests.rs'
 ```
+
+**Generate the crate list; never write it down.** Until 2026-11-28 this step named only
+`rumoca-compile/src/session` and `rumoca-sim/src`, the two entry points, and **three of 0.11.0's
+four largest changes on the path were outside it**: the state-selection priority rule
+(`1091f347d`, `rumoca-phase-solve`), `prefer` through min/max/smooth (`94de857b2`,
+`phase-solve` and `phase-structural`) and the new algebraic ordering (`4b6059e31`, mostly
+`rumoca-eval-solve`). They were found only because the review read more widely than the step
+asked. The path runs through what the entry points call, and `cargo tree` is the roster of that.
+A crate on the graph that the path does not reach gets its line too ("none, because …").
+
+**The unit is a commit, not a file.** On 0.11.0 the generated list gave 171 commits out of 211,
+and 768 non-test files. Read every subject; open each commit whose subject does not settle
+which tab it affects.
 
 The path, from the top:
 
@@ -253,7 +292,16 @@ The path, from the top:
 
 **For each change on that path, write one line in the rebase's `DECISIONS.md` entry** saying which
 HRW tab it affects, using `bridge::phase_source` as the roster, or that it affects none and why.
-A change with no line is a change nobody checked. **Where a change moves what a tab should read,
+A change with no line is a change nobody checked.
+
+**Mark each line (V) once you have checked it in code or in the traces, and a line that names a
+tab must be (V) before the rebase closes.** A reviewer's reading is a lead, not a finding: an
+unverified "no effect" is exactly where a false belief survives the rebase, because nothing
+after this step looks at that change again. On 0.11.0, Flatten's medium aliases and Events'
+noEvent assertions closed step 3d on the review's reading alone. A line about a crate that
+reaches no tab may stay unverified if it says so.
+
+**Where a change moves what a tab should read,
 fix the tab before closing the rebase**, and give the fix a test that reaches the real run (step
 3's list).
 
@@ -493,8 +541,9 @@ checks with F4 repaired, and `promote_run` replaced the August artifacts. The re
 does *not* establish are in [`../DECISIONS.md`](../DECISIONS.md).
 
 ```text
-# the stratified MSL sweep (hours; own runbook and watchdog)
-cargo run -p hrw --example fidelity_msl -- --out <file>
+# the MSL sweep (hours), always through a watchdog driver, never fidelity_msl alone:
+# Linux: target/release/examples/measure_fidelity; Windows: scripts/measure-fidelity.ps1.
+# The commands and the corpus list are in docs/long-runs.md, "The fidelity sweep".
 # every slow test, including the ignored set a release may have repaired
 cargo test -p hrw --lib --features slow-tests -- --test-threads=1
 cargo test -p hrw --lib --features slow-tests -- --test-threads=1 --ignored
