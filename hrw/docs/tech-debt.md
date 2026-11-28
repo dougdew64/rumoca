@@ -1830,10 +1830,26 @@ something false).
 | 11 | The 0.11.0 re-test of `upstream-issues.md` P2 measured a prune at 0.3 s, but why it fell from ~21 s was not established. | `upstream-issues.md` P2 | measurement |
 | 12 | **The class that produced the most findings has no checker**: function and type names in backticks in prose, and present-tense claims about what HRW calls. `doc_citations` checks paths, links and `phase_source`, so it caught none of this sweep's ~25 stale passages. A checker that resolves backticked `snake_case` names against the workspace (with an allow-list for history sections) would have caught most of them. | the 2026-11-28 ledger row | medium; **the strongest proposal from this sweep** |
 
-### Rebase-procedure improvements, agreed 2026-11-28 — Doug: implement after he reaches Chicago
+### Rebase-procedure improvements, agreed 2026-11-28 — ALL FIVE DONE the same day
 
 Proposed after the 0.11.0 rebase; changes to `updating-rumoca.md` and two `hrw/` code changes
 (no `crates/` edit, so no MSL re-parse).
+
+**Done:**
+- **R1:** step 3d generates the crate list from `cargo tree` and reads commits, not files.
+  Re-run on 0.11.0, it found 48 tab-affecting commits with no line, a false Events cause in the
+  record, and through that a false claim in `solve-lowering.md` (the assert's buffers are no
+  longer refreshed). All are corrected in `DECISIONS.md`'s 0.11.0 entry. **Step 6's claim check
+  missed that lab passage**, because the passage made no number claim the traces contradicted:
+  its slot count is still 12.
+- **R2:** `examples/measure_fidelity.rs` with `src/sweep_watchdog.rs`. The script stays the
+  Windows driver; retire it once the example has a Windows sampler. Wolfram's Linux builds list
+  Fedora 43–44, so the oracle could run here, after an install and licence (Doug's call).
+- **R3:** step 3d requires (V) on a tab-naming line before close.
+- **R4:** `phase_source` carries `called_from`, and `every_phase_source_entry_is_called_where_it_says`
+  checks it. It found a fourth stale entry, Instantiate's `instantiate_model`, a wrapper only
+  tests call.
+- **R5:** step 0b.
 
 | # | change | evidence | kind |
 |---|---|---|---|
