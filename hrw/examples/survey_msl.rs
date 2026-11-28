@@ -163,6 +163,9 @@ struct Config {
     resume: bool,
     only_skipped: bool,
     slice: Option<(usize, usize)>,
+    /// `--models a,b`: survey only these. How `measure_fidelity --runner survey`
+    /// runs one model per process under its memory watchdog.
+    models: Option<Vec<String>>,
     max_reduce_eq: usize,
     rebuild_every: usize,
     slow_secs: f64,
@@ -190,6 +193,12 @@ fn main() {
         slice: arg_value(&args, "--slice").and_then(|s| {
             let (i, n) = s.split_once('/')?;
             Some((i.parse().ok()?, n.parse().ok()?))
+        }),
+        models: arg_value(&args, "--models").map(|list| {
+            list.split(',')
+                .map(|name| name.trim().to_owned())
+                .filter(|name| !name.is_empty())
+                .collect()
         }),
         max_reduce_eq: arg_value(&args, "--max-reduce-eq")
             .and_then(|v| v.parse().ok())
@@ -236,6 +245,12 @@ fn run(cfg: Config) {
         assert!(n > 0 && i < n, "--slice i/N needs 0 <= i < N");
         names = names.into_iter().skip(i).step_by(n).collect();
         eprintln!("--slice {i}/{n}: {} models", names.len());
+    }
+    // A name that matches nothing writes no row, which the watchdog driver
+    // reports as `no-row` rather than as a survey that measured it.
+    if let Some(wanted) = &cfg.models {
+        names.retain(|name| wanted.contains(name));
+        eprintln!("--models: {} matched", names.len());
     }
 
     // Part 2: revisit only what part 1's cap declined, with no cap.
@@ -704,6 +719,7 @@ fn merge(list: &str, out: &str) {
         resume: false,
         only_skipped: false,
         slice: None,
+        models: None,
         // The merge cannot know the shards' configured cap, and guessing one
         // would put a number nobody set into a published artifact. The
         // observable `largest_preparation_attempted` carries the real information.
