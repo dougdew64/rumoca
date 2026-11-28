@@ -1693,28 +1693,49 @@ impl View<'_> {
 /// reductions, `build_ic_plan`, `lower_dae_to_solve_model` and `simulate_solve_model`.
 /// Claude was sent to read code that was not there, which is worse than no pointer.
 /// `every_phase_source_names_a_defined_function` now checks each entry's function
-/// against the workspace.
+/// against the workspace, and `every_phase_source_entry_is_called_where_it_says`
+/// checks that its `called_from` really calls it, outside tests.
 pub(crate) fn phase_source(stage: StageKind) -> Value {
-    // (crate directory, where this stage's work happens on the run that simulates)
-    let (krate, entry) = match stage {
+    // (crate directory, where this stage's work happens on the run that simulates,
+    //  the source tree whose non-test code makes that call — `HRW` when HRW makes it).
+    //
+    // The third column is what `every_phase_source_entry_is_called_where_it_says`
+    // checks. A name that merely exists is not enough: on 0.11.0 three entries
+    // named functions that still existed and were still called by someone, just
+    // not on the run that simulates.
+    let (krate, entry, called_from) = match stage {
         // The session's own parse of the document — the one the compile reads,
         // after `expanded_document_source` — not a second parse by HRW.
-        StageKind::Parse => ("crates/rumoca-compile", "Session::update_document"),
+        StageKind::Parse => ("crates/rumoca-compile", "Session::update_document", HRW),
         // Resolution is driven through the compile session rather than a free
         // function, so the entry named here is the session method.
         // The strict-compile tree, which is the one the compile resolves against
         // (`the_resolve_tab_reads_the_tree_the_compile_uses`). It named
         // `Session::resolved` until 2026-11-28 — the Standard-mode build the
         // worker deliberately avoids.
-        StageKind::Resolve => ("crates/rumoca-compile", "Session::strict_compile_resolved"),
-        StageKind::Instantiate => ("crates/rumoca-phase-instantiate", "instantiate_model"),
-        StageKind::Typecheck => ("crates/rumoca-phase-typecheck", "typecheck_instanced"),
+        StageKind::Resolve => (
+            "crates/rumoca-compile",
+            "Session::strict_compile_resolved",
+            HRW,
+        ),
+        // It named `instantiate_model` until 2026-11-28: a wrapper only tests call.
+        StageKind::Instantiate => (
+            "crates/rumoca-phase-instantiate",
+            "instantiate_model_with_outcome_options (run by the compile session, compile_support.rs)",
+            "crates/rumoca-compile",
+        ),
+        StageKind::Typecheck => (
+            "crates/rumoca-phase-typecheck",
+            "typecheck_instanced",
+            "crates/rumoca-compile",
+        ),
         // Flatten has no standalone entry point: it is extracted from the
         // reachable-closure pipeline result. Saying so is more useful than
         // naming a function that does not exist.
         StageKind::Flatten => (
             "crates/rumoca-compile",
             "Session::compile_model_strict_reachable_uncached_with_recovery",
+            HRW,
         ),
         // DAE construction runs inside the same reachable-closure pipeline as
         // Flatten, and the DAE comes back in its result; the construction record
@@ -1722,6 +1743,7 @@ pub(crate) fn phase_source(stage: StageKind) -> Value {
         StageKind::Dae => (
             "crates/rumoca-phase-dae",
             "to_dae_with_options (run by the compile session, compile_support.rs)",
+            "crates/rumoca-compile",
         ),
         // Simplify through Solve lowering are one Rumoca call since 2026-11-26 —
         // `rumoca_sim::prepare_runtime_observed`, watched by both preparation
@@ -1730,30 +1752,36 @@ pub(crate) fn phase_source(stage: StageKind) -> Value {
         StageKind::Simplify => (
             "crates/rumoca-phase-solve",
             "prepare_with_input_policy (state_selection.rs)",
+            "crates/rumoca-phase-solve",
         ),
         StageKind::Structural => (
             "crates/rumoca-phase-structural",
             "SourceStructuralAnalysis::of",
+            "crates/rumoca-phase-solve",
         ),
         StageKind::IndexReduction => (
             "crates/rumoca-phase-structural",
             "prepare_for_solve_from_source (then rumoca-phase-solve's reduce_or_retain)",
+            "crates/rumoca-phase-solve",
         ),
         // The plan solve lowering lowers into the SolveProblem, read back from it.
         StageKind::Initialization => (
             "crates/rumoca-phase-solve",
             "lower_initialization (lower/initialization.rs)",
+            "crates/rumoca-phase-solve",
         ),
         // The condition algebra DAE construction recorded, plus what lowering made
         // of it (`worker::events_from_condition_algebra`, then the lowered problem).
         StageKind::Events => (
             "crates/rumoca-phase-solve",
             "lower_discrete_and_events (lower/events.rs)",
+            "crates/rumoca-phase-solve",
         ),
-        StageKind::SolveLowering => ("crates/rumoca-sim", "prepare_runtime_observed"),
+        StageKind::SolveLowering => ("crates/rumoca-sim", "prepare_runtime_observed", HRW),
         StageKind::Simulation => (
             "crates/rumoca-sim",
             "simulate_prepared_runtime_with_optional_step_records",
+            HRW,
         ),
     };
     json!({
@@ -1763,11 +1791,16 @@ pub(crate) fn phase_source(stage: StageKind) -> Value {
                  these itself: it calls the session compile, \
                  rumoca_sim::prepare_runtime_observed and the integration \
                  (hrw/src/worker.rs, hrw/src/worker/preparation.rs), and this names \
-                 where inside those calls the stage's work happens.",
+                 where inside those calls the stage's work happens. called_from is \
+                 the source tree that makes the call: hrw/src for HRW's own calls.",
         "crate": krate,
         "entry": entry,
+        "called_from": called_from,
     })
 }
+
+/// `phase_source`'s `called_from` for a call HRW itself makes, from `hrw/src`.
+pub(crate) const HRW: &str = "hrw/src";
 
 /// All the context needed to write one focus file.
 ///

@@ -1994,6 +1994,105 @@ mod tests {
         );
     }
 
+    /// **Every `phase_source` entry is called from where it says, outside test code.**
+    ///
+    /// The test above checks that each named function *exists*, and on the 0.11.0
+    /// rebase it passed three stale entries: `Session::resolved` (a mode the
+    /// worker avoids), `Session::compile_model_strict_reachable_with_recovery` (the
+    /// cached compile; HRW runs the uncached one) and `to_dae_with_evidence` (the
+    /// session had moved to `to_dae_with_options`). All three still existed, and
+    /// the first two were still called elsewhere in Rumoca, so only a check of
+    /// *who* calls an entry could have caught them.
+    ///
+    /// Each entry carries `called_from`: `hrw/src` for a call HRW makes, or the
+    /// crate whose code makes it inside one of HRW's calls. The function's last
+    /// `::` segment must appear there as a call, in a file that is not a test
+    /// file, above the file's first `#[cfg(test)]` line, and not in a comment.
+    ///
+    /// **What this does not prove**: that the call is on the run that simulates.
+    /// A crate can call a function on a path the session never takes. Step 3d of
+    /// `docs/updating-rumoca.md` and the real-path tests in `worker::tests` carry
+    /// that; this catches the cheaper drift, a roster name the named caller no
+    /// longer uses.
+    #[test]
+    fn every_phase_source_entry_is_called_where_it_says() {
+        let root = workspace_root();
+        let uncalled: Vec<String> = crate::worker::StageKind::ALL
+            .iter()
+            .filter_map(|&stage| {
+                let doc = crate::bridge::phase_source(stage);
+                let entry = doc["entry"].as_str().unwrap_or_default();
+                let called_from = doc["called_from"].as_str().unwrap_or_default();
+                let head = entry.split([' ', '(']).next().unwrap_or_default();
+                let leaf = head.rsplit("::").next().unwrap_or(head);
+                let scope = root.join(called_from);
+                let called = !called_from.is_empty()
+                    && rust_source_texts().iter().any(|(path, text)| {
+                        path.starts_with(&scope)
+                            && !is_test_source(path)
+                            && text.contains(leaf)
+                            && production_lines(text).any(|line| calls_function(line, leaf))
+                    });
+                (!called).then(|| format!("{stage:?}: `{leaf}` from `{called_from}`"))
+            })
+            .collect();
+        assert!(
+            uncalled.is_empty(),
+            "phase_source names entries their stated caller does not call outside tests \
+             (fix the entry, or its called_from): {uncalled:#?}",
+        );
+    }
+
+    /// A file that holds only tests: one under a `tests/` directory, or named
+    /// `tests.rs`, `*_tests.rs` or `tests_*.rs`.
+    fn is_test_source(path: &Path) -> bool {
+        let in_tests_dir = path.components().any(|c| c.as_os_str() == "tests");
+        let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or("");
+        in_tests_dir || name == "tests" || name.ends_with("_tests") || name.starts_with("tests_")
+    }
+
+    /// A file's lines above its first inline `#[cfg(test)] mod … {`, without
+    /// comment lines.
+    ///
+    /// Any other `#[cfg(test)]` item drops only its next line. That covers the
+    /// common declaration `#[cfg(test)] mod tests;`, which sits near the top of a
+    /// file and holds no code here: cutting there dropped all of
+    /// `state_selection.rs` on the first run. Cutting at the inline module can
+    /// drop production code written below it, which errs toward reporting an
+    /// entry as uncalled and failing loudly, never toward passing a stale one.
+    fn production_lines(text: &str) -> impl Iterator<Item = &str> {
+        let mut lines = text.lines();
+        std::iter::from_fn(move || {
+            loop {
+                let line = lines.next()?;
+                if line.trim() == "#[cfg(test)]" {
+                    let next = lines.next().unwrap_or_default().trim();
+                    if next.starts_with("mod ") && next.ends_with('{') {
+                        return None;
+                    }
+                    continue;
+                }
+                if !line.trim_start().starts_with("//") {
+                    return Some(line);
+                }
+            }
+        })
+    }
+
+    /// `line` calls `name`: the name starts a word, is followed by `(`, and is
+    /// not the name of the function being defined.
+    fn calls_function(line: &str, name: &str) -> bool {
+        let pattern = format!("{name}(");
+        line.match_indices(&pattern).any(|(at, _)| {
+            let before = &line[..at];
+            let starts_word = !before
+                .chars()
+                .next_back()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
+            starts_word && !before.trim_end().ends_with("fn")
+        })
+    }
+
     /// Does a Rust symbol exist, as a **definition** rather than a mention?
     ///
     /// **Deliberately conservative, and the direction matters.** This test *fails
