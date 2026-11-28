@@ -146,6 +146,7 @@ pub mod stage_tabs;
 pub mod stage_view;
 pub mod sub_view_rows;
 pub mod survey;
+pub mod sweep_watchdog;
 pub mod tarjan_anim;
 pub mod tearing_anim;
 #[cfg(test)]
