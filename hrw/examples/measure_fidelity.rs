@@ -19,6 +19,11 @@
 //! growth across chunks but not within one, and its free-RAM check ran between
 //! chunks, the one moment it cannot help. Only process exit releases everything.
 //!
+//! **It also drives the MSL survey** (`--runner survey`, 2026-11-28), under the
+//! same guards, and `--slice i/N` splits the list across drivers run in parallel.
+//! Run long jobs in their own systemd scope (`docs/long-runs.md`): a process the
+//! kernel kills for memory inside VS Code's scope takes VS Code down with it.
+//!
 //! **One guard the script does not have**: it refuses to start when the
 //! `fidelity_msl` binary is older than the source it is built from. A stale
 //! release binary swept with code predating a day's accuracy fixes once, and
@@ -30,8 +35,30 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime};
 
+/// Which corpus runner the watchdog drives, one model per process.
+#[derive(Clone, Copy, PartialEq)]
+enum Runner {
+    /// `fidelity_msl`, the fidelity sweep. The default.
+    Fidelity,
+    /// `survey_msl`, the MSL survey (`--runner survey`, added 2026-11-28 after one
+    /// model grew to 7 GB in five seconds and took a six-shard survey, and VS Code,
+    /// down with it). A model the watchdog stops still gets a survey row, whose
+    /// outcome is the verdict (`hrw::survey::SurveyRow::unmeasured`).
+    Survey,
+}
+
+impl Runner {
+    fn binary(self) -> &'static str {
+        match self {
+            Runner::Fidelity => "fidelity_msl",
+            Runner::Survey => "survey_msl",
+        }
+    }
+}
+
 /// Everything the command line can set.
 struct Options {
+    runner: Runner,
     models: Vec<String>,
     out: PathBuf,
     profile: PathBuf,
@@ -67,8 +94,8 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let exe = runner_path();
-    if let Err(message) = check_runner(&exe, options.allow_stale) {
+    let exe = runner_path(options.runner);
+    if let Err(message) = check_runner(&exe, options.runner, options.allow_stale) {
         eprintln!("{message}");
         std::process::exit(2);
     }
@@ -89,13 +116,31 @@ fn parse_options() -> Result<Options, String> {
                 .map_err(|_| format!("{flag}: `{v}` is not a number"))
         })
     };
-    let models = if let Some(file) = value("--models-file") {
+    let runner = match value("--runner").as_deref() {
+        None | Some("fidelity") => Runner::Fidelity,
+        Some("survey") => Runner::Survey,
+        Some(other) => return Err(format!("--runner: `{other}` is not fidelity or survey")),
+    };
+    if runner == Runner::Survey && value("--only-checks").is_some() {
+        return Err("--only-checks selects fidelity checks; the survey has none".to_owned());
+    }
+    let mut models = if let Some(file) = value("--models-file") {
         let text =
             std::fs::read_to_string(&file).map_err(|e| format!("--models-file {file}: {e}"))?;
         wd::parse_model_list(&text)
     } else {
         wd::parse_model_list(&value("--models").unwrap_or_default())
     };
+    // `--slice i/N`: every Nth model from the i-th, so N drivers in parallel
+    // cover the list exactly once, each with its own --out and --profile.
+    if let Some(slice) = value("--slice") {
+        let (i, n) = slice
+            .split_once('/')
+            .and_then(|(i, n)| Some((i.parse::<usize>().ok()?, n.parse::<usize>().ok()?)))
+            .filter(|(i, n)| *n > 0 && i < n)
+            .ok_or(format!("--slice: `{slice}` is not i/N with 0 <= i < N"))?;
+        models = models.into_iter().skip(i).step_by(n).collect();
+    }
     if models.is_empty() {
         return Err(
             "give --models 'a,b,c' or --models-file <path>, and --out, --profile".to_owned(),
@@ -119,6 +164,7 @@ fn parse_options() -> Result<Options, String> {
         .map(|v| wd::parse_model_list(&v))
         .unwrap_or_else(|| vec![Verdict::AbortedFreeRam.as_str()]);
     Ok(Options {
+        runner,
         models,
         out,
         profile,
@@ -132,43 +178,55 @@ fn parse_options() -> Result<Options, String> {
     })
 }
 
-/// The `fidelity_msl` binary beside this one, in `target/release/examples/`.
-fn runner_path() -> PathBuf {
+/// The runner binary beside this one, in `target/release/examples/`.
+fn runner_path(runner: Runner) -> PathBuf {
     let here = std::env::current_exe().expect("current_exe");
-    here.with_file_name(format!("fidelity_msl{}", std::env::consts::EXE_SUFFIX))
+    here.with_file_name(format!(
+        "{}{}",
+        runner.binary(),
+        std::env::consts::EXE_SUFFIX
+    ))
 }
 
 /// Refuse a missing runner, or one older than any source it is built from.
-fn check_runner(exe: &Path, allow_stale: bool) -> Result<(), String> {
+fn check_runner(exe: &Path, runner: Runner, allow_stale: bool) -> Result<(), String> {
+    let name = runner.binary();
     let built = std::fs::metadata(exe)
         .and_then(|m| m.modified())
         .map_err(|_| {
             format!(
-                "no runner at {}: cargo build -p hrw --release --example fidelity_msl",
+                "no runner at {}: cargo build -p hrw --release --example {name}",
                 exe.display()
             )
         })?;
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let workspace = root.parent().expect("workspace root").to_path_buf();
     let mut newest: Option<(SystemTime, PathBuf)> = None;
-    for dir in [
-        root.join("src"),
-        root.join("examples"),
-        workspace.join("crates"),
-    ] {
+    for dir in [root.join("src"), workspace.join("crates")] {
         newest_rs(&dir, &mut newest);
+    }
+    // Of `examples/`, only the runner's own file is in the runner. Counting the
+    // whole directory refused a current runner after an edit to this driver.
+    let own = root.join("examples").join(format!("{name}.rs"));
+    if let Ok(time) = std::fs::metadata(&own).and_then(|m| m.modified())
+        && newest.as_ref().is_none_or(|(t, _)| time > *t)
+    {
+        newest = Some((time, own));
     }
     match newest {
         Some((time, path)) if time > built && !allow_stale => Err(format!(
             "the runner is older than {}: rebuild with cargo build -p hrw --release \
-             --example fidelity_msl (or pass --allow-stale to sweep the old code on purpose)",
+             --example {name} (or pass --allow-stale to sweep the old code on purpose)",
             path.display()
         )),
         _ => Ok(()),
     }
 }
 
-/// The newest `.rs` file under `dir`, skipping build output.
+/// The newest `.rs` file under `dir`, skipping build output and test-only files,
+/// which a release runner does not contain (a `tests/` directory, `tests.rs`,
+/// `*_tests.rs`). Counting them made the guard refuse a current runner after a
+/// test edit on its first day.
 fn newest_rs(dir: &Path, newest: &mut Option<(SystemTime, PathBuf)>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -176,11 +234,14 @@ fn newest_rs(dir: &Path, newest: &mut Option<(SystemTime, PathBuf)>) {
     for entry in entries.flatten() {
         let path = entry.path();
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let stem = path.file_stem().and_then(|n| n.to_str()).unwrap_or("");
         if path.is_dir() {
-            if !matches!(name, "target" | "node_modules" | ".git") {
+            if !matches!(name, "target" | "node_modules" | ".git" | "tests") {
                 newest_rs(&path, newest);
             }
         } else if path.extension().is_some_and(|x| x == "rs")
+            && stem != "tests"
+            && !stem.ends_with("_tests")
             && let Ok(time) = entry.metadata().and_then(|m| m.modified())
             && newest.as_ref().is_none_or(|(t, _)| time > *t)
         {
@@ -322,10 +383,24 @@ fn run_one(
     total: usize,
 ) -> (u64, f64, Verdict) {
     let temp = std::env::temp_dir();
-    let err_file = temp.join("fid-one.err");
+    // Per driver process, so drivers run in parallel over `--slice`s do not share
+    // a file. (`fid-phase.txt` is the runner's own name and stays shared, so slow-
+    // model narration is only reliable with one fidelity driver at a time.)
+    let err_file = temp.join(format!("fid-one-{}.err", std::process::id()));
     let phase_file = temp.join("fid-phase.txt");
     // A stale marker from the previous model must not read as this one's phase.
     let _ = std::fs::remove_file(&phase_file);
+    // A survey model being run again has a row from its earlier run (the row a
+    // stopped model gets). Drop it, or the survey's `--resume` skips the model and
+    // the old row scores `ok`. The fidelity runner writes no row for a stopped
+    // model, so a row there means it was measured and resuming past it is right.
+    if options.runner == Runner::Survey
+        && let Ok(text) = std::fs::read_to_string(&options.out)
+        && let Some(kept) = wd::without_rows(&text, model)
+    {
+        std::fs::write(&options.out, kept)
+            .unwrap_or_else(|e| panic!("cannot rewrite {}: {e}", options.out.display()));
+    }
 
     let mut command = Command::new(exe);
     // Passed as one argument, so names with spaces (ModelicaReference's quoted
@@ -333,11 +408,19 @@ fn run_one(
     command
         .args(["--models", model, "--out"])
         .arg(&options.out)
-        .args(["--resume", "--max-models", "1", "--rebuild-every", "1"]);
-    if let Some(checks) = &options.only_checks {
-        command.args(["--only-checks", checks]);
+        .arg("--resume");
+    match options.runner {
+        Runner::Fidelity => {
+            command.args(["--max-models", "1", "--rebuild-every", "1"]);
+            if let Some(checks) = &options.only_checks {
+                command.args(["--only-checks", checks]);
+            }
+        }
+        // One model per process, so the survey's own session rebuilds never fire.
+        Runner::Survey => {}
     }
-    let stdout = std::fs::File::create(temp.join("fid-one.out")).expect("stdout file");
+    let stdout = std::fs::File::create(temp.join(format!("fid-one-{}.out", std::process::id())))
+        .expect("stdout file");
     let stderr = std::fs::File::create(&err_file).expect("stderr file");
     let started = Instant::now();
     let mut child = match command
@@ -417,6 +500,16 @@ fn run_one(
             wd::report_has_row(report.as_deref(), model),
         )
     });
+    // A survey row for a model the survey did not finish, so the survey stays one
+    // row per model and says why this one has no measurements.
+    if options.runner == Runner::Survey && verdict != Verdict::Ok {
+        let has_rows = std::fs::read_to_string(&options.out).is_ok_and(|t| !t.trim().is_empty());
+        if !has_rows {
+            append_line(&options.out, hrw::survey::SurveyRow::HEADER);
+        }
+        let row = hrw::survey::SurveyRow::unmeasured(model, &verdict.as_str());
+        append_line(&options.out, &row.to_csv());
+    }
     let peak_mb = (peak_gb * 1024.0).round() as u64;
     (peak_mb, started.elapsed().as_secs_f64(), verdict)
 }

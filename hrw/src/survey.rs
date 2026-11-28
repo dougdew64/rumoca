@@ -163,6 +163,24 @@ impl SurveyRow {
             && (self.structural == "ok"
                 || (self.structural == "singular" && self.index_reduced == "ok"))
     }
+
+    /// The row for a model the survey process did not finish: killed by the
+    /// watchdog, crashed, or exited without writing a row.
+    ///
+    /// **`outcome` is the watchdog's verdict** (`aborted:proc-ceiling`,
+    /// `crashed:exit-101`, `no-row`…), so the survey stays one row per model and
+    /// says why a row has no measurements, rather than leaving a gap the merge
+    /// would read as a smaller corpus. Added 2026-11-28, when one MSL model grew to
+    /// 7 GB in five seconds and took a six-shard survey and VS Code down with it.
+    pub fn unmeasured(name: &str, outcome: &str) -> SurveyRow {
+        SurveyRow {
+            name: name.to_owned(),
+            kind: classify(name),
+            package: package_of(name),
+            outcome: outcome.to_owned(),
+            ..Default::default()
+        }
+    }
 }
 
 /// The marker for a model above the survey's size cap, whose preparation was not run.
@@ -984,6 +1002,23 @@ mod tests {
         }
         assert!(checked >= 20, "only {checked} specimens reached a DAE");
         assert!(problems.is_empty(), "{problems:#?}");
+    }
+
+    /// A row for a model the watchdog stopped says why, round-trips, and never
+    /// counts as solvable.
+    #[test]
+    fn an_unmeasured_row_says_why_and_is_not_solvable() {
+        let row = SurveyRow::unmeasured(
+            "Modelica.Blocks.Examples.Noise.Utilities.Parts.MotorWithCurrentControl",
+            "aborted:proc-ceiling",
+        );
+        assert_eq!(row.package, "Blocks");
+        assert!(!row.is_solvable());
+        let text = format!("{}\n{}\n", SurveyRow::HEADER, row.to_csv());
+        let parsed = parse_csv(&text);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].outcome, "aborted:proc-ceiling");
+        assert_eq!(parsed[0].name, row.name);
     }
 }
 
