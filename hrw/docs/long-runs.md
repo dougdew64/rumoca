@@ -177,6 +177,26 @@ Start-Transcript -Path C:\Users\dougd\rumoca-runs\fid-full.log
 Stop-Transcript
 ```
 
+**On Linux, `examples/measure_fidelity.rs` is the same driver** *(added 2026-11-28)*: the same
+guards, verdicts, profile format and resume rules, with the decisions in `src/sweep_watchdog.rs`
+where they are tested. It reads `/proc` and refuses to run elsewhere, so the script stays the
+Windows driver. Flags are the script's in kebab case (`--models-file`, `--out`, `--profile`,
+`--min-free-gb`, `--max-proc-gb`, `--sample-ms`, `--timeout-sec`, `--retry-verdicts`,
+`--only-checks`). It also **refuses a `fidelity_msl` older than any `.rs` it is built from**, the
+stale-binary trap below, unless given `--allow-stale`. Free RAM is `MemAvailable`, not `MemFree`,
+which reads low on a healthy Linux machine because of the page cache.
+
+```bash
+cargo build -p hrw --release --example fidelity_msl --example measure_fidelity
+cut -d, -f1 hrw/docs/reports/msl-survey.csv | tail -n +2 | sort > all-models.txt
+target/release/examples/measure_fidelity --models-file all-models.txt \
+  --out fid-full.csv --profile fid-full-memory.csv 2>&1 | tee fid-full.log
+```
+
+Every verdict was exercised on real MSL models on 2026-11-28: `ok`, `no-row` (a name that matches
+nothing), `aborted:proc-ceiling` (`--max-proc-gb 0.02`), `aborted:timeout` (`--timeout-sec 1`),
+the resume, and the stale-runner refusal.
+
 **Build the RELEASE example first**, or the script throws before doing anything:
 
 ```powershell
