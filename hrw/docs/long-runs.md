@@ -111,17 +111,33 @@ function Get-Stable($p) {
 Compare-Object (Get-Stable a.csv) (Get-Stable b.csv)   # no output = agreement
 ```
 
-**On Linux** *(2026-11-28)*, the same six shards and merge:
+**On Linux, one model per process under the watchdog, inside its own memory-capped scope**
+*(2026-11-28)*. **Do not run the six unguarded shards above on Linux.** On 2026-11-28 they took
+VS Code down within two minutes: `Modelica.Blocks.Examples.Noise.Utilities.Parts.MotorWithCurrentControl`
+(662 equations) grows to about 7 GB in five seconds in the real preparation. The kernel killed
+only that shard, but it ran inside VS Code's systemd scope, and **systemd stops a whole scope
+whose process the kernel OOM-kills**, VS Code included. Two defences, both needed:
+
+- **`measure_fidelity --runner survey`** runs `survey_msl --models <one>` per process under the
+  sweep's guards. A model it stops still gets a survey row whose `outcome` is the verdict
+  (`aborted:proc-ceiling`, `crashed:signal-9` when the scope's cap fires first, `no-row`).
+- **`systemd-run --user --scope -p MemoryMax=… -p OOMPolicy=continue`** gives the run its own
+  scope, so a kill stays inside it. Keep the drivers' `--max-proc-gb` times their count below
+  `MemoryMax`, so the watchdog's verdict comes first.
 
 ```bash
-cargo build -p hrw --release --example survey_msl
-for i in 0 1 2 3 4 5; do
-  target/release/examples/survey_msl --slice $i/6 --rebuild-every 200 --out /tmp/part-$i.csv &
-done
-wait
-target/release/examples/survey_msl --merge /tmp/part-0.csv,/tmp/part-1.csv,/tmp/part-2.csv,/tmp/part-3.csv,/tmp/part-4.csv,/tmp/part-5.csv \
-  --out hrw/docs/reports/msl-survey.csv
+cargo build -p hrw --release --example survey_msl --example measure_fidelity
+cut -d, -f1 hrw/docs/reports/msl-survey.csv | tail -n +2 | LC_ALL=C sort > all-models.txt
+systemd-run --user --scope -p MemoryMax=10G -p MemorySwapMax=0 -p OOMPolicy=continue bash -c '
+  for i in 0 1 2; do
+    target/release/examples/measure_fidelity --runner survey --slice $i/3 --models-file all-models.txt \
+      --out part-$i.csv --profile mem-$i.csv --max-proc-gb 3 > driver-$i.log 2>&1 &
+  done; wait'
+target/release/examples/survey_msl --merge part-0.csv,part-1.csv,part-2.csv --out hrw/docs/reports/msl-survey.csv
 ```
+
+The model list comes from the committed survey, so this needs one to exist. **On Windows the unguarded shards carry the
+same model**: the hazard is that model, not Linux, though Windows has no scope to stop.
 
 **Since 2026-11-28 the structural columns come from the run that simulates**
 (`survey::RunColumns`), so a survey from before that date is not comparable on `structural`,

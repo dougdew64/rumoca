@@ -176,6 +176,29 @@ pub fn report_has_row(report: Option<&str>, model: &str) -> bool {
         .any(|line| line.starts_with(&plain) || line.starts_with(&quoted))
 }
 
+/// `report` without `model`'s rows, or `None` when it has none.
+///
+/// **What a retry needs before it runs a model again.** A stopped model keeps
+/// a row saying why (`SurveyRow::unmeasured`), and both runners' `--resume`
+/// skip any model that has a row. Without this, a retried model would be
+/// skipped, exit 0 with its old row present, and score `ok`: the false `ok`
+/// this driver exists to prevent, arriving through the retry path.
+pub fn without_rows(report: &str, model: &str) -> Option<String> {
+    let plain = format!("{model},");
+    let quoted = format!("\"{model}\",");
+    let mut removed = false;
+    let mut kept = String::with_capacity(report.len());
+    for line in report.lines() {
+        if line.starts_with(&plain) || line.starts_with(&quoted) {
+            removed = true;
+        } else {
+            kept.push_str(line);
+            kept.push('\n');
+        }
+    }
+    removed.then_some(kept)
+}
+
 /// Split a model list given one per line or comma-separated, dropping blanks.
 pub fn parse_model_list(text: &str) -> Vec<String> {
     text.split([',', '\n'])
@@ -386,6 +409,17 @@ mod tests {
         assert_eq!(name, "structural");
         assert!((inside.unwrap() - 85.8).abs() < 1e-9);
         assert_eq!(phase_and_time_in("parse", 5.0), ("parse".to_owned(), None));
+    }
+
+    /// A retry removes exactly the model's own rows, so `--resume` runs it again.
+    #[test]
+    fn a_retry_drops_only_the_models_own_rows() {
+        let report = "name,x\nA.B,1\nA.BC,2\n\"A.B\",3\n";
+        assert_eq!(
+            without_rows(report, "A.B").as_deref(),
+            Some("name,x\nA.BC,2\n")
+        );
+        assert_eq!(without_rows(report, "Z"), None);
     }
 
     /// One per line or comma-separated, the forms `--models-file` accepts.
