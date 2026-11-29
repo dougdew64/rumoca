@@ -98,14 +98,16 @@ pub fn guard(incoming: usize, existing: Option<usize>, force: bool) -> Verdict {
 /// it does *not* cover has to be readable from the artifact itself. Two failure
 /// modes are distinguished because they mean different things:
 ///
-/// - **memory** — the model wants more than the machine can safely provide. A
-///   fact about the hardware.
-/// - **time** — the model exceeded the run's budget. A fact about the run
-///   configuration.
+/// - **memory** — the model's process wanted more than the run allowed it.
+/// - **time** — the model exceeded the run's budget.
 ///
-/// **Neither is a finding about HRW or Rumoca**, and the sentence says so in
-/// those words, because a reader who assumes otherwise has been misled by our
-/// own artifact.
+/// **An unchecked model is neither a pass nor a correctness finding**, and the
+/// sentence says so. **It does not say whose memory it was.** Until 2026-11-29
+/// it called every stop "a limit of the machine, not a finding about HRW or
+/// Rumoca", and the 0.11.0 sweep made that false: the process is HRW's whole
+/// pipeline, and HRW's own step capture (the Structural tab's `Source` steps)
+/// took `PlanarLoops_analytic` from 2.2 GB to 9.9 GB. The sweep cannot tell
+/// those causes apart, so the sentence names the pipeline and claims no cause.
 ///
 /// Returns an empty string when nothing was skipped — silence is correct there,
 /// and a "0 models were not checked" sentence would be noise.
@@ -148,7 +150,7 @@ pub fn not_checked_sentence(profile: &[ProfileRow]) -> String {
     if !ceiling.is_empty() {
         let worst = ceiling.iter().map(|r| r.peak_ws_mb).max().unwrap_or(0);
         parts.push(format!(
-            "{} model(s) exceeded the memory this machine can safely provide \
+            "{} model(s) exceeded the run's per-process memory ceiling \
              (observed above {:.1} GB and still growing when stopped) and were NOT checked",
             ceiling.len(),
             worst as f64 / 1024.0,
@@ -164,8 +166,8 @@ pub fn not_checked_sentence(profile: &[ProfileRow]) -> String {
         return String::new();
     }
     format!(
-        "{}. These are limits of the machine and the run configuration, not findings \
-         about HRW or Rumoca.",
+        "{}. An unchecked model is neither a pass nor a correctness finding. The memory \
+         is the whole pipeline the sweep runs, HRW's own trace capture included.",
         parts.join("; "),
     )
 }
@@ -366,7 +368,7 @@ mod tests {
         ];
         let s = not_checked_sentence(&mixed);
         assert!(
-            s.contains("2 model(s) exceeded the memory"),
+            s.contains("2 model(s) exceeded the run's per-process memory ceiling"),
             "counts the memory aborts: {s}"
         );
         assert!(
@@ -378,8 +380,14 @@ mod tests {
             "counts timeouts separately: {s}"
         );
         assert!(
-            s.contains("not findings about HRW or Rumoca"),
+            s.contains("neither a pass nor a correctness finding"),
             "and disclaims the reading a maintainer would otherwise make: {s}",
+        );
+        // The claim it made until 2026-11-29, false once HRW's own capture was
+        // measured as the cause of some stops (see `not_checked_sentence`).
+        assert!(
+            !s.contains("limits of the machine") && !s.contains("not findings about HRW"),
+            "the sentence must not attribute the memory to the machine: {s}",
         );
     }
 
