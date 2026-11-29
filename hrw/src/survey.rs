@@ -172,6 +172,8 @@ impl SurveyRow {
     /// says why a row has no measurements, rather than leaving a gap the merge
     /// would read as a smaller corpus. Added 2026-11-28, when one MSL model grew to
     /// 7 GB in five seconds and took a six-shard survey and VS Code down with it.
+    /// (That memory was HRW's own capture keeping every analysis's steps, not
+    /// Rumoca; see `preparation_trace::StepCapture`.)
     pub fn unmeasured(name: &str, outcome: &str) -> SurveyRow {
         SurveyRow {
             name: name.to_owned(),
@@ -226,7 +228,10 @@ impl RunColumns {
         use rumoca_phase_structural::preparation_trace::{
             self as trace, AnalysisContext, PreparationEvent,
         };
-        trace::start_capture();
+        // No steps: the columns read outcomes only. Keeping every analysis's steps
+        // made the survey measure HRW's capture instead of Rumoca: 9 MSL models
+        // passed 9 GB that Rumoca prepares in under 1 GB (2026-11-28).
+        trace::start_capture_with(trace::StepCapture::None);
         let mut blocks = None;
         let mut lowered = false;
         let result = rumoca_sim::prepare_runtime_observed(

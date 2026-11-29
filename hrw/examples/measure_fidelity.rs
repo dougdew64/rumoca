@@ -42,7 +42,8 @@ enum Runner {
     Fidelity,
     /// `survey_msl`, the MSL survey (`--runner survey`, added 2026-11-28 after one
     /// model grew to 7 GB in five seconds and took a six-shard survey, and VS Code,
-    /// down with it). A model the watchdog stops still gets a survey row, whose
+    /// down with it; the memory was HRW's capture, since bounded by
+    /// `preparation_trace::StepCapture`). A model the watchdog stops still gets a survey row, whose
     /// outcome is the verdict (`hrw::survey::SurveyRow::unmeasured`).
     Survey,
 }

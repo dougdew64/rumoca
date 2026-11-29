@@ -91,7 +91,14 @@ pub(super) fn observe(dae: &rumoca_ir_dae::Dae, opts: &rumoca_sim::SimOptions) -
         view.continuous_equation(index)
             .map(|equation| crate::dae_expr_format::format_equation(view, equation))
     })));
-    structural_trace::start_capture();
+    // Steps only for `Source`, the one analysis whose steps any tab or animation
+    // reads. Keeping every analysis's steps (`start_capture`) took one MSL
+    // transformer's preparation from 0.8 GB to 3.2 GB and another past 10 GB:
+    // the reducer analyses each candidate it tries. Outcomes, incidences and
+    // reduction records are kept for every analysis either way.
+    structural_trace::start_capture_with(structural_trace::StepCapture::Only(vec![
+        AnalysisContext::Source,
+    ]));
     solve_trace::start_capture();
     let source_map = dae.source_map();
     let mut lowered = None;
@@ -517,6 +524,10 @@ pub(super) fn structural_stage(
             empty,
         );
     };
+    // `observe` keeps the Source analysis's steps (`StepCapture::Only`), so this
+    // is always `Some`; an empty trace stands in rather than a panic in the worker.
+    let fallback = rumoca_phase_structural::StructuralTrace::default();
+    let trace = trace.as_ref().unwrap_or(&fallback);
     let frames = StructuralFrames {
         matching: trace.matching().cloned().collect(),
         tarjan: trace
