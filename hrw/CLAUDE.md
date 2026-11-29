@@ -27,7 +27,8 @@ implementation choice to [`DECISIONS.md`](DECISIONS.md) with a one-line rational
 **[`docs/working-with-doug.md`](docs/working-with-doug.md) — read it too.** Who Doug is and
 how he learns, which nothing else in this repository carries. The short form:
 
-- **THE DESTINATION IS A CAREER IN V&V** *(2026-09-19)* — the direction stated on 2026-08-22,
+- **THE DESTINATION IS A CAREER IN VVUQ, SPECIALISING IN SCENARIO VALIDATION** *(2026-09-19,
+  charter §1; say VVUQ, not V&V, which drops the UQ)* — the direction stated on 2026-08-22,
   *"the guy robotics engineers ask to fix their simulation failures"*, now named. **Use the
   practitioners' term over a clearer home-grown one and say which standard it comes from**
   (ASME VVUQ 1-2022, NASA-STD-7009, ISO 21448 / 34502, UL 4600), and **name the technique**
@@ -38,6 +39,10 @@ how he learns, which nothing else in this repository carries. The short form:
   [`docs/vvuq-programme.md`](docs/vvuq-programme.md)** — three gaps, five stages, the standards
   roster. **Read it before choosing what to work on next**, and note Decision 17 is a
   tie-breaker among options already equal on learning value, never a licence on its own.
+  **Scenario validation is a chain, not run analysis** — operating domain (ISO 34503),
+  scenario selection and coverage (ISO 34502), acceptance criteria, the safety case (UL 4600) —
+  and the programme carries it, with the standards for **robots** (ISO 10218, ISO/TS 15066,
+  ANSI/A3 R15.08) beside the automotive ones. Cite standards from that roster, not from here.
 - **Decades of C/C++/Java, new to Rust and egui — and TRANSLATE TO CONTEMPORARY C++, not Java**
   *(2026-09-20; he is ramping up on C++17/20/23 and no longer writes Java)*. The gap is *idiom*,
   not concepts, and modern C++ is the closer target: `Option` ≈ `std::optional`, `Result` ≈
