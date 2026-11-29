@@ -77,8 +77,14 @@ fn the_split_entry_integrates_exactly_as_the_unobserved_run() {
         let (split, steps) =
             crate::simulate_prepared_runtime_with_optional_step_records(runtime, &opts).unwrap();
         assert_eq!(split.names, unobserved.names, "{name}");
-        assert_eq!(split.times, unobserved.times, "{name}: different sample times");
-        assert_eq!(split.data, unobserved.data, "{name}: integrated differently");
+        assert_eq!(
+            split.times, unobserved.times,
+            "{name}: different sample times"
+        );
+        assert_eq!(
+            split.data, unobserved.data,
+            "{name}: integrated differently"
+        );
         paths.push((name, steps.is_some()));
     }
     // Non-vacuity: step records exist only on the BDF path (the RK-like host
@@ -284,6 +290,8 @@ fn the_live_listener_hears_exactly_the_captured_preparation() {
             } => captured_analyses.push((
                 *context,
                 trace
+                    .as_ref()
+                    .expect("start_capture keeps every analysis's steps")
                     .records
                     .iter()
                     .map(|record| format!("{record:?}"))
@@ -309,5 +317,62 @@ fn the_live_listener_hears_exactly_the_captured_preparation() {
     assert_eq!(
         heard.reductions, captured_reductions,
         "the live reduction records differ from the captured ones"
+    );
+}
+
+/// **A step policy changes what is remembered, never what preparation does.**
+/// The same high-index model prepared under `StepCapture::All` and under
+/// `StepCapture::Only([Source])` runs the same analyses with the same outcomes
+/// and the same reduction records; only the steps differ, and only where the
+/// policy says. Without this, a cheaper capture could silently show a different
+/// run, which is the one thing the capture must never do.
+#[test]
+fn a_step_policy_changes_only_which_steps_are_kept() {
+    use rumoca_phase_structural::preparation_trace::{
+        self as structural_trace, AnalysisContext, PreparationEvent, StepCapture,
+    };
+
+    let model = compile(TIED_MASSES, "TiedMasses");
+    let run = |steps: StepCapture| {
+        structural_trace::start_capture_with(steps);
+        let _ = crate::prepare_runtime_observed(&model, &auto_options(), |_| {});
+        structural_trace::take_capture()
+    };
+    let summary = |events: &[PreparationEvent]| -> Vec<String> {
+        events
+            .iter()
+            .map(|event| match event {
+                PreparationEvent::StructuralAnalysis {
+                    context, outcome, ..
+                } => format!("{context:?} {outcome:?}"),
+                other => format!("{other:?}"),
+            })
+            .collect()
+    };
+    let all = run(StepCapture::All);
+    let source_only = run(StepCapture::Only(vec![AnalysisContext::Source]));
+    assert_eq!(
+        summary(&all),
+        summary(&source_only),
+        "the step policy changed the preparation's analyses or records"
+    );
+
+    let mut non_source = 0;
+    for event in &source_only {
+        if let PreparationEvent::StructuralAnalysis { context, trace, .. } = event {
+            if *context == AnalysisContext::Source {
+                assert!(
+                    trace.as_ref().is_some_and(|t| !t.records.is_empty()),
+                    "the Source analysis lost the steps the policy keeps"
+                );
+            } else {
+                non_source += 1;
+                assert!(trace.is_none(), "{context:?} kept steps the policy drops");
+            }
+        }
+    }
+    assert!(
+        non_source > 0,
+        "a high-index model must run analyses beyond Source, or this checks nothing"
     );
 }
