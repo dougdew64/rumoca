@@ -528,31 +528,41 @@ impl StructuralObserver for StructuralRecorder {
 /// installed, the moment the step happens — so a tool can *watch* the analyses
 /// the real solve runs, not only read them afterwards. One record serves both,
 /// so the live steps and the captured trace cannot disagree.
+///
+/// **When the scope's [`crate::preparation_trace::StepCapture`] does not keep
+/// this context's steps, it records nothing**: no record is built, kept or
+/// handed to the listener, and [`Self::finish`] returns `None`. The analysis it
+/// observes is the same either way; only what is remembered of it differs.
 pub(crate) struct PreparationRecorder {
     context: crate::preparation_trace::AnalysisContext,
-    recorder: StructuralRecorder,
+    recorder: Option<StructuralRecorder>,
 }
 
 impl PreparationRecorder {
-    /// Announce the analysis to the live listener and start recording it.
+    /// Announce the analysis to the live listener and start recording it, if
+    /// the open scope keeps this context's steps.
     pub(crate) fn begin(context: crate::preparation_trace::AnalysisContext) -> Self {
         crate::preparation_trace::notify_begin(context);
         Self {
             context,
-            recorder: StructuralRecorder::default(),
+            recorder: crate::preparation_trace::keeps_steps(context)
+                .then(StructuralRecorder::default),
         }
     }
 
-    pub(crate) fn finish(self) -> StructuralTrace {
-        self.recorder.finish()
+    pub(crate) fn finish(self) -> Option<StructuralTrace> {
+        self.recorder.map(StructuralRecorder::finish)
     }
 }
 
 impl StructuralObserver for PreparationRecorder {
     fn observe(&mut self, event: StructuralEvent<'_>) {
+        let Some(recorder) = self.recorder.as_mut() else {
+            return;
+        };
         let record = StructuralRecord::from_event(event);
         crate::preparation_trace::notify_step(self.context, &record);
-        self.recorder.records.push(record);
+        recorder.records.push(record);
     }
 }
 

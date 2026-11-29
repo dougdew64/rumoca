@@ -38,9 +38,19 @@
 //!
 //! # Cost
 //!
-//! While open, every analysis's matching, Tarjan and tearing steps are kept,
-//! so a scope should wrap **one model's** preparation. [`take_capture`] both
-//! drains and closes.
+//! A scope should wrap **one model's** preparation; [`take_capture`] both
+//! drains and closes it.
+//!
+//! **Step traces dominate the cost, and the caller chooses which to keep**
+//! ([`StepCapture`]). Every recorded step snapshots the algorithm's state
+//! (a matching step the whole `match_eq` array), and one preparation can run
+//! many analyses: index reduction analyses each candidate system it tries. One
+//! MSL transformer model (`Modelica.Electrical.Machines.BasicMachines.Transformers.Dy.Dy01`)
+//! ran 145 analyses, about 3,300 matching steps each over 365 rows, so keeping
+//! every step took its preparation from 0.8 GB to 3.2 GB; another model passed
+//! 10 GB. [`start_capture`] keeps every step, as it always has;
+//! [`start_capture_with`] keeps steps only where a caller will read them. The
+//! outcomes, incidences and reduction records are kept either way.
 
 use std::cell::RefCell;
 
@@ -123,8 +133,10 @@ pub enum PreparationEvent {
         incidence: Option<CapturedIncidence>,
         /// The report on success; the analysis's own error otherwise.
         outcome: Result<StructuralReport, StructuralError>,
-        /// Every matching, Tarjan and tearing step this analysis took.
-        trace: StructuralTrace,
+        /// Every matching, Tarjan and tearing step this analysis took, or
+        /// `None` when the scope's [`StepCapture`] did not keep this context's
+        /// steps. `None` is never "took no steps": that is an empty trace.
+        trace: Option<StructuralTrace>,
     },
     /// One reduction record, exactly as [`crate::inspect_prepare_for_solve`]
     /// reports it.
@@ -152,10 +164,59 @@ thread_local! {
     static RENDERER: RefCell<Option<EquationRenderer>> = const { RefCell::new(None) };
 }
 
-/// **Begin capturing structural preparation on this thread.** Nothing is
-/// recorded until this is called; a scope already open is restarted empty.
+/// Which analyses of a scope keep their matching, Tarjan and tearing steps.
+///
+/// Everything else an analysis reports (context, incidence, outcome) and every
+/// reduction record and alias quotient is kept whatever this says. See the
+/// module's *Cost* section for why the steps are the part worth choosing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum StepCapture {
+    /// Every analysis keeps its steps.
+    #[default]
+    All,
+    /// Only analyses run under one of these contexts keep their steps.
+    Only(Vec<AnalysisContext>),
+    /// No analysis keeps its steps.
+    None,
+}
+
+impl StepCapture {
+    /// Does an analysis under `context` keep its steps?
+    pub fn keeps(&self, context: AnalysisContext) -> bool {
+        match self {
+            StepCapture::All => true,
+            StepCapture::Only(contexts) => contexts.contains(&context),
+            StepCapture::None => false,
+        }
+    }
+}
+
+thread_local! {
+    /// The open scope's step policy; [`StepCapture::All`] when none is open.
+    static STEPS: RefCell<StepCapture> = const { RefCell::new(StepCapture::All) };
+}
+
+/// **Begin capturing structural preparation on this thread**, keeping every
+/// analysis's steps. Nothing is recorded until this is called; a scope already
+/// open is restarted empty.
 pub fn start_capture() {
+    start_capture_with(StepCapture::All);
+}
+
+/// [`start_capture`], keeping steps only as `steps` says.
+///
+/// An analysis whose steps are not kept runs the same analysis with a recorder
+/// that stores nothing, so the outcome is unchanged; its event carries
+/// `trace: None`, and a live listener hears its [`LiveStep::AnalysisBegin`]
+/// but none of its steps.
+pub fn start_capture_with(steps: StepCapture) {
+    STEPS.with(|slot| *slot.borrow_mut() = steps);
     CAPTURE.with(|capture| *capture.borrow_mut() = Some(Vec::new()));
+}
+
+/// Does the open scope keep the steps of an analysis under `context`?
+pub(crate) fn keeps_steps(context: AnalysisContext) -> bool {
+    capturing() && STEPS.with(|slot| slot.borrow().keeps(context))
 }
 
 /// Install (or with `None`, remove) a renderer for captured incidence rows.
@@ -175,6 +236,7 @@ pub fn set_equation_renderer(renderer: Option<EquationRenderer>) {
 /// Returns empty if no scope was open, which is the honest answer: nothing was
 /// requested, so nothing was recorded.
 pub fn take_capture() -> Vec<PreparationEvent> {
+    STEPS.with(|slot| *slot.borrow_mut() = StepCapture::All);
     CAPTURE
         .with(|capture| capture.borrow_mut().take())
         .unwrap_or_default()
@@ -220,7 +282,9 @@ thread_local! {
 ///
 /// It is called only while a capture scope is open ([`start_capture`]), because
 /// the steps it receives are the ones the capture records: the listener sees
-/// the run the capture describes, one step at a time, and cannot change it.
+/// the run the capture describes, one step at a time, and cannot change it. It
+/// hears every analysis begin, and the steps only of analyses whose steps the
+/// scope keeps ([`StepCapture`]).
 pub fn set_live_listener(listener: Option<LiveListener>) {
     LIVE.with(|slot| *slot.borrow_mut() = listener);
 }
@@ -273,7 +337,7 @@ pub(crate) fn emit_analysis<'dae>(
     view: dae::DaeView<'dae>,
     incidence: &Incidence<'dae>,
     sorted: &Result<SortedDae<'dae>, StructuralError>,
-    trace: StructuralTrace,
+    trace: Option<StructuralTrace>,
 ) {
     let outcome = match sorted {
         Ok(sorted) => Ok(crate::structural_report_from_sorted(view, sorted)),
@@ -293,7 +357,8 @@ pub(crate) fn emit_failed_incidence(context: AnalysisContext, error: &Structural
         context,
         incidence: None,
         outcome: Err(error.clone()),
-        trace: StructuralTrace::default(),
+        // No analysis ran, so a kept trace is empty; an unkept one is `None`.
+        trace: keeps_steps(context).then(StructuralTrace::default),
     });
 }
 
@@ -381,5 +446,26 @@ mod tests {
         assert_eq!(take_capture().len(), 1);
         assert!(!capturing(), "take_capture must close the scope");
         assert!(take_capture().is_empty());
+    }
+
+    #[test]
+    fn a_step_policy_keeps_only_the_contexts_it_names_and_ends_with_its_scope() {
+        assert!(
+            !keeps_steps(AnalysisContext::Source),
+            "no scope keeps nothing"
+        );
+        start_capture_with(StepCapture::Only(vec![AnalysisContext::Source]));
+        assert!(keeps_steps(AnalysisContext::Source));
+        assert!(!keeps_steps(AnalysisContext::HolonomicCandidate));
+        let _ = take_capture();
+        start_capture();
+        assert!(
+            keeps_steps(AnalysisContext::HolonomicCandidate),
+            "a policy must not outlive the scope it was given for",
+        );
+        let _ = take_capture();
+        start_capture_with(StepCapture::None);
+        assert!(!keeps_steps(AnalysisContext::Source));
+        let _ = take_capture();
     }
 }
