@@ -210,7 +210,12 @@ fn watch_real_preparation(
     on_step: impl FnMut(rumoca_phase_structural::preparation_trace::LiveStep<'_>) + 'static,
 ) {
     use rumoca_phase_structural::preparation_trace as trace;
-    trace::start_capture();
+    // The listener hears the steps the capture keeps, and the session forwards only
+    // the first Source analysis's, so keep Source steps only, as the compile does
+    // (`worker::preparation::observe`, which carries the memory measurements).
+    trace::start_capture_with(trace::StepCapture::Only(vec![
+        trace::AnalysisContext::Source,
+    ]));
     trace::set_live_listener(Some(Box::new(on_step)));
     let _ = rumoca_sim::prepare_runtime_observed(dae, &rumoca_sim::SimOptions::default(), |_| {});
     trace::set_live_listener(None);

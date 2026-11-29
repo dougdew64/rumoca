@@ -10177,6 +10177,48 @@ fn the_run_integrates_the_preparation_the_tabs_show() {
     );
 }
 
+/// **The compile's capture keeps steps for the Source analysis and no other.**
+///
+/// Every step trace snapshots the algorithm's state, and index reduction analyses
+/// each candidate it tries: keeping all of them took one MSL transformer from 0.8 GB
+/// to 3.2 GB and another past 10 GB, the memory that took VS Code down on
+/// 2026-11-28. The Structural tab's animations read only the Source analysis's
+/// steps, so `preparation::observe` keeps only those. This runs `observe` itself on
+/// a high-index specimen, so it checks the capture the compile really opens.
+#[test]
+#[cfg_attr(
+    not(feature = "slow-tests"),
+    ignore = "compile-heavy; run with --features slow-tests"
+)]
+fn the_compile_keeps_steps_only_for_the_source_analysis() {
+    use rumoca_phase_structural::preparation_trace::{AnalysisContext, PreparationEvent};
+    let FromWorker::Compiled { dae, .. } =
+        crate::worker::test_msl::compile_specimen_shared("CartesianPendulum")
+    else {
+        panic!("expected Compiled");
+    };
+    let prep =
+        super::preparation::observe(&dae.expect("a DAE"), &rumoca_sim::SimOptions::default());
+    let mut others = 0;
+    for event in &prep.structural {
+        if let PreparationEvent::StructuralAnalysis { context, trace, .. } = event {
+            if *context == AnalysisContext::Source {
+                assert!(
+                    trace.as_ref().is_some_and(|t| !t.records.is_empty()),
+                    "the Source analysis lost the steps the Structural tab animates",
+                );
+            } else {
+                others += 1;
+                assert!(trace.is_none(), "{context:?} kept steps no tab reads");
+            }
+        }
+    }
+    assert!(
+        others > 0,
+        "a high-index model runs analyses beyond Source, or this checks nothing"
+    );
+}
+
 /// **No tab is built from a phase HRW runs itself.**
 ///
 /// Every call from HRW's production code into a Rumoca phase or `rumoca-sim`, and
