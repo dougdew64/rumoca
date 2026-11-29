@@ -44,15 +44,30 @@ say which standard it comes from** — that rule is on the mandatory reading pat
 | **ISO 26262** | automotive functional safety — hazards from **malfunction**. The baseline the rest extend. |
 | **ISO 21448 (SOTIF)** | hazards from **correct but inadequate** function — performance limitations with no fault present. The reason autonomy needs more than ISO 26262. |
 | **ISO 34502** | **scenario-based safety evaluation** — the standard closest to what Doug called *"scenario validation"*. |
+| **ISO 34503:2023** | **the operational design domain (ODD) specification** — a hierarchical taxonomy for the conditions a system is designed to operate in, and a format for stating them. It defines what the scenarios must cover, so it comes before ISO 34502 in the chain. Aimed at levels 3 and 4; ISO names **insurers** among its intended users. |
 | **IEEE 2846** | formalising the **assumptions** a safety model rests on — the assumption layer made explicit and checkable. |
 | **ISO/TR 4804** | safety and cybersecurity for automated driving systems; V&V guidance specific to ADS. |
 | **UL 4600** | **the safety case** for autonomous products — the structured argument that evidence supports the claim. The document that decides whether everything above adds up. |
 
-**Confidence note, and it matters because this list will be cited.** The two tables above were
+### Robot safety — what a robot must meet, as opposed to a car
+
+**Added 2026-11-29.** The autonomy table above is written for road vehicles, while Doug's robots
+are not cars: arms and mobile robots on a floor. These are the product-safety standards for
+those, and where a scenario campaign for a robot would take its hazards and limits from.
+
+| standard | what it owns |
+|---|---|
+| **ISO 10218-1:2025 / ISO 10218-2:2025** | **industrial robots**: Part 1 the robot itself (as partly completed machinery), Part 2 the robot application and cell. Revised February 2025. |
+| **ISO/TS 15066:2016** | **collaborative robots** — limits on force and pressure a robot may apply to each body region when contact with a person is permitted. **Whether ISO 10218-2:2025 absorbed it is unsettled**: ISO's page says Part 2 *complements* it, and a 2026 preprint compares the two clause by clause. Check before citing either as superseding the other. |
+| **ANSI/A3 R15.08-1, -2, -3** | **industrial mobile robots** (US): Part 1 the robot (2020, reaffirmed 2026), Part 2 integration (2023), Part 3 the end user. |
+| **ISO 3691-4** | **driverless industrial trucks and their systems** — the international counterpart for mobile robots, sold jointly with R15.08-1. **Current edition not confirmed** (the 2020 edition shows as historical). |
+
+**Confidence note, and it matters because this list will be cited.** The first two tables were
 assembled from search on 2026-09-19 and from ASME's own description of its VVUQ standards; the
 autonomy roster (ISO 26262, ISO 21448, IEEE 2846, ISO 34502, ISO/TR 4804, UL 4600) came from a
-published survey naming them as one assurance landscape. **`ISO 34503` — operating design domain
-taxonomy — is believed relevant and was NOT verified**; check it before citing.
+published survey naming them as one assurance landscape. **`ISO 34503` was unverified until
+2026-11-29**, when ISO's catalogue confirmed it (Edition 1, August 2023). The robot-safety table was
+checked against ISO's and ANSI's own pages that day; clause-level content was not read.
 <!-- unbuilt: doc_citations::vvuq_standards_roster_is_verified -->
 
 ## Background — what Doug has already built, and why it re-ranks the gaps
