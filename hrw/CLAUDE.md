@@ -592,8 +592,9 @@ the next phase touches — is procedure and lives there.
 > to show both plans). Step 10 is done on Linux; steps 8 (Doug's smoke test) and 9 (About reads
 > 0.11.0) are done, and step 11's tech-debt sweep ran on 2026-11-28 (its open items, two of them
 > Doug's decisions, are in `docs/tech-debt.md` under *Open items the 2026-11-28 post-rebase
-> sweep found*). **Still open: two parts of step 10**, the MSL fidelity sweep (which runs on
-> Linux since 2026-11-28, `examples/measure_fidelity.rs`) and the System Modeler oracle
+> sweep found*). The MSL fidelity sweep ran on Linux 2026-11-29 (`examples/measure_fidelity.rs`):
+> 2,776 checked, no violations, 15 unchecked because HRW's own step capture outgrows 8 GB
+> (`docs/tech-debt.md` open item 13). **Still open: the System Modeler oracle**
 > (Windows only until Wolfram's tools are installed here; Doug's call), **and the check of the base against
 > the `v0.11.0` tag** (`docs/updating-rumoca.md` step 0b; no tag as of 2026-11-28). Progress is recorded in
 > `DECISIONS.md`, 2026-11-28. The `rumoca` CLI crate now needs `libudev` to build
