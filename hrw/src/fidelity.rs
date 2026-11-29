@@ -139,7 +139,9 @@ impl RealRunOracles {
         use rumoca_phase_structural::preparation_trace::{
             self as trace, AnalysisContext, PreparationEvent,
         };
-        trace::start_capture();
+        // No steps: F2 reads outcomes and incidences only. See
+        // `worker::preparation::observe` for what keeping every step costs.
+        trace::start_capture_with(trace::StepCapture::None);
         let mut reduced = None;
         let _ = rumoca_sim::prepare_runtime_observed(
             dae,

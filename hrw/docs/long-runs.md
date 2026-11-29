@@ -114,9 +114,17 @@ Compare-Object (Get-Stable a.csv) (Get-Stable b.csv)   # no output = agreement
 **On Linux, one model per process under the watchdog, inside its own memory-capped scope**
 *(2026-11-28)*. **Do not run the six unguarded shards above on Linux.** On 2026-11-28 they took
 VS Code down within two minutes: `Modelica.Blocks.Examples.Noise.Utilities.Parts.MotorWithCurrentControl`
-(662 equations) grows to about 7 GB in five seconds in the real preparation. The kernel killed
-only that shard, but it ran inside VS Code's systemd scope, and **systemd stops a whole scope
-whose process the kernel OOM-kills**, VS Code included. Two defences, both needed:
+(662 equations) grew to about 7 GB in five seconds. The kernel killed only that shard, but it
+ran inside VS Code's systemd scope, and **systemd stops a whole scope whose process the kernel
+OOM-kills**, VS Code included.
+
+**The memory was HRW's capture, not Rumoca** — found the same day, after this text first said
+otherwise. The fork's `preparation_trace` kept every structural analysis's step trace, each step
+a full snapshot, and index reduction analyses every candidate it tries: 145 analyses for one
+transformer model. With the capture's steps off, Rumoca prepares every one of these models in
+under 1 GB; `preparation_trace::StepCapture` now keeps only the steps a caller reads (Source for
+the tabs, none for the survey and F2). The guards below stay, because the next large model is
+not known in advance. Two defences, both needed:
 
 - **`measure_fidelity --runner survey`** runs `survey_msl --models <one>` per process under the
   sweep's guards. A model it stops still gets a survey row whose `outcome` is the verdict
