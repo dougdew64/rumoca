@@ -240,7 +240,12 @@ pub(crate) fn specimen_source_ui(
                         // One pass produces both colour and click
                         // targets, so the two cannot disagree about
                         // where a run of text begins and ends.
-                        let segments = crate::source_view::segments(line, line_tokens, &spans);
+                        let segments = crate::source_view::segments(
+                            line,
+                            line_tokens,
+                            highlight.colours(i),
+                            &spans,
+                        );
                         // **Reserve a paint slot behind the row**, then fill it
                         // after layout if this is the line a jump landed on. The
                         // same trick `tree.rs` uses for its jump wash and hover
@@ -293,7 +298,11 @@ pub(crate) fn specimen_source_ui(
                                     }
                                     None => {
                                         let mut rt = egui::RichText::new(seg.text).monospace();
-                                        if let Some(c) = crate::colors::syntax_color(seg.kind, dark)
+                                        // The shared colouring (Rumoca over the lexer),
+                                        // as the report and the guide paint it.
+                                        if let Some(c) = seg
+                                            .colour
+                                            .and_then(|k| crate::colors::semantic_color(k, dark))
                                         {
                                             rt = rt.color(c);
                                         }

@@ -223,6 +223,37 @@ pub fn syntax_color(kind: crate::modelica_lex::TokenKind, dark_mode: bool) -> Op
     })
 }
 
+/// The colour for a kind of Rumoca's semantic tokens (`crate::source_tokens`), or
+/// `None` for the default text colour. **The one palette for source colouring**: HRW's
+/// egui source pane uses it, and the report's and guide's pages get CSS generated from
+/// it (`source_tokens::page_css`), so the views cannot colour Modelica differently.
+///
+/// The kinds the lexer also knows reuse [`syntax_color`] exactly, so text that does not
+/// parse (and so falls back to the lexer) looks the same. Variables and operators stay
+/// in the default colour, as identifiers do, so clickable and tracked highlights remain
+/// the loudest thing on screen.
+pub fn semantic_color(
+    kind: crate::source_tokens::SemanticKind,
+    dark_mode: bool,
+) -> Option<Color32> {
+    use crate::modelica_lex::TokenKind as T;
+    use crate::source_tokens::SemanticKind as K;
+    match (kind, dark_mode) {
+        (K::Keyword, _) => syntax_color(T::Keyword, dark_mode),
+        (K::Type | K::Class | K::Namespace, _) => syntax_color(T::Type, dark_mode),
+        (K::Number, _) => syntax_color(T::Number, dark_mode),
+        (K::String, _) => syntax_color(T::String, dark_mode),
+        (K::Comment, _) => syntax_color(T::Comment, dark_mode),
+        (K::Function, true) => Some(Color32::from_rgb(0xDC, 0xDC, 0xAA)),
+        (K::Function, false) => Some(Color32::from_rgb(0x79, 0x5E, 0x26)),
+        (K::Parameter, true) => Some(Color32::from_rgb(0x9C, 0xDC, 0xFE)),
+        (K::Parameter, false) => Some(Color32::from_rgb(0x00, 0x10, 0x80)),
+        (K::Constant, true) => Some(Color32::from_rgb(0x4F, 0xC1, 0xFF)),
+        (K::Constant, false) => Some(Color32::from_rgb(0x00, 0x70, 0xC1)),
+        (K::Variable | K::Operator, _) => None,
+    }
+}
+
 /// Grid line alpha multiplier for canvas matrix views.
 pub const GRID_ALPHA: f32 = 0.3;
 

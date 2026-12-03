@@ -697,13 +697,14 @@ pub fn render_html(data: &serde_json::Value) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Compilation: {title}</title>\n<style>{CSS}{view_css}</style>\n</head>\n<body>\n\
+         <title>Compilation: {title}</title>\n<style>{CSS}{view_css}{token_css}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
          <script>{view_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
         title = escape_html(title),
         data = embeddable_json(data),
         view_css = crate::flatten_view::FLATTEN_VIEW_CSS,
+        token_css = crate::source_tokens::page_css(),
         view_js = crate::flatten_view::FLATTEN_VIEW_JS,
     )
 }

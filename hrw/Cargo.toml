@@ -85,6 +85,12 @@ rumoca-core = { workspace = true }
 rumoca-compile = { path = "../crates/rumoca-compile", features = ["tracing"] }
 rumoca-ir-ast = { path = "../crates/rumoca-ir-ast" }
 rumoca-phase-parse = { path = "../crates/rumoca-phase-parse" }
+# **Rumoca's language server, for its semantic tokens only** (`src/source_tokens.rs`;
+# approved by Doug 2026-12-03). Every HRW source view colours Modelica as the Rumoca
+# extension does, from one function. Already a workspace member; the workspace
+# declares it without `server` and `simulation`, so neither tower-lsp nor rumoca-sim
+# comes with it.
+rumoca-tool-lsp = { path = "../crates/rumoca-tool-lsp", default-features = false }
 # Arc 2 increment 2: instantiate + instanced-typecheck the model directly, to
 # render the InstancedTree overlay (which the high-level pipeline doesn't expose).
 rumoca-phase-instantiate = { path = "../crates/rumoca-phase-instantiate" }

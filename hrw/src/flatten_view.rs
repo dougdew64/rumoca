@@ -79,6 +79,9 @@ pub struct FlattenView {
     pub connects: Vec<ConnectStatement>,
     /// The model's source, by line, when it is a file.
     pub source: Option<Vec<String>>,
+    /// The source's colouring, line by line (`crate::source_tokens::colour_lines`):
+    /// the same Rumoca-over-lexer colouring HRW's source pane paints.
+    pub source_colours: Option<Vec<Vec<crate::source_tokens::ColourSpan>>>,
 }
 
 /// Build the view from the Flatten and Resolve stages' values, the captured connection
@@ -135,6 +138,7 @@ pub fn build(
         sets,
         connects,
         source: source_text.map(|t| t.lines().map(str::to_owned).collect()),
+        source_colours: source_text.map(crate::source_tokens::colour_lines),
     }
 }
 
@@ -256,6 +260,7 @@ impl FlattenView {
                 "line": c.line, "a": c.a, "b": c.b, "sets": c.sets,
             })).collect::<Vec<_>>(),
             "source": self.source,
+            "source_colours": self.source_colours.as_deref().map(crate::source_tokens::colours_json),
         })
     }
 }
@@ -270,8 +275,9 @@ pub const FLATTEN_VIEW_CSS: &str = r#"
 .flatten-view .fv-src { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); white-space: pre; }
 .flatten-view .fv-line { padding: 0 0.6rem 0 0; }
 .flatten-view .fv-line .no { display: inline-block; width: 2.6rem; text-align: right; margin-right: 0.6rem; opacity: 0.5; }
-.flatten-view .fv-link { color: var(--vscode-textLink-foreground, #3794ff); cursor: pointer; text-decoration: none; }
-.flatten-view .fv-link:hover { color: var(--vscode-textLink-activeForeground, #3794ff); text-decoration: underline; }
+.flatten-view .fv-link { cursor: pointer; text-decoration: underline;
+  text-decoration-color: var(--vscode-textLink-foreground, #3794ff); text-underline-offset: 3px; }
+.flatten-view .fv-link:hover { text-decoration-thickness: 2px; }
 .flatten-view .fv-group { padding: 0.3rem 0.6rem 0.1rem; font-weight: 600; font-size: 0.9em; opacity: 0.85; }
 .flatten-view .fv-eq { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); padding: 0 0.6rem 0 1.2rem; }
 .flatten-view .fv-eq .no { opacity: 0.5; margin-right: 0.5rem; }
@@ -305,6 +311,19 @@ pub const FLATTEN_VIEW_JS: &str = r#"
     ['binding', 'Bindings'],
     ['other', 'Other'],
   ];
+  // Paint text[from, to) into parent, colouring the runs Rust classified
+  // (`source_tokens::colour_lines`, as [start16, end16, class] per line).
+  function paint(parent, text, spans, from, to) {
+    let at = from;
+    for (const [start, end, cls] of spans) {
+      const a = Math.max(start, from), b = Math.min(end, to);
+      if (b <= a) continue;
+      if (a > at) parent.append(text.slice(at, a));
+      parent.append(el('span', cls, text.slice(a, b)));
+      at = b;
+    }
+    if (at < to) parent.append(text.slice(at, to));
+  }
   window.hrwDrawFlattenView = function (box, view, opts) {
     opts = opts || {};
     box.classList.add('flatten-view');
@@ -332,11 +351,14 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       view.source.forEach((text, i) => {
         const row = el('div', 'fv-line');
         row.append(el('span', 'no', String(i + 1)));
+        const spans = (view.source_colours && view.source_colours[i]) || [];
         const c = connectAt.get(i + 1);
         if (c && c.sets.length) {
-          // Only the statement is the link, not its indentation or the line number.
+          // Only the statement is the link, not its indentation or the line number;
+          // its text keeps its colouring inside the link.
           const indent = text.match(/^\s*/)[0];
-          const link = el('a', 'fv-link', text.slice(indent.length));
+          const link = el('a', 'fv-link');
+          paint(link, text, spans, indent.length, text.length);
           link.title = 'Show the equations of the connection set(s) this connect belongs to';
           row.append(indent, link);
           row.classList.add('connect');
@@ -347,7 +369,7 @@ pub const FLATTEN_VIEW_JS: &str = r#"
             show(rows.find((r) => r.classList.contains('fv-eq')));
           });
         } else {
-          row.append(text);
+          paint(row, text, spans, 0, text.length);
         }
         src.append(row);
       });
@@ -551,6 +573,9 @@ mod tests {
           const link = document.querySelector('.fv-line.connect .fv-link');
           out.link_text = link.textContent;
           out.link_has_href = link.hasAttribute('href');
+          out.link_classes = Array.from(link.querySelectorAll('span')).map((x) => x.className);
+          out.line1_classes = Array.from(document.querySelectorAll('.fv-line')[0].querySelectorAll('span'))
+            .map((x) => x.className);
           link.click();
           out.after_line = lit();
           document.querySelector('.fv-eq[data-set="1"]').click();
@@ -570,6 +595,22 @@ mod tests {
             out["link_has_href"], false,
             "no href for VS Code's webview to scroll to"
         );
+        assert!(
+            out["link_classes"]
+                .as_array()
+                .is_some_and(|c| !c.is_empty()),
+            "the linked statement keeps its colouring: {}",
+            out["link_classes"]
+        );
+        assert!(
+            out["line1_classes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|c| c == "tk-keyword"),
+            "`model` is painted as a keyword: {}",
+            out["line1_classes"]
+        );
         assert_eq!(
             out["after_line"],
             json!([
@@ -583,6 +624,27 @@ mod tests {
             out["after_eq"],
             json!(["line 3  connect(src.p, R.p);", "eq [\"equations\",\"2\"]"]),
             "an equation lights its set's line"
+        );
+    }
+
+    /// **The pages colour a source exactly as HRW's source pane does**: both take
+    /// `source_tokens::colour_lines`, checked line by line on a real specimen file.
+    #[test]
+    fn the_pages_colour_as_hrws_source_pane_does() {
+        let text = include_str!("../specimens/Drivetrain.mo");
+        let view = build(&json!({ "equations": [] }), &[], None, Some(text));
+        let pane = crate::source_view::SourceHighlight::new(text);
+        let colours = view.source_colours.expect("a source has colours");
+        assert_eq!(colours.len(), text.lines().count());
+        for (i, line) in colours.iter().enumerate() {
+            assert_eq!(line.as_slice(), pane.colours(i), "line {}", i + 1);
+        }
+        assert!(
+            colours
+                .iter()
+                .flatten()
+                .any(|c| c.kind == crate::source_tokens::SemanticKind::Type),
+            "Drivetrain's component types are coloured as types"
         );
     }
 
