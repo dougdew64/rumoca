@@ -270,7 +270,8 @@ pub const FLATTEN_VIEW_CSS: &str = r#"
 .flatten-view .fv-src { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); white-space: pre; }
 .flatten-view .fv-line { padding: 0 0.6rem 0 0; }
 .flatten-view .fv-line .no { display: inline-block; width: 2.6rem; text-align: right; margin-right: 0.6rem; opacity: 0.5; }
-.flatten-view .fv-line.connect { cursor: pointer; text-decoration: underline dotted #c96442; }
+.flatten-view .fv-link { color: var(--vscode-textLink-foreground, #3794ff); cursor: pointer; text-decoration: none; }
+.flatten-view .fv-link:hover { color: var(--vscode-textLink-activeForeground, #3794ff); text-decoration: underline; }
 .flatten-view .fv-group { padding: 0.3rem 0.6rem 0.1rem; font-weight: 600; font-size: 0.9em; opacity: 0.85; }
 .flatten-view .fv-eq { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); padding: 0 0.6rem 0 1.2rem; }
 .flatten-view .fv-eq .no { opacity: 0.5; margin-right: 0.5rem; }
@@ -330,17 +331,23 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       const connectAt = new Map(view.connects.map((c) => [c.line, c]));
       view.source.forEach((text, i) => {
         const row = el('div', 'fv-line');
-        row.append(el('span', 'no', String(i + 1)), text);
+        row.append(el('span', 'no', String(i + 1)));
         const c = connectAt.get(i + 1);
         if (c && c.sets.length) {
+          // Only the statement is the link, not its indentation or the line number.
+          const indent = text.match(/^\s*/)[0];
+          const link = el('a', 'fv-link', text.slice(indent.length));
+          link.title = 'Show the equations of the connection set(s) this connect belongs to';
+          row.append(indent, link);
           row.classList.add('connect');
           row.dataset.sets = c.sets.join(' ');
-          row.title = 'Show the equations of the connection set(s) this connect belongs to';
-          row.addEventListener('click', () => {
+          link.addEventListener('click', () => {
             const sel = c.sets.map((s) => `.fv-eq[data-set="${s}"]`).join(',');
             const rows = lit(sel + `, .fv-line[data-sets~="${c.sets[0]}"]`);
             show(rows.find((r) => r.classList.contains('fv-eq')));
           });
+        } else {
+          row.append(text);
         }
         src.append(row);
       });
@@ -541,7 +548,10 @@ mod tests {
             .map((e) => e.classList.contains('fv-eq') ? 'eq ' + e.dataset.path : 'line ' + e.textContent.trim());
           out.rows = document.querySelectorAll('.fv-eq').length;
           out.connect_lines = document.querySelectorAll('.fv-line.connect').length;
-          document.querySelector('.fv-line.connect').click();
+          const link = document.querySelector('.fv-line.connect .fv-link');
+          out.link_text = link.textContent;
+          out.link_has_href = link.hasAttribute('href');
+          link.click();
           out.after_line = lit();
           document.querySelector('.fv-eq[data-set="1"]').click();
           out.after_eq = lit();
@@ -552,6 +562,14 @@ mod tests {
             serde_json::from_str(&result).unwrap_or_else(|e| panic!("{result:?}: {e}"));
         assert_eq!(out["rows"], 3);
         assert_eq!(out["connect_lines"], 1, "only the connect line is linked");
+        assert_eq!(
+            out["link_text"], "connect(src.p, R.p);",
+            "the link is the statement, not its indentation or line number"
+        );
+        assert_eq!(
+            out["link_has_href"], false,
+            "no href for VS Code's webview to scroll to"
+        );
         assert_eq!(
             out["after_line"],
             json!([
