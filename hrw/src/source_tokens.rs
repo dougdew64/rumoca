@@ -1,7 +1,7 @@
 //! **Modelica colouring by grammar, from Rumoca's own language server.**
 //!
 //! One function, [`classify`], used by every source view: HRW's egui source pane and
-//! the report's and guide's side-by-side view. It parses the text with Rumoca's parser
+//! the report's side-by-side Flatten view. It parses the text with Rumoca's parser
 //! and asks Rumoca's language server for its semantic tokens
 //! (`rumoca_tool_lsp::handle_semantic_tokens`, the code the Rumoca VS Code extension
 //! colours Modelica with), so HRW colours Modelica exactly as Rumoca's editor does

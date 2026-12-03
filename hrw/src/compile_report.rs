@@ -1131,8 +1131,18 @@ const JS: &str = r#"
       walkView.where.textContent =
         `${stop.stage_name}: ${stop.path.length ? stop.path.join(' > ') : '(whole stage)'}`;
       walkView.prose.innerHTML = stop.html;
-      const row = reveal(stop.stage, stop.path);
       for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
+      if (!stop.path.length) {
+        // A whole stage: its top, where a stage's view (Flatten's source beside its
+        // equations) sits above the raw tree, just below the sticky bars.
+        const stage = document.getElementById('stage-' + stop.stage);
+        stage.open = true;
+        stage._fill();
+        stage.scrollIntoView({ block: 'start' });
+        window.scrollBy(0, -bars.offsetHeight - 8);
+        return;
+      }
+      const row = reveal(stop.stage, stop.path);
       if (row) {
         row.classList.add('current');
         row.scrollIntoView({ block: 'center' });
@@ -2088,5 +2098,54 @@ pub(crate) mod tests {
             out["status3"], "Stop 2 of 2",
             "back from the first wraps to the last"
         );
+    }
+
+    /// **A stop on a whole stage lands on the stage's top**, where Flatten's view sits
+    /// above the raw tree, just below the sticky bars; it marks no tree row. (The guide's
+    /// Flatten chapter opens Drivetrain's report this way.)
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn a_whole_stage_stop_lands_on_the_stage_top() {
+        let mut data = follow_fixture();
+        let walk = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": [], "text": "The whole stage." },
+        ]));
+        attach_walk(&mut data, &walk).unwrap();
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          // Room above and below, so landing on the stage needs a scroll.
+          const gap = document.createElement('div');
+          gap.style.height = '3000px';
+          document.querySelector('.bars').after(gap);
+          document.body.append(Object.assign(document.createElement('div'), { style: 'height:3000px' }));
+          document.querySelector('.walk button[title="Next stop"]').click(); await wait(20);
+          const stage = document.getElementById('stage-flatten');
+          const bars = document.querySelector('.bars').getBoundingClientRect();
+          const top = stage.getBoundingClientRect().top;
+          out.open = stage.open;
+          out.below_bars = top >= bars.bottom - 1;
+          out.near_bars = top - bars.bottom < 40;
+          out.where = document.querySelector('.walk-where').textContent;
+          out.current = !!document.querySelector('.current');
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["open"], true);
+        assert_eq!(out["below_bars"], true, "not hidden under the sticky bars");
+        assert_eq!(
+            out["near_bars"], true,
+            "the stage's top, not somewhere inside it"
+        );
+        assert_eq!(out["where"], "Flatten: (whole stage)");
+        assert_eq!(out["current"], false, "no tree row is marked");
     }
 }

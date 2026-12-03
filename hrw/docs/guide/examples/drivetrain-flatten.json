@@ -1,0 +1,12 @@
+{
+  "specimen": "specimens/Drivetrain.mo",
+  "title": "Drivetrain, before and after Flatten",
+  "question": "What does Flatten make of Drivetrain.mo, and how much of it does the source spell out?",
+  "stops": [
+    {
+      "stage": "flatten",
+      "path": [],
+      "text": "**The model as written, beside the 94 equations Flatten makes of it**, grouped by where each one comes from. Notice how little of the right-hand side the left-hand side spells out.\n\n**Click a `connect` line** to light up the equations it led to, or a connection equation to light up its `connect`. Names are coloured by what the flat model says they are, so a parameter and a variable never look alike.\n\nBelow the view is the stage's full value, as Rumoca serializes it."
+    }
+  ]
+}
