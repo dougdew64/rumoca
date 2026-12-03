@@ -6300,3 +6300,72 @@ is the link and "two up" was `~/.vscode`; the arithmetic-only test missed it, an
 against the real install now covers it. Upstream: `examples/simulation/rumoca-scenario.ball.toml`
 fails as documented, because an empty `[signals]` makes `requires_scheduled_loop` true.
 Not yet in `docs/upstream-issues.md`.
+
+## 2026-12-02 — The base moved from `ddbece0d6` to the `v0.11.0` tag (step 0b)
+
+**The condition Doug set on 2026-11-28 is met.** `v0.11.0` was tagged 2026-11-29 at
+`e357a1369`, 25 commits after our base, which is its ancestor. The 251 fork commits were
+rebased onto the tag (`pre-v0.11.0-tag-move` marks the old tip). Three conflicts:
+`rumoca-compile`'s typecheck call, reshaped upstream to return unit-metadata warnings (the
+three `observe::record_*` calls kept their places in the new `match`); the same crate's
+`source_roots` exports (both sides kept); and `Cargo.lock` (re-locked in its own commit). The
+fork's crate diff is 56 files before and after; `hrw/` is byte-identical. The rebase's
+conflict markers carried a carriage return, because the fork's commit subjects end in one.
+
+**Step 3d — the 23 commits on the path that simulates** (`cargo tree` roster; (V) = checked
+in code or traces):
+
+- `1a7533ae9` OpenModelica compatibility policies: none — opt-in, and HRW's session is
+  `SessionConfig::default()`, strict (V, code). **But it moved the Typecheck entry point** to
+  `typecheck_instanced_with_unit_metadata_policy`; `phase_source` fixed in `f77c084c1`, caught
+  by `every_phase_source_entry_is_called_where_it_says` (V).
+- `ee7eadeee` `displayUnit` kept through DAE construction: **DAE tab** gains `display_unit`,
+  schema 54 → 55, in 15 specimens' traces (V, traces).
+- `cfe5192c1` CUDA FMI batching: reaches Solve lowering's code, but the host simulation passes
+  `BINARY64`, which `arithmetic_profile()` already returned, and the event-lowering change is a
+  refactor; Solve lowering traces are byte-identical (V, traces).
+- `092d5a26d` sessions from prepared components; `983222c3b`, `3c9254c55` lint and exports:
+  none — `SimulationSession` and FMI admission, not `prepare_runtime_observed` (V, code).
+- `c4450c801`, `ca42f4a81`, `039fbafaf`, `b0ef7a0d6`, `5227dfb12` solver and runtime:
+  **Simulation** moves at solver tolerance in 11 specimens (worst physical change 2.4e-6 of
+  range; CartesianPendulum's internal `$state_coordinates[1]` minimum moved 1%, a chart
+  coordinate) (V, traces). Which commit causes it was not bisected.
+- `3aeedb552` eval-dae Integer subscripts, `1fb4b7baa` eval-flat output dims, `db1ecd5bd`
+  delay ranges: none in the specimens, whose Flatten and DAE traces show no other change (V,
+  traces); MSL coverage is the survey's.
+- `d357df323`, `7ae7b758e`, `054cf6e26`, `fcfa95c07` GPU, CUDA and Cranelift code generation;
+  `a17ff5b06`, `9b8839930`, `b710a34c3`, `5d39c158f` FMI and Solve IR proofs; `e357a1369` CI:
+  none — code generation, FMI and proof paths HRW's simulation does not take; not separately
+  verified beyond unchanged traces.
+
+**Found by running the fork-changed crates' own tests, none caused by the move** (all four were
+already true before it; nobody had run the `rumoca` crate's architecture tests):
+
+1. `rumoca-phase-dae`'s `value_recursion_bound_is_reported_on_a_small_stack` overflows, because
+   the fork's workspace `Cargo.toml` builds that crate at `opt-level = 0` for stepping; at
+   upstream's level 1 all 535 tests pass (533 at the pristine tag).
+2. Upstream's SPEC_0025 §6 test fails on commit messages containing "claude" or an AI
+   co-author line: 9 of the fork's 29 crate commits.
+3. Upstream's public-API test flags `preparation_trace::set_equation_renderer`, public but
+   called only from `hrw/`.
+4. Upstream's 2,000-line limit (SPEC_0021): the fork pushed four files over it
+   (`rumoca-compile` `session.rs`, `rumoca-phase-structural` `dae_transform.rs`, `rumoca-sim`
+   `diffsol.rs`, `rumoca-solver` `fmi_me/session.rs`).
+
+Each would fail upstream CI on a PR carrying that code or those messages; `docs/tech-debt.md`
+holds them.
+
+**The runs on the tag (2026-12-03):**
+
+- **Survey:** 2,791 models, outcome counts identical to the release commit's (2,074
+  success). Eleven rows changed, all in the speed tier only. Three models hit the 3 GB
+  ceiling and passed at 8 GB.
+- **Fidelity sweep:** 2,776 checked, no violations, and the rows are byte-identical to
+  2026-11-29's once sorted. The same 15 models are unchecked (tech-debt item 13). The promoted
+  report was built from sorted input, so its diff is the metadata and the memory profile.
+- **Step 3c:** every open entry was re-tested or re-checked; each note is in
+  `upstream-issues.md`. Nothing was fixed by the 25 commits. D3 has the same numbers, and
+  `ConnectAcrossDomains` now simulates (all zeros) where 11-28 had not tried. The ignored set
+  is two tests, both pass, and neither waits on an upstream defect.
+
+**Still owed: Doug's smoke test (step 8; About should read 0.11.0) and a force push.**

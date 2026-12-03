@@ -288,6 +288,12 @@ the regression test `a_broken_specimen_does_not_poison_the_next_compile`.
 > `Flange`) no longer fails with "empty system".** Flatten still writes no `Connection` equation,
 > but every stage now reports `Ok`, so the wrong wiring is accepted silently all the way through.
 > It was not simulated. Re-diagnose before filing.
+>
+> **Re-tested on the `v0.11.0` tag, 2026-12-03: unchanged, and now simulated.**
+> `ConnectAcrossDomains` simulates to t = 1, 501 points, every value zero. The tag's opt-in
+> `ConnectorQuantityPolicy::Warn` (#793) does not change the default, so
+> `ConnectSameNamesDifferentQuantity` is still refused. `IncompatibleConnect`'s Flatten trace is
+> byte-identical to the release commit's.
 
 **Severity:** medium. An invalid model is accepted, and the resulting failure is reported
 at the wrong phase with a misleading diagnosis.
@@ -438,6 +444,9 @@ connectors are the same type before their members are paired.
 > definition owner`, and none mentions a cycle. The committed `msl-survey.csv` of 2026-11-07 shows
 > the same message, so the change predates 0.11.0; that is an inference from the CSV. Fifteen
 > identical runs do not prove determinism. Do not file as written.
+>
+> **Re-checked on the `v0.11.0` tag, 2026-12-03, from the survey only:** all six StateGraph
+> rows of `msl-survey.csv` still carry the same semantic-owner message.
 
 **Severity:** low for a user, **real for CI**. A diagnostic whose text changes between
 identical runs breaks golden-file tests and makes log diffs noisy.
@@ -1032,6 +1041,9 @@ gate turned out to be 72 compiles and 10 MSL loads.
 > After adding one workspace document it took **0.854 s**, and after removing and re-adding
 > byte-identical text, **0.915 s**. `invalidate_resolved_state` still clears the whole map
 > (`session_impl_queries.rs:82`).
+>
+> **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection: still present.**
+> `invalidate_resolved_state` still clears the whole map, now at line 125. Not re-timed.
 
 **The question:** should adding, changing or removing one workspace document discard the
 resolved tree of a `DurableExternal` source root that did not change?
@@ -1086,6 +1098,9 @@ keystroke-batch. HRW pays it 72 times per test run.
 > every miss. Three fresh misses against the 556 MB cache took 303 ms, 0 ms and 0 ms. Still true:
 > no `prune_ms` field, and about 240 ms of the first miss is unattributed. Why one prune now costs
 > 0.3 s rather than ~21 s was not established.
+>
+> **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** `rumoca-compile/src/cache.rs`
+> is byte-identical to the release commit's. Not re-timed.
 
 **The question:** should `maybe_prune_cache_after_write` run on every cache miss, synchronously,
 when its cost is a function of the whole cache rather than of what was just written?
@@ -1137,6 +1152,10 @@ is how it was found.
 > **Re-tested on v0.11.0, 2026-11-28: still present.** `IncompatibleConnect`'s Flatten IR still
 > holds `UnconnectedFlow { variable: "a.i" }` twice. The functions this entry cites have moved,
 > and now sit at lines 1117, 1431 and 1479; the "root scope has no parent" clause is at 1492.
+>
+> **Re-tested on the `v0.11.0` tag, 2026-12-03: still present.** `IncompatibleConnect`'s Flatten
+> trace, regenerated on the tag, is byte-identical to the release commit's. The tag edits
+> `equation_generation.rs`, so the line numbers above may have moved.
 
 **Found 2026-08-31**, while auditing which claims in `connect-expansion.md` had no stop to
 test them. **Not adjudicated** — Doug: *"I don't know enough yet to make a call on that."*
@@ -2046,6 +2065,9 @@ way the field worked from 1972 until 1988 — still cannot simulate. See
 > **Re-checked on v0.11.0, 2026-11-28, by inspection: still present.** The pin is unchanged (line
 > 6). Upstream CI still overrides it, and that override now sits at `ci.yml:3083`. This cannot be
 > observed on a Linux machine that has `/usr/bin/python3`.
+>
+> **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** `.cargo/config.toml` did not
+> change.
 
 **Baseline:** `v0.10.0`, found on the `hrw-rebase-0.10.0` branch, 2026-11-03.
 
@@ -2148,6 +2170,8 @@ jobs". So the workspace gate never builds this crate, and the dedicated job sets
 > **Re-checked on v0.11.0, 2026-11-28, by inspection: still present.** The assertion is unchanged
 > (`scenario_config_tests.rs:161`), and production still emits `path.to_string_lossy()`
 > (`scenario_config_api.rs:273`). It cannot be observed on Linux; re-run on Windows before filing.
+>
+> **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** neither file changed.
 
 **Baseline:** `v0.10.0`, found on the `hrw-rebase-0.10.0` branch, 2026-11-03.
 **Severity:** low. A test-only defect, but it makes `cargo test -p rumoca-bind-wasm` red on
@@ -2209,6 +2233,8 @@ failing test in that file on Windows was not investigated.
 > unchanged since 0.10.4. 0.11.0 does add a separate component-*occurrence* field to flat and DAE
 > equations. It was not checked whether that supplies what this entry asks for, and it should be
 > before filing.
+>
+> **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** `provenance.rs` did not change.
 
 **Not a bug — a capability request, and the smallest one this project has found.** Raised
 2026-11-03 while rebasing onto v0.10.0. **Not filed.**
@@ -2354,6 +2380,9 @@ break any citation of `E3`, so this is recorded rather than fixed — **Doug's c
 > asserting one"), so both models fail cleanly here with `history operator 'der' has no matching
 > checked occurrence certificate`. The abort was not re-observed on unpatched upstream. That fix is
 > this entry's natural PR.
+>
+> **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** `temporal.rs` did not change,
+> so all four `.expect`s remain upstream.
 
 **Project:** Rumoca, [CogniPilot/rumoca](https://github.com/CogniPilot/rumoca).
 **Baseline:** `0.10.4`, branch `hrw-rebase-0.10.4` at `f1468a6a`. Reproduced 2026-11-06.
@@ -2533,6 +2562,9 @@ rather than asserted away.
 > `value=5.000000e1`, and `over_init_rc_is_answered` passes. That test dates from 2026-11-03, so
 > the runtime refusal probably existed on 0.10.4 already (an inference). What remains is a missing
 > compile-time diagnostic, not acceptance; re-scope before filing.
+>
+> **Re-tested on the `v0.11.0` tag, 2026-12-03: unchanged.** `OverInitRc`'s trace, regenerated on
+> the tag, differs from the release commit's only by the `displayUnit` fix (#785).
 
 **Project:** Rumoca, [CogniPilot/rumoca](https://github.com/CogniPilot/rumoca).
 **Baseline:** `0.10.4`, branch `hrw-rebase-0.10.4`. Reproduced 2026-11-06.
@@ -2637,6 +2669,9 @@ STRUCTURAL ANALYSIS … the specimen that shows why counting is not enough"*, an
 > `n_rel` 0 → 3 (correct), `n_above` **1 → 4** and `n_below` **1 → 8**, which are exactly the
 > v0.10.4 numbers. **`CLAUDE.md`'s "D3 is probably fixed upstream (#746)" is therefore wrong;** the
 > fix it named did not reach this reproducer.
+>
+> **Re-tested on the `v0.11.0` tag, 2026-12-03: still present, same numbers.** `rumoca sim` to
+> t = 2: `n_rel` 0 → 3, `n_above` 1 → 4, `n_below` 1 → 8.
 
 **Project:** Rumoca, [CogniPilot/rumoca](https://github.com/CogniPilot/rumoca).
 **Baseline:** `0.10.4`, branch `hrw-rebase-0.10.4`. Reproduced 2026-11-08.
