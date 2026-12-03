@@ -1010,7 +1010,10 @@ pub struct App {
     stage_views: StageViewCaches,
     cached_equation_sheet: Option<equation_sheet::EquationSheet>,
     identifier_index: Option<identifier_index::IdentifierIndex>,
-    tracked_identifier: Option<String>,
+    /// *Find variable*: the variable being found (`find.name`, which was the field
+    /// `tracked_identifier` until 2026-12-03), its matches in every stage, and the
+    /// box. See [`crate::find_bar`].
+    find: crate::find_bar::FindState,
     /// **Every algorithm replay the last compile captured**, in one place.
     ///
     /// Six `Vec`s of frames sat directly on `App` until 2026-08-04, when adding the
@@ -1881,7 +1884,7 @@ impl App {
             stage_views: StageViewCaches::default(),
             cached_equation_sheet: None,
             identifier_index: None,
-            tracked_identifier: None,
+            find: Default::default(),
             frames: CompileFrames::default(),
             cached_flat: None,
             compile_views: CompileViewCaches::default(),
@@ -2057,16 +2060,18 @@ impl App {
         // replaced — but only when the specimen changed. See `same_specimen`.
         if !keep_context {
             self.context.pointed_at = None;
-            self.tracked_identifier = None;
+            self.find.name = None;
         }
         self.context.point_error = None;
-        self.context.tracking_summary = None;
         self.identifier_index = None;
-        // Whatever the followed name matched belonged to the old IR, so the
-        // jump list must be rebuilt rather than reused.
-        self.context.jump_matches = Vec::new();
-        self.context.jump_key = None;
-        self.context.jump_index = 0;
+        // Whatever the found name matched belonged to the old IR, so the matches
+        // must be recomputed rather than reused.
+        self.find.invalidate();
+        if !keep_context {
+            self.find.draft.clear();
+            self.find.names.clear();
+        }
+        self.find.message = None;
         self.context.jump_target = None;
         self.source.scrolled_for = None;
         self.source.text = None;
@@ -2183,6 +2188,7 @@ impl App {
                         continue; // stale (specimen switched)
                     }
                     self.stages = stages;
+                    self.find.invalidate();
                     // **Each cache tracks its own input, and this one's input just
                     // changed.** `stage_views` holds views built from stage *reports*,
                     // which is exactly what a progress message delivers; `compile_views`
@@ -2231,6 +2237,7 @@ impl App {
                     self.compiling = false;
                     self.model = model;
                     self.stages = stages;
+                    self.find.invalidate();
                     self.def_index = def_index;
                     // Ground truth for what the tree may offer to track. Built
                     // from the equation sheet's classification, which lists
@@ -2240,6 +2247,12 @@ impl App {
                     self.known_variables = equation_sheet
                         .as_ref()
                         .map(|s| s.variables.iter().map(|v| v.name.clone()).collect());
+                    // The names *Find variable* accepts: the list the report offers.
+                    let mut names =
+                        crate::compile_report::followable_names(equation_sheet.as_ref());
+                    names.sort();
+                    names.dedup();
+                    self.find.names = names;
                     self.declaring_classes = Self::build_declaring_classes(
                         &self.stages,
                         &self.def_index,
@@ -2609,7 +2622,6 @@ impl App {
         // `None` unless a gesture declared a verb — see `bridge::AskRequest`.
         request: Option<bridge::AskRequest>,
         focus: Focus<'a>,
-        stage_values: &'a [(&'a str, Option<&'a Value>)],
     ) -> Ask<'a> {
         let (flags, failure) = self.pipeline_context();
         Ask {
@@ -2623,7 +2635,6 @@ impl App {
             parse_value: self.stages.parse.value.as_ref(),
             resolve_value: self.stages.resolve.value.as_ref(),
             focus,
-            tracking: self.tracking_context(stage_values),
             view: self.view_context(),
             failure,
             flags,
@@ -2733,30 +2744,6 @@ impl App {
         self.pipeline_context().0
     }
 
-    /// The ambient half of the emitted context — what is being followed.
-    ///
-    /// Always included when something is tracked, whatever the user pointed at.
-    /// Following is not a mode you enter to ask a question; it is standing
-    /// context that any question is asked *within*. See
-    /// `docs/context-assembly.md`.
-    fn tracking_context<'a>(
-        &'a self,
-        stage_values: &'a [(&'a str, Option<&'a Value>)],
-    ) -> Option<bridge::Tracking<'a>> {
-        let name = self.tracked_identifier.as_deref()?;
-        Some(bridge::Tracking {
-            seq: self.context.track_seq,
-            name,
-            declared_line: self
-                .identifier_index
-                .as_ref()
-                .and_then(|idx| idx.variables.get(name))
-                .map(|v| v.source_line),
-            declaring_class: self.declaring_classes.get(name).map(String::as_str),
-            stage_values,
-        })
-    }
-
     /// Put a split measurement in the log view.
     ///
     /// **The log, not a `dbg!`.** Doug is the only one who can see the real
@@ -2811,7 +2798,6 @@ impl App {
             // and needs none of the stage machinery this function is built on.
             Focus::Selection { .. } => return,
         };
-        let stage_values = self.stages.as_stage_pairs();
         let kind = match &focus {
             Focus::Node { key_path, .. } => PointKind::Node(key_path.clone()),
             Focus::Stage => PointKind::Stage,
@@ -2820,7 +2806,7 @@ impl App {
             Focus::Selection { .. } => return,
         };
         // A stage or specimen focus is a noun. No gesture here declares a verb.
-        let ask = self.base_ask(seq, None, focus, &stage_values);
+        let ask = self.base_ask(seq, None, focus);
         let result = bridge::write(&ask);
         self.context.pointed_at = Some(PointedAt {
             seq,
@@ -3877,12 +3863,6 @@ impl App {
                     // into the file Claude reads after a crash.
                     "request": p.request.map(bridge::AskRequest::as_str),
                 })),
-                "following": self.tracked_identifier.as_ref().map(|name| json!({
-                    "identifier": name,
-                    "seq": self.context.track_seq,
-                    "mentions": self.context.tracking_summary.map(|(m, _)| m),
-                    "stages_with_mentions": self.context.tracking_summary.map(|(_, s)| s),
-                })),
                 "last_emission_error": self.context.point_error,
                 "status_line": self.notice,
             },
@@ -3928,7 +3908,7 @@ impl App {
             sub_view_name_for(self.stage, &self.viewport).unwrap_or("-"),
             self.specimen_detail,
             self.model.as_deref().unwrap_or("-"),
-            self.tracked_identifier.as_deref().unwrap_or("-"),
+            self.find.name.as_deref().unwrap_or("-"),
         )
     }
 
@@ -3992,9 +3972,6 @@ impl App {
                     key_path,
                     stage_value: &entry.value,
                 },
-                // A navigated library class is outside the specimen pipeline,
-                // so there are no stages to sweep for the followed identifier.
-                tracking: None,
                 view: self.view_context(),
                 failure: self.failure_context(),
                 flags: self.flags_context(),
@@ -4008,8 +3985,7 @@ impl App {
                         key_path: key_path.clone(),
                         stage_value: value,
                     };
-                    let stage_values = self.stages.as_stage_pairs();
-                    let ask = self.base_ask(seq, request, focus, &stage_values);
+                    let ask = self.base_ask(seq, request, focus);
                     let result = bridge::write(&ask);
                     // Retained so the Question Bar can state it, and so a later
                     // change of what is followed re-emits without losing it.
@@ -4344,7 +4320,7 @@ impl App {
                         .link_cursor(link_group, [true, false])
                         .height(ui.available_height() * TRAJECTORY_PLOT_HEIGHT_FRACTION);
                 }
-                let tracked = self.tracked_identifier.as_deref();
+                let tracked = self.find.name.as_deref();
                 trajectory_plot.show(ui, |plot_ui| {
                     for (i, (name, series)) in data.names.iter().zip(&data.data).enumerate() {
                         let segments = if data.has_discontinuities {
@@ -4809,7 +4785,7 @@ impl App {
             ui,
             self.cached_equation_sheet.as_ref(),
             has_incidence,
-            self.tracked_identifier.as_deref(),
+            self.find.name.as_deref(),
             self.viewport.highlighted_eq_row,
         );
 
@@ -4828,7 +4804,7 @@ impl App {
                 // Lab or Debug mode the click sets tracking and appears to do
                 // nothing. So reveal the source, the same way clicking an equation
                 // already navigates to the incidence matrix.
-                if self.tracked_identifier.is_some() {
+                if self.find.name.is_some() {
                     self.ui_mode = UiMode::Specimen;
                     self.split.request_reset(MODE_SWITCH_RESET);
                     self.specimen_detail = SpecimenDetail::Source;
@@ -4965,7 +4941,7 @@ impl App {
             debug_clicked = anim.ui(
                 ui,
                 &mut self.viewport.matching_anim,
-                self.tracked_identifier.as_deref(),
+                self.find.name.as_deref(),
                 gate.arming,
                 gate.debug_enabled,
             );
@@ -5056,7 +5032,7 @@ impl App {
             debug_clicked = anim.ui(
                 ui,
                 &mut self.viewport.tarjan_anim,
-                self.tracked_identifier.as_deref(),
+                self.find.name.as_deref(),
                 gate.arming,
                 gate.debug_enabled,
             );
@@ -5459,7 +5435,7 @@ impl App {
     fn specimen_tree_options(&self) -> tree::TreeOptions<'_> {
         tree::TreeOptions {
             holding_selection: self.last_selection.is_some(),
-            tracked: self.tracked_identifier.as_deref(),
+            tracked: self.find.name.as_deref(),
             known_variables: self.known_variables.as_ref(),
             declaring_classes: Some(&self.declaring_classes),
             variable_lines: self.identifier_index.as_ref().map(|i| &i.variables),
@@ -5555,6 +5531,9 @@ impl App {
                 }
                 return;
             }
+            // *Find variable*, above the tabs whose counts it sets (2026-12-03;
+            // Doug tests the placement). Drawn first so the counts are current.
+            self.find_bar_row(ui);
             // `horizontal_wrapped` lays widgets left-to-right, wrapping to a
             // second line when they don't fit. With 11 stage tabs, a narrow
             // window needs this (vs `horizontal` which would clip).
@@ -5732,7 +5711,7 @@ impl App {
                                     camera: &mut self.viewport.spy,
                                 },
                                 &mut intent.canvas_capture,
-                                self.tracked_identifier.as_deref(),
+                                self.find.name.as_deref(),
                                 ir_split,
                             );
                         } else if report_ready
@@ -5755,7 +5734,7 @@ impl App {
                                     camera: &mut self.viewport.before_incidence,
                                 }),
                                 &mut intent.canvas_capture,
-                                self.tracked_identifier.as_deref(),
+                                self.find.name.as_deref(),
                                 self.viewport.highlighted_eq_row,
                             );
                         } else if report_ready
@@ -5787,7 +5766,7 @@ impl App {
                                         .and_then(reduction_view::ReductionView::from_report)
                                 });
                                 if let Some(view) = cached {
-                                    view.ui(ui, self.tracked_identifier.as_deref());
+                                    view.ui(ui, self.find.name.as_deref());
                                 } else {
                                     // **Reached only for a stage that was never run.**
                                     // `ReductionView::from_report` needs a `search` array,
@@ -6203,7 +6182,7 @@ impl App {
                     &self.model,
                     &self.selected,
                     self.selected_is_library,
-                    &self.tracked_identifier,
+                    &self.find.name,
                     &self.identifier_index,
                     &self.problem_lines,
                 )
@@ -6250,16 +6229,6 @@ impl App {
     ) -> Option<std::io::Result<std::path::PathBuf>> {
         // (A resolved `this` was computed here and written beside the question until
         // 2026-11-07, when Doug removed the resolver — see `question_bar`.)
-        let stage_values = self.stages.as_stage_pairs();
-        // Summarised now (on a click), never per frame — it walks every stage.
-        // Computed before the borrow below, since `tracking` borrows self.
-        let summary = self
-            .tracking_context(&stage_values)
-            .as_ref()
-            .map(bridge::summarize_tracking);
-        self.context.tracking_summary = summary;
-
-        let tracking = self.tracking_context(&stage_values);
         let Some(point) = self.context.pointed_at.clone() else {
             // Following with nothing pointed at is a normal state; emit the
             // thread on its own rather than withholding context.
@@ -6275,7 +6244,6 @@ impl App {
                 parse_value: self.stages.parse.value.as_ref(),
                 resolve_value: self.stages.resolve.value.as_ref(),
                 focus: Focus::Nothing,
-                tracking,
                 view: self.view_context(),
                 failure: self.failure_context(),
                 flags: self.flags_context(),
@@ -6310,7 +6278,6 @@ impl App {
                     text: &point.target,
                     in_source: *in_source,
                 },
-                tracking,
                 view: self.view_context(),
                 failure: self.failure_context(),
                 flags: self.flags_context(),
@@ -6363,7 +6330,6 @@ impl App {
             parse_value: self.stages.parse.value.as_ref(),
             resolve_value: self.stages.resolve.value.as_ref(),
             focus,
-            tracking,
             view: self.view_context(),
             failure: self.failure_context(),
             flags: self.flags_context(),
@@ -6601,65 +6567,85 @@ impl App {
             ));
             diagnostics::record_action("point-dropped", target);
         }
-        if self.context.pointed_at.is_some() || self.tracked_identifier.is_some() {
+        // Only the point is context; a found variable is not (2026-12-03).
+        if self.context.pointed_at.is_some() {
             self.emit_context();
         }
     }
 
-    /// Rebuild the jump match list if the stage or the followed name changed.
-    ///
-    /// Cheap on the common path — a tuple comparison — because the run itself
-    /// is not: it visits every node of the stage IR and lexes every code-bearing
-    /// string. Same discipline as `tracking_summary`, which is computed on a
-    /// click and never per frame.
-    fn refresh_jump_matches(&mut self) {
-        let key = self
-            .tracked_identifier
-            .as_ref()
-            .map(|name| (self.stage, name.clone()));
-        if key == self.context.jump_key {
+    /// *Find variable*'s arrows: go to the next (or previous) match **in pipeline
+    /// order**, switching to its stage and showing that stage's tree, where the
+    /// jump lands. Replaced 2026-12-03 a jump that cycled within the current stage
+    /// only; the report's arrows cross stages, and the two now work alike.
+    pub(crate) fn step_find(&mut self, forward: bool) {
+        self.find.refresh(&self.stages);
+        let Some((kind, path)) = self.find.step(forward) else {
             return;
-        }
-        self.context.jump_matches = match (&key, self.current_stage().value.as_ref()) {
-            (Some((_, name)), Some(value)) => bridge::mention_paths(value, name),
-            _ => Vec::new(),
         };
-        // Restart the cycle: an index carried over from another stage would
-        // point at a match that no longer exists, and "3 of 4" would be a lie
-        // about a different list.
-        self.context.jump_index = 0;
-        self.context.jump_key = key;
-    }
-
-    /// Advance to the next match and ask the tree to scroll to it.
-    ///
-    /// Wraps around rather than stopping at the end — with a handful of matches,
-    /// a dead button at the last one is a worse surprise than returning to the
-    /// first.
-    fn jump_to_next_match(&mut self, forward: bool) {
-        if self.context.jump_matches.is_empty() {
-            return;
-        }
-        let n = self.context.jump_matches.len();
-        self.context.jump_index = if forward {
-            (self.context.jump_index + 1) % n
-        } else {
-            (self.context.jump_index + n - 1) % n
-        };
-        self.context.jump_target = Some(self.context.jump_matches[self.context.jump_index].clone());
-        // The matches live in a stage's IR, so the tree has to be on screen for
-        // the jump to land. Leaving the log showing would make the button look
-        // broken.
+        // The matches are in the specimen's own stages, so leave a navigated class.
+        self.nav.clear();
+        self.stage = kind;
         self.viewing_log = false;
+        // A stage with sub-views must show its tree, or the jump has nowhere to land.
+        // Through `pending_sub_view`, which survives the stage-entry reset.
+        self.pending_sub_view = SubView::from_slug(kind, "Tree");
+        self.context.jump_target = Some(path.clone());
+        self.context.jump_highlight = Some(path);
         diagnostics::record_action(
-            "jump",
+            "find-step",
             format!(
-                "match {} of {n} for {} in {}",
-                self.context.jump_index + 1,
-                self.tracked_identifier.as_deref().unwrap_or("?"),
-                self.stage.name(),
+                "{} for {} in {}",
+                self.find.status(),
+                self.find.name.as_deref().unwrap_or("?"),
+                kind.name(),
             ),
         );
+    }
+
+    /// *Find variable*'s box: find `name` if it is one of the model's variables,
+    /// or say that it is not. A typed name is never guessed at.
+    pub(crate) fn find_typed(&mut self, name: String) {
+        if self.find.names.contains(&name) {
+            self.follow_identifier(name);
+        } else {
+            self.find.message = Some(format!("\"{name}\" is not a variable of this model"));
+        }
+    }
+
+    /// Act on what the find bar reported this frame.
+    pub(crate) fn apply_find_press(&mut self, press: Option<crate::find_bar::FindPress>) {
+        use crate::find_bar::FindPress;
+        match press {
+            Some(FindPress::Find(name)) => self.find_typed(name),
+            Some(FindPress::Step { forward }) => self.step_find(forward),
+            Some(FindPress::Clear) => {
+                if let Some(name) = &self.find.name {
+                    diagnostics::record_action(
+                        "follow",
+                        format!("stop following {name} (find \u{00d7})"),
+                    );
+                }
+                self.find.name = None;
+                self.find.draft.clear();
+                self.find.message = None;
+                self.find.invalidate();
+            }
+            Some(FindPress::GoToClass(class)) => self.navigate_to(class),
+            None => {}
+        }
+    }
+
+    /// The find bar's row, above the stage tabs. The matches are brought up to
+    /// date first, so the counts drawn on the tabs below are this frame's.
+    fn find_bar_row(&mut self, ui: &mut egui::Ui) {
+        self.find.refresh(&self.stages);
+        let press = crate::find_bar::find_bar_ui(
+            ui,
+            &mut self.find,
+            &self.identifier_index,
+            &self.declaring_classes,
+        );
+        self.apply_find_press(press);
     }
 
     /// How to leave the empty context, given what is **actually on screen**.
@@ -6805,6 +6791,7 @@ impl App {
             self.sim_data.is_some(),
             can_sim,
             self.sim_running,
+            &self.find,
         );
         match click {
             // **▶ does not leave the log view, and that is deliberate.** Its hover has
@@ -7220,8 +7207,7 @@ impl App {
         // `App`'s fields at the moment of the click, not the bar's rendering.
         ui.add_space(question_bar::BAR_MARGIN);
         let has_point = self.context.pointed_at.is_some();
-        let has_thread = self.tracked_identifier.is_some();
-        if !has_point && !has_thread {
+        if !has_point {
             // Say the empty state rather than vanishing.
             //
             // Hiding made "nothing is assembled" indistinguishable from "the bar
@@ -7282,18 +7268,12 @@ impl App {
             return;
         }
 
-        // The match list has to be current before the row that reports it.
-        self.refresh_jump_matches();
-
         let lab = self.lab.selected.as_ref().map(LabSource::label);
         let press = question_bar::question_bar_ui(
             ui,
             &mut self.context,
-            &self.tracked_identifier,
             self.stage,
             &self.stages,
-            &self.identifier_index,
-            &self.declaring_classes,
             &self.def_index,
             self.model.as_deref(),
             lab.as_deref(),
@@ -7310,7 +7290,6 @@ impl App {
     /// itself; see `clearing_the_point_reaches_the_file_the_hook_reads`.
     pub(crate) fn apply_question_bar_press(&mut self, press: Option<QuestionBarPress>) {
         match press {
-            Some(QuestionBarPress::Jump { forward }) => self.jump_to_next_match(forward),
             Some(QuestionBarPress::ClearPoint) => {
                 // Recorded as a DROP, so the trail and the hook say the point was
                 // cleared. Without it, the latest point action stays the original
@@ -7333,20 +7312,6 @@ impl App {
                 self.context.context_seq = self.context.next_seq();
                 self.emit_context();
             }
-            Some(QuestionBarPress::ClearThread) => {
-                // Same kind and wording as `set_tracked_identifier`'s un-follow, so
-                // the trail reads one way however the follow was dropped.
-                if let Some(name) = &self.tracked_identifier {
-                    diagnostics::record_action(
-                        "follow",
-                        format!("stop following {name} (Question Bar \u{00d7})"),
-                    );
-                }
-                self.tracked_identifier = None;
-                self.context.track_seq = self.context.next_seq();
-                self.emit_context();
-            }
-            Some(QuestionBarPress::GoToClass(class)) => self.navigate_to(class),
             Some(QuestionBarPress::Ask(question)) => self.ask_question(question),
             None => {}
         }
@@ -7403,16 +7368,15 @@ impl App {
     /// view or the Question Bar, where clicking twice to undo is the whole affordance.
     fn follow_identifier(&mut self, name: String) {
         let name = crate::identifier_index::strip_der(&name).to_owned();
-        if self.tracked_identifier.as_deref() == Some(name.as_str()) {
-            // Already following it: nothing to change, and nothing to record. Re-emitting
-            // would advance `track_seq` and tell Claude the reader had just touched the
-            // follow, which they had not.
+        self.find.message = None;
+        if self.find.name.as_deref() == Some(name.as_str()) {
+            // Already finding it: nothing to change, and nothing to record.
             return;
         }
         diagnostics::record_action("follow", format!("follow {name} (link)"));
-        self.tracked_identifier = Some(name);
-        self.context.track_seq = self.context.next_seq();
-        self.emit_context();
+        self.find.draft = name.clone();
+        self.find.name = Some(name);
+        // Finding is navigation, not context (2026-12-03), so nothing is emitted.
     }
 
     /// Toggle the tracked identifier — the single entry point for tracking,
@@ -7429,25 +7393,22 @@ impl App {
         // exactly how the 2026-07-28 em-dash panic was reached.
         diagnostics::record_action(
             "follow",
-            if self.tracked_identifier.as_deref() == Some(name.as_str()) {
+            if self.find.name.as_deref() == Some(name.as_str()) {
                 format!("stop following {name}")
             } else {
                 format!("follow {name} (in {})", self.stage.name())
             },
         );
-        if self.tracked_identifier.as_deref() == Some(name.as_str()) {
-            self.tracked_identifier = None;
+        self.find.message = None;
+        if self.find.name.as_deref() == Some(name.as_str()) {
+            self.find.name = None;
+            self.find.draft.clear();
         } else {
-            self.tracked_identifier = Some(name);
+            self.find.draft = name.clone();
+            self.find.name = Some(name);
         }
-        // Recency, not identity: the counter advances on *any* change,
-        // including clearing, so the emitted context can say which half of it
-        // the user touched most recently.
-        self.context.track_seq = self.context.next_seq();
-        // Following is context, so changing it changes what Claude has. Emit
-        // now rather than waiting for the next capture, or the Question Bar
-        // would show a thread that had never been sent.
-        self.emit_context();
+        // Finding is navigation, not context (2026-12-03): nothing is emitted, and
+        // the find bar shows the name. The matches are computed when next drawn.
     }
 
     /// Delegates to [`crate::source_map::source_map_ui`], which names the four fields
@@ -7457,7 +7418,7 @@ impl App {
             ui,
             &self.cached_equation_sheet,
             &self.identifier_index,
-            &self.tracked_identifier,
+            &self.find.name,
             &mut self.viewport,
         );
     }
@@ -7752,7 +7713,7 @@ impl App {
         // the identifier came from.
         if let Some(name) = tree_actions.track {
             self.set_tracked_identifier(name);
-            if self.tracked_identifier.is_some() {
+            if self.find.name.is_some() {
                 self.ui_mode = UiMode::Specimen;
                 self.split.request_reset(MODE_SWITCH_RESET);
                 self.specimen_detail = SpecimenDetail::Source;

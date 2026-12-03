@@ -4165,28 +4165,26 @@ fn following_an_identifier_walks_every_stage_without_panicking() {
     let FromWorker::Compiled { stages, .. } = compile_specimen_shared("MotorWithBrake") else {
         panic!("expected Compiled");
     };
-    let pairs = stages.as_stage_pairs();
-    for name in ["overSpeed", "__pre__.overSpeed", "emf.phi", "der(emf.phi)"] {
-        let t = crate::bridge::Tracking {
-            seq: 1,
-            name,
-            declared_line: None,
-            declaring_class: None,
-            stage_values: &pairs,
-        };
-        crate::bridge::summarize_tracking(&t);
-    }
-
-    let t = crate::bridge::Tracking {
-        seq: 1,
-        name: "overSpeed",
-        declared_line: None,
-        declaring_class: None,
-        stage_values: &pairs,
-    };
-    let (mentions, stage_count) = crate::bridge::summarize_tracking(&t);
-    assert!(mentions > 0, "overSpeed is declared in MotorWithBrake");
-    assert!(stage_count > 1, "it should survive past a single stage");
+    // The walk finding a variable runs (`compile_report::mentions_by_stage`, which
+    // the find bar and the report share), over a real compile.
+    let names: Vec<String> = ["overSpeed", "__pre__.overSpeed", "emf.phi", "der(emf.phi)"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+    let by_stage = crate::compile_report::mentions_by_stage(&stages, &names);
+    let found: Vec<usize> = by_stage
+        .iter()
+        .filter_map(|(_, found)| found.as_ref())
+        .map(|f| f.get("overSpeed").map_or(0, Vec::len))
+        .collect();
+    assert!(
+        found.iter().sum::<usize>() > 0,
+        "overSpeed is declared in MotorWithBrake"
+    );
+    assert!(
+        found.iter().filter(|&&n| n > 0).count() > 1,
+        "it should survive past a single stage"
+    );
 }
 
 // -----------------------------------------------------------------------

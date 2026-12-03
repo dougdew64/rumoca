@@ -381,7 +381,7 @@ pub fn report_data(
 /// difference is the point: a variable vanishing between stages is often the
 /// story (`bridge::build_tracking` emits absence for the same reason).
 pub fn follow_data(stages: &StageBundle, followable: &[String]) -> serde_json::Value {
-    use crate::bridge::{Seg, mention_index};
+    use crate::bridge::Seg;
     let mut names = followable.to_vec();
     names.sort();
     names.dedup();
@@ -394,11 +394,11 @@ pub fn follow_data(stages: &StageBundle, followable: &[String]) -> serde_json::V
             .collect()
     };
     let mut mentions = serde_json::Map::new();
-    for &kind in StageKind::COMPILATION {
-        let Some(value) = stages.get(kind).value.as_ref() else {
+    for (kind, found) in mentions_by_stage(stages, &names) {
+        let Some(found) = found else {
             continue;
         };
-        let by_name: serde_json::Map<String, serde_json::Value> = mention_index(value, &names)
+        let by_name: serde_json::Map<String, serde_json::Value> = found
             .into_iter()
             .map(|(name, paths)| {
                 let paths: Vec<Vec<String>> = paths.iter().map(|p| page_path(p)).collect();
@@ -408,6 +408,36 @@ pub fn follow_data(stages: &StageBundle, followable: &[String]) -> serde_json::V
         mentions.insert(kind.notebook_key(), serde_json::Value::Object(by_name));
     }
     serde_json::json!({ "names": names, "mentions": mentions })
+}
+
+/// One stage's mentions: each name it mentions, with the paths where it does.
+pub type Mentions = std::collections::BTreeMap<String, Vec<Vec<crate::bridge::Seg>>>;
+
+/// Where each of `names` is mentioned, stage by stage, over every compilation
+/// stage in pipeline order: `None` for a stage with no value ("no IR"), and for a
+/// stage with one, each name it mentions mapped to its paths (a name it never
+/// mentions is absent: "none by name").
+///
+/// **The one computation behind finding a variable, in the report and in HRW.**
+/// [`follow_data`] serializes it for the page; HRW's find bar
+/// (`crate::find_bar`) calls it with the one name being found. Two drawings, one
+/// computation (`DECISIONS.md`, *live HRW stays egui*), so the counts and the
+/// matches cannot differ between them.
+pub fn mentions_by_stage(
+    stages: &StageBundle,
+    names: &[String],
+) -> Vec<(StageKind, Option<Mentions>)> {
+    StageKind::COMPILATION
+        .iter()
+        .map(|&kind| {
+            let found = stages
+                .get(kind)
+                .value
+                .as_ref()
+                .map(|value| crate::bridge::mention_index(value, names));
+            (kind, found)
+        })
+        .collect()
 }
 
 /// The data as JSON safe to embed in a `<script>` element.

@@ -113,27 +113,26 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**78 modules, 100,670 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**79 modules, 100,398 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 10,503 |
-| `app.rs` | 8,890 |
-| `app/tests.rs` | 8,382 |
+| `worker/tests.rs` | 10,501 |
+| `app.rs` | 8,851 |
+| `app/tests.rs` | 8,342 |
 | `worker.rs` | 7,271 |
 | `doc_citations.rs` | 6,496 |
-| `bridge.rs` | 5,908 |
+| `bridge.rs` | 5,392 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,981 |
 | `equation_sheet.rs` | 1,565 |
 | `diagnostics.rs` | 1,502 |
-| `lib.rs` | 1,500 |
+| `lib.rs` | 1,501 |
 | `tree.rs` | 1,426 |
-| `compile_report.rs` | 1,393 |
+| `compile_report.rs` | 1,423 |
 | `report_sub_view.rs` | 1,361 |
-| `context_hook.rs` | 1,348 |
+| `context_hook.rs` | 1,334 |
 | `matching_anim.rs` | 1,292 |
-| `question_bar.rs` | 1,203 |
 | `incidence_view.rs` | 1,195 |
 | `playback.rs` | 1,135 |
 | `survey.rs` | 1,120 |
@@ -141,9 +140,10 @@ showing 48 equations. They are derived now, and
 | `reduction_view.rs` | 1,056 |
 | `tarjan_anim.rs` | 975 |
 | `matching_ledger.rs` | 954 |
+| `question_bar.rs` | 950 |
+| `stage_tabs.rs` | 935 |
 | `tearing_anim.rs` | 931 |
 | `dae_expr_format.rs` | 922 |
-| `stage_tabs.rs` | 922 |
 | `lab_panel.rs` | 908 |
 | `field_help.rs` | 879 |
 | `worker/preparation.rs` | 874 |
@@ -163,6 +163,7 @@ showing 48 equations. They are derived now, and
 | `plot_labels.rs` | 600 |
 | `modelica_lex.rs` | 595 |
 | `source_view.rs` | 584 |
+| `find_bar.rs` | 548 |
 | `pre_lowering_anim.rs` | 531 |
 | `matrix_panes.rs` | 528 |
 | `artifact_pane.rs` | 514 |
@@ -195,7 +196,7 @@ showing 48 equations. They are derived now, and
 | `compile_caches.rs` | 100 |
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **100,670** |
+| **total** | **100,398** |
 <!-- END GENERATED module-sizes -->
 
 

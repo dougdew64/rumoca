@@ -123,6 +123,9 @@ pub(crate) fn stage_tabs_ui(
     sim_has_data: bool,
     can_sim: bool,
     sim_running: bool,
+    // *Find variable*'s per-stage counts, drawn after each tab while a variable is
+    // being found (`crate::find_bar`, 2026-12-03). Read only.
+    find: &crate::find_bar::FindState,
 ) -> Option<TabClick> {
     ui.separator();
     let err = ui.visuals().error_fg_color;
@@ -272,6 +275,15 @@ pub(crate) fn stage_tabs_ui(
             diagnostics::record_action("stage-tab", kind.name());
             *selected_stage = kind;
             click = Some(TabClick::Stage);
+        }
+        // The found variable's count in this stage, worded as the report words it.
+        if let Some(count) = find.count_for(kind) {
+            ui.label(
+                egui::RichText::new(crate::find_bar::count_label(count))
+                    .small()
+                    .color(crate::colors::TRACKED_GOLD),
+            )
+            .on_hover_text(crate::find_bar::COUNT_HOVER);
         }
     }
     // Simulation is a run/plot action, not an IR capture — hence its own
@@ -507,6 +519,7 @@ mod tests {
                             r.sim_has_data,
                             r.can_sim,
                             r.sim_running,
+                            &crate::find_bar::FindState::default(),
                         );
                         if click.is_some() {
                             r.reported = click;

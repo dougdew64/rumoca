@@ -1,5 +1,6 @@
-//! **The Question Bar** — what is pointed at, what is being followed, and what is
-//! always context: the state it owns, and the pane that draws it.
+//! **The Question Bar** — what is pointed at and what is always context: the state
+//! it owns, and the pane that draws it. (*What is being followed* was a third row
+//! until 2026-12-03, when finding a variable became navigation: `crate::find_bar`.)
 //!
 //! **It was the Context Bar until 2026-11-07** (module `context_bar`,
 //! `ContextBarState`, `ContextBarPress`). Doug renamed it, and charter Decision 19
@@ -76,34 +77,20 @@
 //! the state a reader is in most of the time. Found 2026-08-01 by Doug, who counted
 //! three kinds of context and saw two.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use eframe::egui;
 
 use crate::bridge::{self, Seg};
-use crate::identifier_index::IdentifierIndex;
 use crate::worker::{DefInfo, StageBundle, StageKind};
 
 /// Everything the **Question Bar** owns: what has been captured, and how the
 /// reader moves through it.
 ///
-/// Two cohorts, kept in one struct because the second exists only to serve the
-/// first — you jump between *mentions of the identifier being followed*, so the
-/// jump fields are meaningless without the capture.
-///
-/// # What stays on `App`
-///
-/// `tracked_identifier` does. It is one of the four fields the census found
-/// genuinely shared: the source view underlines it, the tree highlights it, the
-/// equation sheet marks its rows. The Question Bar *displays* the follow; it does
-/// not own it.
-///
-/// `refresh_jump_matches` and `jump_to_next_match` stay too, and that is the
-/// same rule pointed at behaviour rather than state: both read three pieces of
-/// `App` (`tracked_identifier`, `stage`, and the current stage's IR; the second
-/// also clears `viewing_log`), so moving them here would widen the signature to
-/// carry state this module otherwise never touches — and they are already
-/// covered by an `App`-level test that needs no worker and no compile.
+/// Two cohorts: the capture, and the one-frame tree targets (`jump_target`,
+/// `jump_highlight`) that a link, a point or a *Find variable* step sets. The
+/// found variable and its matches are `App::find` (`crate::find_bar`) since
+/// 2026-12-03, when finding stopped being part of the question's context.
 #[derive(Default)]
 pub(crate) struct QuestionBarState {
     // ---- The capture ----
@@ -113,24 +100,14 @@ pub(crate) struct QuestionBarState {
     /// never swallowed** — a capture that silently failed would have Claude
     /// answer about a screen nobody is looking at.
     pub(crate) point_error: Option<String>,
-    /// A one-line summary of the followed identifier: how many mentions, across
-    /// how many stages.
-    pub(crate) tracking_summary: Option<(usize, usize)>,
-    /// Bumped when the follow changes, so the capture can be re-emitted.
-    pub(crate) track_seq: u64,
     /// Bumped on every capture, so `focus.json` carries a monotonic sequence and
     /// Claude can tell a stale read from a fresh one.
     pub(crate) context_seq: u64,
 
-    // ---- Moving through the capture ----
-    /// Where the followed identifier is mentioned, in render order.
-    pub(crate) jump_matches: Vec<Vec<Seg>>,
-    /// What [`Self::jump_matches`] was computed for, so it is rebuilt only when
-    /// the question changes rather than every frame.
-    pub(crate) jump_key: Option<(StageKind, String)>,
-    /// Which mention the reader is on.
-    pub(crate) jump_index: usize,
-    /// A mention to scroll to next frame. **Lasts exactly one frame**: holding it
+    // ---- Moving through the tree ----
+    // (The followed identifier's match list lived here until 2026-12-03; finding a
+    // variable is now `crate::find_bar`, and crosses stages.)
+    /// A node to scroll to next frame: a *Find variable* match, or a link's target. **Lasts exactly one frame**: holding it
     /// longer would re-scroll every frame and pin the view.
     pub(crate) jump_target: Option<Vec<Seg>>,
     /// A row to flash so the reader can see which one the jump meant. Cleared as
@@ -149,12 +126,9 @@ pub(crate) struct QuestionBarState {
 impl QuestionBarState {
     /// The next stamp from the **shared** context counter.
     ///
-    /// One counter for both halves, so `seq` and `tracking.seq` are directly
-    /// comparable and "which did the user touch last?" has an answer. Two
-    /// independent counters looked comparable and were not: after twelve
-    /// captures and one follow they read 12 and 1, which says nothing about
-    /// recency — and a reader trusting the instructions would conclude the
-    /// wrong thing. Found on the first real `explain`.
+    /// Shared with the question, so a question's `seq` and its context's are
+    /// comparable. (It was also shared with the follow's `tracking.seq` until
+    /// following stopped being context on 2026-12-03.)
     ///
     /// It came here with the struct because it is the *only* one of the four
     /// `App` methods over this state that mentions nothing else: two lines, one
@@ -259,15 +233,10 @@ pub(crate) enum PointKind {
 /// performed below the last `ui` call in the function.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum QuestionBarPress {
-    /// An arrow was clicked: move to the next mention of the followed identifier in
-    /// this stage, forward or back.
-    Jump { forward: bool },
-    /// The × on the *Pointing at* row: drop the point, keeping the follow.
+    /// The × on the *Pointing at* row: drop the point.
     ClearPoint,
-    /// The × on the *Following* row: drop the follow, keeping the point.
-    ClearThread,
-    /// The declaring class was clicked: open it.
-    GoToClass(String),
+    // (`Jump`, `ClearThread` and `GoToClass` came from the *Following* row, which
+    // left the bar on 2026-12-03 for `crate::find_bar`.)
     /// A question was submitted from the bar's question field, already trimmed and
     /// non-empty. `App` writes it, with the context live at this moment, to
     /// `question.json` — see [`bridge::write_question`].
@@ -348,9 +317,8 @@ pub(crate) fn question_row(ui: &mut egui::Ui, draft: &mut String) -> Option<Stri
 
 /// The bar, once something is assembled: what Claude can see right now.
 ///
-/// The caller guarantees that `context.pointed_at` or `tracked_identifier` is
-/// `Some` — the empty state is `App`'s branch, not this one — and that
-/// `refresh_jump_matches` has already run for the current stage and follow.
+/// The caller guarantees that `context.pointed_at` is `Some` — the empty state is
+/// `App`'s branch, not this one.
 ///
 /// ## The rule this obeys
 ///
@@ -359,8 +327,8 @@ pub(crate) fn question_row(ui: &mut egui::Ui, draft: &mut String) -> Option<Stri
 /// questions would be calibrated against a fiction. Built as a view of the
 /// payload, it cannot drift, because there is nothing to drift from.
 ///
-/// Hence three rows and no fourth: *pointing at* and *following* are the two
-/// shapes of assembled context, and *always* is the standing context —
+/// Hence two rows: *pointing at* is the assembled context (*following* was the
+/// second shape until 2026-12-03), and *always* is the standing context —
 /// stage IRs, the DefId table, the libraries — that the old UI never
 /// mentioned at all, leaving the user to underestimate what a question had
 /// behind it.
@@ -373,11 +341,8 @@ pub(crate) fn question_bar_ui(
     ui: &mut egui::Ui,
     // `&mut` for one field only — the question draft. Everything else here is read.
     context: &mut QuestionBarState,
-    tracked_identifier: &Option<String>,
     stage: StageKind,
     stages: &StageBundle,
-    identifier_index: &Option<IdentifierIndex>,
-    declaring_classes: &HashMap<String, String>,
     def_index: &BTreeMap<u64, DefInfo>,
     model: Option<&str>,
     lab: Option<&str>,
@@ -451,142 +416,18 @@ pub(crate) fn question_bar_ui(
             if let Some(bridge::AskRequest::DebugWhereSet) = request {
                 ui.weak("\u{2014} for the debugger");
             }
-            // Symmetric with Following. Without it the point could only be
-            // *replaced*, never removed — so "explain only what I am
-            // following" was unaskable, and the sole escape was reloading
-            // the specimen, which recompiles and discards everything.
+            // Without it the point could only be *replaced*, never removed,
+            // and the sole escape was reloading the specimen, which
+            // recompiles and discards everything.
             if ui
                 .small_button("\u{00d7}")
                 .on_hover_text(
-                    "Stop pointing at this \u{2014} leaves only what you are \
-                         following in the context Claude has",
+                    "Stop pointing at this \u{2014} leaves only the standing \
+                         context Claude has",
                 )
                 .clicked()
             {
                 press = Some(QuestionBarPress::ClearPoint);
-            }
-        });
-    }
-
-    if let Some(name) = tracked_identifier.clone() {
-        ui.horizontal(|ui| {
-            ui.colored_label(crate::colors::TRACKED_GOLD, "      Following    ");
-            ui.label(
-                egui::RichText::new(&name)
-                    .monospace()
-                    .color(crate::colors::TRACKED_GOLD),
-            );
-            // A synthesized name is checked FIRST, because it also carries a
-            // source line — inherited from the variable it shadows — and
-            // reporting that as "declared at line 41" sends the reader to a
-            // declaration of a *different* variable. The emitted context had
-            // the same defect; the two must agree, and both must be honest.
-            //
-            // Recognition uses Rumoca's own inverse, never a string match:
-            // `generated_names.rs` owns the convention and says consumers
-            // must not spell it out themselves.
-            match rumoca_core::pre_slot_base(&name) {
-                Some(base) => {
-                    ui.weak(format!("\u{2014} generated: pre({base})"))
-                        .on_hover_text(
-                            "Synthesized by DAE pre-lowering, not declared anywhere. \
-                                 A `when` equation needs a value to hold when no branch \
-                                 fires, and a DAE has no way to say \u{201c}unchanged\u{201d} \
-                                 \u{2014} so the previous value gets a variable of its own.",
-                        );
-                }
-                None => match identifier_index
-                    .as_ref()
-                    .and_then(|idx| idx.variables.get(&name))
-                    .map(|v| v.source_line)
-                {
-                    Some(line) => {
-                        ui.weak(format!("\u{2014} declared at line {line}"));
-                    }
-                    None => match declaring_classes.get(&name) {
-                        Some(class) => {
-                            ui.weak("\u{2014} in");
-                            if ui
-                                .link(class)
-                                .on_hover_text(format!(
-                                    "Open {class} \u{2014} the type of the component this \
-                                     variable belongs to. Use Back to return here.",
-                                ))
-                                .clicked()
-                            {
-                                press = Some(QuestionBarPress::GoToClass(class.clone()));
-                            }
-                        }
-                        None => {
-                            ui.weak("\u{2014} not declared in this specimen")
-                                .on_hover_text(
-                                    "Neither the specimen nor a component type declares \
-                                     this name, so a compiler phase created it. Ask \
-                                     Claude to trace where it came from.",
-                                );
-                        }
-                    },
-                },
-            }
-            // What the question will actually have behind it.
-            if let Some((mentions, stages)) = context.tracking_summary {
-                ui.weak(format!(
-                    "\u{00b7} {mentions} mention{} across {stages} stage{}",
-                    if mentions == 1 { "" } else { "s" },
-                    if stages == 1 { "" } else { "s" },
-                ));
-            }
-            // Jump to where it lives in THIS stage.
-            //
-            // Replaces hunting for it by eye. "Reveal identifiers" tried to
-            // solve this by expanding every path that leads to *any*
-            // trackable name — which surfaces N nodes to reveal one, making
-            // the haystack bigger. Here the target is already known: the
-            // user said which identifier they are following, so the app
-            // should not also make them find it.
-            //
-            // **That checkbox was removed 2026-08-04**, and this is what it
-            // was superseded by. The supersession had been recorded here for
-            // days while the control stayed on screen — worth noting, because
-            // a comment saying "X failed" is not the same as deleting X, and
-            // only Doug using it closed the gap.
-            let n = context.jump_matches.len();
-            if n == 0 {
-                // Meaningful, not a failure — the same information as
-                // `mentions: 0` in the emitted context. A variable absent
-                // from Parse but present in Flatten is showing you the
-                // flattening boundary.
-                ui.weak(format!("\u{00b7} not in {}", stage.name()));
-            } else {
-                ui.weak(format!(
-                    "\u{00b7} {} of {n} in {}",
-                    context.jump_index + 1,
-                    stage.name(),
-                ));
-                if ui
-                    .small_button("\u{2190}")
-                    .on_hover_text("Previous occurrence in this stage")
-                    .clicked()
-                {
-                    press = Some(QuestionBarPress::Jump { forward: false });
-                }
-                if ui
-                    .small_button("\u{2192}")
-                    .on_hover_text(
-                        "Scroll the tree to where this identifier appears in this \
-                             stage, opening whatever is collapsed above it",
-                    )
-                    .clicked()
-                {
-                    press = Some(QuestionBarPress::Jump { forward: true });
-                }
-            }
-            if ui
-                .small_button("\u{00d7}")
-                .on_hover_text("Stop following")
-                .clicked()
-            {
-                press = Some(QuestionBarPress::ClearThread);
             }
         });
     }
@@ -823,7 +664,6 @@ mod tests {
             "an open lab is standing context and is named: {with_lab:?}",
         );
     }
-    use crate::identifier_index::IndexedVariable;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
 
@@ -831,11 +671,8 @@ mod tests {
     /// drive it and the assertions can read both sides.
     struct Bar {
         context: QuestionBarState,
-        tracked: Option<String>,
         stage: StageKind,
         stages: StageBundle,
-        index: Option<IdentifierIndex>,
-        declaring: HashMap<String, String>,
         defs: BTreeMap<u64, DefInfo>,
         /// The last non-`None` report, kept separately from the per-frame return so a
         /// click observed on one frame is not erased by the next quiet redraw.
@@ -848,21 +685,18 @@ mod tests {
         fn default() -> Self {
             Self {
                 context: QuestionBarState::default(),
-                tracked: None,
                 stage: StageKind::Flatten,
                 stages: StageBundle::default(),
-                index: None,
-                declaring: HashMap::new(),
                 defs: BTreeMap::new(),
                 reported: None,
             }
         }
     }
 
-    /// **Width is not decoration here.** The Following row is a single
-    /// `ui.horizontal`, which clips rather than wraps, and a clipped widget stays in
-    /// the accessibility tree — so a query finds the × and the click silently does
-    /// nothing, which reads exactly like "the bar did not report the press".
+    /// **Width is not decoration here.** Each row is a single `ui.horizontal`, which
+    /// clips rather than wraps, and a clipped widget stays in the accessibility tree
+    /// — so a query finds the × and the click silently does nothing, which reads
+    /// exactly like "the bar did not report the press".
     fn harness(bar: Bar) -> Harness<'static, Bar> {
         Harness::builder()
             .with_size(egui::Vec2::new(1600.0, 400.0))
@@ -871,11 +705,8 @@ mod tests {
                     let press = question_bar_ui(
                         ui,
                         &mut b.context,
-                        &b.tracked,
                         b.stage,
                         &b.stages,
-                        &b.index,
-                        &b.declaring,
                         &b.defs,
                         Some("MotorWithBrake"),
                         None,
@@ -898,59 +729,11 @@ mod tests {
         }
     }
 
-    fn indexed(name: &str, line: u32) -> IndexedVariable {
-        IndexedVariable {
-            name: name.to_owned(),
-            kind: "algebraic",
-            source_byte_range: (0, 0),
-            source_line: line,
-            def_id: None,
-            description: None,
-        }
-    }
-
-    /// **A synthesized `pre` slot must be named as generated, even when the index
-    /// carries a line for it.**
-    ///
-    /// This is the assertion the extraction exists for, and it is invisible from
-    /// downstream: a pre-slot inherits the source line of the variable it shadows, so
-    /// an implementation that consulted the index first would say "declared at line
-    /// 41" and send the reader to the declaration of a *different* variable. Both
-    /// branches render a plain grey label, so on screen the wrong one looks right.
-    ///
-    /// Must-fire: swap the two match arms and the first assertion fails.
+    /// **The bar's one × drops the point.** It had a second, on the *Following* row,
+    /// until finding a variable left the bar on 2026-12-03 (`crate::find_bar`); one
+    /// × now, and it reports `ClearPoint`.
     #[test]
-    fn a_generated_pre_slot_is_named_generated_rather_than_declared() {
-        let mut index = IdentifierIndex::default();
-        // The trap, made real: the index *does* hold a line for the slot.
-        index
-            .variables
-            .insert("__pre__.h".to_owned(), indexed("__pre__.h", 41));
-
-        let mut h = harness(Bar {
-            tracked: Some("__pre__.h".to_owned()),
-            index: Some(index),
-            ..Bar::default()
-        });
-        h.run_steps(2);
-
-        assert!(
-            h.query_by_label_contains("generated: pre(h)").is_some(),
-            "a pre-slot is named by Rumoca's own inverse, not by the index",
-        );
-        assert!(
-            h.query_by_label_contains("declared at line").is_none(),
-            "and the inherited line must not be reported as this variable's declaration",
-        );
-    }
-
-    /// **The two × buttons are not interchangeable.**
-    ///
-    /// They render identically and sit rows apart; only the report distinguishes
-    /// them. Swapping the two variants would clear the follow when the reader asked
-    /// to drop the point — and `App` would happily re-emit the wrong context.
-    #[test]
-    fn the_point_and_the_follow_are_cleared_by_different_reports() {
+    fn the_points_cross_clears_the_point() {
         let context = QuestionBarState {
             pointed_at: Some(a_point()),
             ..Default::default()
@@ -958,22 +741,15 @@ mod tests {
 
         let mut h = harness(Bar {
             context,
-            tracked: Some("h".to_owned()),
             ..Bar::default()
         });
         h.run_steps(2);
 
-        // Row order is Pointing at, then Following, so the first × is the point's.
         let crosses: Vec<_> = h.get_all_by_label_contains("\u{00d7}").collect();
-        assert_eq!(crosses.len(), 2, "one × per assembled row");
+        assert_eq!(crosses.len(), 1, "one × per assembled row, and one row");
         crosses[0].click();
         h.run_steps(2);
         assert_eq!(h.state().reported, Some(QuestionBarPress::ClearPoint));
-
-        let crosses: Vec<_> = h.get_all_by_label_contains("\u{00d7}").collect();
-        crosses[1].click();
-        h.run_steps(2);
-        assert_eq!(h.state().reported, Some(QuestionBarPress::ClearThread));
     }
 
     /// **The bar shows nouns. A verb appears only if a gesture declared one.**
@@ -1038,8 +814,9 @@ mod tests {
     ///
     /// `ui_tests::the_question_bar_is_present_in_every_state` checks the same headings,
     /// but each of its four states has nothing assembled, so it only ever draws `App`'s
-    /// empty branch. This is the other branch, with both a point and a follow, so every
-    /// row is drawn.
+    /// empty branch. This is the other branch, with a point, so every row is drawn.
+    /// There is no *Following* row since 2026-12-03: finding a variable is navigation
+    /// (`crate::find_bar`), not context.
     #[test]
     fn the_assembled_bar_names_both_halves_of_the_question() {
         let mut h = harness(Bar {
@@ -1047,7 +824,6 @@ mod tests {
                 pointed_at: Some(a_point()),
                 ..Default::default()
             },
-            tracked: Some("R1.v".to_owned()),
             ..Bar::default()
         });
         h.run_steps(2);
@@ -1056,7 +832,6 @@ mod tests {
             "   Context",
             "      Always       ",
             "      Pointing at  ",
-            "      Following    ",
             "   Text",
         ] {
             assert!(
@@ -1064,6 +839,10 @@ mod tests {
                 "the assembled bar has no {label:?} label",
             );
         }
+        assert!(
+            h.query_by_label("      Following    ").is_none(),
+            "following is not context any more",
+        );
         assert!(
             h.query_by_label("   Ask").is_none(),
             "\"Ask\" names the button, not the field",
@@ -1074,8 +853,6 @@ mod tests {
     /// `this = <point, else follow, else stage>` beside the field until he removed it:
     /// for him *"this"* often means the whole assembled context, and a resolver that
     /// picks one item is confidently wrong when he means another. Claude asks instead.
-    /// Checked with a point and a follow both assembled, the state in which the old
-    /// resolver had the most to choose between.
     #[test]
     fn the_bar_does_not_resolve_this() {
         let mut h = harness(Bar {
@@ -1083,7 +860,6 @@ mod tests {
                 pointed_at: Some(a_point()),
                 ..Default::default()
             },
-            tracked: Some("R1.v".to_owned()),
             ..Bar::default()
         });
         h.run_steps(2);
@@ -1154,34 +930,6 @@ mod tests {
         );
     }
 
-    /// A name the index does not know, but a component type does, is a **link** — and
-    /// the class it reports is the one `App` opens.
-    #[test]
-    fn the_declaring_class_is_reported_by_name() {
-        let mut declaring = HashMap::new();
-        declaring.insert("motor.w".to_owned(), "Modelica.Electrical.DC".to_owned());
-
-        let mut h = harness(Bar {
-            tracked: Some("motor.w".to_owned()),
-            declaring,
-            ..Bar::default()
-        });
-        h.run_steps(2);
-
-        h.get_all_by_label_contains("Modelica.Electrical.DC")
-            .next()
-            .expect("the declaring class is a link")
-            .click();
-        h.run_steps(2);
-
-        assert_eq!(
-            h.state().reported,
-            Some(QuestionBarPress::GoToClass(
-                "Modelica.Electrical.DC".to_owned()
-            )),
-        );
-    }
-
     /// The non-vacuity guard the other three need: without it, a bar that reported a
     /// press on every frame would pass all of them.
     #[test]
@@ -1193,7 +941,6 @@ mod tests {
 
         let mut h = harness(Bar {
             context,
-            tracked: Some("h".to_owned()),
             ..Bar::default()
         });
         h.run_steps(4);

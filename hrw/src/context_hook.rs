@@ -34,7 +34,7 @@
 //!
 //! The capture file is ~740 KB and parsing it on every prompt would tax every message
 //! Doug sends. `session.json` is ~7 KB and already carries the same summary —
-//! `context.pointing_at`, `context.following`, the open lab and the UI mode.
+//! `context.pointing_at`, the open lab and the UI mode.
 //!
 //! **The two files are written by different mechanisms, and keeping them in step is
 //! the whole correctness of this hook.** `focus.json` is written by `bridge::write`
@@ -780,22 +780,8 @@ fn report_point_and_follow(out: &mut Vec<String>, ctx: &Value) {
         say(out, "pointing at: nothing");
     }
 
-    let f = &ctx["following"];
-    if present(f) {
-        // `mentions` is null until the tracking summary has been computed, which would
-        // otherwise print "( mentions)".
-        let mentions = if f["mentions"].is_null() {
-            "not yet counted".to_owned()
-        } else {
-            format!("{} mentions", text(&f["mentions"]))
-        };
-        say(
-            out,
-            format!("following: {}   ({mentions})", text(&f["identifier"])),
-        );
-    } else {
-        say(out, "following: nothing");
-    }
+    // (A "following:" line was printed here until 2026-12-03, when finding a
+    // variable stopped being context: `session.json` no longer carries it.)
 
     // A refusal to emit is context too: it means the bar is showing a point Claude does
     // not have, which is the one disagreement the Question Bar exists to make impossible.

@@ -6428,3 +6428,11 @@ duplicate drawing is a cost accepted; a duplicate computation is not.
 
 **Charter:** Decision 20's "the egui window is not the default home for new work" now holds
 for the ramp-up period only. The amendment is still to be discussed.
+
+**Built the same day:** HRW's *Find variable* bar (`src/find_bar.rs`) above the stage tabs,
+counts on each tab worded as the report's, ← → across stages in pipeline order, all
+computed by `compile_report::mentions_by_stage`. Following left the context: no `tracking`
+section in `focus.json`, no *Following* row in the Question Bar, nothing in `session.json`
+or the hook. **This removes a primitive charter Decision 12(c) froze** ("one point-at, one
+follow, background"), on Doug's ruling; 12(c)'s wording awaits his amendment. Placement and
+pointing are his to judge after trying it.
