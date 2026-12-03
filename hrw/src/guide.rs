@@ -893,5 +893,32 @@ mod tests {
         assert_eq!(class("20")["owner_component_id"], 19);
         assert_eq!(name(component("21")), "R.p.v");
         assert_eq!(component("21")["owner_class_id"], 20);
+
+        // The Flatten view's tree tab, from the same real compile: R's class holds 8
+        // equations, which Flatten turns into 7 equations and 1 assert, and its
+        // conditional heatPort is disabled.
+        let report: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(out_dir().join("examples").join("drivetrain-flatten.json"))
+                .unwrap(),
+        )
+        .unwrap();
+        let tree = &report["flatten_view"]["tree"];
+        let r = tree["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["path"] == "R")
+            .expect("R is a child of the root");
+        assert_eq!(r["class_equations"], 8);
+        assert_eq!(r["flat_equations"].as_array().unwrap().len(), 7);
+        assert_eq!(r["flat_asserts"], 1);
+        assert!(
+            r["children"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|c| c["path"] == "R.heatPort" && c["disabled"] == true),
+            "R.heatPort is shown disabled"
+        );
     }
 }

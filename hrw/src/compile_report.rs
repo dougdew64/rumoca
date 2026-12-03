@@ -264,12 +264,19 @@ pub fn export_report_with_walk(
     // captured during this compile, so the view describes the run on the page.
     if let Some(flatten) = stages.flatten.value.as_ref() {
         let text = std::fs::read_to_string(source).ok();
-        let view = crate::flatten_view::build(
+        let mut view = crate::flatten_view::build(
             flatten,
             frames,
             stages.resolve.value.as_ref(),
             text.as_deref(),
         );
+        // The tree Flatten was given (`crate::instance_tree`), from Instantiate's own
+        // owner links, beside what Flatten made of it.
+        view.tree = stages
+            .instantiate
+            .value
+            .as_ref()
+            .and_then(|i| crate::instance_tree::build(i, Some(flatten), model));
         data["flatten_view"] = view.to_json();
         // *Find variable*'s first stop: each name's occurrences in that source, by
         // name resolution (`crate::source_mentions`). Absent when the compile
