@@ -9,13 +9,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-    SELECTION_FILE,
+    ITEMS_FILE,
+    ITEMS_SEEN_FILE,
     cargoReportArgs,
     findRepoRoot,
-    selectionRecord,
+    itemsRecord,
     isModelicaFile,
     repoRootFromExtension,
     reportOutPath,
+    wasDelivered,
 } from '../out/report_command.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -103,46 +105,76 @@ describe('report command helpers', () => {
         ]);
     });
 
-    it('turns a page selection into the record the hook reads', () => {
-        const record = selectionRecord({
-            kind: 'selection',
+    it('turns the page\'s tray into the record the hook reads', () => {
+        const record = itemsRecord({
+            kind: 'items',
             model: 'Rover',
             source: '/m/Rover.mo',
-            text: 'der(v)',
-            stage_key: 'dae',
-            stage_name: 'DAE',
-            path: ['equations', 3, 'rhs'],
+            report_id: 'Rover@1',
+            items: [
+                { kind: 'node', stage_key: 'dae', stage_name: 'DAE', path: ['equations', 3, 'rhs'] },
+                { kind: 'text', stage_key: 'dae', stage_name: 'DAE', path: [], text: 'der(v)' },
+            ],
         }, '/r/Rover.html', 1234);
         assert.deepEqual(record, {
-            version: 1,
+            version: 2,
             sent_at_ms: 1234,
             model: 'Rover',
             source: '/m/Rover.mo',
             report: '/r/Rover.html',
-            stage_key: 'dae',
-            stage_name: 'DAE',
-            path: ['equations', '3', 'rhs'],
-            text: 'der(v)',
+            report_id: 'Rover@1',
+            items: [
+                { kind: 'node', stage_key: 'dae', stage_name: 'DAE', path: ['equations', '3', 'rhs'] },
+                { kind: 'text', stage_key: 'dae', stage_name: 'DAE', path: [], text: 'der(v)' },
+            ],
         });
     });
 
-    it('refuses anything that is not a non-empty selection', () => {
-        for (const bad of [null, {}, { kind: 'other', text: 'x' }, { kind: 'selection', text: '   ' }]) {
-            assert.equal(selectionRecord(bad, '/r.html', 0), undefined, JSON.stringify(bad));
+    it('refuses what is not an items message, and drops items with nothing to ask about', () => {
+        for (const bad of [null, {}, { kind: 'selection', text: 'x' }, { kind: 'items' }]) {
+            assert.equal(itemsRecord(bad, '/r.html', 0), undefined, JSON.stringify(bad));
         }
+        const record = itemsRecord({
+            kind: 'items',
+            items: [null, { kind: 'other' }, { kind: 'text', text: '   ' }, { kind: 'node', path: ['a'] }],
+        }, '/r.html', 0);
+        assert.deepEqual(record.items, [{ kind: 'node', stage_key: null, stage_name: null, path: ['a'] }]);
+        assert.deepEqual(itemsRecord({ kind: 'items', items: [] }, '/r.html', 0).items, [],
+            'an empty set is a record, so the caller can clear the file');
+    });
+
+    it('reads delivery the way the hook writes it', () => {
+        assert.equal(wasDelivered({ items_mtime_ms: 1700000000123 }, 1700000000123.75), true);
+        assert.equal(wasDelivered({ items_mtime_ms: 1700000000122 }, 1700000000123.75), false,
+            'a set changed after delivery is not delivered');
+        assert.equal(wasDelivered(null, 1), false);
     });
 
     it('writes every field the hook prints, under the name the hook reads', () => {
-        // The hook is Rust (hrw/src/context_hook.rs, report_selection); a renamed
-        // field on either side would print an empty line, not an error.
+        // The hook is Rust (hrw/src/context_hook.rs, report_items and print_items);
+        // a renamed field on either side would print an empty line, not an error.
         const hook = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'context_hook.rs'), 'utf-8');
-        assert.ok(hook.includes(`bridge.join("${SELECTION_FILE}")`), 'the hook reads the file this writes');
-        const record = selectionRecord({ kind: 'selection', text: 'x' }, '/r.html', 0);
-        const fn = hook.slice(hook.indexOf('fn report_selection'));
-        const read = [...fn.slice(0, fn.indexOf('\n}\n')).matchAll(/s\["([a-z_]+)"\]/g)].map(m => m[1]);
-        assert.ok(read.length >= 5, `found the hook's reads: ${read}`);
-        for (const field of read) {
+        assert.ok(hook.includes(`bridge.join("${ITEMS_FILE}")`), 'the hook reads the file this writes');
+        assert.ok(hook.includes(`bridge.join("${ITEMS_SEEN_FILE}")`), 'and writes the file this watches');
+        assert.ok(hook.includes('"items_mtime_ms"'), 'under the field wasDelivered reads');
+        const record = itemsRecord({
+            kind: 'items',
+            items: [{ kind: 'text', text: 'x' }],
+        }, '/r.html', 0);
+        const fnText = (name) => {
+            const from = hook.slice(hook.indexOf(`fn ${name}`));
+            return from.slice(0, from.indexOf('\n}\n'));
+        };
+        const body = fnText('report_items') + fnText('print_items');
+        const recordReads = [...body.matchAll(/\br\["([a-z_]+)"\]/g)].map(m => m[1]);
+        const itemReads = [...body.matchAll(/\bitem\["([a-z_]+)"\]/g)].map(m => m[1]);
+        assert.ok(recordReads.length >= 4, `found the hook's record reads: ${recordReads}`);
+        assert.ok(itemReads.length >= 4, `found the hook's item reads: ${itemReads}`);
+        for (const field of recordReads) {
             assert.ok(field in record, `the hook reads "${field}", which the extension does not write`);
+        }
+        for (const field of itemReads) {
+            assert.ok(field in record.items[0], `the hook reads item "${field}", which the extension does not write`);
         }
     });
 

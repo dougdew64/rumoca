@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**78 modules, 99,302 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**78 modules, 99,784 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -130,8 +130,8 @@ showing 48 equations. They are derived now, and
 | `lib.rs` | 1,500 |
 | `tree.rs` | 1,426 |
 | `report_sub_view.rs` | 1,361 |
+| `context_hook.rs` | 1,339 |
 | `matching_anim.rs` | 1,292 |
-| `context_hook.rs` | 1,228 |
 | `question_bar.rs` | 1,203 |
 | `incidence_view.rs` | 1,195 |
 | `playback.rs` | 1,135 |
@@ -140,6 +140,7 @@ showing 48 equations. They are derived now, and
 | `reduction_view.rs` | 1,056 |
 | `tarjan_anim.rs` | 975 |
 | `matching_ledger.rs` | 954 |
+| `compile_report.rs` | 941 |
 | `tearing_anim.rs` | 931 |
 | `dae_expr_format.rs` | 922 |
 | `stage_tabs.rs` | 922 |
@@ -162,7 +163,6 @@ showing 48 equations. They are derived now, and
 | `plot_labels.rs` | 600 |
 | `modelica_lex.rs` | 595 |
 | `source_view.rs` | 576 |
-| `compile_report.rs` | 570 |
 | `pre_lowering_anim.rs` | 531 |
 | `matrix_panes.rs` | 528 |
 | `artifact_pane.rs` | 514 |
@@ -195,7 +195,7 @@ showing 48 equations. They are derived now, and
 | `compile_caches.rs` | 100 |
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **99,302** |
+| **total** | **99,784** |
 <!-- END GENERATED module-sizes -->
 
 

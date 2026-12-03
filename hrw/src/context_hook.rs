@@ -101,7 +101,7 @@ pub fn report(inputs: &Inputs) -> Vec<String> {
     // The question block runs first, before anything that can exit early, so an
     // unreadable session.json cannot hide a waiting question.
     report_question(&mut out, &bridge, inputs.prompt.as_deref(), now_ms);
-    report_selection(&mut out, &bridge, now_ms);
+    report_items(&mut out, &bridge, now_ms);
     report_context(&mut out, &bridge, now_ms, inputs.hrw_running);
     out
 }
@@ -334,88 +334,161 @@ fn report_question(out: &mut Vec<String>, bridge: &Path, prompt: Option<&str>, n
     }
 }
 
-/// The most text of a selection the hook prints; the rest stays in the file.
-const SELECTION_TEXT_LIMIT: usize = 2000;
+/// The most of one item's text or value the hook prints; the rest stays in the files.
+const ITEM_TEXT_LIMIT: usize = 4000;
 
-/// Deliver a selection sent from a compilation report, on the next message, once.
+/// `text` cut to [`ITEM_TEXT_LIMIT`] characters, saying where the rest is.
+fn capped(text: &str, rest_in: &str) -> String {
+    let shown: String = text.chars().take(ITEM_TEXT_LIMIT).collect();
+    if shown.len() < text.len() {
+        format!("{shown} [cut at {ITEM_TEXT_LIMIT} characters; the rest is in {rest_in}]")
+    } else {
+        shown
+    }
+}
+
+/// Deliver the items gathered in a compilation report, with the next message, once.
 ///
-/// Doug selects text in a compilation report's tab (`compile_report.rs`) and presses
-/// *Send to Claude*; the VS Code extension writes `report-selection.json`; he then
-/// types his question here. **The selection is frozen by that click**, the same
-/// binding the Question Bar gives a question (`DECISIONS.md`, 2026-11-07: a question
-/// joined to a live file only by time was the defect), so it is printed on the first
-/// message after it is sent and never again. "Shown" is keyed to the file's mtime,
-/// as for `question.json`, so a new send is exactly a new selection. Chosen by Doug,
-/// 2026-12-02, over waiting for `?`.
-fn report_selection(out: &mut Vec<String>, bridge: &Path, now_ms: u128) {
-    let selection_path = bridge.join("report-selection.json");
-    let seen_path = bridge.join("report-selection-seen.json");
-    let Some(mtime) = mtime_ms(&selection_path) else {
+/// Doug adds rows and text selections to the tray of a compilation report's tab
+/// (`compile_report.rs`); the VS Code extension writes `report-items.json` on every
+/// change; he then types his question here, and the message is the question about
+/// those items (his choice, 2026-12-03: the page gathers, the chat asks). **The set
+/// is frozen by its last change**, the same binding the Question Bar gives a
+/// question (`DECISIONS.md`, 2026-11-07: a question joined to a live file only by
+/// time was the defect), so it is printed with the first message after it changed
+/// and never again. "Shown" is keyed to the file's mtime, and the extension watches
+/// `report-items-seen.json` to tell the page its items were delivered.
+///
+/// A row item carries only a stage key and a path. Its value is looked up here, in
+/// the JSON the report wrote beside its page ([`crate::compile_report::value_at`]),
+/// and only if that JSON still has the `report_id` the items were gathered from: a
+/// regenerated report may hold a different node at the same path.
+fn report_items(out: &mut Vec<String>, bridge: &Path, now_ms: u128) {
+    let items_path = bridge.join("report-items.json");
+    let seen_path = bridge.join("report-items-seen.json");
+    let Some(mtime) = mtime_ms(&items_path) else {
         return;
     };
     let seen = read_json(&seen_path)
         .ok()
-        .and_then(|v| v.get("selection_mtime_ms").and_then(Value::as_u64));
+        .and_then(|v| v.get("items_mtime_ms").and_then(Value::as_u64));
     if seen.is_some_and(|s| u128::from(s) == mtime) {
         return;
     }
-    let s = match read_json(&selection_path) {
-        Ok(s) => s,
+    let r = match read_json(&items_path) {
+        Ok(r) => r,
         Err(e) => {
             say(
                 out,
-                format!("report-selection.json exists but is unreadable: {e}"),
+                format!("report-items.json exists but is unreadable: {e}"),
             );
             return;
         }
     };
-    let age = format_age(seconds_between(mtime, now_ms));
-    say(
-        out,
-        format!(
-            "REPORT SELECTION, sent {age} from the compilation report of {} - Doug selected this and sent it; this message is about it:",
-            text(&s["model"])
-        ),
-    );
-    let path = s["path"]
-        .as_array()
-        .map(|p| p.iter().map(text).collect::<Vec<_>>().join(" > "))
-        .unwrap_or_default();
-    say(
-        out,
-        format!(
-            "  stage: {}   at: {}",
-            text(&s["stage_name"]),
-            if path.is_empty() {
-                "(the stage itself)".to_owned()
-            } else {
-                path
-            }
-        ),
-    );
-    let selected = text(&s["text"]);
-    let shown: String = selected.chars().take(SELECTION_TEXT_LIMIT).collect();
-    let cut = if shown.len() < selected.len() {
-        " [cut; the full text is in report-selection.json]"
-    } else {
-        ""
-    };
-    say(out, format!("  text: {shown}{cut}"));
-    say(
-        out,
-        format!(
-            "  model source: {}   report: {} - the stage's value there holds the whole node",
-            text(&s["source"]),
-            text(&s["report"])
-        ),
-    );
-    let seen = serde_json::json!({ "selection_mtime_ms": mtime as u64 });
+    let items = r["items"].as_array().cloned().unwrap_or_default();
+    if !items.is_empty() {
+        print_items(out, &r, &items, seconds_between(mtime, now_ms));
+    }
+    let seen = serde_json::json!({ "items_mtime_ms": mtime as u64 });
     if let Err(e) = std::fs::write(&seen_path, seen.to_string()) {
         say(
             out,
-            format!("could not record the selection as shown ({e}) - it will be printed again"),
+            format!(
+                "could not record the report items as shown ({e}) - they will be printed again"
+            ),
         );
     }
+}
+
+/// The lines for one delivered set of report items.
+fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
+    use crate::compile_report::{data_path, stage_in, value_at};
+    say(
+        out,
+        format!(
+            "REPORT ITEMS, gathered {} in the compilation report of {} - Doug gathered these; this message is his question about them:",
+            format_age(age_s),
+            text(&r["model"])
+        ),
+    );
+    let report = text(&r["report"]);
+    let data_file = data_path(Path::new(&report));
+    let data = match read_json(&data_file) {
+        Ok(d) if d["report_id"] == r["report_id"] => Some(d),
+        Ok(d) => {
+            say(
+                out,
+                format!(
+                    "  values not shown: the report was regenerated after these items were gathered (report_id {} then, {} now), so a path may now name a different node",
+                    text(&r["report_id"]),
+                    text(&d["report_id"])
+                ),
+            );
+            None
+        }
+        Err(e) => {
+            say(
+                out,
+                format!(
+                    "  values not shown: {} is unreadable ({e})",
+                    data_file.display()
+                ),
+            );
+            None
+        }
+    };
+    let data_name = data_file.display().to_string();
+    for (i, item) in items.iter().enumerate() {
+        let key = text(&item["stage_key"]);
+        let path: Vec<String> = item["path"]
+            .as_array()
+            .map(|p| p.iter().map(text).collect())
+            .unwrap_or_default();
+        let at = if path.is_empty() {
+            "(whole stage)".to_owned()
+        } else {
+            path.join(" > ")
+        };
+        let stage = data.as_ref().and_then(|d| stage_in(d, &key));
+        let outcome = stage
+            .map(|s| format!(" ({})", text(&s["outcome"])))
+            .unwrap_or_default();
+        say(
+            out,
+            format!("  {}. {}{outcome}: {at}", i + 1, text(&item["stage_name"])),
+        );
+        if item["kind"] == "text" {
+            say(
+                out,
+                format!(
+                    "     selected text: {}",
+                    capped(&text(&item["text"]), "report-items.json")
+                ),
+            );
+            continue;
+        }
+        let Some(d) = data.as_ref() else { continue };
+        if path.is_empty() {
+            let note = stage.map(|s| text(&s["note"])).unwrap_or_default();
+            if !note.is_empty() {
+                say(out, format!("     note: {}", capped(&note, &data_name)));
+            }
+        }
+        match value_at(d, &key, &path) {
+            Some(v) => say(
+                out,
+                format!("     value: {}", capped(&v.to_string(), &data_name)),
+            ),
+            None => say(out, "     value: this path does not resolve in the report"),
+        }
+    }
+    say(
+        out,
+        format!(
+            "  model source: {}   report: {report}   data: {data_name}",
+            text(&r["source"])
+        ),
+    );
 }
 
 // ===========================================================================
@@ -1171,58 +1244,96 @@ mod tests {
         assert!(hrw_is_running().is_some(), "Linux has a probe");
     }
 
-    /// **A selection sent from a compilation report reaches the next message, once.**
+    /// **Items gathered in a compilation report reach the next message, once, with
+    /// their values looked up in the report's own data.**
     ///
-    /// Must-fire in both directions: a sent selection that never printed would lose
-    /// the question's subject silently, and one that printed on every message would
-    /// attach an old selection to an unrelated question, the time-join defect the
-    /// Question Bar was built to end. A re-send prints again.
+    /// Must-fire in both directions: a set that never printed would lose the
+    /// question's subject silently, and one printed on every message would attach
+    /// old items to an unrelated question, the time-join defect the Question Bar
+    /// was built to end. And a value is shown only from the report the items were
+    /// gathered in: after a regeneration the hook says so instead of resolving the
+    /// old paths in the new data.
     #[test]
-    fn a_report_selection_is_delivered_on_the_next_message_once() {
-        let f = Fixture::new("selection");
+    fn report_items_are_delivered_on_the_next_message_once() {
+        let f = Fixture::new("items");
         let now = SystemTime::now();
         assert!(
-            !f.run(Some("hello"), now).contains("REPORT SELECTION"),
-            "nothing sent, nothing shown"
+            !f.run(Some("hello"), now).contains("REPORT ITEMS"),
+            "nothing gathered, nothing shown"
         );
 
-        let selection = serde_json::json!({
-            "version": 1,
+        let reports = f.bridge().join("reports");
+        std::fs::create_dir_all(&reports).unwrap();
+        let page = reports.join("Rover.html");
+        let data = |id: &str| {
+            serde_json::json!({
+                "model": "Rover",
+                "report_id": id,
+                "stages": [{
+                    "key": "dae", "name": "DAE", "outcome": "ok", "note": "3 equations",
+                    "value": { "equations": [{ "rhs": "a" }, { "rhs": "der(v) - tau" }] }
+                }]
+            })
+        };
+        let json = crate::compile_report::data_path(&page);
+        std::fs::write(&json, data("Rover@1").to_string()).unwrap();
+
+        let items = serde_json::json!({
+            "version": 2,
             "model": "Rover",
             "source": "/m/Rover.mo",
-            "report": "/r/Rover.html",
-            "stage_key": "dae",
-            "stage_name": "DAE",
-            "path": ["equations", "3", "rhs"],
-            "text": "der(v) = (throttle * v_max - v) / tau_speed",
+            "report": page.display().to_string(),
+            "report_id": "Rover@1",
+            "items": [
+                { "kind": "node", "stage_key": "dae", "stage_name": "DAE", "path": ["equations", "1", "rhs"] },
+                { "kind": "text", "stage_key": "dae", "stage_name": "DAE", "path": ["equations", "0"], "text": "rhs" },
+                { "kind": "node", "stage_key": "dae", "stage_name": "DAE", "path": [] },
+                { "kind": "node", "stage_key": "dae", "stage_name": "DAE", "path": ["equations", "9"] },
+            ],
         });
-        let path = f.bridge().join("report-selection.json");
-        std::fs::write(&path, selection.to_string()).unwrap();
+        let items_path = f.bridge().join("report-items.json");
+        std::fs::write(&items_path, items.to_string()).unwrap();
 
-        let first = f.run(Some("what does this term mean?"), now);
-        assert!(first.contains("REPORT SELECTION"), "{first}");
+        let first = f.run(Some("why is this term here?"), now);
+        assert!(first.contains("REPORT ITEMS"), "{first}");
         assert!(first.contains("compilation report of Rover"), "{first}");
         assert!(
-            first.contains("stage: DAE   at: equations > 3 > rhs"),
+            first.contains("1. DAE (ok): equations > 1 > rhs"),
             "{first}"
         );
+        assert!(first.contains(r#"value: "der(v) - tau""#), "{first}");
+        assert!(first.contains("2. DAE (ok): equations > 0"), "{first}");
+        assert!(first.contains("selected text: rhs"), "{first}");
+        assert!(first.contains("3. DAE (ok): (whole stage)"), "{first}");
+        assert!(first.contains("note: 3 equations"), "{first}");
         assert!(
-            first.contains("text: der(v) = (throttle * v_max - v) / tau_speed"),
-            "{first}"
+            first.contains("value: this path does not resolve in the report"),
+            "a missing path says so: {first}"
         );
 
         let second = f.run(Some("and another question"), now);
         assert!(
-            !second.contains("REPORT SELECTION"),
+            !second.contains("REPORT ITEMS"),
             "shown once only: {second}"
         );
 
-        // A new send rewrites the file; its mtime moves, so it is a new selection.
+        // The report is regenerated, then the set changes: the items print again,
+        // but their values do not, because the paths were gathered from older data.
+        std::fs::write(&json, data("Rover@2").to_string()).unwrap();
         std::thread::sleep(Duration::from_millis(20));
-        std::fs::write(&path, selection.to_string()).unwrap();
+        std::fs::write(&items_path, items.to_string()).unwrap();
+        let third = f.run(None, now);
         assert!(
-            f.run(None, now).contains("REPORT SELECTION"),
-            "a re-send is delivered again"
+            third.contains("REPORT ITEMS"),
+            "a changed set is delivered: {third}"
+        );
+        assert!(
+            third.contains("values not shown: the report was regenerated"),
+            "{third}"
+        );
+        assert!(
+            !third.contains("der(v) - tau"),
+            "no value from the newer data: {third}"
         );
     }
 }

@@ -45,44 +45,75 @@ export function cargoReportArgs(modelFile: string, outPath: string): string[] {
     return ['run', '-q', '-p', 'hrw', '--', '--report', '--file', modelFile, '--out', outPath];
 }
 
-/** The file the prompt hook reads (`hrw/src/context_hook.rs`, `report_selection`). */
-export const SELECTION_FILE = 'report-selection.json';
+/** The file the prompt hook reads (`hrw/src/context_hook.rs`, `report_items`). */
+export const ITEMS_FILE = 'report-items.json';
+/** The file the hook writes once it has printed the items. */
+export const ITEMS_SEEN_FILE = 'report-items-seen.json';
 
-/** What the report page posts when Doug presses *Send to Claude*. */
-export interface SelectionMessage {
-    kind: 'selection';
-    model: string;
-    source: string;
-    text: string;
+/** One gathered item: a tree row or stage (`node`), or selected text (`text`). */
+export interface ReportItem {
+    kind: 'node' | 'text';
     stage_key: string | null;
     stage_name: string | null;
     path: string[];
+    text?: string;
+}
+
+/** What the report page posts whenever its tray of items changes. */
+export interface ItemsMessage {
+    kind: 'items';
+    model: string;
+    source: string;
+    report_id: string | null;
+    items: ReportItem[];
 }
 
 /**
- * The record written for the hook, or `undefined` when the message is not a
- * well-formed selection (an empty one is refused, since there is nothing to ask about).
+ * The record written for the hook, or `undefined` when the message is not an
+ * items message. Malformed items are dropped, and so is a text item with no text,
+ * since there is nothing to ask about; an empty set is a valid record (the caller
+ * removes the file, so nothing is delivered).
  */
-export function selectionRecord(
+export function itemsRecord(
     message: unknown,
     reportPath: string,
     nowMs: number,
 ): Record<string, unknown> | undefined {
-    const m = message as Partial<SelectionMessage> | null;
-    if (!m || m.kind !== 'selection' || typeof m.text !== 'string' || !m.text.trim()) {
+    const m = message as Partial<ItemsMessage> | null;
+    if (!m || m.kind !== 'items' || !Array.isArray(m.items)) {
         return undefined;
     }
+    const items: ReportItem[] = [];
+    for (const raw of m.items as Partial<ReportItem>[]) {
+        if (!raw || (raw.kind !== 'node' && raw.kind !== 'text')) { continue; }
+        if (raw.kind === 'text' && (typeof raw.text !== 'string' || !raw.text.trim())) { continue; }
+        const item: ReportItem = {
+            kind: raw.kind,
+            stage_key: raw.stage_key ?? null,
+            stage_name: raw.stage_name ?? null,
+            path: Array.isArray(raw.path) ? raw.path.map(String) : [],
+        };
+        if (raw.kind === 'text') { item.text = raw.text; }
+        items.push(item);
+    }
     return {
-        version: 1,
+        version: 2,
         sent_at_ms: nowMs,
         model: m.model ?? null,
         source: m.source ?? null,
         report: reportPath,
-        stage_key: m.stage_key ?? null,
-        stage_name: m.stage_name ?? null,
-        path: Array.isArray(m.path) ? m.path.map(String) : [],
-        text: m.text,
+        report_id: m.report_id ?? null,
+        items,
     };
+}
+
+/**
+ * Whether the hook has printed the set now in the items file: its seen file names
+ * the items file's mtime, in whole milliseconds as the hook reads it.
+ */
+export function wasDelivered(seen: unknown, itemsMtimeMs: number): boolean {
+    const s = seen as { items_mtime_ms?: unknown } | null;
+    return !!s && s.items_mtime_ms === Math.floor(itemsMtimeMs);
 }
 
 /** Only Modelica files have a model to report on. */
