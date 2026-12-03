@@ -126,6 +126,7 @@ pub(super) fn populate_modification_environment(
 
     let mut selected_modifiers = IndexMap::default();
     for (target_name, mod_expr) in &comp.modifications {
+        trace_modifier_target(ctx, comp, target_name, &eval_ctx);
         let prefixes = ModifierPrefixes {
             final_: comp.final_attributes.contains(target_name),
             each: comp.each_modifications.contains(target_name),
@@ -488,6 +489,64 @@ fn preserve_redeclare_class_modifier(
             eval_ctx.insert_ctx.source_scope.clone(),
         ),
     );
+}
+
+/// Report a modifier's written name and the member instance it modifies
+/// (`rumoca_core::reference_trace`): `R` in `Resistor R(R = 0.5)` is `R.R`.
+/// Observation only.
+///
+/// Reported only when the name is a component of the modified class
+/// ([`modifier_target_component`]), so an attribute (`start`, `fixed`) is never
+/// reported as an instance. The token comes from the declaration's source-form
+/// arguments, whose targets are the same written names `modifications` is keyed
+/// by. Modifiers nested inside another (`a(b(c = 1))`) are not reported.
+fn trace_modifier_target(
+    ctx: &InstantiateContext,
+    comp: &ast::Component,
+    target_name: &str,
+    eval_ctx: &ModifierEvalContext<'_>,
+) {
+    use rumoca_core::reference_trace::{ReferenceRole, ResolvedReference, emit, observing};
+    if !observing()
+        || !matches!(
+            modifier_target_component(eval_ctx, target_name),
+            Ok(Some(_))
+        )
+    {
+        return;
+    }
+    let written = comp.source_modifications.iter().find_map(|argument| {
+        let target = match argument {
+            ast::Expression::Modification { target, .. }
+            | ast::Expression::ClassModification { target, .. } => target,
+            ast::Expression::Binary {
+                op: rumoca_core::OpBinary::Assign,
+                lhs,
+                ..
+            } => match lhs.as_ref() {
+                ast::Expression::ClassModification { target, .. } => target,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        match target.parts.as_slice() {
+            [only] if only.ident.text.as_ref() == target_name => Some(only),
+            _ => None,
+        }
+    });
+    let Some(written) = written else {
+        return;
+    };
+    let mut resolved = ctx.current_path();
+    resolved.push(target_name.to_string(), Vec::new());
+    emit(|| ResolvedReference {
+        role: ReferenceRole::ModifierTarget,
+        span: rumoca_core::reference_trace::written_span(
+            &written.ident.location,
+            &written.ident.location,
+        ),
+        resolved: resolved.to_flat_string(),
+    });
 }
 
 fn modifier_target_component(

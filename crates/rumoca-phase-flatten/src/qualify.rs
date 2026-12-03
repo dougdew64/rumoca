@@ -747,6 +747,13 @@ fn resolve_import_alias_ref(
 /// The report is made here, around the whole decision, so every branch below
 /// (local, already qualified, builtin, `time`, imported, prefixed) is reported
 /// by what it actually returned rather than by a second reading of the rules.
+///
+/// **Leading parts** (`load` in `load.w`) are reported too, as the components
+/// they name, but only when the branch taken built the path as the scope
+/// prefix followed by the written parts. Then written part `i` names the prefix
+/// plus parts `0..=i`, by construction. An imported, builtin or already
+/// qualified name was not built that way, and its leading parts are not
+/// reported.
 fn qualify_cr_inner(
     cr: &ComponentReference,
     prefix: &QualifiedName,
@@ -754,20 +761,34 @@ fn qualify_cr_inner(
     locals: &HashSet<String>,
     imports: &ImportMap,
 ) -> ComponentReference {
-    let qualified = qualify_cr_inner_untraced(cr, prefix, opts, locals, imports);
-    rumoca_core::reference_trace::emit(|| {
-        let span = match (cr.parts.first(), cr.parts.last()) {
-            (Some(first), Some(last)) => rumoca_core::reference_trace::written_span(
-                &first.ident.location,
-                &last.ident.location,
-            ),
-            _ => rumoca_core::Span::DUMMY,
-        };
-        rumoca_core::reference_trace::ResolvedReference {
-            role: rumoca_core::reference_trace::ReferenceRole::Expression,
-            span,
-            resolved: resolved_spelling(&qualified),
+    use rumoca_core::reference_trace::{ReferenceRole, ResolvedReference, emit, written_span};
+    let (qualified, from_prefix) = qualify_cr_inner_untraced(cr, prefix, opts, locals, imports);
+    let Some(first) = cr.parts.first() else {
+        return qualified;
+    };
+    if from_prefix {
+        // The parts the resolved path spells: up to the first subscripted one.
+        let named = lowered_named_parts(cr);
+        let base = prefix.to_flat_string();
+        for i in 0..named.len().saturating_sub(1) {
+            emit(|| ResolvedReference {
+                role: ReferenceRole::EnclosingComponent,
+                span: written_span(&first.ident.location, &named[i].ident.location),
+                resolved: if base.is_empty() {
+                    joined_part_idents(&named[..=i])
+                } else {
+                    format!("{base}.{}", joined_part_idents(&named[..=i]))
+                },
+            });
         }
+    }
+    emit(|| ResolvedReference {
+        role: ReferenceRole::Expression,
+        span: match cr.parts.last() {
+            Some(last) => written_span(&first.ident.location, &last.ident.location),
+            None => rumoca_core::Span::DUMMY,
+        },
+        resolved: resolved_spelling(&qualified),
     });
     qualified
 }
@@ -792,37 +813,37 @@ fn qualify_cr_inner_untraced(
     opts: QualifyOptions,
     locals: &HashSet<String>,
     imports: &ImportMap,
-) -> ComponentReference {
+) -> (ComponentReference, bool) {
     let qualify_part_subs =
         |part: &ComponentRefPart| qualify_component_part_subs(part, prefix, opts, locals, imports);
 
     if is_local_root_ref(cr, locals) {
         let mut local = cr.clone();
         local.parts = local.parts.iter().map(qualify_part_subs).collect();
-        return local;
+        return (local, false);
     }
 
     // Skip if local and option is set
     if opts.skip_local && cr.local {
-        return cr.clone();
+        return (cr.clone(), false);
     }
 
     // Skip qualification if reference appears to be already fully-qualified
     if is_likely_fully_qualified(cr) {
         let mut qualified = cr.clone();
         qualified.parts = cr.parts.iter().map(qualify_part_subs).collect();
-        return qualified;
+        return (qualified, false);
     }
 
     if is_builtin_enum_literal_ref(cr) {
         let mut qualified = cr.clone();
         qualified.parts = cr.parts.iter().map(qualify_part_subs).collect();
-        return qualified;
+        return (qualified, false);
     }
 
     // MLS §3.7.3: `time` is a built-in variable, never a component member.
     if cr.parts.len() == 1 && cr.parts[0].ident.text.as_ref() == "time" {
-        return cr.clone();
+        return (cr.clone(), false);
     }
 
     // MLS §13.2: Resolve imported short names to their fully-qualified form.
@@ -833,12 +854,12 @@ fn qualify_cr_inner_untraced(
     // This must happen BEFORE the empty-prefix early-return so top-level and
     // modification bindings still get import resolution.
     if let Some(imported_ref) = resolve_import_alias_ref(cr, prefix, opts, locals, imports) {
-        return imported_ref;
+        return (imported_ref, false);
     }
 
     // No prefix: nothing to prepend, return as-is (imports already resolved above)
     if prefix.is_empty() {
-        return cr.clone();
+        return (cr.clone(), true);
     }
 
     let mut qualified = cr.clone();
@@ -849,7 +870,7 @@ fn qualify_cr_inner_untraced(
         prefix.to_flat_string(),
         joined_part_idents(lowered_named_parts(cr))
     ));
-    qualified
+    (qualified, true)
 }
 
 fn qualify_function_call_ref(
