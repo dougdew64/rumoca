@@ -13,7 +13,7 @@
 //! writes its simulation results the same way (`rumoca sim --output`, built by
 //! `rumoca_sim::web::build_results_html_document`): the data is embedded in the page,
 //! so the file needs no server and can be kept, attached or compared. The VS Code
-//! command *HRW: Compilation Report for This File* (`hrw/vscode-extension`) runs this
+//! command *HRW: Open Compilation Report* (`hrw/vscode-extension`) runs this
 //! mode on the open `.mo` file and shows the result in a tab.
 //!
 //! # What it shows, and what it must not claim

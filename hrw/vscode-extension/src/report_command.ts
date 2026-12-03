@@ -1,5 +1,5 @@
 /**
- * The pure half of *HRW: Compilation Report for This File*: where the report is
+ * The pure half of *HRW: Open Compilation Report*: where the report is
  * written and how HRW is asked to write it. No `vscode` import, so the tests can
  * load it from `out/` with plain Node.
  *

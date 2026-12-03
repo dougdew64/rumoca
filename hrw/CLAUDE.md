@@ -593,7 +593,7 @@ the next phase touches — is procedure and lives there.
 > **While Doug ramps up, new views go into the compilation report**, a VS Code tab; egui
 > stays his tool for after ramp-up and is not retired.
 > `hrw --report --file <Model.mo>` (`src/compile_report.rs`) writes one self-contained page;
-> the bridge extension's *HRW: Compilation Report for This File* runs it and shows it, and
+> the bridge extension's *HRW: Open Compilation Report* runs it and shows it, and
 > the page's `+` and *Add to question* gather items into a tray that reaches the next prompt
 > through the hook, once (`report-items.json`; values looked up in Rust from the JSON beside
 > the page). Today it shows

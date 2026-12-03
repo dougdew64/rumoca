@@ -1,5 +1,5 @@
 /**
- * *HRW: Compilation Report for This File* — its declared surface and the pure
+ * *HRW: Open Compilation Report* — its declared surface and the pure
  * helpers behind it (`src/report_command.ts`, which imports no `vscode`).
  */
 import { describe, it } from 'node:test';
@@ -306,6 +306,21 @@ describe('report command helpers', () => {
         const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.ts'), 'utf-8');
         assert.ok(src.indexOf('registerGuideCommands(context, output)') < src.indexOf('No .hrw-bridge directory found'),
             'registered before the early return');
+    });
+
+    it('names its commands the HRW way, and hides Clear Armed Breakpoints until it applies', () => {
+        // Doug's palette cleanup, 2026-12-03: one category, no "HRW:" in titles (the
+        // palette adds it; right-click menus are shorter without it).
+        for (const c of PKG.contributes.commands) {
+            assert.equal(c.category, 'HRW', `${c.command} carries the HRW category`);
+            assert.ok(!c.title.startsWith('HRW'), `${c.command}'s title does not repeat it: ${c.title}`);
+        }
+        const clear = PKG.contributes.menus.commandPalette.find(e => e.command === 'hrw.clearArmedBreakpoints');
+        assert.equal(clear?.when, 'hrw.hasArmedBreakpoints', 'shown only while something is armed');
+        const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.ts'), 'utf-8');
+        const update = src.slice(src.indexOf('function updateStatus()'));
+        assert.ok(update.slice(0, update.indexOf('\n}\n')).includes("'setContext', 'hrw.hasArmedBreakpoints'"),
+            'updateStatus sets the key, so the palette and the status bar agree');
     });
 
     it('accepts only .mo files', () => {
