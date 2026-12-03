@@ -944,46 +944,30 @@ HRW bridge focus file. Writing it does NOT ask anything by itself — the user \
 asks in the Claude Code chat, and this describes what they had assembled. \
 Reason over it together with the specimen source, the staged IR under \
 `stages/`, the Rumoca phase code, and docs/compiler-phases.\n\n\
-It carries context in two shapes, and the difference matters:\n\
-  • POINTING AT — the `kind`/`node`/`cross_stage`/`stage` fields at top level. \
-One node, one stage, chosen deliberately. It is a NOUN: pointing declares no \
-verb, so `request` is normally null and THE VERB IS THE USER'S CHAT MESSAGE — \
-read it from there, and do not assume they want an explanation. Only when \
-`request` is `debug-where-set`, declared by the debugger menu item, is ONE \
-breakpoint wanted, where that value is set.\n\
-  • FOLLOWING — the `tracking` section. One identifier, everywhere it appears \
-across every stage: a lens for whatever the user asks. When `request` is \
-`debug-where-set` it wants SEVERAL breakpoints along the identifier's trajectory.\n\n\
-Either may be absent, and absence is stated rather than implied. \
+It carries what the user is POINTING AT — the `kind`/`node`/`cross_stage`/`stage` \
+fields at top level. One node, one stage, chosen deliberately. It is a NOUN: \
+pointing declares no verb, so `request` is normally null and THE VERB IS THE \
+USER'S CHAT MESSAGE — read it from there, and do not assume they want an \
+explanation. Only when `request` is `debug-where-set`, declared by the debugger \
+menu item, is ONE breakpoint wanted, where that value is set.\n\n\
 `kind: \"none\"` means the user DELIBERATELY CLEARED the point (or never made \
-one), so the `tracking` section is the whole subject — do not fall back to \
-describing the current stage, which they did not choose. A missing `tracking` \
-section likewise means nothing is being followed. `request` is a property of \
-the point, so it is null whenever `kind` is \"none\". If BOTH are absent, \
-nothing has been assembled: say so rather than answering from `stage` or from \
-whatever was pointed at before.\n\n\
-When both are present and the request is ambiguous, compare `seq` with \
-`tracking.seq`: whichever is higher was acted on last and is almost certainly \
-the subject.\n\n\
+one), so nothing has been assembled: say so rather than answering from `stage` \
+or from whatever was pointed at before. `request` is a property of the point, \
+so it is null whenever `kind` is \"none\".\n\n\
+(Finding a variable is navigation in HRW, not context, since 2026-12-03: it is \
+not written here.)\n\n\
 Three sections exist so you do not have to reconstruct by hand what HRW \
 already knew:\n\
   • `view` — what was ON SCREEN. A point made in a tree and one made paused \
 mid-animation are different questions; only this section distinguishes them.\n\
   • `phase_source` — where this stage's algorithm lives in the workspace. \
 Read the code rather than inferring the algorithm from its output.\n\
-  • `neighbourhood` (on `node`, and on each `tracking` context) — the IR \
+  • `neighbourhood` (on `node`) — the IR \
 AROUND an address: the largest enclosing node that fit, plus the names \
 adjacent to the hit. Fields on the enclosing object are often the answer \
 (`generated: true` says a variable was manufactured by a phase, not \
 declared), and adjacency is often the finding (a manufactured companion sits \
 beside the variable it shadows).\n\n\
-A `tracking.generated` section means the followed name was SYNTHESIZED by a compiler \
-phase and is declared nowhere; `declared_at_line` is absent in that case rather than \
-pointing at the base variable's declaration, which would name a different variable.\n\n\
-In `tracking.stages`, `mentions: 0` is information, not a gap — the name is \
-genuinely absent from that stage, which is how a demoted or alias-eliminated \
-variable announces itself. Counts are exact; `paths` and `contexts` are \
-samples, and say so when truncated.\n\n\
 Everything here is a fact about the IR or the app. Nothing is an \
 interpretation — that part is yours.";
 
@@ -1234,8 +1218,7 @@ pub enum Focus<'a> {
     ///   confident lie this design exists to prevent.
     /// - Not `Option`, because absence must be **stated, not implied**. An
     ///   omitted field reads as "unknown"; `kind: "none"` reads as "deliberately
-    ///   empty — the thread is the whole subject". Same reasoning as
-    ///   `mentions: 0` in the tracking section.
+    ///   empty".
     Nothing,
     /// **A passage of lab prose**, selected in the lab panel and captured with 🎯.
     ///
@@ -1313,87 +1296,13 @@ impl AskRequest {
     }
 }
 
-/// The ambient half of the context: what the user is *following*.
-///
-/// Where [`Focus`] is a **point** — one node, one stage, deliberately chosen —
-/// this is a **thread**: one identifier, everywhere it appears, across every
-/// stage. Both are context assembly; see `docs/context-assembly.md`.
-///
-/// Emitting it turns work HRW already does into context it can be asked about.
-/// Every stage view already sweeps its own data each frame to decide what to
-/// highlight, then discards the answer at the end of the paint. This keeps it.
-///
-/// ## Why the two must stay distinguishable
-///
-/// They drive different behaviour, so flattening them degrades both:
-///
-/// - For `explain`, the point is the **subject** and the thread is the
-///   **lens**. "Pointed at this node, following `src.V`" asks for the node
-///   explained as part of that variable's story.
-/// - For `debug-where-set`, it decides **how many breakpoints**: a point wants
-///   one site, a thread wants several — resolved, flattened, matched, demoted.
-///
-/// Hence `seq` here as well as on the focus: when both are present and the
-/// request is ambiguous, whichever was acted on *last* is almost certainly the
-/// subject. One shared counter could not express that.
-pub struct Tracking<'a> {
-    /// Monotonic counter for *this* section, compared against the focus `seq`
-    /// to tell "pointed at this, then went following" from the reverse.
-    pub seq: u64,
-    /// The followed identifier, as a qualified flat name.
-    pub name: &'a str,
-    /// 1-based source line, when the specimen declares it.
-    pub declared_line: Option<u32>,
-    /// The class that declares it, when a component type does.
-    pub declaring_class: Option<&'a str>,
-    /// Every pipeline stage's IR, in order, as `(name, value)`.
-    pub stage_values: &'a [(&'a str, Option<&'a Value>)],
-}
-
-/// How much a followed identifier actually has behind it: total mentions, and
-/// how many stages contain at least one.
-///
-/// For the Question Bar, which states what a question will have to work with
-/// *before* it is asked — the difference between a rich answer and a thin one.
-/// Computed at emission time (a click), never per frame: it walks every stage's
-/// IR.
-pub fn summarize_tracking(t: &Tracking) -> (usize, usize) {
-    let mut mentions = 0usize;
-    let mut stages = 0usize;
-    for (_, value) in t.stage_values {
-        if let Some(v) = value {
-            let mut here = 0usize;
-            find_mentions(v, t.name, &mut Vec::new(), &mut Vec::new(), &mut here, 0);
-            if here > 0 {
-                stages += 1;
-            }
-            mentions += here;
-        }
-    }
-    (mentions, stages)
-}
-
-/// Cap on recorded mention paths per stage.
-///
-/// **The count is always exact; only the addresses are sampled.** The cap is
-/// about how much a reader can hold in view, not about file size — following a
-/// common variable can produce hundreds of mentions, and a list that long stops
-/// being a map of where the identifier lives and becomes something to skim.
-///
-/// Forty rather than the original twelve: twelve was chosen when the focus file
-/// was judged against the stage IR's size, which was the wrong yardstick. At
-/// forty, a variable's whole footprint in a stage is usually listed rather than
-/// glimpsed, and `paths_truncated` still says when it is not.
-const MAX_MENTION_PATHS: usize = 40;
-
-/// How many mentions per stage get their surrounding IR, not just an address.
-///
-/// Two tiers on purpose. `paths` answers *where does this identifier appear*,
-/// cheaply and nearly completely. `contexts` answers *what does each appearance
-/// look like* — and that is what carries `generated: true`, the neighbouring
-/// `__pre__` companions, the enclosing equation. Six is enough to see the
-/// pattern in a stage; past that the answers repeat and the addresses suffice.
-const MAX_MENTION_CONTEXTS: usize = 6;
+// **A `Tracking` section was here until 2026-12-03**: the followed identifier,
+// emitted into `focus.json` as the "ambient half" of the context, with a summary
+// for the Question Bar's *Following* row. Doug ruled that finding a variable is
+// navigation, not context (`DECISIONS.md`, *live HRW stays egui*): a question
+// about a model's variables is asked from a report, whose gathered items record
+// what was being found. The matcher itself stays: [`mention_paths`] and
+// [`mention_index`] serve the find bar and the report.
 
 /// Walk one stage's IR, counting and locating mentions of `name`.
 ///
@@ -1418,8 +1327,8 @@ fn find_mentions(
 ) {
     let hit = |path: &[Seg], total: &mut usize, paths: &mut Vec<Vec<Seg>>| {
         // `total` is always exact; `cap` only bounds how many addresses are
-        // kept. The emitted context caps them (a reader cannot hold hundreds in
-        // view); the jump control does not (it cycles through every one).
+        // kept. (Only the removed `tracking` section capped them; every caller
+        // now passes `usize::MAX`.)
         *total += 1;
         if paths.len() < cap {
             paths.push(path.to_vec());
@@ -1458,15 +1367,12 @@ fn find_mentions(
 
 /// Every node in `stage_value` that mentions `name`, in tree order.
 ///
-/// **The same list the capture emits.** `tracking.paths` in `focus.json` is
-/// `describe_path` applied to exactly this, so the tree's "where is it" and
-/// Claude's "where is it" cannot diverge. A second matcher written for the UI
-/// would be a second definition of *mention*, and this project has spent a phase
-/// removing exactly that kind of drift — the app must not highlight one set of
-/// nodes while telling Claude about another.
+/// **The one definition of *mention*.** HRW's find bar jumps through it, and the
+/// compilation report highlights [`mention_index`], which is held equal to it. A
+/// second matcher would let the app and the report highlight different nodes,
+/// the kind of drift this project has spent a phase removing.
 ///
-/// Uncapped, unlike the emitted `paths`: the cap there bounds what a *reader*
-/// can hold in view, while a jump control needs every match to cycle through.
+/// Uncapped: a jump control needs every match to cycle through.
 pub fn mention_paths(stage_value: &Value, name: &str) -> Vec<Vec<Seg>> {
     let mut paths = Vec::new();
     let mut total = 0usize;
@@ -1583,124 +1489,6 @@ fn index_mentions<'n>(
         }
         _ => {}
     }
-}
-
-/// Build the `tracking` section: where the followed identifier lives, stage by
-/// stage — **including where it does not**.
-///
-/// `pub` so `examples/capture_probe.rs` can print it against a real compiled
-/// specimen. Checking that the capture carries what a reader would otherwise
-/// hunt for by hand means *reading the emitted value*; unit tests check shape,
-/// and shape is not the thing in question.
-///
-/// Absence is emitted deliberately. "Not present in Initialization or Solve
-/// lowering" is how a demoted or alias-eliminated variable announces itself, and
-/// a hits-only capture cannot express disappearance. The disappearance is often
-/// the whole story.
-pub fn build_tracking(t: &Tracking) -> Value {
-    let stages: Vec<Value> = t
-        .stage_values
-        .iter()
-        .map(|(stage_name, value)| match value {
-            Some(v) => {
-                let mut paths = Vec::new();
-                let mut total = 0usize;
-                find_mentions(
-                    v,
-                    t.name,
-                    &mut Vec::new(),
-                    &mut paths,
-                    &mut total,
-                    MAX_MENTION_PATHS,
-                );
-                json!({
-                    "stage": stage_name,
-                    "mentions": total,
-                    "paths": paths.iter().map(|p| describe_path(p)).collect::<Vec<_>>(),
-                    "paths_truncated": total > paths.len(),
-                    // The surrounding IR for the first few. An address alone
-                    // makes the reader open the stage file *and* already know
-                    // what to look for; this carries what they would have found.
-                    "contexts": paths.iter()
-                        .take(MAX_MENTION_CONTEXTS)
-                        .map(|p| neighbourhood(v, p))
-                        .collect::<Vec<_>>(),
-                    "contexts_truncated": paths.len() > MAX_MENTION_CONTEXTS,
-                })
-            }
-            // No IR at all is different from IR without the name in it.
-            None => json!({ "stage": stage_name, "produced_no_ir": true }),
-        })
-        .collect();
-
-    let mut out = json!({
-        "seq": t.seq,
-        "note": "the identifier the user is FOLLOWING — a thread through the \
-                 pipeline, as opposed to `node`, which is the point they are \
-                 POINTING AT. Stages with `mentions: 0` are meaningful: the \
-                 name is genuinely absent there, which is how a demoted or \
-                 alias-eliminated variable shows itself. `mentions` is the \
-                 exact count; `paths` are addresses (a sample when \
-                 `paths_truncated`); `contexts` carry the surrounding IR for \
-                 the first few — `context` is the largest enclosing node that \
-                 fit the budget, and `siblings.window` is what sits beside the \
-                 hit in IR order.",
-        "identifier": t.name,
-        "stages": stages,
-    });
-    // Where it came from — a source line, a class, or neither.
-    //
-    // A **generated** name gets neither, because it has no declaration to point
-    // at. Emitting `declared_at_line` for one was a real defect: following
-    // `__pre__.overSpeed` reported line 41, which is where `overSpeed` is
-    // declared. The number was real (the generated variable inherits its base's
-    // span) but the *field name asserted a declaration that does not exist* —
-    // the same species as a phantom `request` or a `kind` of "stage" for a
-    // cleared point. A reader trusting the field would look for a declaration on
-    // line 41 and find a different variable.
-    if let Some(generated) = generated_origin(t.name) {
-        out["generated"] = generated;
-        if let Some(line) = t.declared_line {
-            // Kept, renamed. The span is genuine provenance — it is where the
-            // base variable is declared — so it is worth having under a name
-            // that says what it is.
-            out["span_inherited_from_base_at_line"] = json!(line);
-        }
-    } else {
-        if let Some(line) = t.declared_line {
-            out["declared_at_line"] = json!(line);
-        }
-        if let Some(class) = t.declaring_class {
-            out["declared_in_class"] = json!(class);
-        }
-    }
-    out
-}
-
-/// Whether this name was synthesized by a compiler phase, and by which.
-///
-/// **Uses Rumoca's sanctioned inverses, never a string match.**
-/// `rumoca_core`'s `generated_names` module is the owning definition of these
-/// conventions and says so explicitly: *"Consumers must never string-match
-/// `\"__pre__\"` directly — construct slot names with `pre_slot_name` and
-/// recover structure with `pre_slot_base` / `is_pre_slot`."* Recognising a
-/// generated name by spelling would re-derive a convention this crate owns, and
-/// would break silently the day it changes.
-///
-/// Returns `None` for ordinary names, which is what routes them to
-/// `declared_at_line` / `declared_in_class` instead.
-fn generated_origin(name: &str) -> Option<Value> {
-    let base = rumoca_core::pre_slot_base(name)?;
-    Some(json!({
-        "kind": "pre-slot",
-        "base": base,
-        "note": "synthesized by DAE pre-lowering, which replaces `pre(x)` with a \
-                 generated PARAMETER variable named `__pre__.x` — see \
-                 crates/rumoca-core/src/ir_primitives/generated_names.rs, the owning \
-                 definition of the convention. It is declared nowhere: it exists \
-                 because a `when` equation needs a value to hold when no branch \
-                 fires, and a DAE has no way to say `unchanged`.",
-    }))
 }
 
 /// What HRW is actually showing — the view the user was looking at when they
@@ -1942,9 +1730,6 @@ pub struct Ask<'a> {
     pub resolve_value: Option<&'a Value>,
     /// What the user captured (node, stage, or specimen) — the *point*.
     pub focus: Focus<'a>,
-    /// What the user is following — the *thread*. Independent of `focus`:
-    /// point-only, thread-only, and both are all normal states.
-    pub tracking: Option<Tracking<'a>>,
     /// What HRW was showing. See [`View`] — a point made in a tree and one made
     /// mid-animation used to produce identical files.
     pub view: View<'a>,
@@ -2556,7 +2341,6 @@ pub fn write_stages(stages: &[(&str, Option<&Value>)]) -> std::io::Result<()> {
 //   "phase_source": { ... },  // where this stage's algorithm lives in Rumoca
 //   "node": { ... }           // only for kind=node
 //   "cross_stage": { ... }    // only for kind=node
-//   "tracking": { ... }       // only when following an identifier
 // }
 /// Build the focus document without writing it, for tests outside this module.
 ///
@@ -2751,12 +2535,6 @@ fn build(ask: &Ask) -> Value {
                 "text": text,
             }),
         };
-    }
-    // The ambient half. A sibling section rather than nested, so the point and
-    // the thread are structurally separate and neither can be mistaken for the
-    // other — see `Tracking` for why that distinction is load-bearing.
-    if let Some(t) = &ask.tracking {
-        doc["tracking"] = build_tracking(t);
     }
     doc
 }
@@ -3340,7 +3118,6 @@ mod tests {
                 text: "flow \u{b7} 1 set(s)",
                 in_source: false,
             },
-            tracking: None,
             view: View {
                 ui_mode: "Lab",
                 stage_view: Some("Connections"),
@@ -3406,7 +3183,6 @@ mod tests {
                 },
                 text: "A DAE is well posed when the counts agree.",
             },
-            tracking: None,
             view: View {
                 ui_mode: "Lab",
                 stage_view: None,
@@ -3479,7 +3255,6 @@ mod tests {
                 origin: &crate::pointing::PointOrigin::SpecimenSource,
                 text: "C.v",
             },
-            tracking: None,
             view: View {
                 ui_mode: "Specimen",
                 stage_view: None,
@@ -3879,7 +3654,6 @@ mod tests {
             parse_value: None,
             resolve_value: None,
             focus: Focus::Stage,
-            tracking: None,
             view: test_view(),
             failure: Some(PipelineFailure {
                 stage: StageKind::Flatten.name(),
@@ -3931,7 +3705,6 @@ mod tests {
             parse_value: None,
             resolve_value: None,
             focus: Focus::Stage,
-            tracking: None,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -4054,7 +3827,6 @@ mod tests {
                 key_path: key_path.clone(),
                 stage_value: &resolve,
             },
-            tracking: None,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -4076,193 +3848,49 @@ mod tests {
         assert!(has("type_def_id", 100), "changes: {changes:?}");
     }
 
-    /// Build an `Ask` that is following `name` across `stages`.
-    fn tracking_ask<'a>(
-        name: &'a str,
-        stages: &'a [(&'a str, Option<&'a Value>)],
-        def_index: &'a BTreeMap<u64, DefInfo>,
-    ) -> Ask<'a> {
-        Ask {
-            seq: 1,
-            request: None,
-            specimen: None,
-            model: Some("M"),
-            stage: Some(StageKind::Flatten),
-            libraries: vec![],
-            def_index,
-            parse_value: None,
-            resolve_value: None,
-            focus: Focus::Stage,
-            tracking: Some(Tracking {
-                seq: 7,
-                name,
-                declared_line: Some(23),
-                declaring_class: None,
-                stage_values: stages,
-            }),
-            view: test_view(),
-            failure: None,
-            flags: vec![],
-        }
-    }
-
-    /// The compound capture records where the followed identifier lives **and
-    /// where it does not** — absence is how a demoted variable announces itself.
+    /// **What counts as a mention**, the rules finding a variable (in HRW and in
+    /// the report) highlights by: a lexed reference counts, a longer identifier
+    /// containing the name does not, prose does not, an exact string does, and so
+    /// does a key that is the name. The list is uncapped, so the arrows reach every
+    /// match. (These cases were asserted through the `tracking` section until it
+    /// was removed on 2026-12-03.)
     #[test]
-    fn tracking_section_reports_presence_and_absence() {
-        let flatten = json!({ "variables": { "states": { "h": { "kind": "state" } } } });
-        let initialization = json!({ "plan": [] });
-        let stages: Vec<(&str, Option<&Value>)> = vec![
-            ("flatten", Some(&flatten)),
-            ("initialization", Some(&initialization)),
-            ("events", None),
-        ];
-        let empty = BTreeMap::new();
-        let doc = build(&tracking_ask("h", &stages, &empty));
-        let t = &doc["tracking"];
-
-        assert_eq!(t["identifier"], json!("h"));
-        assert_eq!(t["seq"], json!(7), "its own counter, not the focus seq");
-        assert_eq!(t["declared_at_line"], json!(23));
-
-        let by_stage = t["stages"].as_array().expect("stages array");
-        assert_eq!(by_stage[0]["stage"], json!("flatten"));
-        assert_eq!(
-            by_stage[0]["mentions"],
-            json!(1),
-            "the key `h` is a mention"
-        );
-        // Absence is emitted, not omitted.
-        assert_eq!(by_stage[1]["mentions"], json!(0), "genuinely absent here");
-        // And "produced no IR" is distinct from "IR without the name in it".
-        assert_eq!(by_stage[2]["produced_no_ir"], json!(true));
-        assert!(by_stage[2].get("mentions").is_none());
-    }
-
-    /// Emission uses the same matching rules as the views, or the Question Bar
-    /// would describe context that differs from what is highlighted on screen.
-    #[test]
-    fn tracking_matches_like_the_views_do() {
+    fn mention_paths_applies_the_views_rules() {
         let stage = json!({
             "equation": "der(h) - v",       // mentions h, lexically
             "other": "height",              // one identifier, NOT a mention of h
             "description": "height of h",   // prose: not a mention
             "unknown": "h",                 // exact identity
             "nested": { "list": [ { "name": "der(h)" } ] },
+            "variables": { "h": { "kind": "state" } },
         });
-        let stages: Vec<(&str, Option<&Value>)> = vec![("flatten", Some(&stage))];
-        let empty = BTreeMap::new();
-        let doc = build(&tracking_ask("h", &stages, &empty));
-        let entry = &doc["tracking"]["stages"][0];
-
-        // equation, unknown, nested name — but not `other`, not `description`.
-        assert_eq!(entry["mentions"], json!(3), "got: {:?}", entry["paths"]);
-        let paths: Vec<&str> = entry["paths"]
-            .as_array()
-            .unwrap()
+        let found: Vec<String> = mention_paths(&stage, "h")
             .iter()
-            .map(|p| p.as_str().unwrap())
+            .map(|p| describe_path(p))
             .collect();
-        assert!(paths.contains(&"equation"));
-        assert!(paths.contains(&"unknown"));
-        assert!(paths.iter().any(|p| p.contains("nested")));
-        assert!(!paths.contains(&"other"), "substring is not a mention");
-        assert!(!paths.contains(&"description"), "prose is not a mention");
-    }
-
-    /// Following and pointing are independent: either may be absent.
-    #[test]
-    fn tracking_section_absent_when_nothing_is_followed() {
-        let empty = BTreeMap::new();
-        let ask = Ask {
-            seq: 1,
-            request: None,
-            specimen: None,
-            model: Some("M"),
-            stage: Some(StageKind::Parse),
-            libraries: vec![],
-            def_index: &empty,
-            parse_value: None,
-            resolve_value: None,
-            focus: Focus::Stage,
-            tracking: None,
-            view: test_view(),
-            failure: None,
-            flags: vec![],
-        };
-        assert!(build(&ask).get("tracking").is_none());
-    }
-
-    /// The samples are capped; the count is not. Two tiers, two caps.
-    ///
-    /// Sized from the constants rather than a literal — this test previously
-    /// hard-coded 40 mentions, which silently stopped testing truncation the
-    /// day the cap was raised to 40 and the two coincided.
-    #[test]
-    fn mention_samples_are_capped_but_counted_exactly() {
-        let n = MAX_MENTION_PATHS + 5;
-        let many: Vec<Value> = (0..n).map(|_| json!({ "unknown": "h" })).collect();
-        let stage = json!({ "rows": many });
-        let stages: Vec<(&str, Option<&Value>)> = vec![("structural", Some(&stage))];
-        let empty = BTreeMap::new();
-        let doc = build(&tracking_ask("h", &stages, &empty));
-        let entry = &doc["tracking"]["stages"][0];
-
         assert_eq!(
-            entry["mentions"],
-            json!(n),
-            "count is exact regardless of the caps"
+            found,
+            ["equation", "unknown", "nested.list[0].name", "variables.h"],
+            "not `other` (substring), not `description` (prose)"
         );
-        assert_eq!(entry["paths"].as_array().unwrap().len(), MAX_MENTION_PATHS);
-        assert_eq!(entry["paths_truncated"], json!(true));
+
+        let qualified = json!({ "equations": [
+            { "text": "emf.w - der(emf.phi)" },
+            { "text": "load.w - emf.k" },
+        ]});
         assert_eq!(
-            entry["contexts"].as_array().unwrap().len(),
-            MAX_MENTION_CONTEXTS
+            mention_paths(&qualified, "emf.w").len(),
+            1,
+            "load.w is a different variable, though its last part is `w`"
         );
-        assert_eq!(entry["contexts_truncated"], json!(true));
-    }
 
-    /// A mention arrives with the IR around it, not just an address.
-    ///
-    /// Regression for the finding that cost four manual reads of `events.json`:
-    /// `__pre__.overSpeed` is *manufactured*, and the only thing that says so is
-    /// `generated: true` on the object one level above the matching leaf. The
-    /// address alone cannot carry it.
-    #[test]
-    fn mention_contexts_carry_the_enclosing_ir_and_siblings() {
-        // Shaped like the real Events IR: the name sits in a small object whose
-        // sibling field is the decisive one.
-        let stage = json!({
-            "discrete_updates": {
-                "valued_updates_f_m": [{
-                    "lhs": { "name": "overSpeed" },
-                    "rhs": { "else_branch": { "VarRef": {
-                        "name": { "name": "__pre__.overSpeed", "generated": true }
-                    }}},
-                }]
-            }
-        });
-        let stages: Vec<(&str, Option<&Value>)> = vec![("events", Some(&stage))];
-        let empty = BTreeMap::new();
-        let doc = build(&tracking_ask("__pre__.overSpeed", &stages, &empty));
-        let ctx = &doc["tracking"]["stages"][0]["contexts"][0];
-
-        assert_eq!(ctx["value"], json!("__pre__.overSpeed"));
-        // The enclosing node fits well inside the budget, so the whole update
-        // comes along — and with it, `generated`.
-        assert!(
-            ctx["context"].to_string().contains("\"generated\":true"),
-            "the decisive sibling field must arrive with the mention: {ctx}",
+        let n = 100;
+        let rows: Vec<Value> = (0..n).map(|_| json!({ "unknown": "h" })).collect();
+        assert_eq!(
+            mention_paths(&json!({ "rows": rows }), "h").len(),
+            n,
+            "uncapped"
         );
-        // And the leaf's own siblings are named.
-        let window = ctx["siblings"]["window"]
-            .as_array()
-            .expect("sibling window");
-        assert!(
-            window.iter().any(|v| v == "generated"),
-            "siblings must list what sits beside the hit: {window:?}",
-        );
-        assert_eq!(ctx["siblings"]["window_is_complete"], json!(true));
     }
 
     /// In a large map the budget buys only the immediate parent — but the
@@ -4328,142 +3956,6 @@ mod tests {
         assert_eq!(ctx, json!({ "lhs": "a", "rhs": "b" }));
     }
 
-    /// A synthesized name has no declaration, and must not claim one.
-    ///
-    /// Following `__pre__.overSpeed` reported `declared_at_line: 41` — which is
-    /// where `overSpeed` is declared. The number was real (a generated variable
-    /// inherits its base's span) but the field name asserted a declaration that
-    /// does not exist, so a reader would look at line 41 and find a *different*
-    /// variable. Same species as a phantom `request`, or `kind: "stage"` for a
-    /// cleared point.
-    ///
-    /// Recognition goes through `rumoca_core::pre_slot_base`, never a string
-    /// match: `generated_names.rs` is the owning definition of the convention
-    /// and forbids consumers from spelling it out themselves.
-    #[test]
-    fn a_generated_name_reports_its_origin_instead_of_a_declaration() {
-        let stages: [(&str, Option<&Value>); 0] = [];
-        let generated = build_tracking(&Tracking {
-            seq: 1,
-            name: "__pre__.overSpeed",
-            // The app supplies this from the identifier index — the generated
-            // variable really does carry the base's span.
-            declared_line: Some(41),
-            declaring_class: None,
-            stage_values: &stages,
-        });
-
-        assert!(
-            generated.get("declared_at_line").is_none(),
-            "a synthesized variable is declared nowhere: {generated}",
-        );
-        assert_eq!(generated["generated"]["kind"], json!("pre-slot"));
-        assert_eq!(generated["generated"]["base"], json!("overSpeed"));
-        // The span is still worth having — under a name that says what it is.
-        assert_eq!(generated["span_inherited_from_base_at_line"], json!(41));
-
-        // An ordinary name is unaffected: it really is declared where it says.
-        let declared = build_tracking(&Tracking {
-            seq: 1,
-            name: "overSpeed",
-            declared_line: Some(41),
-            declaring_class: Some("MotorWithBrake"),
-            stage_values: &stages,
-        });
-        assert_eq!(declared["declared_at_line"], json!(41));
-        assert_eq!(declared["declared_in_class"], json!("MotorWithBrake"));
-        assert!(declared.get("generated").is_none());
-
-        // Nested slots peel exactly one level, matching `pre_slot_base`.
-        let nested = build_tracking(&Tracking {
-            seq: 1,
-            name: "__pre__.__pre__.x",
-            declared_line: None,
-            declaring_class: None,
-            stage_values: &stages,
-        });
-        assert_eq!(nested["generated"]["base"], json!("__pre__.x"));
-    }
-
-    /// The jump control and the emitted context must see the same nodes.
-    ///
-    /// `mention_paths` is what the tree scrolls through; `tracking.paths` is
-    /// what Claude is told. They come from one run on purpose — a second
-    /// matcher written for the UI would be a second definition of *mention*, and
-    /// the app would highlight one set of nodes while describing another. That
-    /// class of drift is what the whole phase was spent removing.
-    #[test]
-    fn the_jump_list_and_the_emitted_paths_are_one_list() {
-        let stage = serde_json::json!({
-            "variables": { "emf.w": { "kind": "algebraic" } },
-            "equations": [
-                { "text": "emf.w - der(emf.phi)" },
-                { "text": "load.w - emf.k" },
-                { "text": "emf.k * emf.w - emf.v" },
-            ],
-        });
-        let stages: Vec<(&str, Option<&Value>)> = vec![("flatten", Some(&stage))];
-        let empty = BTreeMap::new();
-        let doc = build(&tracking_ask("emf.w", &stages, &empty));
-
-        let emitted: Vec<String> = doc["tracking"]["stages"][0]["paths"]
-            .as_array()
-            .expect("paths")
-            .iter()
-            .filter_map(|v| v.as_str().map(str::to_owned))
-            .collect();
-        let jump: Vec<String> = mention_paths(&stage, "emf.w")
-            .iter()
-            .map(|p| describe_path(p))
-            .collect();
-
-        assert_eq!(
-            jump, emitted,
-            "the tree and the capture must agree node for node"
-        );
-        assert_eq!(
-            jump.len(),
-            3,
-            "key, and two of the three equations: {jump:?}"
-        );
-        assert!(
-            !jump.iter().any(|p| p.contains("[1]")),
-            "the equation mentioning only load.w must not match: {jump:?}",
-        );
-    }
-
-    /// The emitted list is capped for readability; the jump list is not, because
-    /// a control that cycles must reach every occurrence.
-    #[test]
-    fn the_jump_list_is_uncapped_where_the_emitted_one_is_sampled() {
-        let n = MAX_MENTION_PATHS + 7;
-        let rows: Vec<Value> = (0..n)
-            .map(|_| serde_json::json!({ "unknown": "h" }))
-            .collect();
-        let stage = serde_json::json!({ "rows": rows });
-        let stages: Vec<(&str, Option<&Value>)> = vec![("structural", Some(&stage))];
-        let empty = BTreeMap::new();
-        let doc = build(&tracking_ask("h", &stages, &empty));
-
-        assert_eq!(
-            doc["tracking"]["stages"][0]["paths"]
-                .as_array()
-                .unwrap()
-                .len(),
-            MAX_MENTION_PATHS
-        );
-        assert_eq!(
-            mention_paths(&stage, "h").len(),
-            n,
-            "cycling must reach the last one"
-        );
-        // The count was always exact; that is what makes the cap safe.
-        assert_eq!(
-            doc["tracking"]["stages"][0]["mentions"],
-            serde_json::json!(n)
-        );
-    }
-
     /// The capture says what was on screen, and points at the phase code.
     ///
     /// Both were absent until 2026-07-28. Without `view`, a point made in a
@@ -4485,7 +3977,6 @@ mod tests {
             parse_value: None,
             resolve_value: None,
             focus: Focus::Stage,
-            tracking: None,
             view: View {
                 ui_mode: "Specimen",
                 stage_view: Some("MatchingAnim"),
@@ -4598,7 +4089,6 @@ mod tests {
                 key_path: vec![Seg::Key("within".into())],
                 stage_value: &parse,
             },
-            tracking: None,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -4623,7 +4113,6 @@ mod tests {
             parse_value: None,
             resolve_value: None,
             focus: Focus::Specimen,
-            tracking: None,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -4784,7 +4273,6 @@ mod tests {
                 key_path: vec![Seg::Key("x".into())],
                 stage_value: &json!({"x": 1}),
             },
-            tracking: None,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -4838,7 +4326,6 @@ mod tests {
                 key_path: vec![Seg::Key("name".to_owned())],
                 stage_value: &val,
             },
-            tracking: None,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -4889,7 +4376,6 @@ mod tests {
                 key_path: vec![Seg::Key("name".to_owned())],
                 stage_value: &val,
             },
-            tracking: None,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -4943,7 +4429,6 @@ mod tests {
             parse_value: None,
             resolve_value: None,
             focus: Focus::Specimen,
-            tracking: None,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -5347,7 +4832,6 @@ mod tests {
                 key_path: vec![Seg::Key("name".to_owned())],
                 stage_value: &val,
             },
-            tracking: None,
             view: test_view(),
             failure: None,
             flags: vec![],

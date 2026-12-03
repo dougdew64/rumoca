@@ -485,7 +485,7 @@ impl App {
             stage_views: StageViewCaches::default(),
             cached_equation_sheet: None,
             identifier_index: None,
-            tracked_identifier: None,
+            find: Default::default(),
             frames: CompileFrames::default(),
             cached_flat: None,
             compile_views: CompileViewCaches::default(),
@@ -533,73 +533,78 @@ impl App {
     }
 }
 
-/// Cycling, wrap-around, and the cache key that keeps "3 of 4" honest.
-///
-/// The index is per (stage, followed name). Carrying it across a stage
-/// switch would leave it pointing into a list that no longer exists, and the
-/// counter would be describing a different set of matches than the arrows
-/// move through.
+/// **The find bar's arrows cross stages in pipeline order**, switching the stage
+/// tab, leaving the log, showing the stage's tree, and asking the tree to open to
+/// the match. (Until 2026-12-03 the arrows cycled within the current stage; the
+/// report's cross stages, and the two now work alike.)
 #[test]
-fn jumping_cycles_within_the_current_stage_and_resets_across_stages() {
+fn find_steps_cross_stages_and_land_in_the_tree() {
     let mut app = App::test_default();
     app.stages.flatten.value = Some(serde_json::json!({
         "variables": { "emf.w": 1 },
         "equations": [{ "text": "emf.w - der(emf.phi)" }, { "text": "emf.k * emf.w" }],
     }));
+    app.stages.structural.value = Some(serde_json::json!({ "matching": [{ "unknown": "emf.w" }] }));
     app.stages.parse.value = Some(serde_json::json!({ "classes": { "M": { "name": "M" } } }));
-    app.stage = StageKind::Flatten;
-    app.tracked_identifier = Some("emf.w".to_owned());
-
-    app.refresh_jump_matches();
-    assert_eq!(
-        app.context.jump_matches.len(),
-        3,
-        "one key plus two equations"
-    );
-    assert_eq!(app.context.jump_index, 0);
-
-    // Forward through the list and around the end. Wrapping beats a dead
-    // button: with a handful of matches, stopping is the worse surprise.
-    app.jump_to_next_match(true);
-    assert_eq!(app.context.jump_index, 1);
-    app.jump_to_next_match(true);
-    assert_eq!(app.context.jump_index, 2);
-    app.jump_to_next_match(true);
-    assert_eq!(
-        app.context.jump_index, 0,
-        "forward from the last match wraps"
-    );
-    app.jump_to_next_match(false);
-    assert_eq!(app.context.jump_index, 2, "and back again from the first");
-
-    // The jump must have asked the tree for something, and must have left
-    // the log view — the matches live in a stage IR, so a jump with the log
-    // showing would look broken.
-    assert!(app.context.jump_target.is_some());
-    assert!(!app.viewing_log);
-
-    // Switching stage rebuilds the list and restarts the cycle.
     app.stage = StageKind::Parse;
-    app.refresh_jump_matches();
-    assert!(
-        app.context.jump_matches.is_empty(),
-        "emf.w does not exist before flattening"
-    );
+    app.viewing_log = true;
+    app.find.name = Some("emf.w".to_owned());
+
+    app.step_find(true);
     assert_eq!(
-        app.context.jump_index, 0,
-        "a stale index would describe another stage's list"
+        app.stage,
+        StageKind::Flatten,
+        "the first match is in Flatten"
+    );
+    assert!(!app.viewing_log, "a jump shows the IR, not the log");
+    assert_eq!(
+        app.pending_sub_view,
+        Some(SubView::Flatten(FlattenView::Tree)),
+        "a stage with sub-views must show its tree for the jump to land"
+    );
+    assert!(app.context.jump_target.is_some());
+    assert_eq!(app.find.status(), "match 1 of 4");
+
+    app.step_find(true);
+    app.step_find(true);
+    app.step_find(true);
+    assert_eq!(
+        app.stage,
+        StageKind::Structural,
+        "the fourth match is in Structural"
+    );
+    app.step_find(true);
+    assert_eq!(
+        app.stage,
+        StageKind::Flatten,
+        "and forward from the last wraps"
     );
 
-    // Nothing to jump to is not an error; the control simply does nothing.
+    // Nothing found: the arrows do nothing.
+    app.find.name = None;
     app.context.jump_target = None;
-    app.jump_to_next_match(true);
+    app.step_find(true);
     assert!(app.context.jump_target.is_none());
+}
 
-    // And with nothing followed at all, the list empties rather than lingering.
-    app.stage = StageKind::Flatten;
-    app.tracked_identifier = None;
-    app.refresh_jump_matches();
-    assert!(app.context.jump_matches.is_empty());
+/// **Typing a name finds it only if it is one of the model's variables.** A name
+/// the model does not have is refused, said beside the box, and changes nothing.
+#[test]
+fn a_typed_name_is_found_only_if_the_model_has_it() {
+    let mut app = App::test_default();
+    app.find.names = vec!["emf.w".to_owned()];
+    app.find_typed("emf.x".to_owned());
+    assert_eq!(app.find.name, None);
+    assert_eq!(
+        app.find.message.as_deref(),
+        Some("\"emf.x\" is not a variable of this model")
+    );
+    app.find_typed("emf.w".to_owned());
+    assert_eq!(app.find.name.as_deref(), Some("emf.w"));
+    assert_eq!(
+        app.find.message, None,
+        "the refusal is cleared by a real find"
+    );
 }
 
 /// The empty-context hint must name a gesture that is actually available.
@@ -681,25 +686,20 @@ fn reselecting_the_same_specimen_keeps_the_context_but_switching_clears_it() {
         stage: Some(StageKind::Flatten),
         request: None,
     });
-    app.tracked_identifier = Some("emf.w".to_owned());
+    app.find.name = Some("emf.w".to_owned());
 
     app.open(motor.clone());
     assert!(
         app.context.pointed_at.is_some(),
         "a reselect must keep the point"
     );
-    assert_eq!(
-        app.tracked_identifier.as_deref(),
-        Some("emf.w"),
-        "and the follow"
-    );
+    assert_eq!(app.find.name.as_deref(), Some("emf.w"), "and the follow");
 
-    // The jump list belonged to the old IR and must not be reused, even
-    // though the stage and followed name are unchanged — which is exactly
-    // the key `refresh_jump_matches` caches on.
+    // The matches belonged to the old IR and must not be reused, even though
+    // the name being found is unchanged.
     assert!(
-        app.context.jump_key.is_none(),
-        "stale match list must be invalidated"
+        app.find.counts.is_empty(),
+        "stale matches must be invalidated"
     );
 
     app.open(PathBuf::from("specimens/BouncingBall.mo"));
@@ -707,7 +707,7 @@ fn reselecting_the_same_specimen_keeps_the_context_but_switching_clears_it() {
         app.context.pointed_at.is_none(),
         "a different specimen clears the point"
     );
-    assert!(app.tracked_identifier.is_none(), "and the follow");
+    assert!(app.find.name.is_none(), "and the follow");
 }
 
 /// A retained point that no longer resolves is dropped, and says so.
@@ -945,7 +945,10 @@ fn every_point_and_follow_combination_emits_honestly() {
         serde_json::json!("none"),
         "no point must not become a stage"
     );
-    assert!(doc.get("tracking").is_none(), "nothing is being followed");
+    assert!(
+        doc.get("tracking").is_none(),
+        "no tracking section exists any more"
+    );
     // `request` belongs to the point. With no point, defaulting it to
     // "explain" would claim an intent the user never expressed — the same
     // species of phantom as the `kind: "stage"` this test was written for.
@@ -955,22 +958,24 @@ fn every_point_and_follow_combination_emits_honestly() {
         doc["request"]
     );
 
-    // 2. Follow only — the state Doug wanted and could not reach.
+    // 2. Finding a variable with nothing pointed at: still nothing assembled,
+    //    because finding is navigation, not context (2026-12-03).
     app.set_tracked_identifier("h".to_owned());
+    app.emit_context();
     let doc = emitted();
     assert_eq!(doc["kind"], serde_json::json!("none"));
-    assert_eq!(doc["tracking"]["identifier"], serde_json::json!("h"));
     assert!(
-        doc["request"].is_null(),
-        "following carries no point-request either"
+        doc.get("tracking").is_none(),
+        "a found variable is not context"
     );
+    assert!(doc["request"].is_null());
 
-    // 3. Both, independent of each other.
+    // 3. A point, while finding: the point is the whole context.
     app.context.pointed_at = Some(a_point());
     app.emit_context();
     let doc = emitted();
     assert_eq!(doc["kind"], serde_json::json!("stage"));
-    assert_eq!(doc["tracking"]["identifier"], serde_json::json!("h"));
+    assert!(doc.get("tracking").is_none());
     // **This assertion PINNED the defect until 2026-11-07.** It read
     // `assert_eq!(doc["request"], json!("explain"), "a point does carry one")` — so
     // the suite actively enforced that pointing presumes a verb, and the presumption
@@ -985,7 +990,7 @@ fn every_point_and_follow_combination_emits_honestly() {
     //    disturb the point.
     app.set_tracked_identifier("h".to_owned()); // toggles it off
     assert!(
-        app.tracked_identifier.is_none(),
+        app.find.name.is_none(),
         "clicking the followed name again clears it"
     );
     let doc = emitted();
@@ -1006,11 +1011,10 @@ fn every_point_and_follow_combination_emits_honestly() {
     assert!(doc.get("tracking").is_none());
 }
 
-/// Following is context, so changing it must re-emit — and must not destroy
-/// the point. That independence is the property the Question Bar's honesty
-/// rests on.
+/// Finding a variable must not destroy the point. (It also advanced a `track_seq`
+/// and re-emitted until 2026-12-03, when finding stopped being context.)
 #[test]
-fn following_re_emits_without_losing_the_point() {
+fn finding_does_not_lose_the_point() {
     let (mut app, _tx) = App::test_with_sender();
     app.context.pointed_at = Some(PointedAt {
         seq: 3,
@@ -1021,48 +1025,18 @@ fn following_re_emits_without_losing_the_point() {
     });
 
     app.set_tracked_identifier("h".to_owned());
-    assert_eq!(app.tracked_identifier.as_deref(), Some("h"));
+    assert_eq!(app.find.name.as_deref(), Some("h"));
     assert!(
         app.context.pointed_at.is_some(),
-        "ambient following must not clear a deliberate capture"
+        "finding must not clear a deliberate capture"
     );
-    assert_eq!(
-        app.context.track_seq, 1,
-        "the thread's own recency counter advanced"
-    );
+    assert_eq!(app.find.draft, "h", "the find bar shows the name");
 
-    // Un-following also re-emits, and still leaves the point alone.
+    // Clicking it again stops finding, and still leaves the point alone.
     app.set_tracked_identifier("h".to_owned());
-    assert!(app.tracked_identifier.is_none());
+    assert!(app.find.name.is_none());
+    assert!(app.find.draft.is_empty());
     assert!(app.context.pointed_at.is_some());
-    assert_eq!(app.context.track_seq, 2);
-}
-
-/// One counter for both halves, so the two stamps are comparable.
-///
-/// Two independent counters *looked* comparable and were not: after twelve
-/// captures and one follow they read 12 and 1, and the emitted instructions
-/// told the reader to compare them. Found on the first real `explain`.
-#[test]
-fn point_and_thread_stamps_are_comparable() {
-    let (mut app, _tx) = App::test_with_sender();
-
-    app.emit_focus(Focus::Stage);
-    let after_point = app.context.pointed_at.as_ref().unwrap().seq;
-
-    app.set_tracked_identifier("h".to_owned());
-    assert!(
-        app.context.track_seq > after_point,
-        "following happened later, so its stamp must be higher \
-             (point {after_point}, thread {})",
-        app.context.track_seq,
-    );
-
-    app.emit_focus(Focus::Stage);
-    assert!(
-        app.context.pointed_at.as_ref().unwrap().seq > app.context.track_seq,
-        "pointing happened later, so now the point's stamp must be higher"
-    );
 }
 
 /// Every capture shape is recorded, not just node captures.
@@ -1611,7 +1585,6 @@ fn declaring_classes_resolves_a_component_type() {
 #[test]
 fn clearing_the_point_emits_nothing_not_the_current_stage() {
     let empty = BTreeMap::new();
-    let stages: [(&str, Option<&Value>); 0] = [];
     let ask = Ask {
         seq: 3,
         request: None,
@@ -1625,13 +1598,6 @@ fn clearing_the_point_emits_nothing_not_the_current_stage() {
         parse_value: None,
         resolve_value: None,
         focus: Focus::Nothing,
-        tracking: Some(bridge::Tracking {
-            seq: 4,
-            name: "emf.w",
-            declared_line: None,
-            declaring_class: None,
-            stage_values: &stages,
-        }),
         view: bridge::View {
             ui_mode: "Specimen",
             stage_view: None,
@@ -1651,7 +1617,6 @@ fn clearing_the_point_emits_nothing_not_the_current_stage() {
     );
     assert!(doc.get("node").is_none(), "there is no node to describe");
     assert!(doc.get("cross_stage").is_none());
-    assert_eq!(doc["tracking"]["identifier"], serde_json::json!("emf.w"));
     assert!(
         doc["instructions"]
             .as_str()
@@ -1665,18 +1630,18 @@ fn set_tracked_identifier_toggles_and_strips_der() {
     let (mut app, _tx) = App::test_with_sender();
 
     app.set_tracked_identifier("h".to_owned());
-    assert_eq!(app.tracked_identifier.as_deref(), Some("h"));
+    assert_eq!(app.find.name.as_deref(), Some("h"));
 
     // Clicking the same name again clears it.
     app.set_tracked_identifier("h".to_owned());
-    assert_eq!(app.tracked_identifier, None);
+    assert_eq!(app.find.name, None);
 
     // A derivative mention tracks the variable it differentiates...
     app.set_tracked_identifier("der(h)".to_owned());
-    assert_eq!(app.tracked_identifier.as_deref(), Some("h"));
+    assert_eq!(app.find.name.as_deref(), Some("h"));
     // ...and so clicking `h` elsewhere is recognised as the same thing.
     app.set_tracked_identifier("h".to_owned());
-    assert_eq!(app.tracked_identifier, None, "der(h) and h are one target");
+    assert_eq!(app.find.name, None, "der(h) and h are one target");
 }
 
 /// The source view scrolls on *change* only. Without this the view would be
@@ -1689,14 +1654,14 @@ fn source_scroll_is_armed_only_when_the_tracked_identifier_changes() {
 
     app.set_tracked_identifier("h".to_owned());
     assert_ne!(
-        app.tracked_identifier, app.source.scrolled_for,
+        app.find.name, app.source.scrolled_for,
         "a newly tracked identifier must still be pending a scroll"
     );
 
     // Simulate the source view having scrolled to it.
-    app.source.scrolled_for = app.tracked_identifier.clone();
+    app.source.scrolled_for = app.find.name.clone();
     assert_eq!(
-        app.tracked_identifier, app.source.scrolled_for,
+        app.find.name, app.source.scrolled_for,
         "once scrolled, no further scroll is armed for the same identifier"
     );
 }
@@ -1982,7 +1947,7 @@ fn clearing_the_point_reaches_the_file_the_hook_reads() {
         stage: Some(StageKind::Flatten),
         request: None,
     });
-    app.tracked_identifier = Some("h".to_owned());
+    app.find.name = Some("h".to_owned());
     app.emit_context();
 
     // A frame boundary: everything so far is on disk, nothing is pending.
@@ -2020,16 +1985,13 @@ fn clearing_the_point_reaches_the_file_the_hook_reads() {
          rather than reporting the age of the point that is gone",
     );
 
-    // 2. Clear the follow with its ×.
-    diagnostics::flush_session();
-    app.apply_question_bar_press(Some(QuestionBarPress::ClearThread));
+    // (A second half cleared the follow with the bar's other ×, until the
+    // *Following* row left the bar on 2026-12-03.)
     assert!(
-        diagnostics::session_dirty_for_test(),
-        "clearing the follow must reach session.json too",
-    );
-    assert!(
-        app.diagnostic_snapshot()["context"]["following"].is_null(),
-        "and the snapshot must show nothing followed",
+        app.diagnostic_snapshot()["context"]
+            .get("following")
+            .is_none(),
+        "a found variable is not in the snapshot's context",
     );
 }
 
@@ -6021,24 +5983,24 @@ fn a_follow_link_sets_while_a_click_toggles() {
     app.selected = Some(PathBuf::from("/test/specimen.mo"));
 
     app.dispatch_hrw_link(HrwLink::Follow("v".to_owned()));
-    assert_eq!(app.tracked_identifier.as_deref(), Some("v"));
+    assert_eq!(app.find.name.as_deref(), Some("v"));
 
     // The same link again, which is what a lab played twice does.
     app.dispatch_hrw_link(HrwLink::Follow("v".to_owned()));
     assert_eq!(
-        app.tracked_identifier.as_deref(),
+        app.find.name.as_deref(),
         Some("v"),
         "a link states `be following v`, so following it twice still follows v",
     );
 
     // A different name replaces rather than accumulating — one follow at a time.
     app.dispatch_hrw_link(HrwLink::Follow("h".to_owned()));
-    assert_eq!(app.tracked_identifier.as_deref(), Some("h"));
+    assert_eq!(app.find.name.as_deref(), Some("h"));
 
     // And the click path is untouched: the same name clears it.
     app.set_tracked_identifier("h".to_owned());
     assert_eq!(
-        app.tracked_identifier, None,
+        app.find.name, None,
         "clicking the tracked name still untracks \u{2014} that is the view affordance",
     );
 }
@@ -6409,7 +6371,7 @@ fn open_resets_all_specimen_state() {
         source_lines: vec![],
     });
     app.identifier_index = Some(crate::identifier_index::IdentifierIndex::default());
-    app.tracked_identifier = Some("h".into());
+    app.find.name = Some("h".into());
     app.source.text = Some("old source".into());
     app.viewport.highlighted_eq_row = Some(0);
     app.viewport.highlighted_source_line = Some(0);
@@ -6440,7 +6402,7 @@ fn open_resets_all_specimen_state() {
         "identifier_index should be cleared"
     );
     assert!(
-        app.tracked_identifier.is_none(),
+        app.find.name.is_none(),
         "tracked_identifier should be cleared"
     );
     assert!(app.source.text.is_none(), "cached_source should be cleared");
@@ -7755,8 +7717,7 @@ fn a_failed_final_stage_is_a_stop_not_a_flag() {
         );
 
         // And at the artefact Claude is handed.
-        let stage_values = app.stages.as_stage_pairs();
-        let ask = app.base_ask(1, None, Focus::Stage, &stage_values);
+        let ask = app.base_ask(1, None, Focus::Stage);
         let doc = bridge::build_for_test(&ask);
         assert_eq!(
             doc["pipeline_failure"]["stage"],
@@ -7802,8 +7763,7 @@ fn a_flagged_stop_is_where_the_tabs_land() {
 #[cfg(feature = "slow-tests")]
 fn the_emitted_capture_reports_a_flag_as_a_flag() {
     let app = app_for("Drivetrain");
-    let stage_values = app.stages.as_stage_pairs();
-    let ask = app.base_ask(1, None, Focus::Stage, &stage_values);
+    let ask = app.base_ask(1, None, Focus::Stage);
     let doc = bridge::build_for_test(&ask);
 
     assert!(

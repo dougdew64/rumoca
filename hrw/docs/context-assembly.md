@@ -9,6 +9,12 @@ point.
 from. **The composition primitives are frozen** — one point-at, one follow, background —
 until a practical scenario proves otherwise. Do not re-propose multi-follow or a third
 "compare" primitive from first principles.
+**Follow LEFT the composition on 2026-12-03** (Doug's ruling, `DECISIONS.md`, *live HRW
+stays egui*): finding a variable is navigation, not context, so the capture now holds
+the point and the background only. Following became *Find variable* (`src/find_bar.rs`),
+which emits nothing; there is no `tracking` section in `focus.json` and no *Following* row
+in the Question Bar. Read every "follow" below as history. Charter Decision 12(c) still
+names follow among the frozen primitives until the amendment Doug ratifies.
 **Renamed since:** the Context Bar is the **Question Bar** as of 2026-11-07 (charter
 Decision 19, v1.18), with its code in `src/question_bar.rs`, because the context it shows
 exists only to ask a question about. This note keeps the old name, as the record it is.

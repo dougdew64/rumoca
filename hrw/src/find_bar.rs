@@ -1,0 +1,548 @@
+//! **Find variable** — HRW's way of finding one variable through every stage, the
+//! same model as the compilation report's *Find variable* bar.
+//!
+//! Choose a variable (type it, or click a name in the source, a tree or the
+//! equation sheet); every stage tab then says how many places its IR names it,
+//! the tree highlights them, and ← → step through every match **in pipeline
+//! order**, switching stage tabs as they go. (The report draws ◀ ▶; here those
+//! would sit beside the tab row's ▶, which starts a simulation.)
+//!
+//! # One computation, two drawings
+//!
+//! Doug, 2026-12-03: live HRW stays his tool after ramp-up, and finding a variable
+//! must work the same here as in the report. So the matches come from
+//! [`crate::compile_report::mentions_by_stage`], the function the report's page is
+//! built from, called with the one name being found. The drawing is HRW's own; the
+//! counting is shared, so the two cannot disagree about where a variable is.
+//!
+//! # Navigation, not context
+//!
+//! This was *Following* until 2026-12-03, a row of the Question Bar and a
+//! `tracking` section of `focus.json`. Doug ruled that finding a variable is
+//! navigation, so nothing here is written for Claude: a question about a variable
+//! is asked by pointing at it, or from an exported report, whose gathered items
+//! record what was being found (`DECISIONS.md`, *live HRW stays egui*).
+//!
+//! # Counts are "by name"
+//!
+//! A stage that refers to variables by number, as the DAE's equations do, is not
+//! counted (`docs/tech-debt.md` item 16). Every count's hover says so, as the
+//! report's does.
+
+use std::collections::HashMap;
+
+use eframe::egui;
+
+use crate::bridge::Seg;
+use crate::identifier_index::IdentifierIndex;
+use crate::worker::{StageBundle, StageKind};
+
+/// What the find bar holds. Lives on `App` as `find`.
+#[derive(Default)]
+pub(crate) struct FindState {
+    /// The variable being found, as a flat name, or `None`.
+    pub(crate) name: Option<String>,
+    /// The text box's contents.
+    pub(crate) draft: String,
+    /// The model's variables, sorted: the names the box accepts and suggests.
+    /// Set from the equation sheet, the same list the report offers.
+    pub(crate) names: Vec<String>,
+    /// Every match, in pipeline order, then tree order within a stage.
+    pub(crate) hits: Vec<(StageKind, Vec<Seg>)>,
+    /// Per compilation stage: `None` when it has no IR, else its count.
+    pub(crate) counts: Vec<(StageKind, Option<usize>)>,
+    /// The match last jumped to.
+    pub(crate) index: Option<usize>,
+    /// The name `hits` and `counts` were computed for; `None` forces a recompute.
+    computed_for: Option<String>,
+    /// A refusal to show beside the box, such as an unknown name.
+    pub(crate) message: Option<String>,
+}
+
+impl FindState {
+    /// Forget the matches, because the stages they were found in have changed.
+    pub(crate) fn invalidate(&mut self) {
+        self.computed_for = None;
+        self.hits.clear();
+        self.counts.clear();
+        self.index = None;
+    }
+
+    /// Recompute the matches if the name or the stages changed since last time.
+    /// Walks every stage's IR, so it runs on a change, never every frame.
+    pub(crate) fn refresh(&mut self, stages: &StageBundle) {
+        if self.computed_for == self.name && (self.name.is_none() || !self.counts.is_empty()) {
+            return;
+        }
+        self.hits.clear();
+        self.counts.clear();
+        self.index = None;
+        self.computed_for = self.name.clone();
+        let Some(name) = self.name.clone() else {
+            return;
+        };
+        let names = [name.clone()];
+        for (kind, found) in crate::compile_report::mentions_by_stage(stages, &names) {
+            match found {
+                None => self.counts.push((kind, None)),
+                Some(mut by_name) => {
+                    let paths = by_name.remove(&name).unwrap_or_default();
+                    self.counts.push((kind, Some(paths.len())));
+                    self.hits.extend(paths.into_iter().map(|p| (kind, p)));
+                }
+            }
+        }
+    }
+
+    /// The next (or previous) match, wrapping around, or `None` with no matches.
+    pub(crate) fn step(&mut self, forward: bool) -> Option<(StageKind, Vec<Seg>)> {
+        let n = self.hits.len();
+        if n == 0 {
+            return None;
+        }
+        let i = match (self.index, forward) {
+            (None, true) => 0,
+            (None, false) => n - 1,
+            (Some(i), true) => (i + 1) % n,
+            (Some(i), false) => (i + n - 1) % n,
+        };
+        self.index = Some(i);
+        Some(self.hits[i].clone())
+    }
+
+    /// This stage's count, for its tab: `None` when nothing is being found.
+    pub(crate) fn count_for(&self, kind: StageKind) -> Option<Option<usize>> {
+        self.name.as_ref()?;
+        self.counts
+            .iter()
+            .find(|(k, _)| *k == kind)
+            .map(|(_, c)| *c)
+    }
+
+    /// The line beside the arrows.
+    pub(crate) fn status(&self) -> String {
+        if let Some(message) = &self.message {
+            return message.clone();
+        }
+        if self.name.is_none() {
+            return String::new();
+        }
+        let n = self.hits.len();
+        match self.index {
+            Some(i) => format!("match {} of {n}", i + 1),
+            None => {
+                let stages = self
+                    .counts
+                    .iter()
+                    .filter(|(_, c)| c.is_some_and(|c| c > 0))
+                    .count();
+                format!("{n} by name in {stages} stage(s)")
+            }
+        }
+    }
+}
+
+/// A stage's count as the report words it: "3 by name", "none by name", "no IR".
+pub(crate) fn count_label(count: Option<usize>) -> String {
+    match count {
+        None => "no IR".to_owned(),
+        Some(0) => "none by name".to_owned(),
+        Some(n) => format!("{n} by name"),
+    }
+}
+
+/// The hover on every count, the same caveat the report's chips carry.
+pub(crate) const COUNT_HOVER: &str = "Places this stage\u{2019}s IR names the variable. \
+     A stage that refers to variables by number, as the DAE\u{2019}s equations do, is not counted.";
+
+/// What the bar reports; `App` performs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum FindPress {
+    /// Find this name (typed and entered, or a suggestion clicked).
+    Find(String),
+    /// The ×: stop finding.
+    Clear,
+    /// An arrow: the next match in pipeline order, or the previous.
+    Step { forward: bool },
+    /// The declaring class was clicked: open it.
+    GoToClass(String),
+}
+
+/// The most suggestions listed under the box at once.
+const MAX_SUGGESTIONS: usize = 12;
+
+/// The bar: the box, the arrows, the ×, the status, and what is known about the
+/// variable's declaration. Suggestions appear under the box while it has focus.
+pub(crate) fn find_bar_ui(
+    ui: &mut egui::Ui,
+    state: &mut FindState,
+    identifier_index: &Option<IdentifierIndex>,
+    declaring_classes: &HashMap<String, String>,
+) -> Option<FindPress> {
+    let mut press = None;
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new("Find variable").strong());
+        let edit = ui.add(
+            egui::TextEdit::singleline(&mut state.draft)
+                .hint_text(if state.names.is_empty() {
+                    "no variables to find"
+                } else {
+                    "variable name"
+                })
+                .desired_width(220.0),
+        );
+        if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            let typed = state.draft.trim().to_owned();
+            if !typed.is_empty() {
+                press = Some(FindPress::Find(typed));
+            }
+        }
+        let any = !state.hits.is_empty();
+        if ui
+            .add_enabled(any, egui::Button::new("\u{2190}").small())
+            .on_hover_text("Previous match")
+            .clicked()
+        {
+            press = Some(FindPress::Step { forward: false });
+        }
+        if ui
+            .add_enabled(any, egui::Button::new("\u{2192}").small())
+            .on_hover_text("Next match, in pipeline order")
+            .clicked()
+        {
+            press = Some(FindPress::Step { forward: true });
+        }
+        if ui
+            .add_enabled(
+                state.name.is_some() || !state.draft.is_empty(),
+                egui::Button::new("\u{00d7}").small(),
+            )
+            .on_hover_text("Clear")
+            .clicked()
+        {
+            press = Some(FindPress::Clear);
+        }
+        ui.weak(state.status());
+        if let Some(name) = state.name.clone()
+            && let Some(class_press) =
+                declaration_ui(ui, &name, identifier_index, declaring_classes)
+        {
+            press = Some(class_press);
+        }
+    });
+    // Suggestions while the box holds something other than the name being found:
+    // names containing what was typed. This only offers choices; which variable is
+    // found is decided by the exact name chosen. **Not tied to focus**: clicking a
+    // suggestion takes focus from the box, and a list that vanished on that press
+    // would never receive the click.
+    let typed = state.draft.trim();
+    if !typed.is_empty() && state.name.as_deref() != Some(typed) {
+        let matching: Vec<&String> = state
+            .names
+            .iter()
+            .filter(|n| n.contains(typed))
+            .take(MAX_SUGGESTIONS)
+            .collect();
+        if !matching.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.weak("   ");
+                for name in matching {
+                    if ui.small_button(name).clicked() {
+                        press = Some(FindPress::Find(name.clone()));
+                    }
+                }
+            });
+        }
+    }
+    press
+}
+
+/// Where the found variable comes from: a source line, a generated slot, or a
+/// component type's class (a link). Moved here from the Question Bar's
+/// *Following* row on 2026-12-03, unchanged.
+///
+/// A synthesized name is checked first, because it also carries a source line,
+/// inherited from the variable it shadows, and reporting that as "declared at
+/// line 41" would send the reader to a declaration of a different variable.
+/// Recognition uses Rumoca's own inverse (`pre_slot_base`), never a string match.
+fn declaration_ui(
+    ui: &mut egui::Ui,
+    name: &str,
+    identifier_index: &Option<IdentifierIndex>,
+    declaring_classes: &HashMap<String, String>,
+) -> Option<FindPress> {
+    if let Some(base) = rumoca_core::pre_slot_base(name) {
+        ui.weak(format!("\u{2014} generated: pre({base})"))
+            .on_hover_text(
+                "Synthesized by DAE pre-lowering, not declared anywhere. A `when` equation \
+             needs a value to hold when no branch fires, and a DAE has no way to say \
+             \u{201c}unchanged\u{201d} \u{2014} so the previous value gets a variable of its own.",
+            );
+        return None;
+    }
+    if let Some(line) = identifier_index
+        .as_ref()
+        .and_then(|idx| idx.variables.get(name))
+        .map(|v| v.source_line)
+    {
+        ui.weak(format!("\u{2014} declared at line {line}"));
+        return None;
+    }
+    match declaring_classes.get(name) {
+        Some(class) => {
+            ui.weak("\u{2014} in");
+            ui.link(class)
+                .on_hover_text(format!(
+                    "Open {class} \u{2014} the type of the component this variable \
+                     belongs to. Use Back to return here.",
+                ))
+                .clicked()
+                .then(|| FindPress::GoToClass(class.clone()))
+        }
+        None => {
+            ui.weak("\u{2014} not declared in this specimen")
+                .on_hover_text(
+                    "Neither the specimen nor a component type declares this name, so a \
+                 compiler phase created it.",
+                );
+            None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::worker::Stage;
+
+    fn stages() -> StageBundle {
+        StageBundle {
+            flatten: Stage::ok(serde_json::json!({
+                "variables": { "x": {} },
+                "equations": [{ "text": "der(x) = -y" }]
+            })),
+            structural: Stage::ok(serde_json::json!({ "matching": [{ "unknown": "x" }] })),
+            ..Default::default()
+        }
+    }
+
+    /// **The find bar counts exactly what the report counts**, because both come
+    /// from `mentions_by_stage`; and it keeps "no IR" apart from "none".
+    #[test]
+    fn the_counts_are_the_reports_counts() {
+        let bundle = stages();
+        let mut find = FindState {
+            name: Some("x".to_owned()),
+            ..Default::default()
+        };
+        find.refresh(&bundle);
+        let report = crate::compile_report::follow_data(&bundle, &["x".to_owned()]);
+        for &kind in StageKind::COMPILATION {
+            let from_report = report["mentions"]
+                .get(kind.notebook_key())
+                .map(|m| m.get("x").and_then(|p| p.as_array()).map_or(0, Vec::len));
+            assert_eq!(find.count_for(kind), Some(from_report), "{}", kind.name());
+        }
+        assert_eq!(find.count_for(StageKind::Flatten), Some(Some(2)));
+        assert_eq!(find.count_for(StageKind::Dae), Some(None), "no IR");
+        assert_eq!(find.status(), "3 by name in 2 stage(s)");
+        assert_eq!(count_label(Some(0)), "none by name");
+        assert_eq!(count_label(None), "no IR");
+    }
+
+    /// **The arrows walk every match in pipeline order and wrap**, crossing from
+    /// one stage to the next; back from the start goes to the last.
+    #[test]
+    fn stepping_crosses_stages_in_pipeline_order() {
+        let mut find = FindState {
+            name: Some("x".to_owned()),
+            ..Default::default()
+        };
+        find.refresh(&stages());
+        let k = |s: Option<(StageKind, Vec<Seg>)>| s.map(|(k, _)| k);
+        assert_eq!(
+            k(find.step(false)),
+            Some(StageKind::Structural),
+            "back from nothing: the last"
+        );
+        assert_eq!(
+            k(find.step(true)),
+            Some(StageKind::Flatten),
+            "then wraps to the first"
+        );
+        assert_eq!(k(find.step(true)), Some(StageKind::Flatten));
+        assert_eq!(k(find.step(true)), Some(StageKind::Structural));
+        assert_eq!(find.status(), "match 3 of 3");
+        find.name = None;
+        find.refresh(&stages());
+        assert_eq!(find.step(true), None, "nothing found, nothing to step to");
+        assert_eq!(
+            find.count_for(StageKind::Flatten),
+            None,
+            "no counts when not finding"
+        );
+    }
+
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable;
+
+    /// What the bar reads, plus what it reported.
+    #[derive(Default)]
+    struct Bar {
+        find: FindState,
+        index: Option<IdentifierIndex>,
+        declaring: HashMap<String, String>,
+        reported: Option<FindPress>,
+    }
+
+    fn harness(bar: Bar) -> Harness<'static, Bar> {
+        Harness::builder()
+            .with_size(egui::Vec2::new(1600.0, 200.0))
+            .build_ui_state(
+                |ui, b: &mut Bar| {
+                    let press = find_bar_ui(ui, &mut b.find, &b.index, &b.declaring);
+                    if press.is_some() {
+                        b.reported = press;
+                    }
+                },
+                bar,
+            )
+    }
+
+    fn finding(name: &str) -> FindState {
+        FindState {
+            name: Some(name.to_owned()),
+            draft: name.to_owned(),
+            ..Default::default()
+        }
+    }
+
+    /// **A synthesized `pre` slot is named as generated, even when the index carries
+    /// a line for it.** A pre-slot inherits the source line of the variable it
+    /// shadows, so consulting the index first would say "declared at line 41" and
+    /// send the reader to a different variable's declaration. (Moved from the
+    /// Question Bar's *Following* row with the display, 2026-12-03.)
+    #[test]
+    fn a_generated_pre_slot_is_named_generated_rather_than_declared() {
+        let mut index = IdentifierIndex::default();
+        index.variables.insert(
+            "__pre__.h".to_owned(),
+            crate::identifier_index::IndexedVariable {
+                name: "__pre__.h".to_owned(),
+                kind: "algebraic",
+                source_byte_range: (0, 0),
+                source_line: 41,
+                def_id: None,
+                description: None,
+            },
+        );
+        let mut h = harness(Bar {
+            find: finding("__pre__.h"),
+            index: Some(index),
+            ..Bar::default()
+        });
+        h.run_steps(2);
+        assert!(h.query_by_label_contains("generated: pre(h)").is_some());
+        assert!(
+            h.query_by_label_contains("declared at line").is_none(),
+            "the inherited line is not this variable's declaration",
+        );
+    }
+
+    /// A name a component type declares is a **link**, and the class it reports is
+    /// the one `App` opens.
+    #[test]
+    fn the_declaring_class_is_reported_by_name() {
+        let mut declaring = HashMap::new();
+        declaring.insert("motor.w".to_owned(), "Modelica.Electrical.DC".to_owned());
+        let mut h = harness(Bar {
+            find: finding("motor.w"),
+            declaring,
+            ..Bar::default()
+        });
+        h.run_steps(2);
+        h.get_all_by_label_contains("Modelica.Electrical.DC")
+            .next()
+            .expect("the declaring class is a link")
+            .click();
+        h.run_steps(2);
+        assert_eq!(
+            h.state().reported,
+            Some(FindPress::GoToClass("Modelica.Electrical.DC".to_owned()))
+        );
+    }
+
+    /// **A typed name is reported on Enter, and a suggestion on click.** Driven
+    /// through the real widgets. Drawing without input reports nothing, so the
+    /// first two cannot pass on a bar that reports every frame.
+    #[test]
+    fn typing_and_choosing_a_suggestion_are_reported() {
+        let names = vec![
+            "wheel_rpm".to_owned(),
+            "wheelbase".to_owned(),
+            "x".to_owned(),
+        ];
+        let mut h = harness(Bar {
+            find: FindState {
+                names: names.clone(),
+                ..Default::default()
+            },
+            ..Bar::default()
+        });
+        h.run_steps(3);
+        assert_eq!(h.state().reported, None, "drawing alone reports nothing");
+
+        h.get_by_role(egui::accesskit::Role::TextInput).focus();
+        h.run_steps(1);
+        h.get_by_role(egui::accesskit::Role::TextInput)
+            .type_text("wheel");
+        h.run_steps(2);
+        assert!(
+            h.query_by_label("wheelbase").is_some(),
+            "suggested while typing"
+        );
+        assert!(
+            h.query_by_label("x").is_none(),
+            "only names containing what was typed"
+        );
+        h.get_by_label("wheelbase").click();
+        h.run_steps(2);
+        assert_eq!(
+            h.state().reported,
+            Some(FindPress::Find("wheelbase".to_owned()))
+        );
+
+        let mut h = harness(Bar {
+            find: FindState {
+                names,
+                ..Default::default()
+            },
+            ..Bar::default()
+        });
+        h.run_steps(2);
+        h.get_by_role(egui::accesskit::Role::TextInput).focus();
+        h.run_steps(1);
+        h.get_by_role(egui::accesskit::Role::TextInput)
+            .type_text("x");
+        h.run_steps(1);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(2);
+        assert_eq!(h.state().reported, Some(FindPress::Find("x".to_owned())));
+    }
+
+    /// New stages invalidate the matches; an unchanged name over unchanged stages
+    /// is not recomputed.
+    #[test]
+    fn new_stages_recompute_the_matches() {
+        let mut find = FindState {
+            name: Some("x".to_owned()),
+            ..Default::default()
+        };
+        find.refresh(&stages());
+        assert_eq!(find.hits.len(), 3);
+        find.invalidate();
+        find.refresh(&StageBundle::default());
+        assert!(find.hits.is_empty(), "the old stages' matches are gone");
+        assert_eq!(find.count_for(StageKind::Flatten), Some(None));
+    }
+}
