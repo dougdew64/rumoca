@@ -6529,3 +6529,10 @@ its `variability` in the flat model's variables table: parameter, constant or va
 (`source_tokens::colour_printed`). Nothing matches printed text against names. Same palette as
 the source column, so a parameter looks the same on both sides.
 
+**Later the same evening, the guide's figures went** (Doug: the chapter's source view and
+equation list duplicated the report's Flatten stage). The Flatten chapter now opens Drivetrain's
+report through an example card (`docs/guide/examples/drivetrain-flatten.json`), a walk with one
+whole-stage stop, which lands on the stage's top where its view sits. The ```` ```figure ````
+block, `figure_html` and the guide's copy of the view's script are removed: a chapter shows
+the compile by opening a report, so there is one drawing of each view.
+

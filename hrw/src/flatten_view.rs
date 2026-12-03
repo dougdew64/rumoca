@@ -4,8 +4,9 @@
 //! A report's Flatten stage was a JSON tree of `Binary` / `VarRef` nodes, and a guide
 //! chapter about Flatten could show nothing else (Doug, 2026-12-03: *"that compilation
 //! report is mostly just lists of unexpanded nodes"*). This computes what a reader
-//! needs instead; [`FLATTEN_VIEW_JS`] draws it, the same way in the report and in the
-//! guide.
+//! needs instead; [`FLATTEN_VIEW_JS`] draws it in the report's Flatten stage, and the
+//! guide's Flatten chapter opens that report rather than drawing a copy (Doug,
+//! 2026-12-03).
 //!
 //! # Where each part comes from
 //!
@@ -308,7 +309,7 @@ impl FlattenView {
     }
 }
 
-/// Styles for the side-by-side view, shared by the report and the guide.
+/// Styles for the side-by-side view, in the report's Flatten stage.
 pub const FLATTEN_VIEW_CSS: &str = r#"
 .flatten-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; margin: 0.5rem 0 1rem; }
 .flatten-view.no-source { grid-template-columns: minmax(0, 1fr); }
