@@ -715,7 +715,7 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .bars { position: sticky; top: 0; z-index: 5; padding: 0.5rem 0; margin: 0 0 0.75rem;
   background: var(--vscode-editor-background, Canvas); border-bottom: 1px solid var(--vscode-panel-border, #8884); }
 .follow { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
-.walk { margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--vscode-panel-border, #8884); }
+.walk { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--vscode-panel-border, #8884); }
 .walk .walk-head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 .walk .walk-title { font-weight: 600; margin-right: 0.5rem; }
 .walk .walk-where { font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.8; }
@@ -834,8 +834,9 @@ const JS: &str = r#"
 
   root.append(el('h1', null, data.model));
   root.append(el('div', 'meta', `${data.source} · Rumoca ${data.rumoca_version} (${data.rumoca_rev})`));
-  // The sticky header: the walk panel (when the report carries a walk) above the
-  // find bar. Both stay on screen while their arrows scroll the page.
+  // The sticky header: the find bar, then the walk panel when the report carries a
+  // walk, so the walk's prose sits directly above the tree it describes (Doug,
+  // 2026-12-03). Both stay on screen while their arrows scroll the page.
   const bars = el('div', 'bars');
   root.append(bars);
   const followBar = el('div', 'follow');
@@ -1027,7 +1028,7 @@ const JS: &str = r#"
     walkView.where = el('div', 'walk-where');
     walkView.prose = el('div', 'walk-prose');
     panel.append(head, walkView.where, walkView.prose);
-    bars.insertBefore(panel, followBar);
+    bars.append(panel);
 
     function showStop(i) {
       walkAt = (i + walk.stops.length) % walk.stops.length;
@@ -1850,6 +1851,9 @@ mod tests {
           const next = panel.querySelector('button[title="Next stop"]');
           const prev = panel.querySelector('button[title="Previous stop"]');
           out.before = panel.querySelector('.walk-status').textContent;
+          // The find bar comes first; the walk sits directly above the tree.
+          out.find_bar_first = !!(document.querySelector('.follow')
+            .compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING);
           out.question = panel.querySelector('.walk-prose').innerHTML;
           next.click(); await wait(20);
           out.status1 = panel.querySelector('.walk-status').textContent;
@@ -1868,6 +1872,10 @@ mod tests {
         let out: serde_json::Value = serde_json::from_str(&result)
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(out["before"], "2 stops \u{2014} press \u{25b6} to begin");
+        assert_eq!(
+            out["find_bar_first"], true,
+            "the walk sits below Find variable"
+        );
         assert_eq!(out["question"], "<p>Why is <code>x</code> here?</p>");
         assert_eq!(out["status1"], "Stop 1 of 2");
         assert_eq!(out["where1"], "Flatten: equations > 0 > text");
