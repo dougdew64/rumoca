@@ -589,7 +589,8 @@ pub fn base64(bytes: &[u8]) -> String {
 
 /// The guide page's own styles, on top of the report's.
 const GUIDE_CSS: &str = r#"
-main.guide { max-width: 820px; font-size: 15px; line-height: 1.6; }
+/* The chapter fills its tab (Doug, 2026-12-03): the figures need the width. */
+main.guide { max-width: none; font-size: 15px; line-height: 1.6; }
 main.guide h1 { font-size: 1.8rem; }
 main.guide h2 { font-size: 1.3rem; margin-top: 2rem; }
 main.guide code { font: 0.92em var(--vscode-editor-font-family, ui-monospace, monospace); }
@@ -605,7 +606,6 @@ main.guide details { border-left: 3px solid #c9644266; padding-left: 0.75rem; ma
 main.guide details > summary { cursor: pointer; }
 main.guide figure.guide-figure { margin: 1.25rem 0; max-width: none; }
 main.guide figure.guide-figure figcaption { font-size: 0.9em; opacity: 0.8; margin-bottom: 0.35rem; }
-main.guide:has(figure.guide-figure) { max-width: 1200px; }
 "#;
 
 /// The guide page's script: typeset math, open examples and code in VS Code, and tell
