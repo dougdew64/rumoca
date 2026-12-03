@@ -6434,5 +6434,5 @@ counts on each tab worded as the report's, ← → across stages in pipeline ord
 computed by `compile_report::mentions_by_stage`. Following left the context: no `tracking`
 section in `focus.json`, no *Following* row in the Question Bar, nothing in `session.json`
 or the hook. **This removes a primitive charter Decision 12(c) froze** ("one point-at, one
-follow, background"), on Doug's ruling; 12(c)'s wording awaits his amendment. Placement and
+follow, background"), on Doug's ruling; he ratified 12(c)'s amendment the same day (v1.21). Placement and
 pointing are his to judge after trying it.
