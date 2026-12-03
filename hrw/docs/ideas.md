@@ -7217,3 +7217,43 @@ two-period plan (`DECISIONS.md`, *live HRW stays egui*) are where it would land 
 **Relates to:** #93 (Find variable in the source, and the report's Source section), #92, the
 ila project (the living-textbook pattern), `docs/question-ledger.md`.
 
+---
+
+## 95. Find equations, and anything else with an identity through the stages — RAISED 2026-12-03 by Doug
+
+**Doug, 2026-12-03:** *"should it only be possible to follow variables? Why not also following
+equations?"* Raised by the first walk-through (`.hrw-bridge/walks/drivetrain-r-v.json`), which
+followed `R.v` but spent half its stops on **one equation**, Ohm's law: written once in the MSL
+resistor's class, `R.v - R.R_actual*R.i` in Flatten, rewritten to use `L.i` by Simplify's
+`quotient_aliases`, and called `f_x[12]` (`v = R_actual*i`) by Structural, which matches it to `R.v`.
+
+**Finding an equation means finding its lineage**, the equation descended from one written
+equation, **not its text**, which changes on the way (`R.i` became `L.i`). So, as for variables, it
+must be decided by identity Rumoca records, never by matching text (`docs/identity-and-provenance.md`).
+
+**What Rumoca records today (to verify before building, as coordinates were):**
+
+- Flatten: every equation carries a source `span` and its instance, `origin: ComponentEquation R`.
+- DAE: each equation operation carries a `provenance` span (seen in Rover's `continuous_equation_operations`).
+- Structural: incidence rows and matching name equations `f_x[n]`, with the original text alongside.
+  How `n` relates to the DAE's equation order is **unverified**.
+
+**The gap: `upstream-issues.md` E3.** `DaeProvenance` records *that* an equation came from source,
+not *which component instance* brought it in. A span alone cannot tell apart the Ohm's laws of
+two resistors, since both come from the same line of the same class; Flatten knows the instance,
+and the DAE drops it. Drivetrain has one resistor, so it is unambiguous there, and **any model with
+two instances of a class is not**. Per `CLAUDE.md`, the answer is to **instrument Rumoca** to carry
+the instance through DAE construction, not to have HRW guess it; that is also a natural upstream PR.
+
+**"Anything else with an identity" — candidates, each needing its identity checked first:**
+components (`R`, from declaration through Instantiate to the variables they own), connections
+(a `connect` through Flatten's connection sets to the equations it generates), and blocks
+(Structural's BLT blocks).
+
+**Same model as variables:** one Rust computation shared by HRW and the report
+(`compile_report::mentions_by_stage`, generalised), counts per stage, arrows in pipeline order,
+and gathered items recording what was being found.
+
+**Relates to:** `src/find_bar.rs`, #93 (the source view), #94 (walk-throughs), `docs/tech-debt.md`
+item 16 (references by number), `docs/upstream-issues.md` E3.
+
