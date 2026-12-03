@@ -415,7 +415,7 @@ fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
     if !following.is_empty() {
         say(
             out,
-            format!("  while following: {following} (highlighted in the report)"),
+            format!("  while finding variable: {following} (highlighted in the report)"),
         );
     }
     let report = text(&r["report"]);
@@ -1305,7 +1305,7 @@ mod tests {
         let first = f.run(Some("why is this term here?"), now);
         assert!(first.contains("REPORT ITEMS"), "{first}");
         assert!(first.contains("compilation report of Rover"), "{first}");
-        assert!(first.contains("while following: v"), "{first}");
+        assert!(first.contains("while finding variable: v"), "{first}");
         assert!(
             first.contains("1. DAE (ok): equations > 1 > rhs"),
             "{first}"
