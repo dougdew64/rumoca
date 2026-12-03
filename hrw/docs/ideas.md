@@ -7113,3 +7113,57 @@ open half of this entry is *how Claude reads it*. The four recorded resolution f
 the right artifact in reach. **Build one of these only when a recorded failure shows that the
 context was missing something, not that Claude misread what it had.**
 
+---
+
+## 93. Find variable in the Modelica source — RAISED 2026-12-03, PARKED by Doug
+
+**Parked until Doug has used *Find variable* (HRW and the compilation report) enough to answer
+the open questions from experience** — his words: *"so that we can discuss this again later
+after I've used these features enough to provide experience-based answers."* Do not build ahead
+of that discussion.
+
+**Already decided (2026-12-03):** the source is the **first stop** for *Find variable*'s ← →,
+before Parse, with a count like every stage's; and a source match is decided by **name
+resolution**, not spelling (*"Accuracy matters"*). **The report's Source section is undecided**:
+Doug wants to explore reusing Rumoca's own source functionality first.
+
+**What the source pane does today, and why it falls short.** It scrolls to the found
+variable's declaration and shades tokens by the name's **last part**
+(`source_view::identifier_is`), so finding `gear.phi` shades `phi` tokens that may belong to
+other components (not confirmed). It has no count, and the arrows skip it.
+
+**Two facts found 2026-12-03, which shape every option:**
+
+1. **The compile path does not record what a source reference refers to.** In Drivetrain's
+   Resolve trace, `connect(src.p, R.p)` carries each part's text and location but no
+   declaration id; ids (`def_id`) appear only on component declarations, from Instantiate on.
+   A DAE variable's identity *is* recorded, as a chain of ids in its `component_ref`
+   (`R.i` = `[102, 185]`, `L.i` = `[103, 185]`: same member, different component).
+2. **Rumoca's editor tier resolves it.** `Session::navigation_references_query(uri, line,
+   character, include_declaration)` (`rumoca-compile`, `session_impl_queries.rs`) is the
+   extension's find-references: occurrences keyed by declaration (`ItemKey`), built from
+   per-file class-body semantics (`class_body_semantics.rs`). **Two limits:** it is *not* the
+   compiler's Resolve phase (a separate analysis that could disagree in an edge case), and it
+   resolves only names declared in the file (Drivetrain's components such as `R`, not a member
+   such as `v`, which the MSL resistor class declares).
+
+**Open question 1: what is a source match for a member variable like `R.v`?** Drivetrain's
+source never writes `R.v`; it writes `R` (declaration, line 12; `connect`s, lines 30-31).
+(a) exact references only, so Drivetrain's source mostly reads "none found", which is true and
+teaches little; or (b) also the component's occurrences, labelled "via component R": the
+declaration and the connections that bring `R.v` into being. Claude suggested (b).
+
+**Open question 2: whose resolution?** (a) Reuse the editor's find-references now: cheap, real
+Rumoca, but not the compile. (b) Instrument Rumoca's Resolve phase to record what each
+reference resolves to: the compile's own answer, the "instrument rather than approximate" rule,
+and a natural upstream PR. (c) (a) now, labelled as the editor's, then (b). Claude suggested (b),
+since an editor-tier answer could disagree with the run that simulates without anyone seeing it.
+
+**Open question 3: the report's Source section.** It has no source today, so the report and HRW
+differ here. Ties to Doug's interest in reusing Rumoca's source functionality (the extension's
+syntax highlighting, hover, go-to-definition), and to question 2: whichever resolution HRW uses,
+the report should use the same, computed in Rust.
+
+**Relates to:** `src/find_bar.rs`, `compile_report::mentions_by_stage`, `docs/tech-debt.md`
+item 16 (references by number), `DECISIONS.md` 2026-12-03 (*live HRW stays egui*).
+
