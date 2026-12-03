@@ -741,7 +741,52 @@ fn resolve_import_alias_ref(
     Some(imported)
 }
 
+/// Qualify one reference, reporting the pairing to
+/// [`rumoca_core::reference_trace`] when a capture scope is open.
+///
+/// The report is made here, around the whole decision, so every branch below
+/// (local, already qualified, builtin, `time`, imported, prefixed) is reported
+/// by what it actually returned rather than by a second reading of the rules.
 fn qualify_cr_inner(
+    cr: &ComponentReference,
+    prefix: &QualifiedName,
+    opts: QualifyOptions,
+    locals: &HashSet<String>,
+    imports: &ImportMap,
+) -> ComponentReference {
+    let qualified = qualify_cr_inner_untraced(cr, prefix, opts, locals, imports);
+    rumoca_core::reference_trace::emit(|| {
+        let span = match (cr.parts.first(), cr.parts.last()) {
+            (Some(first), Some(last)) => rumoca_core::reference_trace::written_span(
+                &first.ident.location,
+                &last.ident.location,
+            ),
+            _ => rumoca_core::Span::DUMMY,
+        };
+        rumoca_core::reference_trace::ResolvedReference {
+            role: rumoca_core::reference_trace::ReferenceRole::Expression,
+            span,
+            resolved: resolved_spelling(&qualified),
+        }
+    });
+    qualified
+}
+
+/// The instance path a qualified reference names, in flat-name spelling.
+///
+/// The qualified display name when qualification set one (prefixed and
+/// imported references); otherwise the reference as it stands. Either way the
+/// path runs only up to the first subscripted part, which is the spelling the
+/// display name itself is defined to have: an element reference `a[2].b`
+/// resolves to the array component `P.a` it indexes into.
+fn resolved_spelling(qualified: &ComponentReference) -> String {
+    match qualified.qualified_display_name() {
+        Some(name) => name.as_str().to_string(),
+        None => joined_part_idents(lowered_named_parts(qualified)),
+    }
+}
+
+fn qualify_cr_inner_untraced(
     cr: &ComponentReference,
     prefix: &QualifiedName,
     opts: QualifyOptions,

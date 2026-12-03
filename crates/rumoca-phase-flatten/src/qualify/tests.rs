@@ -575,6 +575,41 @@ fn test_qualify_component_ref_with_prefix() {
     );
 }
 
+/// Qualification reports what it resolved a written reference to, spanning
+/// the whole dotted name as written, while a capture scope is open.
+#[test]
+fn qualifying_reports_the_written_span_and_the_instance_path() {
+    use rumoca_core::reference_trace::{self, ReferenceRole};
+
+    let mut cr = make_comp_ref(&["p", "v"]);
+    for (part, (start, end)) in cr.parts.iter_mut().zip([(10, 11), (12, 13)]) {
+        part.ident.location = rumoca_core::Location {
+            start_line: 1,
+            start_column: start + 1,
+            end_line: 1,
+            end_column: end + 1,
+            start,
+            end,
+            source: rumoca_core::SourceId(7),
+        };
+    }
+    let mut prefix = QualifiedName::new();
+    prefix.push("R".to_string(), vec![]);
+
+    reference_trace::start_capture();
+    let _ = qualify_component_ref(&cr, &prefix, QualifyOptions::default());
+    let got = reference_trace::take_capture();
+
+    assert_eq!(got.len(), 1, "one written reference, one report: {got:?}");
+    assert_eq!(got[0].role, ReferenceRole::Expression);
+    assert_eq!(got[0].resolved, "R.p.v");
+    assert_eq!(
+        (got[0].span.start.0, got[0].span.end.0),
+        (10, 13),
+        "the span covers `p.v`, not only `p`"
+    );
+}
+
 #[test]
 fn qualifying_single_part_ref_preserves_target_def_id() {
     let def_id = rumoca_core::DefId::new(42);
