@@ -1,0 +1,42 @@
+{
+  "specimen": "specimens/Drivetrain.mo",
+  "title": "How connect becomes equations",
+  "question": "Drivetrain.mo's equation section is nothing but `connect(…)` statements. What equations does Flatten make of them?",
+  "stops": [
+    {
+      "stage": "flatten",
+      "path": ["equations", 82],
+      "text": "**`connect(src.p, R.p)` joins two pins.** A pin has two members, a potential `v` and a flow `i`, and Flatten pairs them by name.\n\nThe potentials must be equal, so the pair `src.p.v`, `R.p.v` becomes `src.p.v - R.p.v`, a residual that must be zero. Its origin says where it came from: `Connection { lhs: src.p.v, rhs: R.p.v }`."
+    },
+    {
+      "stage": "flatten",
+      "path": ["equations", 68],
+      "text": "**The flows must sum to zero**: `src.p.i + R.p.i = 0`. That is Kirchhoff's current law at the node, and its origin is `FlowSum`.\n\nBoth terms are `+`: current into each component's pin counts the same way, and the sum of what flows in is zero."
+    },
+    {
+      "stage": "flatten",
+      "path": ["equations", 85],
+      "text": "**Three pins at one node.** Drivetrain connects `emf.n` to `src.n`, and `src.n` to `gnd.p`. The three pins form one *connection set*.\n\nFor $n$ potentials in a set, Flatten writes $n - 1$ equalities. This is the first: `emf.n.v - src.n.v`."
+    },
+    {
+      "stage": "flatten",
+      "path": ["equations", 86],
+      "text": "**The second equality**, `src.n.v - gnd.p.v`. Two equalities make all three potentials equal; a third would repeat what these two already say."
+    },
+    {
+      "stage": "flatten",
+      "path": ["equations", 71],
+      "text": "**And one flow sum names all three**: `emf.n.i + src.n.i + gnd.p.i = 0`.\n\nSo a set of $n$ pins always gives $n - 1$ potential equations and **one** flow equation. The pins' other unknowns are determined by the components' own equations."
+    },
+    {
+      "stage": "flatten",
+      "path": ["equations", 79],
+      "text": "**A connection Drivetrain.mo never wrote.** `emf.internalSupport.flange` to `emf.fixed.flange` comes from a `connect` inside the MSL's EMF component.\n\nFlatten expands every component's connections, the library's as well as the model's, into the same flat list."
+    },
+    {
+      "stage": "flatten",
+      "path": ["equations", 65],
+      "text": "**Its flow sum**, for the torques: `emf.internalSupport.flange.tau + emf.fixed.flange.tau = 0`.\n\nIn all, Drivetrain's 12 `connect`s form 11 connection sets (the three-pin node takes two), and the library adds 3 of its own: 15 potential equations and 14 flow sums, beside the 65 equations its components bring. 94 in all, for the DAE."
+    }
+  ]
+}

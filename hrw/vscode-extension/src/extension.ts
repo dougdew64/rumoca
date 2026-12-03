@@ -46,6 +46,8 @@ import {
     isModelicaFile,
     itemsRecord,
     openAck,
+    openCodeRequest,
+    openPageRequest,
     parseOpenRequest,
     repoRootFromExtension,
     reportOutPath,
@@ -834,6 +836,27 @@ function showReport(
         // shows there instead of vanishing. There is one items file, so any other
         // report tab's set has just been replaced, and that page is told.
         created.webview.onDidReceiveMessage(message => {
+            // A guide page's example card: open its walk-through's report in a tab.
+            const page = openPageRequest(message);
+            if (page) {
+                if (fs.existsSync(page)) {
+                    showReport(page, page, bridgeDir, output, path.basename(page, '.html'));
+                } else {
+                    output.appendLine(`Guide example NOT opened: no page at ${page}`);
+                    void vscode.window.showErrorMessage(`HRW: no page at ${page}; rebuild the guide.`);
+                }
+                return;
+            }
+            // A guide page's code link: open the file at the line the build resolved.
+            const code = openCodeRequest(message);
+            if (code) {
+                const at = new vscode.Range(code.line - 1, 0, code.line - 1, 0);
+                void vscode.window.showTextDocument(vscode.Uri.file(code.path), {
+                    selection: at,
+                    viewColumn: vscode.ViewColumn.One,
+                });
+                return;
+            }
             // `own.outPath`, not the first call's: the tab may since show a page
             // written elsewhere (an export of the same model).
             const record = itemsRecord(message, own.outPath, Date.now());

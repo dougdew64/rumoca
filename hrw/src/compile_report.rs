@@ -511,6 +511,11 @@ pub fn mentions_by_stage(
 /// strings. A stop with an empty path is the whole stage.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct Walk {
+    /// The specimen the walk's report compiles, relative to `hrw/`
+    /// (`specimens/Drivetrain.mo`). Read by the guide (`crate::guide`), which builds
+    /// each example's report itself; `--report --walk` compiles its own `--file`.
+    #[serde(default)]
+    pub specimen: Option<String>,
     pub title: String,
     #[serde(default)]
     pub question: Option<String>,
@@ -662,7 +667,7 @@ fn embeddable_json(data: &serde_json::Value) -> String {
     data.to_string().replace('<', "\\u003c")
 }
 
-fn escape_html(text: &str) -> String {
+pub(crate) fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -678,7 +683,7 @@ pub fn render_html(data: &serde_json::Value) -> String {
          <title>Compilation: {title}</title>\n<style>{CSS}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
-         <script>{JS}</script>\n</body>\n</html>\n",
+         <script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
         title = escape_html(title),
         data = embeddable_json(data),
     )
@@ -686,7 +691,7 @@ pub fn render_html(data: &serde_json::Value) -> String {
 
 /// Styles. VS Code's theme variables where the page sits in a VS Code tab, plain
 /// colours elsewhere.
-const CSS: &str = r#"
+pub(crate) const CSS: &str = r#"
 :root { color-scheme: light dark; }
 body { font: 14px/1.5 var(--vscode-font-family, system-ui, sans-serif);
   color: var(--vscode-foreground, CanvasText); background: var(--vscode-editor-background, Canvas);
@@ -1053,15 +1058,54 @@ const JS: &str = r#"
 
   // ---- Gathering items for a question ----
   //
-  // Doug adds rows (the `+`) and text selections (*Add to question*) to a tray,
-  // then types his question in the Claude chat. Every change posts the whole set
-  // to the HRW extension, which writes hrw/.hrw-bridge/report-items.json; the
-  // prompt hook prints it with his next message, once, and the extension then
-  // reports `items-delivered`. An item names a stage and a path; the hook looks
-  // the value up in Rust. Opened outside VS Code there is no extension to receive
-  // anything, so no `+` is shown rather than shown and silently ignored.
+  // The tray is `GATHER_JS`, shared with the guide's pages; this tells it about the
+  // report: where its `+` buttons are, what a gathered item is part of, and what to
+  // send with the set.
+  // What an element is part of: its stage, and the innermost tree row holding it.
+  function locate(e) {
+    const row = e.closest('[data-path]');
+    const stage = e.closest('[data-stage]');
+    return {
+      stage_key: stage ? stage.dataset.stage : null,
+      stage_name: stage ? stage.dataset.stageName : null,
+      path: row ? JSON.parse(row.dataset.path) : [],
+    };
+  }
+
+  window.hrwGather = {
+    root,
+    locate,
+    meta: () => ({ model: data.model, source: data.source,
+      report_id: data.report_id || null, following: followed }),
+  };
+})();
+"#;
+
+/// **The tray for gathering items for a question, shared by the report and the guide.**
+///
+/// Doug adds report rows (`+`) and text selections (*Add to question*) to a tray, then
+/// types his question in the Claude chat. Every change posts the whole set to the HRW
+/// extension, which writes `.hrw-bridge/report-items.json`; the prompt hook prints it
+/// with his next message, once (`context_hook::report_items`), and the extension then
+/// reports `items-delivered`. One implementation for both pages, so the tray cannot
+/// behave differently in one of them. The page tells it what it needs through
+/// `window.hrwGather`: `root` (where `+` buttons are), `locate(element)` (what an item
+/// is part of) and `meta()` (what to send with the set). Opened outside VS Code there is
+/// no extension to receive anything, so nothing is offered rather than shown and
+/// silently ignored.
+pub(crate) const GATHER_JS: &str = r#"
+(function () {
+  'use strict';
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  const page = window.hrwGather;
   const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
-  if (!vscode) return;
+  if (!page || !vscode) return;
+  window.hrwVscode = vscode; // acquireVsCodeApi may be called once; the guide's links share it
   document.body.classList.add('gather');
 
   const addText = el('button', 'add-text', 'Add to question');
@@ -1082,8 +1126,9 @@ const JS: &str = r#"
   let pendingText = null;
 
   function label(item) {
+    // A guide passage has no stage or path: it is named by its section.
     const where = item.path.length ? item.path.join(' > ') : '(whole stage)';
-    const base = `${item.stage_name || '?'}: ${where}`;
+    const base = item.stage_key ? `${item.stage_name || '?'}: ${where}` : (item.stage_name || 'this page');
     if (item.kind !== 'text') return base;
     const t = item.text.length > 60 ? item.text.slice(0, 57) + '...' : item.text;
     return `"${t}" in ${base}`;
@@ -1107,8 +1152,7 @@ const JS: &str = r#"
   function save() {
     spent = false;
     draw(items.length ? 'Saving...' : 'Cleared.');
-    vscode.postMessage({ kind: 'items', model: data.model, source: data.source,
-      report_id: data.report_id || null, following: followed, items });
+    vscode.postMessage(Object.assign({ kind: 'items' }, page.meta(), { items }));
   }
 
   function add(item) {
@@ -1121,23 +1165,12 @@ const JS: &str = r#"
 
   clear.addEventListener('click', () => { items = []; save(); });
 
-  // What an element is part of: its stage, and the innermost tree row holding it.
-  function locate(e) {
-    const row = e.closest('[data-path]');
-    const stage = e.closest('[data-stage]');
-    return {
-      stage_key: stage ? stage.dataset.stage : null,
-      stage_name: stage ? stage.dataset.stageName : null,
-      path: row ? JSON.parse(row.dataset.path) : [],
-    };
-  }
-
-  root.addEventListener('click', (e) => {
+  page.root.addEventListener('click', (e) => {
     const button = e.target.closest('button.add');
     if (!button) return;
     e.preventDefault(); // inside a <summary>, a click would also open or close it
     e.stopPropagation();
-    add(Object.assign({ kind: 'node' }, locate(button)));
+    add(Object.assign({ kind: 'node' }, page.locate(button)));
   });
 
   addText.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
@@ -1160,7 +1193,7 @@ const JS: &str = r#"
       const range = sel.getRangeAt(0);
       let e = range.commonAncestorContainer;
       if (e.nodeType !== 1) e = e.parentElement;
-      pendingText = Object.assign({ kind: 'text', text: range.toString() }, locate(e));
+      pendingText = Object.assign({ kind: 'text', text: range.toString() }, page.locate(e));
       const rects = range.getClientRects();
       const last = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
       addText.style.left = Math.max(4, Math.min(last.right + 6, window.innerWidth - 140)) + 'px';
@@ -1189,7 +1222,7 @@ const JS: &str = r#"
 "#;
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn args(list: &[&str]) -> Vec<String> {
@@ -1399,7 +1432,7 @@ mod tests {
 
     /// The installed Chromium, for driving a page headless: `HRW_CHROMIUM`, else the
     /// first of the usual names that answers `--version`.
-    fn chromium() -> Option<String> {
+    pub(crate) fn chromium() -> Option<String> {
         if let Ok(path) = std::env::var("HRW_CHROMIUM") {
             return Some(path);
         }
@@ -1417,7 +1450,7 @@ mod tests {
     /// Load `page` in headless Chromium with `before` inserted ahead of the page's
     /// script and `after` behind it; return the text `after` writes into
     /// `#test-result`. Virtual time lets the page's timers and `toggle` events run.
-    fn drive_page(page: &str, before: &str, after: &str) -> String {
+    pub(crate) fn drive_page(page: &str, before: &str, after: &str) -> String {
         let browser = chromium().expect(
             "headless Chromium is needed to test the report page: install it \
              (Fedora: sudo dnf install chromium) or set HRW_CHROMIUM",

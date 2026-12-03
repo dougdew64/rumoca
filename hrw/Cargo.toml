@@ -114,6 +114,12 @@ rumoca-sim = { path = "../crates/rumoca-sim" }  # prepare_runtime_observed + sim
 # either, so the photograph would have been unreadable by the one consumer it exists
 # for.
 png = "0.18.1"
+# **The guide's Markdown parser** (`src/guide.rs`; approved by Doug 2026-12-03,
+# `docs/ideas.md` #94). Chapters are written in Markdown and rendered to VS Code pages,
+# so code links can be checked and math typeset. Already in `Cargo.lock` at this
+# version through another workspace crate, so naming it adds no crate to the build.
+# The `html` feature only: the parser's command-line binary is not wanted.
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 serde = "1"
 serde_json = "1.0.150"
 tracing = { workspace = true }

@@ -6436,3 +6436,33 @@ section in `focus.json`, no *Following* row in the Question Bar, nothing in `ses
 or the hook. **This removes a primitive charter Decision 12(c) froze** ("one point-at, one
 follow, background"), on Doug's ruling; he ratified 12(c)'s amendment the same day (v1.21). Placement and
 pointing are his to judge after trying it.
+
+## 2026-12-03 (evening) — The guide begins: the Flatten chapter, and two dependencies
+
+**Doug's vision is `docs/ideas.md` #94**: a living "How Rumoca Works" guide read in VS Code,
+whose figures are compilation reports with walk-throughs, and whose answers accumulate under
+disclosure triangles; HRW becomes its lab later. He chose Markdown chapters in the repository,
+the Flatten chapter first, and to judge the rest from use.
+
+- **`hrw --guide [chapter] [--open]`** (`src/guide.rs`) renders `docs/guide/*.md` to pages in
+  `.hrw-bridge/guide/`. **A chapter is written only if everything it can check holds**: every
+  code link (`code:<path>#<text>`, resolved to the line where the text is, so a link names a
+  symbol rather than a line number) and every example's stops in a real compile of its
+  specimen. Rebuilding after a Rumoca rebase is therefore the check that the chapter is still
+  true; `the_flatten_chapter_builds` runs it in the full gate.
+- **One tray for both pages.** The report's gathering code became `compile_report::GATHER_JS`,
+  shared by the guide, so selecting prose in a chapter and asking works as in a report; the hook
+  names the chapter and section.
+- **Dependencies, approved by Doug the same day:** `pulldown-cmark` 0.13.6 (`html` feature; it
+  was already in `Cargo.lock` through another crate, and the feature adds its companion
+  `pulldown-cmark-escape`), and **KaTeX 0.19.1** (MIT), vendored in `vendor/katex/` (minified
+  script, stylesheet, the 20 `woff2` fonts; 600 KB), committed as an exception to the ignored
+  `/vendor`, and inlined into each page with its fonts as `data:` URIs so a page is one file.
+- **The Flatten material was checked against v0.11.0 first** (`compiler-phases/phase5_flatten/
+  flatten.md` carries what holds and what is stale). The chapter names code rather than copying
+  structs, which is how that file went stale.
+
+**Found while building, and kept as checks:** a code link whose target has spaces is not a link
+to the Markdown parser unless written `](<code:…>)`, and would have reached the page as plain
+text, checked by nothing; the build now refuses it. And the first build refused one of the
+chapter's own links (`…_policy()` where the source writes `…_policy(`).

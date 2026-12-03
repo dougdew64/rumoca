@@ -21,9 +21,12 @@ use hrw::app;
 const APP_NAME: &str = "HRW Observatory";
 
 fn main() -> eframe::Result<()> {
-    // `hrw --report …` writes a compilation report and exits, before any window
-    // code runs, so it works where no display is available.
+    // `hrw --guide …` and `hrw --report …` write pages and exit, before any window
+    // code runs, so they work where no display is available.
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = hrw::guide::run_from_args(&args) {
+        std::process::exit(code);
+    }
     if let Some(code) = hrw::compile_report::run_from_args(&args) {
         std::process::exit(code);
     }
