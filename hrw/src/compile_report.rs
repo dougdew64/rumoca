@@ -277,6 +277,8 @@ pub fn export_report_with_walk(
         if let Some(text) = text.as_deref()
             && !references.is_empty()
         {
+            data["follow"]["source_note"] =
+                serde_json::json!(crate::source_mentions::SOURCE_COUNT_HOVER);
             data["follow"]["source"] = serde_json::Value::Object(
                 crate::source_mentions::mentions_json(references, text, followable)
                     .into_iter()
@@ -1034,6 +1036,8 @@ const JS: &str = r#"
       followStatus.textContent = inSource
         ? `${inSource.length} in the source, ${inStages.length} in ${stages} stage(s)`
         : `${inStages.length} found in ${stages} stage(s)`;
+      // What the source count counts, and what it does not yet (`SOURCE_COUNT_HOVER`).
+      followStatus.title = inSource ? (follow.source_note || '') : '';
       markWithin(root);
     } else {
       followStatus.textContent = name ? `"${name}" is not a variable of this model` : '';
@@ -1837,6 +1841,8 @@ pub(crate) mod tests {
             "source_colours": null
         });
         data["follow"]["source"] = serde_json::json!({ "x": [[1, 5, 6, null], [2, 15, 16, "R"]] });
+        data["follow"]["source_note"] =
+            serde_json::json!(crate::source_mentions::SOURCE_COUNT_HOVER);
         let page = render_html(&data);
         let driver = r#"<script>
         (async function () {
@@ -1845,6 +1851,7 @@ pub(crate) mod tests {
           const input = document.querySelector('.follow input');
           input.value = 'x'; input.dispatchEvent(new Event('change')); await wait(20);
           out.status = document.querySelector('.follow-status').textContent;
+          out.status_title = document.querySelector('.follow-status').title;
           const next = document.querySelector('.follow button[title="Next match"]');
           next.click(); await wait(20);
           const cur = () => document.querySelector('mark.fv-found.current');
@@ -1865,6 +1872,11 @@ pub(crate) mod tests {
         let out: serde_json::Value = serde_json::from_str(&result)
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(out["status"], "2 in the source, 2 in 1 stage(s)");
+        assert_eq!(
+            out["status_title"],
+            crate::source_mentions::SOURCE_COUNT_HOVER,
+            "the source count says what it leaves out"
+        );
         assert_eq!(
             out["first"], "x",
             "the first stop is the source's first match"

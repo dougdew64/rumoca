@@ -35,6 +35,13 @@ use std::collections::{BTreeMap, HashMap};
 use rumoca_core::SourceId;
 use rumoca_core::reference_trace::{ReferenceRole, ResolvedReference};
 
+/// The hover on every source count, in HRW and on the pages: what is counted, and
+/// what name resolution does not report yet, so a count is never silently short.
+pub const SOURCE_COUNT_HOVER: &str = "Occurrences Rumoca\u{2019}s name resolution tied to this \
+     variable during the compile, or to a component it belongs to (marked lighter). Not counted \
+     yet: range connects such as connect(a[1:3], b[1:3]), a modifier nested inside another \
+     (the b in a(b(c = 1))), and modifiers in an extends clause.";
+
 /// One occurrence in the source that mentions the variable being found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceMention {

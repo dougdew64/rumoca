@@ -7132,11 +7132,16 @@ question 1 with (b) and question 2 with (b). What exists:
   `worker::tests::source_mentions_come_from_the_real_compile`.
 - **Question 3 is answered by the report itself**: its Flatten stage shows the source.
 
-**Not reported yet, and so never found:** a modifier's name (`R` in `Resistor R(R = 0.5)`, which
-is `R.R`); a range `connect` (`connect(a[1:3], …)`), whose family names only its first member;
-and the leading parts of a dotted name inside an *equation* (only connects report those). The
-pane's old gold on a clickable name, which matched the name's last part, is gone; the clickable
-names themselves still come from `identifier_index`.
+**Closed the same evening, at Doug's go-ahead:** a modifier's name is reported as the member it
+sets (`R` in `Resistor R(R = 0.5)` is `R.R`), and the leading parts of a reference in an
+equation as the components they name (`load` in `load.w`).
+
+**Still not reported, and said so in every source count's hover**
+(`source_mentions::SOURCE_COUNT_HOVER`): a range `connect` (`connect(a[1:3], …)`), whose family
+names only its first member (no specimen has one); a modifier nested in another (`b` in
+`a(b(c = 1))`); and modifiers in an `extends` clause. The pane's old gold on a clickable name,
+which matched the name's last part, is gone; the clickable names themselves still come from
+`identifier_index`.
 
 *What follows is the discussion as it stood when the item was parked.*
 

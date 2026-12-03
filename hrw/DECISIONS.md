@@ -6512,5 +6512,10 @@ editor's find-references, and "via component R" matches for a member the source 
 - **The source pane's gold on a clickable name is gone.** It came from matching a name's last
   part (`identifier_is`) and could disagree with name resolution on screen; the gold now marks
   only what resolution found.
-- **Not reported:** modifier names (`R(R = 0.5)`), range connects. Recorded in #93.
+- **Not reported at first:** modifier names and leading parts in equations, closed the same
+  evening after measuring the specimens (20 of 32 have modifiers; 3 have a dotted reference
+  in an equation). Range connects (none in the specimens), nested modifiers and `extends`
+  modifiers remain, and the source count's hover says so, so the count is never silently
+  short. A modifier is reported only when its name is a component of the modified class,
+  so `start =` is never claimed to be an instance.
 
