@@ -411,6 +411,13 @@ fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
             text(&r["model"])
         ),
     );
+    let following = text(&r["following"]);
+    if !following.is_empty() {
+        say(
+            out,
+            format!("  while following: {following} (highlighted in the report)"),
+        );
+    }
     let report = text(&r["report"]);
     let data_file = data_path(Path::new(&report));
     let data = match read_json(&data_file) {
@@ -1284,6 +1291,7 @@ mod tests {
             "source": "/m/Rover.mo",
             "report": page.display().to_string(),
             "report_id": "Rover@1",
+            "following": "v",
             "items": [
                 { "kind": "node", "stage_key": "dae", "stage_name": "DAE", "path": ["equations", "1", "rhs"] },
                 { "kind": "text", "stage_key": "dae", "stage_name": "DAE", "path": ["equations", "0"], "text": "rhs" },
@@ -1297,6 +1305,7 @@ mod tests {
         let first = f.run(Some("why is this term here?"), now);
         assert!(first.contains("REPORT ITEMS"), "{first}");
         assert!(first.contains("compilation report of Rover"), "{first}");
+        assert!(first.contains("while following: v"), "{first}");
         assert!(
             first.contains("1. DAE (ok): equations > 1 > rhs"),
             "{first}"

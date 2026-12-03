@@ -1481,6 +1481,110 @@ pub fn mention_paths(stage_value: &Value, name: &str) -> Vec<Vec<Seg>> {
     paths
 }
 
+/// [`mention_paths`] for many variables at once, in **one** walk of the stage:
+/// for each name in `names` that the stage mentions, exactly the list
+/// `mention_paths(stage_value, name)` gives. Names it never mentions are absent.
+///
+/// **Why a second walk exists, and why it is not a second definition.** The
+/// compilation report offers every variable for following, and calling
+/// [`mention_paths`] once per variable per stage costs minutes on a large MSL model.
+/// This inverts the question (*which variables does this node mention?*) using the
+/// same three rules [`find_mentions`] applies, in the same order: a key that is the
+/// name is a hit and stops the descent for that name; otherwise a string under a
+/// non-prose key is a hit by exact identity or by a lexed reference
+/// ([`crate::source_view::identifier_paths`], the lexing `mentions_identifier`
+/// uses); otherwise descend. `every_name_is_indexed_exactly_as_mention_paths_finds_it`
+/// holds the two equal over every stage of every committed specimen trace.
+pub fn mention_index(stage_value: &Value, names: &[String]) -> BTreeMap<String, Vec<Vec<Seg>>> {
+    use crate::identifier_index::strip_der;
+    // `same_variable` compares after peeling one `der(…)`, so index by that form.
+    let mut by_stripped: std::collections::HashMap<&str, Vec<&str>> =
+        std::collections::HashMap::new();
+    for name in names {
+        by_stripped.entry(strip_der(name)).or_default().push(name);
+    }
+    let mut index = BTreeMap::new();
+    index_mentions(
+        stage_value,
+        &by_stripped,
+        &mut Vec::new(),
+        &mut Vec::new(),
+        &mut index,
+    );
+    index
+}
+
+/// The walk behind [`mention_index`]. `blocked` holds the names a key above this
+/// node already matched: [`find_mentions`] does not descend below such a key for
+/// that name, so nothing beneath it may count for it here either.
+fn index_mentions<'n>(
+    value: &Value,
+    by_stripped: &std::collections::HashMap<&'n str, Vec<&'n str>>,
+    path: &mut Vec<Seg>,
+    blocked: &mut Vec<&'n str>,
+    index: &mut BTreeMap<String, Vec<Vec<Seg>>>,
+) {
+    use crate::identifier_index::{is_prose_field, strip_der};
+    let lookup = |text: &str| -> Vec<&'n str> {
+        by_stripped
+            .get(strip_der(text))
+            .cloned()
+            .unwrap_or_default()
+    };
+    fn record(
+        index: &mut BTreeMap<String, Vec<Vec<Seg>>>,
+        names: &[&str],
+        path: &[Seg],
+        blocked: &[&str],
+    ) {
+        for name in names {
+            if !blocked.contains(name) {
+                index
+                    .entry((*name).to_owned())
+                    .or_default()
+                    .push(path.to_vec());
+            }
+        }
+    }
+    match value {
+        Value::Object(map) => {
+            for (k, v) in map {
+                path.push(Seg::Key(k.clone()));
+                // A key *is* the name — e.g. `variables.states["emf.phi"]`.
+                let key_hits = lookup(k);
+                record(index, &key_hits, path, blocked);
+                if let Value::String(s) = v {
+                    if !is_prose_field(k) {
+                        let mut hits = lookup(s);
+                        for reference in crate::source_view::identifier_paths(s) {
+                            hits.extend(lookup(&reference));
+                        }
+                        hits.sort_unstable();
+                        hits.dedup();
+                        // `find_mentions` reaches the value only for a name the key missed.
+                        hits.retain(|name| !key_hits.contains(name));
+                        record(index, &hits, path, blocked);
+                    }
+                } else {
+                    let depth = blocked.len();
+                    blocked.extend(key_hits.iter().copied());
+                    index_mentions(v, by_stripped, path, blocked, index);
+                    blocked.truncate(depth);
+                }
+                path.pop();
+            }
+        }
+        Value::Array(arr) => {
+            for (i, v) in arr.iter().enumerate() {
+                path.push(Seg::Index(i));
+                index_mentions(v, by_stripped, path, blocked, index);
+                path.pop();
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Build the `tracking` section: where the followed identifier lives, stage by
 /// stage — **including where it does not**.
 ///
@@ -5725,5 +5829,80 @@ mod screenshot_protocol_tests {
             ],
             "a lexicographic listing must read as the sequence it is"
         );
+    }
+
+    /// **`mention_index` finds exactly what `mention_paths` finds, for every name,
+    /// in every stage of every committed specimen trace.** The report's following
+    /// and live HRW's following must highlight the same nodes; a difference would
+    /// be two definitions of *mention*, the drift `mention_paths`' doc forbids.
+    ///
+    /// The names are every `"name"` string in the specimen's traces and every
+    /// reference the lexer finds in its strings, so keys, plain strings, dotted
+    /// paths and `der(…)` forms are all exercised, plus one name nothing mentions.
+    /// Non-vacuity: the run must have compared a substantial number of real hits.
+    #[test]
+    fn every_name_is_indexed_exactly_as_mention_paths_finds_it() {
+        fn collect(v: &Value, names: &mut std::collections::BTreeSet<String>) {
+            match v {
+                Value::Object(map) => {
+                    for (k, x) in map {
+                        if let (true, Value::String(s)) = (k == "name", x) {
+                            names.insert(s.clone());
+                        }
+                        collect(x, names);
+                    }
+                }
+                Value::Array(items) => items.iter().for_each(|x| collect(x, names)),
+                Value::String(s) => names.extend(crate::source_view::identifier_paths(s)),
+                _ => {}
+            }
+        }
+        let notebook = Path::new(crate::manifest_path!("docs", "specimen-notebook"));
+        let mut compared_hits = 0usize;
+        let mut specimens = 0usize;
+        for entry in fs::read_dir(notebook).unwrap().flatten() {
+            let trace = entry.path().join("trace");
+            let Ok(files) = fs::read_dir(&trace) else {
+                continue;
+            };
+            // The compilation stages, the ones the report offers following in.
+            let compilation: Vec<String> = StageKind::COMPILATION
+                .iter()
+                .map(|k| format!("{}.json", k.notebook_key()))
+                .collect();
+            let stages: Vec<Value> = files
+                .flatten()
+                .filter(|f| compilation.iter().any(|c| f.file_name() == c.as_str()))
+                .filter_map(|f| serde_json::from_str(&fs::read_to_string(f.path()).ok()?).ok())
+                .collect();
+            let mut names = std::collections::BTreeSet::new();
+            stages.iter().for_each(|s| collect(s, &mut names));
+            // An even spread of about 30 names per specimen, about a thousand in
+            // all: every name would cost two minutes of `mention_paths` walks, and
+            // the spread still takes keys, strings, dotted paths and `der(…)`
+            // forms from each specimen.
+            let step = (names.len() / 30).max(1);
+            let mut names: Vec<String> = names.into_iter().step_by(step).collect();
+            names.push("no.such.variable".to_owned());
+            specimens += 1;
+            for stage in &stages {
+                let index = mention_index(stage, &names);
+                for name in &names {
+                    let expected = mention_paths(stage, name);
+                    compared_hits += expected.len();
+                    assert_eq!(
+                        index.get(name).cloned().unwrap_or_default(),
+                        expected,
+                        "{}: `{name}`",
+                        trace.display()
+                    );
+                }
+            }
+        }
+        assert!(
+            specimens >= 20,
+            "only {specimens} specimen traces were read"
+        );
+        assert!(compared_hits > 1000, "only {compared_hits} hits compared");
     }
 }

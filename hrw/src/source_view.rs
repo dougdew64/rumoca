@@ -314,6 +314,17 @@ impl<'a> ModelicaText<'a> {
 /// see `tarjan_anim::equation_mentions`. This is for callers that have only the
 /// string.
 pub fn mentions_identifier(text: &str, tracked: &str) -> bool {
+    identifier_paths(text)
+        .iter()
+        .any(|path| crate::identifier_index::same_variable(path, tracked))
+}
+
+/// Every reference the lexer finds in `text`: for each identifier token, the
+/// dotted path ending at it ([`dotted_path_ending_at`]). **The one place a string
+/// is read for references**: [`mentions_identifier`] asks whether any of these is
+/// the tracked variable, and `bridge::mention_index` asks which variables they
+/// are, so the two cannot disagree about what a string mentions.
+pub fn identifier_paths(text: &str) -> Vec<String> {
     let tokens: Vec<LineToken> = tokenize(text)
         .into_iter()
         .map(|t| LineToken {
@@ -322,13 +333,10 @@ pub fn mentions_identifier(text: &str, tracked: &str) -> bool {
             end: t.end,
         })
         .collect();
-    (0..tokens.len()).any(|i| {
-        tokens[i].kind == TokenKind::Identifier
-            && crate::identifier_index::same_variable(
-                &dotted_path_ending_at(text, &tokens, i),
-                tracked,
-            )
-    })
+    (0..tokens.len())
+        .filter(|&i| tokens[i].kind == TokenKind::Identifier)
+        .map(|i| dotted_path_ending_at(text, &tokens, i))
+        .collect()
 }
 
 /// Reconstruct the dotted component path ending at token `i`.
