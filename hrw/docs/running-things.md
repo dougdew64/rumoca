@@ -380,6 +380,11 @@ you the code was clean **in a shape it will not ship in**.
 
 - **Commit Rumoca crate changes separately from HRW code**, so an upstream PR is a clean
   cherry-pick.
+- **A commit touching `crates/` carries no `Co-Authored-By: Claude` line, and its message never
+  says "claude" or "codex"** *(Doug, 2026-12-03)*. Upstream's SPEC_0025 §6 test fails on either,
+  so such a commit would fail CI in a PR. `hrw/` commits keep the line; they never go upstream.
+  The nine older crate commits that break this are rewritten only when their code is offered
+  (`tech-debt.md` item 14).
 - **Ask before adding a dependency.** Record accepted ones in `../DECISIONS.md`.
 - **A `crates/` edit costs Doug one full MSL re-parse on his next launch** — the artifact cache key
   hashes the whole `crates/` tree. Say so when proposing one; he pays it and cannot see it coming.

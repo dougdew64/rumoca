@@ -6368,4 +6368,6 @@ holds them.
   `ConnectAcrossDomains` now simulates (all zeros) where 11-28 had not tried. The ignored set
   is two tests, both pass, and neither waits on an upstream defect.
 
-**Still owed: Doug's smoke test (step 8; About should read 0.11.0) and a force push.**
+**Closed 2026-12-03:** Doug's smoke test passed, and the branch was force-pushed. Doug also
+ruled that `crates/` commits drop the Claude co-author line (`running-things.md`, *Touching a
+Rumoca crate*).
