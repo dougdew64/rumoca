@@ -6374,6 +6374,11 @@ Rumoca crate*).
 
 ## 2026-12-03 — One set of views, live or exported; the Question Bar moves into the report
 
+> **SUPERSEDED THE SAME DAY** by *live HRW stays egui; the Question Bar stays*, below.
+> Option 3 and the Question Bar's removal rested on a misunderstanding, which Doug
+> corrected. The two-period plan, logic in Rust, Chromium, and gathering items in the
+> report still stand.
+
 **Doug's decisions, not yet in the charter** (he wants more discussion before amending it):
 
 - **Two periods.** While ramping up, Doug works in VS Code: he right-clicks a `.mo` file for
@@ -6400,3 +6405,26 @@ Rumoca crate*).
 **Rules that follow:** an export writes the bundle on screen and never recompiles; live and
 exported data come from one Rust serializer; and while an egui pane and its page counterpart
 both exist they are a duplicate, so the egui pane goes once its replacement is proven.
+
+## 2026-12-03 (later) — Live HRW stays egui; the Question Bar stays
+
+**Doug's correction of the entry above.** Choosing option 3 was a misunderstanding: he
+pictures the live app, after ramp-up, as HRW's own egui window, not as pages in VS Code.
+
+- **While ramping up**, he right-clicks `.mo` files for compilation (and later simulation)
+  reports in VS Code tabs, and asks Claude from them.
+- **After ramp-up**, he works mainly in live HRW, for what a static report cannot do. He
+  exports a report when he wants a long discussion of one model, and **asks a single
+  question through HRW's Question Bar**, which therefore stays. (Claude had not removed it:
+  the removal was paused because it contradicted charter Decision 19 and item 1 was unproven.)
+- **Following works the same in both**: the report's *Find variable* model is the one
+  wanted, so HRW's Follow changes to match it, and **following stops being context data**
+  (it is navigation, and a gathered item already records what was being found).
+
+**So views exist twice, in egui and in the report**, and the accuracy argument that chose
+option 3 now binds how: **the logic is shared Rust, and both sides draw what it returns**
+(the matcher for following is `bridge::mention_index`, held equal to `mention_paths`). A
+duplicate drawing is a cost accepted; a duplicate computation is not.
+
+**Charter:** Decision 20's "the egui window is not the default home for new work" now holds
+for the ramp-up period only. The amendment is still to be discussed.

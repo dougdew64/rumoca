@@ -588,22 +588,25 @@ the next phase touches — is procedure and lives there.
 > earliest, and Doug's *"fine for now"* on Stage A settled its *ordering within the programme*,
 > not its position in this queue.
 >
-> ### ⟶ BUILD FOR VS CODE, NOT EGUI — charter v1.20, Decision 20 (2026-12-02)
+> ### ⟶ THE REPORT FOR RAMP-UP, EGUI AFTER IT — charter v1.20, Decision 20, narrowed 2026-12-03
 >
-> **New views go into the compilation report**, a VS Code tab, never into egui by default.
+> **While Doug ramps up, new views go into the compilation report**, a VS Code tab; egui
+> stays his tool for after ramp-up and is not retired.
 > `hrw --report --file <Model.mo>` (`src/compile_report.rs`) writes one self-contained page;
 > the bridge extension's *HRW: Compilation Report for This File* runs it and shows it, and
 > the page's `+` and *Add to question* gather items into a tray that reaches the next prompt
 > through the hook, once (`report-items.json`; values looked up in Rust from the JSON beside
 > the page). Today it shows
-> each stage's outcome, note, provenance and value tree; stage-specific views come next, one at
-> a time, each retiring its egui pane only once it proves better. **Claude can see a page**
+> each stage's outcome, note, provenance and value tree, and *Find variable*; stage-specific
+> views come next, one at a time. **Claude can see a page**
 > (2026-12-03): `chromium-browser --headless --no-sandbox --screenshot=<png> file://<page>`
 > renders a static view, and Doug still verifies interaction inside the VS Code webview.
-> **Doug's decisions of 2026-12-03 extend this** (`DECISIONS.md`, *one set of views*): one
-> implementation per view, live or exported; logic stays in Rust; export never recompiles;
-> HRW's Question Bar moves into the report, where the page gathers items and the question is
-> typed in chat.
+> **Doug's decisions of 2026-12-03 narrow this to the ramp-up period** (`DECISIONS.md`,
+> *live HRW stays egui; the Question Bar stays*): after ramp-up live HRW, in egui, is his main
+> tool, with *File → Export compilation report* for long discussions and the **Question Bar
+> kept** for single questions. A view that exists in both is drawn twice but **computed once,
+> in shared Rust**. Following works like the report's *Find variable* and is not context
+> data. Export never recompiles; the report page gathers items and the question is typed in chat.
 >
 > ### ⟶ THE 0.11.0 REBASE IS IN PROGRESS, on `hrw-rebase-0.11.0` — started 2026-11-28
 >
