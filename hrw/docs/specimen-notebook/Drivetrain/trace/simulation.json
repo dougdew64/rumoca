@@ -12,9 +12,9 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -2.2798767659868213,
-      "min": -4.955454822410264,
-      "max": 3.152777491296951
+      "final": -2.2798677970280137,
+      "min": -4.955456489919101,
+      "max": 3.1527655249985758
     },
     {
       "name": "src.v",
@@ -39,9 +39,9 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -2.2798767659868213,
-      "min": -4.955454822410264,
-      "max": 3.152777491296951
+      "final": -2.2798677970280137,
+      "min": -4.955456489919101,
+      "max": 3.1527655249985758
     },
     {
       "name": "src.n.v",
@@ -57,27 +57,27 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.2798767659868213,
-      "min": -3.152777491296951,
-      "max": 4.955454822410264
+      "final": 2.2798677970280137,
+      "min": -3.1527655249985758,
+      "max": 4.955456489919101
     },
     {
       "name": "R.i",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.2798767659868213,
-      "min": -3.152777491296951,
-      "max": 4.955454822410264
+      "final": 2.2798677970280137,
+      "min": -3.1527655249985758,
+      "max": 4.955456489919101
     },
     {
       "name": "R.v",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 1.1399383829934107,
-      "min": -1.5763887456484755,
-      "max": 2.477727411205132
+      "final": 1.1399338985140068,
+      "min": -1.5763827624992879,
+      "max": 2.4777282449595504
     },
     {
       "name": "R.p.v",
@@ -93,36 +93,36 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.2798767659868213,
-      "min": -3.152777491296951,
-      "max": 4.955454822410264
+      "final": 2.2798677970280137,
+      "min": -3.1527655249985758,
+      "max": 4.955456489919101
     },
     {
       "name": "R.n.v",
       "is_state": false,
       "state_coordinate": null,
       "initial": 12.0,
-      "final": 10.86006161700659,
-      "min": 9.522272588794868,
-      "max": 13.576388745648476
+      "final": 10.860066101485993,
+      "min": 9.52227175504045,
+      "max": 13.576382762499287
     },
     {
       "name": "R.n.i",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -2.2798767659868213,
-      "min": -4.955454822410264,
-      "max": 3.152777491296951
+      "final": -2.2798677970280137,
+      "min": -4.955456489919101,
+      "max": 3.1527655249985758
     },
     {
       "name": "R.LossPower",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.5989190340432637,
+      "final": 2.5988985859626843,
       "min": 0.0,
-      "max": 12.27826624847457
+      "max": 12.278274511740667
     },
     {
       "name": "R.T_heatPort",
@@ -147,17 +147,17 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.2798767659868213,
-      "min": -3.152777491296951,
-      "max": 4.955454822410264
+      "final": 2.2798677970280137,
+      "min": -3.1527655249985758,
+      "max": 4.955456489919101
     },
     {
       "name": "L.v",
       "is_state": false,
       "state_coordinate": null,
       "initial": 12.0,
-      "final": 0.0542908966644724,
-      "min": -8.242534989208039,
+      "final": 0.05430610383327128,
+      "min": -8.242524739741533,
       "max": 12.0
     },
     {
@@ -165,108 +165,108 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 12.0,
-      "final": 10.86006161700659,
-      "min": 9.522272588794868,
-      "max": 13.576388745648476
+      "final": 10.860066101485993,
+      "min": 9.52227175504045,
+      "max": 13.576382762499287
     },
     {
       "name": "L.p.i",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.2798767659868213,
-      "min": -3.152777491296951,
-      "max": 4.955454822410264
+      "final": 2.2798677970280137,
+      "min": -3.1527655249985758,
+      "max": 4.955456489919101
     },
     {
       "name": "L.n.v",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 10.805770720342117,
+      "final": 10.805759997652721,
       "min": -0.0,
-      "max": 19.911326906495617
+      "max": 19.911313133117172
     },
     {
       "name": "L.n.i",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -2.2798767659868213,
-      "min": -4.955454822410264,
-      "max": 3.152777491296951
+      "final": -2.2798677970280137,
+      "min": -4.955456489919101,
+      "max": 3.1527655249985758
     },
     {
       "name": "emf.v",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 10.805770720342117,
+      "final": 10.805759997652721,
       "min": -0.0,
-      "max": 19.911326906495617
+      "max": 19.911313133117172
     },
     {
       "name": "emf.i",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.2798767659868213,
-      "min": -3.152777491296951,
-      "max": 4.955454822410264
+      "final": 2.2798677970280137,
+      "min": -3.1527655249985758,
+      "max": 4.955456489919101
     },
     {
       "name": "emf.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 226.50093962622884,
+      "final": 226.5009447578143,
       "min": -0.0,
-      "max": 226.50093962622884
+      "max": 226.5009447578143
     },
     {
       "name": "emf.w",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 108.05770720342116,
+      "final": 108.05759997652721,
       "min": -0.0,
-      "max": 199.11326906495617
+      "max": 199.1131313311717
     },
     {
       "name": "emf.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -0.22798767659868213,
-      "min": -0.4955454822410264,
-      "max": 0.31527774912969514
+      "final": -0.22798677970280137,
+      "min": -0.4955456489919101,
+      "max": 0.3152765524998576
     },
     {
       "name": "emf.tauElectrical",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 0.22798767659868213,
-      "min": -0.31527774912969514,
-      "max": 0.4955454822410264
+      "final": 0.22798677970280137,
+      "min": -0.3152765524998576,
+      "max": 0.4955456489919101
     },
     {
       "name": "emf.p.v",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 10.805770720342117,
+      "final": 10.805759997652721,
       "min": -0.0,
-      "max": 19.911326906495617
+      "max": 19.911313133117172
     },
     {
       "name": "emf.p.i",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.2798767659868213,
-      "min": -3.152777491296951,
-      "max": 4.955454822410264
+      "final": 2.2798677970280137,
+      "min": -3.1527655249985758,
+      "max": 4.955456489919101
     },
     {
       "name": "emf.n.v",
@@ -282,27 +282,27 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -2.2798767659868213,
-      "min": -4.955454822410264,
-      "max": 3.152777491296951
+      "final": -2.2798677970280137,
+      "min": -4.955456489919101,
+      "max": 3.1527655249985758
     },
     {
       "name": "emf.flange.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 226.50093962622884,
+      "final": 226.5009447578143,
       "min": -0.0,
-      "max": 226.50093962622884
+      "max": 226.5009447578143
     },
     {
       "name": "emf.flange.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -0.22798767659868213,
-      "min": -0.4955454822410264,
-      "max": 0.31527774912969514
+      "final": -0.22798677970280137,
+      "min": -0.4955456489919101,
+      "max": 0.3152765524998576
     },
     {
       "name": "emf.fixed.flange.phi",
@@ -318,18 +318,18 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -0.22798767659868213,
-      "min": -0.4955454822410264,
-      "max": 0.31527774912969514
+      "final": -0.22798677970280137,
+      "min": -0.4955456489919101,
+      "max": 0.3152765524998576
     },
     {
       "name": "emf.internalSupport.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 0.22798767659868213,
-      "min": -0.31527774912969514,
-      "max": 0.4955454822410264
+      "final": 0.22798677970280137,
+      "min": -0.3152765524998576,
+      "max": 0.4955456489919101
     },
     {
       "name": "emf.internalSupport.phi",
@@ -354,9 +354,9 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 0.22798767659868213,
-      "min": -0.31527774912969514,
-      "max": 0.4955454822410264
+      "final": 0.22798677970280137,
+      "min": -0.3152765524998576,
+      "max": 0.4955456489919101
     },
     {
       "name": "gnd.p.v",
@@ -381,99 +381,99 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 226.50093962622884,
+      "final": 226.5009447578143,
       "min": -0.0,
-      "max": 226.50093962622884
+      "max": 226.5009447578143
     },
     {
       "name": "rotor.flange_a.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 0.22798767659868213,
-      "min": -0.31527774912969514,
-      "max": 0.4955454822410264
+      "final": 0.22798677970280137,
+      "min": -0.3152765524998576,
+      "max": 0.4955456489919101
     },
     {
       "name": "rotor.flange_b.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 226.50093962622884,
+      "final": 226.5009447578143,
       "min": -0.0,
-      "max": 226.50093962622884
+      "max": 226.5009447578143
     },
     {
       "name": "rotor.flange_b.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -0.22854047755902243,
-      "min": -0.22854047755902243,
-      "max": 0.04298020818190446
+      "final": -0.2285403182720993,
+      "min": -0.2285403182720993,
+      "max": 0.04297999796851992
     },
     {
       "name": "rotor.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 226.50093962622884,
+      "final": 226.5009447578143,
       "min": -0.0,
-      "max": 226.50093962622884
+      "max": 226.5009447578143
     },
     {
       "name": "rotor.w",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 108.05770720342116,
+      "final": 108.05759997652721,
       "min": -0.0,
-      "max": 199.11326906495617
+      "max": 199.1131313311717
     },
     {
       "name": "rotor.a",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -5.528009603403012,
-      "min": -2722.975409477907,
-      "max": 4035.948817758997
+      "final": -5.535385692979216,
+      "min": -2722.9655453133764,
+      "max": 4035.9502046889065
     },
     {
       "name": "gear.flange_a.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 226.50093962622884,
+      "final": 226.5009447578143,
       "min": -0.0,
-      "max": 226.50093962622884
+      "max": 226.5009447578143
     },
     {
       "name": "gear.flange_a.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.22854047755902243,
-      "min": -0.04298020818190446,
-      "max": 0.22854047755902243
+      "final": 0.2285403182720993,
+      "min": -0.04297999796851992,
+      "max": 0.2285403182720993
     },
     {
       "name": "gear.flange_b.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 45.300187925245766,
+      "final": 45.30018895156286,
       "min": -0.0,
-      "max": 45.300187925245766
+      "max": 45.30018895156286
     },
     {
       "name": "gear.flange_b.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -1.1427023877951121,
-      "min": -1.1427023877951121,
-      "max": 0.21490104090952233
+      "final": -1.1427015913604965,
+      "min": -1.1427015913604965,
+      "max": 0.21489998984259961
     },
     {
       "name": "gear.phi_support",
@@ -489,53 +489,53 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 226.50093962622884,
+      "final": 226.5009447578143,
       "min": -0.0,
-      "max": 226.50093962622884
+      "max": 226.5009447578143
     },
     {
       "name": "gear.phi_b",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 45.300187925245766,
+      "final": 45.30018895156286,
       "min": -0.0,
-      "max": 45.300187925245766
+      "max": 45.30018895156286
     },
     {
       "name": "shaft.flange_a.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 45.300187925245766,
+      "final": 45.30018895156286,
       "min": -0.0,
-      "max": 45.300187925245766
+      "max": 45.30018895156286
     },
     {
       "name": "shaft.flange_a.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 1.1427023877951121,
-      "min": -0.21490104090952233,
-      "max": 1.1427023877951121
+      "final": 1.1427015913604965,
+      "min": -0.21489998984259961,
+      "max": 1.1427015913604965
     },
     {
       "name": "shaft.flange_b.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 45.300187925245766,
+      "final": 45.30018895156286,
       "min": -0.0,
-      "max": 45.300187925245766
+      "max": 45.30018895156286
     },
     {
       "name": "shaft.flange_b.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -1.1432551887554523,
-      "min": -1.1432551887554523,
+      "final": -1.1432551299297944,
+      "min": -1.1432551299297944,
       "max": 0.0
     },
     {
@@ -543,62 +543,62 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 45.300187925245766,
+      "final": 45.30018895156286,
       "min": -0.0,
-      "max": 45.300187925245766
+      "max": 45.30018895156286
     },
     {
       "name": "shaft.w",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 21.61154144068423,
+      "final": 21.611519995305443,
       "min": -0.0,
-      "max": 39.822653812991234
+      "max": 39.82262626623434
     },
     {
       "name": "shaft.a",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -1.1056019206806025,
-      "min": -544.5950818955814,
-      "max": 807.1897635517994
+      "final": -1.1070771385958431,
+      "min": -544.5931090626752,
+      "max": 807.1900409377813
     },
     {
       "name": "r2t.flangeR.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 45.300187925245766,
+      "final": 45.30018895156286,
       "min": -0.0,
-      "max": 45.300187925245766
+      "max": 45.30018895156286
     },
     {
       "name": "r2t.flangeR.tau",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 1.1432551887554523,
+      "final": 1.1432551299297944,
       "min": -0.0,
-      "max": 1.1432551887554523
+      "max": 1.1432551299297944
     },
     {
       "name": "r2t.flangeT.s",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.22650093962622883,
+      "final": 0.2265009447578143,
       "min": -0.0,
-      "max": 0.22650093962622883
+      "max": 0.2265009447578143
     },
     {
       "name": "r2t.flangeT.f",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -228.65103775109046,
-      "min": -228.65103775109046,
+      "final": -228.65102598595888,
+      "min": -228.65102598595888,
       "max": 0.0
     },
     {
@@ -606,8 +606,8 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -1.1432551887554523,
-      "min": -1.1432551887554523,
+      "final": -1.1432551299297944,
+      "min": -1.1432551299297944,
       "max": 0.0
     },
     {
@@ -633,8 +633,8 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -1.1432551887554523,
-      "min": -1.1432551887554523,
+      "final": -1.1432551299297944,
+      "min": -1.1432551299297944,
       "max": 0.0
     },
     {
@@ -642,9 +642,9 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 228.65103775109046,
+      "final": 228.65102598595888,
       "min": -0.0,
-      "max": 228.65103775109046
+      "max": 228.65102598595888
     },
     {
       "name": "r2t.internalSupportT.s",
@@ -669,9 +669,9 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 228.65103775109046,
+      "final": 228.65102598595888,
       "min": -0.0,
-      "max": 228.65103775109046
+      "max": 228.65102598595888
     },
     {
       "name": "r2t.fixedR.flange.phi",
@@ -687,9 +687,9 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 1.1432551887554523,
+      "final": 1.1432551299297944,
       "min": -0.0,
-      "max": 1.1432551887554523
+      "max": 1.1432551299297944
     },
     {
       "name": "r2t.fixedT.flange.s",
@@ -705,8 +705,8 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -228.65103775109046,
-      "min": -228.65103775109046,
+      "final": -228.65102598595888,
+      "min": -228.65102598595888,
       "max": 0.0
     },
     {
@@ -714,44 +714,44 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.22650093962622883,
+      "final": 0.2265009447578143,
       "min": -0.0,
-      "max": 0.22650093962622883
+      "max": 0.2265009447578143
     },
     {
       "name": "load.flange_a.s",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.22650093962622883,
+      "final": 0.2265009447578143,
       "min": -0.0,
-      "max": 0.22650093962622883
+      "max": 0.2265009447578143
     },
     {
       "name": "load.flange_a.f",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 228.65103775109046,
+      "final": 228.65102598595888,
       "min": -0.0,
-      "max": 228.65103775109046
+      "max": 228.65102598595888
     },
     {
       "name": "load.flange_b.s",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.22650093962622883,
+      "final": 0.2265009447578143,
       "min": -0.0,
-      "max": 0.22650093962622883
+      "max": 0.2265009447578143
     },
     {
       "name": "load.flange_b.f",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -228.66209377029728,
-      "min": -228.66209377029728,
+      "final": -228.66209675734484,
+      "min": -228.66209675734484,
       "max": 0.0
     },
     {
@@ -759,26 +759,26 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.10805770720342116,
+      "final": 0.10805759997652721,
       "min": -0.0,
-      "max": 0.1991132690649562
+      "max": 0.1991131313311717
     },
     {
       "name": "load.a",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -0.005528009603403012,
-      "min": -2.722975409477907,
-      "max": 4.035948817758997
+      "final": -0.005535385692979215,
+      "min": -2.722965545313376,
+      "max": 4.035950204688906
     },
     {
       "name": "mount.s_rel",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -0.22650093962622883,
-      "min": -0.22650093962622883,
+      "final": -0.2265009447578143,
+      "min": -0.2265009447578143,
       "max": 0.0
     },
     {
@@ -786,8 +786,8 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -0.10805770720342116,
-      "min": -0.1991132690649562,
+      "final": -0.10805759997652721,
+      "min": -0.1991131313311717,
       "max": 0.0
     },
     {
@@ -795,8 +795,8 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -228.66209377029728,
-      "min": -228.66209377029728,
+      "final": -228.66209675734484,
+      "min": -228.66209675734484,
       "max": 0.0
     },
     {
@@ -804,18 +804,18 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.22650093962622883,
+      "final": 0.2265009447578143,
       "min": -0.0,
-      "max": 0.22650093962622883
+      "max": 0.2265009447578143
     },
     {
       "name": "mount.flange_a.f",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 228.66209377029728,
+      "final": 228.66209675734484,
       "min": -0.0,
-      "max": 228.66209377029728
+      "max": 228.66209675734484
     },
     {
       "name": "mount.flange_b.s",
@@ -831,8 +831,8 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -228.66209377029728,
-      "min": -228.66209377029728,
+      "final": -228.66209675734484,
+      "min": -228.66209675734484,
       "max": 0.0
     },
     {
@@ -840,17 +840,17 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 0.23352936172120595,
+      "final": 0.23352889825374348,
       "min": 0.0,
-      "max": 0.7929218783546728
+      "max": 0.7929207813700886
     },
     {
       "name": "mount.f_c",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -226.50093962622884,
-      "min": -226.50093962622884,
+      "final": -226.5009447578143,
+      "min": -226.5009447578143,
       "max": 0.0
     },
     {
@@ -858,8 +858,8 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -2.161154144068423,
-      "min": -3.9822653812991238,
+      "final": -2.1611519995305444,
+      "min": -3.982262626623434,
       "max": 0.0
     },
     {
@@ -876,17 +876,17 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 228.66209377029728,
+      "final": 228.66209675734484,
       "min": -0.0,
-      "max": 228.66209377029728
+      "max": 228.66209675734484
     },
     {
       "name": "$formal_derivative.1.L.i",
       "is_state": false,
       "state_coordinate": null,
       "initial": 240.0,
-      "final": 1.085817933289448,
-      "min": -164.85069978416078,
+      "final": 1.0861220766654256,
+      "min": -164.85049479483067,
       "max": 240.0
     },
     {
@@ -894,170 +894,170 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 108.05770720342116,
+      "final": 108.05759997652721,
       "min": -0.0,
-      "max": 199.11326906495617
+      "max": 199.1131313311717
     },
     {
       "name": "$formal_derivative.1.rotor.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 108.05770720342116,
+      "final": 108.05759997652721,
       "min": -0.0,
-      "max": 199.11326906495617
+      "max": 199.1131313311717
     },
     {
       "name": "$formal_derivative.2.rotor.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -5.528009603403012,
-      "min": -2722.975409477907,
-      "max": 4035.948817758997
+      "final": -5.535385692979216,
+      "min": -2722.9655453133764,
+      "max": 4035.9502046889065
     },
     {
       "name": "$formal_derivative.1.rotor.w",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -5.528009603403012,
-      "min": -2722.975409477907,
-      "max": 4035.948817758997
+      "final": -5.535385692979216,
+      "min": -2722.9655453133764,
+      "max": 4035.9502046889065
     },
     {
       "name": "$formal_derivative.1.gear.phi_a",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 108.05770720342116,
+      "final": 108.05759997652721,
       "min": -0.0,
-      "max": 199.11326906495617
+      "max": 199.1131313311717
     },
     {
       "name": "$formal_derivative.2.gear.phi_a",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -5.528009603403012,
-      "min": -2722.975409477907,
-      "max": 4035.948817758997
+      "final": -5.535385692979216,
+      "min": -2722.9655453133764,
+      "max": 4035.9502046889065
     },
     {
       "name": "$formal_derivative.1.gear.phi_b",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 21.61154144068423,
+      "final": 21.611519995305443,
       "min": -0.0,
-      "max": 39.822653812991234
+      "max": 39.82262626623434
     },
     {
       "name": "$formal_derivative.2.gear.phi_b",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -1.1056019206806025,
-      "min": -544.5950818955814,
-      "max": 807.1897635517994
+      "final": -1.1070771385958431,
+      "min": -544.5931090626752,
+      "max": 807.1900409377813
     },
     {
       "name": "$formal_derivative.1.shaft.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 21.61154144068423,
+      "final": 21.611519995305443,
       "min": -0.0,
-      "max": 39.822653812991234
+      "max": 39.82262626623434
     },
     {
       "name": "$formal_derivative.2.shaft.phi",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -1.1056019206806025,
-      "min": -544.5950818955814,
-      "max": 807.1897635517994
+      "final": -1.1070771385958431,
+      "min": -544.5931090626752,
+      "max": 807.1900409377813
     },
     {
       "name": "$formal_derivative.1.shaft.w",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -1.1056019206806025,
-      "min": -544.5950818955814,
-      "max": 807.1897635517994
+      "final": -1.1070771385958431,
+      "min": -544.5931090626752,
+      "max": 807.1900409377813
     },
     {
       "name": "$formal_derivative.1.r2t.flangeT.s",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.10805770720342116,
+      "final": 0.10805759997652721,
       "min": -0.0,
-      "max": 0.1991132690649562
+      "max": 0.1991131313311717
     },
     {
       "name": "$formal_derivative.2.r2t.flangeT.s",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -0.005528009603403012,
-      "min": -2.722975409477907,
-      "max": 4.035948817758997
+      "final": -0.005535385692979215,
+      "min": -2.722965545313376,
+      "max": 4.035950204688906
     },
     {
       "name": "$formal_derivative.1.load.s",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.10805770720342116,
+      "final": 0.10805759997652721,
       "min": -0.0,
-      "max": 0.1991132690649562
+      "max": 0.1991131313311717
     },
     {
       "name": "$formal_derivative.2.load.s",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -0.005528009603403012,
-      "min": -2.722975409477907,
-      "max": 4.035948817758997
+      "final": -0.005535385692979215,
+      "min": -2.722965545313376,
+      "max": 4.035950204688906
     },
     {
       "name": "$formal_derivative.1.load.flange_b.s",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 0.10805770720342116,
+      "final": 0.10805759997652721,
       "min": -0.0,
-      "max": 0.1991132690649562
+      "max": 0.1991131313311717
     },
     {
       "name": "$formal_derivative.2.load.flange_b.s",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -0.005528009603403012,
-      "min": -2.722975409477907,
-      "max": 4.035948817758997
+      "final": -0.005535385692979215,
+      "min": -2.722965545313376,
+      "max": 4.035950204688906
     },
     {
       "name": "$formal_derivative.1.load.v",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": -0.005528009603403012,
-      "min": -2.722975409477907,
-      "max": 4.035948817758997
+      "final": -0.005535385692979215,
+      "min": -2.722965545313376,
+      "max": 4.035950204688906
     },
     {
       "name": "$formal_derivative.1.mount.s_rel",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -0.10805770720342116,
-      "min": -0.1991132690649562,
+      "final": -0.10805759997652721,
+      "min": -0.1991131313311717,
       "max": 0.0
     },
     {
@@ -1065,26 +1065,26 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 0.005528009603403012,
-      "min": -4.035948817758997,
-      "max": 2.722975409477907
+      "final": 0.005535385692979215,
+      "min": -4.035950204688906,
+      "max": 2.722965545313376
     },
     {
       "name": "$formal_derivative.1.mount.v_rel",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 0.005528009603403012,
-      "min": -4.035948817758997,
-      "max": 2.722975409477907
+      "final": 0.005535385692979215,
+      "min": -4.035950204688906,
+      "max": 2.722965545313376
     },
     {
       "name": "$state_coordinates[1]",
       "is_state": true,
       "state_coordinate": "mount.s_rel",
       "initial": 0.0,
-      "final": -0.22650093962622883,
-      "min": -0.22650093962622883,
+      "final": -0.2265009447578143,
+      "min": -0.2265009447578143,
       "max": 0.0
     },
     {
@@ -1092,17 +1092,17 @@
       "is_state": true,
       "state_coordinate": "L.i",
       "initial": 0.0,
-      "final": 2.2798767659868213,
-      "min": -3.152777491296951,
-      "max": 4.955454822410264
+      "final": 2.2798677970280137,
+      "min": -3.1527655249985758,
+      "max": 4.955456489919101
     },
     {
       "name": "$state_coordinates[3]",
       "is_state": true,
       "state_coordinate": "mount.v_rel",
       "initial": 0.0,
-      "final": -0.10805770720342116,
-      "min": -0.1991132690649562,
+      "final": -0.10805759997652721,
+      "min": -0.1991131313311717,
       "max": 0.0
     }
   ]

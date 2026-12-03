@@ -12,8 +12,8 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 1.0,
-      "final": 0.7935727617380351,
-      "min": -0.999999999997477,
+      "final": 0.7935737263492152,
+      "min": -0.999999999997142,
       "max": 1.0
     },
     {
@@ -21,8 +21,8 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -0.6084753666562581,
-      "min": -0.9999999828808156,
+      "final": -0.6084741086095784,
+      "min": -0.9999999824939164,
       "max": 0.0
     },
     {
@@ -30,99 +30,99 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 2.1023908529603537,
-      "min": -4.429459288776714,
-      "max": 4.429457428286027
+      "final": 2.1023783163134104,
+      "min": -4.429463225420909,
+      "max": 4.429462800708913
     },
     {
       "name": "vy",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.74193534670903,
-      "min": -2.748055120882914,
-      "max": 2.7480253997901047
+      "final": 2.741927998358152,
+      "min": -2.7480561002672346,
+      "max": 2.7480149298046
     },
     {
       "name": "lambda",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 17.907400091041627,
+      "final": 17.90729473854512,
       "min": 0.0,
-      "max": 29.43011009475168
+      "max": 29.430145054870046
     },
     {
       "name": "$formal_derivative.1.x",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 2.1023908529603537,
-      "min": -4.429459288776714,
-      "max": 4.429457428286027
+      "final": 2.1023783163134104,
+      "min": -4.429463225420909,
+      "max": 4.429462800708913
     },
     {
       "name": "$formal_derivative.2.x",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -14.210824945795844,
-      "min": -14.715109375547593,
-      "max": 14.715110710029998
+      "final": -14.210758614500945,
+      "min": -14.715127885593445,
+      "max": 14.715142175482814
     },
     {
       "name": "$formal_derivative.1.y",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.74193534670903,
-      "min": -2.748055120882914,
-      "max": 2.7480253997901047
+      "final": 2.741927998358152,
+      "min": -2.7480561002672346,
+      "max": 2.7480149298046
     },
     {
       "name": "$formal_derivative.2.y",
       "is_state": false,
       "state_coordinate": null,
       "initial": -9.81,
-      "final": 1.0862118362568631,
+      "final": 1.086125203645233,
       "min": -9.81,
-      "max": 19.6201095909322
+      "max": 19.620144465358734
     },
     {
       "name": "$formal_derivative.1.vx",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -14.210824945795844,
-      "min": -14.715109375547593,
-      "max": 14.715110710029998
+      "final": -14.210758614500945,
+      "min": -14.715127885593445,
+      "max": 14.715142175482814
     },
     {
       "name": "$formal_derivative.1.vy",
       "is_state": false,
       "state_coordinate": null,
       "initial": -9.81,
-      "final": 1.0862118362568631,
+      "final": 1.086125203645233,
       "min": -9.81,
-      "max": 19.6201095909322
+      "max": 19.620144465358734
     },
     {
       "name": "$state_coordinates[1]",
       "is_state": true,
       "state_coordinate": "y",
       "initial": 0.0,
-      "final": 0.7935727617380351,
-      "min": -0.9187916688215915,
-      "max": 0.7935727617380351
+      "final": 0.7935737263492152,
+      "min": -0.9098733949581768,
+      "max": 0.7935737263492152
     },
     {
       "name": "$state_coordinates[2]",
       "is_state": true,
       "state_coordinate": "der(y)",
       "initial": 0.0,
-      "final": 2.1023908529603537,
-      "min": -4.429459288776714,
-      "max": 4.429457428286027
+      "final": 2.1023783163134104,
+      "min": -4.429463225420909,
+      "max": 4.429462800708913
     }
   ]
 }
