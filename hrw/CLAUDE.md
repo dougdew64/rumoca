@@ -601,8 +601,10 @@ the next phase touches — is procedure and lives there.
 > views come next, one at a time. **A report can carry a walk-through** (`--walk <file.json>`,
 > `compile_report::Walk`): stops Claude writes in answer to a question, each a stage and path
 > checked to resolve before the page is written, stepped with ◀ ▶; `--open` shows it in a
-> VS Code tab. Walks live in `.hrw-bridge/walks/` until `docs/ideas.md` #94's guide gives them
-> a home. **Claude can see a page**
+> VS Code tab. **The guide** (`docs/ideas.md` #94) has begun: chapters in `docs/guide/*.md`, their
+> example walks in `docs/guide/examples/`, rendered by `hrw --guide [chapter] [--open]`
+> (`src/guide.rs`), which refuses a chapter whose code links or example stops do not resolve.
+> **Claude can see a page**
 > (2026-12-03): `chromium-browser --headless --no-sandbox --screenshot=<png> file://<page>`
 > renders a static view, and Doug still verifies interaction inside the VS Code webview.
 > **Doug's decisions of 2026-12-03 narrow this to the ramp-up period** (`DECISIONS.md`,

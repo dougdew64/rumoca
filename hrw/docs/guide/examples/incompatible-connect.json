@@ -1,0 +1,37 @@
+{
+  "specimen": "specimens/IncompatibleConnect.mo",
+  "title": "A connect Flatten should have refused",
+  "question": "`IncompatibleConnect` joins a two-member connector, `PinA { v, flow i }`, to a one-member connector, `PinB { v }`. The Modelica specification makes that a type error. What does Rumoca's Flatten do with it?",
+  "stops": [
+    {
+      "stage": "flatten",
+      "path": ["variables"],
+      "text": "**Three variables: `a.v`, `a.i` and `b.v`.** `b` has no flow member, so `a.i` has no partner on the other side of the `connect`."
+    },
+    {
+      "stage": "flatten",
+      "path": ["equations", 0],
+      "text": "**Only `v` pairs.** Flatten pairs connector members by name, so `connect(a, b)` becomes one potential equation, `a.v - b.v`, and nothing for `i`.\n\nEach of Flatten's five connection checks looks at a pair it made. None asks whether every member found a partner, so nothing objects (`upstream-issues.md` #2)."
+    },
+    {
+      "stage": "flatten",
+      "path": ["equations", 1],
+      "text": "**An unconnected flow is set to zero**: `a.i = 0`, origin `UnconnectedFlow`. The Modelica specification (§9.2) gives a flow variable that is in no connection set the equation `f = 0`, and `a.i` is in none."
+    },
+    {
+      "stage": "flatten",
+      "path": ["equations", 2],
+      "text": "**And again.** The same equation, with the same origin, a second time. Two passes in Flatten each emit it for a top-level flow (`upstream-issues.md` #5, still present on v0.11.0; whether that is intended has not been settled).\n\nSo Flatten hands on 3 equations for 3 unknowns, which looks balanced, but only 2 of them say anything different."
+    },
+    {
+      "stage": "structural",
+      "path": ["incidence", "rows"],
+      "text": "**Structural sees it.** Rows `f_x[1]` and `f_x[2]` both involve only `a.i`. No assignment of equations to unknowns can give `b.v` an equation of its own."
+    },
+    {
+      "stage": "structural",
+      "path": ["matching"],
+      "text": "**Matching finds 2 pairs for 3 unknowns**, and the compile is flagged *singular*.\n\nThe error a user sees is about the equations, though the mistake was one line of wiring. System Modeler rejects the same model at the `connect`, as the specification says."
+    }
+  ]
+}

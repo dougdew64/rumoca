@@ -1,0 +1,70 @@
+{
+  "specimen": "specimens/Drivetrain.mo",
+  "title": "Following R.v through the compile",
+  "question": "Where does the resistor's voltage `R.v` come from in Drivetrain, and what happens to it on the way to Structural?",
+  "stops": [
+    {
+      "stage": "flatten",
+      "path": [
+        "variables",
+        "R.v"
+      ],
+      "text": "**Flatten names it.** `R.v` is the resistor's member `v`, under its component's name `R`.\n\nDrivetrain.mo never writes `R.v`. The member `v` is declared in the MSL resistor's base class (`OnePort`), and Flatten gives each instance its own copy, named by its path."
+    },
+    {
+      "stage": "flatten",
+      "path": [
+        "equations",
+        "6"
+      ],
+      "text": "**`R` brings its equations with it.** This one, and the next two stops' equations, carry `origin: ComponentEquation R`.\n\nIt is the voltage across the resistor, as a residual Flatten wants to be zero: `R.v - (R.p.v - R.n.v)`."
+    },
+    {
+      "stage": "flatten",
+      "path": [
+        "equations",
+        "9"
+      ],
+      "text": "**Ohm's law:** `R.v - R.R_actual*R.i`.\n\nEquation 10 is the third of `R`'s: the power it dissipates, `R.LossPower - R.v*R.i`."
+    },
+    {
+      "stage": "dae",
+      "path": [
+        "storage",
+        "variables",
+        8
+      ],
+      "text": "**DAE construction files `R.v` as variable 8**, with role `algebraic`: it is not a state, so the solver finds it from the equations at each instant rather than integrating it."
+    },
+    {
+      "stage": "dae",
+      "path": [
+        "storage",
+        "expressions",
+        "nodes",
+        219,
+        "coordinate",
+        "algebraic"
+      ],
+      "text": "**From here on, the DAE refers to it by that number.** In the DAE's expressions, `{\"algebraic\": 8}` means `R.v`; the equations no longer spell its name.\n\n*Find variable* counts these references, which is why the DAE shows 4 found for `R.v`."
+    },
+    {
+      "stage": "structural",
+      "path": [
+        "incidence",
+        "rows",
+        12,
+        "equation_text"
+      ],
+      "text": "**By Structural, `R.i` has become `L.i`.** Simplify's `quotient_aliases` step merges copy aliases onto one representative, and it reports that it changed the model. `R` and `L` are in series, so they carry one current.\n\nOhm's law now reads `0 = R.v - R.R_actual*L.i`."
+    },
+    {
+      "stage": "structural",
+      "path": [
+        "matching",
+        12
+      ],
+      "text": "**Matching gives `R.v` to Ohm's law.** Equation `f_x[12]` (`v = R_actual*i`) is the one that determines `R.v`: each unknown is paired with the equation that will be solved for it."
+    }
+  ]
+}

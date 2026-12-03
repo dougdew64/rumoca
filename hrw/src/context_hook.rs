@@ -403,12 +403,18 @@ fn report_items(out: &mut Vec<String>, bridge: &Path, now_ms: u128) {
 /// The lines for one delivered set of report items.
 fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
     use crate::compile_report::{data_path, stage_in, value_at};
+    // Where they were gathered: a compilation report, or (with `from`) a guide chapter.
+    let from = text(&r["from"]);
+    let place = if from.is_empty() {
+        format!("the compilation report of {}", text(&r["model"]))
+    } else {
+        from.clone()
+    };
     say(
         out,
         format!(
-            "REPORT ITEMS, gathered {} in the compilation report of {} - Doug gathered these; this message is his question about them:",
+            "REPORT ITEMS, gathered {} in {place} - Doug gathered these; this message is his question about them:",
             format_age(age_s),
-            text(&r["model"])
         ),
     );
     let following = text(&r["following"]);
@@ -420,7 +426,11 @@ fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
     }
     let report = text(&r["report"]);
     let data_file = data_path(Path::new(&report));
+    // Only a tree row has a value to look up; selected text (all a guide chapter
+    // offers) carries its own words, so no report data is read or missed.
+    let wants_values = items.iter().any(|i| i["kind"] == "node");
     let data = match read_json(&data_file) {
+        _ if !wants_values => None,
         Ok(d) if d["report_id"] == r["report_id"] => Some(d),
         Ok(d) => {
             say(
@@ -460,10 +470,13 @@ fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
         let outcome = stage
             .map(|s| format!(" ({})", text(&s["outcome"])))
             .unwrap_or_default();
-        say(
-            out,
-            format!("  {}. {}{outcome}: {at}", i + 1, text(&item["stage_name"])),
-        );
+        // A guide passage has no stage or path: its `stage_name` names its section.
+        let line = if key.is_empty() {
+            format!("  {}. in {}", i + 1, text(&item["stage_name"]))
+        } else {
+            format!("  {}. {}{outcome}: {at}", i + 1, text(&item["stage_name"]))
+        };
+        say(out, line);
         if item["kind"] == "text" {
             say(
                 out,
@@ -489,13 +502,20 @@ fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
             None => say(out, "     value: this path does not resolve in the report"),
         }
     }
-    say(
-        out,
-        format!(
-            "  model source: {}   report: {report}   data: {data_name}",
-            text(&r["source"])
-        ),
-    );
+    if from.is_empty() {
+        say(
+            out,
+            format!(
+                "  model source: {}   report: {report}   data: {data_name}",
+                text(&r["source"])
+            ),
+        );
+    } else {
+        say(
+            out,
+            format!("  chapter source: {}   page: {report}", text(&r["source"])),
+        );
+    }
 }
 
 // ===========================================================================
@@ -1330,5 +1350,51 @@ mod tests {
             !third.contains("der(v) - tau"),
             "no value from the newer data: {third}"
         );
+    }
+
+    /// **Items gathered in a guide chapter say so**: where they came from, each
+    /// passage's section, and its words, with no attempt to read report data a
+    /// chapter does not have (which would print a false "values not shown" line).
+    #[test]
+    fn guide_items_name_their_chapter_and_section() {
+        let f = Fixture::new("guide-items");
+        let now = SystemTime::now();
+        let items = serde_json::json!({
+            "version": 2,
+            "model": "Flatten",
+            "source": "/r/hrw/docs/guide/flatten.md",
+            "report": "/r/hrw/.hrw-bridge/guide/flatten.html",
+            "report_id": null,
+            "from": "the guide chapter \"Flatten\"",
+            "items": [{
+                "kind": "text", "stage_key": null,
+                "stage_name": "Flatten \u{203a} `connect` becomes equations",
+                "path": [], "text": "the flows get one sum"
+            }],
+        });
+        std::fs::write(f.bridge().join("report-items.json"), items.to_string()).unwrap();
+        let shown = f.run(Some("why one?"), now);
+        assert!(
+            shown.contains("REPORT ITEMS, gathered")
+                && shown.contains("in the guide chapter \"Flatten\""),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("1. in Flatten \u{203a} `connect` becomes equations"),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("selected text: the flows get one sum"),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("chapter source: /r/hrw/docs/guide/flatten.md"),
+            "{shown}"
+        );
+        assert!(
+            !shown.contains("values not shown"),
+            "no report data is wanted: {shown}"
+        );
+        assert!(!shown.contains("compilation report of"), "{shown}");
     }
 }

@@ -18,6 +18,8 @@ import {
     itemsRecord,
     isModelicaFile,
     openAck,
+    openCodeRequest,
+    openPageRequest,
     parseOpenRequest,
     repoRootFromExtension,
     reportOutPath,
@@ -129,6 +131,7 @@ describe('report command helpers', () => {
             report: '/r/Rover.html',
             report_id: 'Rover@1',
             following: 'wheelbase',
+            from: null,
             items: [
                 { kind: 'node', stage_key: 'dae', stage_name: 'DAE', path: ['equations', '3', 'rhs'] },
                 { kind: 'text', stage_key: 'dae', stage_name: 'DAE', path: [], text: 'der(v)' },
@@ -209,6 +212,23 @@ describe('report command helpers', () => {
         for (const field of Object.keys(openAck(1, 'x'))) {
             assert.ok(reader.includes(`ack["${field}"]`), `HRW reads "${field}"`);
         }
+    });
+
+    it('reads a guide page\'s requests to open an example or code, and nothing else', () => {
+        assert.equal(openPageRequest({ kind: 'open-page', page: '/g/examples/a.html' }), '/g/examples/a.html');
+        for (const bad of [null, {}, { kind: 'open-page' }, { kind: 'open-page', page: '' }, { kind: 'items', page: '/p' }]) {
+            assert.equal(openPageRequest(bad), undefined, JSON.stringify(bad));
+        }
+        assert.deepEqual(openCodeRequest({ kind: 'open-code', path: '/r/a.rs', line: 584 }), { path: '/r/a.rs', line: 584 });
+        assert.deepEqual(openCodeRequest({ kind: 'open-code', path: '/r/a.rs', line: 'x' }), { path: '/r/a.rs', line: 1 },
+            'a bad line opens the file at its top rather than nowhere');
+        assert.equal(openCodeRequest({ kind: 'open-code' }), undefined);
+        // The page's side is Rust (hrw/src/guide.rs's GUIDE_JS): the kinds and fields must match.
+        const rust = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'guide.rs'), 'utf-8');
+        assert.ok(rust.includes("kind: 'open-page', page:"), 'the guide posts open-page with page');
+        assert.ok(rust.includes("kind: 'open-code', path:") && rust.includes('line: Number('), 'and open-code with path and line');
+        assert.equal(itemsRecord({ kind: 'items', from: 'the guide chapter "Flatten"', items: [] }, '/g.html', 0).from,
+            'the guide chapter "Flatten"');
     });
 
     it('accepts only .mo files', () => {

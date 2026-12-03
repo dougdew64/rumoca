@@ -67,6 +67,8 @@ export interface ItemsMessage {
     report_id: string | null;
     /** The variable the page was following when the set last changed, if any. */
     following?: string | null;
+    /** Where the items were gathered, when not a compilation report (a guide chapter). */
+    from?: string | null;
     items: ReportItem[];
 }
 
@@ -106,6 +108,7 @@ export function itemsRecord(
         report: reportPath,
         report_id: m.report_id ?? null,
         following: typeof m.following === 'string' && m.following ? m.following : null,
+        from: typeof m.from === 'string' && m.from ? m.from : null,
         items,
     };
 }
@@ -149,6 +152,20 @@ export function parseOpenRequest(raw: unknown): OpenRequest | undefined {
 /** The reply to request `seq`: opened, or not and why. */
 export function openAck(seq: number, error?: string): Record<string, unknown> {
     return error === undefined ? { seq, opened: true } : { seq, opened: false, error };
+}
+
+/** A guide page asks for an example's report: the page's path, or `undefined`. */
+export function openPageRequest(message: unknown): string | undefined {
+    const m = message as { kind?: unknown; page?: unknown } | null;
+    return m && m.kind === 'open-page' && typeof m.page === 'string' && m.page ? m.page : undefined;
+}
+
+/** A guide page asks to open code: the file and 1-based line, or `undefined`. */
+export function openCodeRequest(message: unknown): { path: string; line: number } | undefined {
+    const m = message as { kind?: unknown; path?: unknown; line?: unknown } | null;
+    if (!m || m.kind !== 'open-code' || typeof m.path !== 'string' || !m.path) { return undefined; }
+    const line = typeof m.line === 'number' && Number.isInteger(m.line) && m.line >= 1 ? m.line : 1;
+    return { path: m.path, line };
 }
 
 /** Only Modelica files have a model to report on. */
