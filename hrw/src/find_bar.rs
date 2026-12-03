@@ -58,6 +58,8 @@ pub(crate) struct FindState {
     computed_for: Option<String>,
     /// A refusal to show beside the box, such as an unknown name.
     pub(crate) message: Option<String>,
+    /// Whether the drop-down of variable names is open under the box.
+    pub(crate) list_open: bool,
 }
 
 impl FindState {
@@ -170,8 +172,22 @@ pub(crate) enum FindPress {
     GoToClass(String),
 }
 
-/// The most suggestions listed under the box at once.
-const MAX_SUGGESTIONS: usize = 12;
+/// The drop-down's height: about twelve rows, scrolling for the rest.
+const LIST_HEIGHT: f32 = 260.0;
+
+/// The names the drop-down lists for what is in the box: every name when the box
+/// is empty or holds the name already being found, otherwise the names containing
+/// the text. Only a list of choices; which variable is found is the exact name
+/// chosen, never a match on part of one.
+pub(crate) fn listed_names(state: &FindState) -> Vec<&String> {
+    let typed = state.draft.trim();
+    let everything = typed.is_empty() || state.name.as_deref() == Some(typed);
+    state
+        .names
+        .iter()
+        .filter(|n| everything || n.contains(typed))
+        .collect()
+}
 
 /// The bar: the box, the arrows, the ×, the status, and what is known about the
 /// variable's declaration. Suggestions appear under the box while it has focus.
@@ -193,11 +209,28 @@ pub(crate) fn find_bar_ui(
                 })
                 .desired_width(220.0),
         );
+        // The drop-down opens as the browser's does: when the box takes focus, and
+        // again when its text changes after a choice closed it.
+        if edit.gained_focus() || edit.changed() {
+            state.list_open = true;
+        }
         if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            state.list_open = false;
             let typed = state.draft.trim().to_owned();
             if !typed.is_empty() {
                 press = Some(FindPress::Find(typed));
             }
+        }
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            state.list_open = false;
+        }
+        if state.list_open
+            && !state.names.is_empty()
+            && let Some(name) = names_list_ui(&edit, state)
+        {
+            state.list_open = false;
+            edit.surrender_focus();
+            press = Some(FindPress::Find(name));
         }
         let any = !state.hits.is_empty();
         if ui
@@ -232,31 +265,55 @@ pub(crate) fn find_bar_ui(
             press = Some(class_press);
         }
     });
-    // Suggestions while the box holds something other than the name being found:
-    // names containing what was typed. This only offers choices; which variable is
-    // found is decided by the exact name chosen. **Not tied to focus**: clicking a
-    // suggestion takes focus from the box, and a list that vanished on that press
-    // would never receive the click.
-    let typed = state.draft.trim();
-    if !typed.is_empty() && state.name.as_deref() != Some(typed) {
-        let matching: Vec<&String> = state
-            .names
-            .iter()
-            .filter(|n| n.contains(typed))
-            .take(MAX_SUGGESTIONS)
-            .collect();
-        if !matching.is_empty() {
-            ui.horizontal_wrapped(|ui| {
-                ui.weak("   ");
-                for name in matching {
-                    if ui.small_button(name).clicked() {
-                        press = Some(FindPress::Find(name.clone()));
-                    }
-                }
-            });
-        }
-    }
     press
+}
+
+/// The drop-down under the box: the [`listed_names`], scrolling, the name being
+/// found shown selected. Returns the name clicked, if one was.
+///
+/// **Its open state is the bar's own** (`list_open`), not egui's popup memory, so
+/// a test can drive it and nothing here depends on a hidden id. A click outside
+/// both the box and the list closes it; a click inside reaches the row, because
+/// the list does not vanish when the box loses focus to that click. Rows are
+/// built only as they scroll into view (`show_rows`), so a model with thousands
+/// of variables costs a dozen rows a frame.
+fn names_list_ui(edit: &egui::Response, state: &mut FindState) -> Option<String> {
+    let listed: Vec<String> = listed_names(state).into_iter().cloned().collect();
+    let current = state.name.clone();
+    let mut chosen = None;
+    let shown = egui::Popup::from_response(edit)
+        .open(true)
+        .close_behavior(egui::PopupCloseBehavior::IgnoreClicks)
+        .width(edit.rect.width().max(260.0))
+        .show(|ui| {
+            if listed.is_empty() {
+                ui.weak("no variable contains that");
+                return;
+            }
+            let row = ui.text_style_height(&egui::TextStyle::Body) + 4.0;
+            egui::ScrollArea::vertical()
+                .max_height(LIST_HEIGHT)
+                .show_rows(ui, row, listed.len(), |ui, rows| {
+                    for name in &listed[rows] {
+                        let selected = current.as_deref() == Some(name.as_str());
+                        if ui.selectable_label(selected, name).clicked() {
+                            chosen = Some(name.clone());
+                        }
+                    }
+                });
+        });
+    // Closed by a click anywhere but the box or the list.
+    let list_rect = shown.map(|r| r.response.rect);
+    let clicked_elsewhere = edit.ctx.input(|i| {
+        i.pointer.any_click()
+            && i.pointer.interact_pos().is_some_and(|pos| {
+                !edit.rect.contains(pos) && !list_rect.is_some_and(|r| r.contains(pos))
+            })
+    });
+    if clicked_elsewhere && chosen.is_none() {
+        state.list_open = false;
+    }
+    chosen
 }
 
 /// Where the found variable comes from: a source line, a generated slot, or a
@@ -493,26 +550,54 @@ mod tests {
         });
         h.run_steps(3);
         assert_eq!(h.state().reported, None, "drawing alone reports nothing");
+        assert!(
+            h.query_by_label("x").is_none(),
+            "no list before the box is used"
+        );
 
+        // Focus alone opens the list, with every variable in it, as the report's does.
         h.get_by_role(egui::accesskit::Role::TextInput).focus();
-        h.run_steps(1);
+        h.run_steps(2);
+        assert!(h.state().find.list_open, "focusing the box opens the list");
+        for name in ["wheel_rpm", "wheelbase", "x"] {
+            assert!(
+                h.query_by_label(name).is_some(),
+                "{name} is listed before typing"
+            );
+        }
+
+        // Typing narrows it.
         h.get_by_role(egui::accesskit::Role::TextInput)
             .type_text("wheel");
         h.run_steps(2);
         assert!(
             h.query_by_label("wheelbase").is_some(),
-            "suggested while typing"
+            "listed while typing"
         );
         assert!(
             h.query_by_label("x").is_none(),
             "only names containing what was typed"
         );
+
+        // Escape closes it.
+        h.key_press(egui::Key::Escape);
+        h.run_steps(2);
+        assert!(!h.state().find.list_open, "Escape closes the list");
+        assert!(h.query_by_label("wheelbase").is_none());
+
+        // Typing again reopens it, and a click on a name reports that name.
+        h.get_by_role(egui::accesskit::Role::TextInput).focus();
+        h.run_steps(1);
+        h.get_by_role(egui::accesskit::Role::TextInput)
+            .type_text("b");
+        h.run_steps(2);
         h.get_by_label("wheelbase").click();
         h.run_steps(2);
         assert_eq!(
             h.state().reported,
             Some(FindPress::Find("wheelbase".to_owned()))
         );
+        assert!(!h.state().find.list_open, "a choice closes the list");
 
         let mut h = harness(Bar {
             find: FindState {
