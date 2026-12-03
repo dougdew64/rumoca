@@ -6466,3 +6466,28 @@ the Flatten chapter first, and to judge the rest from use.
 to the Markdown parser unless written `](<code:…>)`, and would have reached the page as plain
 text, checked by nothing; the build now refuses it. And the first build refused one of the
 chapter's own links (`…_policy()` where the source writes `…_policy(`).
+
+## 2026-12-03 (night) — Modelica colouring from Rumoca's language server, in every source view
+
+**Doug asked for Modelica colouring in the chapters' and reports' source views, then that
+HRW's own source pane colour the same way.** `src/source_tokens.rs::colour_lines` is the one
+computation: Rumoca's semantic tokens (`rumoca_tool_lsp::handle_semantic_tokens`, what the
+Rumoca VS Code extension colours with) laid over HRW's lexer, painted from one palette
+(`colors::semantic_color`) by HRW's source pane, the lab panel's code, and, as generated CSS,
+the report and the guide. A test holds the pages' colouring equal to the pane's, line by line.
+
+- **Dependency, approved by Doug the same day:** `rumoca-tool-lsp`, without its `server` and
+  `simulation` features (the workspace already declares it so). Its result is read in the
+  Language Server Protocol's documented token encoding through serde, so `lsp-types` is not
+  needed as well.
+- **Three levels of colouring, and this is the middle one.** Spelling (the lexer), grammar
+  (Rumoca's classifier walks the syntax tree: types, declared components as parameter or
+  variable, call heads), and meaning (what a reference refers to), which needs name
+  resolution the compile does not record per reference: `docs/ideas.md` #93's instrumentation
+  would serve both its Find-in-source and meaning-level colouring.
+- **What Rumoca's classifier does not emit (checked):** comments, description strings, and
+  keywords outside the tree (`parameter`, `equation`, `end`), so the lexer remains the base;
+  and only the **first** part of a qualified type name (`semantic_tokens.rs`,
+  `type_name.name.first()`), so `Modelica.Electrical…Resistor` colours `Modelica` alone, in
+  Rumoca's editor and here alike. A candidate upstream fix, not patched in the fork, since
+  the views are meant to show Rumoca's colouring.

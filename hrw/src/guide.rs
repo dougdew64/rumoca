@@ -309,7 +309,7 @@ pub fn render_page(chapter: &RenderedChapter, source: &Path) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Guide: {title}</title>\n<style>{katex_css}</style>\n<style>{css}{guide_css}{view_css}</style>\n\
+         <title>Guide: {title}</title>\n<style>{katex_css}</style>\n<style>{css}{guide_css}{view_css}{token_css}</style>\n\
          </head>\n<body>\n<main id=\"guide\" class=\"guide\">\n{body}</main>\n\
          <script type=\"application/json\" id=\"guide-data\">{data}</script>\n\
          <script>{katex_js}</script>\n<script>{view_js}</script>\n<script>{guide_js}</script>\n<script>{gather_js}</script>\n\
@@ -319,6 +319,7 @@ pub fn render_page(chapter: &RenderedChapter, source: &Path) -> String {
         css = compile_report::CSS,
         guide_css = GUIDE_CSS,
         view_css = crate::flatten_view::FLATTEN_VIEW_CSS,
+        token_css = crate::source_tokens::page_css(),
         view_js = crate::flatten_view::FLATTEN_VIEW_JS,
         body = chapter.body,
         data = data.to_string().replace('<', "\\u003c"),

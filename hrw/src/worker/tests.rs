@@ -10326,6 +10326,12 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "session.flatten(",
             "not a Session: `Option::flatten` on a local named `session`",
         ),
+        (
+            "src/source_tokens.rs",
+            "rumoca_phase_parse::parse_to_ast(",
+            "colouring only: Rumoca's semantic tokens need the shown text's syntax tree \
+             (Doug approved the extra parse, 2026-12-03); no tab presents it as a stage",
+        ),
     ];
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let mut found: Vec<(String, String)> = Vec::new();

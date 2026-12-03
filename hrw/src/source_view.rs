@@ -31,6 +31,9 @@ pub struct LineToken {
 /// would be wasteful, and the source does not change while it is displayed.
 pub struct SourceHighlight {
     lines: Vec<Vec<LineToken>>,
+    /// The colouring every source view paints (`crate::source_tokens::colour_lines`):
+    /// Rumoca's semantic tokens over the lexer. Empty from [`Self::lexed`].
+    colours: Vec<Vec<crate::source_tokens::ColourSpan>>,
 }
 
 impl SourceHighlight {
@@ -40,6 +43,13 @@ impl SourceHighlight {
     /// trailing `\r` excluded — so callers can zip this against
     /// `text.lines().enumerate()` without an off-by-one.
     pub fn new(source: &str) -> Self {
+        let mut highlight = Self::lexed(source);
+        highlight.colours = crate::source_tokens::colour_lines(source);
+        highlight
+    }
+
+    /// The lexer's tokens only, with no colouring: what `colour_lines` builds on.
+    pub fn lexed(source: &str) -> Self {
         let tokens = tokenize(source);
         let mut lines = Vec::new();
         // Tokens and lines are both sorted, so a single advancing cursor is
@@ -52,7 +62,15 @@ impl SourceHighlight {
             }
             lines.push(clip_tokens(&tokens, first, line_start, line_end));
         }
-        Self { lines }
+        Self {
+            lines,
+            colours: Vec::new(),
+        }
+    }
+
+    /// The colour runs on a 0-based line, or empty if out of range.
+    pub fn colours(&self, index: usize) -> &[crate::source_tokens::ColourSpan] {
+        self.colours.get(index).map_or(&[], Vec::as_slice)
     }
 
     /// Tokens on a 0-based line, or empty if the line is out of range.
@@ -125,6 +143,9 @@ fn clip_tokens(
 pub struct Segment<'a> {
     pub text: &'a str,
     pub kind: TokenKind,
+    /// The colour this run is painted with, from the shared colouring, or `None`
+    /// for the default text colour. Paint with `colors::semantic_color`.
+    pub colour: Option<crate::source_tokens::SemanticKind>,
     /// The qualified variable name when this run is a clickable identifier.
     pub link: Option<&'a str>,
 }
@@ -146,6 +167,7 @@ pub struct Segment<'a> {
 pub fn segments<'a>(
     line: &'a str,
     tokens: &[LineToken],
+    colours: &[crate::source_tokens::ColourSpan],
     clickable: &'a [(usize, usize, String)],
 ) -> Vec<Segment<'a>> {
     if line.is_empty() {
@@ -158,6 +180,10 @@ pub fn segments<'a>(
     for t in tokens {
         cuts.push(t.start);
         cuts.push(t.end);
+    }
+    for c in colours {
+        cuts.push(c.start_byte);
+        cuts.push(c.end_byte);
     }
     for (start, end, _) in clickable {
         cuts.push(*start);
@@ -181,9 +207,14 @@ pub fn segments<'a>(
             .iter()
             .find(|(start, end, _)| *start <= a && *end >= b && usable(*start) && usable(*end))
             .map(|(_, _, name)| name.as_str());
+        let colour = colours
+            .iter()
+            .find(|c| c.start_byte <= a && b <= c.end_byte)
+            .map(|c| c.kind);
         out.push(Segment {
             text: &line[a..b],
             kind,
+            colour,
             link,
         });
     }
@@ -469,7 +500,7 @@ mod tests {
         let x = line.find('x').unwrap();
         let y = line.find('y').unwrap();
         let clickable = vec![(x, x + 1, "m.x".to_owned()), (y, y + 1, "m.y".to_owned())];
-        let segs = segments(line, hl.line(0), &clickable);
+        let segs = segments(line, hl.line(0), hl.colours(0), &clickable);
 
         let rebuilt: String = segs.iter().map(|s| s.text).collect();
         assert_eq!(rebuilt, line, "segments must reproduce the line");
@@ -495,7 +526,7 @@ mod tests {
         let start = line.find('\'').unwrap();
         let end = line.rfind('\'').unwrap() + 1;
         let clickable = vec![(start, end, "m.'end of travel'".to_owned())];
-        let segs = segments(line, hl.line(0), &clickable);
+        let segs = segments(line, hl.line(0), hl.colours(0), &clickable);
 
         let linked: Vec<_> = segs.iter().filter(|s| s.link.is_some()).collect();
         assert_eq!(linked.len(), 1);
@@ -509,7 +540,7 @@ mod tests {
         let line = "Real x;";
         let hl = SourceHighlight::new(line);
         let clickable = vec![(100, 200, "gone".to_owned())];
-        let segs = segments(line, hl.line(0), &clickable);
+        let segs = segments(line, hl.line(0), hl.colours(0), &clickable);
         let rebuilt: String = segs.iter().map(|s| s.text).collect();
         assert_eq!(rebuilt, line);
         assert!(segs.iter().all(|s| s.link.is_none()));
@@ -519,7 +550,7 @@ mod tests {
     #[test]
     fn segments_without_tokens_still_tile() {
         let line = "anything at all";
-        let segs = segments(line, &[], &[]);
+        let segs = segments(line, &[], &[], &[]);
         let rebuilt: String = segs.iter().map(|s| s.text).collect();
         assert_eq!(rebuilt, line);
         assert!(segs.iter().all(|s| s.kind == TokenKind::Operator));
@@ -527,7 +558,7 @@ mod tests {
 
     #[test]
     fn empty_line_produces_no_segments() {
-        assert!(segments("", &[], &[]).is_empty());
+        assert!(segments("", &[], &[], &[]).is_empty());
     }
 
     /// A mention is the *whole dotted path*, not a matching leaf.

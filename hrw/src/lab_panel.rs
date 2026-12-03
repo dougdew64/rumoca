@@ -548,8 +548,11 @@ fn modelica_layout(ui: &egui::Ui, body: &str) -> egui::text::LayoutJob {
 
     let mut job = egui::text::LayoutJob::default();
     for (i, line) in body.lines().enumerate() {
-        for seg in segments(line, highlight.line(i), &[]) {
-            let color = crate::colors::syntax_color(seg.kind, dark).unwrap_or(plain);
+        for seg in segments(line, highlight.line(i), highlight.colours(i), &[]) {
+            let color = seg
+                .colour
+                .and_then(|k| crate::colors::semantic_color(k, dark))
+                .unwrap_or(plain);
             job.append(seg.text, 0.0, egui::TextFormat::simple(font.clone(), color));
         }
         job.append("\n", 0.0, egui::TextFormat::simple(font.clone(), plain));

@@ -3294,6 +3294,7 @@ dependencies = [
  "rumoca-phase-typecheck",
  "rumoca-sim",
  "rumoca-solver",
+ "rumoca-tool-lsp",
  "serde",
  "serde_json",
  "tracing",
