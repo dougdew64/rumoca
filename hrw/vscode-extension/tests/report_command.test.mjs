@@ -21,6 +21,9 @@ import {
     openCodeRequest,
     openPageRequest,
     parseOpenRequest,
+    bridgeDirOf,
+    restoredPage,
+    withPageMarker,
     repoRootFromExtension,
     reportOutPath,
     wasDelivered,
@@ -60,7 +63,29 @@ describe('compilation report command surface', () => {
         assert.ok(register < earlyReturn,
             'registered after the bridge check, the command would not exist on a fresh checkout');
     });
+
+    it('restores report and guide tabs after a reload', () => {
+        // VS Code restores a webview tab only for a view type with a serializer, and only
+        // if the extension activates for it.
+        const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.ts'), 'utf-8');
+        const register = src.indexOf('registerReportSerializer(context, output)');
+        const earlyReturn = src.indexOf('No .hrw-bridge directory found');
+        assert.ok(register > 0 && register < earlyReturn, 'registered before the early return');
+        assert.ok(src.includes("registerWebviewPanelSerializer('hrwCompilationReport'"),
+            'for the view type the tabs are created with');
+        assert.ok(src.includes("createWebviewPanel(\n            'hrwCompilationReport'"),
+            'which is the type the tabs are created with');
+        assert.ok(PKG.activationEvents.includes('onWebviewPanel:hrwCompilationReport'),
+            'and the extension activates to restore them');
+        // The page records its path, under the name the serializer reads.
+        const rust = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'compile_report.rs'), 'utf-8');
+        assert.ok(rust.includes("meta[name=\"hrw-page\"]") && rust.includes('vscode.setState({ page: marker.content })'));
+        assert.equal(restoredPage({ page: '/r/hrw/.hrw-bridge/guide/flatten.html' }), '/r/hrw/.hrw-bridge/guide/flatten.html');
+        assert.equal(restoredPage(withPageMarkerState()), undefined);
+    });
 });
+
+function withPageMarkerState() { return { page: '' }; }
 
 describe('report command helpers', () => {
     const extension = path.join('/repo', 'hrw', 'vscode-extension');
@@ -229,6 +254,19 @@ describe('report command helpers', () => {
         assert.ok(rust.includes("kind: 'open-code', path:") && rust.includes('line: Number('), 'and open-code with path and line');
         assert.equal(itemsRecord({ kind: 'items', from: 'the guide chapter "Flatten"', items: [] }, '/g.html', 0).from,
             'the guide chapter "Flatten"');
+    });
+
+    it('marks a page with its own path, and finds its bridge directory', () => {
+        const html = '<!doctype html>\n<html>\n<head>\n<title>t</title></head><body></body></html>';
+        const marked = withPageMarker(html, '/r/hrw/.hrw-bridge/guide/a "b".html');
+        assert.ok(marked.includes('<head>\n<meta name="hrw-page" content="/r/hrw/.hrw-bridge/guide/a &quot;b&quot;.html">'), marked);
+        assert.equal(withPageMarker('<p>no head</p>', '/p').startsWith('<meta name="hrw-page"'), true);
+        assert.equal(bridgeDirOf('/r/hrw/.hrw-bridge/guide/examples/x.html'), '/r/hrw/.hrw-bridge');
+        assert.equal(bridgeDirOf('/r/hrw/.hrw-bridge/reports/Rover.html'), '/r/hrw/.hrw-bridge');
+        assert.equal(bridgeDirOf('/elsewhere/page.html'), undefined);
+        for (const bad of [null, {}, { page: 3 }]) {
+            assert.equal(restoredPage(bad), undefined, JSON.stringify(bad));
+        }
     });
 
     it('accepts only .mo files', () => {

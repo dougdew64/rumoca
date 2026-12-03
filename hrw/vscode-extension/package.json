@@ -11,7 +11,8 @@
     "Debuggers"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onWebviewPanel:hrwCompilationReport"
   ],
   "main": "./out/extension.js",
   "contributes": {
