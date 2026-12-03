@@ -175,6 +175,7 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         model,
         stages,
         equation_sheet,
+        connection_frames,
         ..
     } = result
     else {
@@ -203,6 +204,7 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         &source,
         &stages,
         &followable_names(equation_sheet.as_ref()),
+        &connection_frames,
         walk.as_ref(),
         out,
     )
@@ -227,9 +229,10 @@ pub fn export_report(
     source: &str,
     stages: &StageBundle,
     followable: &[String],
+    frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
-    export_report_with_walk(model, source, stages, followable, None, out)
+    export_report_with_walk(model, source, stages, followable, frames, None, out)
 }
 
 /// [`export_report`] with a walk-through embedded. **Every stop is checked first**
@@ -239,10 +242,24 @@ pub fn export_report_with_walk(
     source: &str,
     stages: &StageBundle,
     followable: &[String],
+    frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
     walk: Option<&Walk>,
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
     let mut data = report_data(model, source, stages, followable);
+    // The readable Flatten view (`crate::flatten_view`): the model's source beside the
+    // equations, linked through Rumoca's own connection sets. `frames` are the ones
+    // captured during this compile, so the view describes the run on the page.
+    if let Some(flatten) = stages.flatten.value.as_ref() {
+        let text = std::fs::read_to_string(source).ok();
+        let view = crate::flatten_view::build(
+            flatten,
+            frames,
+            stages.resolve.value.as_ref(),
+            text.as_deref(),
+        );
+        data["flatten_view"] = view.to_json();
+    }
     if let Some(walk) = walk {
         attach_walk(&mut data, walk)?;
     }
@@ -680,12 +697,14 @@ pub fn render_html(data: &serde_json::Value) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Compilation: {title}</title>\n<style>{CSS}</style>\n</head>\n<body>\n\
+         <title>Compilation: {title}</title>\n<style>{CSS}{view_css}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
-         <script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
+         <script>{view_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
         title = escape_html(title),
         data = embeddable_json(data),
+        view_css = crate::flatten_view::FLATTEN_VIEW_CSS,
+        view_js = crate::flatten_view::FLATTEN_VIEW_JS,
     )
 }
 
@@ -867,6 +886,14 @@ const JS: &str = r#"
       if (stage.value === null || stage.value === undefined) {
         body.append(el('div', 'empty', stage.not_reached ? 'not reached' : 'no value'));
       } else {
+        // Flatten, readable first: the model beside its equations (`flatten_view`),
+        // then the raw tree below for anything the view leaves out.
+        if (stage.key === 'flatten' && data.flatten_view && window.hrwDrawFlattenView) {
+          const view = el('div');
+          body.append(view);
+          window.hrwDrawFlattenView(view, data.flatten_view, { paths: true });
+          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
+        }
         const tree = node(null, stage.value, []);
         body.append(tree);
         tree.open = true;

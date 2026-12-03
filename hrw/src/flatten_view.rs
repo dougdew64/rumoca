@@ -1,0 +1,594 @@
+//! **Flatten, made readable**: the model as written beside the equations Flatten made
+//! of it, with each `connect` linked to the equations of its connection set.
+//!
+//! A report's Flatten stage was a JSON tree of `Binary` / `VarRef` nodes, and a guide
+//! chapter about Flatten could show nothing else (Doug, 2026-12-03: *"that compilation
+//! report is mostly just lists of unexpanded nodes"*). This computes what a reader
+//! needs instead; [`FLATTEN_VIEW_JS`] draws it, the same way in the report and in the
+//! guide.
+//!
+//! # Where each part comes from
+//!
+//! - **Equation text**: each Flatten residual deserialized back into Rumoca's own
+//!   `rumoca_core::Expression` and printed by [`crate::expr_format::format_expr`], the
+//!   printer HRW's other views use. Written `0 = …` because Flatten stores residuals.
+//! - **Grouping**: each equation's `EquationOrigin`, as Rumoca recorded it.
+//! - **Connection sets**: Rumoca's own record of connection expansion
+//!   (`rumoca_phase_flatten::connections::trace`, captured during the compile), not a
+//!   reconstruction: each set's kind, the scope its `connect`s were declared at, and
+//!   its variables. An equation belongs to the set containing its variables.
+//! - **`connect` lines**: the Resolve stage's root `Connect` equations, with their
+//!   source lines. A `connect(a, b)` belongs to the root-scope sets with a variable
+//!   under `a` or `b`, on whole path segments (`src.p.v` is under `src.p`).
+//!
+//! # What is not linked, and why
+//!
+//! **Flatten makes equations per connection SET, not per `connect`**, and keeps no
+//! record of which statement produced which equation: the spans on connection
+//! equations point at the connector member's declaration in the library (checked
+//! 2026-12-03 on Drivetrain), not at the `connect`. So a `connect` line links to its
+//! set's equations, which is the true relation. A set formed by `connect`s inside a
+//! library component has no line in the model's source; its rows say which
+//! component's scope it came from. A `connect` written with subscripts or inside a
+//! `for` is not linked yet.
+
+use serde_json::{Value, json};
+
+use rumoca_phase_flatten::connections::trace::{ConnectionFrame, ConnectionStep};
+
+/// One equation Flatten produced, readable.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FlatEquation {
+    /// Its position in the flat model's equation list (`equations[index]`).
+    pub index: usize,
+    /// `0 = …`, or a note that it could not be printed.
+    pub text: String,
+    /// `component`, `connection`, `flow_sum`, `unconnected_flow`, `binding`, or `other`.
+    pub origin: &'static str,
+    /// What the origin names: the component, the joined pair, the flow sum, or the variable.
+    pub detail: String,
+    /// The connection set it came from, if any (an index into [`FlattenView::sets`]).
+    pub set: Option<usize>,
+}
+
+/// One connection set, as Rumoca's connection expansion recorded it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConnectionSet {
+    pub kind: String,
+    /// Where its `connect`s were declared: empty for the model itself, else a component path.
+    pub scope: String,
+    pub variables: Vec<String>,
+}
+
+/// One `connect` statement in the model's own source.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConnectStatement {
+    /// 1-based source line.
+    pub line: u32,
+    pub a: String,
+    pub b: String,
+    /// The sets it belongs to: one per member kind (the potential set, the flow set).
+    pub sets: Vec<usize>,
+}
+
+/// Everything the side-by-side view draws.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FlattenView {
+    pub equations: Vec<FlatEquation>,
+    pub sets: Vec<ConnectionSet>,
+    pub connects: Vec<ConnectStatement>,
+    /// The model's source, by line, when it is a file.
+    pub source: Option<Vec<String>>,
+}
+
+/// Build the view from the Flatten and Resolve stages' values, the captured connection
+/// frames, and the model's source text.
+pub fn build(
+    flatten: &Value,
+    frames: &[ConnectionFrame],
+    resolve: Option<&Value>,
+    source_text: Option<&str>,
+) -> FlattenView {
+    let sets: Vec<ConnectionSet> = frames
+        .iter()
+        .filter_map(|frame| match &frame.step {
+            ConnectionStep::SetFormed {
+                kind,
+                scope,
+                variables,
+            } => Some(ConnectionSet {
+                kind: (*kind).to_owned(),
+                scope: scope.clone(),
+                variables: variables.clone(),
+            }),
+            _ => None,
+        })
+        .collect();
+    let set_of = |var: &str| {
+        sets.iter()
+            .position(|s| s.variables.iter().any(|v| v == var))
+    };
+
+    let equations = flatten["equations"]
+        .as_array()
+        .map(|eqs| {
+            eqs.iter()
+                .enumerate()
+                .map(|(index, e)| {
+                    let (origin, detail, anchor) = describe_origin(&e["origin"], &e["residual"]);
+                    FlatEquation {
+                        index,
+                        text: equation_text(&e["residual"]),
+                        origin,
+                        detail,
+                        set: anchor.as_deref().and_then(set_of),
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let connects = resolve.map(|r| root_connects(r, &sets)).unwrap_or_default();
+
+    FlattenView {
+        equations,
+        sets,
+        connects,
+        source: source_text.map(|t| t.lines().map(str::to_owned).collect()),
+    }
+}
+
+/// `0 = <residual>`, printed by HRW's expression printer from Rumoca's own type.
+fn equation_text(residual: &Value) -> String {
+    match serde_json::from_value::<rumoca_core::Expression>(residual.clone()) {
+        Ok(expr) => format!("0 = {}", crate::expr_format::format_expr(&expr)),
+        Err(e) => format!("(this equation could not be printed: {e})"),
+    }
+}
+
+/// The origin's kind, what it names, and one variable that places the equation in a
+/// connection set (for connection equations and flow sums).
+fn describe_origin(origin: &Value, residual: &Value) -> (&'static str, String, Option<String>) {
+    let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+    if let Some(o) = origin.get("ComponentEquation") {
+        return ("component", text(&o["component"]), None);
+    }
+    if let Some(o) = origin.get("Connection") {
+        let lhs = text(&o["lhs"]);
+        return (
+            "connection",
+            format!("{lhs} = {}", text(&o["rhs"])),
+            Some(lhs),
+        );
+    }
+    if let Some(o) = origin.get("FlowSum") {
+        return ("flow_sum", text(&o["description"]), first_var_ref(residual));
+    }
+    if let Some(o) = origin.get("UnconnectedFlow") {
+        return ("unconnected_flow", text(&o["variable"]), None);
+    }
+    if let Some(o) = origin.get("Binding") {
+        return ("binding", text(&o["variable"]), None);
+    }
+    let name = origin
+        .as_object()
+        .and_then(|m| m.keys().next().cloned())
+        .unwrap_or_else(|| origin.to_string());
+    ("other", name, None)
+}
+
+/// The first variable a residual reads, in tree order.
+fn first_var_ref(value: &Value) -> Option<String> {
+    match value {
+        Value::Object(map) => {
+            if let Some(name) = map.get("VarRef").and_then(|r| r["name"]["name"].as_str()) {
+                return Some(name.to_owned());
+            }
+            map.values().find_map(first_var_ref)
+        }
+        Value::Array(items) => items.iter().find_map(first_var_ref),
+        _ => None,
+    }
+}
+
+/// The model's own `connect` statements (Resolve's root equations) and the root-scope
+/// sets each belongs to.
+fn root_connects(resolve: &Value, sets: &[ConnectionSet]) -> Vec<ConnectStatement> {
+    let Some(equations) = resolve["equations"].as_array() else {
+        return Vec::new();
+    };
+    equations
+        .iter()
+        .filter_map(|e| {
+            let c = e.get("Connect")?;
+            let (a, line) = connector_path(&c["lhs"])?;
+            let (b, _) = connector_path(&c["rhs"])?;
+            let under = |v: &str, p: &str| {
+                v.len() > p.len() && v.starts_with(p) && v.as_bytes()[p.len()] == b'.'
+            };
+            let mut in_sets: Vec<usize> = sets
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| s.scope.is_empty())
+                .filter(|(_, s)| s.variables.iter().any(|v| under(v, &a) || under(v, &b)))
+                .map(|(i, _)| i)
+                .collect();
+            in_sets.dedup();
+            Some(ConnectStatement {
+                line,
+                a,
+                b,
+                sets: in_sets,
+            })
+        })
+        .collect()
+}
+
+/// A `connect` argument's path (`src.p`) and its 1-based line, or `None` when it has
+/// subscripts, which are not linked yet.
+fn connector_path(reference: &Value) -> Option<(String, u32)> {
+    let parts = reference["parts"].as_array()?;
+    let mut names = Vec::new();
+    let mut line = None;
+    for part in parts {
+        if !(part["subs"].is_null() || part["subs"].as_array().is_some_and(Vec::is_empty)) {
+            return None;
+        }
+        let ident = &part["ident"];
+        names.push(ident["text"].as_str()?.to_owned());
+        line = line.or_else(|| ident["location"]["start_line"].as_u64());
+    }
+    Some((names.join("."), u32::try_from(line?).ok()?))
+}
+
+impl FlattenView {
+    /// The view as the page's data.
+    pub fn to_json(&self) -> Value {
+        json!({
+            "equations": self.equations.iter().map(|e| json!({
+                "index": e.index, "text": e.text, "origin": e.origin,
+                "detail": e.detail, "set": e.set,
+            })).collect::<Vec<_>>(),
+            "sets": self.sets.iter().map(|s| json!({
+                "kind": s.kind, "scope": s.scope, "variables": s.variables,
+            })).collect::<Vec<_>>(),
+            "connects": self.connects.iter().map(|c| json!({
+                "line": c.line, "a": c.a, "b": c.b, "sets": c.sets,
+            })).collect::<Vec<_>>(),
+            "source": self.source,
+        })
+    }
+}
+
+/// Styles for the side-by-side view, shared by the report and the guide.
+pub const FLATTEN_VIEW_CSS: &str = r#"
+.flatten-view { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; margin: 0.5rem 0 1rem; }
+.flatten-view.no-source { grid-template-columns: minmax(0, 1fr); }
+.flatten-view .fv-col { border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px; max-height: 70vh; overflow: auto; }
+.flatten-view .fv-title { position: sticky; top: 0; z-index: 1; padding: 0.35rem 0.6rem; font-weight: 600;
+  background: var(--vscode-editorWidget-background, Canvas); border-bottom: 1px solid var(--vscode-panel-border, #8884); }
+.flatten-view .fv-src { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); white-space: pre; }
+.flatten-view .fv-line { padding: 0 0.6rem 0 0; }
+.flatten-view .fv-line .no { display: inline-block; width: 2.6rem; text-align: right; margin-right: 0.6rem; opacity: 0.5; }
+.flatten-view .fv-line.connect { cursor: pointer; text-decoration: underline dotted #c96442; }
+.flatten-view .fv-group { padding: 0.3rem 0.6rem 0.1rem; font-weight: 600; font-size: 0.9em; opacity: 0.85; }
+.flatten-view .fv-eq { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); padding: 0 0.6rem 0 1.2rem; }
+.flatten-view .fv-eq .no { opacity: 0.5; margin-right: 0.5rem; }
+.flatten-view .fv-eq .why { font: 11.5px system-ui, sans-serif; opacity: 0.65; margin-left: 0.6rem; }
+.flatten-view .fv-eq[data-set] { cursor: pointer; }
+.flatten-view .lit { background: #c9644233; border-radius: 3px; }
+.flatten-view .fv-hint { padding: 0.3rem 0.6rem; font-size: 0.85em; opacity: 0.75; }
+.flatten-view .fv-eq.hit, .flatten-view .fv-eq.holds-hit { background: #f2c94c55; }
+.fv-raw { margin: 0.75rem 0 0.25rem; font-size: 0.9em; opacity: 0.75; }
+"#;
+
+/// Draws a [`FlattenView`] into an element: `window.hrwDrawFlattenView(el, view, opts)`.
+/// With `opts.paths`, equation rows carry the report's `data-path` (`equations › i`) and
+/// a `+`, so the tray and *Find variable* work on them. **Clicking a `connect` line lights
+/// the equations of its set, and clicking such an equation lights the lines of its set**;
+/// that is all it computes, from the links Rust made.
+pub const FLATTEN_VIEW_JS: &str = r#"
+(function () {
+  'use strict';
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  const GROUPS = [
+    ['component', 'Equations the components bring'],
+    ['connection', 'Potential equalities, from connection sets'],
+    ['flow_sum', 'Flow sums, from connection sets'],
+    ['unconnected_flow', 'Unconnected flows, set to zero'],
+    ['binding', 'Bindings'],
+    ['other', 'Other'],
+  ];
+  window.hrwDrawFlattenView = function (box, view, opts) {
+    opts = opts || {};
+    box.classList.add('flatten-view');
+    if (!view.source) box.classList.add('no-source');
+    const lit = (selector) => {
+      for (const e of box.querySelectorAll('.lit')) e.classList.remove('lit');
+      const found = Array.from(box.querySelectorAll(selector));
+      for (const e of found) e.classList.add('lit');
+      return found;
+    };
+    // Bring a row into view inside its own column, without moving the page: the
+    // reader is looking at the figure, and the page jumping is the wrong answer.
+    const show = (row) => {
+      if (!row) return;
+      const col = row.closest('.fv-col');
+      const title = col.querySelector('.fv-title');
+      const offset = row.getBoundingClientRect().top - col.getBoundingClientRect().top;
+      col.scrollTop += offset - (title ? title.offsetHeight : 0) - 24;
+    };
+    if (view.source) {
+      const col = el('div', 'fv-col');
+      col.append(el('div', 'fv-title', 'The model as written'));
+      const src = el('div', 'fv-src');
+      const connectAt = new Map(view.connects.map((c) => [c.line, c]));
+      view.source.forEach((text, i) => {
+        const row = el('div', 'fv-line');
+        row.append(el('span', 'no', String(i + 1)), text);
+        const c = connectAt.get(i + 1);
+        if (c && c.sets.length) {
+          row.classList.add('connect');
+          row.dataset.sets = c.sets.join(' ');
+          row.title = 'Show the equations of the connection set(s) this connect belongs to';
+          row.addEventListener('click', () => {
+            const sel = c.sets.map((s) => `.fv-eq[data-set="${s}"]`).join(',');
+            const rows = lit(sel + `, .fv-line[data-sets~="${c.sets[0]}"]`);
+            show(rows.find((r) => r.classList.contains('fv-eq')));
+          });
+        }
+        src.append(row);
+      });
+      col.append(src);
+      box.append(col);
+    }
+    const col = el('div', 'fv-col');
+    col.append(el('div', 'fv-title', `What Flatten makes: ${view.equations.length} equations`));
+    if (view.source) col.append(el('div', 'fv-hint', 'Click a connect line to see the equations of its connection set.'));
+    for (const [origin, title] of GROUPS) {
+      const rows = view.equations.filter((e) => e.origin === origin);
+      if (!rows.length) continue;
+      col.append(el('div', 'fv-group', `${title} (${rows.length})`));
+      for (const e of rows) {
+        const row = el('div', 'fv-eq');
+        row.append(el('span', 'no', String(e.index)), e.text);
+        if (origin === 'component') row.append(el('span', 'why', e.detail));
+        if (e.set !== null && e.set !== undefined) {
+          const set = view.sets[e.set];
+          row.dataset.set = String(e.set);
+          if (set && set.scope) row.append(el('span', 'why', `connect inside ${set.scope}`));
+          row.addEventListener('click', (ev) => {
+            if (ev.target.closest('button')) return;
+            const rows = lit(`.fv-eq[data-set="${e.set}"], .fv-line[data-sets~="${e.set}"]`);
+            show(rows.find((r) => r.classList.contains('fv-line')));
+          });
+        }
+        if (opts.paths) {
+          row.dataset.path = JSON.stringify(['equations', String(e.index)]);
+          const add = el('button', 'add');
+          add.title = 'Add to question';
+          row.append(add);
+        }
+        col.append(row);
+      }
+    }
+    box.append(col);
+  };
+})();
+"#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(step: ConnectionStep) -> ConnectionFrame {
+        ConnectionFrame {
+            step,
+            sets_so_far: 0,
+            equations_so_far: 0,
+        }
+    }
+
+    fn var_ref(name: &str) -> Value {
+        json!({ "VarRef": { "name": { "name": name, "component_ref": null,
+            "resolved_function": null, "instance_id": null, "generated": false },
+            "subscripts": [], "span": { "source": 1, "start": 0, "end": 0 } } })
+    }
+
+    fn sub(a: Value, b: Value) -> Value {
+        json!({ "Binary": { "op": "Sub", "lhs": a, "rhs": b, "span": { "source": 1, "start": 0, "end": 0 } } })
+    }
+
+    fn add(a: Value, b: Value) -> Value {
+        json!({ "Binary": { "op": "Add", "lhs": a, "rhs": b, "span": { "source": 1, "start": 0, "end": 0 } } })
+    }
+
+    fn connect(a: &[&str], b: &[&str], line: u64) -> Value {
+        let parts = |names: &[&str]| -> Value {
+            json!(
+                names
+                    .iter()
+                    .map(|n| json!({ "ident": { "text": n,
+                "location": { "start_line": line } }, "subs": null }))
+                    .collect::<Vec<_>>()
+            )
+        };
+        json!({ "Connect": { "lhs": { "parts": parts(a) }, "rhs": { "parts": parts(b) } } })
+    }
+
+    /// **The equations are printed, grouped by Rumoca's origins, and placed in Rumoca's
+    /// own connection sets**; each `connect` line links to the root-scope sets with a
+    /// variable under either of its connectors, on whole path segments.
+    #[test]
+    fn equations_and_connects_link_through_the_connection_sets() {
+        let flatten = json!({ "equations": [
+            { "residual": sub(var_ref("R.v"), var_ref("R.p.v")), "origin": { "ComponentEquation": { "component": "R" } } },
+            { "residual": sub(var_ref("src.p.v"), var_ref("R.p.v")), "origin": { "Connection": { "lhs": "src.p.v", "rhs": "R.p.v" } } },
+            { "residual": add(var_ref("src.p.i"), var_ref("R.p.i")), "origin": { "FlowSum": { "description": "src.p.i + R.p.i = 0" } } },
+            { "residual": sub(var_ref("m.a.phi"), var_ref("m.b.phi")), "origin": { "Connection": { "lhs": "m.a.phi", "rhs": "m.b.phi" } } },
+        ]});
+        let frames = [
+            frame(ConnectionStep::SetFormed {
+                kind: "potential",
+                scope: String::new(),
+                variables: vec!["src.p.v".into(), "R.p.v".into()],
+            }),
+            frame(ConnectionStep::SetFormed {
+                kind: "flow",
+                scope: String::new(),
+                variables: vec!["src.p.i".into(), "R.p.i".into()],
+            }),
+            frame(ConnectionStep::SetFormed {
+                kind: "potential",
+                scope: "m".into(),
+                variables: vec!["m.a.phi".into(), "m.b.phi".into()],
+            }),
+            // `R.pp` must not be read as under `R.p`.
+            frame(ConnectionStep::SetFormed {
+                kind: "potential",
+                scope: String::new(),
+                variables: vec!["R.pp.v".into(), "x.v".into()],
+            }),
+        ];
+        let resolve = json!({ "equations": [connect(&["src", "p"], &["R", "p"], 30)] });
+        let view = build(&flatten, &frames, Some(&resolve), Some("model M\nend M;"));
+
+        assert_eq!(view.equations[0].text, "0 = R.v - R.p.v");
+        assert_eq!(
+            (view.equations[0].origin, view.equations[0].detail.as_str()),
+            ("component", "R")
+        );
+        assert_eq!(view.equations[0].set, None);
+        assert_eq!(
+            view.equations[1].set,
+            Some(0),
+            "a potential equality is in its potential set"
+        );
+        assert_eq!(view.equations[2].origin, "flow_sum");
+        assert_eq!(
+            view.equations[2].set,
+            Some(1),
+            "a flow sum is in its flow set"
+        );
+        assert_eq!(
+            view.equations[3].set,
+            Some(2),
+            "a library-scope set is still a set"
+        );
+        assert_eq!(view.connects.len(), 1);
+        assert_eq!(view.connects[0].line, 30);
+        assert_eq!(
+            (view.connects[0].a.as_str(), view.connects[0].b.as_str()),
+            ("src.p", "R.p")
+        );
+        assert_eq!(
+            view.connects[0].sets,
+            [0, 1],
+            "both of its sets, not the library's, not R.pp's"
+        );
+        assert_eq!(view.source.as_ref().map(Vec::len), Some(2));
+    }
+
+    /// **The drawn view links both ways**, in real Chromium: clicking a `connect` line
+    /// lights the equations of its sets and no others; clicking one of those equations
+    /// lights its line. Must-fire: a view that drew rows but linked nothing would leave
+    /// the lit lists empty.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_drawn_view_links_a_connect_to_its_equations() {
+        let flatten = json!({ "equations": [
+            { "residual": sub(var_ref("R.v"), var_ref("R.p.v")), "origin": { "ComponentEquation": { "component": "R" } } },
+            { "residual": sub(var_ref("src.p.v"), var_ref("R.p.v")), "origin": { "Connection": { "lhs": "src.p.v", "rhs": "R.p.v" } } },
+            { "residual": add(var_ref("src.p.i"), var_ref("R.p.i")), "origin": { "FlowSum": { "description": "src.p.i + R.p.i = 0" } } },
+        ]});
+        let frames = [
+            frame(ConnectionStep::SetFormed {
+                kind: "potential",
+                scope: String::new(),
+                variables: vec!["src.p.v".into(), "R.p.v".into()],
+            }),
+            frame(ConnectionStep::SetFormed {
+                kind: "flow",
+                scope: String::new(),
+                variables: vec!["src.p.i".into(), "R.p.i".into()],
+            }),
+        ];
+        let resolve = json!({ "equations": [connect(&["src", "p"], &["R", "p"], 3)] });
+        let view = build(
+            &flatten,
+            &frames,
+            Some(&resolve),
+            Some("model M\n  // parts\n  connect(src.p, R.p);\nend M;"),
+        );
+        let page = format!(
+            "<!doctype html><html><head><style>{FLATTEN_VIEW_CSS}</style></head><body><div id=\"v\"></div>\
+             <script type=\"application/json\" id=\"d\">{}</script><script>{FLATTEN_VIEW_JS}</script></body></html>",
+            view.to_json().to_string().replace('<', "\\u003c")
+        );
+        let driver = r#"<script>
+          window.hrwDrawFlattenView(document.getElementById('v'),
+            JSON.parse(document.getElementById('d').textContent), { paths: true });
+          const out = {};
+          const lit = () => Array.from(document.querySelectorAll('.lit'))
+            .map((e) => e.classList.contains('fv-eq') ? 'eq ' + e.dataset.path : 'line ' + e.textContent.trim());
+          out.rows = document.querySelectorAll('.fv-eq').length;
+          out.connect_lines = document.querySelectorAll('.fv-line.connect').length;
+          document.querySelector('.fv-line.connect').click();
+          out.after_line = lit();
+          document.querySelector('.fv-eq[data-set="1"]').click();
+          out.after_eq = lit();
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        </script>"#;
+        let result = crate::compile_report::tests::drive_page(&page, "", driver);
+        let out: Value =
+            serde_json::from_str(&result).unwrap_or_else(|e| panic!("{result:?}: {e}"));
+        assert_eq!(out["rows"], 3);
+        assert_eq!(out["connect_lines"], 1, "only the connect line is linked");
+        assert_eq!(
+            out["after_line"],
+            json!([
+                "line 3  connect(src.p, R.p);",
+                "eq [\"equations\",\"1\"]",
+                "eq [\"equations\",\"2\"]"
+            ]),
+            "the line lights both of its sets' equations, and not R's own equation"
+        );
+        assert_eq!(
+            out["after_eq"],
+            json!(["line 3  connect(src.p, R.p);", "eq [\"equations\",\"2\"]"]),
+            "an equation lights its set's line"
+        );
+    }
+
+    /// A `connect` with subscripts is not linked (rather than guessed at), and an
+    /// unprintable residual says so instead of vanishing.
+    #[test]
+    fn what_cannot_be_linked_or_printed_says_so() {
+        let mut c = connect(&["a"], &["b"], 4);
+        c["Connect"]["lhs"]["parts"][0]["subs"] = json!([{ "Expression": 1 }]);
+        let view = build(
+            &json!({ "equations": [{ "residual": { "Nonsense": 1 }, "origin": { "Reinit": { "state": "x" } } }] }),
+            &[],
+            Some(&json!({ "equations": [c] })),
+            None,
+        );
+        assert!(view.connects.is_empty());
+        assert!(
+            view.equations[0]
+                .text
+                .starts_with("(this equation could not be printed")
+        );
+        assert_eq!(
+            (view.equations[0].origin, view.equations[0].detail.as_str()),
+            ("other", "Reinit")
+        );
+    }
+}

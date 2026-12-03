@@ -19,6 +19,15 @@ Three things have to happen:
 3. **Every `connect` becomes ordinary equations**, because a simulator has no idea what a
    connection is.
 
+Here is all of it at once, for Drivetrain. On the left is the model as written; on the right
+are the 94 equations Flatten makes of it, grouped by where each one comes from. Notice how
+little of the right-hand side the left-hand side spells out. **Click a `connect` line** to
+light up the equations it led to, or a connection equation to light up its `connect`.
+
+```figure
+flatten specimens/Drivetrain.mo
+```
+
 The compile calls Flatten through
 [`flatten_ref_in_closure_with_connector_quantity_policy`](<code:crates/rumoca-phase-flatten/src/lib.rs#pub fn flatten_ref_in_closure_with_connector_quantity_policy>)
 ([called here](<code:crates/rumoca-compile/src/session/compile_support.rs#flatten_ref_in_closure_with_connector_quantity_policy(>)),
@@ -75,6 +84,12 @@ $n$ members:
 These are Kirchhoff's two laws, produced by the language rather than written by the modeller:
 equal voltage at a node, and currents into a node summing to zero. The same rule gives equal
 angles and balanced torques at a mechanical flange.
+
+Try it in the figure above. **Click line 30**, `connect(src.p, R.p)`: two equations light up,
+one equality for the voltages and one sum for the currents. Then **click line 33** or **34**:
+those two `connect`s share the pin `src.n`, so they form one connection set of three pins, and
+both lines light the same three equations, two equalities and one sum. Flatten makes equations
+per connection set, not per `connect` statement.
 
 ```example
 drivetrain-connect
