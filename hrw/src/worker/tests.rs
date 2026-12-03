@@ -10505,3 +10505,64 @@ fn production_lines(text: &str) -> Vec<&str> {
     }
     out
 }
+
+/// **Find variable's source matches come from the real compile's name resolution.**
+///
+/// The records are captured around the same call every Parse..DAE tab reads
+/// (`rumoca_core::reference_trace`), filtered to the specimen's file by the id the
+/// session gave it. Checked against `Drivetrain.mo` as written: `R.v` is never
+/// spelled there, so every match is via its component `R` (the declaration on line
+/// 12, and the `R` of `connect(src.p, R.p)` and `connect(R.n, L.p)`); `R.p.v` adds
+/// the connector `R.p` itself. And `HarmonicOscillator`'s `x` is found exactly, at
+/// its declaration and in both equations.
+#[test]
+#[cfg_attr(
+    not(feature = "slow-tests"),
+    ignore = "compile-heavy; run with --features slow-tests"
+)]
+fn source_mentions_come_from_the_real_compile() {
+    fn lines_of(name: &str, find: &str) -> Vec<(u32, String, Option<String>)> {
+        let FromWorker::Compiled {
+            resolved_references,
+            ..
+        } = compile_specimen_shared(name)
+        else {
+            panic!("expected Compiled");
+        };
+        let path = format!("{}/specimens/{name}.mo", env!("CARGO_MANIFEST_DIR"));
+        let text = std::fs::read_to_string(&path).unwrap();
+        let refs = crate::source_mentions::SourceReferences::new(
+            &resolved_references,
+            rumoca_core::source_id_for_name(&path),
+        );
+        let mentions = refs.mentions_of(find);
+        crate::source_mentions::place(&text, &mentions)
+            .into_iter()
+            .zip(&mentions)
+            .map(|(p, m)| (p.line, text[m.start..m.end].to_owned(), p.via))
+            .collect()
+    }
+    let via = |c: &str| Some(c.to_owned());
+    assert_eq!(
+        lines_of("Drivetrain", "R.v"),
+        vec![
+            (12, "R".to_owned(), via("R")),
+            (30, "R".to_owned(), via("R")),
+            (31, "R".to_owned(), via("R")),
+        ]
+    );
+    assert_eq!(
+        lines_of("Drivetrain", "R.p.v"),
+        vec![
+            (12, "R".to_owned(), via("R")),
+            (30, "R.p".to_owned(), via("R.p")),
+            (31, "R".to_owned(), via("R")),
+        ]
+    );
+    let x: Vec<(u32, String, Option<String>)> = lines_of("HarmonicOscillator", "x");
+    assert!(
+        x.iter().all(|(_, text, via)| text == "x" && via.is_none()),
+        "x is named exactly wherever it is found: {x:?}"
+    );
+    assert_eq!(x.len(), 3, "declared once, used in both equations: {x:?}");
+}

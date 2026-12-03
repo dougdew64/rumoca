@@ -286,6 +286,9 @@ pub const FLATTEN_VIEW_CSS: &str = r#"
 .flatten-view .lit { background: #c9644233; border-radius: 3px; }
 .flatten-view .fv-hint { padding: 0.3rem 0.6rem; font-size: 0.85em; opacity: 0.75; }
 .flatten-view .fv-eq.hit, .flatten-view .fv-eq.holds-hit { background: #f2c94c55; }
+.flatten-view mark.fv-found { color: inherit; background: #ffd54f70; border-radius: 2px; }
+.flatten-view mark.fv-found.via { background: #ffd54f30; }
+.flatten-view mark.fv-found.current { background: #ffd54fb0; outline: 1px solid #ffd54f; }
 .fv-raw { margin: 0.75rem 0 0.25rem; font-size: 0.9em; opacity: 0.75; }
 "#;
 
@@ -312,17 +315,34 @@ pub const FLATTEN_VIEW_JS: &str = r#"
     ['other', 'Other'],
   ];
   // Paint text[from, to) into parent, colouring the runs Rust classified
-  // (`source_tokens::colour_lines`, as [start16, end16, class] per line).
-  function paint(parent, text, spans, from, to) {
-    let at = from;
-    for (const [start, end, cls] of spans) {
-      const a = Math.max(start, from), b = Math.min(end, to);
-      if (b <= a) continue;
-      if (a > at) parent.append(text.slice(at, a));
-      parent.append(el('span', cls, text.slice(a, b)));
-      at = b;
+  // (`source_tokens::colour_lines`, as [start16, end16, class] per line), and
+  // wrapping *Find variable*'s matches (`marks`, as {s, e, cls, title}) in <mark>.
+  function paint(parent, text, spans, from, to, marks) {
+    marks = marks || [];
+    const cuts = new Set([from, to]);
+    for (const [s, e] of spans) { cuts.add(s); cuts.add(e); }
+    for (const m of marks) { cuts.add(m.s); cuts.add(m.e); }
+    const at = Array.from(cuts).filter((p) => p >= from && p <= to).sort((x, y) => x - y);
+    let open = null, openMark = null;
+    for (let i = 0; i + 1 < at.length; i++) {
+      const a = at[i], b = at[i + 1];
+      const span = spans.find(([s, e]) => s <= a && b <= e);
+      const mark = marks.find((m) => m.s <= a && b <= m.e) || null;
+      let into = parent;
+      if (mark) {
+        if (openMark !== mark) {
+          open = el('mark', mark.cls);
+          open.title = mark.title;
+          parent.append(open);
+          openMark = mark;
+        }
+        into = open;
+      } else {
+        openMark = null;
+      }
+      const piece = text.slice(a, b);
+      into.append(span ? el('span', span[2], piece) : piece);
     }
-    if (at < to) parent.append(text.slice(at, to));
   }
   window.hrwDrawFlattenView = function (box, view, opts) {
     opts = opts || {};
@@ -348,33 +368,71 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       col.append(el('div', 'fv-title', 'The model as written'));
       const src = el('div', 'fv-src');
       const connectAt = new Map(view.connects.map((c) => [c.line, c]));
+      const rows = [];
       view.source.forEach((text, i) => {
         const row = el('div', 'fv-line');
-        row.append(el('span', 'no', String(i + 1)));
+        row.dataset.line = String(i + 1);
         const spans = (view.source_colours && view.source_colours[i]) || [];
         const c = connectAt.get(i + 1);
         if (c && c.sets.length) {
-          // Only the statement is the link, not its indentation or the line number;
-          // its text keeps its colouring inside the link.
-          const indent = text.match(/^\s*/)[0];
-          const link = el('a', 'fv-link');
-          paint(link, text, spans, indent.length, text.length);
-          link.title = 'Show the equations of the connection set(s) this connect belongs to';
-          row.append(indent, link);
           row.classList.add('connect');
           row.dataset.sets = c.sets.join(' ');
-          link.addEventListener('click', () => {
-            const sel = c.sets.map((s) => `.fv-eq[data-set="${s}"]`).join(',');
-            const rows = lit(sel + `, .fv-line[data-sets~="${c.sets[0]}"]`);
-            show(rows.find((r) => r.classList.contains('fv-eq')));
-          });
-        } else {
-          paint(row, text, spans, 0, text.length);
         }
+        // Drawn by a function, so *Find variable* can redraw a line with its marks.
+        row._draw = function (marks) {
+          row.textContent = '';
+          row.append(el('span', 'no', String(i + 1)));
+          if (c && c.sets.length) {
+            // Only the statement is the link, not its indentation or the line number;
+            // its text keeps its colouring inside the link.
+            const indent = text.match(/^\s*/)[0];
+            const link = el('a', 'fv-link');
+            paint(link, text, spans, indent.length, text.length, marks);
+            link.title = 'Show the equations of the connection set(s) this connect belongs to';
+            row.append(indent, link);
+            link.addEventListener('click', () => {
+              const sel = c.sets.map((s) => `.fv-eq[data-set="${s}"]`).join(',');
+              const found = lit(sel + `, .fv-line[data-sets~="${c.sets[0]}"]`);
+              show(found.find((r) => r.classList.contains('fv-eq')));
+            });
+          } else {
+            paint(row, text, spans, 0, text.length, marks);
+          }
+        };
+        row._draw([]);
+        rows.push(row);
         src.append(row);
       });
       col.append(src);
       box.append(col);
+      // *Find variable* in the source (`source_mentions`, placed by Rust as
+      // [line, start16, end16, via]): mark every match, the current one strongest,
+      // and bring the current one into view inside the column.
+      let marked = new Set();
+      box._markSource = function (name, found, current) {
+        for (const n of marked) rows[n - 1]._draw([]);
+        marked = new Set();
+        const byLine = new Map();
+        (found || []).forEach(([line, s, e, via], k) => {
+          const cls = 'fv-found' + (via ? ' via' : '') + (k === current ? ' current' : '');
+          const title = via
+            ? `via component ${via}: Rumoca resolved this name to ${via}, and ${name} belongs to it`
+            : `${name}: Rumoca resolved this name to the variable itself`;
+          if (!byLine.has(line)) byLine.set(line, []);
+          byLine.get(line).push({ s, e, cls, title });
+        });
+        for (const [line, marks] of byLine) {
+          if (!rows[line - 1]) continue;
+          rows[line - 1]._draw(marks);
+          marked.add(line);
+        }
+        if (current !== null && current !== undefined && found && found[current]) {
+          const row = rows[found[current][0] - 1];
+          if (row) { box.scrollIntoView({ block: 'nearest' }); show(row); }
+          return row;
+        }
+        return null;
+      };
     }
     const col = el('div', 'fv-col');
     col.append(el('div', 'fv-title', `What Flatten makes: ${view.equations.length} equations`));
