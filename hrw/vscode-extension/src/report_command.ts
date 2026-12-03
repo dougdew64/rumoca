@@ -65,6 +65,8 @@ export interface ItemsMessage {
     model: string;
     source: string;
     report_id: string | null;
+    /** The variable the page was following when the set last changed, if any. */
+    following?: string | null;
     items: ReportItem[];
 }
 
@@ -103,6 +105,7 @@ export function itemsRecord(
         source: m.source ?? null,
         report: reportPath,
         report_id: m.report_id ?? null,
+        following: typeof m.following === 'string' && m.following ? m.following : null,
         items,
     };
 }

@@ -115,6 +115,7 @@ describe('report command helpers', () => {
             model: 'Rover',
             source: '/m/Rover.mo',
             report_id: 'Rover@1',
+            following: 'wheelbase',
             items: [
                 { kind: 'node', stage_key: 'dae', stage_name: 'DAE', path: ['equations', 3, 'rhs'] },
                 { kind: 'text', stage_key: 'dae', stage_name: 'DAE', path: [], text: 'der(v)' },
@@ -127,6 +128,7 @@ describe('report command helpers', () => {
             source: '/m/Rover.mo',
             report: '/r/Rover.html',
             report_id: 'Rover@1',
+            following: 'wheelbase',
             items: [
                 { kind: 'node', stage_key: 'dae', stage_name: 'DAE', path: ['equations', '3', 'rhs'] },
                 { kind: 'text', stage_key: 'dae', stage_name: 'DAE', path: [], text: 'der(v)' },

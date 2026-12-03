@@ -113,24 +113,25 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**78 modules, 100,104 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**78 modules, 100,646 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,503 |
-| `app.rs` | 8,882 |
+| `app.rs` | 8,890 |
 | `app/tests.rs` | 8,382 |
 | `worker.rs` | 7,271 |
 | `doc_citations.rs` | 6,496 |
-| `bridge.rs` | 5,729 |
+| `bridge.rs` | 5,908 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,981 |
 | `equation_sheet.rs` | 1,565 |
 | `diagnostics.rs` | 1,502 |
 | `lib.rs` | 1,500 |
 | `tree.rs` | 1,426 |
+| `compile_report.rs` | 1,369 |
 | `report_sub_view.rs` | 1,361 |
-| `context_hook.rs` | 1,339 |
+| `context_hook.rs` | 1,348 |
 | `matching_anim.rs` | 1,292 |
 | `question_bar.rs` | 1,203 |
 | `incidence_view.rs` | 1,195 |
@@ -138,7 +139,6 @@ showing 48 equations. They are derived now, and
 | `survey.rs` | 1,120 |
 | `connection_anim.rs` | 1,106 |
 | `reduction_view.rs` | 1,056 |
-| `compile_report.rs` | 1,031 |
 | `tarjan_anim.rs` | 975 |
 | `matching_ledger.rs` | 954 |
 | `tearing_anim.rs` | 931 |
@@ -162,7 +162,7 @@ showing 48 equations. They are derived now, and
 | `expr_format.rs` | 645 |
 | `plot_labels.rs` | 600 |
 | `modelica_lex.rs` | 595 |
-| `source_view.rs` | 576 |
+| `source_view.rs` | 584 |
 | `pre_lowering_anim.rs` | 531 |
 | `matrix_panes.rs` | 528 |
 | `artifact_pane.rs` | 514 |
@@ -195,7 +195,7 @@ showing 48 equations. They are derived now, and
 | `compile_caches.rs` | 100 |
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **100,104** |
+| **total** | **100,646** |
 <!-- END GENERATED module-sizes -->
 
 

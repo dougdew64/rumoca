@@ -155,11 +155,32 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
             )
         }
     };
-    let FromWorker::Compiled { model, stages, .. } = result else {
+    let FromWorker::Compiled {
+        model,
+        stages,
+        equation_sheet,
+        ..
+    } = result
+    else {
         return Err("the worker returned no compilation result".into());
     };
     let model = model.unwrap_or_else(|| source.clone());
-    export_report(&model, &source, &stages, args.out.clone())
+    export_report(
+        &model,
+        &source,
+        &stages,
+        &followable_names(equation_sheet.as_ref()),
+        args.out.clone(),
+    )
+}
+
+/// The variables a report offers for following: every variable the equation
+/// sheet classifies, which is the list live HRW offers (`App::known_variables`,
+/// built from the same sheet). Empty when the compile stopped before the sheet.
+pub fn followable_names(sheet: Option<&crate::equation_sheet::EquationSheet>) -> Vec<String> {
+    sheet
+        .map(|s| s.variables.iter().map(|v| v.name.clone()).collect())
+        .unwrap_or_default()
 }
 
 /// Write the page and its JSON for a compile that has already run; returns the
@@ -171,9 +192,10 @@ pub fn export_report(
     model: &str,
     source: &str,
     stages: &StageBundle,
+    followable: &[String],
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
-    let mut data = report_data(model, source, stages);
+    let mut data = report_data(model, source, stages, followable);
     // A fresh identity per write: the page and its JSON share it, and the hook
     // refuses to resolve an item whose report_id the JSON no longer carries.
     data["report_id"] = serde_json::Value::String(format!("{model}@{}", now_ms()));
@@ -313,11 +335,17 @@ fn provenance_word(provenance: Provenance) -> &'static str {
     }
 }
 
-/// The page's data: the model, and every compilation stage in pipeline order.
+/// The page's data: the model, every compilation stage in pipeline order, and
+/// where each followable variable is mentioned ([`follow_data`]).
 ///
 /// The roster is [`StageKind::COMPILATION`], so a stage added to the pipeline appears
 /// here without an edit, and `every_compilation_stage_is_in_the_report` holds that.
-pub fn report_data(model: &str, source: &str, stages: &StageBundle) -> serde_json::Value {
+pub fn report_data(
+    model: &str,
+    source: &str,
+    stages: &StageBundle,
+    followable: &[String],
+) -> serde_json::Value {
     let stage_json = |kind: StageKind, stage: &Stage| {
         serde_json::json!({
             "key": kind.notebook_key(),
@@ -338,7 +366,48 @@ pub fn report_data(model: &str, source: &str, stages: &StageBundle) -> serde_jso
             .iter()
             .map(|&kind| stage_json(kind, stages.get(kind)))
             .collect::<Vec<_>>(),
+        "follow": follow_data(stages, followable),
     })
+}
+
+/// Following, computed here so the page only draws it: the names offered, and
+/// for each stage with a value, each name's mentions as the page's `data-path`s
+/// (object keys, and array indices as decimal strings).
+///
+/// The mentions are [`crate::bridge::mention_index`], held equal to live HRW's
+/// `mention_paths`, so the report and the app highlight the same nodes. A stage
+/// with no value has no entry, which the page shows as "no IR"; a name a stage
+/// never mentions has no entry in that stage, shown as "not mentioned". The
+/// difference is the point: a variable vanishing between stages is often the
+/// story (`bridge::build_tracking` emits absence for the same reason).
+pub fn follow_data(stages: &StageBundle, followable: &[String]) -> serde_json::Value {
+    use crate::bridge::{Seg, mention_index};
+    let mut names = followable.to_vec();
+    names.sort();
+    names.dedup();
+    let page_path = |path: &[Seg]| -> Vec<String> {
+        path.iter()
+            .map(|seg| match seg {
+                Seg::Key(k) => k.clone(),
+                Seg::Index(i) => i.to_string(),
+            })
+            .collect()
+    };
+    let mut mentions = serde_json::Map::new();
+    for &kind in StageKind::COMPILATION {
+        let Some(value) = stages.get(kind).value.as_ref() else {
+            continue;
+        };
+        let by_name: serde_json::Map<String, serde_json::Value> = mention_index(value, &names)
+            .into_iter()
+            .map(|(name, paths)| {
+                let paths: Vec<Vec<String>> = paths.iter().map(|p| page_path(p)).collect();
+                (name, serde_json::json!(paths))
+            })
+            .collect();
+        mentions.insert(kind.notebook_key(), serde_json::Value::Object(by_name));
+    }
+    serde_json::json!({ "names": names, "mentions": mentions })
 }
 
 /// The data as JSON safe to embed in a `<script>` element.
@@ -399,6 +468,17 @@ h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .tree .num { color: var(--vscode-debugTokenExpression-number, #2b8a3e); }
 .empty { opacity: 0.6; font-style: italic; }
 button.more { margin: 0.2rem 0 0.2rem 2rem; }
+.follow { display: flex; gap: 0.4rem; align-items: center; margin: 0 0 0.75rem; flex-wrap: wrap; }
+.follow .label { font-weight: 600; }
+.follow input { min-width: 16rem; }
+.follow-status { opacity: 0.8; font-size: 0.9em; }
+.follow-count { font-size: 0.8em; padding: 0.05rem 0.5rem; border-radius: 999px; cursor: pointer;
+  background: #c9644222; display: none; }
+.following .follow-count { display: inline; }
+.follow-count:empty { display: none !important; }
+.leaf.hit, details.hit > summary { background: #f2c94c55; border-radius: 3px; }
+details.holds-hit:not([open]) > summary .count::after { content: ' \25cf'; color: #c96442; }
+.current { outline: 2px solid #c96442; outline-offset: 1px; }
 button.add { display: none; margin-left: 0.4rem; padding: 0 0.4rem; border: 1px solid #c96442;
   border-radius: 4px; font: 12px/1.3 system-ui, sans-serif; color: #c96442; background: transparent;
   cursor: pointer; visibility: hidden; }
@@ -458,6 +538,9 @@ const JS: &str = r#"
     return row;
   }
 
+  // A node's children are built when it is first opened, CHUNK at a time. `_fill`
+  // builds the first chunk and `_showKey` builds as far as one child, so a jump to
+  // a match deep in a collapsed tree can open its way there (`reveal`).
   function node(key, value, path) {
     if (value === null || typeof value !== 'object') return leaf(key, value, path);
     const entries = Array.isArray(value) ? value.map((v, i) => [String(i), v]) : Object.entries(value);
@@ -469,29 +552,38 @@ const JS: &str = r#"
       addButton());
     d.append(s);
     let shown = 0;
-    function more(button) {
+    let filled = false;
+    let button = null;
+    function more() {
       const next = entries.slice(shown, shown + CHUNK);
-      for (const [k, v] of next) d.insertBefore(node(k, v, path.concat([k])), button || null);
+      for (const [k, v] of next) d.insertBefore(node(k, v, path.concat([k])), button);
       shown += next.length;
-      if (button && shown >= entries.length) button.remove();
+      if (button && shown >= entries.length) { button.remove(); button = null; }
+      markWithin(d);
     }
-    d.addEventListener('toggle', function once() {
-      if (!d.open) return;
-      d.removeEventListener('toggle', once);
+    d._fill = function () {
+      if (filled) return;
+      filled = true;
       if (entries.length > CHUNK) {
-        const button = el('button', 'more', 'show more');
-        button.addEventListener('click', () => more(button));
+        button = el('button', 'more', 'show more');
+        button.addEventListener('click', more);
         d.append(button);
-        more(button);
-      } else {
-        more(null);
       }
-    });
+      more();
+    };
+    d._showKey = function (k) {
+      d._fill();
+      const i = entries.findIndex(([ek]) => ek === k);
+      while (i >= shown && shown < entries.length) more();
+    };
+    d.addEventListener('toggle', () => { if (d.open) d._fill(); });
     return d;
   }
 
   root.append(el('h1', null, data.model));
   root.append(el('div', 'meta', `${data.source} · Rumoca ${data.rumoca_version} (${data.rumoca_rev})`));
+  const followBar = el('div', 'follow');
+  root.append(followBar);
 
   for (const stage of data.stages) {
     const d = el('details', 'stage');
@@ -499,25 +591,158 @@ const JS: &str = r#"
     d.dataset.stage = stage.key;
     d.dataset.stageName = stage.name;
     const s = el('summary');
+    const chip = el('span', 'follow-count');
     s.append(el('span', 'name', stage.name), el('span', 'badge ' + stage.outcome, stage.outcome),
-      el('span', 'provenance', stage.provenance), addButton());
+      el('span', 'provenance', stage.provenance), chip, addButton());
     d.append(s);
     if (stage.note) d.append(el('div', 'note', stage.note));
     const body = el('div', 'body tree');
     d.append(body);
-    d.addEventListener('toggle', function once() {
-      if (!d.open) return;
-      d.removeEventListener('toggle', once);
+    let filled = false;
+    d._fill = function () {
+      if (filled) return;
+      filled = true;
       if (stage.value === null || stage.value === undefined) {
         body.append(el('div', 'empty', stage.not_reached ? 'not reached' : 'no value'));
       } else {
         const tree = node(null, stage.value, []);
         body.append(tree);
         tree.open = true;
+        tree._fill();
       }
-    });
+    };
+    d._tree = () => body.querySelector(':scope > details');
+    d._chip = chip;
+    d.addEventListener('toggle', () => { if (d.open) d._fill(); });
     root.append(d);
   }
+
+  // ---- Following a variable ----
+  //
+  // Pick a variable; every stage says how many places its IR names it, matching
+  // rows are highlighted, collapsed nodes holding a match are marked, and the
+  // arrows step through every match in pipeline order. **Which rows match is
+  // computed in Rust** (`follow_data`, the same matcher live HRW uses); this only
+  // draws it. A stage that refers to variables by number, as the DAE's equations
+  // do, is not counted, so every count says "by name".
+  const follow = data.follow || { names: [], mentions: {} };
+  let followed = null;   // the name, or null
+  let hits = [];         // [{ stage, path }] in pipeline order
+  let hitIndex = -1;
+  let hitSets = {};      // stage key -> Set of JSON paths that match
+  let holdSets = {};     // stage key -> Set of JSON paths that contain a match
+
+  const input = el('input');
+  input.setAttribute('list', 'follow-names');
+  input.placeholder = follow.names.length ? 'variable name' : 'no variables to follow';
+  input.disabled = !follow.names.length;
+  const options = el('datalist');
+  options.id = 'follow-names';
+  for (const name of follow.names) { const o = el('option'); o.value = name; options.append(o); }
+  const followStatus = el('span', 'follow-status');
+  const prev = el('button', null, '◀');
+  prev.title = 'Previous match';
+  const next = el('button', null, '▶');
+  next.title = 'Next match';
+  const stop = el('button', null, '×');
+  stop.title = 'Stop following';
+  followBar.append(el('span', 'label', 'Follow'), input, options, prev, next, stop, followStatus);
+
+  function markWithin(container) {
+    if (!followed) return;
+    const own = container.closest ? container.closest('[data-stage]') : null;
+    const rows = container.querySelectorAll('[data-path]');
+    for (const row of [container].concat(Array.from(rows))) {
+      if (!row.dataset || row.dataset.path === undefined) continue;
+      const stage = (own && own.contains(row) ? own : row.closest('[data-stage]'));
+      const key = stage ? stage.dataset.stage : null;
+      row.classList.toggle('hit', !!(hitSets[key] && hitSets[key].has(row.dataset.path)));
+      row.classList.toggle('holds-hit', !!(holdSets[key] && holdSets[key].has(row.dataset.path)));
+    }
+  }
+
+  function clearMarks() {
+    for (const row of root.querySelectorAll('.hit, .holds-hit')) row.classList.remove('hit', 'holds-hit', 'current');
+  }
+
+  function setFollow(name) {
+    clearMarks();
+    followed = name && follow.names.includes(name) ? name : null;
+    hits = []; hitIndex = -1; hitSets = {}; holdSets = {};
+    for (const stage of data.stages) {
+      const d = document.getElementById('stage-' + stage.key);
+      const byName = follow.mentions[stage.key];
+      if (!followed) { d._chip.textContent = ''; d._chip.title = ''; continue; }
+      const paths = byName ? (byName[followed] || []) : null;
+      if (paths === null) {
+        d._chip.textContent = 'no IR';
+        d._chip.title = 'This stage produced no value to search';
+        continue;
+      }
+      hitSets[stage.key] = new Set(paths.map((p) => JSON.stringify(p)));
+      holdSets[stage.key] = new Set();
+      for (const p of paths) {
+        for (let i = 0; i < p.length; i++) holdSets[stage.key].add(JSON.stringify(p.slice(0, i)));
+        hits.push({ stage: stage.key, path: p });
+      }
+      d._chip.textContent = paths.length ? `${paths.length} by name` : 'none by name';
+      d._chip.title = 'Places this stage’s IR names the variable. A stage that refers to ' +
+        'variables by number, as the DAE’s equations do, is not counted.';
+    }
+    root.classList.toggle('following', !!followed);
+    if (followed) {
+      const stages = new Set(hits.map((h) => h.stage)).size;
+      followStatus.textContent = `${hits.length} by name in ${stages} stage(s)`;
+      markWithin(root);
+    } else {
+      followStatus.textContent = name ? `"${name}" is not a variable of this model` : '';
+    }
+  }
+
+  // Open the tree along `path` in `stageKey`, building only what lies on the way.
+  function reveal(stageKey, path) {
+    const stage = document.getElementById('stage-' + stageKey);
+    stage.open = true;
+    stage._fill();
+    let at = stage._tree();
+    if (!at) return null;
+    for (let i = 0; i < path.length; i++) {
+      at.open = true;
+      at._showKey(path[i]);
+      const want = JSON.stringify(path.slice(0, i + 1));
+      const child = Array.from(at.children).find((c) => c.dataset && c.dataset.path === want);
+      if (!child) return null;
+      at = child;
+    }
+    return at;
+  }
+
+  function jump(step) {
+    if (!hits.length) return;
+    hitIndex = (hitIndex + step + hits.length) % hits.length;
+    const h = hits[hitIndex];
+    const row = reveal(h.stage, h.path);
+    for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
+    if (row) {
+      row.classList.add('current');
+      row.scrollIntoView({ block: 'center' });
+    }
+    followStatus.textContent = `match ${hitIndex + 1} of ${hits.length}`;
+  }
+
+  input.addEventListener('change', () => setFollow(input.value.trim()));
+  next.addEventListener('click', () => jump(1));
+  prev.addEventListener('click', () => jump(-1));
+  stop.addEventListener('click', () => { input.value = ''; setFollow(null); });
+  // A count on a stage jumps to that stage's first match.
+  root.addEventListener('click', (e) => {
+    const chip = e.target.closest('.follow-count');
+    if (!chip || !followed) return;
+    e.preventDefault();
+    const stage = chip.closest('[data-stage]').dataset.stage;
+    const first = hits.findIndex((h) => h.stage === stage);
+    if (first >= 0) { hitIndex = first - 1; jump(1); }
+  });
 
   // ---- Gathering items for a question ----
   //
@@ -576,7 +801,7 @@ const JS: &str = r#"
     spent = false;
     draw(items.length ? 'Saving...' : 'Cleared.');
     vscode.postMessage({ kind: 'items', model: data.model, source: data.source,
-      report_id: data.report_id || null, items });
+      report_id: data.report_id || null, following: followed, items });
   }
 
   function add(item) {
@@ -708,7 +933,7 @@ mod tests {
     /// a stage silently absent from the report.
     #[test]
     fn every_compilation_stage_is_in_the_report() {
-        let data = report_data("M", "M.mo", &StageBundle::default());
+        let data = report_data("M", "M.mo", &StageBundle::default(), &[]);
         let keys: Vec<String> = data["stages"]
             .as_array()
             .unwrap()
@@ -729,7 +954,7 @@ mod tests {
             dae: Stage::ok(serde_json::json!({ "x": 1 })),
             ..Default::default()
         };
-        let data = report_data("M", "M.mo", &stages);
+        let data = report_data("M", "M.mo", &stages, &[]);
         let dae = data["stages"]
             .as_array()
             .unwrap()
@@ -759,7 +984,7 @@ mod tests {
             parse: Stage::ok(serde_json::json!({ "text": "</script><b>x</b>" })),
             ..Default::default()
         };
-        let page = render_html(&report_data("M", "M.mo", &stages));
+        let page = render_html(&report_data("M", "M.mo", &stages, &[]));
         let data_start = page.find("id=\"report-data\">").unwrap();
         let data_end = page[data_start..].find("</script>").unwrap() + data_start;
         let embedded = &page[data_start + "id=\"report-data\">".len()..data_end];
@@ -830,7 +1055,7 @@ mod tests {
             })),
             ..Default::default()
         };
-        let data = report_data("M", "M.mo", &stages);
+        let data = report_data("M", "M.mo", &stages, &[]);
         let p = |steps: &[&str]| steps.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         assert_eq!(
             value_at(&data, "dae", &p(&[])),
@@ -938,7 +1163,7 @@ mod tests {
             dae: Stage::ok(serde_json::json!({ "equations": ["x = 1", "y = 2"] })),
             ..Default::default()
         };
-        let mut data = report_data("M", "M.mo", &stages);
+        let mut data = report_data("M", "M.mo", &stages, &[]);
         data["report_id"] = serde_json::json!("M@1");
         let page = render_html(&data);
 
@@ -1027,5 +1252,118 @@ mod tests {
         assert_eq!(plain["stages"], StageKind::COMPILATION.len());
         assert_eq!(plain["gather"], false);
         assert_eq!(plain["add_shown"], false);
+    }
+
+    /// A small bundle for following: `x` named in Flatten as a key and inside an
+    /// equation string, `y` only in the equation, and no value at all for DAE.
+    fn follow_fixture() -> serde_json::Value {
+        let stages = StageBundle {
+            flatten: Stage::ok(serde_json::json!({
+                "variables": { "x": { "description": "not x, prose" } },
+                "equations": [{ "text": "der(x) = -y" }, { "text": "z = 1" }]
+            })),
+            ..Default::default()
+        };
+        let names = ["y".to_owned(), "x".to_owned(), "z".to_owned()];
+        let mut data = report_data("M", "M.mo", &stages, &names);
+        data["report_id"] = serde_json::json!("M@1");
+        data
+    }
+
+    /// **Following data says where each variable is named, stage by stage, and
+    /// tells "no IR" from "not mentioned".** The paths are spelled as the page's
+    /// `data-path`s, so the page can match rows without computing anything.
+    #[test]
+    fn follow_data_locates_each_name_and_keeps_absence() {
+        let data = follow_fixture();
+        let follow = &data["follow"];
+        assert_eq!(
+            follow["names"],
+            serde_json::json!(["x", "y", "z"]),
+            "sorted"
+        );
+        let flatten = &follow["mentions"]["flatten"];
+        assert_eq!(
+            flatten["x"],
+            serde_json::json!([["variables", "x"], ["equations", "0", "text"]]),
+            "a key that is the name, and a lexed reference; the prose under the key is not searched"
+        );
+        assert_eq!(
+            flatten["y"],
+            serde_json::json!([["equations", "0", "text"]])
+        );
+        assert_eq!(
+            flatten["z"],
+            serde_json::json!([["equations", "1", "text"]])
+        );
+        assert!(
+            follow["mentions"].get("dae").is_none(),
+            "a stage with no value has no entry, which the page shows as \"no IR\""
+        );
+        assert!(
+            follow["mentions"]["parse"].is_null(),
+            "the default bundle's Parse has no value either"
+        );
+    }
+
+    /// **Following on the page**, in real Chromium: choosing a name labels every
+    /// stage, marks a collapsed node that holds a match, and the arrow opens the
+    /// tree to the first match and outlines it. An unknown name is said to be one.
+    /// Must-fire: a page that drew no counts or opened nothing would leave these
+    /// fields empty.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_page_follows_a_variable() {
+        let page = render_html(&follow_fixture());
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          // Open Flatten first: rows already on screen must be marked when a
+          // name is chosen, not only rows built afterwards.
+          const flatten = document.getElementById('stage-flatten');
+          flatten.open = true; await wait(20);
+          const input = document.querySelector('.follow input');
+          input.value = 'nope'; input.dispatchEvent(new Event('change')); await wait(20);
+          out.unknown = document.querySelector('.follow-status').textContent;
+          input.value = 'x'; input.dispatchEvent(new Event('change')); await wait(20);
+          out.status = document.querySelector('.follow-status').textContent;
+          out.chips = {};
+          for (const d of document.querySelectorAll('details.stage')) {
+            out.chips[d.dataset.stage] = d.querySelector('.follow-count').textContent;
+          }
+          const vars = flatten.querySelector('details[data-path=\'["variables"]\']');
+          out.collapsed_marked = vars.classList.contains('holds-hit') && !vars.open;
+          document.querySelector('.follow button[title="Next match"]').click(); await wait(20);
+          const current = document.querySelector('.current');
+          out.current_path = current ? current.dataset.path : null;
+          out.current_is_hit = !!current && current.classList.contains('hit');
+          out.after_jump = document.querySelector('.follow-status').textContent;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["unknown"], "\"nope\" is not a variable of this model");
+        assert_eq!(out["status"], "2 by name in 1 stage(s)");
+        assert_eq!(out["chips"]["flatten"], "2 by name");
+        assert_eq!(
+            out["chips"]["dae"], "no IR",
+            "a stage with no value is not 'none'"
+        );
+        assert_eq!(
+            out["collapsed_marked"], true,
+            "a closed node holding a match is marked"
+        );
+        assert_eq!(
+            out["current_path"], r#"["variables","x"]"#,
+            "the first match, opened to"
+        );
+        assert_eq!(out["current_is_hit"], true);
+        assert_eq!(out["after_jump"], "match 1 of 2");
     }
 }

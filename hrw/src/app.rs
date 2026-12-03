@@ -3186,14 +3186,22 @@ impl App {
         };
         let source = selected.display().to_string();
         let out = bridge.join("reports").join(format!("{model}.html"));
-        let page =
-            match crate::compile_report::export_report(&model, &source, &self.stages, Some(out)) {
-                Ok(page) => page,
-                Err(e) => {
-                    self.notify(format!("Export failed: {e}"));
-                    return;
-                }
-            };
+        // The names this window offers for following, so the report offers the same.
+        let followable =
+            crate::compile_report::followable_names(self.cached_equation_sheet.as_ref());
+        let page = match crate::compile_report::export_report(
+            &model,
+            &source,
+            &self.stages,
+            &followable,
+            Some(out),
+        ) {
+            Ok(page) => page,
+            Err(e) => {
+                self.notify(format!("Export failed: {e}"));
+                return;
+            }
+        };
         diagnostics::record_action("export-report", model.clone());
         let seq = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
