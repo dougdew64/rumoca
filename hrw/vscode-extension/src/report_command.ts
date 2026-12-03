@@ -200,6 +200,36 @@ export function bridgeDirOf(page: string): string | undefined {
     return undefined;
 }
 
+// ---- The guide (`hrw/src/guide.rs`) ----
+
+/** Where the guide's chapters are written, relative to the repository root. */
+export const GUIDE_DIR = path.join('hrw', 'docs', 'guide');
+
+/** The chapter a file is, by its stem, if it is a `.md` directly in the guide's folder. */
+export function guideChapterStem(repoRoot: string, file: string): string | undefined {
+    const dir = path.resolve(repoRoot, GUIDE_DIR);
+    if (path.dirname(path.resolve(file)) !== dir || path.extname(file).toLowerCase() !== '.md') {
+        return undefined;
+    }
+    return path.basename(file, path.extname(file));
+}
+
+/** A chapter's title: its first `# ` heading, or its stem when it has none. */
+export function chapterTitle(markdown: string, stem: string): string {
+    const heading = markdown.split('\n').find(line => line.startsWith('# '));
+    return heading ? heading.slice(2).trim() : stem;
+}
+
+/** The page `hrw --guide <stem>` writes. */
+export function guidePagePath(repoRoot: string, stem: string): string {
+    return path.join(repoRoot, 'hrw', '.hrw-bridge', 'guide', `${stem}.html`);
+}
+
+/** The cargo command line that builds one chapter (and its examples' reports). */
+export function cargoGuideArgs(stem: string): string[] {
+    return ['run', '-q', '-p', 'hrw', '--', '--guide', stem];
+}
+
 /** Only Modelica files have a model to report on. */
 export function isModelicaFile(file: string): boolean {
     return path.extname(file).toLowerCase() === '.mo';
