@@ -106,6 +106,29 @@
         // suspensions better. Remove this if it makes no difference.
         "WGPU_BACKEND": "gl"
       }
+    },
+    {
+      // Rumoca's own interactive rover demo (not HRW), under the debugger.
+      // Open http://127.0.0.1:8080 in a VS Code tab (Simple Browser: Show)
+      // once the terminal prints `rumoca-viewer-ready`, then drive with the
+      // arrow keys. A key press reaches the simulation loop in
+      // drain_viewer_command_text (crates/rumoca-sim/src/scheduled_sim/executor.rs),
+      // so a breakpoint there fires once per key press and once per release.
+      // Root-only: hrw/.vscode/launch.json does not carry it.
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug Rumoca rover demo (lldb)",
+      "cargo": {
+        "args": ["build", "-p", "rumoca", "--bin=rumoca"],
+        "filter": { "name": "rumoca", "kind": "bin" }
+      },
+      "args": ["sim", "-c", "examples/interactive/rover/rumoca-scenario.toml"],
+      // The viewer server finds its page and 3D bundle under packages/rumoca-web
+      // relative to the working directory, so run from the repository root.
+      "cwd": "${workspaceFolder}",
+      // The readiness line and status output go to the integrated terminal.
+      "terminal": "integrated",
+      "env": { "RUST_BACKTRACE": "1" }
     }
   ]
 }
