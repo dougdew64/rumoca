@@ -51,6 +51,11 @@ import {
     parseOpenRequest,
     repoRootFromExtension,
     bridgeDirOf,
+    cargoGuideArgs,
+    chapterTitle,
+    GUIDE_DIR,
+    guideChapterStem,
+    guidePagePath,
     reportOutPath,
     restoredPage,
     wasDelivered,
@@ -94,6 +99,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // the report needs no bridge directory to exist yet, since HRW creates it.
     registerReportCommand(context, output);
     registerReportSerializer(context, output);
+    registerGuideCommands(context, output);
 
     context.subscriptions.push(
         vscode.debug.onDidTerminateDebugSession(() => {
@@ -670,20 +676,8 @@ function registerReportCommand(
             const open = vscode.workspace.textDocuments.find(d => d.uri.fsPath === file);
             if (open?.isDirty) { await open.save(); }
 
-            const repoRoot = findRepoRoot(
-                [
-                    repoRootFromExtension(fs.realpathSync(context.extensionPath)),
-                    ...(vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath),
-                ],
-                fs.existsSync,
-            );
-            if (!repoRoot) {
-                vscode.window.showErrorMessage(
-                    'HRW: could not find the Rumoca repository (no hrw/Cargo.toml beside the ' +
-                    'extension or in an open workspace folder).'
-                );
-                return;
-            }
+            const repoRoot = repoRootFor(context);
+            if (!repoRoot) { return; }
             const outPath = reportOutPath(repoRoot, file);
             const args = cargoReportArgs(file, outPath);
             output.appendLine(`Compilation report: cargo ${args.join(' ')}`);
@@ -796,6 +790,106 @@ function watchDeliveries(
         }
     });
     context.subscriptions.push({ dispose: () => fs.unwatchFile(seenPath) });
+}
+
+/**
+ * The Rumoca repository to run cargo in, or `undefined` after saying why not. See
+ * `findRepoRoot` for why the extension's own path is resolved first.
+ */
+function repoRootFor(context: vscode.ExtensionContext): string | undefined {
+    const repoRoot = findRepoRoot(
+        [
+            repoRootFromExtension(fs.realpathSync(context.extensionPath)),
+            ...(vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath),
+        ],
+        fs.existsSync,
+    );
+    if (!repoRoot) {
+        vscode.window.showErrorMessage(
+            'HRW: could not find the Rumoca repository (no hrw/Cargo.toml beside the ' +
+            'extension or in an open workspace folder).'
+        );
+    }
+    return repoRoot;
+}
+
+// ---- The guide (`hrw/src/guide.rs`) ----
+//
+// *Open Guide Chapter* (Command Palette) lists the chapters in hrw/docs/guide/ and
+// opens the one chosen; *Open as Guide Chapter* does the same from a chapter's .md
+// in the Explorer or its editor. Both rebuild the chapter first (`hrw --guide
+// <chapter>`), so the page always matches its source and has passed the build's
+// checks: a chapter whose code links or example stops do not resolve is refused,
+// and the refusal is shown rather than an old page.
+
+function registerGuideCommands(
+    context: vscode.ExtensionContext,
+    output: vscode.OutputChannel,
+): void {
+    context.subscriptions.push(
+        vscode.commands.registerCommand('hrw.openGuideChapter', async () => {
+            const repoRoot = repoRootFor(context);
+            if (!repoRoot) { return; }
+            const dir = path.join(repoRoot, GUIDE_DIR);
+            const chapters = fs.existsSync(dir)
+                ? fs.readdirSync(dir).filter(f => f.toLowerCase().endsWith('.md')).sort()
+                : [];
+            if (chapters.length === 0) {
+                vscode.window.showWarningMessage(`HRW: no guide chapters in ${dir}.`);
+                return;
+            }
+            const picked = await vscode.window.showQuickPick(
+                chapters.map(f => {
+                    const stem = path.basename(f, '.md');
+                    const title = chapterTitle(fs.readFileSync(path.join(dir, f), 'utf-8'), stem);
+                    return { label: title, description: f, stem };
+                }),
+                { placeHolder: 'Open a chapter of the guide' },
+            );
+            if (picked) { await openGuideChapter(context, repoRoot, picked.stem, picked.label, output); }
+        }),
+        vscode.commands.registerCommand('hrw.openGuideChapterFile', async (resource?: vscode.Uri) => {
+            const repoRoot = repoRootFor(context);
+            if (!repoRoot) { return; }
+            const file = resource?.fsPath ?? vscode.window.activeTextEditor?.document.uri.fsPath;
+            const stem = file ? guideChapterStem(repoRoot, file) : undefined;
+            if (!file || !stem) {
+                vscode.window.showWarningMessage(`HRW: only a .md file in ${GUIDE_DIR} is a guide chapter.`);
+                return;
+            }
+            const open = vscode.workspace.textDocuments.find(d => d.uri.fsPath === file);
+            if (open?.isDirty) { await open.save(); }
+            await openGuideChapter(context, repoRoot, stem, chapterTitle(fs.readFileSync(file, 'utf-8'), stem), output);
+        }),
+    );
+}
+
+/** Rebuild one chapter, then show it; a refused build shows its problems instead. */
+async function openGuideChapter(
+    context: vscode.ExtensionContext,
+    repoRoot: string,
+    stem: string,
+    title: string,
+    output: vscode.OutputChannel,
+): Promise<void> {
+    const args = cargoGuideArgs(stem);
+    output.appendLine(`Guide: cargo ${args.join(' ')}`);
+    const result = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: `HRW: building the guide chapter "${title}"…` },
+        () => runCargo(args, repoRoot),
+    );
+    if (result.error) {
+        output.appendLine(result.stderr);
+        output.show(true);
+        vscode.window.showErrorMessage(
+            `HRW: the chapter "${title}" was not built (${result.error}). See the HRW Bridge output.`
+        );
+        return;
+    }
+    const page = guidePagePath(repoRoot, stem);
+    const bridgeDir = path.join(repoRoot, 'hrw', '.hrw-bridge');
+    watchDeliveries(context, bridgeDir, output);
+    showReport(page, page, bridgeDir, output, title);
 }
 
 interface CargoResult { error?: string; stderr: string }

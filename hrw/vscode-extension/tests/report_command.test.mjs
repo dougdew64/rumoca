@@ -24,6 +24,10 @@ import {
     bridgeDirOf,
     restoredPage,
     withPageMarker,
+    cargoGuideArgs,
+    chapterTitle,
+    guideChapterStem,
+    guidePagePath,
     repoRootFromExtension,
     reportOutPath,
     wasDelivered,
@@ -267,6 +271,41 @@ describe('report command helpers', () => {
         for (const bad of [null, {}, { page: 3 }]) {
             assert.equal(restoredPage(bad), undefined, JSON.stringify(bad));
         }
+    });
+
+    it('knows the guide: which files are chapters, their titles, pages and build', () => {
+        const repo = path.resolve('/repo');
+        assert.equal(guideChapterStem(repo, '/repo/hrw/docs/guide/flatten.md'), 'flatten');
+        assert.equal(guideChapterStem(repo, '/repo/hrw/docs/guide/examples/x.md'), undefined, 'not a subfolder');
+        assert.equal(guideChapterStem(repo, '/repo/hrw/docs/guide/flatten.json'), undefined);
+        assert.equal(guideChapterStem(repo, '/repo/hrw/docs/flatten.md'), undefined);
+        assert.equal(chapterTitle('Intro\n# Flatten\n\ntext', 'flatten'), 'Flatten');
+        assert.equal(chapterTitle('no heading', 'flatten'), 'flatten');
+        assert.equal(guidePagePath(repo, 'flatten'), path.join(repo, 'hrw', '.hrw-bridge', 'guide', 'flatten.html'));
+        assert.deepEqual(cargoGuideArgs('flatten'), ['run', '-q', '-p', 'hrw', '--', '--guide', 'flatten']);
+        // The page path is the Rust side's (hrw/src/guide.rs): `out_dir()` is the bridge's
+        // `guide` folder, and each chapter is written as `<stem>.html`.
+        const rust = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'guide.rs'), 'utf-8');
+        assert.ok(rust.includes('.join("guide")') && rust.includes('format!("{stem}.html")'));
+        assert.ok(rust.includes('"--guide"'), 'and it answers --guide');
+    });
+
+    it('offers the guide commands where a chapter is', () => {
+        const commands = PKG.contributes.commands.map(c => c.command);
+        assert.ok(commands.includes('hrw.openGuideChapter') && commands.includes('hrw.openGuideChapterFile'));
+        for (const menu of ['commandPalette', 'explorer/context', 'editor/context', 'editor/title/context']) {
+            const entry = PKG.contributes.menus[menu].find(e => e.command === 'hrw.openGuideChapterFile');
+            assert.ok(entry, `${menu} offers Open as Guide Chapter`);
+            const dirRule = /resourceDirname =~ \/(.*)\/$/.exec(entry.when);
+            assert.ok(entry.when.includes('resourceExtname == .md') && dirRule, entry.when);
+            const dir = new RegExp(dirRule[1]);
+            assert.ok(dir.test('/home/d/rumoca/hrw/docs/guide'), 'a chapter folder matches');
+            assert.ok(dir.test('C:\\r\\hrw\\docs\\guide'), 'on Windows too');
+            assert.ok(!dir.test('/home/d/rumoca/hrw/docs/guide/examples'), 'not the examples folder');
+        }
+        const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.ts'), 'utf-8');
+        assert.ok(src.indexOf('registerGuideCommands(context, output)') < src.indexOf('No .hrw-bridge directory found'),
+            'registered before the early return');
     });
 
     it('accepts only .mo files', () => {

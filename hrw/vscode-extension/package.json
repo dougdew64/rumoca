@@ -24,6 +24,14 @@
       {
         "command": "hrw.compilationReport",
         "title": "HRW: Compilation Report for This File"
+      },
+      {
+        "command": "hrw.openGuideChapter",
+        "title": "HRW: Open Guide Chapter"
+      },
+      {
+        "command": "hrw.openGuideChapterFile",
+        "title": "HRW: Open as Guide Chapter"
       }
     ],
     "menus": {
@@ -31,24 +39,40 @@
         {
           "command": "hrw.compilationReport",
           "when": "resourceExtname == .mo"
+        },
+        {
+          "command": "hrw.openGuideChapterFile",
+          "when": "resourceExtname == .md && resourceDirname =~ /[\\\\/]hrw[\\\\/]docs[\\\\/]guide$/"
         }
       ],
       "editor/context": [
         {
           "command": "hrw.compilationReport",
           "when": "resourceExtname == .mo"
+        },
+        {
+          "command": "hrw.openGuideChapterFile",
+          "when": "resourceExtname == .md && resourceDirname =~ /[\\\\/]hrw[\\\\/]docs[\\\\/]guide$/"
         }
       ],
       "editor/title/context": [
         {
           "command": "hrw.compilationReport",
           "when": "resourceExtname == .mo"
+        },
+        {
+          "command": "hrw.openGuideChapterFile",
+          "when": "resourceExtname == .md && resourceDirname =~ /[\\\\/]hrw[\\\\/]docs[\\\\/]guide$/"
         }
       ],
       "explorer/context": [
         {
           "command": "hrw.compilationReport",
           "when": "resourceExtname == .mo"
+        },
+        {
+          "command": "hrw.openGuideChapterFile",
+          "when": "resourceExtname == .md && resourceDirname =~ /[\\\\/]hrw[\\\\/]docs[\\\\/]guide$/"
         }
       ]
     }
