@@ -87,6 +87,9 @@ pub struct FlattenView {
     /// The source's colouring, line by line (`crate::source_tokens::colour_lines`):
     /// the same Rumoca-over-lexer colouring HRW's source pane paints.
     pub source_colours: Option<Vec<Vec<crate::source_tokens::ColourSpan>>>,
+    /// The instance tree Flatten was given (`crate::instance_tree`), when the caller
+    /// has Instantiate's value; drawn as the left column's other tab.
+    pub tree: Option<crate::instance_tree::TreeNode>,
 }
 
 /// Build the view from the Flatten and Resolve stages' values, the captured connection
@@ -146,6 +149,7 @@ pub fn build(
         connects,
         source: source_text.map(|t| t.lines().map(str::to_owned).collect()),
         source_colours: source_text.map(crate::source_tokens::colour_lines),
+        tree: None,
     }
 }
 
@@ -305,6 +309,7 @@ impl FlattenView {
             })).collect::<Vec<_>>(),
             "source": self.source,
             "source_colours": self.source_colours.as_deref().map(crate::source_tokens::colours_json),
+            "tree": self.tree.as_ref().map(crate::instance_tree::TreeNode::to_json),
         })
     }
 }
@@ -330,6 +335,19 @@ pub const FLATTEN_VIEW_CSS: &str = r#"
 .flatten-view .lit { background: #c9644233; border-radius: 3px; }
 .flatten-view .fv-hint { padding: 0.3rem 0.6rem; font-size: 0.85em; opacity: 0.75; }
 .flatten-view .fv-eq.hit, .flatten-view .fv-eq.holds-hit { background: #f2c94c55; }
+.flatten-view .fv-tabs { display: flex; gap: 0.25rem; align-items: center; }
+.flatten-view button.fv-tab { font: inherit; font-weight: 600; border: 1px solid transparent; border-radius: 4px;
+  background: none; color: inherit; padding: 0.1rem 0.5rem; cursor: pointer; opacity: 0.6; }
+.flatten-view button.fv-tab.on { opacity: 1; border-color: var(--vscode-panel-border, #8886); }
+.flatten-view .fv-tree { font: 12.5px/1.6 var(--vscode-editor-font-family, ui-monospace, monospace); padding: 0 0.6rem 0.5rem; }
+.flatten-view .fv-tree details > details, .flatten-view .fv-tree details > .fv-leaf { margin-left: 1.2rem; }
+.flatten-view .fv-tree summary { cursor: pointer; }
+.flatten-view .fv-leaf { padding-left: 0.95rem; }
+.flatten-view .fv-node-name { font-weight: 600; margin-right: 0.5rem; }
+.flatten-view .fv-node-type { opacity: 0.6; margin-right: 0.6rem; }
+.flatten-view .fv-facts { font: 11.5px system-ui, sans-serif; opacity: 0.85; }
+.flatten-view .fv-node.disabled { opacity: 0.5; font-style: italic; }
+.flatten-view .fv-node.on .fv-node-name { text-decoration: underline; }
 .flatten-view mark.fv-found { color: inherit; background: #ffd54f70; border-radius: 2px; }
 .flatten-view mark.fv-found.via { background: #ffd54f30; }
 .flatten-view mark.fv-found.current { background: #ffd54fb0; outline: 1px solid #ffd54f; }
@@ -391,7 +409,7 @@ pub const FLATTEN_VIEW_JS: &str = r#"
   window.hrwDrawFlattenView = function (box, view, opts) {
     opts = opts || {};
     box.classList.add('flatten-view');
-    if (!view.source) box.classList.add('no-source');
+    if (!view.source && !view.tree) box.classList.add('no-source');
     const lit = (selector) => {
       for (const e of box.querySelectorAll('.lit')) e.classList.remove('lit');
       const found = Array.from(box.querySelectorAll(selector));
@@ -407,9 +425,39 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       const offset = row.getBoundingClientRect().top - col.getBoundingClientRect().top;
       col.scrollTop += offset - (title ? title.offsetHeight : 0) - 24;
     };
+    // The left column: the model as written, and the tree Instantiate gives Flatten
+    // (`instance_tree`), as two tabs when both exist.
+    const panes = {};
+    if (view.source || view.tree) {
+      const left = el('div', 'fv-col');
+      const title = el('div', 'fv-title fv-tabs');
+      left.append(title);
+      const tabs = [];
+      if (view.source) tabs.push(['written', 'The model as written']);
+      if (view.tree) tabs.push(['tree', 'The tree Flatten is given']);
+      for (const [key, label] of tabs) {
+        const tab = el(tabs.length > 1 ? 'button' : 'span', 'fv-tab', label);
+        tab.dataset.pane = key;
+        title.append(tab);
+        const pane = el('div', 'fv-pane');
+        pane.dataset.pane = key;
+        panes[key] = pane;
+        left.append(pane);
+      }
+      const choose = (key) => {
+        for (const pane of Object.values(panes)) pane.hidden = pane.dataset.pane !== key;
+        for (const tab of title.querySelectorAll('.fv-tab')) tab.classList.toggle('on', tab.dataset.pane === key);
+      };
+      title.addEventListener('click', (e) => {
+        const tab = e.target.closest('button.fv-tab');
+        if (tab) choose(tab.dataset.pane);
+      });
+      choose(tabs[0][0]);
+      box._choosePane = choose;
+      box.append(left);
+    }
     if (view.source) {
-      const col = el('div', 'fv-col');
-      col.append(el('div', 'fv-title', 'The model as written'));
+      const col = panes.written;
       const src = el('div', 'fv-src');
       const connectAt = new Map(view.connects.map((c) => [c.line, c]));
       const rows = [];
@@ -448,7 +496,6 @@ pub const FLATTEN_VIEW_JS: &str = r#"
         src.append(row);
       });
       col.append(src);
-      box.append(col);
       // *Find variable* in the source (`source_mentions`, placed by Rust as
       // [line, start16, end16, via]): mark every match, the current one strongest,
       // and bring the current one into view inside the column.
@@ -487,6 +534,7 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       col.append(el('div', 'fv-group', `${title} (${rows.length})`));
       for (const e of rows) {
         const row = el('div', 'fv-eq');
+        row.dataset.index = String(e.index);
         row.append(el('span', 'no', String(e.index)));
         paint(row, e.text, e.colours || [], 0, e.text.length);
         if (origin === 'component') row.append(el('span', 'why', e.detail));
@@ -510,7 +558,87 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       }
     }
     box.append(col);
+    if (view.tree) drawTree(panes.tree, view.tree);
   };
+
+  // The tree Flatten is given: each component under the class instance that owns it
+  // (Rust followed Instantiate's owner links), with what its class holds and what
+  // Flatten made of its subtree. A count of flat equations is a link that lights them.
+  function drawTree(pane, tree) {
+    const box = pane.closest('.flatten-view');
+    pane.append(el('div', 'fv-hint', 'Instantiate\u2019s instances, nested by its owner links. ' +
+      'Click a count of flat equations to light the equations Flatten made from that part of the tree. ' +
+      'The counts are of equations from equation sections; the equations connection sets make are ' +
+      'grouped by set on the right, and are not counted here.'));
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    function facts(n) {
+      const out = el('span', 'fv-facts');
+      if (n.disabled) {
+        out.append('disabled: its condition is false, so it does not exist');
+        return out;
+      }
+      if (n.class_equations !== null && n.class_equations !== undefined) {
+        let held = plural(n.class_equations, 'equation', 'equations') + ' in its class';
+        if (n.class_connections) held += ', ' + plural(n.class_connections, 'connect', 'connects');
+        out.append(held, ' \u2192 ');
+        if (n.flat_equations.length) {
+          const link = el('a', 'fv-link', plural(n.flat_equations.length, 'flat equation', 'flat equations'));
+          link.title = 'Light the equations Flatten made from this part of the tree';
+          link.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            for (const s of pane.querySelectorAll('.fv-node.on')) s.classList.remove('on');
+            ev.target.closest('.fv-node').classList.add('on');
+            const rows = Array.from(box.querySelectorAll('.fv-eq'))
+              .filter((r) => n.flat_equations.includes(Number(r.dataset.index)));
+            for (const e of box.querySelectorAll('.lit')) e.classList.remove('lit');
+            for (const r of rows) r.classList.add('lit');
+            if (rows[0]) {
+              const col = rows[0].closest('.fv-col');
+              const title = col.querySelector('.fv-title');
+              const offset = rows[0].getBoundingClientRect().top - col.getBoundingClientRect().top;
+              col.scrollTop += offset - (title ? title.offsetHeight : 0) - 24;
+            }
+          });
+          out.append(link);
+        } else {
+          out.append('no flat equations');
+        }
+        if (n.flat_asserts) out.append(', ' + plural(n.flat_asserts, 'assert', 'asserts'));
+      } else {
+        out.append(n.flat_variables ? 'a flat variable' : 'no flat variable');
+      }
+      return out;
+    }
+    function node(n, depth) {
+      const head = el('span', 'fv-node' + (n.disabled ? ' disabled' : ''));
+      head.append(el('span', 'fv-node-name', n.name));
+      if (n.type) head.append(el('span', 'fv-node-type', n.type));
+      head.append(facts(n));
+      if (!n.children.length) {
+        const leaf = el('div', 'fv-leaf');
+        leaf.append(head);
+        return leaf;
+      }
+      const d = el('details', 'fv-branch');
+      const s = el('summary');
+      s.append(head);
+      d.append(s);
+      d.open = depth === 0;
+      let built = false;
+      const fill = () => {
+        if (built) return;
+        built = true;
+        for (const c of n.children) d.append(node(c, depth + 1));
+      };
+      if (d.open) fill();
+      d.addEventListener('toggle', () => { if (d.open) fill(); });
+      return d;
+    }
+    const top = el('div', 'fv-tree');
+    top.append(node(tree, 0));
+    pane.append(top);
+  }
 })();
 "#;
 
@@ -727,6 +855,93 @@ mod tests {
             out["after_eq"],
             json!(["line 3  connect(src.p, R.p);", "eq [\"equations\",\"2\"]"]),
             "an equation lights its set's line"
+        );
+    }
+
+    /// **The tree tab draws Instantiate's tree, and a node's count lights exactly the
+    /// equations of its subtree**: with source and tree both present the left column
+    /// has two tabs, the tree's branches nest by owner links, and clicking `R`'s count
+    /// lights R's equation and not the connection equation.
+    #[test]
+    fn the_tree_tab_lights_a_subtrees_equations() {
+        let flatten = json!({
+            "equations": [
+                { "residual": sub(var_ref("R.v"), var_ref("R.p.v")), "origin": { "ComponentEquation": { "component": "R" } } },
+                { "residual": sub(var_ref("src.p.v"), var_ref("R.p.v")), "origin": { "Connection": { "lhs": "src.p.v", "rhs": "R.p.v" } } },
+            ],
+            "variables": { "R.v": { "variability": "Empty" } }
+        });
+        let qn =
+            |p: &str| json!({ "parts": p.split('.').map(|s| json!([s, []])).collect::<Vec<_>>() });
+        let instantiate = json!({
+            "classes": {
+                "1": { "owner_component_id": null, "equations": [], "connections": [1] },
+                "16": { "owner_component_id": 15, "equations": [1], "connections": [] }
+            },
+            "components": {
+                "15": { "owner_class_id": 1, "qualified_name": qn("R"), "type_name": "Resistor" },
+                "18": { "owner_class_id": 16, "qualified_name": qn("R.v"), "type_name": "SI.Voltage" }
+            },
+            "disabled_components": ["R.heatPort"]
+        });
+        let mut view = build(&flatten, &[], None, Some("model M\nend M;"));
+        view.tree = crate::instance_tree::build(&instantiate, Some(&flatten), "M");
+        let page = format!(
+            "<!doctype html><html><head><style>{FLATTEN_VIEW_CSS}</style></head><body><div id=\"v\"></div>\
+             <script type=\"application/json\" id=\"d\">{}</script><script>{FLATTEN_VIEW_JS}</script></body></html>",
+            view.to_json().to_string().replace('<', "\\u003c")
+        );
+        let driver = r#"<script>
+          window.onerror = (m) => { document.getElementById('test-result').textContent = JSON.stringify({ error: String(m) }); };
+          (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const box = document.getElementById('v');
+          window.hrwDrawFlattenView(box, JSON.parse(document.getElementById('d').textContent), { paths: true });
+          const out = {};
+          out.tabs = Array.from(box.querySelectorAll('button.fv-tab')).map((t) => t.textContent);
+          out.tree_hidden_first = box.querySelector('.fv-pane[data-pane="tree"]').hidden;
+          box.querySelector('button.fv-tab[data-pane="tree"]').click();
+          out.tree_hidden_after = box.querySelector('.fv-pane[data-pane="tree"]').hidden;
+          const r = Array.from(box.querySelectorAll('.fv-tree details'))
+            .find((d) => d.querySelector('summary .fv-node-name').textContent === 'R');
+          r.open = true;
+          await wait(20); // a branch builds its children on its toggle event
+          out.members = Array.from(r.querySelectorAll(':scope > .fv-leaf .fv-node-name')).map((n) => n.textContent);
+          out.disabled = r.querySelector('.fv-node.disabled .fv-facts').textContent;
+          const link = r.querySelector('summary .fv-link');
+          out.link = link.textContent;
+          link.click();
+          out.lit = Array.from(box.querySelectorAll('.fv-eq.lit')).map((e) => e.dataset.index);
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+          })();
+        </script>"#;
+        let result = crate::compile_report::tests::drive_page(&page, "", driver);
+        let out: Value =
+            serde_json::from_str(&result).unwrap_or_else(|e| panic!("{result:?}: {e}"));
+        assert!(
+            out.get("error").is_none(),
+            "the page threw: {}",
+            out["error"]
+        );
+        assert_eq!(
+            out["tabs"],
+            json!(["The model as written", "The tree Flatten is given"])
+        );
+        assert_eq!(
+            out["tree_hidden_first"], true,
+            "the source is the first tab"
+        );
+        assert_eq!(out["tree_hidden_after"], false);
+        assert_eq!(out["members"], json!(["v", "heatPort"]));
+        assert_eq!(
+            out["disabled"],
+            "disabled: its condition is false, so it does not exist"
+        );
+        assert_eq!(out["link"], "1 flat equation");
+        assert_eq!(
+            out["lit"],
+            json!(["0"]),
+            "R's equation, not the connection equation"
         );
     }
 
