@@ -63,7 +63,7 @@ fn needs_right_parens(child: &Expression, parent_op: &OpBinary) -> bool {
     }
 }
 
-fn format_subscript(sub: &Subscript, out: &mut String) {
+fn format_subscript(sub: &Subscript, out: &mut String, refs: &mut Vec<PrintedRef>) {
     match sub {
         Subscript::Index { value, .. } => {
             out.push_str(&value.to_string());
@@ -72,12 +72,12 @@ fn format_subscript(sub: &Subscript, out: &mut String) {
             out.push(':');
         }
         Subscript::Expr { expr, .. } => {
-            format_expr_into(expr, out);
+            format_expr_into(expr, out, refs);
         }
     }
 }
 
-fn format_expr_into(expr: &Expression, out: &mut String) {
+fn format_expr_into(expr: &Expression, out: &mut String, refs: &mut Vec<PrintedRef>) {
     match expr {
         Expression::Binary { op, lhs, rhs, .. } => {
             let left_parens = needs_left_parens(lhs, op);
@@ -86,7 +86,7 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
             if left_parens {
                 out.push('(');
             }
-            format_expr_into(lhs, out);
+            format_expr_into(lhs, out, refs);
             if left_parens {
                 out.push(')');
             }
@@ -103,7 +103,7 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
             if right_parens {
                 out.push('(');
             }
-            format_expr_into(rhs, out);
+            format_expr_into(rhs, out, refs);
             if right_parens {
                 out.push(')');
             }
@@ -114,7 +114,7 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
             if need_parens {
                 out.push('(');
             }
-            format_expr_into(rhs, out);
+            format_expr_into(rhs, out, refs);
             if need_parens {
                 out.push(')');
             }
@@ -122,14 +122,22 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
         Expression::VarRef {
             name, subscripts, ..
         } => {
+            // Recorded as printed, so a reader of the text can tell which runs are
+            // variable references without matching the text (`format_expr_with_refs`).
+            let start = out.len();
             out.push_str(&name.to_string());
+            refs.push(PrintedRef {
+                start,
+                end: out.len(),
+                name: name.to_string(),
+            });
             if !subscripts.is_empty() {
                 out.push('[');
                 for (i, sub) in subscripts.iter().enumerate() {
                     if i > 0 {
                         out.push_str(", ");
                     }
-                    format_subscript(sub, out);
+                    format_subscript(sub, out, refs);
                 }
                 out.push(']');
             }
@@ -141,7 +149,7 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
                 if i > 0 {
                     out.push_str(", ");
                 }
-                format_expr_into(arg, out);
+                format_expr_into(arg, out, refs);
             }
             out.push(')');
         }
@@ -152,7 +160,7 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
                 if i > 0 {
                     out.push_str(", ");
                 }
-                format_expr_into(arg, out);
+                format_expr_into(arg, out, refs);
             }
             out.push(')');
         }
@@ -165,7 +173,7 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
         // formatting it was given.
         Expression::StringConversion { value, format, .. } => {
             out.push_str("String(");
-            format_expr_into(value, out);
+            format_expr_into(value, out, refs);
             match format {
                 StringConversionFormat::Options {
                     minimum_length,
@@ -181,13 +189,13 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
                             out.push_str(", ");
                             out.push_str(name);
                             out.push_str(" = ");
-                            format_expr_into(argument, out);
+                            format_expr_into(argument, out, refs);
                         }
                     }
                 }
                 StringConversionFormat::Format { value } => {
                     out.push_str(", format = ");
-                    format_expr_into(value, out);
+                    format_expr_into(value, out, refs);
                 }
             }
             out.push(')');
@@ -206,12 +214,12 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
                 } else {
                     out.push_str(" elseif ");
                 }
-                format_expr_into(cond, out);
+                format_expr_into(cond, out, refs);
                 out.push_str(" then ");
-                format_expr_into(then_expr, out);
+                format_expr_into(then_expr, out, refs);
             }
             out.push_str(" else ");
-            format_expr_into(else_branch, out);
+            format_expr_into(else_branch, out, refs);
         }
         // **Three different Modelica constructors, and HRW used to render all of
         // them as one.** Before the v0.10.0 rebase this arm ignored the variant's
@@ -233,7 +241,7 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
                 if i > 0 {
                     out.push_str(separator);
                 }
-                format_expr_into(e, out);
+                format_expr_into(e, out, refs);
             }
             out.push(close);
         }
@@ -243,20 +251,20 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
                 if i > 0 {
                     out.push_str(", ");
                 }
-                format_expr_into(e, out);
+                format_expr_into(e, out, refs);
             }
             out.push(')');
         }
         Expression::Range {
             start, step, end, ..
         } => {
-            format_expr_into(start, out);
+            format_expr_into(start, out, refs);
             out.push(':');
             if let Some(s) = step {
-                format_expr_into(s, out);
+                format_expr_into(s, out, refs);
                 out.push(':');
             }
-            format_expr_into(end, out);
+            format_expr_into(end, out, refs);
         }
         Expression::ArrayComprehension {
             expr,
@@ -265,7 +273,7 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
             ..
         } => {
             out.push('{');
-            format_expr_into(expr, out);
+            format_expr_into(expr, out, refs);
             out.push_str(" for ");
             for (i, idx) in indices.iter().enumerate() {
                 if i > 0 {
@@ -273,29 +281,29 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
                 }
                 out.push_str(&idx.name);
                 out.push_str(" in ");
-                format_expr_into(&idx.range, out);
+                format_expr_into(&idx.range, out, refs);
             }
             if let Some(f) = filter {
                 out.push_str(" if ");
-                format_expr_into(f, out);
+                format_expr_into(f, out, refs);
             }
             out.push('}');
         }
         Expression::Index {
             base, subscripts, ..
         } => {
-            format_expr_into(base, out);
+            format_expr_into(base, out, refs);
             out.push('[');
             for (i, sub) in subscripts.iter().enumerate() {
                 if i > 0 {
                     out.push_str(", ");
                 }
-                format_subscript(sub, out);
+                format_subscript(sub, out, refs);
             }
             out.push(']');
         }
         Expression::FieldAccess { base, field, .. } => {
-            format_expr_into(base, out);
+            format_expr_into(base, out, refs);
             out.push('.');
             out.push_str(field);
         }
@@ -305,9 +313,28 @@ fn format_expr_into(expr: &Expression, out: &mut String) {
 
 /// Render a `rumoca_core::Expression` as Modelica-like text.
 pub fn format_expr(expr: &Expression) -> String {
+    format_expr_with_refs(expr).0
+}
+
+/// One variable reference the printer wrote: its byte range in the text, and the
+/// name it printed there, which is the reference's own name in the tree.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrintedRef {
+    pub start: usize,
+    pub end: usize,
+    pub name: String,
+}
+
+/// [`format_expr`], and where in the text each variable reference was printed.
+///
+/// For colouring by meaning: the printer knows which runs it wrote from a
+/// `VarRef` node, so a view can classify those runs from the model's variables
+/// table without searching the text for names.
+pub fn format_expr_with_refs(expr: &Expression) -> (String, Vec<PrintedRef>) {
     let mut s = String::new();
-    format_expr_into(expr, &mut s);
-    s
+    let mut refs = Vec::new();
+    format_expr_into(expr, &mut s, &mut refs);
+    (s, refs)
 }
 
 #[cfg(test)]

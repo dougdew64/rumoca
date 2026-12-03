@@ -6519,3 +6519,13 @@ editor's find-references, and "via component R" matches for a member the source 
   short. A modifier is reported only when its name is a component of the modified class,
   so `start =` is never claimed to be an instance.
 
+## 2026-12-03 (late) — Flatten's equations coloured by meaning, from the flat model itself
+
+**Doug asked for colouring in the Flatten view's equation list.** Rumoca's classifier needs a
+parsed file, which a printed `0 = R.v - …` is not, so the base is HRW's lexer. The meaning layer
+needs no instrumentation: Flatten has already resolved every name, so the printer records where
+it wrote each variable reference (`expr_format::format_expr_with_refs`), and each is coloured by
+its `variability` in the flat model's variables table: parameter, constant or variable
+(`source_tokens::colour_printed`). Nothing matches printed text against names. Same palette as
+the source column, so a parameter looks the same on both sides.
+

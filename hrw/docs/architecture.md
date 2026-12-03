@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**83 modules, 104,429 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**83 modules, 104,579 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -151,6 +151,7 @@ showing 48 equations. They are derived now, and
 | `model_list.rs` | 849 |
 | `lab.rs` | 837 |
 | `screenshot.rs` | 832 |
+| `flatten_view.rs` | 823 |
 | `reduction_anim.rs` | 815 |
 | `canvas.rs` | 793 |
 | `capture_suite.rs` | 779 |
@@ -158,21 +159,20 @@ showing 48 equations. They are derived now, and
 | `find_bar.rs` | 742 |
 | `pantelides_ladder.rs` | 740 |
 | `spyplot.rs` | 738 |
-| `flatten_view.rs` | 732 |
 | `identifier_index.rs` | 688 |
 | `source_view.rs` | 681 |
+| `expr_format.rs` | 672 |
 | `sub_view_rows.rs` | 659 |
 | `live_trace.rs` | 654 |
-| `expr_format.rs` | 645 |
 | `plot_labels.rs` | 600 |
 | `modelica_lex.rs` | 595 |
 | `pre_lowering_anim.rs` | 531 |
 | `matrix_panes.rs` | 528 |
 | `artifact_pane.rs` | 514 |
 | `node_link_check.rs` | 512 |
+| `source_tokens.rs` | 504 |
 | `nav_view.rs` | 491 |
 | `specimen_source.rs` | 482 |
-| `source_tokens.rs` | 472 |
 | `promote.rs` | 452 |
 | `equation_sheet_view.rs` | 446 |
 | `sweep_watchdog.rs` | 430 |
@@ -200,7 +200,7 @@ showing 48 equations. They are derived now, and
 | `compile_caches.rs` | 100 |
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **104,429** |
+| **total** | **104,579** |
 <!-- END GENERATED module-sizes -->
 
 
