@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**78 modules, 99,299 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**78 modules, 99,302 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -122,7 +122,7 @@ showing 48 equations. They are derived now, and
 | `app/tests.rs` | 8,285 |
 | `worker.rs` | 7,271 |
 | `doc_citations.rs` | 6,489 |
-| `bridge.rs` | 5,726 |
+| `bridge.rs` | 5,729 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,981 |
 | `equation_sheet.rs` | 1,565 |
@@ -195,7 +195,7 @@ showing 48 equations. They are derived now, and
 | `compile_caches.rs` | 100 |
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **99,299** |
+| **total** | **99,302** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1725,7 +1725,7 @@ HRW depends on these Rumoca crates (all via path deps on `../crates/`):
 | `rumoca-compile` | `Session`, `SessionConfig`, `PhaseResult`, source-root loading |
 | `rumoca-ir-ast` | IR types (indirectly, via serde serialization) |
 | `rumoca-phase-instantiate` | `instantiate_model()` — InstanceOverlay |
-| `rumoca-phase-typecheck` | `typecheck_instanced()` — type assignment |
+| `rumoca-phase-typecheck` | `typecheck_instanced_with_unit_metadata_policy()`, called by the compile session — type assignment |
 | `rumoca-phase-structural` | `preparation_trace` (the real run's analyses and reduction records), `build_incidence()`, the `StructuralTrace` record types |
 | `rumoca-ir-dae` | `Dae` and `DaeView`, reached only through `dae.inspect(…)`; `Equation` types for expression formatting |
 | `rumoca-phase-solve` | `preparation_trace` (transforms, route, selection); `LoweredSolveModel` |

@@ -1724,9 +1724,12 @@ pub(crate) fn phase_source(stage: StageKind) -> Value {
             "instantiate_model_with_outcome_options (run by the compile session, compile_support.rs)",
             "crates/rumoca-compile",
         ),
+        // Was `typecheck_instanced` until the v0.11.0 tag, where the compile session
+        // began calling this policy-taking variant instead (#793). Same checker; it
+        // also returns the warnings a successful check produced.
         StageKind::Typecheck => (
             "crates/rumoca-phase-typecheck",
-            "typecheck_instanced",
+            "typecheck_instanced_with_unit_metadata_policy",
             "crates/rumoca-compile",
         ),
         // Flatten has no standalone entry point: it is extracted from the

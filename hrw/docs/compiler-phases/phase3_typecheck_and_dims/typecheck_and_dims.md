@@ -23,9 +23,12 @@ variability and causality constraints.
 pipeline (despite the doc directory numbering). This is intentional —
 dimensions and modifiers must be validated with full modification context
 (MLS §10.1), which is only available after instantiation has applied all
-modifications. The entry point for this path is `typecheck_instanced()`.
+modifications. The compile session enters this path through
+`typecheck_instanced_with_unit_metadata_policy()` (since v0.11.0's tag; it was
+`typecheck_instanced()`, which runs the same checker under the strict default
+and is still exported).
 
-Input: `InstancedTree` (from instantiation, via `typecheck_instanced()`)  
+Input: `InstancedTree` (from instantiation)  
 Output: `TypedTree` — same tree with `TypeId`s populated and `TypeTable` complete
 
 ---
