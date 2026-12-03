@@ -39,10 +39,14 @@ import { execFile } from 'child_process';
 import {
     ITEMS_FILE,
     ITEMS_SEEN_FILE,
+    OPEN_ACK_FILE,
+    OPEN_REQUEST_FILE,
     cargoReportArgs,
     findRepoRoot,
     isModelicaFile,
     itemsRecord,
+    openAck,
+    parseOpenRequest,
     repoRootFromExtension,
     reportOutPath,
     wasDelivered,
@@ -155,6 +159,8 @@ export function activate(context: vscode.ExtensionContext): void {
     if (fs.existsSync(requestPath)) {
         handleRequest();
     }
+
+    watchReportOpenRequests(context, bridgeDir, output);
 
     // ---- Debug-state publishing (`docs/ideas.md` #72) ----
     //
@@ -695,9 +701,60 @@ function registerReportCommand(
             }
             const bridgeDir = path.join(repoRoot, 'hrw', '.hrw-bridge');
             watchDeliveries(context, bridgeDir, output);
-            showReport(file, outPath, bridgeDir, output);
+            showReport(file, outPath, bridgeDir, output, path.basename(file, path.extname(file)));
         })
     );
+}
+
+/**
+ * Open the reports live HRW exports. *File → Export compilation report* writes
+ * the compile on screen to a page and then `report-open-request.json`; this
+ * shows the page in the same kind of tab the right-click command uses, and
+ * always replies in `report-open-ack.json`, because HRW reports a request
+ * nobody answered (`App::tick_report_open`).
+ */
+function watchReportOpenRequests(
+    context: vscode.ExtensionContext,
+    bridgeDir: string,
+    output: vscode.OutputChannel,
+): void {
+    const requestPath = path.join(bridgeDir, OPEN_REQUEST_FILE);
+    const reply = (ack: Record<string, unknown>): void => {
+        fs.writeFileSync(path.join(bridgeDir, OPEN_ACK_FILE), JSON.stringify(ack) + '\n');
+    };
+    const handle = (): void => {
+        if (!fs.existsSync(requestPath)) { return; }
+        let raw: unknown;
+        try {
+            raw = JSON.parse(fs.readFileSync(requestPath, 'utf-8'));
+        } catch {
+            return; // half-written; the change event for the finished write follows
+        }
+        fs.rmSync(requestPath, { force: true });
+        const request = parseOpenRequest(raw);
+        if (!request) {
+            output.appendLine(`Report open request ignored: not a version-1 request`);
+            return;
+        }
+        try {
+            if (!fs.existsSync(request.page)) {
+                throw new Error(`no page at ${request.page}`);
+            }
+            watchDeliveries(context, bridgeDir, output);
+            showReport(request.source, request.page, bridgeDir, output, request.model);
+            output.appendLine(`Opened exported report ${request.page}`);
+            reply(openAck(request.seq));
+        } catch (err) {
+            output.appendLine(`Exported report NOT opened: ${err}`);
+            reply(openAck(request.seq, err instanceof Error ? err.message : String(err)));
+        }
+    };
+    const watcher = vscode.workspace.createFileSystemWatcher(
+        new vscode.RelativePattern(vscode.Uri.file(bridgeDir), OPEN_REQUEST_FILE)
+    );
+    watcher.onDidCreate(handle);
+    watcher.onDidChange(handle);
+    context.subscriptions.push(watcher);
 }
 
 /**
@@ -745,14 +802,20 @@ function runCargo(args: string[], cwd: string): Promise<CargoResult> {
     });
 }
 
+/**
+ * Show a report page in its tab. `file` keys the tab (the model file, or for an
+ * export the source HRW compiled), so the right-click command and an export of
+ * the same model refresh one tab rather than opening two.
+ */
 function showReport(
     file: string,
     outPath: string,
     bridgeDir: string,
     output: vscode.OutputChannel,
+    model: string,
 ): void {
     const html = fs.readFileSync(outPath, 'utf-8');
-    const title = `Compilation: ${path.basename(file, '.mo')}`;
+    const title = `Compilation: ${model}`;
     let entry = reportPanels.get(file);
     if (!entry) {
         const created = vscode.window.createWebviewPanel(
@@ -762,15 +825,18 @@ function showReport(
             // The page draws itself from its embedded data with an inline script.
             { enableScripts: true, retainContextWhenHidden: true },
         );
-        entry = { panel: created, outPath };
-        reportPanels.set(file, entry);
+        const own = { panel: created, outPath };
+        entry = own;
+        reportPanels.set(file, own);
         created.onDidDispose(() => reportPanels.delete(file));
         // The tray changed: write the whole set for the prompt hook (or remove the
         // file when it is empty), and always answer the page, so a failed write
         // shows there instead of vanishing. There is one items file, so any other
         // report tab's set has just been replaced, and that page is told.
         created.webview.onDidReceiveMessage(message => {
-            const record = itemsRecord(message, outPath, Date.now());
+            // `own.outPath`, not the first call's: the tab may since show a page
+            // written elsewhere (an export of the same model).
+            const record = itemsRecord(message, own.outPath, Date.now());
             if (!record) { return; }
             const items = record.items as unknown[];
             try {
@@ -781,7 +847,7 @@ function showReport(
                 } else {
                     fs.writeFileSync(itemsPath, JSON.stringify(record, null, 2) + '\n');
                 }
-                output.appendLine(`Report items saved: ${items.length} from ${path.basename(outPath)}`);
+                output.appendLine(`Report items saved: ${items.length} from ${path.basename(own.outPath)}`);
                 void created.webview.postMessage({ kind: 'items-saved', count: items.length });
                 for (const other of reportPanels.values()) {
                     if (other.panel !== created) {

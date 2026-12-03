@@ -1540,7 +1540,14 @@ mod tests {
         ///   the single setter does not, while costing ~20 call sites across `app.rs`
         ///   and its tests where `app.notice` reads plainly today. Recorded as
         ///   considered and declined, not deferred.
-        const MAX_APP_FIELDS: usize = 60;
+        ///
+        /// **Raised to 61 on 2026-12-03 for `report_open`**, the request *File → Export
+        /// compilation report* has sent VS Code, held until the extension answers or
+        /// the wait runs out. It belongs to a menu action, not to any pane, and the
+        /// frame loop must poll it, as it polls the live-debug handshake
+        /// (`pending_live_debug`, already here). It is one `Option` of a grouping
+        /// struct, `PendingReportOpen`, rather than loose fields.
+        const MAX_APP_FIELDS: usize = 61;
 
         let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
             .expect("app.rs must be readable");

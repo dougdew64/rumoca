@@ -201,6 +201,19 @@ pub(crate) const SCRATCH_POLL_INTERVAL: std::time::Duration =
 /// Named and shared with the pre-warm so the two waits cannot drift apart.
 const LIVE_DEBUG_ACK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
 
+/// How long *Export compilation report* waits for VS Code to say it opened the
+/// page before telling Doug it did not. The extension answers in well under a
+/// second when it is running; silence past this means it is not, or is stale.
+const REPORT_OPEN_ACK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// An exported report VS Code has been asked to open, awaiting its reply.
+struct PendingReportOpen {
+    seq: u64,
+    page: PathBuf,
+    model: String,
+    sent: std::time::Instant,
+}
+
 // **THE END OF A LIVE SESSION DOES NOT RELEASE THE ANCHOR BREAKPOINT**, and the
 // code that used to do it is gone rather than gated (`docs/ideas.md` #74).
 //
@@ -936,6 +949,9 @@ pub struct App {
     show_settings: bool,
     show_help: bool,
     show_about: bool,
+    /// *Export compilation report*'s request to VS Code, until it answers or the
+    /// wait runs out ([`App::tick_report_open`]).
+    report_open: Option<PendingReportOpen>,
 
     // ---- 8. Generic field help ----
     // Doc comments harvested from the Rumoca crates whose types the panes render,
@@ -1846,6 +1862,7 @@ impl App {
             show_settings: false,
             show_help: false,
             show_about: false,
+            report_open: None,
             field_help: field_help::FieldHelp::load(),
             // The same handle the end-of-pass callback writes into.
             copy_sink: sink,
@@ -3144,6 +3161,98 @@ impl App {
     /// One function so the shown text and the recorded text cannot drift apart.
     fn notify(&mut self, message: impl Into<String>) {
         self.set_notice(Some(message.into()));
+    }
+
+    /// Whether *Export compilation report* has a finished compile to write.
+    fn can_export_report(&self) -> bool {
+        !self.compiling && self.model.is_some() && self.selected.is_some()
+    }
+
+    /// *File → Export compilation report*: write the loaded compile to a report page
+    /// under `bridge` and ask VS Code to open it.
+    ///
+    /// **The stages written are the ones on screen**, `self.stages`, passed to the
+    /// same writer `hrw --report` uses ([`crate::compile_report::export_report`]); HRW
+    /// does not compile again, so the page is the run Doug was looking at (Doug's
+    /// decision, 2026-12-03). The open is acknowledged by the extension and checked
+    /// in [`Self::tick_report_open`], so a page that never opened is reported.
+    pub(crate) fn export_compilation_report(&mut self, bridge: &std::path::Path) {
+        if !self.can_export_report() {
+            self.notify("Nothing to export: load a model and let it finish compiling");
+            return;
+        }
+        let (Some(model), Some(selected)) = (self.model.clone(), self.selected.clone()) else {
+            return;
+        };
+        let source = selected.display().to_string();
+        let out = bridge.join("reports").join(format!("{model}.html"));
+        let page =
+            match crate::compile_report::export_report(&model, &source, &self.stages, Some(out)) {
+                Ok(page) => page,
+                Err(e) => {
+                    self.notify(format!("Export failed: {e}"));
+                    return;
+                }
+            };
+        diagnostics::record_action("export-report", model.clone());
+        let seq = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as u64);
+        if let Err(e) = crate::compile_report::request_open(bridge, &page, &model, &source, seq) {
+            self.notify(format!(
+                "{model}'s report is at {}, but VS Code could not be asked to open it: {e}",
+                page.display()
+            ));
+            return;
+        }
+        self.notify(format!(
+            "Exported {model}'s compilation report; waiting for VS Code to open it"
+        ));
+        self.report_open = Some(PendingReportOpen {
+            seq,
+            page,
+            model,
+            sent: std::time::Instant::now(),
+        });
+    }
+
+    /// Settle a pending report open: VS Code opened it, refused it, or never
+    /// answered. **Silence is reported** (the must-fire rule): with the extension
+    /// not running, or built before this feature, nothing opens, and without this
+    /// the notice would still read "waiting".
+    fn tick_report_open(&mut self, ctx: &egui::Context, bridge: &std::path::Path) {
+        let Some(pending) = &self.report_open else {
+            return;
+        };
+        let message = match crate::compile_report::read_open_ack(bridge, pending.seq) {
+            crate::compile_report::OpenAck::Opened => format!(
+                "{}'s compilation report is open in VS Code ({})",
+                pending.model,
+                pending.page.display()
+            ),
+            crate::compile_report::OpenAck::Failed(why) => format!(
+                "VS Code could not open {}'s report ({why}); the page is at {}",
+                pending.model,
+                pending.page.display()
+            ),
+            crate::compile_report::OpenAck::Pending
+                if pending.sent.elapsed() >= REPORT_OPEN_ACK_TIMEOUT =>
+            {
+                format!(
+                    "VS Code did not answer within {} s, so {}'s report did not open: is the \
+                     HRW Bridge extension running, and rebuilt since this feature? The page is at {}",
+                    REPORT_OPEN_ACK_TIMEOUT.as_secs(),
+                    pending.model,
+                    pending.page.display()
+                )
+            }
+            crate::compile_report::OpenAck::Pending => {
+                ctx.request_repaint_after(std::time::Duration::from_millis(200));
+                return;
+            }
+        };
+        self.report_open = None;
+        self.notify(message);
     }
 
     /// Set or clear the notice — **the single place `self.notice` is written.**
@@ -5971,6 +6080,22 @@ impl App {
                         ui.close();
                     }
                     ui.separator();
+                    if ui
+                        .add_enabled(
+                            self.can_export_report(),
+                            egui::Button::new("Export compilation report"),
+                        )
+                        .on_hover_text(
+                            "Write the compile on screen to a report page and open it in \
+                             VS Code, to gather items and ask Claude about them",
+                        )
+                        .on_disabled_hover_text("Load a model and let it finish compiling")
+                        .clicked()
+                    {
+                        self.export_compilation_report(crate::bridge::BRIDGE_DIR.as_ref());
+                        ui.close();
+                    }
+                    ui.separator();
                     if ui.button("Settings…").clicked() {
                         self.show_settings = true;
                         ui.close();
@@ -7470,6 +7595,7 @@ impl App {
         // first Debug click does not pay for it. No-op after the first few
         // frames. See `Prewarm`.
         self.tick_prewarm(ui.ctx());
+        self.tick_report_open(ui.ctx(), crate::bridge::BRIDGE_DIR.as_ref());
 
         // The screenshot channel runs here, after `drain_worker` so `compiling`
         // reflects this frame rather than the last one: it dispatches links and has to

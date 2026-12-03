@@ -11,10 +11,14 @@ import { fileURLToPath } from 'node:url';
 import {
     ITEMS_FILE,
     ITEMS_SEEN_FILE,
+    OPEN_ACK_FILE,
+    OPEN_REQUEST_FILE,
     cargoReportArgs,
     findRepoRoot,
     itemsRecord,
     isModelicaFile,
+    openAck,
+    parseOpenRequest,
     repoRootFromExtension,
     reportOutPath,
     wasDelivered,
@@ -175,6 +179,33 @@ describe('report command helpers', () => {
         }
         for (const field of itemReads) {
             assert.ok(field in record.items[0], `the hook reads item "${field}", which the extension does not write`);
+        }
+    });
+
+    it('reads HRW\'s open request and answers it the way HRW reads the answer', () => {
+        assert.deepEqual(
+            parseOpenRequest({ version: 1, seq: 7, page: '/r/Rover.html', model: 'Rover', source: '/m/Rover.mo' }),
+            { seq: 7, page: '/r/Rover.html', model: 'Rover', source: '/m/Rover.mo' },
+        );
+        for (const bad of [null, {}, { version: 2, seq: 1, page: '/p' }, { version: 1, page: '/p' },
+            { version: 1, seq: 1, page: '' }]) {
+            assert.equal(parseOpenRequest(bad), undefined, JSON.stringify(bad));
+        }
+        assert.deepEqual(openAck(7), { seq: 7, opened: true });
+        assert.deepEqual(openAck(7, 'no page'), { seq: 7, opened: false, error: 'no page' });
+
+        // The other side is Rust (hrw/src/compile_report.rs). A renamed file or
+        // field would leave HRW waiting out its timeout on every export.
+        const rust = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'compile_report.rs'), 'utf-8');
+        assert.ok(rust.includes(`OPEN_REQUEST_FILE: &str = "${OPEN_REQUEST_FILE}"`));
+        assert.ok(rust.includes(`OPEN_ACK_FILE: &str = "${OPEN_ACK_FILE}"`));
+        const writer = rust.slice(rust.indexOf('pub fn request_open'), rust.indexOf('pub enum OpenAck'));
+        for (const field of ['version', 'seq', 'page', 'model', 'source']) {
+            assert.ok(writer.includes(`"${field}":`), `HRW writes "${field}"`);
+        }
+        const reader = rust.slice(rust.indexOf('pub fn read_open_ack'));
+        for (const field of Object.keys(openAck(1, 'x'))) {
+            assert.ok(reader.includes(`ack["${field}"]`), `HRW reads "${field}"`);
         }
     });
 

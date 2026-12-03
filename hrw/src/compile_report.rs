@@ -24,6 +24,15 @@
 //! and a stage that was not reached says so in its note
 //! ([`crate::worker::Stage::says_not_reached`]) rather than looking empty.
 //!
+//! # Exporting from live HRW
+//!
+//! *File → Export compilation report* in the app writes the compile on screen
+//! through [`export_report`], the same writer `--report` uses, and then asks the
+//! extension to open the page ([`request_open`], answered through
+//! [`read_open_ack`]). Nothing is compiled again, so the page is the run Doug
+//! was looking at (his decision, 2026-12-03: an export is a fuller context
+//! capture, and questions are asked from it).
+//!
 //! # Gathering items for a question
 //!
 //! In a VS Code tab, every stage and tree row has a `+`, and selected text has an
@@ -150,14 +159,25 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         return Err("the worker returned no compilation result".into());
     };
     let model = model.unwrap_or_else(|| source.clone());
-    let mut data = report_data(&model, &source, &stages);
+    export_report(&model, &source, &stages, args.out.clone())
+}
+
+/// Write the page and its JSON for a compile that has already run; returns the
+/// page's path. **The one writer of reports**: `--report` calls it after compiling,
+/// and live HRW's *Export compilation report* calls it with the stages on screen,
+/// so an export is exactly the run Doug was looking at, never a recompile.
+/// `out` defaults to `.hrw-bridge/reports/<model>.html`.
+pub fn export_report(
+    model: &str,
+    source: &str,
+    stages: &StageBundle,
+    out: Option<PathBuf>,
+) -> Result<PathBuf, String> {
+    let mut data = report_data(model, source, stages);
     // A fresh identity per write: the page and its JSON share it, and the hook
     // refuses to resolve an item whose report_id the JSON no longer carries.
-    let written_ms = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis());
-    data["report_id"] = serde_json::Value::String(format!("{model}@{written_ms}"));
-    let out = args.out.clone().unwrap_or_else(|| {
+    data["report_id"] = serde_json::Value::String(format!("{model}@{}", now_ms()));
+    let out = out.unwrap_or_else(|| {
         Path::new(crate::bridge::BRIDGE_DIR)
             .join("reports")
             .join(format!("{model}.html"))
@@ -171,6 +191,76 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
     std::fs::write(&out, render_html(&data))
         .map_err(|e| format!("write {}: {e}", out.display()))?;
     Ok(out)
+}
+
+fn now_ms() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis())
+}
+
+/// HRW asks the VS Code extension to open an exported report by writing this file
+/// in the bridge directory (`hrw/vscode-extension/src/extension.ts` watches it).
+pub const OPEN_REQUEST_FILE: &str = "report-open-request.json";
+/// The extension's reply to an open request, carrying the request's `seq`.
+pub const OPEN_ACK_FILE: &str = "report-open-ack.json";
+
+/// Ask VS Code to open `page` in a tab. `seq` identifies this request, so its
+/// reply can be told from an older one.
+pub fn request_open(
+    bridge: &Path,
+    page: &Path,
+    model: &str,
+    source: &str,
+    seq: u64,
+) -> Result<(), String> {
+    let request = serde_json::json!({
+        "version": 1,
+        "seq": seq,
+        "page": page.display().to_string(),
+        "model": model,
+        "source": source,
+    });
+    std::fs::create_dir_all(bridge).map_err(|e| format!("create {}: {e}", bridge.display()))?;
+    let file = bridge.join(OPEN_REQUEST_FILE);
+    std::fs::write(&file, request.to_string()).map_err(|e| format!("write {}: {e}", file.display()))
+}
+
+/// What the extension said about open request `seq`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OpenAck {
+    /// No reply to this request yet (or only a reply to an older one).
+    Pending,
+    /// The report is open in a VS Code tab.
+    Opened,
+    /// The extension could not open it, and says why.
+    Failed(String),
+}
+
+/// Read the extension's reply to request `seq`, consuming it when it is this
+/// request's. A reply to another `seq` is left alone and reads as `Pending`.
+pub fn read_open_ack(bridge: &Path, seq: u64) -> OpenAck {
+    let file = bridge.join(OPEN_ACK_FILE);
+    let Ok(text) = std::fs::read_to_string(&file) else {
+        return OpenAck::Pending;
+    };
+    let Ok(ack) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return OpenAck::Pending;
+    };
+    if ack["seq"].as_u64() != Some(seq) {
+        return OpenAck::Pending;
+    }
+    let _ = std::fs::remove_file(&file);
+    if ack["opened"] == true {
+        OpenAck::Opened
+    } else {
+        OpenAck::Failed(
+            ack["error"]
+                .as_str()
+                .unwrap_or("the extension gave no reason")
+                .to_owned(),
+        )
+    }
 }
 
 /// The JSON written beside a page: `Rover.html` → `Rover.json`. It holds exactly
