@@ -1,0 +1,32 @@
+{
+  "specimen": "specimens/Drivetrain.mo",
+  "title": "The tree Instantiate leaves for Flatten",
+  "question": "Instantiate has worked out every instance. What does the tree it hands to Flatten look like?",
+  "stops": [
+    {
+      "stage": "instantiate",
+      "path": ["classes", "1"],
+      "text": "**The root: Drivetrain itself**, a class instance with no owner (`owner_component_id` is null).\n\nInstantiate does not store a nested tree. It keeps two flat tables keyed by instance id, `classes` and `components`, and **the links between their rows are the tree**."
+    },
+    {
+      "stage": "instantiate",
+      "path": ["components", "15"],
+      "text": "**The resistor `R`**, a component whose `owner_class_id` is 1: it belongs to the root. Its `type_name` is the MSL `Resistor`, and its `qualified_name` is already the path `R`."
+    },
+    {
+      "stage": "instantiate",
+      "path": ["classes", "16"],
+      "text": "**`R`'s class instance**: the Resistor class, instantiated once for `R` (`owner_component_id` 15).\n\nIt carries the Resistor's own equations, eight of them, still written in the class's local names: the first is `0 = p.i + n.i`, not `0 = R.p.i + R.n.i`. Renaming them is Flatten's job."
+    },
+    {
+      "stage": "instantiate",
+      "path": ["components", "18"],
+      "text": "**`R.v`**, a component of that class instance (`owner_class_id` 16), so it lives inside `R`. The source never writes `R.v`; Instantiate made it by instantiating the Resistor's member `v` for `R`."
+    },
+    {
+      "stage": "instantiate",
+      "path": ["components", "21"],
+      "text": "**Three levels down: `R.p.v`.** Its `owner_class_id` is 20, the class instance of the pin `R.p` (component 19), whose own owner is 16, `R`'s class instance, whose owner is `R`, which belongs to the root.\n\nFollowing owner links upward from any component reaches the root. That is the tree Flatten turns into one flat list."
+    }
+  ]
+}
