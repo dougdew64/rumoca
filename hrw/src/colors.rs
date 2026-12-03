@@ -237,9 +237,11 @@ pub fn syntax_color(kind: crate::modelica_lex::TokenKind, dark_mode: bool) -> Op
 /// it (`source_tokens::page_css`), so the views cannot colour Modelica differently.
 ///
 /// The kinds the lexer also knows reuse [`syntax_color`] exactly, so text that does not
-/// parse (and so falls back to the lexer) looks the same. Variables and operators stay
-/// in the default colour, as identifiers do, so clickable and tracked highlights remain
-/// the loudest thing on screen.
+/// parse (and so falls back to the lexer) looks the same. Operators stay in the default
+/// colour; every kind of name has its own, so plain text means "not a classified name".
+/// (Variables were plain until 2026-12-03, which made an equation's unknowns look
+/// uncoloured beside its parameters. The source pane's found and clickable names are
+/// marked by background and underline, so a variable's colour does not compete.)
 pub fn semantic_color(
     kind: crate::source_tokens::SemanticKind,
     dark_mode: bool,
@@ -258,7 +260,12 @@ pub fn semantic_color(
         (K::Parameter, false) => Some(Color32::from_rgb(0x00, 0x10, 0x80)),
         (K::Constant, true) => Some(Color32::from_rgb(0x4F, 0xC1, 0xFF)),
         (K::Constant, false) => Some(Color32::from_rgb(0x00, 0x70, 0xC1)),
-        (K::Variable | K::Operator, _) => None,
+        // A colour of its own, not the default text colour: in an equation the
+        // variables are the unknowns, and uncoloured read as "missed" beside the
+        // coloured parameters (Doug, 2026-12-03). Crimson, the one hue left free.
+        (K::Variable, true) => Some(Color32::from_rgb(0xF2, 0x8F, 0xBF)),
+        (K::Variable, false) => Some(Color32::from_rgb(0xA0, 0x00, 0x5A)),
+        (K::Operator, _) => None,
     }
 }
 
@@ -278,6 +285,32 @@ mod tests {
             dark, OK_GREEN,
             "dark ok_color should match OK_GREEN constant"
         );
+    }
+
+    /// **Every kind of name has a colour of its own**, in both themes: none is the
+    /// default text colour (which reads as "not coloured"), and no two kinds share one.
+    #[test]
+    fn every_kind_of_name_has_its_own_colour() {
+        use crate::source_tokens::SemanticKind as K;
+        for dark in [true, false] {
+            let coloured: Vec<(K, Color32)> = K::ALL
+                .iter()
+                .filter(|k| **k != K::Operator)
+                .map(|&k| {
+                    let c = semantic_color(k, dark)
+                        .unwrap_or_else(|| panic!("{k:?} has no colour (dark: {dark})"));
+                    (k, c)
+                })
+                .collect();
+            let names = [K::Parameter, K::Variable, K::Constant, K::Function];
+            for (k, c) in coloured.iter().filter(|(k, _)| names.contains(k)) {
+                for (other, oc) in &coloured {
+                    if other != k {
+                        assert_ne!(c, oc, "{k:?} and {other:?} share a colour (dark: {dark})");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
