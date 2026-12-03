@@ -6272,3 +6272,31 @@ types' docs); a test pins the `Auto` split against `simulate_with_diagnostics`; 
 passages. **Two open items are Doug's**: whether a failed Resolve should show the recovered tree,
 and whether to drop the fork's unused `watch_prepare_for_solve`. The full list is in
 `docs/tech-debt.md`. The `crates/` commits cost one MSL re-parse on the next launch.
+
+## 2026-12-02 — The compilation report, and charter v1.20: Claude is the center, so build for VS Code
+
+**What happened.** Comparing HRW's Q&A with the ila textbook's (select text in a browser
+page in VS Code, send it, ask in the chat), Doug found Rumoca already serves a browser UI:
+`rumoca sim` on an interactive scenario runs a native simulation with an HTTP and WebSocket
+server (`rumoca_sim::web`, `rumoca-transport-websocket`), and Rumoca's VS Code extension
+shows the page in a tab. Its batch runs write a self-contained results report
+(`build_results_html_document`). Both existed before HRW began in July.
+
+**Decided, in order.** A live page served by Rumoca was considered, then a fork-only
+`crates/rumoca-observatory` crate behind a route hook, then dropped for a **static report**
+when Doug saw the results report: a report needs no server, so HRW can write it itself with
+no `crates/` change. Built: `hrw --report --file <Model.mo>` (or `--msl <Name>`)
+(`src/compile_report.rs`), the VS Code command *HRW: Compilation Report for This File*,
+and *Send to Claude* on the page, delivered by the hook on Doug's **next message, once**
+(`context_hook::report_selection`; Doug chose that over waiting for `?`). The selection is
+frozen by the click, the binding the Question Bar gave questions on 2026-11-07.
+
+**Charter v1.20, ratified by Doug:** Decision 5 forbids only a standalone web app; Decision
+20 makes VS Code the default home for anything built. His words: *"you are the center of
+gravity of my learning experience, not HRW."*
+
+**Found on the way.** The extension is installed as a symlink, so `context.extensionPath`
+is the link and "two up" was `~/.vscode`; the arithmetic-only test missed it, and a test
+against the real install now covers it. Upstream: `examples/simulation/rumoca-scenario.ball.toml`
+fails as documented, because an empty `[signals]` makes `requires_scheduled_loop` true.
+Not yet in `docs/upstream-issues.md`.
