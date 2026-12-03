@@ -10559,6 +10559,27 @@ fn source_mentions_come_from_the_real_compile() {
             (31, "R".to_owned(), via("R")),
         ]
     );
+    // A modifier's name is the member it sets: `R` in `Resistor R(R = 0.5)` is
+    // `R.R`, found exactly, beside the declared `R` it belongs to.
+    assert_eq!(
+        lines_of("Drivetrain", "R.R"),
+        vec![
+            (12, "R".to_owned(), via("R")),
+            (12, "R".to_owned(), None),
+            (30, "R".to_owned(), via("R")),
+            (31, "R".to_owned(), via("R")),
+        ]
+    );
+    // The leading part of a reference in an equation names its component:
+    // `load` in `when load.w > maxSpeed` holds `load.phi` too.
+    let phi = lines_of("GearWithBrake", "load.phi");
+    let lines: Vec<u32> = phi.iter().map(|(l, _, _)| *l).collect();
+    assert_eq!(lines, vec![33, 47, 50, 54, 57, 59, 65], "{phi:?}");
+    assert!(
+        phi.iter()
+            .all(|(_, text, via)| text == "load" && via.as_deref() == Some("load")),
+        "{phi:?}"
+    );
     let x: Vec<(u32, String, Option<String>)> = lines_of("HarmonicOscillator", "x");
     assert!(
         x.iter().all(|(_, text, via)| text == "x" && via.is_none()),

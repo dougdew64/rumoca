@@ -213,11 +213,10 @@ pub(crate) fn specimen_source_ui(
                     }
                     if let Some(name) = tracked_identifier {
                         ui.weak(crate::find_bar::source_count_label(name, mentions))
-                            .on_hover_text(
-                                "Occurrences Rumoca's name resolution tied to this variable \
-                                 during the compile, or to a component it belongs to \
-                                 (marked lighter). The arrows visit them before the stages.",
-                            );
+                            .on_hover_text(format!(
+                                "{} The arrows visit them before the stages.",
+                                crate::source_mentions::SOURCE_COUNT_HOVER
+                            ));
                     }
                     source.placed.as_ref().map_or(&[], |(_, p)| p.as_slice())
                 }
