@@ -742,7 +742,8 @@ pub(crate) const CSS: &str = r#"
 body { font: 14px/1.5 var(--vscode-font-family, system-ui, sans-serif);
   color: var(--vscode-foreground, CanvasText); background: var(--vscode-editor-background, Canvas);
   margin: 0; }
-main { max-width: 1100px; margin: 0 auto; padding: 1rem 1.5rem 3rem; }
+/* The page fills its tab (Doug, 2026-12-03). */
+main { max-width: none; margin: 0; padding: 1rem 1.5rem 3rem; }
 h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .meta { opacity: 0.75; font-size: 0.9em; margin-bottom: 1rem; }
 .stage { border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px; margin: 0.5rem 0; }
