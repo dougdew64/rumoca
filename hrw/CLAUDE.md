@@ -595,8 +595,13 @@ the next phase touches — is procedure and lives there.
 > the bridge extension's *HRW: Compilation Report for This File* runs it and shows it, and
 > *Send to Claude* on the page reaches the next prompt through the hook, once. Today it shows
 > each stage's outcome, note, provenance and value tree; stage-specific views come next, one at
-> a time, each retiring its egui pane only once it proves better. **Claude cannot see a webview
-> yet**: no browser is installed for headless rendering, so page layout is verified by Doug.
+> a time, each retiring its egui pane only once it proves better. **Claude can see a page**
+> (2026-12-03): `chromium-browser --headless --no-sandbox --screenshot=<png> file://<page>`
+> renders a static view, and Doug still verifies interaction inside the VS Code webview.
+> **Doug's decisions of 2026-12-03 extend this** (`DECISIONS.md`, *one set of views*): one
+> implementation per view, live or exported; logic stays in Rust; export never recompiles;
+> HRW's Question Bar moves into the report, where the page gathers items and the question is
+> typed in chat.
 >
 > ### ⟶ THE 0.11.0 REBASE IS IN PROGRESS, on `hrw-rebase-0.11.0` — started 2026-11-28
 >

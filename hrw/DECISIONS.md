@@ -6371,3 +6371,32 @@ holds them.
 **Closed 2026-12-03:** Doug's smoke test passed, and the branch was force-pushed. Doug also
 ruled that `crates/` commits drop the Claude co-author line (`running-things.md`, *Touching a
 Rumoca crate*).
+
+## 2026-12-03 — One set of views, live or exported; the Question Bar moves into the report
+
+**Doug's decisions, not yet in the charter** (he wants more discussion before amending it):
+
+- **Two periods.** While ramping up, Doug works in VS Code: he right-clicks a `.mo` file for
+  a compilation report, and perhaps a simulation report, and asks Claude about it. Once ramped
+  up, he works mainly in live HRW, and exports a report when he wants to ask Claude about a
+  model. Decisions 8, 19 and 20 were written for the first period only.
+- **Option 3: HRW's views become VS Code pages**, one implementation of each, fed either by a
+  running HRW or by an exported report. Chosen on accuracy: a view implemented twice, in egui
+  and in HTML, can disagree with itself. The rejected options were growing egui alongside the
+  report (two implementations) and building views in the report first and egui later (the port
+  is the copy).
+- **Logic stays in Rust**; a page only draws what Rust hands it. HRW's tests are Rust, so
+  anything a page computes would be untested.
+- **Doug installs Chromium** so Claude can render and screenshot a page. Until then only Doug
+  can verify a page's layout.
+- **An export is a fuller context capture, so HRW's Question Bar goes.** Questions are asked
+  only in VS Code, from an opened report. The Question Bar survives as part of the report's own
+  interface, so a question can reference several items of one compilation or simulation.
+  **The page gathers the items and the question is typed in chat** (Doug chose this over typing
+  it in the page): a webview cannot start Claude's turn, so typing in the page would need a
+  second message to deliver it, and this keeps Decision 8's split, the noun assembled by
+  mouse and the verb in words.
+
+**Rules that follow:** an export writes the bundle on screen and never recompiles; live and
+exported data come from one Rust serializer; and while an egui pane and its page counterpart
+both exist they are a duplicate, so the egui pane goes once its replacement is proven.
