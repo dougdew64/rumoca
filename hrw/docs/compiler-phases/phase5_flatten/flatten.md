@@ -11,6 +11,12 @@
 > struct listing below is out of date** (0.11.0 adds predefined, effective and record types and
 > record instances, among others): read the struct in `crates/rumoca-ir-flat/src/lib.rs`, not
 > this copy. The guide will name code rather than transcribe it.
+> **Also not true of this compile:** the claim below that each generated connection equation
+> carries its `connect()` span. On Drivetrain the spans on `Connection` and `FlowSum`
+> equations point at the connector member's declaration in the MSL (e.g. `NegativePin.mo`),
+> not at the `connect` in the model; `src/flatten_view.rs` links `connect` lines to equations
+> through Rumoca's recorded connection sets instead. Whether SPEC_0008 intends otherwise is
+> unchecked.
 
 ## Overview
 
