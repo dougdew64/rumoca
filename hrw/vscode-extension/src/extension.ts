@@ -37,13 +37,15 @@ import {
 } from './arm_verdict';
 import { execFile } from 'child_process';
 import {
-    SELECTION_FILE,
+    ITEMS_FILE,
+    ITEMS_SEEN_FILE,
     cargoReportArgs,
     findRepoRoot,
     isModelicaFile,
+    itemsRecord,
     repoRootFromExtension,
     reportOutPath,
-    selectionRecord,
+    wasDelivered,
 } from './report_command';
 
 const BRIDGE_DIR_NAME = '.hrw-bridge';
@@ -636,7 +638,10 @@ export function deactivate(): void {
 // own compile path and shows every stage in a tab. One panel per model file, so
 // re-running the command on the same file refreshes its tab instead of adding one.
 
-const reportPanels = new Map<string, vscode.WebviewPanel>();
+/** Open report tabs, keyed by model file, with the page each one shows. */
+const reportPanels = new Map<string, { panel: vscode.WebviewPanel; outPath: string }>();
+/** The bridge directory whose seen file is being watched, once a report has opened. */
+let watchedBridgeDir: string | undefined;
 
 function registerReportCommand(
     context: vscode.ExtensionContext,
@@ -688,9 +693,46 @@ function registerReportCommand(
                 );
                 return;
             }
-            showReport(file, outPath, path.join(repoRoot, 'hrw', '.hrw-bridge'), output);
+            const bridgeDir = path.join(repoRoot, 'hrw', '.hrw-bridge');
+            watchDeliveries(context, bridgeDir, output);
+            showReport(file, outPath, bridgeDir, output);
         })
     );
+}
+
+/**
+ * Tell a report page when the prompt hook has delivered its items. The hook
+ * writes `report-items-seen.json` naming the items file's mtime once it has
+ * printed the set; when that matches the current items file, the page that
+ * wrote it hears `items-delivered` and its next `+` starts a new set. Polled
+ * once a second, which is far faster than Doug types a question.
+ */
+function watchDeliveries(
+    context: vscode.ExtensionContext,
+    bridgeDir: string,
+    output: vscode.OutputChannel,
+): void {
+    if (watchedBridgeDir === bridgeDir) { return; }
+    watchedBridgeDir = bridgeDir;
+    const seenPath = path.join(bridgeDir, ITEMS_SEEN_FILE);
+    const itemsPath = path.join(bridgeDir, ITEMS_FILE);
+    fs.watchFile(seenPath, { interval: 1000 }, () => {
+        try {
+            const seen: unknown = JSON.parse(fs.readFileSync(seenPath, 'utf-8'));
+            const mtime = fs.statSync(itemsPath).mtimeMs;
+            if (!wasDelivered(seen, mtime)) { return; }
+            const record = JSON.parse(fs.readFileSync(itemsPath, 'utf-8')) as { report?: string };
+            for (const { panel, outPath } of reportPanels.values()) {
+                if (outPath === record.report) {
+                    void panel.webview.postMessage({ kind: 'items-delivered' });
+                }
+            }
+        } catch (err) {
+            // The items file may be gone (a cleared set); nothing to tell a page then.
+            output.appendLine(`Report items: delivery check skipped (${err})`);
+        }
+    });
+    context.subscriptions.push({ dispose: () => fs.unwatchFile(seenPath) });
 }
 
 interface CargoResult { error?: string; stderr: string }
@@ -711,8 +753,8 @@ function showReport(
 ): void {
     const html = fs.readFileSync(outPath, 'utf-8');
     const title = `Compilation: ${path.basename(file, '.mo')}`;
-    let panel = reportPanels.get(file);
-    if (!panel) {
+    let entry = reportPanels.get(file);
+    if (!entry) {
         const created = vscode.window.createWebviewPanel(
             'hrwCompilationReport',
             title,
@@ -720,25 +762,40 @@ function showReport(
             // The page draws itself from its embedded data with an inline script.
             { enableScripts: true, retainContextWhenHidden: true },
         );
-        panel = created;
-        reportPanels.set(file, created);
+        entry = { panel: created, outPath };
+        reportPanels.set(file, entry);
         created.onDidDispose(() => reportPanels.delete(file));
-        // *Send to Claude*: write the selection for the prompt hook, and always
-        // answer the page, so a failed write shows there instead of vanishing.
+        // The tray changed: write the whole set for the prompt hook (or remove the
+        // file when it is empty), and always answer the page, so a failed write
+        // shows there instead of vanishing. There is one items file, so any other
+        // report tab's set has just been replaced, and that page is told.
         created.webview.onDidReceiveMessage(message => {
-            const record = selectionRecord(message, outPath, Date.now());
+            const record = itemsRecord(message, outPath, Date.now());
             if (!record) { return; }
+            const items = record.items as unknown[];
             try {
                 fs.mkdirSync(bridgeDir, { recursive: true });
-                fs.writeFileSync(path.join(bridgeDir, SELECTION_FILE), JSON.stringify(record, null, 2) + '\n');
-                output.appendLine(`Report selection sent: ${String(record.stage_name)} ${JSON.stringify(record.path)}`);
-                void created.webview.postMessage({ kind: 'selection-sent' });
+                const itemsPath = path.join(bridgeDir, ITEMS_FILE);
+                if (items.length === 0) {
+                    fs.rmSync(itemsPath, { force: true });
+                } else {
+                    fs.writeFileSync(itemsPath, JSON.stringify(record, null, 2) + '\n');
+                }
+                output.appendLine(`Report items saved: ${items.length} from ${path.basename(outPath)}`);
+                void created.webview.postMessage({ kind: 'items-saved', count: items.length });
+                for (const other of reportPanels.values()) {
+                    if (other.panel !== created) {
+                        void other.panel.webview.postMessage({ kind: 'items-replaced' });
+                    }
+                }
             } catch (err) {
-                output.appendLine(`Report selection NOT written: ${err}`);
-                void created.webview.postMessage({ kind: 'selection-failed', error: String(err) });
+                output.appendLine(`Report items NOT written: ${err}`);
+                void created.webview.postMessage({ kind: 'items-failed', error: String(err) });
             }
         });
     }
+    entry.outPath = outPath;
+    const panel = entry.panel;
     panel.title = title;
     panel.webview.html = html;
     panel.reveal(undefined, true);

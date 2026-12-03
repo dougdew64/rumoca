@@ -593,7 +593,9 @@ the next phase touches — is procedure and lives there.
 > **New views go into the compilation report**, a VS Code tab, never into egui by default.
 > `hrw --report --file <Model.mo>` (`src/compile_report.rs`) writes one self-contained page;
 > the bridge extension's *HRW: Compilation Report for This File* runs it and shows it, and
-> *Send to Claude* on the page reaches the next prompt through the hook, once. Today it shows
+> the page's `+` and *Add to question* gather items into a tray that reaches the next prompt
+> through the hook, once (`report-items.json`; values looked up in Rust from the JSON beside
+> the page). Today it shows
 > each stage's outcome, note, provenance and value tree; stage-specific views come next, one at
 > a time, each retiring its egui pane only once it proves better. **Claude can see a page**
 > (2026-12-03): `chromium-browser --headless --no-sandbox --screenshot=<png> file://<page>`

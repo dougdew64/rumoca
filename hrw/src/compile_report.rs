@@ -24,14 +24,23 @@
 //! and a stage that was not reached says so in its note
 //! ([`crate::worker::Stage::says_not_reached`]) rather than looking empty.
 //!
-//! # Asking about a selection
+//! # Gathering items for a question
 //!
-//! In a VS Code tab, selecting text shows a *Send to Claude* button. It posts the
-//! text, its stage, and its position in that stage's tree (every row carries a
-//! `data-path`) to the extension, which writes `.hrw-bridge/report-selection.json`;
-//! the prompt hook prints it on Doug's next message, once
-//! (`context_hook::report_selection`). Opened outside VS Code the button never
-//! appears, since nothing would receive it.
+//! In a VS Code tab, every stage and tree row has a `+`, and selected text has an
+//! *Add to question* button. The page keeps the gathered items in a tray and posts
+//! the whole set to the extension on every change, which writes
+//! `.hrw-bridge/report-items.json`. Doug then types his question in the Claude
+//! chat, and the prompt hook prints the items with that message, once
+//! (`context_hook::report_items`). Doug chose this split on 2026-12-03: the page
+//! assembles the noun, the chat carries the verb (charter Decision 8).
+//!
+//! **An item names a node; it does not copy one.** The page sends a stage key and a
+//! path, and the hook looks the value up in Rust ([`value_at`]) in the JSON written
+//! beside the page ([`data_path`]), so the lookup is tested code and the page only
+//! draws. Both files carry the same `report_id`, so an item gathered from an older
+//! report is detected rather than resolved against a newer one, where its path may
+//! name a different node. Opened outside VS Code no `+` is shown, since nothing
+//! would receive it.
 
 use std::path::{Path, PathBuf};
 
@@ -141,7 +150,13 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         return Err("the worker returned no compilation result".into());
     };
     let model = model.unwrap_or_else(|| source.clone());
-    let page = render_html(&report_data(&model, &source, &stages));
+    let mut data = report_data(&model, &source, &stages);
+    // A fresh identity per write: the page and its JSON share it, and the hook
+    // refuses to resolve an item whose report_id the JSON no longer carries.
+    let written_ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    data["report_id"] = serde_json::Value::String(format!("{model}@{written_ms}"));
     let out = args.out.clone().unwrap_or_else(|| {
         Path::new(crate::bridge::BRIDGE_DIR)
             .join("reports")
@@ -150,8 +165,45 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
     if let Some(dir) = out.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     }
-    std::fs::write(&out, page).map_err(|e| format!("write {}: {e}", out.display()))?;
+    let json = data_path(&out);
+    std::fs::write(&json, data.to_string())
+        .map_err(|e| format!("write {}: {e}", json.display()))?;
+    std::fs::write(&out, render_html(&data))
+        .map_err(|e| format!("write {}: {e}", out.display()))?;
     Ok(out)
+}
+
+/// The JSON written beside a page: `Rover.html` → `Rover.json`. It holds exactly
+/// the data the page embeds, so the hook can look an item's value up in Rust.
+pub fn data_path(page: &Path) -> PathBuf {
+    page.with_extension("json")
+}
+
+/// One stage of a report's data, by its key (`"dae"`, `"typecheck"`, …).
+pub fn stage_in<'a>(data: &'a serde_json::Value, stage_key: &str) -> Option<&'a serde_json::Value> {
+    data["stages"]
+        .as_array()?
+        .iter()
+        .find(|s| s["key"].as_str() == Some(stage_key))
+}
+
+/// The node an item names: the stage's value, walked key by key along `path`, as
+/// the page's `data-path` spells it (object keys, and array indices as decimal
+/// strings). `None` when the stage or any step is absent, never a nearby node.
+pub fn value_at<'a>(
+    data: &'a serde_json::Value,
+    stage_key: &str,
+    path: &[String],
+) -> Option<&'a serde_json::Value> {
+    let mut node = stage_in(data, stage_key)?.get("value")?;
+    for step in path {
+        node = match node {
+            serde_json::Value::Object(map) => map.get(step)?,
+            serde_json::Value::Array(items) => items.get(step.parse::<usize>().ok()?)?,
+            _ => return None,
+        };
+    }
+    Some(node)
 }
 
 /// Rumoca's own word for each outcome, as the page shows it.
@@ -257,11 +309,26 @@ h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .tree .num { color: var(--vscode-debugTokenExpression-number, #2b8a3e); }
 .empty { opacity: 0.6; font-style: italic; }
 button.more { margin: 0.2rem 0 0.2rem 2rem; }
-button.send { position: fixed; display: none; z-index: 10; padding: 3px 10px; border: 0; border-radius: 4px;
+button.add { display: none; margin-left: 0.4rem; padding: 0 0.4rem; border: 1px solid #c96442;
+  border-radius: 4px; font: 12px/1.3 system-ui, sans-serif; color: #c96442; background: transparent;
+  cursor: pointer; visibility: hidden; }
+.gather button.add { display: inline; }
+button.add::before { content: '+'; }
+.gather .leaf:hover > button.add, .gather summary:hover > button.add { visibility: visible; }
+button.add-text { position: fixed; display: none; z-index: 10; padding: 3px 10px; border: 0; border-radius: 4px;
   font: 13px/1.4 system-ui, sans-serif; color: #fff; background: #c96442; cursor: pointer;
   box-shadow: 0 2px 6px rgba(0,0,0,.3); }
-.toast { position: fixed; display: none; right: 16px; bottom: 16px; z-index: 11; padding: 8px 14px;
-  border-radius: 4px; font: 13px/1.4 system-ui, sans-serif; color: #fff; background: #333; }
+.tray { position: fixed; display: none; right: 16px; bottom: 16px; z-index: 11; width: 360px;
+  max-height: 45vh; overflow: auto; padding: 8px 12px; border-radius: 6px;
+  font: 13px/1.4 system-ui, sans-serif; color: var(--vscode-foreground, CanvasText);
+  background: var(--vscode-editorWidget-background, Canvas); border: 1px solid #c96442;
+  box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+.tray .head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+.tray ol { margin: 0.4rem 0; padding-left: 1.4rem; }
+.tray li { margin: 0.15rem 0; word-break: break-word; }
+.tray li button { margin-left: 0.4rem; padding: 0 0.35rem; cursor: pointer; }
+.tray .status { font-size: 0.9em; opacity: 0.85; }
+.tray.delivered ol { opacity: 0.55; }
 "#;
 
 /// The script: reads the embedded data and draws the stage list. A stage's tree is
@@ -281,14 +348,23 @@ const JS: &str = r#"
     return e;
   }
 
+  // The `+` that adds a row to the question. Hidden by CSS unless the page is in
+  // a VS Code tab (`body.gather`); one delegated handler below serves them all.
+  function addButton() {
+    // The `+` is CSS content, not text, so a selection across rows does not pick it up.
+    const b = el('button', 'add');
+    b.title = 'Add to question';
+    return b;
+  }
+
   // Every row carries its position in the stage's value as `data-path` (a JSON
-  // array of keys), so a selection can say exactly which node it came from.
+  // array of keys), so an item can say exactly which node it names.
   function leaf(key, value, path) {
     const row = el('div', 'leaf');
     row.dataset.path = JSON.stringify(path);
     if (key !== null) { row.append(el('span', 'key', key), ': '); }
     const cls = typeof value === 'string' ? 'str' : typeof value === 'number' ? 'num' : '';
-    row.append(el('span', cls, JSON.stringify(value)));
+    row.append(el('span', cls, JSON.stringify(value)), addButton());
     return row;
   }
 
@@ -299,7 +375,8 @@ const JS: &str = r#"
     d.dataset.path = JSON.stringify(path);
     const s = el('summary');
     if (key !== null) s.append(el('span', 'key', key), ' ');
-    s.append(el('span', 'count', Array.isArray(value) ? `[${entries.length}]` : `{${entries.length}}`));
+    s.append(el('span', 'count', Array.isArray(value) ? `[${entries.length}]` : `{${entries.length}}`),
+      addButton());
     d.append(s);
     let shown = 0;
     function more(button) {
@@ -333,7 +410,7 @@ const JS: &str = r#"
     d.dataset.stageName = stage.name;
     const s = el('summary');
     s.append(el('span', 'name', stage.name), el('span', 'badge ' + stage.outcome, stage.outcome),
-      el('span', 'provenance', stage.provenance));
+      el('span', 'provenance', stage.provenance), addButton());
     d.append(s);
     if (stage.note) d.append(el('div', 'note', stage.note));
     const body = el('div', 'body tree');
@@ -352,74 +429,139 @@ const JS: &str = r#"
     root.append(d);
   }
 
-  // ---- Send to Claude ----
+  // ---- Gathering items for a question ----
   //
-  // Select text, press the button, then ask in the Claude chat. Inside a VS Code
-  // tab the page posts the selection to the HRW extension, which writes
-  // hrw/.hrw-bridge/report-selection.json; the prompt hook prints it on Doug's
-  // next message, once. Opened outside VS Code there is no extension to receive
-  // it, so the button is never shown rather than shown and silently ignored.
+  // Doug adds rows (the `+`) and text selections (*Add to question*) to a tray,
+  // then types his question in the Claude chat. Every change posts the whole set
+  // to the HRW extension, which writes hrw/.hrw-bridge/report-items.json; the
+  // prompt hook prints it with his next message, once, and the extension then
+  // reports `items-delivered`. An item names a stage and a path; the hook looks
+  // the value up in Rust. Opened outside VS Code there is no extension to receive
+  // anything, so no `+` is shown rather than shown and silently ignored.
   const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
   if (!vscode) return;
+  document.body.classList.add('gather');
 
-  const send = el('button', 'send', 'Send to Claude');
-  const toast = el('div', 'toast');
-  document.body.append(send, toast);
-  let pending = null;
+  const addText = el('button', 'add-text', 'Add to question');
+  const tray = el('aside', 'tray');
+  const head = el('div', 'head');
+  const title = el('span');
+  const clear = el('button', null, 'Clear');
+  head.append(title, clear);
+  const list = el('ol');
+  const status = el('div', 'status');
+  tray.append(head, list, status);
+  document.body.append(addText, tray);
 
-  function showToast(message) {
-    toast.textContent = message;
-    toast.style.display = 'block';
-    clearTimeout(showToast.timer);
-    showToast.timer = setTimeout(() => { toast.style.display = 'none'; }, 3500);
+  let items = [];
+  // True once the set went with a message (or was replaced from another report):
+  // the next add starts a new set instead of growing one already asked about.
+  let spent = false;
+  let pendingText = null;
+
+  function label(item) {
+    const where = item.path.length ? item.path.join(' > ') : '(whole stage)';
+    const base = `${item.stage_name || '?'}: ${where}`;
+    if (item.kind !== 'text') return base;
+    const t = item.text.length > 60 ? item.text.slice(0, 57) + '...' : item.text;
+    return `"${t}" in ${base}`;
   }
 
-  // What the selection is about: its stage, and the innermost tree row holding it.
-  function describe(range) {
-    let e = range.commonAncestorContainer;
-    if (e.nodeType !== 1) e = e.parentElement;
+  function draw(message) {
+    tray.style.display = items.length || message ? 'block' : 'none';
+    tray.classList.toggle('delivered', spent);
+    title.textContent = `Question items (${items.length})`;
+    list.replaceChildren(...items.map((item, i) => {
+      const li = el('li', null, label(item));
+      const x = el('button', null, '×');
+      x.title = 'Remove';
+      x.addEventListener('click', () => { items.splice(i, 1); save(); });
+      li.append(x);
+      return li;
+    }));
+    if (message !== undefined) status.textContent = message;
+  }
+
+  function save() {
+    spent = false;
+    draw(items.length ? 'Saving...' : 'Cleared.');
+    vscode.postMessage({ kind: 'items', model: data.model, source: data.source,
+      report_id: data.report_id || null, items });
+  }
+
+  function add(item) {
+    if (spent) { items = []; spent = false; }
+    const same = (a) => a.kind === item.kind && a.stage_key === item.stage_key &&
+      JSON.stringify(a.path) === JSON.stringify(item.path) && a.text === item.text;
+    if (!items.some(same)) items.push(item);
+    save();
+  }
+
+  clear.addEventListener('click', () => { items = []; save(); });
+
+  // What an element is part of: its stage, and the innermost tree row holding it.
+  function locate(e) {
     const row = e.closest('[data-path]');
     const stage = e.closest('[data-stage]');
     return {
-      text: range.toString(),
       stage_key: stage ? stage.dataset.stage : null,
       stage_name: stage ? stage.dataset.stageName : null,
       path: row ? JSON.parse(row.dataset.path) : [],
     };
   }
 
-  send.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
-  send.addEventListener('click', () => {
-    if (!pending) return;
-    vscode.postMessage(Object.assign({ kind: 'selection', model: data.model, source: data.source }, pending));
-    send.style.display = 'none';
+  root.addEventListener('click', (e) => {
+    const button = e.target.closest('button.add');
+    if (!button) return;
+    e.preventDefault(); // inside a <summary>, a click would also open or close it
+    e.stopPropagation();
+    add(Object.assign({ kind: 'node' }, locate(button)));
+  });
+
+  addText.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
+  addText.addEventListener('click', () => {
+    if (pendingText) add(pendingText);
+    pendingText = null;
+    addText.style.display = 'none';
+    window.getSelection().removeAllRanges();
   });
 
   document.addEventListener('mouseup', (e) => {
-    if (e.target === send) return;
+    if (e.target === addText || tray.contains(e.target)) return;
     setTimeout(() => {
       const sel = window.getSelection();
       if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !sel.toString().trim()) {
-        send.style.display = 'none';
-        pending = null;
+        addText.style.display = 'none';
+        pendingText = null;
         return;
       }
       const range = sel.getRangeAt(0);
-      pending = describe(range);
+      let e = range.commonAncestorContainer;
+      if (e.nodeType !== 1) e = e.parentElement;
+      pendingText = Object.assign({ kind: 'text', text: range.toString() }, locate(e));
       const rects = range.getClientRects();
       const last = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
-      send.style.left = Math.max(4, Math.min(last.right + 6, window.innerWidth - 130)) + 'px';
-      send.style.top = Math.max(4, Math.min(last.bottom + 4, window.innerHeight - 34)) + 'px';
-      send.style.display = 'block';
+      addText.style.left = Math.max(4, Math.min(last.right + 6, window.innerWidth - 140)) + 'px';
+      addText.style.top = Math.max(4, Math.min(last.bottom + 4, window.innerHeight - 34)) + 'px';
+      addText.style.display = 'block';
     }, 0);
   });
-  document.addEventListener('scroll', () => { send.style.display = 'none'; }, true);
+  document.addEventListener('scroll', () => { addText.style.display = 'none'; }, true);
 
-  // The extension answers every send, so a failed write is never silent.
+  // The extension answers every save, so a failed write is never silent.
   window.addEventListener('message', (event) => {
     const reply = event.data || {};
-    if (reply.kind === 'selection-sent') showToast('Sent. Now ask your question in the Claude chat.');
-    if (reply.kind === 'selection-failed') showToast('Not sent: ' + reply.error);
+    if (reply.kind === 'items-saved') {
+      draw(items.length ? 'Your next message in the Claude chat carries these. Type your question there.' : 'Cleared.');
+    } else if (reply.kind === 'items-failed') {
+      draw('Not saved: ' + reply.error);
+    } else if (reply.kind === 'items-delivered') {
+      spent = true;
+      draw('Delivered with your message. Adding an item starts a new set.');
+    } else if (reply.kind === 'items-replaced' && items.length) {
+      spent = true;
+      draw('Items gathered in another report replaced these; they will not be delivered.');
+    }
   });
 })();
 "#;
@@ -566,5 +708,234 @@ mod tests {
             "RcCircuit compiles through DAE construction"
         );
         assert!(dae["value"].is_object());
+
+        // The JSON beside the page is the page's own data, so the hook resolves
+        // an item against exactly what Doug was looking at.
+        let json = data_path(&out);
+        let beside: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(&json).expect("JSON written beside the page"),
+        )
+        .unwrap();
+        let _ = std::fs::remove_file(&json);
+        assert_eq!(beside, data, "the JSON is the embedded data");
+        assert!(
+            data["report_id"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("RcCircuit@")),
+            "every write carries a report_id: {}",
+            data["report_id"]
+        );
+    }
+
+    /// **An item's path resolves to exactly the node it names, or to nothing.** The
+    /// paths are the page's `data-path`s: object keys, and array indices as strings.
+    /// A path that misses must give `None`, never a neighbouring node, or the hook
+    /// would print a value Doug never pointed at.
+    #[test]
+    fn an_item_path_names_one_node_or_none() {
+        let stages = StageBundle {
+            dae: Stage::ok(serde_json::json!({
+                "equations": [{ "rhs": "a" }, { "rhs": "b" }],
+                "n": 2
+            })),
+            ..Default::default()
+        };
+        let data = report_data("M", "M.mo", &stages);
+        let p = |steps: &[&str]| steps.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        assert_eq!(
+            value_at(&data, "dae", &p(&[])),
+            Some(&stage_in(&data, "dae").unwrap()["value"])
+        );
+        assert_eq!(
+            value_at(&data, "dae", &p(&["equations", "1", "rhs"])),
+            Some(&serde_json::json!("b"))
+        );
+        assert_eq!(
+            value_at(&data, "dae", &p(&["n"])),
+            Some(&serde_json::json!(2))
+        );
+        for missing in [
+            &["equations", "2"][..],
+            &["equations", "x"],
+            &["n", "0"],
+            &["nope"],
+        ] {
+            assert_eq!(value_at(&data, "dae", &p(missing)), None, "{missing:?}");
+        }
+        assert_eq!(value_at(&data, "no-such-stage", &p(&[])), None);
+        assert_eq!(
+            data_path(Path::new("/r/Rover.html")),
+            PathBuf::from("/r/Rover.json")
+        );
+    }
+
+    /// The installed Chromium, for driving a page headless: `HRW_CHROMIUM`, else the
+    /// first of the usual names that answers `--version`.
+    fn chromium() -> Option<String> {
+        if let Ok(path) = std::env::var("HRW_CHROMIUM") {
+            return Some(path);
+        }
+        ["chromium-browser", "chromium", "google-chrome"]
+            .into_iter()
+            .find(|name| {
+                std::process::Command::new(name)
+                    .arg("--version")
+                    .output()
+                    .is_ok_and(|o| o.status.success())
+            })
+            .map(str::to_owned)
+    }
+
+    /// Load `page` in headless Chromium with `before` inserted ahead of the page's
+    /// script and `after` behind it; return the text `after` writes into
+    /// `#test-result`. Virtual time lets the page's timers and `toggle` events run.
+    fn drive_page(page: &str, before: &str, after: &str) -> String {
+        let browser = chromium().expect(
+            "headless Chromium is needed to test the report page: install it \
+             (Fedora: sudo dnf install chromium) or set HRW_CHROMIUM",
+        );
+        let script_at = page.rfind("<script>").expect("the page has its script");
+        let harness = format!(
+            "{}{before}{}<pre id=\"test-result\"></pre>{after}",
+            &page[..script_at],
+            &page[script_at..]
+        );
+        let file = std::env::temp_dir().join(format!(
+            "hrw-report-page-{}-{}.html",
+            std::process::id(),
+            harness.len()
+        ));
+        std::fs::write(&file, harness).unwrap();
+        let out = std::process::Command::new(&browser)
+            .args([
+                "--headless",
+                "--no-sandbox",
+                "--disable-gpu",
+                "--virtual-time-budget=10000",
+                "--dump-dom",
+            ])
+            .arg(format!("file://{}", file.display()))
+            .output()
+            .expect("Chromium runs");
+        let _ = std::fs::remove_file(&file);
+        let dom = String::from_utf8_lossy(&out.stdout);
+        let start = dom
+            .find("<pre id=\"test-result\">")
+            .expect("the result element survives")
+            + "<pre id=\"test-result\">".len();
+        let end = dom[start..].find("</pre>").unwrap() + start;
+        dom[start..end]
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
+    }
+
+    /// **The page gathers items and reports them to the extension.** Driven in real
+    /// Chromium with a stand-in for VS Code's `acquireVsCodeApi`. Must-fire: a `+`
+    /// that posted nothing would leave Doug's question without its subject while
+    /// the tray looked fine, and the result element would stay empty here.
+    ///
+    /// Also checked: a `+` in a `<summary>` does not open or close the stage; the
+    /// extension's replies change the tray's status; after delivery the next `+`
+    /// starts a new set; and outside VS Code no `+` is offered at all.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_page_gathers_items_for_a_question() {
+        let stages = StageBundle {
+            dae: Stage::ok(serde_json::json!({ "equations": ["x = 1", "y = 2"] })),
+            ..Default::default()
+        };
+        let mut data = report_data("M", "M.mo", &stages);
+        data["report_id"] = serde_json::json!("M@1");
+        let page = render_html(&data);
+
+        let stub = r#"<script>
+          window.__posted = [];
+          function acquireVsCodeApi() {
+            return { postMessage: (m) => window.__posted.push(JSON.parse(JSON.stringify(m))) };
+          }
+        </script>"#;
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const stage = document.getElementById('stage-dae');
+          stage.open = true; await wait(50);
+          stage.querySelector('details[data-path=\'["equations"]\']').open = true; await wait(50);
+          const row = stage.querySelector('[data-path=\'["equations","1"]\']');
+          row.querySelector('button.add').click();
+          stage.querySelector(':scope > summary > button.add').click();
+          out.stage_still_open = stage.open;
+          out.first = window.__posted[window.__posted.length - 1];
+          window.postMessage({ kind: 'items-saved' }, '*'); await wait(50);
+          out.saved_status = document.querySelector('.tray .status').textContent;
+          window.postMessage({ kind: 'items-delivered' }, '*'); await wait(50);
+          out.delivered_status = document.querySelector('.tray .status').textContent;
+          row.querySelector('button.add').click();
+          out.after_delivery = window.__posted[window.__posted.length - 1];
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, stub, driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+
+        assert_eq!(
+            out["stage_still_open"], true,
+            "a + must not toggle its stage"
+        );
+        let first = &out["first"];
+        assert_eq!(first["kind"], "items");
+        assert_eq!(first["report_id"], "M@1");
+        assert_eq!(first["model"], "M");
+        assert_eq!(
+            first["items"],
+            serde_json::json!([
+                { "kind": "node", "stage_key": "dae", "stage_name": "DAE", "path": ["equations", "1"] },
+                { "kind": "node", "stage_key": "dae", "stage_name": "DAE", "path": [] },
+            ])
+        );
+        assert!(
+            out["saved_status"]
+                .as_str()
+                .unwrap()
+                .contains("Claude chat"),
+            "{}",
+            out["saved_status"]
+        );
+        assert!(
+            out["delivered_status"]
+                .as_str()
+                .unwrap()
+                .starts_with("Delivered"),
+            "{}",
+            out["delivered_status"]
+        );
+        assert_eq!(
+            out["after_delivery"]["items"].as_array().map(Vec::len),
+            Some(1),
+            "after delivery a + starts a new set: {}",
+            out["after_delivery"]
+        );
+
+        // Outside VS Code: the report draws, and offers nothing it cannot deliver.
+        let plain = drive_page(
+            &page,
+            "",
+            r#"<script>
+              document.getElementById('test-result').textContent = JSON.stringify({
+                stages: document.querySelectorAll('details.stage').length,
+                gather: document.body.classList.contains('gather'),
+                add_shown: getComputedStyle(document.querySelector('button.add')).display !== 'none',
+              });
+            </script>"#,
+        );
+        let plain: serde_json::Value = serde_json::from_str(&plain).unwrap();
+        assert_eq!(plain["stages"], StageKind::COMPILATION.len());
+        assert_eq!(plain["gather"], false);
+        assert_eq!(plain["add_shown"], false);
     }
 }
