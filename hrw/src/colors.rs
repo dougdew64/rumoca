@@ -159,6 +159,14 @@ pub const TRACKED_FILL: Color32 = tint(0xFF, 0xD5, 0x4F, 0x30);
 /// Tracked-identifier background fill (medium, alpha 0x40 ≈ 25%).
 pub const TRACKED_FILL_MEDIUM: Color32 = tint(0xFF, 0xD5, 0x4F, 0x40);
 
+/// *Find variable*'s mentions in the Modelica source (`source_mentions`): gold, the
+/// found variable's colour. An occurrence naming the variable itself is the strong
+/// fill; one naming a component that holds it ("via component R") is the faint
+/// [`TRACKED_FILL`]; the match the arrows are on is stronger still.
+pub const FOUND_FILL: Color32 = tint(0xFF, 0xD5, 0x4F, 0x70);
+/// The match *Find variable*'s arrows are on, in the source. See [`FOUND_FILL`].
+pub const FOUND_CURRENT_FILL: Color32 = tint(0xFF, 0xD5, 0x4F, 0xB0);
+
 /// SCC palette — distinct colors for coloring strongly connected components
 /// in the Tarjan animation graph view.
 pub const SCC_PALETTE: [Color32; 6] = [

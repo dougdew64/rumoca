@@ -7115,12 +7115,30 @@ context was missing something, not that Claude misread what it had.**
 
 ---
 
-## 93. Find variable in the Modelica source — RAISED 2026-12-03, PARKED by Doug
+## 93. Find variable in the Modelica source — RAISED 2026-12-03, BUILT 2026-12-03
 
-**Parked until Doug has used *Find variable* (HRW and the compilation report) enough to answer
-the open questions from experience** — his words: *"so that we can discuss this again later
-after I've used these features enough to provide experience-based answers."* Do not build ahead
-of that discussion.
+**Built the same day, after Doug unparked it** (*"Let's implement #93 now"*) and answered
+question 1 with (b) and question 2 with (b). What exists:
+
+- **Rumoca reports name resolution during the compile**: `rumoca_core::reference_trace`, an
+  opt-in thread-local capture like `connections::trace`. Instantiate reports each component
+  declaration, each scalar `connect` endpoint, and the component each leading part of an
+  endpoint names (`R` in `R.p`); Flatten's qualification reports each reference in an equation
+  or binding. HRW opens the scope around the compile every tab reads (`worker.rs`).
+- **`src/source_mentions.rs`** turns the records for one file into a variable's matches: exact,
+  or **via a component** that holds it (instance-path containment). The source is Find
+  variable's **first stop**, in HRW's source pane (gold wash, the via ones faint, a count line)
+  and in the report's Flatten view source column. Proven against the real compile by
+  `worker::tests::source_mentions_come_from_the_real_compile`.
+- **Question 3 is answered by the report itself**: its Flatten stage shows the source.
+
+**Not reported yet, and so never found:** a modifier's name (`R` in `Resistor R(R = 0.5)`, which
+is `R.R`); a range `connect` (`connect(a[1:3], …)`), whose family names only its first member;
+and the leading parts of a dotted name inside an *equation* (only connects report those). The
+pane's old gold on a clickable name, which matched the name's last part, is gone; the clickable
+names themselves still come from `identifier_index`.
+
+*What follows is the discussion as it stood when the item was parked.*
 
 **Already decided (2026-12-03):** the source is the **first stop** for *Find variable*'s ← →,
 before Parse, with a count like every stage's; and a source match is decided by **name

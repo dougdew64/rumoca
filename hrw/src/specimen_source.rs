@@ -33,6 +33,7 @@ use std::path::PathBuf;
 use eframe::egui;
 
 use crate::identifier_index as ident_index;
+use crate::source_mentions::{PlacedMention, SourceMention};
 
 /// Everything the **source view** owns.
 ///
@@ -102,6 +103,14 @@ pub(crate) struct SourceViewState {
     /// Which tracked identifier the view has already scrolled to, so reverse
     /// tracking fires on a *change* rather than pinning the view every frame.
     pub(crate) scrolled_for: Option<String>,
+    /// *Find variable*'s current source match, as byte offsets into the file: set
+    /// by the arrows, drawn stronger than the other matches.
+    pub(crate) current_mention: Option<(usize, usize)>,
+    /// Scroll to [`Self::current_mention`] on the next draw, once the text is here.
+    pub(crate) pending_mention_scroll: bool,
+    /// The matches placed on their lines, and the matches they were placed from,
+    /// so placing runs when the matches change rather than every frame.
+    placed: Option<(Vec<SourceMention>, Vec<PlacedMention>)>,
 }
 
 /// The specimen's Modelica source: syntax-highlighted, with clickable
@@ -123,6 +132,7 @@ pub(crate) fn specimen_source_ui(
     selected: &Option<PathBuf>,
     selected_is_library: bool,
     tracked_identifier: &Option<String>,
+    mentions: Option<&[SourceMention]>,
     identifier_index: &Option<ident_index::IdentifierIndex>,
     problem_lines: &[(u32, String)],
 ) -> Option<String> {
@@ -190,6 +200,39 @@ pub(crate) fn specimen_source_ui(
     let mut clicked_id: Option<String> = None;
     match source_text {
         Some(text) if !text.is_empty() => {
+            // *Find variable*'s matches in this source, placed on their lines when
+            // they change. The count line says how many, and how many name a
+            // component holding the variable rather than the variable itself.
+            let placed: &[PlacedMention] = match mentions {
+                Some(mentions) if tracked_identifier.is_some() => {
+                    if source.placed.as_ref().map(|(m, _)| m.as_slice()) != Some(mentions) {
+                        source.placed = Some((
+                            mentions.to_vec(),
+                            crate::source_mentions::place(text, mentions),
+                        ));
+                    }
+                    if let Some(name) = tracked_identifier {
+                        ui.weak(crate::find_bar::source_count_label(name, mentions))
+                            .on_hover_text(
+                                "Occurrences Rumoca's name resolution tied to this variable \
+                                 during the compile, or to a component it belongs to \
+                                 (marked lighter). The arrows visit them before the stages.",
+                            );
+                    }
+                    source.placed.as_ref().map_or(&[], |(_, p)| p.as_slice())
+                }
+                _ => &[],
+            };
+            // The arrows landed on a match here: scroll to its line and wash it.
+            if source.pending_mention_scroll
+                && let Some((start, _)) = source.current_mention
+            {
+                source.pending_mention_scroll = false;
+                let line = text[..start.min(text.len())].matches('\n').count() as u32 + 1;
+                source.scroll_target = Some(line);
+                source.jump_line = Some(line);
+            }
+            let current = source.current_mention;
             let scroll_out = egui::ScrollArea::both()
                 .id_salt("specimen_source")
                 .auto_shrink(false)
@@ -246,6 +289,15 @@ pub(crate) fn specimen_source_ui(
                             highlight.colours(i),
                             &spans,
                         );
+                        // Cut again at *Find variable*'s matches on this line, so each
+                        // can be washed and hovered without disturbing colour or links.
+                        let line_marks: Vec<&PlacedMention> =
+                            placed.iter().filter(|p| p.line == line_1).collect();
+                        let ranges: Vec<(usize, usize)> = line_marks
+                            .iter()
+                            .map(|p| (p.start_byte, p.end_byte))
+                            .collect();
+                        let pieces = crate::source_view::split_at_marks(line, &segments, &ranges);
                         // **Reserve a paint slot behind the row**, then fill it
                         // after layout if this is the line a jump landed on. The
                         // same trick `tree.rs` uses for its jump wash and hover
@@ -267,31 +319,50 @@ pub(crate) fn specimen_source_ui(
                                 num.weak()
                             };
                             ui.label(num);
-                            for seg in &segments {
+                            for (seg, mark) in &pieces {
+                                // A *Find variable* match: washed gold, strongest on the
+                                // match the arrows are on, faint when it names a
+                                // component holding the variable; its hover says which.
+                                let mark = mark.map(|k| line_marks[k]);
+                                let fill = mark.map(|m| {
+                                    if current.map(|c| c.0) == Some(m.abs_start) {
+                                        crate::colors::FOUND_CURRENT_FILL
+                                    } else if m.via.is_some() {
+                                        crate::colors::TRACKED_FILL
+                                    } else {
+                                        crate::colors::FOUND_FILL
+                                    }
+                                });
+                                let mark_hover = mark.zip(tracked).map(|(m, name)| {
+                                    crate::find_bar::mention_hover(name, m.via.as_deref())
+                                });
                                 match seg.link {
                                     Some(name) => {
                                         // Clickable identifiers keep their own
-                                        // colours, which outrank syntax colour —
-                                        // interactivity has to win visually.
-                                        let color = if tracked == Some(name) {
-                                            crate::colors::TRACKED_GOLD
-                                        } else {
-                                            crate::colors::CLICKABLE_IDENT
-                                        };
-                                        let label = egui::Label::new(
-                                            egui::RichText::new(seg.text)
-                                                .monospace()
-                                                .color(color)
-                                                .underline(),
-                                        )
-                                        .sense(egui::Sense::click());
+                                        // colour, which outranks syntax colour —
+                                        // interactivity has to win visually. (It was
+                                        // gold for the found variable until #93; the
+                                        // source's matches now come from name
+                                        // resolution and carry the gold, below.)
+                                        let mut rt = egui::RichText::new(seg.text)
+                                            .monospace()
+                                            .color(crate::colors::CLICKABLE_IDENT)
+                                            .underline();
+                                        if let Some(fill) = fill {
+                                            rt = rt.background_color(fill);
+                                        }
+                                        let label =
+                                            egui::Label::new(rt).sense(egui::Sense::click());
                                         // Say which verb the click carries,
                                         // before it fires. This used to hover
                                         // with the bare name, confirming what
                                         // was under the cursor and nothing
                                         // about what clicking would do.
-                                        let hover =
+                                        let mut hover =
                                             crate::follow_hover(name, tracked == Some(name));
+                                        if let Some(m) = &mark_hover {
+                                            hover = format!("{m}\n\n{hover}");
+                                        }
                                         if ui.add(label).on_hover_text(hover).clicked() {
                                             clicked_id = Some(name.to_owned());
                                         }
@@ -306,7 +377,13 @@ pub(crate) fn specimen_source_ui(
                                         {
                                             rt = rt.color(c);
                                         }
-                                        ui.label(rt);
+                                        if let Some(fill) = fill {
+                                            rt = rt.background_color(fill);
+                                        }
+                                        let response = ui.label(rt);
+                                        if let Some(m) = mark_hover {
+                                            response.on_hover_text(m);
+                                        }
                                     }
                                 }
                             }

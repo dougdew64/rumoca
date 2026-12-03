@@ -176,11 +176,18 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         stages,
         equation_sheet,
         connection_frames,
+        resolved_references,
         ..
     } = result
     else {
         return Err("the worker returned no compilation result".into());
     };
+    // The records for the file the page shows, which the session registered under
+    // this same name (`source_id_for_name`). A library model's page has no source.
+    let references = crate::source_mentions::SourceReferences::new(
+        &resolved_references,
+        rumoca_core::source_id_for_name(&source),
+    );
     let model = model.unwrap_or_else(|| source.clone());
     let walk = match &args.walk {
         Some(file) => Some(read_walk(file)?),
@@ -205,6 +212,7 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         &stages,
         &followable_names(equation_sheet.as_ref()),
         &connection_frames,
+        &references,
         walk.as_ref(),
         out,
     )
@@ -230,9 +238,12 @@ pub fn export_report(
     stages: &StageBundle,
     followable: &[String],
     frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
+    references: &crate::source_mentions::SourceReferences,
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
-    export_report_with_walk(model, source, stages, followable, frames, None, out)
+    export_report_with_walk(
+        model, source, stages, followable, frames, references, None, out,
+    )
 }
 
 /// [`export_report`] with a walk-through embedded. **Every stop is checked first**
@@ -243,6 +254,7 @@ pub fn export_report_with_walk(
     stages: &StageBundle,
     followable: &[String],
     frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
+    references: &crate::source_mentions::SourceReferences,
     walk: Option<&Walk>,
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
@@ -259,6 +271,18 @@ pub fn export_report_with_walk(
             text.as_deref(),
         );
         data["flatten_view"] = view.to_json();
+        // *Find variable*'s first stop: each name's occurrences in that source, by
+        // name resolution (`crate::source_mentions`). Absent when the compile
+        // reported no resolution for the file, so the page does not claim "none".
+        if let Some(text) = text.as_deref()
+            && !references.is_empty()
+        {
+            data["follow"]["source"] = serde_json::Value::Object(
+                crate::source_mentions::mentions_json(references, text, followable)
+                    .into_iter()
+                    .collect(),
+            );
+        }
     }
     if let Some(walk) = walk {
         attach_walk(&mut data, walk)?;
@@ -893,6 +917,9 @@ const JS: &str = r#"
           const view = el('div');
           body.append(view);
           window.hrwDrawFlattenView(view, data.flatten_view, { paths: true });
+          d._flattenView = view;
+          // A variable already being found is marked in the source as it appears.
+          if (followed && view._markSource) view._markSource(followed, sourceFound(), null);
           body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
         }
         const tree = node(null, stage.value, []);
@@ -922,6 +949,16 @@ const JS: &str = r#"
   let hitIndex = -1;
   let hitSets = {};      // stage key -> Set of JSON paths that match
   let holdSets = {};     // stage key -> Set of JSON paths that contain a match
+  // The source's matches for the variable being found, [line, start16, end16, via],
+  // or null when the page has no name resolution for its source (no claim of none).
+  function sourceFound() {
+    if (!followed || !follow.source) return null;
+    return follow.source[followed] || [];
+  }
+  function flattenView() {
+    const d = document.getElementById('stage-flatten');
+    return d ? d._flattenView : null;
+  }
 
   const input = el('input');
   input.setAttribute('list', 'follow-names');
@@ -963,6 +1000,12 @@ const JS: &str = r#"
     clearMarks();
     followed = name && follow.names.includes(name) ? name : null;
     hits = []; hitIndex = -1; hitSets = {}; holdSets = {};
+    // The source first (`source_mentions`): where name resolution put the variable,
+    // or a component holding it, in the model as written.
+    const inSource = sourceFound();
+    (inSource || []).forEach((m, k) => hits.push({ source: true, k }));
+    const view = flattenView();
+    if (view && view._markSource) view._markSource(followed, inSource, null);
     for (const stage of data.stages) {
       const d = document.getElementById('stage-' + stage.key);
       const byName = follow.mentions[stage.key];
@@ -986,8 +1029,11 @@ const JS: &str = r#"
     }
     root.classList.toggle('following', !!followed);
     if (followed) {
-      const stages = new Set(hits.map((h) => h.stage)).size;
-      followStatus.textContent = `${hits.length} found in ${stages} stage(s)`;
+      const inStages = hits.filter((h) => !h.source);
+      const stages = new Set(inStages.map((h) => h.stage)).size;
+      followStatus.textContent = inSource
+        ? `${inSource.length} in the source, ${inStages.length} in ${stages} stage(s)`
+        : `${inStages.length} found in ${stages} stage(s)`;
       markWithin(root);
     } else {
       followStatus.textContent = name ? `"${name}" is not a variable of this model` : '';
@@ -1016,11 +1062,22 @@ const JS: &str = r#"
     if (!hits.length) return;
     hitIndex = (hitIndex + step + hits.length) % hits.length;
     const h = hits[hitIndex];
-    const row = reveal(h.stage, h.path);
     for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
-    if (row) {
-      row.classList.add('current');
-      row.scrollIntoView({ block: 'center' });
+    if (h.source) {
+      // Open Flatten, whose view holds the source column, and mark this one.
+      const stage = document.getElementById('stage-flatten');
+      stage.open = true;
+      stage._fill();
+      const view = flattenView();
+      if (view && view._markSource) view._markSource(followed, sourceFound(), h.k);
+    } else {
+      const view = flattenView();
+      if (view && view._markSource) view._markSource(followed, sourceFound(), null);
+      const row = reveal(h.stage, h.path);
+      if (row) {
+        row.classList.add('current');
+        row.scrollIntoView({ block: 'center' });
+      }
     }
     followStatus.textContent = `match ${hitIndex + 1} of ${hits.length}`;
   }
@@ -1764,6 +1821,66 @@ pub(crate) mod tests {
             "the find bar stays on screen while jumping"
         );
         assert_eq!(out["label"], "Find variable");
+    }
+
+    /// **The source is Find variable's first stop on the page**: its matches are
+    /// marked in the Flatten view's source column (a component's lighter, with a
+    /// "via component" hover), counted apart from the stages', and visited first —
+    /// including a match inside a connect line's link.
+    #[test]
+    fn the_page_finds_a_variable_in_the_source_first() {
+        let mut data = follow_fixture();
+        data["flatten_view"] = serde_json::json!({
+            "equations": [], "sets": [{ "kind": "potential", "scope": "", "variables": [] }],
+            "connects": [{ "line": 2, "sets": [0] }],
+            "source": ["Real x;", "  connect(a.p, R.p);", "end M;"],
+            "source_colours": null
+        });
+        data["follow"]["source"] = serde_json::json!({ "x": [[1, 5, 6, null], [2, 15, 16, "R"]] });
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const input = document.querySelector('.follow input');
+          input.value = 'x'; input.dispatchEvent(new Event('change')); await wait(20);
+          out.status = document.querySelector('.follow-status').textContent;
+          const next = document.querySelector('.follow button[title="Next match"]');
+          next.click(); await wait(20);
+          const cur = () => document.querySelector('mark.fv-found.current');
+          out.first = cur() ? cur().textContent : null;
+          out.marks = Array.from(document.querySelectorAll('mark.fv-found'))
+            .map((m) => [m.textContent, m.classList.contains('via')]);
+          next.click(); await wait(20);
+          out.second = cur() ? cur().textContent : null;
+          out.second_in_link = !!(cur() && cur().closest('a.fv-link'));
+          out.second_title = cur() ? cur().title : null;
+          next.click(); await wait(20);
+          out.third_in_source = !!cur();
+          out.third = document.querySelector('.follow-status').textContent;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["status"], "2 in the source, 2 in 1 stage(s)");
+        assert_eq!(
+            out["first"], "x",
+            "the first stop is the source's first match"
+        );
+        assert_eq!(out["marks"], serde_json::json!([["x", false], ["R", true]]));
+        assert_eq!(out["second"], "R");
+        assert_eq!(
+            out["second_in_link"], true,
+            "marked inside the connect's link"
+        );
+        assert_eq!(
+            out["second_title"],
+            "via component R: Rumoca resolved this name to R, and x belongs to it"
+        );
+        assert_eq!(out["third_in_source"], false, "then on to the stages");
+        assert_eq!(out["third"], "match 3 of 4");
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.

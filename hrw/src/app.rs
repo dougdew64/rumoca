@@ -2228,6 +2228,7 @@ impl App {
                     pre_lowering_sites,
                     dae,
                     connection_frames,
+                    resolved_references,
                     flat,
                     library_source,
                 } => {
@@ -2237,6 +2238,17 @@ impl App {
                     self.compiling = false;
                     self.model = model;
                     self.stages = stages;
+                    // The records for the file the source pane shows: the specimen,
+                    // registered under its path, or a library model's declaring file.
+                    // Source ids are the session's own (`source_id_for_name`).
+                    let shown_uri = library_source
+                        .as_ref()
+                        .map(|lib| lib.uri.clone())
+                        .unwrap_or_else(|| path.to_string_lossy().into_owned());
+                    self.find.references = crate::source_mentions::SourceReferences::new(
+                        &resolved_references,
+                        rumoca_core::source_id_for_name(&shown_uri),
+                    );
                     self.find.invalidate();
                     self.def_index = def_index;
                     // Ground truth for what the tree may offer to track. Built
@@ -3183,6 +3195,8 @@ impl App {
             // The frames this compile captured, so the report's Flatten view links
             // the same connection sets as the run on screen.
             &self.frames.connection,
+            // And the source's name resolution, for *Find variable*'s first stop.
+            &self.find.references,
             Some(out),
         ) {
             Ok(page) => page,
@@ -6186,6 +6200,9 @@ impl App {
                     &self.selected,
                     self.selected_is_library,
                     &self.find.name,
+                    // `None` when the compile reported no resolution for this
+                    // source, so the pane does not claim "none found" unchecked.
+                    self.find.source_known.then_some(&self.find.source[..]),
                     &self.identifier_index,
                     &self.problem_lines,
                 )
@@ -6582,8 +6599,28 @@ impl App {
     /// only; the report's arrows cross stages, and the two now work alike.
     pub(crate) fn step_find(&mut self, forward: bool) {
         self.find.refresh(&self.stages);
-        let Some((kind, path)) = self.find.step(forward) else {
-            return;
+        let (kind, path) = match self.find.step(forward) {
+            None => return,
+            Some(crate::find_bar::FindHit::Source(mention)) => {
+                // The source lives in Specimen mode's Source detail, as for
+                // `HrwLink::ShowSource`; the pane turns the offset into its line.
+                self.ui_mode = UiMode::Specimen;
+                self.split.request_reset(MODE_SWITCH_RESET);
+                self.specimen_detail = SpecimenDetail::Source;
+                self.viewing_log = false;
+                self.source.current_mention = Some((mention.start, mention.end));
+                self.source.pending_mention_scroll = true;
+                diagnostics::record_action(
+                    "find-step",
+                    format!(
+                        "{} for {} in the source",
+                        self.find.status(),
+                        self.find.name.as_deref().unwrap_or("?"),
+                    ),
+                );
+                return;
+            }
+            Some(crate::find_bar::FindHit::Stage(kind, path)) => (kind, path),
         };
         // The matches are in the specimen's own stages, so leave a navigated class.
         self.nav.clear();

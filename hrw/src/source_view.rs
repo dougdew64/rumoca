@@ -142,6 +142,8 @@ fn clip_tokens(
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Segment<'a> {
     pub text: &'a str,
+    /// Where `text` starts in its line, in bytes.
+    pub start: usize,
     pub kind: TokenKind,
     /// The colour this run is painted with, from the shared colouring, or `None`
     /// for the default text colour. Paint with `colors::semantic_color`.
@@ -213,10 +215,49 @@ pub fn segments<'a>(
             .map(|c| c.kind);
         out.push(Segment {
             text: &line[a..b],
+            start: a,
             kind,
             colour,
             link,
         });
+    }
+    out
+}
+
+/// Cut `segments` further at the edges of `marks` (line-relative byte ranges),
+/// pairing each piece with the index of the mark covering it, if any. The
+/// pieces still tile the line. Used to paint *Find variable*'s source mentions
+/// without disturbing colouring or links.
+pub fn split_at_marks<'a>(
+    line: &'a str,
+    segments: &[Segment<'a>],
+    marks: &[(usize, usize)],
+) -> Vec<(Segment<'a>, Option<usize>)> {
+    let mut out = Vec::new();
+    for seg in segments {
+        let end = seg.start + seg.text.len();
+        let mut cuts = vec![seg.start, end];
+        for &(a, b) in marks {
+            for p in [a, b] {
+                if p > seg.start && p < end && line.is_char_boundary(p) {
+                    cuts.push(p);
+                }
+            }
+        }
+        cuts.sort_unstable();
+        cuts.dedup();
+        for pair in cuts.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let mark = marks.iter().position(|&(s, e)| s <= a && b <= e);
+            out.push((
+                Segment {
+                    text: &line[a..b],
+                    start: a,
+                    ..*seg
+                },
+                mark,
+            ));
+        }
     }
     out
 }
@@ -559,6 +600,31 @@ mod tests {
     #[test]
     fn empty_line_produces_no_segments() {
         assert!(segments("", &[], &[], &[]).is_empty());
+    }
+
+    /// Marks cut the runs without losing a byte, and each piece knows its mark.
+    #[test]
+    fn marks_split_runs_and_still_tile() {
+        let line = "  connect(src.p, R.p);";
+        let hl = SourceHighlight::new(line);
+        let segs = segments(line, hl.line(0), hl.colours(0), &[]);
+        let marks = [(17, 20), (10, 13)];
+        let pieces = split_at_marks(line, &segs, &marks);
+        let rebuilt: String = pieces.iter().map(|(s, _)| s.text).collect();
+        assert_eq!(rebuilt, line, "the pieces tile the line");
+        let marked: Vec<(&str, usize)> = pieces
+            .iter()
+            .filter_map(|(s, m)| m.map(|m| (s.text, m)))
+            .collect();
+        let text_of = |m: usize| -> String {
+            marked
+                .iter()
+                .filter(|(_, k)| *k == m)
+                .map(|(t, _)| *t)
+                .collect()
+        };
+        assert_eq!(text_of(0), "R.p");
+        assert_eq!(text_of(1), "src");
     }
 
     /// A mention is the *whole dotted path*, not a matching leaf.

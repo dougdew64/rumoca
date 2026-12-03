@@ -1472,6 +1472,11 @@ pub enum FromWorker {
         /// That re-run was the fiction Doug named first — "the connection replay is
         /// a fiction, invented for logging" — and it is gone.)*
         connection_frames: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
+        /// Name resolution's pairings of written occurrences with instance
+        /// paths (`rumoca_core::reference_trace`), **captured during the same
+        /// compile** as `connection_frames`. Find variable reads these to locate
+        /// a variable in the Modelica source.
+        resolved_references: Vec<rumoca_core::reference_trace::ResolvedReference>,
         /// The declaring file's source, for a **library model**. `None` for a
         /// specimen, which the UI reads from its own path so live edits show.
         ///
@@ -1575,6 +1580,7 @@ fn panicked_compile(path: PathBuf, note: &str) -> FromWorker {
         tearing_frames: Vec::new(),
         pre_lowering_sites: Vec::new(),
         connection_frames: Vec::new(),
+        resolved_references: Vec::new(),
         flat: None,
         dae: None,
         library_source: None,
@@ -2992,6 +2998,7 @@ impl WorkerState {
                     tearing_frames: Vec::new(),
                     pre_lowering_sites: Vec::new(),
                     connection_frames: Vec::new(),
+                    resolved_references: Vec::new(),
                     flat: None,
                     dae: None,
                     // Nothing was located, so there is no source to show.
@@ -3232,6 +3239,7 @@ impl WorkerState {
         let mut instantiate = unreached.clone();
         let mut typecheck = unreached;
         let mut connection_frames = Vec::new();
+        let mut resolved_references = Vec::new();
         let resolve = match &model {
             // `info`, not `err`: parse is where the pipeline stopped, and it already
             // says so. See `no_result_note` for why the outcome class is a claim.
@@ -3568,6 +3576,9 @@ impl WorkerState {
                 // the Connections and pre()-lowering views now show the compilation
                 // below, not a second one configured to look like it.
                 rumoca_phase_flatten::connections::trace::start_capture();
+                // And name resolution's pairings, which Instantiate and Flatten
+                // both report, for Find variable in the source.
+                rumoca_core::reference_trace::start_capture();
                 // And the two overlays, so the Instantiate and Typecheck tabs show
                 // this compile rather than a separate one HRW ran for them.
                 rumoca_compile::observe::start_typed_model_capture();
@@ -3581,6 +3592,7 @@ impl WorkerState {
                 // closes the scope, so this both collects the frames and guarantees
                 // no later work can add to them.
                 connection_frames = rumoca_phase_flatten::connections::trace::take_capture();
+                resolved_references = rumoca_core::reference_trace::take_capture();
                 let typed = rumoca_compile::observe::take_typed_model_capture();
 
                 // **Route each trace to the phase that emitted it.**
@@ -4117,6 +4129,7 @@ impl WorkerState {
             tearing_frames: structural_frames.tearing,
             pre_lowering_sites,
             connection_frames,
+            resolved_references,
             library_source,
             flat: compiled_flat,
             dae: compiled_dae,

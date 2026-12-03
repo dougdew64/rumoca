@@ -429,6 +429,7 @@ fn build_example(
         &c.stages,
         &c.names,
         &c.frames,
+        &c.references,
         Some(walk),
         Some(out.join("examples").join(format!("{name}.html"))),
     )
@@ -443,6 +444,8 @@ struct CompiledSpecimen {
     names: Vec<String>,
     /// Connection expansion as Rumoca recorded it during this compile.
     frames: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
+    /// Name resolution's records for the specimen's file, from this compile.
+    references: crate::source_mentions::SourceReferences,
 }
 
 /// Compile a specimen (relative to `hrw/`) once per build.
@@ -457,6 +460,7 @@ fn compile_cached<'c>(
             stages,
             equation_sheet,
             connection_frames,
+            resolved_references,
             ..
         } = crate::worker::compile_specimen(&file, crate::msl_roots())?
         else {
@@ -473,6 +477,10 @@ fn compile_cached<'c>(
                 names: compile_report::followable_names(equation_sheet.as_ref()),
                 stages,
                 frames: connection_frames,
+                references: crate::source_mentions::SourceReferences::new(
+                    &resolved_references,
+                    rumoca_core::source_id_for_name(&file.display().to_string()),
+                ),
             },
         );
     }

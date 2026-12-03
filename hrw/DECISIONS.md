@@ -6491,3 +6491,26 @@ the report and the guide. A test holds the pages' colouring equal to the pane's,
   `type_name.name.first()`), so `Modelica.Electrical…Resistor` colours `Modelica` alone, in
   Rumoca's editor and here alike. A candidate upstream fix, not patched in the fork, since
   the views are meant to show Rumoca's colouring.
+
+## 2026-12-03 (late) — Find variable in the source, from the compile's own name resolution (#93)
+
+**Doug: "Let's implement #93 now"**, choosing name resolution instrumented in Rumoca over the
+editor's find-references, and "via component R" matches for a member the source never spells.
+
+- **Rumoca side** (one `crates/` commit, no HRW in it): `rumoca_core::reference_trace`, a
+  thread-local capture scope in `connections::trace`'s shape, in `rumoca-core` because two
+  phases report into it. Instantiate reports declarations, scalar connect endpoints and the
+  components their leading parts name; Flatten's `qualify_cr_inner` reports each expression
+  reference, wrapped around the whole decision so every branch reports what it returned.
+- **The leading parts are exact by construction, not inferred**: an endpoint's path is the
+  scope prefix plus one segment per written part (`component_ref_to_qualified_name`), so part
+  *i* names that many segments. Flatten's expression references do not report their leading
+  parts yet; only connects needed them for "via component".
+- **"Via component" is instance-path containment** (`R` holds `R.v`, `R.p` holds `R.p.v`), a
+  structural fact about two compiler-produced paths. Where two matches start together (`R`
+  and `R.p` in a connect), the longer is kept.
+- **The source pane's gold on a clickable name is gone.** It came from matching a name's last
+  part (`identifier_is`) and could disagree with name resolution on screen; the gold now marks
+  only what resolution found.
+- **Not reported:** modifier names (`R(R = 0.5)`), range connects. Recorded in #93.
+

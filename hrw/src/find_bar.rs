@@ -29,6 +29,13 @@
 //! in the variables table (`bridge::mention_index_numbered`). Other numbered
 //! references are not counted (`docs/tech-debt.md` item 16), and every count's
 //! hover says so, as the report's does.
+//!
+//! # The source is the first stop
+//!
+//! Before any stage, the arrows visit the Modelica source: every occurrence name
+//! resolution tied to the variable, or to a component holding it
+//! ([`crate::source_mentions`], read from what Rumoca reported during the compile).
+//! The report's source column is visited first in the same way.
 
 use std::collections::HashMap;
 
@@ -36,7 +43,15 @@ use eframe::egui;
 
 use crate::bridge::Seg;
 use crate::identifier_index::IdentifierIndex;
+use crate::source_mentions::{SourceMention, SourceReferences};
 use crate::worker::{StageBundle, StageKind};
+
+/// One stop of the arrows: an occurrence in the source, or a place in a stage's IR.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum FindHit {
+    Source(SourceMention),
+    Stage(StageKind, Vec<Seg>),
+}
 
 /// What the find bar holds. Lives on `App` as `find`.
 #[derive(Default)]
@@ -48,8 +63,18 @@ pub(crate) struct FindState {
     /// The model's variables, sorted: the names the box accepts and suggests.
     /// Set from the equation sheet, the same list the report offers.
     pub(crate) names: Vec<String>,
-    /// Every match, in pipeline order, then tree order within a stage.
-    pub(crate) hits: Vec<(StageKind, Vec<Seg>)>,
+    /// Every match: the source's first, in source order, then each stage's in
+    /// pipeline order, tree order within a stage.
+    pub(crate) hits: Vec<FindHit>,
+    /// The source's matches alone, for the source pane to paint.
+    pub(crate) source: Vec<SourceMention>,
+    /// Name resolution's records for the source on screen (the specimen's file, or a
+    /// library model's declaring file), set from each compile: where a variable is
+    /// found in the source ([`crate::source_mentions`]).
+    pub(crate) references: SourceReferences,
+    /// Whether the compile reported any resolution for the source at all; without
+    /// it, "none in the source" would be a claim nobody checked.
+    pub(crate) source_known: bool,
     /// Per compilation stage: `None` when it has no IR, else its count.
     pub(crate) counts: Vec<(StageKind, Option<usize>)>,
     /// The match last jumped to.
@@ -67,6 +92,7 @@ impl FindState {
     pub(crate) fn invalidate(&mut self) {
         self.computed_for = None;
         self.hits.clear();
+        self.source.clear();
         self.counts.clear();
         self.index = None;
     }
@@ -78,12 +104,17 @@ impl FindState {
             return;
         }
         self.hits.clear();
+        self.source.clear();
         self.counts.clear();
         self.index = None;
         self.computed_for = self.name.clone();
+        self.source_known = !self.references.is_empty();
         let Some(name) = self.name.clone() else {
             return;
         };
+        self.source = self.references.mentions_of(&name);
+        self.hits
+            .extend(self.source.iter().cloned().map(FindHit::Source));
         let names = [name.clone()];
         for (kind, found) in crate::compile_report::mentions_by_stage(stages, &names) {
             match found {
@@ -91,14 +122,15 @@ impl FindState {
                 Some(mut by_name) => {
                     let paths = by_name.remove(&name).unwrap_or_default();
                     self.counts.push((kind, Some(paths.len())));
-                    self.hits.extend(paths.into_iter().map(|p| (kind, p)));
+                    self.hits
+                        .extend(paths.into_iter().map(|p| FindHit::Stage(kind, p)));
                 }
             }
         }
     }
 
     /// The next (or previous) match, wrapping around, or `None` with no matches.
-    pub(crate) fn step(&mut self, forward: bool) -> Option<(StageKind, Vec<Seg>)> {
+    pub(crate) fn step(&mut self, forward: bool) -> Option<FindHit> {
         let n = self.hits.len();
         if n == 0 {
             return None;
@@ -139,9 +171,39 @@ impl FindState {
                     .iter()
                     .filter(|(_, c)| c.is_some_and(|c| c > 0))
                     .count();
-                format!("{n} found in {stages} stage(s)")
+                let in_stages = n - self.source.len();
+                if self.source_known {
+                    format!(
+                        "{} in the source, {in_stages} in {stages} stage(s)",
+                        self.source.len()
+                    )
+                } else {
+                    format!("{in_stages} found in {stages} stage(s)")
+                }
             }
         }
+    }
+}
+
+/// The source pane's line about the variable being found: how many occurrences
+/// the source has, and how many of those name a component holding it.
+pub(crate) fn source_count_label(name: &str, mentions: &[SourceMention]) -> String {
+    let via = mentions.iter().filter(|m| m.via.is_some()).count();
+    match (mentions.len(), via) {
+        (0, _) => format!("{name}: none found in this source"),
+        (n, 0) => format!("{name}: {n} found in this source"),
+        (n, v) => format!("{name}: {n} found in this source, {v} via a component"),
+    }
+}
+
+/// The hover on a mention in the source.
+pub(crate) fn mention_hover(name: &str, via: Option<&str>) -> String {
+    match via {
+        None => format!("{name}: Rumoca resolved this name to the variable itself"),
+        Some(component) => format!(
+            "via component {component}: Rumoca resolved this name to {component}, \
+             and {name} belongs to it"
+        ),
     }
 }
 
@@ -418,7 +480,10 @@ mod tests {
             ..Default::default()
         };
         find.refresh(&stages());
-        let k = |s: Option<(StageKind, Vec<Seg>)>| s.map(|(k, _)| k);
+        let k = |s: Option<FindHit>| match s {
+            Some(FindHit::Stage(k, _)) => Some(k),
+            _ => None,
+        };
         assert_eq!(
             k(find.step(false)),
             Some(StageKind::Structural),
@@ -439,6 +504,48 @@ mod tests {
             find.count_for(StageKind::Flatten),
             None,
             "no counts when not finding"
+        );
+    }
+
+    /// **The source is the first stop**: its mentions come before every stage's,
+    /// in source order, and the status counts them apart from the stages'.
+    #[test]
+    fn the_source_comes_first() {
+        use rumoca_core::reference_trace::{ReferenceRole, ResolvedReference};
+        let rec = |start: usize, resolved: &str| ResolvedReference {
+            role: ReferenceRole::Expression,
+            span: rumoca_core::Span {
+                source: rumoca_core::SourceId(3),
+                start: rumoca_core::BytePos(start),
+                end: rumoca_core::BytePos(start + 1),
+            },
+            resolved: resolved.to_owned(),
+        };
+        let refs = SourceReferences::new(
+            &[rec(20, "x"), rec(5, "x"), rec(9, "y")],
+            rumoca_core::SourceId(3),
+        );
+        let mut find = FindState {
+            name: Some("x".to_owned()),
+            references: refs,
+            ..Default::default()
+        };
+        find.refresh(&stages());
+        assert_eq!(find.status(), "2 in the source, 3 in 2 stage(s)");
+        let order: Vec<String> = (0..5)
+            .filter_map(|_| find.step(true))
+            .map(|h| match h {
+                FindHit::Source(m) => format!("source@{}", m.start),
+                FindHit::Stage(k, _) => k.name().to_owned(),
+            })
+            .collect();
+        assert_eq!(
+            order,
+            ["source@5", "source@20", "Flatten", "Flatten", "Structural"]
+        );
+        assert_eq!(
+            source_count_label("x", &find.source),
+            "x: 2 found in this source"
         );
     }
 
