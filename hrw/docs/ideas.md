@@ -7167,3 +7167,53 @@ the report should use the same, computed in Rust.
 **Relates to:** `src/find_bar.rs`, `compile_report::mentions_by_stage`, `docs/tech-debt.md`
 item 16 (references by number), `DECISIONS.md` 2026-12-03 (*live HRW stays egui*).
 
+---
+
+## 94. A living "How Rumoca Works" guide in VS Code, with HRW as its lab — RAISED 2026-12-03 by Doug
+
+**The vision, in Doug's words:** *"Just as in the ila project you and I have used Georgia
+Tech's textbook as the starting point for a living textbook which results from me asking
+questions and you answering questions, so too could we create a living user guide for Rumoca
+here in VS Code. Then, the HRW app could finally evolve to be a proper lab … for folks who are
+interested in how the details of models cause the Rumoca compiler to behave."* **The audience is
+Doug alone**, for now (he corrected "folks" the same day).
+
+**Two tools, one job each.**
+
+- **The guide, in VS Code, explains.** A document read in a VS Code tab, its figures being
+  compilation reports. Doug selects prose and asks; Claude answers, if useful by writing a
+  specimen, generating its report and a **walk-through** (an ordered list of stops, each a stage
+  and path in that report with a sentence or two), and the answer is **kept in the guide under a
+  disclosure triangle at the passage asked about**, as answers accumulate in the ila textbook.
+- **HRW, the egui app, experiments.** Change a model and watch the compiler respond: step an
+  algorithm, set a breakpoint in a phase (Decision 6: *"Your model, their phase, your breakpoint"*),
+  and, eventually, compare two compiles of a model and its variant side by side, which HRW lacks.
+  It evolves **later**, once the guide shows what the lab must answer (Doug, 2026-12-03).
+
+**Why the old features fit here.** The tour (re-envisioned as labs) and *Claude's Answer*
+(removed 2026-11-07) both made sense and were misplaced in HRW. A report always holds its
+compile, so a stop cannot be refused for want of a loaded specimen; every stop is a stage and
+path that Rust can refuse to write unless it resolves (`compile_report::value_at`), closing the
+"wrong pointer, right number" failure `CLAUDE.md` records for the old Answer; and question,
+answer and evidence share one window.
+
+**The seed.** `docs/compiler-phases/`, from `the-chain-of-problems.md`: written by Claude before
+HRW, the closest thing to Rumoca documentation, organised as a chain of problems. Needs a refresh
+first (some paths name 0.9.20).
+
+**What it changes, to decide deliberately:**
+
+- Answers committed **by default** (today `CLAUDE.md` makes committing an answer Doug's call,
+  case by case).
+- Specimens written for an answer are **kept** beside it (today scratch specimens in
+  `.hrw-bridge/specimens/` are disposable).
+- **On every Rumoca rebase, regenerate each embedded report and re-verify each stop**, as the
+  specimen traces are; an answer whose evidence changed is flagged, not left asserting the past.
+
+**Order agreed 2026-12-03:** (1) walk-throughs in reports; (2) one chapter of the guide, to try
+the whole loop once; (3) the rest, then HRW's evolution. Charter: Decisions 19 and 20 and the
+two-period plan (`DECISIONS.md`, *live HRW stays egui*) are where it would land once tried.
+
+**Relates to:** #93 (Find variable in the source, and the report's Source section), #92, the
+ila project (the living-textbook pattern), `docs/question-ledger.md`.
+
