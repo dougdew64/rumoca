@@ -50,6 +50,7 @@ mod ir_primitives;
 pub mod linear_solve;
 mod modelica_builtins;
 pub mod native_body;
+pub mod reference_trace;
 mod source_map;
 mod statement_rewriter;
 mod structured_domain;
