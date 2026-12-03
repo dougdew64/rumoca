@@ -1,5 +1,17 @@
 # Phase 5: Flattening
 
+> **Checked against v0.11.0 on 2026-12-03, for the guide's Flatten chapter (`docs/ideas.md` #94).**
+> **Still true:** the connection rules (n − 1 potential equalities and one flow sum per
+> connection set; confirmed on Drivetrain's Flatten output, whose three-way node `emf.n`,
+> `src.n`, `gnd.p` yields two equalities and one three-term sum), `EquationOrigin`'s eight
+> variants, and the five connection validations (now from `connections/mod.rs:584`, not 499).
+> **Stale:** the compile does not call `flatten`; it calls
+> `flatten_ref_in_closure_with_connector_quantity_policy` (`rumoca-compile`,
+> `compile_support.rs`), which 0.11.0's opt-in connector-quantity policy added. **The `Model`
+> struct listing below is out of date** (0.11.0 adds predefined, effective and record types and
+> record instances, among others): read the struct in `crates/rumoca-ir-flat/src/lib.rs`, not
+> this copy. The guide will name code rather than transcribe it.
+
 ## Overview
 
 Flattening is the second half of the bridge from Modelica's hierarchical
