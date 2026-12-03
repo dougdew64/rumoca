@@ -146,6 +146,7 @@ pub fn render_chapter(
     markdown: &str,
     root: &Path,
     example: &mut dyn FnMut(&str) -> Result<ExampleCard, String>,
+    figure: &mut dyn FnMut(&str) -> Result<String, String>,
 ) -> RenderedChapter {
     let mut out = RenderedChapter::default();
     let options = Options::ENABLE_TABLES | Options::ENABLE_MATH | Options::ENABLE_STRIKETHROUGH;
@@ -153,6 +154,7 @@ pub fn render_chapter(
     // A code link's End must become `</a>`; an ordinary link's stays as it was.
     let mut link_is_code: Vec<bool> = Vec::new();
     let mut in_example: Option<String> = None;
+    let mut in_figure: Option<String> = None;
     let mut in_title = false;
     for event in Parser::new_ext(markdown, options) {
         match event {
@@ -179,6 +181,23 @@ pub fn render_chapter(
                 if &**lang == "example" =>
             {
                 in_example = Some(String::new());
+            }
+            Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(ref lang)))
+                if &**lang == "figure" =>
+            {
+                in_figure = Some(String::new());
+            }
+            Event::Text(ref text) if in_figure.is_some() => {
+                if let Some(spec) = in_figure.as_mut() {
+                    spec.push_str(text);
+                }
+            }
+            Event::End(TagEnd::CodeBlock) if in_figure.is_some() => {
+                let spec = in_figure.take().unwrap_or_default().trim().to_owned();
+                match figure(&spec) {
+                    Ok(html) => events.push(Event::Html(CowStr::from(html))),
+                    Err(why) => out.problems.push(format!("figure `{spec}`: {why}")),
+                }
             }
             Event::Text(ref text) if in_example.is_some() => {
                 if let Some(name) = in_example.as_mut() {
@@ -290,15 +309,17 @@ pub fn render_page(chapter: &RenderedChapter, source: &Path) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Guide: {title}</title>\n<style>{katex_css}</style>\n<style>{css}{guide_css}</style>\n\
+         <title>Guide: {title}</title>\n<style>{katex_css}</style>\n<style>{css}{guide_css}{view_css}</style>\n\
          </head>\n<body>\n<main id=\"guide\" class=\"guide\">\n{body}</main>\n\
          <script type=\"application/json\" id=\"guide-data\">{data}</script>\n\
-         <script>{katex_js}</script>\n<script>{guide_js}</script>\n<script>{gather_js}</script>\n\
+         <script>{katex_js}</script>\n<script>{view_js}</script>\n<script>{guide_js}</script>\n<script>{gather_js}</script>\n\
          </body>\n</html>\n",
         title = compile_report::escape_html(&chapter.title),
         katex_css = katex_css(),
         css = compile_report::CSS,
         guide_css = GUIDE_CSS,
+        view_css = crate::flatten_view::FLATTEN_VIEW_CSS,
+        view_js = crate::flatten_view::FLATTEN_VIEW_JS,
         body = chapter.body,
         data = data.to_string().replace('<', "\\u003c"),
         katex_js = KATEX_JS,
@@ -328,7 +349,8 @@ pub fn build_guide(only: Option<&str>) -> Result<Vec<PathBuf>, String> {
         ));
     }
     let out = out_dir();
-    let mut compiled: HashMap<PathBuf, (String, String, StageBundle, Vec<String>)> = HashMap::new();
+    let mut compiled: HashMap<PathBuf, CompiledSpecimen> = HashMap::new();
+    let mut figures = 0usize;
     let mut problems: Vec<String> = Vec::new();
     let mut ready: Vec<(PathBuf, String)> = Vec::new();
     for chapter_file in &chapters {
@@ -340,17 +362,27 @@ pub fn build_guide(only: Option<&str>) -> Result<Vec<PathBuf>, String> {
         let markdown = std::fs::read_to_string(chapter_file)
             .map_err(|e| format!("read {}: {e}", chapter_file.display()))?;
         let mut walks: Vec<(String, Walk)> = Vec::new();
-        let rendered = render_chapter(&markdown, &repo_root(), &mut |name| {
-            let walk =
-                compile_report::read_walk(&dir.join("examples").join(format!("{name}.json")))?;
-            let card = ExampleCard {
-                title: walk.title.clone(),
-                question_html: walk.question.as_deref().map(compile_report::prose_html),
-                page: out.join("examples").join(format!("{name}.html")),
-            };
-            walks.push((name.to_owned(), walk));
-            Ok(card)
-        });
+        let figure_cache = &mut compiled;
+        let figure_count = &mut figures;
+        let mut figure = |spec: &str| -> Result<String, String> {
+            figure_html(spec, figure_cache, figure_count)
+        };
+        let rendered = render_chapter(
+            &markdown,
+            &repo_root(),
+            &mut |name| {
+                let walk =
+                    compile_report::read_walk(&dir.join("examples").join(format!("{name}.json")))?;
+                let card = ExampleCard {
+                    title: walk.title.clone(),
+                    question_html: walk.question.as_deref().map(compile_report::prose_html),
+                    page: out.join("examples").join(format!("{name}.html")),
+                };
+                walks.push((name.to_owned(), walk));
+                Ok(card)
+            },
+            &mut figure,
+        );
         let mut chapter_problems: Vec<String> = rendered.problems.clone();
         for (name, walk) in &walks {
             if let Err(why) = build_example(name, walk, &out, &mut compiled) {
@@ -383,18 +415,47 @@ fn build_example(
     name: &str,
     walk: &Walk,
     out: &Path,
-    compiled: &mut HashMap<PathBuf, (String, String, StageBundle, Vec<String>)>,
+    compiled: &mut HashMap<PathBuf, CompiledSpecimen>,
 ) -> Result<(), String> {
     let specimen = walk
         .specimen
         .as_deref()
         .ok_or("the walk names no `specimen` to compile")?;
+    let c = compile_cached(specimen, compiled)?;
+    compile_report::export_report_with_walk(
+        &c.model,
+        &c.source,
+        &c.stages,
+        &c.names,
+        &c.frames,
+        Some(walk),
+        Some(out.join("examples").join(format!("{name}.html"))),
+    )
+    .map(|_| ())
+}
+
+/// One specimen compiled for the guide: what its reports and figures are drawn from.
+struct CompiledSpecimen {
+    model: String,
+    source: String,
+    stages: StageBundle,
+    names: Vec<String>,
+    /// Connection expansion as Rumoca recorded it during this compile.
+    frames: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
+}
+
+/// Compile a specimen (relative to `hrw/`) once per build.
+fn compile_cached<'c>(
+    specimen: &str,
+    compiled: &'c mut HashMap<PathBuf, CompiledSpecimen>,
+) -> Result<&'c CompiledSpecimen, String> {
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(specimen);
     if !compiled.contains_key(&file) {
         let FromWorker::Compiled {
             model,
             stages,
             equation_sheet,
+            connection_frames,
             ..
         } = crate::worker::compile_specimen(&file, crate::msl_roots())?
         else {
@@ -403,20 +464,55 @@ fn build_example(
             ));
         };
         let source = file.display().to_string();
-        let model = model.unwrap_or_else(|| source.clone());
-        let names = compile_report::followable_names(equation_sheet.as_ref());
-        compiled.insert(file.clone(), (model, source, stages, names));
+        compiled.insert(
+            file.clone(),
+            CompiledSpecimen {
+                model: model.unwrap_or_else(|| source.clone()),
+                source,
+                names: compile_report::followable_names(equation_sheet.as_ref()),
+                stages,
+                frames: connection_frames,
+            },
+        );
     }
-    let (model, source, stages, names) = &compiled[&file];
-    compile_report::export_report_with_walk(
-        model,
-        source,
-        stages,
-        names,
-        Some(walk),
-        Some(out.join("examples").join(format!("{name}.html"))),
-    )
-    .map(|_| ())
+    Ok(&compiled[&file])
+}
+
+/// A ```figure``` block. The one kind so far: `flatten <specimen>`, the model as
+/// written beside the equations Flatten made of it (`crate::flatten_view`), from a real
+/// compile of the specimen at build time.
+fn figure_html(
+    spec: &str,
+    compiled: &mut HashMap<PathBuf, CompiledSpecimen>,
+    count: &mut usize,
+) -> Result<String, String> {
+    let mut words = spec.split_whitespace();
+    let (Some("flatten"), Some(specimen), None) = (words.next(), words.next(), words.next()) else {
+        return Err("expected `flatten <specimen path>`".to_owned());
+    };
+    let c = compile_cached(specimen, compiled)?;
+    let flatten = c
+        .stages
+        .flatten
+        .value
+        .as_ref()
+        .ok_or_else(|| format!("{specimen} did not reach Flatten"))?;
+    let text = std::fs::read_to_string(&c.source).ok();
+    let view = crate::flatten_view::build(
+        flatten,
+        &c.frames,
+        c.stages.resolve.value.as_ref(),
+        text.as_deref(),
+    );
+    *count += 1;
+    let id = *count;
+    Ok(format!(
+        "<figure class=\"guide-figure\"><figcaption>{model}: the model as written, beside what \
+         Flatten makes of it</figcaption><div class=\"flatten-figure\" data-view=\"{id}\"></div>\
+         <script type=\"application/json\" id=\"flatten-view-{id}\">{json}</script></figure>\n",
+        model = compile_report::escape_html(&c.model),
+        json = view.to_json().to_string().replace('<', "\\u003c"),
+    ))
 }
 
 /// The vendored KaTeX script (MIT; `vendor/katex/`).
@@ -498,6 +594,9 @@ main.guide .example button { display: none; margin-top: 0.4rem; }
 .gather main.guide .example button { display: inline-block; }
 main.guide details { border-left: 3px solid #c9644266; padding-left: 0.75rem; margin: 0.75rem 0; }
 main.guide details > summary { cursor: pointer; }
+main.guide figure.guide-figure { margin: 1.25rem 0; max-width: none; }
+main.guide figure.guide-figure figcaption { font-size: 0.9em; opacity: 0.8; margin-bottom: 0.35rem; }
+main.guide:has(figure.guide-figure) { max-width: 1200px; }
 "#;
 
 /// The guide page's script: typeset math, open examples and code in VS Code, and tell
@@ -510,6 +609,13 @@ const GUIDE_JS: &str = r#"
   if (typeof katex !== 'undefined') {
     for (const m of main.querySelectorAll('.math')) {
       katex.render(m.dataset.tex, m, { displayMode: m.classList.contains('display'), throwOnError: false });
+    }
+  }
+  // Figures: each draws a view Rust computed at build time and embedded beside it.
+  if (window.hrwDrawFlattenView) {
+    for (const f of main.querySelectorAll('.flatten-figure')) {
+      const json = document.getElementById('flatten-view-' + f.dataset.view);
+      if (json) window.hrwDrawFlattenView(f, JSON.parse(json.textContent), {});
     }
   }
   // Links and example cards ask the HRW extension; the tray script, after this one,
@@ -552,6 +658,10 @@ mod tests {
         Err(format!("no walk `{name}` in this test"))
     }
 
+    fn no_figures(spec: &str) -> Result<String, String> {
+        Err(format!("no figure `{spec}` in this test"))
+    }
+
     /// **A code link names a symbol and resolves to its line**, or is a problem: a file
     /// that does not exist and text that is not in the file are both refused, so a
     /// chapter cannot point at code that has moved.
@@ -563,7 +673,7 @@ mod tests {
                   [moved](<code:hrw/Cargo.toml#fn not in a manifest>) \
                   [bare](code:hrw/src/guide.rs) \
                   [unparsed](code:hrw/src/guide.rs#pub fn render_chapter)";
-        let out = render_chapter(md, &root, &mut no_examples);
+        let out = render_chapter(md, &root, &mut no_examples, &mut no_figures);
         let line = include_str!("guide.rs")
             .lines()
             .position(|l| l.contains("pub fn render_chapter"))
@@ -604,17 +714,22 @@ mod tests {
     fn examples_math_and_answers_render() {
         let md = "# Flatten\n\nFor $n - 1$ pins.\n\n```example\nwalk-a\n```\n\n```example\nmissing\n```\n\n\
                   <details><summary>Why?</summary>\n\nBecause.\n\n</details>\n";
-        let out = render_chapter(md, &repo_root(), &mut |name| {
-            if name == "walk-a" {
-                Ok(ExampleCard {
-                    title: "A <walk>".to_owned(),
-                    question_html: Some("<p>Q?</p>".to_owned()),
-                    page: PathBuf::from("/g/examples/walk-a.html"),
-                })
-            } else {
-                no_examples(name)
-            }
-        });
+        let out = render_chapter(
+            md,
+            &repo_root(),
+            &mut |name| {
+                if name == "walk-a" {
+                    Ok(ExampleCard {
+                        title: "A <walk>".to_owned(),
+                        question_html: Some("<p>Q?</p>".to_owned()),
+                        page: PathBuf::from("/g/examples/walk-a.html"),
+                    })
+                } else {
+                    no_examples(name)
+                }
+            },
+            &mut no_figures,
+        );
         assert_eq!(out.title, "Flatten");
         assert_eq!(out.examples, ["walk-a"]);
         assert!(
@@ -641,6 +756,29 @@ mod tests {
         assert_eq!(
             out.problems,
             ["example `missing`: no walk `missing` in this test"]
+        );
+    }
+
+    /// A `figure` block is drawn by its callback, or is a problem naming the block, so a
+    /// figure that could not be built is never silently missing from the page.
+    #[test]
+    fn figures_are_drawn_or_refused() {
+        let md = "```figure\nflatten specimens/A.mo\n```\n\n```figure\nflatten\n```\n";
+        let out = render_chapter(md, &repo_root(), &mut no_examples, &mut |spec| {
+            if spec == "flatten specimens/A.mo" {
+                Ok("<div class=\"drawn\"></div>".to_owned())
+            } else {
+                Err("expected `flatten <specimen path>`".to_owned())
+            }
+        });
+        assert!(
+            out.body.contains("<div class=\"drawn\"></div>"),
+            "{}",
+            out.body
+        );
+        assert_eq!(
+            out.problems,
+            ["figure `flatten`: expected `flatten <specimen path>`"]
         );
     }
 
@@ -702,13 +840,18 @@ mod tests {
         let md = "# Flatten\n\n## Connections\n\nFor $n - 1$ pins, see \
                   [the rule](<code:hrw/src/guide.rs#pub fn render_chapter>).\n\n\
                   ```example\nwalk-a\n```\n";
-        let chapter = render_chapter(md, &repo_root(), &mut |_| {
-            Ok(ExampleCard {
-                title: "A walk".to_owned(),
-                question_html: None,
-                page: PathBuf::from("/g/examples/walk-a.html"),
-            })
-        });
+        let chapter = render_chapter(
+            md,
+            &repo_root(),
+            &mut |_| {
+                Ok(ExampleCard {
+                    title: "A walk".to_owned(),
+                    question_html: None,
+                    page: PathBuf::from("/g/examples/walk-a.html"),
+                })
+            },
+            &mut no_figures,
+        );
         assert!(chapter.problems.is_empty(), "{:?}", chapter.problems);
         // The extension marks the page with its own path (`withPageMarker`).
         let page = render_page(&chapter, Path::new("/r/hrw/docs/guide/flatten.md")).replacen(
@@ -792,6 +935,10 @@ mod tests {
         assert_eq!(pages.len(), 1);
         let html = std::fs::read_to_string(&pages[0]).unwrap();
         assert!(html.contains("<title>Guide: Flatten</title>"));
+        assert!(
+            html.contains("class=\"flatten-figure\""),
+            "the Drivetrain figure is drawn from a real compile"
+        );
         for example in [
             "drivetrain-r-v",
             "drivetrain-connect",

@@ -3180,6 +3180,9 @@ impl App {
             &source,
             &self.stages,
             &followable,
+            // The frames this compile captured, so the report's Flatten view links
+            // the same connection sets as the run on screen.
+            &self.frames.connection,
             Some(out),
         ) {
             Ok(page) => page,
