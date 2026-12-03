@@ -1,6 +1,8 @@
 //! HRW Observatory — entry point.
 //!
 //! This is the binary crate's `main.rs`. Its only job is to:
+//!   0. Write a compilation report instead, when started with `--report`
+//!      (see `hrw::compile_report`; no window opens), or otherwise
 //!   1. Work around a WSLg/Wayland bug (see below), then
 //!   2. Launch the eframe (egui's native windowing wrapper) event loop.
 //!
@@ -19,6 +21,13 @@ use hrw::app;
 const APP_NAME: &str = "HRW Observatory";
 
 fn main() -> eframe::Result<()> {
+    // `hrw --report …` writes a compilation report and exits, before any window
+    // code runs, so it works where no display is available.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = hrw::compile_report::run_from_args(&args) {
+        std::process::exit(code);
+    }
+
     // --- WSLg Wayland workaround ---
     //
     // Background: WSL2's graphical layer (WSLg) sets `WAYLAND_DISPLAY=wayland-0`

@@ -19,8 +19,38 @@
       {
         "command": "hrw.clearArmedBreakpoints",
         "title": "HRW: Clear Armed Breakpoints"
+      },
+      {
+        "command": "hrw.compilationReport",
+        "title": "HRW: Compilation Report for This File"
       }
-    ]
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "hrw.compilationReport",
+          "when": "resourceExtname == .mo"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "hrw.compilationReport",
+          "when": "resourceExtname == .mo"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "hrw.compilationReport",
+          "when": "resourceExtname == .mo"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "hrw.compilationReport",
+          "when": "resourceExtname == .mo"
+        }
+      ]
+    }
   },
   "scripts": {
     "build": "tsc -p ./",

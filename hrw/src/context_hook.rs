@@ -101,6 +101,7 @@ pub fn report(inputs: &Inputs) -> Vec<String> {
     // The question block runs first, before anything that can exit early, so an
     // unreadable session.json cannot hide a waiting question.
     report_question(&mut out, &bridge, inputs.prompt.as_deref(), now_ms);
+    report_selection(&mut out, &bridge, now_ms);
     report_context(&mut out, &bridge, now_ms, inputs.hrw_running);
     out
 }
@@ -329,6 +330,90 @@ fn report_question(out: &mut Vec<String>, bridge: &Path, prompt: Option<&str>, n
         say(
             out,
             format!("could not record the question as shown ({e}) - the reminder will repeat"),
+        );
+    }
+}
+
+/// The most text of a selection the hook prints; the rest stays in the file.
+const SELECTION_TEXT_LIMIT: usize = 2000;
+
+/// Deliver a selection sent from a compilation report, on the next message, once.
+///
+/// Doug selects text in a compilation report's tab (`compile_report.rs`) and presses
+/// *Send to Claude*; the VS Code extension writes `report-selection.json`; he then
+/// types his question here. **The selection is frozen by that click**, the same
+/// binding the Question Bar gives a question (`DECISIONS.md`, 2026-11-07: a question
+/// joined to a live file only by time was the defect), so it is printed on the first
+/// message after it is sent and never again. "Shown" is keyed to the file's mtime,
+/// as for `question.json`, so a new send is exactly a new selection. Chosen by Doug,
+/// 2026-12-02, over waiting for `?`.
+fn report_selection(out: &mut Vec<String>, bridge: &Path, now_ms: u128) {
+    let selection_path = bridge.join("report-selection.json");
+    let seen_path = bridge.join("report-selection-seen.json");
+    let Some(mtime) = mtime_ms(&selection_path) else {
+        return;
+    };
+    let seen = read_json(&seen_path)
+        .ok()
+        .and_then(|v| v.get("selection_mtime_ms").and_then(Value::as_u64));
+    if seen.is_some_and(|s| u128::from(s) == mtime) {
+        return;
+    }
+    let s = match read_json(&selection_path) {
+        Ok(s) => s,
+        Err(e) => {
+            say(
+                out,
+                format!("report-selection.json exists but is unreadable: {e}"),
+            );
+            return;
+        }
+    };
+    let age = format_age(seconds_between(mtime, now_ms));
+    say(
+        out,
+        format!(
+            "REPORT SELECTION, sent {age} from the compilation report of {} - Doug selected this and sent it; this message is about it:",
+            text(&s["model"])
+        ),
+    );
+    let path = s["path"]
+        .as_array()
+        .map(|p| p.iter().map(text).collect::<Vec<_>>().join(" > "))
+        .unwrap_or_default();
+    say(
+        out,
+        format!(
+            "  stage: {}   at: {}",
+            text(&s["stage_name"]),
+            if path.is_empty() {
+                "(the stage itself)".to_owned()
+            } else {
+                path
+            }
+        ),
+    );
+    let selected = text(&s["text"]);
+    let shown: String = selected.chars().take(SELECTION_TEXT_LIMIT).collect();
+    let cut = if shown.len() < selected.len() {
+        " [cut; the full text is in report-selection.json]"
+    } else {
+        ""
+    };
+    say(out, format!("  text: {shown}{cut}"));
+    say(
+        out,
+        format!(
+            "  model source: {}   report: {} - the stage's value there holds the whole node",
+            text(&s["source"]),
+            text(&s["report"])
+        ),
+    );
+    let seen = serde_json::json!({ "selection_mtime_ms": mtime as u64 });
+    if let Err(e) = std::fs::write(&seen_path, seen.to_string()) {
+        say(
+            out,
+            format!("could not record the selection as shown ({e}) - it will be printed again"),
         );
     }
 }
@@ -1084,5 +1169,60 @@ mod tests {
         let own = std::fs::read_to_string("/proc/self/comm").expect("own comm");
         assert!(!own.trim().is_empty(), "comm names the executable");
         assert!(hrw_is_running().is_some(), "Linux has a probe");
+    }
+
+    /// **A selection sent from a compilation report reaches the next message, once.**
+    ///
+    /// Must-fire in both directions: a sent selection that never printed would lose
+    /// the question's subject silently, and one that printed on every message would
+    /// attach an old selection to an unrelated question, the time-join defect the
+    /// Question Bar was built to end. A re-send prints again.
+    #[test]
+    fn a_report_selection_is_delivered_on_the_next_message_once() {
+        let f = Fixture::new("selection");
+        let now = SystemTime::now();
+        assert!(
+            !f.run(Some("hello"), now).contains("REPORT SELECTION"),
+            "nothing sent, nothing shown"
+        );
+
+        let selection = serde_json::json!({
+            "version": 1,
+            "model": "Rover",
+            "source": "/m/Rover.mo",
+            "report": "/r/Rover.html",
+            "stage_key": "dae",
+            "stage_name": "DAE",
+            "path": ["equations", "3", "rhs"],
+            "text": "der(v) = (throttle * v_max - v) / tau_speed",
+        });
+        let path = f.bridge().join("report-selection.json");
+        std::fs::write(&path, selection.to_string()).unwrap();
+
+        let first = f.run(Some("what does this term mean?"), now);
+        assert!(first.contains("REPORT SELECTION"), "{first}");
+        assert!(first.contains("compilation report of Rover"), "{first}");
+        assert!(
+            first.contains("stage: DAE   at: equations > 3 > rhs"),
+            "{first}"
+        );
+        assert!(
+            first.contains("text: der(v) = (throttle * v_max - v) / tau_speed"),
+            "{first}"
+        );
+
+        let second = f.run(Some("and another question"), now);
+        assert!(
+            !second.contains("REPORT SELECTION"),
+            "shown once only: {second}"
+        );
+
+        // A new send rewrites the file; its mtime moves, so it is a new selection.
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(&path, selection.to_string()).unwrap();
+        assert!(
+            f.run(None, now).contains("REPORT SELECTION"),
+            "a re-send is delivered again"
+        );
     }
 }

@@ -35,6 +35,16 @@ import {
     planAdd,
     summarize,
 } from './arm_verdict';
+import { execFile } from 'child_process';
+import {
+    SELECTION_FILE,
+    cargoReportArgs,
+    findRepoRoot,
+    isModelicaFile,
+    repoRootFromExtension,
+    reportOutPath,
+    selectionRecord,
+} from './report_command';
 
 const BRIDGE_DIR_NAME = '.hrw-bridge';
 /** HRW writes requests here; this extension watches for changes. */
@@ -68,6 +78,10 @@ export function activate(context: vscode.ExtensionContext): void {
     );
     statusItem.command = 'hrw.clearArmedBreakpoints';
     context.subscriptions.push(statusItem);
+
+    // Registered before the bridge-directory check below, which returns early:
+    // the report needs no bridge directory to exist yet, since HRW creates it.
+    registerReportCommand(context, output);
 
     context.subscriptions.push(
         vscode.debug.onDidTerminateDebugSession(() => {
@@ -614,4 +628,118 @@ function updateStatus(): void {
 export function deactivate(): void {
     armedBreakpoints = [];
     currentSpecimen = undefined;
+}
+
+// ---- Compilation report (`hrw/src/compile_report.rs`) ----
+//
+// *HRW: Compilation Report for This File* compiles the open `.mo` file with HRW's
+// own compile path and shows every stage in a tab. One panel per model file, so
+// re-running the command on the same file refreshes its tab instead of adding one.
+
+const reportPanels = new Map<string, vscode.WebviewPanel>();
+
+function registerReportCommand(
+    context: vscode.ExtensionContext,
+    output: vscode.OutputChannel,
+): void {
+    context.subscriptions.push(
+        vscode.commands.registerCommand('hrw.compilationReport', async (resource?: vscode.Uri) => {
+            const file = resource?.fsPath ?? vscode.window.activeTextEditor?.document.uri.fsPath;
+            if (!file || !isModelicaFile(file)) {
+                vscode.window.showWarningMessage('HRW: open a Modelica (.mo) file to report on.');
+                return;
+            }
+            // Report on what is on disk, which is what HRW reads.
+            const open = vscode.workspace.textDocuments.find(d => d.uri.fsPath === file);
+            if (open?.isDirty) { await open.save(); }
+
+            const repoRoot = findRepoRoot(
+                [
+                    repoRootFromExtension(fs.realpathSync(context.extensionPath)),
+                    ...(vscode.workspace.workspaceFolders ?? []).map(f => f.uri.fsPath),
+                ],
+                fs.existsSync,
+            );
+            if (!repoRoot) {
+                vscode.window.showErrorMessage(
+                    'HRW: could not find the Rumoca repository (no hrw/Cargo.toml beside the ' +
+                    'extension or in an open workspace folder).'
+                );
+                return;
+            }
+            const outPath = reportOutPath(repoRoot, file);
+            const args = cargoReportArgs(file, outPath);
+            output.appendLine(`Compilation report: cargo ${args.join(' ')}`);
+
+            const result = await vscode.window.withProgress(
+                {
+                    location: vscode.ProgressLocation.Notification,
+                    title: `HRW: compiling ${path.basename(file)}…`,
+                },
+                () => runCargo(args, repoRoot),
+            );
+            if (result.error) {
+                // Failing loudly: a report that silently did not appear would read as
+                // "nothing to show", the silence the must-fire rule forbids.
+                output.appendLine(result.stderr);
+                output.show(true);
+                vscode.window.showErrorMessage(
+                    `HRW: the compilation report failed (${result.error}). See the HRW Bridge output.`
+                );
+                return;
+            }
+            showReport(file, outPath, path.join(repoRoot, 'hrw', '.hrw-bridge'), output);
+        })
+    );
+}
+
+interface CargoResult { error?: string; stderr: string }
+
+function runCargo(args: string[], cwd: string): Promise<CargoResult> {
+    return new Promise(resolve => {
+        execFile('cargo', args, { cwd, maxBuffer: 64 * 1024 * 1024 }, (error, _stdout, stderr) => {
+            resolve({ error: error ? error.message.split('\n')[0] : undefined, stderr });
+        });
+    });
+}
+
+function showReport(
+    file: string,
+    outPath: string,
+    bridgeDir: string,
+    output: vscode.OutputChannel,
+): void {
+    const html = fs.readFileSync(outPath, 'utf-8');
+    const title = `Compilation: ${path.basename(file, '.mo')}`;
+    let panel = reportPanels.get(file);
+    if (!panel) {
+        const created = vscode.window.createWebviewPanel(
+            'hrwCompilationReport',
+            title,
+            vscode.ViewColumn.Beside,
+            // The page draws itself from its embedded data with an inline script.
+            { enableScripts: true, retainContextWhenHidden: true },
+        );
+        panel = created;
+        reportPanels.set(file, created);
+        created.onDidDispose(() => reportPanels.delete(file));
+        // *Send to Claude*: write the selection for the prompt hook, and always
+        // answer the page, so a failed write shows there instead of vanishing.
+        created.webview.onDidReceiveMessage(message => {
+            const record = selectionRecord(message, outPath, Date.now());
+            if (!record) { return; }
+            try {
+                fs.mkdirSync(bridgeDir, { recursive: true });
+                fs.writeFileSync(path.join(bridgeDir, SELECTION_FILE), JSON.stringify(record, null, 2) + '\n');
+                output.appendLine(`Report selection sent: ${String(record.stage_name)} ${JSON.stringify(record.path)}`);
+                void created.webview.postMessage({ kind: 'selection-sent' });
+            } catch (err) {
+                output.appendLine(`Report selection NOT written: ${err}`);
+                void created.webview.postMessage({ kind: 'selection-failed', error: String(err) });
+            }
+        });
+    }
+    panel.title = title;
+    panel.webview.html = html;
+    panel.reveal(undefined, true);
 }
