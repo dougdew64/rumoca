@@ -58,6 +58,9 @@ pub enum ReferenceRole {
     Declaration,
     /// One endpoint of a `connect(a, b)` statement.
     ConnectEndpoint,
+    /// The name a modifier modifies: `R` in `Resistor R(R = 0.5)` is the member
+    /// `R.R`.
+    ModifierTarget,
     /// A leading part of a written dotted name, naming a component the name
     /// passes through: `R` in `connect(R.p, …)` is component `R`. Its span
     /// runs from the start of the dotted name to the end of that part.

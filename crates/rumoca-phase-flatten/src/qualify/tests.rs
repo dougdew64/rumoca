@@ -600,14 +600,36 @@ fn qualifying_reports_the_written_span_and_the_instance_path() {
     let _ = qualify_component_ref(&cr, &prefix, QualifyOptions::default());
     let got = reference_trace::take_capture();
 
-    assert_eq!(got.len(), 1, "one written reference, one report: {got:?}");
-    assert_eq!(got[0].role, ReferenceRole::Expression);
-    assert_eq!(got[0].resolved, "R.p.v");
+    let got: Vec<(ReferenceRole, usize, usize, &str)> = got
+        .iter()
+        .map(|r| (r.role, r.span.start.0, r.span.end.0, r.resolved.as_str()))
+        .collect();
     assert_eq!(
-        (got[0].span.start.0, got[0].span.end.0),
-        (10, 13),
-        "the span covers `p.v`, not only `p`"
+        got,
+        vec![
+            // `p` names the component R.p, the prefix plus the first part.
+            (ReferenceRole::EnclosingComponent, 10, 11, "R.p"),
+            // The whole of `p.v`, not only `p`.
+            (ReferenceRole::Expression, 10, 13, "R.p.v"),
+        ]
     );
+
+    // An imported name was not built from the prefix: no leading parts.
+    let mut imports = ImportMap::default();
+    imports.insert("p".to_string(), "Lib.P".to_string());
+    reference_trace::start_capture();
+    let _ = qualify_component_ref_with_imports_and_locals(
+        &cr,
+        &prefix,
+        QualifyOptions::default(),
+        &HashSet::new(),
+        &imports,
+    );
+    let roles: Vec<ReferenceRole> = reference_trace::take_capture()
+        .iter()
+        .map(|r| r.role)
+        .collect();
+    assert_eq!(roles, vec![ReferenceRole::Expression]);
 }
 
 #[test]
