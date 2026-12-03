@@ -468,7 +468,9 @@ h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .tree .num { color: var(--vscode-debugTokenExpression-number, #2b8a3e); }
 .empty { opacity: 0.6; font-style: italic; }
 button.more { margin: 0.2rem 0 0.2rem 2rem; }
-.follow { display: flex; gap: 0.4rem; align-items: center; margin: 0 0 0.75rem; flex-wrap: wrap; }
+.follow { display: flex; gap: 0.4rem; align-items: center; margin: 0 0 0.75rem; flex-wrap: wrap;
+  position: sticky; top: 0; z-index: 5; padding: 0.5rem 0;
+  background: var(--vscode-editor-background, Canvas); border-bottom: 1px solid var(--vscode-panel-border, #8884); }
 .follow .label { font-weight: 600; }
 .follow input { min-width: 16rem; }
 .follow-status { opacity: 0.8; font-size: 0.9em; }
@@ -645,8 +647,11 @@ const JS: &str = r#"
   const next = el('button', null, '▶');
   next.title = 'Next match';
   const stop = el('button', null, '×');
-  stop.title = 'Stop following';
-  followBar.append(el('span', 'label', 'Follow'), input, options, prev, next, stop, followStatus);
+  stop.title = 'Clear';
+  // "Find variable", not "Find": this matches references to one variable by
+  // identity, not text, so `v` does not find the v in `v_max` (Doug, 2026-12-03).
+  // The bar is sticky, so it stays on screen while the arrows scroll the page.
+  followBar.append(el('span', 'label', 'Find variable'), input, options, prev, next, stop, followStatus);
 
   function markWithin(container) {
     if (!followed) return;
@@ -1337,7 +1342,17 @@ mod tests {
           }
           const vars = flatten.querySelector('details[data-path=\'["variables"]\']');
           out.collapsed_marked = vars.classList.contains('holds-hit') && !vars.open;
+          // A tall gap under the bar, so reaching the match scrolls the page; the
+          // bar must still be on screen afterwards (it is sticky).
+          const bar = document.querySelector('.follow');
+          const gap = document.createElement('div');
+          gap.style.height = '4000px';
+          bar.after(gap);
           document.querySelector('.follow button[title="Next match"]').click(); await wait(20);
+          const r = bar.getBoundingClientRect();
+          out.scrolled = window.scrollY > 1000;
+          out.bar_on_screen = r.top >= 0 && r.bottom <= window.innerHeight;
+          out.label = bar.querySelector('.label').textContent;
           const current = document.querySelector('.current');
           out.current_path = current ? current.dataset.path : null;
           out.current_is_hit = !!current && current.classList.contains('hit');
@@ -1365,5 +1380,14 @@ mod tests {
         );
         assert_eq!(out["current_is_hit"], true);
         assert_eq!(out["after_jump"], "match 1 of 2");
+        assert_eq!(
+            out["scrolled"], true,
+            "the jump scrolled the page, or the next check proves nothing"
+        );
+        assert_eq!(
+            out["bar_on_screen"], true,
+            "the find bar stays on screen while jumping"
+        );
+        assert_eq!(out["label"], "Find variable");
     }
 }
