@@ -1,12 +1,12 @@
 {
-  "generated_unix": 1795936150,
-  "generated_utc": "2026-11-29T07:09:10Z",
+  "generated_unix": 1796280923,
+  "generated_utc": "2026-12-03T06:55:23Z",
   "models": 2776,
   "outcomes": {"ok": 2776},
   "profile": "msl-fidelity-profile.csv",
   "run_verdicts": {"aborted:proc-ceiling": 15, "ok": 2776},
-  "source_report": "/tmp/claude-1000/-home-dougdew-dev-rumoca/7f0c3d8b-a139-4b61-9df0-7570c1025651/scratchpad/sweep3/fid-0110.csv",
-  "not_checked": "15 model(s) exceeded the run's per-process memory ceiling (observed above 9.8 GB and still growing when stopped) and were NOT checked. An unchecked model is neither a pass nor a correctness finding. The memory is the whole pipeline the sweep runs, HRW's own trace capture included.",
+  "source_report": "/tmp/claude-1000/-home-dougdew-dev-rumoca/7f0c3d8b-a139-4b61-9df0-7570c1025651/scratchpad/sweep-tag/fid-full.csv",
+  "not_checked": "15 model(s) exceeded the run's per-process memory ceiling (observed above 9.6 GB and still growing when stopped) and were NOT checked. An unchecked model is neither a pass nor a correctness finding. The memory is the whole pipeline the sweep runs, HRW's own trace capture included.",
   "checks": ["F2", "F3", "F4", "F5", "F6", "F7", "F9", "F10"],
   "engagement": {"rows_examined": 2059, "rows_not_examined": 717, "by_check": {"F10": 24708, "F2": 2451, "F3": 2611, "F4": 1035, "F5": 1903, "F6": 4118, "F7": 23201, "F9": 4513}, "subjects": {"IndexReduction": 552, "Structural": 2059}, "by_subject": {"IndexReduction": {"F2": 480, "F3": 552, "F4": 473, "F5": 473}, "Structural": {"F2": 1971, "F3": 2059, "F4": 562, "F5": 1430}}},
   "note": "Checks F2, F3, F4, F5, F6, F7, F9, F10 over the MSL corpus. Establishes that HRW agrees with Rumoca, NOT that Rumoca is correct, and does not test the rendered UI. A green row means the check found nothing, which is not the same as the check having had something to look at; engagement says what each check had: F2-F5 count subjects, F6 derived views, F7 stage IRs, F9 abnormal stages, F10 stages. by_subject.IndexReduction counts the systems the Index reduction stage ADMITTED, and its F2 the ones F2 compared against an oracle; an index-1 system is admitted unchanged, so this is not a count of high-index models."
