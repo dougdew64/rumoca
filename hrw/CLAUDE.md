@@ -588,6 +588,16 @@ the next phase touches — is procedure and lives there.
 > earliest, and Doug's *"fine for now"* on Stage A settled its *ordering within the programme*,
 > not its position in this queue.
 >
+> ### ⟶ BUILD FOR VS CODE, NOT EGUI — charter v1.20, Decision 20 (2026-12-02)
+>
+> **New views go into the compilation report**, a VS Code tab, never into egui by default.
+> `hrw --report --file <Model.mo>` (`src/compile_report.rs`) writes one self-contained page;
+> the bridge extension's *HRW: Compilation Report for This File* runs it and shows it, and
+> *Send to Claude* on the page reaches the next prompt through the hook, once. Today it shows
+> each stage's outcome, note, provenance and value tree; stage-specific views come next, one at
+> a time, each retiring its egui pane only once it proves better. **Claude cannot see a webview
+> yet**: no browser is installed for headless rendering, so page layout is verified by Doug.
+>
 > ### ⟶ THE 0.11.0 REBASE IS IN PROGRESS, on `hrw-rebase-0.11.0` — started 2026-11-28
 >
 > **Base: `ddbece0d6`, the merge of release PR #755 (0.11.0), with no `v0.11.0` tag yet.**
