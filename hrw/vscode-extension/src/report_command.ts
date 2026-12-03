@@ -116,6 +116,38 @@ export function wasDelivered(seen: unknown, itemsMtimeMs: number): boolean {
     return !!s && s.items_mtime_ms === Math.floor(itemsMtimeMs);
 }
 
+/** Live HRW's *Export compilation report* asks for a page to be opened here. */
+export const OPEN_REQUEST_FILE = 'report-open-request.json';
+/** The reply HRW waits for (`compile_report::read_open_ack`). */
+export const OPEN_ACK_FILE = 'report-open-ack.json';
+
+/** An export HRW wants shown (`compile_report::request_open` writes it). */
+export interface OpenRequest {
+    seq: number;
+    page: string;
+    model: string;
+    source: string;
+}
+
+/** The request, or `undefined` when the file is not a well-formed version-1 request. */
+export function parseOpenRequest(raw: unknown): OpenRequest | undefined {
+    const r = raw as Partial<OpenRequest> & { version?: unknown } | null;
+    if (!r || r.version !== 1 || typeof r.seq !== 'number' || typeof r.page !== 'string' || !r.page) {
+        return undefined;
+    }
+    return {
+        seq: r.seq,
+        page: r.page,
+        model: typeof r.model === 'string' ? r.model : path.basename(r.page, path.extname(r.page)),
+        source: typeof r.source === 'string' ? r.source : r.page,
+    };
+}
+
+/** The reply to request `seq`: opened, or not and why. */
+export function openAck(seq: number, error?: string): Record<string, unknown> {
+    return error === undefined ? { seq, opened: true } : { seq, opened: false, error };
+}
+
 /** Only Modelica files have a model to report on. */
 export function isModelicaFile(file: string): boolean {
     return path.extname(file).toLowerCase() === '.mo';

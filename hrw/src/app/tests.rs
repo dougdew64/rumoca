@@ -467,6 +467,7 @@ impl App {
             show_settings: false,
             show_help: false,
             show_about: false,
+            report_open: None,
             // The real table, not an empty one: a test app whose tooltips are all absent
             // cannot notice a tooltip regression, and loading it is a `serde_json` parse
             // of an embedded string.
@@ -8282,4 +8283,100 @@ fn the_default_paths_use_one_kind_of_separator() {
             std::path::MAIN_SEPARATOR,
         );
     }
+}
+
+/// **Export writes the compile on screen, and says whether VS Code opened it.**
+///
+/// The page's data must be `self.stages` as they are, not a recompile, so a marker
+/// planted in the loaded DAE has to come out in the report. And each way the open
+/// can end is reported (must-fire): opened, refused, or no answer at all, which is
+/// what a stopped or stale extension looks like. A reply to an older request must
+/// not settle this one.
+#[test]
+fn export_writes_the_loaded_compile_and_reports_the_open() {
+    use crate::compile_report::{OPEN_ACK_FILE, OPEN_REQUEST_FILE, data_path, value_at};
+    let bridge = std::env::temp_dir().join(format!("hrw-export-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&bridge);
+    let ctx = egui::Context::default();
+    let mut app = App::test_default();
+    let notice = |app: &App| app.notice.clone().unwrap_or_default();
+
+    app.export_compilation_report(&bridge);
+    assert!(
+        notice(&app).starts_with("Nothing to export"),
+        "{}",
+        notice(&app)
+    );
+    assert!(
+        !bridge.join(OPEN_REQUEST_FILE).exists(),
+        "nothing loaded, nothing asked"
+    );
+
+    app.selected = Some(PathBuf::from("/m/Rover.mo"));
+    app.model = Some("Rover".to_owned());
+    app.stages.dae = Stage::ok(serde_json::json!({ "marker": "on screen" }));
+    app.export_compilation_report(&bridge);
+    let page = bridge.join("reports").join("Rover.html");
+    let data: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(data_path(&page)).unwrap()).unwrap();
+    assert_eq!(
+        value_at(&data, "dae", &[]),
+        Some(&serde_json::json!({ "marker": "on screen" })),
+        "the report holds the stages on screen"
+    );
+    let request: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(bridge.join(OPEN_REQUEST_FILE)).unwrap())
+            .unwrap();
+    assert_eq!(request["page"], page.display().to_string());
+    assert_eq!(request["model"], "Rover");
+    assert_eq!(request["source"], "/m/Rover.mo");
+    let seq = request["seq"].as_u64().unwrap();
+
+    let ack = |body: serde_json::Value| {
+        std::fs::write(bridge.join(OPEN_ACK_FILE), body.to_string()).unwrap();
+    };
+    app.tick_report_open(&ctx, &bridge);
+    assert!(app.report_open.is_some(), "no reply yet: still waiting");
+    ack(serde_json::json!({ "seq": seq - 1, "opened": true }));
+    app.tick_report_open(&ctx, &bridge);
+    assert!(
+        app.report_open.is_some(),
+        "a reply to an older request settles nothing"
+    );
+    ack(serde_json::json!({ "seq": seq, "opened": true }));
+    app.tick_report_open(&ctx, &bridge);
+    assert!(app.report_open.is_none());
+    assert!(
+        notice(&app).contains("is open in VS Code"),
+        "{}",
+        notice(&app)
+    );
+    assert!(
+        !bridge.join(OPEN_ACK_FILE).exists(),
+        "the reply is consumed"
+    );
+
+    app.export_compilation_report(&bridge);
+    let seq = app.report_open.as_ref().unwrap().seq;
+    ack(serde_json::json!({ "seq": seq, "opened": false, "error": "no such page" }));
+    app.tick_report_open(&ctx, &bridge);
+    assert!(
+        notice(&app).contains("could not open Rover's report (no such page)"),
+        "{}",
+        notice(&app)
+    );
+
+    app.export_compilation_report(&bridge);
+    let pending = app.report_open.as_mut().unwrap();
+    pending.sent = std::time::Instant::now()
+        .checked_sub(REPORT_OPEN_ACK_TIMEOUT)
+        .unwrap();
+    app.tick_report_open(&ctx, &bridge);
+    assert!(app.report_open.is_none());
+    assert!(
+        notice(&app).contains("did not answer"),
+        "silence is reported: {}",
+        notice(&app)
+    );
+    let _ = std::fs::remove_dir_all(&bridge);
 }
