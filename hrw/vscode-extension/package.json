@@ -19,19 +19,23 @@
     "commands": [
       {
         "command": "hrw.clearArmedBreakpoints",
-        "title": "HRW: Clear Armed Breakpoints"
+        "title": "Clear Armed Breakpoints",
+        "category": "HRW"
       },
       {
         "command": "hrw.compilationReport",
-        "title": "HRW: Compilation Report for This File"
+        "title": "Open Compilation Report",
+        "category": "HRW"
       },
       {
         "command": "hrw.openGuideChapter",
-        "title": "HRW: Open Guide Chapter"
+        "title": "Open Guide Chapter…",
+        "category": "HRW"
       },
       {
         "command": "hrw.openGuideChapterFile",
-        "title": "HRW: Open as Guide Chapter"
+        "title": "Open as Guide Chapter",
+        "category": "HRW"
       }
     ],
     "menus": {
@@ -43,6 +47,10 @@
         {
           "command": "hrw.openGuideChapterFile",
           "when": "resourceExtname == .md && resourceDirname =~ /[\\\\/]hrw[\\\\/]docs[\\\\/]guide$/"
+        },
+        {
+          "command": "hrw.clearArmedBreakpoints",
+          "when": "hrw.hasArmedBreakpoints"
         }
       ],
       "editor/context": [

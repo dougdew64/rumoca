@@ -636,6 +636,10 @@ function clearArmed(output: vscode.OutputChannel): void {
 }
 
 function updateStatus(): void {
+    // *HRW: Clear Armed Breakpoints* is in the Command Palette only while something is
+    // armed (Doug, 2026-12-03). Set here, beside the status bar item, because every
+    // change to `armedBreakpoints` already comes here, so the two cannot disagree.
+    void vscode.commands.executeCommand('setContext', 'hrw.hasArmedBreakpoints', armedBreakpoints.length > 0);
     if (armedBreakpoints.length > 0) {
         statusItem.text = `$(debug-breakpoint) HRW: ${armedBreakpoints.length} armed`;
         statusItem.tooltip = 'Click to clear HRW armed breakpoints';
@@ -652,7 +656,7 @@ export function deactivate(): void {
 
 // ---- Compilation report (`hrw/src/compile_report.rs`) ----
 //
-// *HRW: Compilation Report for This File* compiles the open `.mo` file with HRW's
+// *HRW: Open Compilation Report* compiles the open `.mo` file with HRW's
 // own compile path and shows every stage in a tab. One panel per model file, so
 // re-running the command on the same file refreshes its tab instead of adding one.
 
