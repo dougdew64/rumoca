@@ -50,8 +50,11 @@ import {
     openPageRequest,
     parseOpenRequest,
     repoRootFromExtension,
+    bridgeDirOf,
     reportOutPath,
+    restoredPage,
     wasDelivered,
+    withPageMarker,
 } from './report_command';
 
 const BRIDGE_DIR_NAME = '.hrw-bridge';
@@ -90,6 +93,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // Registered before the bridge-directory check below, which returns early:
     // the report needs no bridge directory to exist yet, since HRW creates it.
     registerReportCommand(context, output);
+    registerReportSerializer(context, output);
 
     context.subscriptions.push(
         vscode.debug.onDidTerminateDebugSession(() => {
@@ -816,7 +820,6 @@ function showReport(
     output: vscode.OutputChannel,
     model: string,
 ): void {
-    const html = fs.readFileSync(outPath, 'utf-8');
     const title = `Compilation: ${model}`;
     let entry = reportPanels.get(file);
     if (!entry) {
@@ -827,65 +830,120 @@ function showReport(
             // The page draws itself from its embedded data with an inline script.
             { enableScripts: true, retainContextWhenHidden: true },
         );
-        const own = { panel: created, outPath };
-        entry = own;
-        reportPanels.set(file, own);
-        created.onDidDispose(() => reportPanels.delete(file));
-        // The tray changed: write the whole set for the prompt hook (or remove the
-        // file when it is empty), and always answer the page, so a failed write
-        // shows there instead of vanishing. There is one items file, so any other
-        // report tab's set has just been replaced, and that page is told.
-        created.webview.onDidReceiveMessage(message => {
-            // A guide page's example card: open its walk-through's report in a tab.
-            const page = openPageRequest(message);
-            if (page) {
-                if (fs.existsSync(page)) {
-                    showReport(page, page, bridgeDir, output, path.basename(page, '.html'));
-                } else {
-                    output.appendLine(`Guide example NOT opened: no page at ${page}`);
-                    void vscode.window.showErrorMessage(`HRW: no page at ${page}; rebuild the guide.`);
-                }
-                return;
-            }
-            // A guide page's code link: open the file at the line the build resolved.
-            const code = openCodeRequest(message);
-            if (code) {
-                const at = new vscode.Range(code.line - 1, 0, code.line - 1, 0);
-                void vscode.window.showTextDocument(vscode.Uri.file(code.path), {
-                    selection: at,
-                    viewColumn: vscode.ViewColumn.One,
-                });
-                return;
-            }
-            // `own.outPath`, not the first call's: the tab may since show a page
-            // written elsewhere (an export of the same model).
-            const record = itemsRecord(message, own.outPath, Date.now());
-            if (!record) { return; }
-            const items = record.items as unknown[];
-            try {
-                fs.mkdirSync(bridgeDir, { recursive: true });
-                const itemsPath = path.join(bridgeDir, ITEMS_FILE);
-                if (items.length === 0) {
-                    fs.rmSync(itemsPath, { force: true });
-                } else {
-                    fs.writeFileSync(itemsPath, JSON.stringify(record, null, 2) + '\n');
-                }
-                output.appendLine(`Report items saved: ${items.length} from ${path.basename(own.outPath)}`);
-                void created.webview.postMessage({ kind: 'items-saved', count: items.length });
-                for (const other of reportPanels.values()) {
-                    if (other.panel !== created) {
-                        void other.panel.webview.postMessage({ kind: 'items-replaced' });
-                    }
-                }
-            } catch (err) {
-                output.appendLine(`Report items NOT written: ${err}`);
-                void created.webview.postMessage({ kind: 'items-failed', error: String(err) });
-            }
-        });
+        entry = adoptPanel(created, file, outPath, bridgeDir, output);
     }
     entry.outPath = outPath;
-    const panel = entry.panel;
+    setPage(entry.panel, outPath, title);
+    entry.panel.reveal(undefined, true);
+}
+
+/**
+ * Bring report and guide tabs back after a reload. VS Code restores a webview tab
+ * only for a view type with a serializer, and hands it the state the page recorded;
+ * the page records its own path (`withPageMarker`, then `GATHER_JS`), so the tab is
+ * reopened on the same file. A page whose file has gone says so rather than showing
+ * nothing. Registered before `activate`'s early return, and the extension activates
+ * for it (`onWebviewPanel:hrwCompilationReport` in package.json).
+ */
+function registerReportSerializer(
+    context: vscode.ExtensionContext,
+    output: vscode.OutputChannel,
+): void {
+    context.subscriptions.push(
+        vscode.window.registerWebviewPanelSerializer('hrwCompilationReport', {
+            async deserializeWebviewPanel(panel: vscode.WebviewPanel, state: unknown) {
+                const page = restoredPage(state);
+                const bridgeDir = page ? bridgeDirOf(page) : undefined;
+                if (!page || !bridgeDir || !fs.existsSync(page)) {
+                    output.appendLine(`Report tab not restored: ${page ?? 'it recorded no page'}`);
+                    panel.webview.html =
+                        '<p style="font-family: sans-serif">This HRW page no longer exists. ' +
+                        'Generate it again (right-click a .mo file, or hrw --guide).</p>';
+                    return;
+                }
+                panel.webview.options = { enableScripts: true };
+                watchDeliveries(context, bridgeDir, output);
+                adoptPanel(panel, page, page, bridgeDir, output);
+                setPage(panel, page, panel.title);
+                output.appendLine(`Report tab restored: ${page}`);
+            },
+        })
+    );
+}
+
+/**
+ * Put a page in a tab, marked with its own path (`withPageMarker`) so the page records
+ * it and a reload can bring the tab back (`registerReportSerializer`).
+ */
+function setPage(panel: vscode.WebviewPanel, outPath: string, title: string): void {
     panel.title = title;
-    panel.webview.html = html;
-    panel.reveal(undefined, true);
+    panel.webview.html = withPageMarker(fs.readFileSync(outPath, 'utf-8'), outPath);
+}
+
+/**
+ * Register a report or guide tab, new or restored after a reload, and answer its page:
+ * opening examples and code, and writing the gathered items for the prompt hook.
+ */
+function adoptPanel(
+    created: vscode.WebviewPanel,
+    file: string,
+    outPath: string,
+    bridgeDir: string,
+    output: vscode.OutputChannel,
+): { panel: vscode.WebviewPanel; outPath: string } {
+    const own = { panel: created, outPath };
+    reportPanels.set(file, own);
+    created.onDidDispose(() => reportPanels.delete(file));
+    // The tray changed: write the whole set for the prompt hook (or remove the
+    // file when it is empty), and always answer the page, so a failed write
+    // shows there instead of vanishing. There is one items file, so any other
+    // report tab's set has just been replaced, and that page is told.
+    created.webview.onDidReceiveMessage(message => {
+        // A guide page's example card: open its walk-through's report in a tab.
+        const page = openPageRequest(message);
+        if (page) {
+            if (fs.existsSync(page)) {
+                showReport(page, page, bridgeDir, output, path.basename(page, '.html'));
+            } else {
+                output.appendLine(`Guide example NOT opened: no page at ${page}`);
+                void vscode.window.showErrorMessage(`HRW: no page at ${page}; rebuild the guide.`);
+            }
+            return;
+        }
+        // A guide page's code link: open the file at the line the build resolved.
+        const code = openCodeRequest(message);
+        if (code) {
+            const at = new vscode.Range(code.line - 1, 0, code.line - 1, 0);
+            void vscode.window.showTextDocument(vscode.Uri.file(code.path), {
+                selection: at,
+                viewColumn: vscode.ViewColumn.One,
+            });
+            return;
+        }
+        // `own.outPath`, not the first call's: the tab may since show a page
+        // written elsewhere (an export of the same model).
+        const record = itemsRecord(message, own.outPath, Date.now());
+        if (!record) { return; }
+        const items = record.items as unknown[];
+        try {
+            fs.mkdirSync(bridgeDir, { recursive: true });
+            const itemsPath = path.join(bridgeDir, ITEMS_FILE);
+            if (items.length === 0) {
+                fs.rmSync(itemsPath, { force: true });
+            } else {
+                fs.writeFileSync(itemsPath, JSON.stringify(record, null, 2) + '\n');
+            }
+            output.appendLine(`Report items saved: ${items.length} from ${path.basename(own.outPath)}`);
+            void created.webview.postMessage({ kind: 'items-saved', count: items.length });
+            for (const other of reportPanels.values()) {
+                if (other.panel !== created) {
+                    void other.panel.webview.postMessage({ kind: 'items-replaced' });
+                }
+            }
+        } catch (err) {
+            output.appendLine(`Report items NOT written: ${err}`);
+            void created.webview.postMessage({ kind: 'items-failed', error: String(err) });
+        }
+    });
+    return own;
 }

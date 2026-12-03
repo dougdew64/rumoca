@@ -1104,8 +1104,14 @@ pub(crate) const GATHER_JS: &str = r#"
   }
   const page = window.hrwGather;
   const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
+  if (vscode) {
+    window.hrwVscode = vscode; // acquireVsCodeApi may be called once; the guide's links share it
+    // Record this page's own file (the extension marks it in <head>), so VS Code can
+    // reopen the tab on it after a reload.
+    const marker = document.querySelector('meta[name="hrw-page"]');
+    if (marker) vscode.setState({ page: marker.content });
+  }
   if (!page || !vscode) return;
-  window.hrwVscode = vscode; // acquireVsCodeApi may be called once; the guide's links share it
   document.body.classList.add('gather');
 
   const addText = el('button', 'add-text', 'Add to question');

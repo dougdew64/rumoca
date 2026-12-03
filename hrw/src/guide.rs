@@ -199,7 +199,7 @@ pub fn render_chapter(
                 link_is_code.push(true);
                 match resolve_code_link(&dest_url["code:".len()..], root) {
                     Ok((file, line, shown)) => events.push(Event::Html(CowStr::from(format!(
-                        "<a class=\"code\" href=\"#\" data-path=\"{}\" data-line=\"{line}\" title=\"{}\">",
+                        "<a class=\"code\" role=\"link\" tabindex=\"0\" data-path=\"{}\" data-line=\"{line}\" title=\"{}\">",
                         compile_report::escape_html(&file.display().to_string()),
                         compile_report::escape_html(&format!("{shown}:{line}")),
                     )))),
@@ -591,6 +591,10 @@ mod tests {
             out.body.contains("class=\"code broken\""),
             "a refused link is marked"
         );
+        assert!(
+            !out.body.contains("href=\"#\""),
+            "a code link has no href: VS Code's webview scrolls to the top on `#` (Doug, 2026-12-03)"
+        );
     }
 
     /// An example block becomes a card naming its walk and the report it opens; an
@@ -706,17 +710,26 @@ mod tests {
             })
         });
         assert!(chapter.problems.is_empty(), "{:?}", chapter.problems);
-        let page = render_page(&chapter, Path::new("/r/hrw/docs/guide/flatten.md"));
+        // The extension marks the page with its own path (`withPageMarker`).
+        let page = render_page(&chapter, Path::new("/r/hrw/docs/guide/flatten.md")).replacen(
+            "<head>",
+            "<head>\n<meta name=\"hrw-page\" content=\"/g/flatten.html\">",
+            1,
+        );
         let stub = r#"<script>
           window.__posted = [];
           function acquireVsCodeApi() {
-            return { postMessage: (m) => window.__posted.push(JSON.parse(JSON.stringify(m))) };
+            return {
+              postMessage: (m) => window.__posted.push(JSON.parse(JSON.stringify(m))),
+              setState: (s) => { window.__state = s; },
+            };
           }
         </script>"#;
         let driver = r#"<script>
         (async function () {
           const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           const out = {};
+          out.state = window.__state || null;
           out.typeset = !!document.querySelector('.math .katex');
           document.querySelector('.example button').click(); await wait(10);
           out.open_page = window.__posted[window.__posted.length - 1];
@@ -737,6 +750,10 @@ mod tests {
         let out: serde_json::Value = serde_json::from_str(&result)
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(out["typeset"], true, "KaTeX typeset the math");
+        assert_eq!(
+            out["state"]["page"], "/g/flatten.html",
+            "the page records its own file, so a reload can bring its tab back"
+        );
         assert_eq!(out["open_page"]["kind"], "open-page");
         assert_eq!(out["open_page"]["page"], "/g/examples/walk-a.html");
         assert_eq!(out["open_code"]["kind"], "open-code");

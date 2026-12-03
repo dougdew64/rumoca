@@ -168,6 +168,38 @@ export function openCodeRequest(message: unknown): { path: string; line: number 
     return { path: m.path, line };
 }
 
+/**
+ * The page's HTML with a marker naming its own file, so the page can record it as its
+ * webview state (`vscode.setState`, in `GATHER_JS`) and VS Code can hand it back after a
+ * reload (`registerWebviewPanelSerializer`). The page cannot know its own path otherwise:
+ * the extension sets its HTML as a string.
+ */
+export function withPageMarker(html: string, page: string): string {
+    const escaped = page.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const marker = `<meta name="hrw-page" content="${escaped}">`;
+    return html.includes('<head>') ? html.replace('<head>', `<head>\n${marker}`) : marker + html;
+}
+
+/** The page a restored tab showed, from the state the page recorded, or `undefined`. */
+export function restoredPage(state: unknown): string | undefined {
+    const s = state as { page?: unknown } | null;
+    return s && typeof s.page === 'string' && s.page ? s.page : undefined;
+}
+
+/**
+ * The bridge directory a page lives under: its nearest ancestor named `.hrw-bridge`.
+ * Reports and guide pages are all written beneath it, and a restored tab needs it to
+ * write gathered items where the hook reads them.
+ */
+export function bridgeDirOf(page: string): string | undefined {
+    let dir = path.dirname(page);
+    while (dir !== path.dirname(dir)) {
+        if (path.basename(dir) === '.hrw-bridge') { return dir; }
+        dir = path.dirname(dir);
+    }
+    return undefined;
+}
+
 /** Only Modelica files have a model to report on. */
 export function isModelicaFile(file: string): boolean {
     return path.extname(file).toLowerCase() === '.mo';
