@@ -600,18 +600,19 @@ the next phase touches — is procedure and lives there.
 >
 > ### ⟶ THE 0.11.0 REBASE IS IN PROGRESS, on `hrw-rebase-0.11.0` — started 2026-11-28
 >
-> **Base: `ddbece0d6`, the merge of release PR #755 (0.11.0), with no `v0.11.0` tag yet.**
-> Doug chose to start on the release commit rather than wait, on the condition that **the base is
-> checked against the tag once it exists**, and moved to the tag if they differ.
-> `pre-0.11.0-rebase` tags the old tip. Done: steps 0–7, 3c/3d and the tearing fix (Doug chose
+> **Base: the `v0.11.0` tag (`e357a1369`), since 2026-12-02** (step 0b; `DECISIONS.md`, *the
+> base moved*). The rebase began 2026-11-28 on the release commit `ddbece0d6`, 25 commits
+> earlier; `pre-v0.11.0-tag-move` tags the tip before the move and `pre-0.11.0-rebase` the tip
+> before the rebase. On the tag: survey outcomes unchanged, sweep rows identical, step 3c
+> re-run. **Still owed for the move: Doug's smoke test, and a force push** (the branch was
+> rebased). Done before the move: steps 0–7, 3c/3d and the tearing fix (Doug chose
 > to show both plans). Step 10 is done on Linux; steps 8 (Doug's smoke test) and 9 (About reads
 > 0.11.0) are done, and step 11's tech-debt sweep ran on 2026-11-28 (its open items, two of them
 > Doug's decisions, are in `docs/tech-debt.md` under *Open items the 2026-11-28 post-rebase
 > sweep found*). The MSL fidelity sweep ran on Linux 2026-11-29 (`examples/measure_fidelity.rs`):
 > 2,776 checked, no violations, 15 unchecked because HRW's own step capture outgrows 8 GB
 > (`docs/tech-debt.md` open item 13). **Still open: the System Modeler oracle**
-> (Windows only until Wolfram's tools are installed here; Doug's call), **and the check of the base against
-> the `v0.11.0` tag** (`docs/updating-rumoca.md` step 0b; no tag as of 2026-11-28). Progress is recorded in
+> (Windows only until Wolfram's tools are installed here; Doug's call). Progress is recorded in
 > `DECISIONS.md`, 2026-11-28. The `rumoca` CLI crate now needs `libudev` to build
 > (`systemd-devel` on Fedora).
 >
