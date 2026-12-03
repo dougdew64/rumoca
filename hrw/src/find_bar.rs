@@ -23,11 +23,12 @@
 //! is asked by pointing at it, or from an exported report, whose gathered items
 //! record what was being found (`DECISIONS.md`, *live HRW stays egui*).
 //!
-//! # Counts are "by name"
+//! # What a count counts
 //!
-//! A stage that refers to variables by number, as the DAE's equations do, is not
-//! counted (`docs/tech-debt.md` item 16). Every count's hover says so, as the
-//! report's does.
+//! Places a stage's IR refers to the variable: by name, and in the DAE by its number
+//! in the variables table (`bridge::mention_index_numbered`). Other numbered
+//! references are not counted (`docs/tech-debt.md` item 16), and every count's
+//! hover says so, as the report's does.
 
 use std::collections::HashMap;
 
@@ -136,24 +137,25 @@ impl FindState {
                     .iter()
                     .filter(|(_, c)| c.is_some_and(|c| c > 0))
                     .count();
-                format!("{n} by name in {stages} stage(s)")
+                format!("{n} found in {stages} stage(s)")
             }
         }
     }
 }
 
-/// A stage's count as the report words it: "3 by name", "none by name", "no IR".
+/// A stage's count as the report words it: "3 found", "none found", "no IR".
 pub(crate) fn count_label(count: Option<usize>) -> String {
     match count {
         None => "no IR".to_owned(),
-        Some(0) => "none by name".to_owned(),
-        Some(n) => format!("{n} by name"),
+        Some(0) => "none found".to_owned(),
+        Some(n) => format!("{n} found"),
     }
 }
 
 /// The hover on every count, the same caveat the report's chips carry.
-pub(crate) const COUNT_HOVER: &str = "Places this stage\u{2019}s IR names the variable. \
-     A stage that refers to variables by number, as the DAE\u{2019}s equations do, is not counted.";
+pub(crate) const COUNT_HOVER: &str = "Places this stage\u{2019}s IR refers to the variable: by name, or, in the DAE, by \
+     its number in the variables table. Other numbered references (such as the DAE\u{2019}s \
+     discrete-equation targets, and later stages\u{2019} registers) are not counted.";
 
 /// What the bar reports; `App` performs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -345,8 +347,8 @@ mod tests {
         }
         assert_eq!(find.count_for(StageKind::Flatten), Some(Some(2)));
         assert_eq!(find.count_for(StageKind::Dae), Some(None), "no IR");
-        assert_eq!(find.status(), "3 by name in 2 stage(s)");
-        assert_eq!(count_label(Some(0)), "none by name");
+        assert_eq!(find.status(), "3 found in 2 stage(s)");
+        assert_eq!(count_label(Some(0)), "none found");
         assert_eq!(count_label(None), "no IR");
     }
 

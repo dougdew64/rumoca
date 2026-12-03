@@ -1402,6 +1402,61 @@ pub fn mention_paths(stage_value: &Value, name: &str) -> Vec<Vec<Seg>> {
 /// uses); otherwise descend. `every_name_is_indexed_exactly_as_mention_paths_finds_it`
 /// holds the two equal over every stage of every committed specimen trace.
 pub fn mention_index(stage_value: &Value, names: &[String]) -> BTreeMap<String, Vec<Vec<Seg>>> {
+    mention_index_numbered(stage_value, names, None)
+}
+
+/// The coordinate roles in a DAE expression that name a **variable** by number.
+///
+/// Verified in Rumoca, not inferred from a model: `rumoca-ir-dae`'s
+/// `expression/nodes.rs` serializes `Coordinate` in snake case, and
+/// `CoordinateInput::erase` stores each of these roles as its typed id's `index()`;
+/// `ids.rs`' `variable_identity_conversion!` turns every role id into a
+/// `VariableId` with the same raw number; and `model/view.rs` reads a variable as
+/// `storage.variables.get(id.index())`. `derivative(n)` and the `pre_*` forms are
+/// `der(x)` and `pre(x)` of variable `n`. The rest (`time`, `clock_interval`,
+/// `condition`, `delay`, `previous`, `terminal`, `binder`, `function_parameter`)
+/// number something other than a variable, and are not resolved.
+pub const VARIABLE_COORDINATES: &[&str] = &[
+    "parameter",
+    "input",
+    "state",
+    "derivative",
+    "algebraic",
+    "discrete_real",
+    "discrete_value",
+    "pre_discrete_real",
+    "pre_discrete_value",
+    "pre_state",
+    "pre_algebraic",
+];
+
+/// The DAE stage's variable numbering: `storage.variables[n].name` for each `n`,
+/// or `None` for a value that has no variables table (any other stage).
+pub fn dae_variable_numbering(dae_value: &Value) -> Option<Vec<String>> {
+    let variables = dae_value.get("storage")?.get("variables")?.as_array()?;
+    Some(
+        variables
+            .iter()
+            .map(|v| v["name"].as_str().unwrap_or_default().to_owned())
+            .collect(),
+    )
+}
+
+/// [`mention_index`], plus, when `numbering` is given, **references by number**:
+/// a `{"coordinate": {"<role>": n}}` node whose role is a
+/// [`VARIABLE_COORDINATES`] entry mentions `numbering[n]`. The hit's path ends at
+/// the number itself (`…/coordinate/<role>`), the row a reader would point at.
+///
+/// Name-matching alone found a DAE variable only at its own declaration row,
+/// because the DAE's equations refer to variables by number (`docs/tech-debt.md`
+/// item 16). With `numbering: None` this is exactly [`mention_index`], which
+/// `every_name_is_indexed_exactly_as_mention_paths_finds_it` holds equal to
+/// [`mention_paths`].
+pub fn mention_index_numbered(
+    stage_value: &Value,
+    names: &[String],
+    numbering: Option<&[String]>,
+) -> BTreeMap<String, Vec<Vec<Seg>>> {
     use crate::identifier_index::strip_der;
     // `same_variable` compares after peeling one `der(…)`, so index by that form.
     let mut by_stripped: std::collections::HashMap<&str, Vec<&str>> =
@@ -1413,6 +1468,7 @@ pub fn mention_index(stage_value: &Value, names: &[String]) -> BTreeMap<String, 
     index_mentions(
         stage_value,
         &by_stripped,
+        numbering,
         &mut Vec::new(),
         &mut Vec::new(),
         &mut index,
@@ -1426,6 +1482,7 @@ pub fn mention_index(stage_value: &Value, names: &[String]) -> BTreeMap<String, 
 fn index_mentions<'n>(
     value: &Value,
     by_stripped: &std::collections::HashMap<&'n str, Vec<&'n str>>,
+    numbering: Option<&[String]>,
     path: &mut Vec<Seg>,
     blocked: &mut Vec<&'n str>,
     index: &mut BTreeMap<String, Vec<Vec<Seg>>>,
@@ -1459,6 +1516,20 @@ fn index_mentions<'n>(
                 // A key *is* the name — e.g. `variables.states["emf.phi"]`.
                 let key_hits = lookup(k);
                 record(index, &key_hits, path, blocked);
+                // A variable named by number: `{"coordinate": {"state": 3}}`.
+                if k == "coordinate"
+                    && let (Some(numbering), Value::Object(role)) = (numbering, v)
+                    && role.len() == 1
+                    && let Some((kind, Value::Number(n))) = role.iter().next()
+                    && VARIABLE_COORDINATES.contains(&kind.as_str())
+                    && let Some(name) = n
+                        .as_u64()
+                        .and_then(|n| numbering.get(usize::try_from(n).ok()?))
+                {
+                    path.push(Seg::Key(kind.clone()));
+                    record(index, &lookup(name), path, blocked);
+                    path.pop();
+                }
                 if let Value::String(s) = v {
                     if !is_prose_field(k) {
                         let mut hits = lookup(s);
@@ -1474,7 +1545,7 @@ fn index_mentions<'n>(
                 } else {
                     let depth = blocked.len();
                     blocked.extend(key_hits.iter().copied());
-                    index_mentions(v, by_stripped, path, blocked, index);
+                    index_mentions(v, by_stripped, numbering, path, blocked, index);
                     blocked.truncate(depth);
                 }
                 path.pop();
@@ -1483,7 +1554,7 @@ fn index_mentions<'n>(
         Value::Array(arr) => {
             for (i, v) in arr.iter().enumerate() {
                 path.push(Seg::Index(i));
-                index_mentions(v, by_stripped, path, blocked, index);
+                index_mentions(v, by_stripped, numbering, path, blocked, index);
                 path.pop();
             }
         }
@@ -3891,6 +3962,112 @@ mod tests {
             n,
             "uncapped"
         );
+    }
+
+    /// **A DAE reference by number is a mention of the numbered variable**, and only
+    /// for the roles that number variables: a condition, `time`, or a number past
+    /// the table's end mention nothing. `derivative(n)` mentions variable `n`
+    /// itself, as `der(x)` mentions `x` by name. Without numbering, the walk is the
+    /// name-only one.
+    #[test]
+    fn a_dae_coordinate_mentions_the_variable_it_numbers() {
+        let dae = json!({ "storage": {
+            "variables": [{ "name": "wheelbase" }, { "name": "v" }],
+            "expressions": { "nodes": [
+                { "coordinate": { "parameter": 0 } },
+                { "coordinate": { "derivative": 1 } },
+                { "coordinate": { "condition": 0 } },
+                { "coordinate": "time" },
+                { "coordinate": { "state": 9 } },
+            ]}
+        }});
+        let names = ["wheelbase".to_owned(), "v".to_owned()];
+        let numbering = dae_variable_numbering(&dae).expect("a variables table");
+        let found = mention_index_numbered(&dae, &names, Some(&numbering));
+        let spelled =
+            |name: &str| -> Vec<String> { found[name].iter().map(|p| describe_path(p)).collect() };
+        assert_eq!(
+            spelled("wheelbase"),
+            [
+                "storage.variables[0].name",
+                "storage.expressions.nodes[0].coordinate.parameter"
+            ]
+        );
+        assert_eq!(
+            spelled("v"),
+            [
+                "storage.variables[1].name",
+                "storage.expressions.nodes[1].coordinate.derivative"
+            ],
+            "derivative(1) is der(v); condition(0) is not variable 0, and state(9) is past the end"
+        );
+        assert_eq!(
+            mention_index_numbered(&dae, &names, None),
+            mention_index(&dae, &names),
+            "no numbering, names only"
+        );
+        assert!(dae_variable_numbering(&json!({ "variables": {} })).is_none());
+    }
+
+    /// **The numbering agrees with Rumoca's own data in every committed DAE trace**:
+    /// each variable-role coordinate points at a variable whose recorded `role` is
+    /// that role (an `algebraic` coordinate may number an `output`, which Rumoca
+    /// documents as a continuous algebraic). An independent check on the reading of
+    /// `rumoca-ir-dae` behind [`VARIABLE_COORDINATES`]: a wrong reading would put
+    /// some `parameter(n)` on a state. Non-vacuity: hundreds of references checked.
+    #[test]
+    fn every_dae_coordinate_numbers_a_variable_of_its_role() {
+        let roles = |kind: &str| -> &[&str] {
+            match kind {
+                "parameter" => &["parameter"],
+                "input" => &["input"],
+                "state" | "derivative" | "pre_state" => &["state"],
+                "algebraic" | "pre_algebraic" => &["algebraic", "output"],
+                "discrete_real" | "pre_discrete_real" => &["discrete_real"],
+                "discrete_value" | "pre_discrete_value" => &["discrete_value"],
+                other => panic!("{other} is listed in VARIABLE_COORDINATES but not checked here"),
+            }
+        };
+        let notebook = Path::new(crate::manifest_path!("docs", "specimen-notebook"));
+        let mut checked = 0usize;
+        for entry in fs::read_dir(notebook).unwrap().flatten() {
+            let file = entry.path().join("trace").join("dae.json");
+            let Ok(text) = fs::read_to_string(&file) else {
+                continue;
+            };
+            let dae: Value = serde_json::from_str(&text).unwrap();
+            let variables = dae["storage"]["variables"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let Some(nodes) = dae["storage"]["expressions"]["nodes"].as_array() else {
+                continue;
+            };
+            for node in nodes {
+                let Some(Value::Object(role)) = node.get("coordinate") else {
+                    continue;
+                };
+                let Some((kind, Value::Number(n))) = role.iter().next() else {
+                    continue;
+                };
+                if !VARIABLE_COORDINATES.contains(&kind.as_str()) {
+                    continue;
+                }
+                let n = n.as_u64().unwrap() as usize;
+                let variable = variables
+                    .get(n)
+                    .unwrap_or_else(|| panic!("{}: {kind}({n}) is past the table", file.display()));
+                let recorded = variable["role"].as_str().unwrap_or("?");
+                assert!(
+                    roles(kind).contains(&recorded),
+                    "{}: {kind}({n}) numbers {} whose role is {recorded}",
+                    file.display(),
+                    variable["name"]
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 500, "only {checked} coordinates checked");
     }
 
     /// In a large map the budget buys only the immediate parent — but the
