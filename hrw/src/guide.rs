@@ -830,6 +830,7 @@ mod tests {
         let html = std::fs::read_to_string(&pages[0]).unwrap();
         assert!(html.contains("<title>Guide: Flatten</title>"));
         for example in [
+            "drivetrain-instance-tree",
             "drivetrain-flatten",
             "drivetrain-r-v",
             "drivetrain-connect",
@@ -847,5 +848,50 @@ mod tests {
                 "{example}'s report was written"
             );
         }
+
+        // The instance-tree walk's prose names instance ids. A stop only has to
+        // resolve to be accepted, so hold the ids to what the prose says they are:
+        // a rebase that renumbers instances fails here, not in Doug's reading.
+        let report: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(
+                out_dir()
+                    .join("examples")
+                    .join("drivetrain-instance-tree.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let tree = report["stages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["key"] == "instantiate")
+            .map(|s| &s["value"])
+            .unwrap();
+        let name = |v: &serde_json::Value| -> String {
+            v["qualified_name"]["parts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| p[0].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+                .join(".")
+        };
+        let component = |id: &str| &tree["components"][id];
+        let class = |id: &str| &tree["classes"][id];
+        assert!(
+            class("1")["owner_component_id"].is_null(),
+            "classes.1 is the root"
+        );
+        assert_eq!(name(component("15")), "R");
+        assert_eq!(component("15")["owner_class_id"], 1);
+        assert_eq!(class("16")["owner_component_id"], 15);
+        assert_eq!(class("16")["equations"].as_array().unwrap().len(), 8);
+        assert_eq!(name(component("18")), "R.v");
+        assert_eq!(component("18")["owner_class_id"], 16);
+        assert_eq!(name(component("19")), "R.p");
+        assert_eq!(class("20")["owner_component_id"], 19);
+        assert_eq!(name(component("21")), "R.p.v");
+        assert_eq!(component("21")["owner_class_id"], 20);
     }
 }

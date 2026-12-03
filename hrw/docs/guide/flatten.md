@@ -8,6 +8,10 @@ Standard Library (MSL), and each class has members and equations of its own. Ins
 already worked out every instance and every modification, so by now the tree is complete. But it
 is still a tree.
 
+```example
+drivetrain-instance-tree
+```
+
 A simulator cannot work with a tree. It needs **one flat list of unknowns and one flat list of
 equations**, and nothing else. Flatten makes those two lists. Everything that follows (the DAE,
 structural analysis, the solver) starts from what it produces.
