@@ -604,8 +604,7 @@ the next phase touches — is procedure and lives there.
 > base moved*). The rebase began 2026-11-28 on the release commit `ddbece0d6`, 25 commits
 > earlier; `pre-v0.11.0-tag-move` tags the tip before the move and `pre-0.11.0-rebase` the tip
 > before the rebase. On the tag: survey outcomes unchanged, sweep rows identical, step 3c
-> re-run. **Still owed for the move: Doug's smoke test, and a force push** (the branch was
-> rebased). Done before the move: steps 0–7, 3c/3d and the tearing fix (Doug chose
+> re-run, Doug's smoke test passed, force-pushed 2026-12-03. Done before the move: steps 0–7, 3c/3d and the tearing fix (Doug chose
 > to show both plans). Step 10 is done on Linux; steps 8 (Doug's smoke test) and 9 (About reads
 > 0.11.0) are done, and step 11's tech-debt sweep ran on 2026-11-28 (its open items, two of them
 > Doug's decisions, are in `docs/tech-debt.md` under *Open items the 2026-11-28 post-rebase
