@@ -416,7 +416,7 @@ pub type Mentions = std::collections::BTreeMap<String, Vec<Vec<crate::bridge::Se
 /// Where each of `names` is mentioned, stage by stage, over every compilation
 /// stage in pipeline order: `None` for a stage with no value ("no IR"), and for a
 /// stage with one, each name it mentions mapped to its paths (a name it never
-/// mentions is absent: "none by name").
+/// mentions is absent: "none found").
 ///
 /// **The one computation behind finding a variable, in the report and in HRW.**
 /// [`follow_data`] serializes it for the page; HRW's find bar
@@ -430,11 +430,12 @@ pub fn mentions_by_stage(
     StageKind::COMPILATION
         .iter()
         .map(|&kind| {
-            let found = stages
-                .get(kind)
-                .value
-                .as_ref()
-                .map(|value| crate::bridge::mention_index(value, names));
+            // A stage that numbers its variables (the DAE's `storage.variables`)
+            // also counts references by number; any other stage, names only.
+            let found = stages.get(kind).value.as_ref().map(|value| {
+                let numbering = crate::bridge::dae_variable_numbering(value);
+                crate::bridge::mention_index_numbered(value, names, numbering.as_deref())
+            });
             (kind, found)
         })
         .collect()
@@ -655,8 +656,9 @@ const JS: &str = r#"
   // rows are highlighted, collapsed nodes holding a match are marked, and the
   // arrows step through every match in pipeline order. **Which rows match is
   // computed in Rust** (`follow_data`, the same matcher live HRW uses); this only
-  // draws it. A stage that refers to variables by number, as the DAE's equations
-  // do, is not counted, so every count says "by name".
+  // draws it. The DAE's references by number are counted too
+  // (`bridge::mention_index_numbered`); other numbered references are not, and the
+  // chip's hover says so.
   const follow = data.follow || { names: [], mentions: {} };
   let followed = null;   // the name, or null
   let hits = [];         // [{ stage, path }] in pipeline order
@@ -720,14 +722,15 @@ const JS: &str = r#"
         for (let i = 0; i < p.length; i++) holdSets[stage.key].add(JSON.stringify(p.slice(0, i)));
         hits.push({ stage: stage.key, path: p });
       }
-      d._chip.textContent = paths.length ? `${paths.length} by name` : 'none by name';
-      d._chip.title = 'Places this stage’s IR names the variable. A stage that refers to ' +
-        'variables by number, as the DAE’s equations do, is not counted.';
+      d._chip.textContent = paths.length ? `${paths.length} found` : 'none found';
+      d._chip.title = 'Places this stage’s IR refers to the variable: by name, or, in the ' +
+        'DAE, by its number in the variables table. Other numbered references (such as the ' +
+        'DAE’s discrete-equation targets, and later stages’ registers) are not counted.';
     }
     root.classList.toggle('following', !!followed);
     if (followed) {
       const stages = new Set(hits.map((h) => h.stage)).size;
-      followStatus.textContent = `${hits.length} by name in ${stages} stage(s)`;
+      followStatus.textContent = `${hits.length} found in ${stages} stage(s)`;
       markWithin(root);
     } else {
       followStatus.textContent = name ? `"${name}" is not a variable of this model` : '';
@@ -1394,8 +1397,8 @@ mod tests {
         let out: serde_json::Value = serde_json::from_str(&result)
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(out["unknown"], "\"nope\" is not a variable of this model");
-        assert_eq!(out["status"], "2 by name in 1 stage(s)");
-        assert_eq!(out["chips"]["flatten"], "2 by name");
+        assert_eq!(out["status"], "2 found in 1 stage(s)");
+        assert_eq!(out["chips"]["flatten"], "2 found");
         assert_eq!(
             out["chips"]["dae"], "no IR",
             "a stage with no value is not 'none'"
