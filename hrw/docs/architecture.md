@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**77 modules, 98,579 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**78 modules, 99,299 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -127,16 +127,16 @@ showing 48 equations. They are derived now, and
 | `ui_tests.rs` | 2,981 |
 | `equation_sheet.rs` | 1,565 |
 | `diagnostics.rs` | 1,502 |
-| `lib.rs` | 1,499 |
+| `lib.rs` | 1,500 |
 | `tree.rs` | 1,426 |
 | `report_sub_view.rs` | 1,361 |
 | `matching_anim.rs` | 1,292 |
+| `context_hook.rs` | 1,228 |
 | `question_bar.rs` | 1,203 |
 | `incidence_view.rs` | 1,195 |
 | `playback.rs` | 1,135 |
 | `survey.rs` | 1,120 |
 | `connection_anim.rs` | 1,106 |
-| `context_hook.rs` | 1,088 |
 | `reduction_view.rs` | 1,056 |
 | `tarjan_anim.rs` | 975 |
 | `matching_ledger.rs` | 954 |
@@ -162,6 +162,7 @@ showing 48 equations. They are derived now, and
 | `plot_labels.rs` | 600 |
 | `modelica_lex.rs` | 595 |
 | `source_view.rs` | 576 |
+| `compile_report.rs` | 570 |
 | `pre_lowering_anim.rs` | 531 |
 | `matrix_panes.rs` | 528 |
 | `artifact_pane.rs` | 514 |
@@ -187,14 +188,14 @@ showing 48 equations. They are derived now, and
 | `worker/test_msl.rs` | 221 |
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
-| `main.rs` | 183 |
+| `main.rs` | 192 |
 | `ui_state.rs` | 171 |
 | `json_read.rs` | 119 |
 | `stage_caches.rs` | 117 |
 | `compile_caches.rs` | 100 |
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **98,579** |
+| **total** | **99,299** |
 <!-- END GENERATED module-sizes -->
 
 
