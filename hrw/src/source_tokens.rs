@@ -229,6 +229,38 @@ pub fn colour_lines(text: &str) -> Vec<Vec<ColourSpan>> {
         .collect()
 }
 
+/// **The colouring of one line of Modelica that HRW printed from Rumoca's IR**, such
+/// as a flat equation. Rumoca's classifier needs a parsed file, which `0 = R.v - …`
+/// is not, so the base is HRW's lexer, and the meaning layer is `names`: the runs
+/// the printer wrote from a variable reference (`expr_format::format_expr_with_refs`),
+/// each with the kind the model's variables table gives it. Where both speak, the
+/// names win, as Rumoca's kinds win in [`colour_lines`].
+pub fn colour_printed(line: &str, names: &[(usize, usize, SemanticKind)]) -> Vec<ColourSpan> {
+    let utf16 = |byte: usize| line[..byte].encode_utf16().count();
+    let meaning: Vec<SemanticSpan> = names
+        .iter()
+        .filter(|(a, b, _)| {
+            a < b && *b <= line.len() && line.is_char_boundary(*a) && line.is_char_boundary(*b)
+        })
+        .map(|&(a, b, kind)| SemanticSpan {
+            line: 0,
+            start_byte: a,
+            end_byte: b,
+            start16: utf16(a),
+            end16: utf16(b),
+            kind,
+        })
+        .collect();
+    let meaning: Vec<&SemanticSpan> = meaning.iter().collect();
+    let lexed = crate::source_view::SourceHighlight::lexed(line);
+    let lexer: Vec<(usize, usize, SemanticKind)> = lexed
+        .line(0)
+        .iter()
+        .filter_map(|t| lexer_kind(t.kind).map(|k| (t.start, t.end, k)))
+        .collect();
+    merge_line(line, &meaning, &lexer)
+}
+
 /// The lexer's kinds that carry colour, as semantic kinds.
 fn lexer_kind(kind: crate::modelica_lex::TokenKind) -> Option<SemanticKind> {
     use crate::modelica_lex::TokenKind as T;

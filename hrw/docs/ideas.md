@@ -7139,7 +7139,17 @@ equation as the components they name (`load` in `load.w`).
 **Still not reported, and said so in every source count's hover**
 (`source_mentions::SOURCE_COUNT_HOVER`): a range `connect` (`connect(a[1:3], …)`), whose family
 names only its first member (no specimen has one); a modifier nested in another (`b` in
-`a(b(c = 1))`); and modifiers in an `extends` clause. The pane's old gold on a clickable name,
+`a(b(c = 1))`); and modifiers in an `extends` clause. **Estimated cost (2026-12-03), each a
+`crates/` change, so batch them to spare Doug re-parses:** range connects are small (about an
+hour): Instantiate already expands the family with `scalar_connection_members`, so each member
+is reported against the written endpoint, at both family sites in `connections.rs`, tested by
+extending `test_extract_connection_expands_range_on_non_first_part`; a real-compile check needs
+a library model or a scratch specimen. Nested modifiers are moderate (one to two hours): each
+level must be confirmed a component of the class one level down, through
+`apply_nested_class_modifier`; the one specimen case, OverInitRc's `C(v(start = 0, …))`, nests
+an attribute, which should not be reported anyway. `extends` modifiers are moderate: a separate
+path through the inheritance code, and no specimen has one. Decided: range connects when wanted,
+the other two when a model being studied needs them. The pane's old gold on a clickable name,
 which matched the name's last part, is gone; the clickable names themselves still come from
 `identifier_index`.
 

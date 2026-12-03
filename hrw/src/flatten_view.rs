@@ -43,6 +43,10 @@ pub struct FlatEquation {
     pub index: usize,
     /// `0 = …`, or a note that it could not be printed.
     pub text: String,
+    /// Its colouring (`source_tokens::colour_printed`): the lexer's, with each
+    /// variable reference the printer wrote coloured by its kind in the flat model's
+    /// variables table, as parameter, constant or variable.
+    pub colours: Vec<crate::source_tokens::ColourSpan>,
     /// `component`, `connection`, `flow_sum`, `unconnected_flow`, `binding`, or `other`.
     pub origin: &'static str,
     /// What the origin names: the component, the joined pair, the flow sum, or the variable.
@@ -119,9 +123,11 @@ pub fn build(
                 .enumerate()
                 .map(|(index, e)| {
                     let (origin, detail, anchor) = describe_origin(&e["origin"], &e["residual"]);
+                    let (text, colours) = equation_text(&e["residual"], &flatten["variables"]);
                     FlatEquation {
                         index,
-                        text: equation_text(&e["residual"]),
+                        text,
+                        colours,
                         origin,
                         detail,
                         set: anchor.as_deref().and_then(set_of),
@@ -142,11 +148,47 @@ pub fn build(
     }
 }
 
-/// `0 = <residual>`, printed by HRW's expression printer from Rumoca's own type.
-fn equation_text(residual: &Value) -> String {
+/// `0 = <residual>`, printed by HRW's expression printer from Rumoca's own type, and
+/// its colouring. Each name the printer wrote from a variable reference takes the
+/// kind its entry in `variables` (the flat model's table) records; a name with no
+/// entry there (`time`, an array element) keeps the lexer's colour.
+fn equation_text(
+    residual: &Value,
+    variables: &Value,
+) -> (String, Vec<crate::source_tokens::ColourSpan>) {
     match serde_json::from_value::<rumoca_core::Expression>(residual.clone()) {
-        Ok(expr) => format!("0 = {}", crate::expr_format::format_expr(&expr)),
-        Err(e) => format!("(this equation could not be printed: {e})"),
+        Ok(expr) => {
+            const LEAD: &str = "0 = ";
+            let (body, refs) = crate::expr_format::format_expr_with_refs(&expr);
+            let text = format!("{LEAD}{body}");
+            let names: Vec<(usize, usize, crate::source_tokens::SemanticKind)> = refs
+                .iter()
+                .filter_map(|r| {
+                    let kind = variable_kind(variables.get(&r.name)?);
+                    Some((LEAD.len() + r.start, LEAD.len() + r.end, kind))
+                })
+                .collect();
+            let colours = crate::source_tokens::colour_printed(&text, &names);
+            (text, colours)
+        }
+        Err(e) => (
+            format!("(this equation could not be printed: {e})"),
+            Vec::new(),
+        ),
+    }
+}
+
+/// A flat variable's kind for colouring, from its `variability` as Rumoca serializes
+/// it: `"Empty"`, or an object keyed `Parameter`, `Constant` or `Discrete`.
+fn variable_kind(variable: &Value) -> crate::source_tokens::SemanticKind {
+    use crate::source_tokens::SemanticKind;
+    let variability = &variable["variability"];
+    if variability.get("Parameter").is_some() {
+        SemanticKind::Parameter
+    } else if variability.get("Constant").is_some() {
+        SemanticKind::Constant
+    } else {
+        SemanticKind::Variable
     }
 }
 
@@ -251,6 +293,7 @@ impl FlattenView {
         json!({
             "equations": self.equations.iter().map(|e| json!({
                 "index": e.index, "text": e.text, "origin": e.origin,
+                "colours": crate::source_tokens::colours_json(std::slice::from_ref(&e.colours))[0],
                 "detail": e.detail, "set": e.set,
             })).collect::<Vec<_>>(),
             "sets": self.sets.iter().map(|s| json!({
@@ -443,7 +486,8 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       col.append(el('div', 'fv-group', `${title} (${rows.length})`));
       for (const e of rows) {
         const row = el('div', 'fv-eq');
-        row.append(el('span', 'no', String(e.index)), e.text);
+        row.append(el('span', 'no', String(e.index)));
+        paint(row, e.text, e.colours || [], 0, e.text.length);
         if (origin === 'component') row.append(el('span', 'why', e.detail));
         if (e.set !== null && e.set !== undefined) {
           const set = view.sets[e.set];
@@ -703,6 +747,53 @@ mod tests {
                 .flatten()
                 .any(|c| c.kind == crate::source_tokens::SemanticKind::Type),
             "Drivetrain's component types are coloured as types"
+        );
+    }
+
+    /// **An equation's names are coloured by what the flat model says they are**: the
+    /// printer's own references, classified from the variables table. A name with no
+    /// entry keeps the lexer's colour, and a parameter's name is not coloured by its
+    /// spelling (`R.R` and `R.v` differ only in the table).
+    #[test]
+    fn equation_names_take_their_kind_from_the_variables_table() {
+        use crate::source_tokens::SemanticKind;
+        let flatten = json!({
+            "equations": [{ "residual": sub(var_ref("R.v"), add(var_ref("R.R"), var_ref("time"))),
+                            "origin": { "ComponentEquation": { "component": "R" } } }],
+            "variables": {
+                "R.v": { "variability": "Empty" },
+                "R.R": { "variability": { "Parameter": { "text": "parameter" } } }
+            }
+        });
+        let view = build(&flatten, &[], None, None);
+        let e = &view.equations[0];
+        assert_eq!(e.text, "0 = R.v - (R.R + time)");
+        let kinds: Vec<(&str, SemanticKind)> = e
+            .colours
+            .iter()
+            .map(|c| (&e.text[c.start_byte..c.end_byte], c.kind))
+            .collect();
+        assert!(
+            kinds.contains(&("R.v", SemanticKind::Variable)),
+            "{kinds:?}"
+        );
+        assert!(
+            kinds.contains(&("R.R", SemanticKind::Parameter)),
+            "{kinds:?}"
+        );
+        assert!(kinds.contains(&("0", SemanticKind::Number)), "{kinds:?}");
+        assert!(
+            !kinds.iter().any(|(t, _)| *t == "time"),
+            "time has no entry in the table, so it is not given a kind: {kinds:?}"
+        );
+        assert_eq!(
+            view.to_json()["equations"][0]["colours"],
+            json!([
+                [0, 1, "tk-number"],
+                [4, 7, "tk-variable"],
+                [11, 14, "tk-parameter"]
+            ]),
+            "the pages get the same runs"
         );
     }
 
