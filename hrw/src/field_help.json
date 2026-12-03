@@ -504,6 +504,7 @@
     },
     "display_unit": {
       "rumoca-ir-ast": "Display-unit string attribute.",
+      "rumoca-ir-dae": "The declared `displayUnit` attribute (MLS §4.9.3.1): the unit a tool presents the value in, distinct from the `unit` it is computed in.",
       "rumoca-ir-flat": "Display-unit string attribute."
     },
     "domain": {
@@ -554,6 +555,9 @@
     },
     "end_name_token": {
       "rumoca-ir-ast": "Token for the class name in \"end ClassName;\" (for rename support)"
+    },
+    "entry": {
+      "rumoca-ir-solve": "Event-entry storage for the C projection of this profile."
     },
     "entry_pre_rows": {
       "rumoca-ir-solve": "Per discrete output: whether its `pre` reads the event-entry value in every pass (`DiscreteEventPreMode::EventEntry`). Every other row, a `Fixed` one included, reads the event entry in the first pass and the previous pass after it, as the pre lanes advance."
@@ -1163,6 +1167,9 @@
     "message_values": {
       "rumoca-phase-solve": "Owner output carrying each converted message value, keyed by the value expression the message converts."
     },
+    "meter": {
+      "rumoca-ir-solve": "The derivation's work budget, `None` outside a derivation."
+    },
     "min": {
       "rumoca-ir-ast": "Minimum value attribute.",
       "rumoca-ir-flat": "Minimum value attribute."
@@ -1514,6 +1521,9 @@
     "projection_unknowns": {
       "rumoca-ir-solve": "Every unknown the projection solves, in plan order; derived from the projection plan.",
       "rumoca-phase-solve": "P-slot indices of each unbound `fixed = false` parameter scalar, keyed by variable index. These are the coordinates the projection solves."
+    },
+    "proof_issuer": {
+      "rumoca-ir-solve": "Proofs compare calls within one issued owner. Clones share this witness and wire replay issues a fresh one."
     },
     "provenance": {
       "rumoca-phase-solve": "The block's own span, else its first exact span: what derived declarations (status bits, loop iterators) are located at.",
@@ -2110,7 +2120,7 @@
       "rumoca-phase-solve": "Whether each expression evaluates without failure or effect (see `total_conditionals`)."
     },
     "trace": {
-      "rumoca-phase-structural": "Every matching, Tarjan and tearing step this analysis took."
+      "rumoca-phase-structural": "Every matching, Tarjan and tearing step this analysis took, or `None` when the scope's [`StepCapture`] did not keep this context's steps. `None` is never \"took no steps\": that is an empty trace."
     },
     "transform": {
       "rumoca-phase-solve": "Which transform ran."
@@ -2764,6 +2774,7 @@
       "VariableAttributes": {
         "causality": "FMI-style causality metadata for downstream JSON consumers: one of `Input`, `Output`, `Parameter`, `CalculatedParameter`, `Independent` or `Local`, matching the values of FMI's `causality` attribute. This is the **exported** classification, not the source `input`/`output` prefix — see `declared_causality` for that, which an exported `Input` or `Output` must agree with (SPEC_0040 DAE-C24).",
         "declared_causality": "The source `input`/`output` prefix. An exported `Input` or `Output` causality requires the same declared causality (SPEC_0040 DAE-C24).",
+        "display_unit": "The declared `displayUnit` attribute (MLS §4.9.3.1): the unit a tool presents the value in, distinct from the `unit` it is computed in.",
         "enumeration": "The declaration of the enumeration type of an enumeration variable (MLS §4.9.5), so a consumer that exposes the variable names its literals.",
         "evaluable": "A `final` or `Evaluate=true` parameter or constant whose declaration binding is evaluable (MLS §4.5, §18.6; SPEC_0040 STRUCT-T10)."
       },
@@ -3295,6 +3306,7 @@
         "condition_memory_rows": "Per discrete output: whether it is a condition memory, the rows initialization seeds with `pre` following the current value.",
         "discrete_input_runs": "Source storage runs of discrete-valued external inputs. A discrete-time input changes only at events (MLS §4.5), so a change the importer makes between Co-Simulation steps is an event at the next step's first instant.",
         "discrete_targets": "Per discrete output: its parameter target.",
+        "entry": "Event-entry storage for the C projection of this profile.",
         "entry_pre_rows": "Per discrete output: whether its `pre` reads the event-entry value in every pass (`DiscreteEventPreMode::EventEntry`). Every other row, a `Fixed` one included, reads the event entry in the first pass and the previous pass after it, as the pre lanes advance.",
         "guarded_clocks": "Per guarded-assignment output: the periodic clock that owns it, which gates it to that clock's ticks and to the first pass of an event.",
         "guarded_targets": "Per guarded-assignment output, in program order: its target.",
@@ -3400,6 +3412,9 @@
       "SolveProgramRegion": {
         "broadcast_input": "The input slot the body stores unchanged as its one output, issued at construction (see [`Self::broadcast_input`])."
       },
+      "SolvePureCallOwner": {
+        "proof_issuer": "Proofs compare calls within one issued owner. Clones share this witness and wire replay issues a fresh one."
+      },
       "SolveRegisterHome": {
         "lifetime": "Reissued from the source on replay, never accepted from wire data."
       },
@@ -3421,6 +3436,7 @@
         "arguments": "Each argument register's relations.",
         "composed": "Composed coordinates per (access, source), `None` when whole.",
         "finished": "Finished outputs per (summary, output type), while no argument has been reassigned.",
+        "meter": "The derivation's work budget, `None` outside a derivation.",
         "reads": "Composed relations per (argument register, access)."
       },
       "Taint": {
@@ -3808,7 +3824,7 @@
         "outcome": "The report on success; the analysis's own error otherwise.",
         "report": "Every class the quotient considered: those it collapsed, and those it left unchanged with the reason.",
         "scope": "`Source` before state selection, `FormalDerivatives` after it.",
-        "trace": "Every matching, Tarjan and tearing step this analysis took."
+        "trace": "Every matching, Tarjan and tearing step this analysis took, or `None` when the scope's [`StepCapture`] did not keep this context's steps. `None` is never \"took no steps\": that is an empty trace."
       },
       "PreparedDae": {
         "manifold_redundant": "Redundancy classification parallel to `manifold`: `true` marks a row of a loop-closure constraint that must reduce, `false` a conserved first integral that may be retained.",
