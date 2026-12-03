@@ -71,12 +71,18 @@ pub enum Target {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportArgs {
     pub target: Target,
-    /// Where to write the page. Defaults to `.hrw-bridge/reports/<model>.html`.
+    /// Where to write the page. Defaults to `.hrw-bridge/reports/<model>.html`, or
+    /// `<model>.<walk>.html` with a walk, so an answer never overwrites the plain report.
     pub out: Option<PathBuf>,
+    /// A walk-through to embed ([`Walk`]): every stop is checked against the report's
+    /// data before anything is written.
+    pub walk: Option<PathBuf>,
+    /// Ask VS Code to open the page once written, and wait for it to say so.
+    pub open: bool,
 }
 
-const USAGE: &str =
-    "usage: hrw --report (--file <Model.mo> | --msl <Qualified.Name>) [--out <page.html>]";
+const USAGE: &str = "usage: hrw --report (--file <Model.mo> | --msl <Qualified.Name>) \
+     [--walk <walk.json>] [--out <page.html>] [--open]";
 
 /// Parse the arguments after the program name.
 ///
@@ -106,6 +112,8 @@ pub fn parse_args(args: &[String]) -> Result<Option<ReportArgs>, String> {
     Ok(Some(ReportArgs {
         target,
         out: value("--out")?.map(PathBuf::from),
+        walk: value("--walk")?.map(PathBuf::from),
+        open: args.iter().any(|a| a == "--open"),
     }))
 }
 
@@ -122,6 +130,14 @@ pub fn run_from_args(args: &[String]) -> Option<i32> {
     };
     match write_report(&parsed) {
         Ok(path) => {
+            if parsed.open {
+                // Said either way, on stderr: a page that silently did not open would
+                // read as "nothing to show".
+                match open_in_vscode(Path::new(crate::bridge::BRIDGE_DIR), &path) {
+                    Ok(()) => eprintln!("opened in VS Code"),
+                    Err(why) => eprintln!("written, but not opened in VS Code: {why}"),
+                }
+            }
             // The last stdout line is the page's path, for the VS Code command to open.
             println!("{}", path.display());
             Some(0)
@@ -165,12 +181,30 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         return Err("the worker returned no compilation result".into());
     };
     let model = model.unwrap_or_else(|| source.clone());
-    export_report(
+    let walk = match &args.walk {
+        Some(file) => Some(read_walk(file)?),
+        None => None,
+    };
+    let out = args.out.clone().or_else(|| {
+        let stem = args
+            .walk
+            .as_ref()?
+            .file_stem()?
+            .to_string_lossy()
+            .into_owned();
+        Some(
+            Path::new(crate::bridge::BRIDGE_DIR)
+                .join("reports")
+                .join(format!("{model}.{stem}.html")),
+        )
+    });
+    export_report_with_walk(
         &model,
         &source,
         &stages,
         &followable_names(equation_sheet.as_ref()),
-        args.out.clone(),
+        walk.as_ref(),
+        out,
     )
 }
 
@@ -195,7 +229,23 @@ pub fn export_report(
     followable: &[String],
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
+    export_report_with_walk(model, source, stages, followable, None, out)
+}
+
+/// [`export_report`] with a walk-through embedded. **Every stop is checked first**
+/// ([`attach_walk`]); if any fails, nothing is written and the error names each one.
+pub fn export_report_with_walk(
+    model: &str,
+    source: &str,
+    stages: &StageBundle,
+    followable: &[String],
+    walk: Option<&Walk>,
+    out: Option<PathBuf>,
+) -> Result<PathBuf, String> {
     let mut data = report_data(model, source, stages, followable);
+    if let Some(walk) = walk {
+        attach_walk(&mut data, walk)?;
+    }
     // A fresh identity per write: the page and its JSON share it, and the hook
     // refuses to resolve an item whose report_id the JSON no longer carries.
     data["report_id"] = serde_json::Value::String(format!("{model}@{}", now_ms()));
@@ -441,6 +491,169 @@ pub fn mentions_by_stage(
         .collect()
 }
 
+// ---- Walk-throughs ----
+
+/// **A walk-through**: an ordered list of stops through one report, each a place in
+/// the compile with a few sentences about it. Claude writes one in answer to a
+/// question (or as a tour, written ahead of time); the page steps through it with
+/// ◀ ▶ and opens the tree to each stop (`docs/ideas.md` #94).
+///
+/// Read from JSON:
+///
+/// ```json
+/// { "title": "Where wheelbase goes",
+///   "question": "Why does wheelbase appear twice in the DAE?",
+///   "stops": [ { "stage": "dae", "path": ["storage", "variables", 0],
+///                "text": "Its row in the variables table…" } ] }
+/// ```
+///
+/// A path is the page's `data-path`: object keys, and array indices as numbers or
+/// strings. A stop with an empty path is the whole stage.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct Walk {
+    pub title: String,
+    #[serde(default)]
+    pub question: Option<String>,
+    pub stops: Vec<WalkStop>,
+}
+
+/// One stop of a [`Walk`].
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct WalkStop {
+    /// The stage's key, as the report spells it (`"dae"`, `"flatten"`, …).
+    pub stage: String,
+    #[serde(default)]
+    pub path: Vec<serde_json::Value>,
+    /// Prose: blank lines separate paragraphs, `code` and **bold** are marked.
+    pub text: String,
+}
+
+/// Read a walk file.
+pub fn read_walk(file: &Path) -> Result<Walk, String> {
+    let text =
+        std::fs::read_to_string(file).map_err(|e| format!("read {}: {e}", file.display()))?;
+    serde_json::from_str(&text).map_err(|e| format!("{}: not a walk: {e}", file.display()))
+}
+
+/// A path element as the page spells it: a key, or an index as decimal digits.
+fn path_step(step: &serde_json::Value) -> String {
+    match step {
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+/// Check every stop against the report's data and embed the walk, with its prose
+/// rendered. **Refuses the whole walk if any stop does not resolve**, naming each
+/// failure: a stop that pointed at nothing, or at the wrong node, is the exact
+/// failure the old HRW Answer had (right numbers, wrong places), and the page must
+/// never carry one. Resolution is [`value_at`], the lookup the hook uses.
+pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), String> {
+    let mut problems = Vec::new();
+    let mut stops = Vec::new();
+    if walk.stops.is_empty() {
+        problems.push("the walk has no stops".to_owned());
+    }
+    for (i, stop) in walk.stops.iter().enumerate() {
+        let path: Vec<String> = stop.path.iter().map(path_step).collect();
+        let Some(stage) = stage_in(data, &stop.stage) else {
+            problems.push(format!(
+                "stop {}: no stage `{}` in the report",
+                i + 1,
+                stop.stage
+            ));
+            continue;
+        };
+        if value_at(data, &stop.stage, &path).is_none() {
+            problems.push(format!(
+                "stop {}: `{}` does not resolve in {}",
+                i + 1,
+                if path.is_empty() {
+                    "(whole stage)".to_owned()
+                } else {
+                    path.join(" > ")
+                },
+                stage["name"].as_str().unwrap_or(&stop.stage),
+            ));
+            continue;
+        }
+        stops.push(serde_json::json!({
+            "stage": stop.stage,
+            "stage_name": stage["name"],
+            "path": path,
+            "html": prose_html(&stop.text),
+        }));
+    }
+    if !problems.is_empty() {
+        return Err(format!(
+            "the walk was not written:\n  {}",
+            problems.join("\n  ")
+        ));
+    }
+    data["walk"] = serde_json::json!({
+        "title": walk.title,
+        "question_html": walk.question.as_deref().map(prose_html),
+        "stops": stops,
+    });
+    Ok(())
+}
+
+/// Prose to HTML, safely: everything is escaped first, then blank lines become
+/// paragraphs, `` `code` `` becomes `<code>` and `**bold**` becomes `<strong>`.
+/// Done here rather than on the page so the page inserts markup it did not build.
+pub fn prose_html(text: &str) -> String {
+    text.split("\n\n")
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(|p| format!("<p>{}</p>", inline_marks(&escape_html(p))))
+        .collect()
+}
+
+/// `` `code` `` and `**bold**` on already-escaped text. An unclosed mark is left as
+/// it was typed.
+fn inline_marks(escaped: &str) -> String {
+    fn wrap(text: &str, mark: &str, tag: &str) -> String {
+        let parts: Vec<&str> = text.split(mark).collect();
+        // Marks pair up left to right; with an odd number, the last is unpaired
+        // and stays as typed.
+        let marks = parts.len() - 1;
+        let paired = marks - marks % 2;
+        let mut out = String::from(parts[0]);
+        for (i, part) in parts.iter().enumerate().skip(1) {
+            if i <= paired {
+                let slash = if i % 2 == 1 { "" } else { "/" };
+                out.push_str(&format!("<{slash}{tag}>"));
+            } else {
+                out.push_str(mark);
+            }
+            out.push_str(part);
+        }
+        out
+    }
+    wrap(&wrap(escaped, "`", "code"), "**", "strong")
+}
+
+/// Ask VS Code to open `page`, and wait up to ten seconds for the extension's
+/// answer. `Err` says why it did not open, so `--open` is never silent.
+pub fn open_in_vscode(bridge: &Path, page: &Path) -> Result<(), String> {
+    let seq = u64::try_from(now_ms()).unwrap_or(u64::MAX);
+    let name = page
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    // The page is its own tab key, so an answer opens beside the plain report.
+    request_open(bridge, page, &name, &page.display().to_string(), seq)?;
+    let started = std::time::Instant::now();
+    while started.elapsed() < std::time::Duration::from_secs(10) {
+        match read_open_ack(bridge, seq) {
+            OpenAck::Opened => return Ok(()),
+            OpenAck::Failed(why) => return Err(why),
+            OpenAck::Pending => std::thread::sleep(std::time::Duration::from_millis(100)),
+        }
+    }
+    Err("VS Code did not answer in 10 s; is the HRW Bridge extension running?".to_owned())
+}
+
 /// The data as JSON safe to embed in a `<script>` element.
 ///
 /// Every `<` is written as the JSON escape `<`, so no value can contain
@@ -499,9 +712,15 @@ h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .tree .num { color: var(--vscode-debugTokenExpression-number, #2b8a3e); }
 .empty { opacity: 0.6; font-style: italic; }
 button.more { margin: 0.2rem 0 0.2rem 2rem; }
-.follow { display: flex; gap: 0.4rem; align-items: center; margin: 0 0 0.75rem; flex-wrap: wrap;
-  position: sticky; top: 0; z-index: 5; padding: 0.5rem 0;
+.bars { position: sticky; top: 0; z-index: 5; padding: 0.5rem 0; margin: 0 0 0.75rem;
   background: var(--vscode-editor-background, Canvas); border-bottom: 1px solid var(--vscode-panel-border, #8884); }
+.follow { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.walk { margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--vscode-panel-border, #8884); }
+.walk .walk-head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.walk .walk-title { font-weight: 600; margin-right: 0.5rem; }
+.walk .walk-where { font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.8; }
+.walk .walk-prose { max-height: 30vh; overflow: auto; }
+.walk .walk-prose p { margin: 0.35rem 0; }
 .follow .label { font-weight: 600; }
 .follow input { min-width: 16rem; }
 .follow-status { opacity: 0.8; font-size: 0.9em; }
@@ -615,8 +834,12 @@ const JS: &str = r#"
 
   root.append(el('h1', null, data.model));
   root.append(el('div', 'meta', `${data.source} · Rumoca ${data.rumoca_version} (${data.rumoca_rev})`));
+  // The sticky header: the walk panel (when the report carries a walk) above the
+  // find bar. Both stay on screen while their arrows scroll the page.
+  const bars = el('div', 'bars');
+  root.append(bars);
   const followBar = el('div', 'follow');
-  root.append(followBar);
+  bars.append(followBar);
 
   for (const stage of data.stages) {
     const d = el('details', 'stage');
@@ -782,6 +1005,51 @@ const JS: &str = r#"
     if (first >= 0) { hitIndex = first - 1; jump(1); }
   });
 
+  // ---- A walk-through ----
+  //
+  // An ordered list of stops Claude wrote through this report, in answer to a
+  // question or as a tour. ◀ ▶ step through them, each opening the tree to its node
+  // (`reveal`, the find bar's own) and showing its prose. Rust checked every stop
+  // resolves before writing the page and rendered the prose (`attach_walk`), so
+  // this only draws.
+  const walk = data.walk;
+  let walkAt = -1;
+  const walkView = {};
+  if (walk) {
+    const panel = el('div', 'walk');
+    const head = el('div', 'walk-head');
+    walkView.prev = el('button', null, '\u25c0');
+    walkView.prev.title = 'Previous stop';
+    walkView.next = el('button', null, '\u25b6');
+    walkView.next.title = 'Next stop';
+    walkView.status = el('span', 'walk-status');
+    head.append(el('span', 'walk-title', walk.title), walkView.prev, walkView.next, walkView.status);
+    walkView.where = el('div', 'walk-where');
+    walkView.prose = el('div', 'walk-prose');
+    panel.append(head, walkView.where, walkView.prose);
+    bars.insertBefore(panel, followBar);
+
+    function showStop(i) {
+      walkAt = (i + walk.stops.length) % walk.stops.length;
+      const stop = walk.stops[walkAt];
+      walkView.status.textContent = `Stop ${walkAt + 1} of ${walk.stops.length}`;
+      walkView.where.textContent =
+        `${stop.stage_name}: ${stop.path.length ? stop.path.join(' > ') : '(whole stage)'}`;
+      walkView.prose.innerHTML = stop.html;
+      const row = reveal(stop.stage, stop.path);
+      for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
+      if (row) {
+        row.classList.add('current');
+        row.scrollIntoView({ block: 'center' });
+      }
+    }
+    // Before the first stop: the question, and how to begin.
+    walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
+    walkView.prose.innerHTML = walk.question_html || '';
+    walkView.next.addEventListener('click', () => showStop(walkAt + 1));
+    walkView.prev.addEventListener('click', () => showStop(walkAt < 0 ? -1 : walkAt - 1));
+  }
+
   // ---- Gathering items for a question ----
   //
   // Doug adds rows (the `+`) and text selections (*Add to question*) to a tray,
@@ -938,7 +1206,9 @@ mod tests {
             parse_args(&args(&["--report", "--file", "Rover.mo"])),
             Ok(Some(ReportArgs {
                 target: Target::File("Rover.mo".into()),
-                out: None
+                out: None,
+                walk: None,
+                open: false,
             }))
         );
         assert_eq!(
@@ -952,6 +1222,8 @@ mod tests {
             Ok(Some(ReportArgs {
                 target: Target::Msl("Modelica.Blocks.Examples.PID_Controller".into()),
                 out: Some("p.html".into()),
+                walk: None,
+                open: false,
             }))
         );
         for bad in [
@@ -1044,6 +1316,8 @@ mod tests {
         let written = write_report(&ReportArgs {
             target: Target::File(specimen),
             out: Some(out.clone()),
+            walk: None,
+            open: false,
         })
         .expect("report written");
         assert_eq!(written, out);
@@ -1375,12 +1649,12 @@ mod tests {
           }
           const vars = flatten.querySelector('details[data-path=\'["variables"]\']');
           out.collapsed_marked = vars.classList.contains('holds-hit') && !vars.open;
-          // A tall gap under the bar, so reaching the match scrolls the page; the
-          // bar must still be on screen afterwards (it is sticky).
+          // A tall gap under the sticky header, so reaching the match scrolls the
+          // page; the find bar, inside the header, must still be on screen after.
           const bar = document.querySelector('.follow');
           const gap = document.createElement('div');
           gap.style.height = '4000px';
-          bar.after(gap);
+          document.querySelector('.bars').after(gap);
           document.querySelector('.follow button[title="Next match"]').click(); await wait(20);
           const r = bar.getBoundingClientRect();
           out.scrolled = window.scrollY > 1000;
@@ -1422,5 +1696,193 @@ mod tests {
             "the find bar stays on screen while jumping"
         );
         assert_eq!(out["label"], "Find variable");
+    }
+
+    /// `--walk <file>` and `--open` are read; neither is required.
+    #[test]
+    fn a_report_can_carry_a_walk_and_ask_to_open() {
+        let parsed = parse_args(&args(&[
+            "--report", "--file", "M.mo", "--walk", "why.json", "--open",
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(parsed.walk, Some(PathBuf::from("why.json")));
+        assert!(parsed.open);
+        assert!(parse_args(&args(&["--report", "--file", "M.mo", "--walk"])).is_err());
+    }
+
+    fn walk_of(stops: serde_json::Value) -> Walk {
+        serde_json::from_value(serde_json::json!({
+            "title": "Where x goes",
+            "question": "Why is `x` here?",
+            "stops": stops,
+        }))
+        .unwrap()
+    }
+
+    /// **A walk is embedded only if every stop resolves**, and a refusal names each
+    /// stop that failed, so a page never carries a pointer into nothing (the old
+    /// Answer's failure: right numbers, wrong places). Numeric path steps are read
+    /// as indices, as the page spells them.
+    #[test]
+    fn a_walk_is_refused_unless_every_stop_resolves() {
+        let mut data = follow_fixture();
+        let good = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": ["equations", 0, "text"], "text": "The **equation**." },
+            { "stage": "flatten", "text": "The whole stage." },
+        ]));
+        attach_walk(&mut data, &good).expect("both stops resolve");
+        let stops = data["walk"]["stops"].as_array().unwrap();
+        assert_eq!(
+            stops[0]["path"],
+            serde_json::json!(["equations", "0", "text"])
+        );
+        assert_eq!(stops[0]["stage_name"], "Flatten");
+        assert_eq!(stops[0]["html"], "<p>The <strong>equation</strong>.</p>");
+        assert_eq!(
+            data["walk"]["question_html"],
+            "<p>Why is <code>x</code> here?</p>"
+        );
+
+        let mut data = follow_fixture();
+        let bad = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": ["equations", 7], "text": "gone" },
+            { "stage": "nowhere", "text": "no such stage" },
+            { "stage": "flatten", "path": ["variables", "x"], "text": "fine" },
+        ]));
+        let error = attach_walk(&mut data, &bad).unwrap_err();
+        assert!(
+            error.contains("stop 1: `equations > 7` does not resolve in Flatten"),
+            "{error}"
+        );
+        assert!(error.contains("stop 2: no stage `nowhere`"), "{error}");
+        assert!(
+            !error.contains("stop 3"),
+            "a good stop is not reported: {error}"
+        );
+        assert!(
+            data.get("walk").is_none(),
+            "nothing is embedded from a refused walk"
+        );
+        assert!(attach_walk(&mut follow_fixture(), &walk_of(serde_json::json!([]))).is_err());
+    }
+
+    /// **Prose is escaped before it is marked up**, so a stop's text cannot inject
+    /// markup into the page; paragraphs, `code` and **bold** are the only marks, and
+    /// an unclosed mark stays as typed.
+    #[test]
+    fn walk_prose_is_escaped_then_marked() {
+        assert_eq!(
+            prose_html("a < b & `c > d`\n\nnext **para**"),
+            "<p>a &lt; b &amp; <code>c &gt; d</code></p><p>next <strong>para</strong></p>"
+        );
+        assert_eq!(
+            prose_html("<script>x</script>"),
+            "<p>&lt;script&gt;x&lt;/script&gt;</p>"
+        );
+        assert_eq!(prose_html("one ` tick"), "<p>one ` tick</p>");
+        assert_eq!(
+            prose_html("`a` and `b` and `"),
+            "<p><code>a</code> and <code>b</code> and `</p>"
+        );
+    }
+
+    /// **`--open` waits for VS Code's answer and says what happened**: opened, refused
+    /// with a reason, or no answer at all. A reply to another request is not this
+    /// one's. Driven against a temporary bridge, with a thread playing the extension.
+    #[test]
+    fn opening_a_page_reports_vscodes_answer() {
+        let bridge = std::env::temp_dir().join(format!("hrw-open-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bridge);
+        std::fs::create_dir_all(&bridge).unwrap();
+        let reply = |bridge: PathBuf, opened: bool| {
+            std::thread::spawn(move || {
+                let request = bridge.join(OPEN_REQUEST_FILE);
+                for _ in 0..100 {
+                    if let Ok(text) = std::fs::read_to_string(&request)
+                        && let Ok(r) = serde_json::from_str::<serde_json::Value>(&text)
+                    {
+                        let ack = if opened {
+                            serde_json::json!({ "seq": r["seq"], "opened": true })
+                        } else {
+                            serde_json::json!({ "seq": r["seq"], "opened": false, "error": "no tab" })
+                        };
+                        let _ = std::fs::remove_file(&request);
+                        std::fs::write(bridge.join(OPEN_ACK_FILE), ack.to_string()).unwrap();
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                }
+            })
+        };
+        let page = Path::new("/r/M.why.html");
+        let t = reply(bridge.clone(), true);
+        assert_eq!(open_in_vscode(&bridge, page), Ok(()));
+        t.join().unwrap();
+        let t = reply(bridge.clone(), false);
+        assert_eq!(open_in_vscode(&bridge, page), Err("no tab".to_owned()));
+        t.join().unwrap();
+        let _ = std::fs::remove_dir_all(&bridge);
+    }
+
+    /// **The walk on the page**, in real Chromium: before the first stop it shows the
+    /// question; ▶ goes to stop 1, opening the tree to its node, outlining it, and
+    /// showing its prose and place; ▶ again goes on; ◀ from the first wraps to the
+    /// last. Must-fire: a panel that drew nothing or opened nothing leaves these empty.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_page_walks_its_stops() {
+        let mut data = follow_fixture();
+        let walk = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": ["equations", 0, "text"], "text": "First, the **equation**." },
+            { "stage": "flatten", "path": ["variables", "x"], "text": "Then its declaration." },
+        ]));
+        attach_walk(&mut data, &walk).unwrap();
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const panel = document.querySelector('.walk');
+          const next = panel.querySelector('button[title="Next stop"]');
+          const prev = panel.querySelector('button[title="Previous stop"]');
+          out.before = panel.querySelector('.walk-status').textContent;
+          out.question = panel.querySelector('.walk-prose').innerHTML;
+          next.click(); await wait(20);
+          out.status1 = panel.querySelector('.walk-status').textContent;
+          out.where1 = panel.querySelector('.walk-where').textContent;
+          out.prose1 = panel.querySelector('.walk-prose').innerHTML;
+          const c1 = document.querySelector('.current');
+          out.current1 = c1 ? c1.dataset.path : null;
+          next.click(); await wait(20);
+          out.current2 = document.querySelector('.current').dataset.path;
+          prev.click(); prev.click(); await wait(20);
+          out.status3 = panel.querySelector('.walk-status').textContent;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["before"], "2 stops \u{2014} press \u{25b6} to begin");
+        assert_eq!(out["question"], "<p>Why is <code>x</code> here?</p>");
+        assert_eq!(out["status1"], "Stop 1 of 2");
+        assert_eq!(out["where1"], "Flatten: equations > 0 > text");
+        assert_eq!(
+            out["prose1"],
+            "<p>First, the <strong>equation</strong>.</p>"
+        );
+        assert_eq!(
+            out["current1"], r#"["equations","0","text"]"#,
+            "the tree opened to stop 1"
+        );
+        assert_eq!(out["current2"], r#"["variables","x"]"#);
+        assert_eq!(
+            out["status3"], "Stop 2 of 2",
+            "back from the first wraps to the last"
+        );
     }
 }

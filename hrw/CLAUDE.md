@@ -598,7 +598,11 @@ the next phase touches — is procedure and lives there.
 > through the hook, once (`report-items.json`; values looked up in Rust from the JSON beside
 > the page). Today it shows
 > each stage's outcome, note, provenance and value tree, and *Find variable*; stage-specific
-> views come next, one at a time. **Claude can see a page**
+> views come next, one at a time. **A report can carry a walk-through** (`--walk <file.json>`,
+> `compile_report::Walk`): stops Claude writes in answer to a question, each a stage and path
+> checked to resolve before the page is written, stepped with ◀ ▶; `--open` shows it in a
+> VS Code tab. Walks live in `.hrw-bridge/walks/` until `docs/ideas.md` #94's guide gives them
+> a home. **Claude can see a page**
 > (2026-12-03): `chromium-browser --headless --no-sandbox --screenshot=<png> file://<page>`
 > renders a static view, and Doug still verifies interaction inside the VS Code webview.
 > **Doug's decisions of 2026-12-03 narrow this to the ramp-up period** (`DECISIONS.md`,
