@@ -62,6 +62,11 @@ impl SourceFiles {
         }
     }
 
+    /// The text of a file, when it can be trusted.
+    fn text(&self, id: u64) -> Option<&str> {
+        self.files.get(&id)?.1.as_deref()
+    }
+
     /// Where a span (`{source, start, end}`) points: the file, its line, and the text
     /// it covers, each present only when known.
     fn place(&self, span: &Value) -> Value {
@@ -98,6 +103,37 @@ fn expression_span(expression: &Value) -> Option<&Value> {
 /// The last segment of a dotted class name (`…Interfaces.OnePort` → `OnePort`).
 fn last_segment(name: &str) -> &str {
     name.rsplit('.').next().unwrap_or(name)
+}
+
+/// Whether a binding is its declaration's own default rather than a modification
+/// written elsewhere: `true` when it is in the declaration's file, after the
+/// declaration starts, with no `;` between (the same statement); `false` in another
+/// file or statement; `null` when the file's text is not known.
+///
+/// A span test alone cannot decide it: a declaration's `source_location` covers its
+/// type and name (`SI.Temperature T_ref`), not the default that follows. And in
+/// Modelica a binding written outside its declaration can only come from a
+/// modification, such as an extends clause's (`ConditionalHeatPort(T=T_ref)`).
+fn in_declaration(declared: &Value, binding: &Value, files: &SourceFiles) -> Value {
+    let (Some(d_src), Some(b_src)) = (declared["source"].as_u64(), binding["source"].as_u64())
+    else {
+        return Value::Null;
+    };
+    if d_src != b_src {
+        return Value::Bool(false);
+    }
+    let (Some(start), Some(at), Some(text)) = (
+        declared["start"].as_u64(),
+        binding["start"].as_u64(),
+        files.text(d_src),
+    ) else {
+        return Value::Null;
+    };
+    let (start, at) = (start as usize, at as usize);
+    match text.get(start..at) {
+        Some(between) => Value::Bool(start <= at && !between.contains(';')),
+        None => Value::Bool(false),
+    }
 }
 
 /// Build the view from Instantiate's value. `None` when it has no single root class
@@ -222,6 +258,7 @@ pub fn build(instantiate: &Value, files: &SourceFiles) -> Option<Value> {
         let binding = expression_span(&c["binding"]).map(|span| {
             let mut placed = files.place(span);
             placed["from_modification"] = c["binding_from_modification"].clone();
+            placed["in_declaration"] = in_declaration(&c["source_location"], span, files);
             placed
         });
         component_out.insert(
@@ -298,6 +335,46 @@ pub const INSTANCE_VIEW_JS: &str = r#"
     b.title = 'Rumoca’s flag on this component. A binding written in an extends ' +
       'clause’s modifier can leave it false; where each binding is written is shown beside it.';
     return b;
+  }
+  // **Why a value is what it is, in the model's terms** (Doug, 2026-12-04: "a helpfully
+  // meaningful statement"). Each sentence is chosen by a rule on Rumoca's own fields,
+  // so none is a guess; a case no rule covers says nothing rather than something vague.
+  function at(p) {
+    return p && p.file ? (p.line ? `${p.file}, line ${p.line}` : p.file) : 'a file not known';
+  }
+  function reasons(c) {
+    const out = [];
+    const b = c.binding;
+    if (b && b.from_modification) {
+      out.push(`Its value is set by a modification, written at ${at(b)} (binding_from_modification).`);
+    } else if (b && b.in_declaration === false) {
+      out.push(`Its value is set by a modification written outside its declaration, at ${at(b)}. ` +
+        'Rumoca\u2019s binding_from_modification is false for it, so where the binding is written is the better guide.');
+    } else if (b && b.in_declaration === true) {
+      out.push('Its value is its declaration\u2019s own default.');
+    }
+    if (c.variability === 'parameter') {
+      out.push(b ? 'A parameter: fixed before the simulation starts, so it is not an unknown of the system.'
+                 : 'A parameter with no binding: Modelica takes its start value, or computes it at initialization.');
+    } else if (c.variability === 'constant') {
+      out.push('A constant: fixed when the model is compiled.');
+    } else if (c.variability === 'discrete') {
+      out.push('Discrete: it changes only at events.');
+    } else if (!b && c.primitive && c.causality !== 'input') {
+      out.push('No binding: it is an unknown, which the equations must determine.');
+    }
+    return out;
+  }
+  function noEquations(cls, owner) {
+    if (cls.connections.length) {
+      return 'No equations are written in this class; what it brings is its connect statements, ' +
+        'which Flatten turns into equations.';
+    }
+    if (owner && owner.connector) {
+      return 'A connector declares variables and no equations. The equations involving its variables ' +
+        'come from the connect statements it appears in, which Flatten expands.';
+    }
+    return 'No equations are written in this class or in the classes it extends.';
   }
   // "OnePort, line 7", with the file's full path as its hover.
   function where(p) {
@@ -413,7 +490,10 @@ pub const INSTANCE_VIEW_JS: &str = r#"
       const imports = cls.imports.map((p) => Array.isArray(p) ? `${p[0]} = ${p[1]}` : JSON.stringify(p)).join(', ');
       b.append(facts([
         ['owner_component_id', isRoot ? 'none' : String(cls.owner)],
-        ['class_def_id', cls.def_id === null ? null : String(cls.def_id)],
+        ['class_def_id', cls.def_id === null ? null
+          : `${cls.def_id}: the definition this body copies, as a DefId in the numbering of the tree ` +
+            'the compile instantiates from. That is not the Resolve stage\u2019s numbering, so the ' +
+            'report does not look it up there; source_scope names the class.'],
         ['source_scope', cls.scope],
         ['resolved_imports', imports],
       ]));
@@ -430,6 +510,7 @@ pub const INSTANCE_VIEW_JS: &str = r#"
         return row;
       };
       section('equations', cls.equations, quoted);
+      if (!cls.equations.length) b.append(el('div', 'iv-hint', noEquations(cls, isRoot ? null : comps[cls.owner])));
       if (cls.initial_equations.length) section('initial_equations', cls.initial_equations, quoted);
       if (cls.algorithms) b.append(el('div', 'iv-section', `algorithms (${cls.algorithms})`));
       if (cls.initial_algorithms) b.append(el('div', 'iv-section', `initial_algorithms (${cls.initial_algorithms})`));
@@ -452,6 +533,7 @@ pub const INSTANCE_VIEW_JS: &str = r#"
         if (c.variability) left.append(' ', el('span', 'iv-dim', c.variability));
         if (c.binding && c.binding.text) left.append(' = ', el('code', null, c.binding.text));
         if (c.binding && c.binding.from_modification) left.append(' ', modBadge());
+        else if (c.binding && c.binding.in_declaration === false) left.append(' ', el('span', 'iv-dim', 'set outside its declaration'));
         row.append(left);
         // Where the binding is written says more than the flag: R.T's `T_ref` is
         // written in Resistor's extends clause, and the flag is false for it.
@@ -517,6 +599,7 @@ pub const INSTANCE_VIEW_JS: &str = r#"
         ['is_protected', c.protected ? 'true' : null],
         ['binding', binding],
       ]));
+      for (const why of reasons(c)) b.append(el('div', 'iv-hint iv-why', why));
       if (c.class !== null && c.class !== undefined) {
         b.append(classBox(classes[c.class], false));
       } else {
@@ -554,6 +637,7 @@ mod tests {
     fn fixture() -> (Value, SourceFiles) {
         let eq_at = LIB.find("v = R*2").unwrap();
         let mod_at = MODEL.find("0.5").unwrap();
+        let default_at = LIB.find("= 1").unwrap() + 2;
         let instantiate = json!({
             "classes": {
                 "1": { "owner_component_id": null, "qualified_name": { "parts": [] },
@@ -580,7 +664,12 @@ mod tests {
                         "source_location": { "source": 2, "start": 17, "end": 33 } },
                 "18": { "owner_class_id": 16, "qualified_name": qn("R.v"), "type_name": "Real",
                         "variability": "Empty", "causality": "Empty", "is_primitive": true,
-                        "source_location": { "source": 2, "start": 40, "end": 47 } }
+                        "source_location": { "source": 2, "start": 40, "end": 47 } },
+                "19": { "owner_class_id": 16, "qualified_name": qn("R.d"), "type_name": "Real",
+                        "variability": { "Parameter": {} }, "causality": "Empty", "is_primitive": true,
+                        "binding_from_modification": false,
+                        "binding": { "Terminal": { "span": { "source": 2, "start": default_at, "end": default_at + 1 } } },
+                        "source_location": { "source": 2, "start": 17, "end": 33 } }
             },
             "disabled_components": ["R.heatPort"]
         });
@@ -606,7 +695,7 @@ mod tests {
         assert_eq!(class["equations"][0]["written_in"], "Resistor");
         assert_eq!(class["equations"][0]["file"], "Resistor.mo");
         assert_eq!(class["equations"][0]["line"], 5);
-        assert_eq!(class["members"], json!([17, 18]));
+        assert_eq!(class["members"], json!([17, 18, 19]));
         assert_eq!(class["disabled"], json!(["R.heatPort"]));
         assert_eq!(view["classes"]["1"]["members"], json!([15]));
 
@@ -620,11 +709,46 @@ mod tests {
         assert_eq!(rr["binding"]["line"], 2);
         assert_eq!(rr["binding"]["file"], "M.mo");
         assert_eq!(rr["binding"]["from_modification"], true);
+        assert_eq!(
+            rr["binding"]["in_declaration"], false,
+            "written in another file"
+        );
+        let d = &view["components"]["19"]["binding"];
+        assert_eq!(d["text"], "1");
+        assert_eq!(d["in_declaration"], true, "the declaration's own default");
         assert!(
             rr["class"].is_null(),
             "a built-in type has no class instance"
         );
         assert!(view["components"]["18"]["binding"].is_null());
+    }
+
+    /// **A binding is the declaration's own default only within its statement**: after
+    /// the declaration starts, before any `;`. Past a `;`, before the declaration, or
+    /// in another file, it was written elsewhere.
+    #[test]
+    fn a_default_is_a_binding_in_the_declarations_own_statement() {
+        let files = SourceFiles::from_texts(&[(2, "lib/Resistor.mo", LIB)]);
+        let decl = json!({ "source": 2, "start": 17 });
+        let at = |text: &str| json!({ "source": 2, "start": LIB.find(text).unwrap() });
+        assert_eq!(in_declaration(&decl, &at("1;"), &files), true);
+        assert_eq!(
+            in_declaration(&decl, &at("R*2"), &files),
+            false,
+            "past a `;`"
+        );
+        assert_eq!(
+            in_declaration(&decl, &at("model"), &files),
+            false,
+            "before it"
+        );
+        assert_eq!(
+            in_declaration(&decl, &json!({ "source": 3, "start": 0 }), &files),
+            false,
+            "another file"
+        );
+        let unknown = SourceFiles::default();
+        assert!(in_declaration(&decl, &at("1;"), &unknown).is_null());
     }
 
     /// **A file whose bytes are not the ones the spans measured is named, not quoted**,
@@ -673,8 +797,12 @@ mod tests {
           const card = () => box.querySelector('.iv-card');
           const out = {};
           out.first = card().querySelector('.iv-head').textContent;
+          out.first_hints = Array.from(card().querySelectorAll('.iv-class > .iv-hint')).map((h) => h.textContent);
+          const dd = (key) => { const dt = Array.from(card().querySelectorAll('dt')).find((d) => d.textContent === key);
+            return dt ? dt.nextElementSibling.textContent : null; };
           box.querySelector('.iv-tree .iv-node[data-id="15"]').click();
           out.heads = Array.from(card().querySelectorAll('.iv-head')).map((h) => h.textContent);
+          out.def_row = dd('class_def_id');
           out.equation = card().querySelector('.iv-class .iv-row code').textContent;
           out.where = card().querySelector('.iv-class .iv-row .iv-where').textContent;
           out.mod = Array.from(card().querySelectorAll('.iv-class .iv-row'))
@@ -685,7 +813,12 @@ mod tests {
           out.leaf_binding = card().querySelector('.iv-comp dd code').textContent;
           out.leaf_note = card().querySelector('.iv-comp > .iv-hint:last-child').textContent;
           out.crumbs = card().querySelector('.iv-crumbs').textContent;
+          out.leaf_why = Array.from(card().querySelectorAll('.iv-comp > .iv-why')).map((h) => h.textContent);
           out.chosen = Array.from(box.querySelectorAll('.iv-node.chosen')).map((n) => n.dataset.id);
+          box._chooseInstance(18);
+          out.v_why = Array.from(card().querySelectorAll('.iv-comp > .iv-why')).map((h) => h.textContent);
+          box._chooseInstance(19);
+          out.d_why = Array.from(card().querySelectorAll('.iv-comp > .iv-why')).map((h) => h.textContent);
           document.getElementById('test-result').textContent = JSON.stringify(out);
         </script>"#;
         let result = crate::compile_report::tests::drive_page(&page, "", driver);
@@ -732,5 +865,33 @@ mod tests {
         );
         assert_eq!(out["crumbs"], "M \u{203a} R \u{203a} R");
         assert_eq!(out["chosen"], json!(["17"]), "the tree follows the card");
+        // Why each value is what it is, chosen by a rule on the fields.
+        assert_eq!(
+            out["first_hints"][1],
+            "No equations are written in this class or in the classes it extends."
+        );
+        assert!(
+            out["def_row"]
+                .as_str()
+                .unwrap()
+                .starts_with("149: the definition this body copies, as a DefId in the numbering"),
+            "{}",
+            out["def_row"]
+        );
+        assert_eq!(
+            out["leaf_why"],
+            json!([
+                "Its value is set by a modification, written at M.mo, line 2 (binding_from_modification).",
+                "A parameter: fixed before the simulation starts, so it is not an unknown of the system."
+            ])
+        );
+        assert_eq!(
+            out["v_why"],
+            json!(["No binding: it is an unknown, which the equations must determine."])
+        );
+        assert_eq!(
+            out["d_why"][0],
+            "Its value is its declaration\u{2019}s own default."
+        );
     }
 }
