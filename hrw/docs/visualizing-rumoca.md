@@ -54,6 +54,26 @@ subtree, and that count lights those equations on the right.
   the branches down to the node, closes those an earlier stop opened, and lights its
   equations. One stop on the raw rows stays, to show how Rumoca actually stores it.
 
+## Kind 1 again: the anatomy of an instance (built 2026-12-04)
+
+What it is: the report's Instantiate stage opens with the instance tree beside a card for
+the chosen part: its component instance, the class instance it owns, that body's equations,
+branch choices and members (`src/instance_view.rs`). Doug: a report of raw trees is "a huge
+missed opportunity" next to what an answer in chat layers on.
+
+- **Quote the source through the IR's spans; never re-print the AST.** Each equation,
+  binding and branch condition is the byte range its `span` names, sliced from the file
+  the DAE stage's id→file index names. Text from a printer would be a reconstruction; a
+  slice is what the class wrote. A file whose length no longer matches the index is named
+  and not quoted.
+- **A flag's name is a claim about its meaning; check it against a case.** A badge saying
+  "from a modification" for `binding_from_modification` read well, and was wrong for
+  `R.T`, whose `T_ref` is written in Resistor's extends modifier while the flag is false.
+  The badge now carries Rumoca's field name, and every binding shows where it is written,
+  which answers the question the flag only seems to.
+- **Answers in chat are the specification.** The card was designed from a diagram drawn
+  in answer to a question; the report should carry what the answers keep having to add.
+
 ## Kind 2: an animation of Flatten (not yet built)
 
 To be recorded when built: the capture seam chosen in `rumoca-phase-flatten`, what the

@@ -47,7 +47,7 @@ fn guide_dir() -> PathBuf {
 }
 
 /// The repository root, which code links are relative to.
-fn repo_root() -> PathBuf {
+pub(crate) fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .map(Path::to_path_buf)
@@ -980,6 +980,64 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+
+        // The report's Instantiate view (`instance_view`), on the same compile: R's
+        // body quotes its eight equations from the files that wrote them (two from
+        // OnePort, one from TwoPin, one from ConditionalHeatPort, four from
+        // Resistor), and R.R's binding is the 0.5 on Drivetrain.mo line 12.
+        let view = &report["instance_view"];
+        let written: Vec<(String, String)> = view["classes"]["16"]["equations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                (
+                    e["written_in"].as_str().unwrap().to_owned(),
+                    e["text"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        assert_eq!(written.len(), 8);
+        assert_eq!(
+            written[0],
+            ("OnePort".to_owned(), "0 = p.i + n.i".to_owned())
+        );
+        assert_eq!(
+            written[2],
+            ("TwoPin".to_owned(), "v = p.v - n.v".to_owned())
+        );
+        let by_class = |name: &str| written.iter().filter(|(w, _)| w == name).count();
+        assert_eq!(
+            [
+                by_class("OnePort"),
+                by_class("TwoPin"),
+                by_class("ConditionalHeatPort"),
+                by_class("Resistor")
+            ],
+            [2, 1, 1, 4]
+        );
+        let rr_view = view["components"]
+            .as_object()
+            .unwrap()
+            .values()
+            .find(|c| c["path"] == "R.R")
+            .expect("R.R in the view");
+        assert_eq!(rr_view["binding"]["text"], "0.5");
+        assert_eq!(rr_view["binding"]["file"], "Drivetrain.mo");
+        assert_eq!(rr_view["binding"]["line"], 12);
+        assert_eq!(rr_view["binding"]["from_modification"], true);
+        // "Not every modification sets that flag": R.T's `T_ref` is written in
+        // Resistor's `extends ConditionalHeatPort(T=T_ref)`, and the flag is false.
+        let rt_view = view["components"]
+            .as_object()
+            .unwrap()
+            .values()
+            .find(|c| c["path"] == "R.T")
+            .expect("R.T in the view");
+        assert_eq!(rt_view["binding"]["text"], "T_ref");
+        assert_eq!(rt_view["binding"]["file"], "Resistor.mo");
+        assert_eq!(rt_view["binding"]["line"], 10);
+        assert_eq!(rt_view["binding"]["from_modification"], false);
 
         // The six disabled parts.
         assert_eq!(
