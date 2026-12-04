@@ -4803,17 +4803,9 @@ impl App {
     }
 
     fn equation_sheet_ui(&mut self, ui: &mut egui::Ui) {
-        let has_incidence = self
-            .stage_views
-            .incidence
-            .as_ref()
-            .is_some_and(|c| c.is_some())
-            || self.stages.get(StageKind::Structural).value.is_some();
-
         let click = crate::equation_sheet_view::equation_sheet_ui(
             ui,
             self.cached_equation_sheet.as_ref(),
-            has_incidence,
             self.find.name.as_deref(),
             self.viewport.highlighted_eq_row,
             &self.dae_lit_equations(),
@@ -4827,8 +4819,8 @@ impl App {
         match click {
             // **A click acts in the sheet** (Doug, 2026-12-04): it selects the equation,
             // which lights the source line it was written on (`source_line_links`), and
-            // brings that line into view. It used to switch to Structural → Incidence,
-            // unannounced; that is now the explicit link below.
+            // brings that line into view. It used to switch to Structural → Incidence;
+            // charter Decision 22 removed every forward link from a stage view.
             Some(SheetClick::Equation(new_val)) => {
                 self.viewport.highlighted_eq_row = new_val;
                 self.viewport.highlighted_source_line = None;
@@ -4846,12 +4838,6 @@ impl App {
                 if first_line.is_some() {
                     self.source.scroll_target = first_line;
                 }
-            }
-            // The selected row's link, which says Structural shows it after Simplify.
-            Some(SheetClick::ShowInStructural(index)) => {
-                self.viewport.highlighted_eq_row = Some(index);
-                self.stage = StageKind::Structural;
-                self.viewport.structural = StructuralView::Incidence;
             }
             Some(SheetClick::Variable(name)) => {
                 // Follows the variable, as *Find variable* does, and reveals its

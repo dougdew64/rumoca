@@ -1781,10 +1781,10 @@ fn the_source_links_into_the_stage_view_on_screen() {
     );
 }
 
-/// **A click on a DAE equation stays in the sheet; only the explicit link leaves it**
-/// (Doug, 2026-12-04). The row click used to switch to Structural → Incidence,
-/// unannounced. Now it selects the equation and scrolls the source to the line it was
-/// written on; [`crate::equation_sheet_view::STRUCTURAL_LINK`] is the way to Structural.
+/// **A click on a DAE equation stays in the sheet** (Doug, 2026-12-04; charter Decision
+/// 22). The row click used to switch to Structural → Incidence, unannounced. Now it
+/// selects the equation and scrolls the source to the line it was written on, and no
+/// click in the sheet leads forward.
 #[test]
 fn a_dae_equation_click_stays_in_the_sheet() {
     use crate::equation_sheet::{EquationCategory, EquationSheet, FormattedEquation};
@@ -1815,15 +1815,6 @@ fn a_dae_equation_click_stays_in_the_sheet() {
         Some(7),
         "the source is brought to the line the equation was written on",
     );
-
-    app.apply_sheet_click(Some(SheetClick::ShowInStructural(4)));
-    assert_eq!(
-        app.stage,
-        StageKind::Structural,
-        "the link goes to Structural"
-    );
-    assert_eq!(app.viewport.structural, StructuralView::Incidence);
-    assert_eq!(app.viewport.highlighted_eq_row, Some(4));
 }
 
 fn make_app_with_stages(ok_through: StageKind) -> App {

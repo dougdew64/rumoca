@@ -22,31 +22,14 @@ pub(crate) enum SheetClick {
     Equation(Option<usize>),
     /// A variable name in the classification grid.
     Variable(String),
-    /// The selected row's explicit link to the same equation in Structural.
-    ShowInStructural(usize),
 }
-
-/// The selected row's link out of the sheet, and what it means. **A click on a row acts
-/// in the sheet** (Doug, 2026-12-04): until then it jumped straight to Structural →
-/// Incidence, unannounced, where Simplify has rewritten the equation (23 of Drivetrain's
-/// 97 rows read the same). Leaving the stage is now this link, which says so.
-pub(crate) const STRUCTURAL_LINK: &str = "\u{2192} this equation in Structural, after Simplify";
-
-/// Why the link says "after Simplify", on hover. Checked against Rumoca: Structural's
-/// rows are the simplified DAE's own equations, `f_x[i]` by index, and Simplify's alias
-/// quotient rewrites each equation in place (it keeps every eliminated member's defining
-/// equation, keyed by its position), so the index names the same equation; no Simplify
-/// transform changed the equation count in any specimen's trace.
-const STRUCTURAL_LINK_HOVER: &str = "Structural analyses the DAE after Simplify, which \
-     may have rewritten this equation: aliases merged onto one representative, evaluable \
-     parameters and constants folded. Its row with the same number is this equation, in \
-     that rewritten form.";
 
 /// Draw the equation sheet.
 ///
-/// A click on an equation row selects it, in place; `has_incidence` decides whether the
-/// selected row offers [`STRUCTURAL_LINK`]: without a Structural stage there is nothing to
-/// show it *in*. It is computed by the caller, which owns the two stage groups it reads.
+/// A click on an equation row selects it, in place. **There is no link to a later stage**
+/// (charter Decision 22): the sheet shows what DAE construction made, and a click that went
+/// forward to Structural, first unannounced and then as an explicit link, did not help
+/// with that. Both went on 2026-12-04.
 ///
 /// `lit` are the equations to light ([`crate::colors::LIT_FILL`]): those written on the
 /// source line the reader clicked in the left-hand source (2026-12-04, when that view
@@ -54,7 +37,6 @@ const STRUCTURAL_LINK_HOVER: &str = "Structural analyses the DAE after Simplify,
 pub(crate) fn equation_sheet_ui(
     ui: &mut egui::Ui,
     sheet: Option<&EquationSheet>,
-    has_incidence: bool,
     tracked: Option<&str>,
     highlighted_eq_row: Option<usize>,
     lit: &[usize],
@@ -172,18 +154,6 @@ pub(crate) fn equation_sheet_ui(
                         }
                         resp.on_hover_text(format!("f_x[{}] — {}", eq.index, &eq.origin));
                     });
-                    if selected && has_incidence {
-                        ui.horizontal(|ui| {
-                            ui.add_space(24.0);
-                            if ui
-                                .link(STRUCTURAL_LINK)
-                                .on_hover_text(STRUCTURAL_LINK_HOVER)
-                                .clicked()
-                            {
-                                click = Some(SheetClick::ShowInStructural(eq.index));
-                            }
-                        });
-                    }
                 }
             }
 
@@ -333,11 +303,11 @@ mod tests {
     /// clipped widget stays in the accessibility tree while refusing clicks — the trap
     /// `stage_tabs` recorded, where the failure reads as "the pane did not report the
     /// press".
-    fn draw(sheet: EquationSheet, has_incidence: bool) -> Harness<'static, ()> {
+    fn draw(sheet: EquationSheet) -> Harness<'static, ()> {
         let mut h = Harness::builder()
             .with_size(egui::Vec2::new(1200.0, 900.0))
             .build_ui(move |ui| {
-                equation_sheet_ui(ui, Some(&sheet), has_incidence, None, None, &[]);
+                equation_sheet_ui(ui, Some(&sheet), None, None, &[]);
             });
         h.run_steps(2);
         h
@@ -358,8 +328,7 @@ mod tests {
             .with_size(egui::Vec2::new(1200.0, 900.0))
             .build_ui_state(
                 |ui, p: &mut Pane| {
-                    let click =
-                        equation_sheet_ui(ui, Some(&p.sheet), true, None, p.highlighted, &[]);
+                    let click = equation_sheet_ui(ui, Some(&p.sheet), None, p.highlighted, &[]);
                     if click.is_some() {
                         p.reported = click;
                     }
@@ -383,7 +352,7 @@ mod tests {
     /// `(2)` and quietly under-count the connector's contribution to the model.
     #[test]
     fn the_family_heading_totals_every_group_in_the_family() {
-        let h = draw(connector_sheet(), false);
+        let h = draw(connector_sheet());
 
         assert!(
             h.query_by_label_contains("Connector equations (3)")
@@ -407,59 +376,13 @@ mod tests {
     /// per group would repeat it and re-imply the separateness it exists to deny.
     #[test]
     fn the_family_heading_is_drawn_once_for_the_whole_run() {
-        let h = draw(connector_sheet(), false);
+        let h = draw(connector_sheet());
 
         assert_eq!(
             h.get_all_by_label_contains("Connector equations").count(),
             1,
             "two groups in one family must share a single heading"
         );
-    }
-
-    /// **A selected row offers the link to Structural only when there is a Structural
-    /// stage to show it in**; offering it otherwise would promise navigation that cannot
-    /// happen. Selecting is in place either way, and the hint says what it does.
-    #[test]
-    fn the_structural_link_needs_a_structural_stage() {
-        for (has_incidence, offered) in [(false, false), (true, true)] {
-            let mut h = Harness::builder()
-                .with_size(egui::Vec2::new(1200.0, 900.0))
-                .build_ui_state(
-                    move |ui, p: &mut Pane| {
-                        let click = equation_sheet_ui(
-                            ui,
-                            Some(&p.sheet),
-                            has_incidence,
-                            None,
-                            p.highlighted,
-                            &[],
-                        );
-                        if click.is_some() {
-                            p.reported = click;
-                        }
-                    },
-                    Pane {
-                        sheet: connector_sheet(),
-                        highlighted: Some(2),
-                        reported: None,
-                    },
-                );
-            h.run_steps(2);
-            assert!(
-                h.query_by_label_contains("Click an equation to select it")
-                    .is_some()
-            );
-            assert_eq!(
-                h.query_by_label(STRUCTURAL_LINK).is_some(),
-                offered,
-                "has_incidence={has_incidence}: the link is offered iff Structural exists",
-            );
-            if offered {
-                h.get_by_label(STRUCTURAL_LINK).click();
-                h.run_steps(2);
-                assert_eq!(h.state().reported, Some(SheetClick::ShowInStructural(2)));
-            }
-        }
     }
 
     /// **Clicking a row reports the index; clicking the highlighted row reports
@@ -502,7 +425,7 @@ mod tests {
         let mut h = Harness::builder()
             .with_size(egui::Vec2::new(600.0, 400.0))
             .build_ui(|ui| {
-                equation_sheet_ui(ui, None, false, None, None, &[]);
+                equation_sheet_ui(ui, None, None, None, &[]);
             });
         h.run_steps(2);
         assert!(h.query_by_label("(no equation sheet)").is_some());
