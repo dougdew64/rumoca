@@ -920,5 +920,43 @@ mod tests {
                 .any(|c| c["path"] == "R.heatPort" && c["disabled"] == true),
             "R.heatPort is shown disabled"
         );
+
+        // The instance-tree walk's tree stops quote these counts: the root's twelve
+        // parts and connects and 65 flat equations, R.p's empty class, and emf's
+        // 9 equations becoming 12 because `fixed` adds 1 and `internalSupport` 2.
+        let children = tree["children"].as_array().unwrap();
+        assert_eq!(children.len(), 12, "the root has twelve parts");
+        assert_eq!(tree["class_equations"], 0);
+        assert_eq!(tree["class_connections"], 12);
+        assert_eq!(tree["flat_equations"].as_array().unwrap().len(), 65);
+        let child = |n: &serde_json::Value, path: &str| -> serde_json::Value {
+            n["children"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["path"] == path)
+                .unwrap_or_else(|| panic!("{path}"))
+                .clone()
+        };
+        assert_eq!(child(r, "R.p")["class_equations"], 0);
+        let emf = child(tree, "emf");
+        assert_eq!(emf["class_equations"], 9);
+        assert_eq!(emf["class_connections"], 2);
+        assert_eq!(emf["flat_equations"].as_array().unwrap().len(), 12);
+        assert_eq!(
+            child(&emf, "emf.fixed")["flat_equations"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            child(&emf, "emf.internalSupport")["flat_equations"]
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        assert_eq!(child(&emf, "emf.support")["disabled"], true);
     }
 }

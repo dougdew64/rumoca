@@ -571,6 +571,24 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       'The counts are of equations from equation sections; the equations connection sets make are ' +
       'grouped by set on the right, and are not counted here.'));
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    // Mark a node's head and light the equations Flatten made from its subtree.
+    function lightSubtree(n, head) {
+      for (const s of pane.querySelectorAll('.fv-node.on')) s.classList.remove('on');
+      head.classList.add('on');
+      const rows = Array.from(box.querySelectorAll('.fv-eq'))
+        .filter((r) => n.flat_equations.includes(Number(r.dataset.index)));
+      for (const e of box.querySelectorAll('.lit')) e.classList.remove('lit');
+      for (const r of rows) r.classList.add('lit');
+      if (rows[0]) {
+        const col = rows[0].closest('.fv-col');
+        const title = col.querySelector('.fv-title');
+        const offset = rows[0].getBoundingClientRect().top - col.getBoundingClientRect().top;
+        col.scrollTop += offset - (title ? title.offsetHeight : 0) - 24;
+      }
+    }
+    // Each node's drawn element by instance path, as it is built (branches are
+    // built lazily), so a walk stop can find what it opened.
+    const drawn = new Map();
     function facts(n) {
       const out = el('span', 'fv-facts');
       if (n.disabled) {
@@ -587,18 +605,7 @@ pub const FLATTEN_VIEW_JS: &str = r#"
           link.addEventListener('click', (ev) => {
             ev.preventDefault();
             ev.stopPropagation();
-            for (const s of pane.querySelectorAll('.fv-node.on')) s.classList.remove('on');
-            ev.target.closest('.fv-node').classList.add('on');
-            const rows = Array.from(box.querySelectorAll('.fv-eq'))
-              .filter((r) => n.flat_equations.includes(Number(r.dataset.index)));
-            for (const e of box.querySelectorAll('.lit')) e.classList.remove('lit');
-            for (const r of rows) r.classList.add('lit');
-            if (rows[0]) {
-              const col = rows[0].closest('.fv-col');
-              const title = col.querySelector('.fv-title');
-              const offset = rows[0].getBoundingClientRect().top - col.getBoundingClientRect().top;
-              col.scrollTop += offset - (title ? title.offsetHeight : 0) - 24;
-            }
+            lightSubtree(n, ev.target.closest('.fv-node'));
           });
           out.append(link);
         } else {
@@ -615,9 +622,11 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       head.append(el('span', 'fv-node-name', n.name));
       if (n.type) head.append(el('span', 'fv-node-type', n.type));
       head.append(facts(n));
+      head.dataset.path = n.path;
       if (!n.children.length) {
         const leaf = el('div', 'fv-leaf');
         leaf.append(head);
+        drawn.set(n.path, { head });
         return leaf;
       }
       const d = el('details', 'fv-branch');
@@ -633,11 +642,50 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       };
       if (d.open) fill();
       d.addEventListener('toggle', () => { if (d.open) fill(); });
+      drawn.set(n.path, { head, branch: d, fill });
       return d;
     }
     const top = el('div', 'fv-tree');
     top.append(node(tree, 0));
     pane.append(top);
+
+    // The nodes from the root down to `path`, or null if there is none.
+    function chain(n, path) {
+      if (n.path === path) return [n];
+      for (const c of n.children) {
+        const rest = chain(c, path);
+        if (rest) return [n, ...rest];
+      }
+      return null;
+    }
+    // A walk stop at a tree node: show the tree tab, open every branch from the root
+    // down to the node and the node itself, so its children show, then mark it and
+    // light its equations. Filling is called directly, because the `toggle` event
+    // that would fill a branch fires only after this returns.
+    box._revealTree = (path) => {
+      box._choosePane('tree');
+      const nodes = chain(tree, path) || [];
+      // Close what an earlier stop opened off this path, so each stop shows the
+      // tree's shape around its own node.
+      const onPath = new Set(nodes.map((n) => drawn.get(n.path)).filter(Boolean).map((at) => at.branch));
+      for (const d of pane.querySelectorAll('details.fv-branch[open]')) {
+        if (!onPath.has(d)) d.open = false;
+      }
+      for (const n of nodes) {
+        const at = drawn.get(n.path);
+        if (at && at.branch) { at.fill(); at.branch.open = true; }
+      }
+      const target = nodes[nodes.length - 1];
+      const at = target && drawn.get(target.path);
+      if (!at) return;
+      for (const c of pane.querySelectorAll('.fv-node.current')) c.classList.remove('current');
+      at.head.classList.add('current');
+      lightSubtree(target, at.head);
+      const col = at.head.closest('.fv-col');
+      const title = col.querySelector('.fv-title');
+      const offset = at.head.getBoundingClientRect().top - col.getBoundingClientRect().top;
+      col.scrollTop += offset - (title ? title.offsetHeight : 0) - 24;
+    };
   }
 })();
 "#;
@@ -864,33 +912,7 @@ mod tests {
     /// lights R's equation and not the connection equation.
     #[test]
     fn the_tree_tab_lights_a_subtrees_equations() {
-        let flatten = json!({
-            "equations": [
-                { "residual": sub(var_ref("R.v"), var_ref("R.p.v")), "origin": { "ComponentEquation": { "component": "R" } } },
-                { "residual": sub(var_ref("src.p.v"), var_ref("R.p.v")), "origin": { "Connection": { "lhs": "src.p.v", "rhs": "R.p.v" } } },
-            ],
-            "variables": { "R.v": { "variability": "Empty" } }
-        });
-        let qn =
-            |p: &str| json!({ "parts": p.split('.').map(|s| json!([s, []])).collect::<Vec<_>>() });
-        let instantiate = json!({
-            "classes": {
-                "1": { "owner_component_id": null, "equations": [], "connections": [1] },
-                "16": { "owner_component_id": 15, "equations": [1], "connections": [] }
-            },
-            "components": {
-                "15": { "owner_class_id": 1, "qualified_name": qn("R"), "type_name": "Resistor" },
-                "18": { "owner_class_id": 16, "qualified_name": qn("R.v"), "type_name": "SI.Voltage" }
-            },
-            "disabled_components": ["R.heatPort"]
-        });
-        let mut view = build(&flatten, &[], None, Some("model M\nend M;"));
-        view.tree = crate::instance_tree::build(&instantiate, Some(&flatten), "M");
-        let page = format!(
-            "<!doctype html><html><head><style>{FLATTEN_VIEW_CSS}</style></head><body><div id=\"v\"></div>\
-             <script type=\"application/json\" id=\"d\">{}</script><script>{FLATTEN_VIEW_JS}</script></body></html>",
-            view.to_json().to_string().replace('<', "\\u003c")
-        );
+        let page = tree_fixture_page();
         let driver = r#"<script>
           window.onerror = (m) => { document.getElementById('test-result').textContent = JSON.stringify({ error: String(m) }); };
           (async function () {
@@ -943,6 +965,86 @@ mod tests {
             json!(["0"]),
             "R's equation, not the connection equation"
         );
+    }
+
+    /// **A walk stop at a tree node shows the tree's shape down to it**
+    /// (`_revealTree`): the tree tab is chosen, every branch from the root to the
+    /// node is open at once (not after a `toggle` event), the node alone is marked
+    /// current, and a branch node lights its subtree's equations.
+    #[test]
+    fn a_walk_stop_opens_the_tree_down_to_its_node() {
+        let page = tree_fixture_page();
+        let driver = r#"<script>
+          window.onerror = (m) => { document.getElementById('test-result').textContent = JSON.stringify({ error: String(m) }); };
+          const box = document.getElementById('v');
+          window.hrwDrawFlattenView(box, JSON.parse(document.getElementById('d').textContent), { paths: true });
+          const out = {};
+          const current = () => Array.from(box.querySelectorAll('.fv-node.current')).map((n) => n.dataset.path);
+          box._revealTree('R.v');
+          out.tree_shown = !box.querySelector('.fv-pane[data-pane="tree"]').hidden;
+          out.open = Array.from(box.querySelectorAll('.fv-tree details[open] > summary .fv-node'))
+            .map((n) => n.dataset.path);
+          out.leaf_current = current();
+          out.leaf_lit = Array.from(box.querySelectorAll('.fv-eq.lit')).map((e) => e.dataset.index);
+          box._revealTree('R');
+          out.branch_current = current();
+          out.branch_lit = Array.from(box.querySelectorAll('.fv-eq.lit')).map((e) => e.dataset.index);
+          box._revealTree('');
+          out.root_open = Array.from(box.querySelectorAll('.fv-tree details[open] > summary .fv-node'))
+            .map((n) => n.dataset.path);
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        </script>"#;
+        let result = crate::compile_report::tests::drive_page(&page, "", driver);
+        let out: Value =
+            serde_json::from_str(&result).unwrap_or_else(|e| panic!("{result:?}: {e}"));
+        assert!(
+            out.get("error").is_none(),
+            "the page threw: {}",
+            out["error"]
+        );
+        assert_eq!(out["tree_shown"], true, "the tree tab is chosen");
+        assert_eq!(out["open"], json!(["", "R"]), "root and R are open");
+        assert_eq!(out["leaf_current"], json!(["R.v"]));
+        assert_eq!(out["leaf_lit"], json!([]), "a variable has no equations");
+        assert_eq!(out["branch_current"], json!(["R"]), "only the new stop");
+        assert_eq!(out["branch_lit"], json!(["0"]));
+        assert_eq!(
+            out["root_open"],
+            json!([""]),
+            "a stop closes branches an earlier stop opened off its path"
+        );
+    }
+
+    /// A page holding the Flatten view of a resistor `R` (one equation, plus one
+    /// connection equation) with its tree: `R.v` and a disabled `R.heatPort` under `R`.
+    fn tree_fixture_page() -> String {
+        let flatten = json!({
+            "equations": [
+                { "residual": sub(var_ref("R.v"), var_ref("R.p.v")), "origin": { "ComponentEquation": { "component": "R" } } },
+                { "residual": sub(var_ref("src.p.v"), var_ref("R.p.v")), "origin": { "Connection": { "lhs": "src.p.v", "rhs": "R.p.v" } } },
+            ],
+            "variables": { "R.v": { "variability": "Empty" } }
+        });
+        let qn =
+            |p: &str| json!({ "parts": p.split('.').map(|s| json!([s, []])).collect::<Vec<_>>() });
+        let instantiate = json!({
+            "classes": {
+                "1": { "owner_component_id": null, "equations": [], "connections": [1] },
+                "16": { "owner_component_id": 15, "equations": [1], "connections": [] }
+            },
+            "components": {
+                "15": { "owner_class_id": 1, "qualified_name": qn("R"), "type_name": "Resistor" },
+                "18": { "owner_class_id": 16, "qualified_name": qn("R.v"), "type_name": "SI.Voltage" }
+            },
+            "disabled_components": ["R.heatPort"]
+        });
+        let mut view = build(&flatten, &[], None, Some("model M\nend M;"));
+        view.tree = crate::instance_tree::build(&instantiate, Some(&flatten), "M");
+        format!(
+            "<!doctype html><html><head><style>{FLATTEN_VIEW_CSS}</style></head><body><div id=\"v\"></div>\
+             <script type=\"application/json\" id=\"d\">{}</script><script>{FLATTEN_VIEW_JS}</script></body></html>",
+            view.to_json().to_string().replace('<', "\\u003c")
+        )
     }
 
     /// **The pages colour a source exactly as HRW's source pane does**: both take

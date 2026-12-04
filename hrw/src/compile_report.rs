@@ -579,8 +579,22 @@ pub struct WalkStop {
     pub stage: String,
     #[serde(default)]
     pub path: Vec<serde_json::Value>,
+    /// A node of the Flatten view's instance tree (`crate::instance_tree`), by its
+    /// instance path (`"R.p"`; `""` is the root). The stop opens the tree tab with
+    /// that node and its ancestors expanded, so the reader sees the tree's shape
+    /// rather than a row of the raw tables. Only on a `flatten` stop with no `path`.
+    #[serde(default)]
+    pub tree: Option<String>,
     /// Prose: blank lines separate paragraphs, `code` and **bold** are marked.
     pub text: String,
+}
+
+/// Whether the page's tree (`TreeNode::to_json`) has a node at `path`.
+fn tree_has(node: &serde_json::Value, path: &str) -> bool {
+    node["path"] == path
+        || node["children"]
+            .as_array()
+            .is_some_and(|c| c.iter().any(|child| tree_has(child, path)))
 }
 
 /// Read a walk file.
@@ -632,10 +646,24 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
             ));
             continue;
         }
+        if let Some(node) = &stop.tree {
+            let problem = if stop.stage != "flatten" || !path.is_empty() {
+                Some("a tree stop is a `flatten` stop with no `path`".to_owned())
+            } else if !tree_has(&data["flatten_view"]["tree"], node) {
+                Some(format!("no node `{node}` in the Flatten view's tree"))
+            } else {
+                None
+            };
+            if let Some(problem) = problem {
+                problems.push(format!("stop {}: {problem}", i + 1));
+                continue;
+            }
+        }
         stops.push(serde_json::json!({
             "stage": stop.stage,
             "stage_name": stage["name"],
             "path": path,
+            "tree": stop.tree,
             "html": prose_html(&stop.text),
         }));
     }
@@ -1136,10 +1164,24 @@ const JS: &str = r#"
       walkAt = (i + walk.stops.length) % walk.stops.length;
       const stop = walk.stops[walkAt];
       walkView.status.textContent = `Stop ${walkAt + 1} of ${walk.stops.length}`;
-      walkView.where.textContent =
-        `${stop.stage_name}: ${stop.path.length ? stop.path.join(' > ') : '(whole stage)'}`;
+      const tree = typeof stop.tree === 'string';
+      walkView.where.textContent = `${stop.stage_name}: ` + (tree
+        ? `the tree > ${stop.tree || '(root)'}`
+        : stop.path.length ? stop.path.join(' > ') : '(whole stage)');
       walkView.prose.innerHTML = stop.html;
       for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
+      if (tree) {
+        // A node of the instance tree: open Flatten, bring its view under the bars,
+        // and let the view expand the tree down to the node (`_revealTree`).
+        const stage = document.getElementById('stage-' + stop.stage);
+        stage.open = true;
+        stage._fill();
+        const view = flattenView();
+        view.scrollIntoView({ block: 'start' });
+        window.scrollBy(0, -bars.offsetHeight - 8);
+        view._revealTree(stop.tree);
+        return;
+      }
       if (!stop.path.length) {
         // A whole stage: its top, where a stage's view (Flatten's source beside its
         // equations) sits above the raw tree, just below the sticky bars.
@@ -1982,6 +2024,57 @@ pub(crate) mod tests {
         assert!(attach_walk(&mut follow_fixture(), &walk_of(serde_json::json!([]))).is_err());
     }
 
+    /// **A tree stop must name a node the Flatten view's tree has**, on a `flatten`
+    /// stop with no `path`; the node is carried to the page for `_revealTree`.
+    #[test]
+    fn a_tree_stop_is_refused_unless_its_node_exists() {
+        let with_tree = || {
+            let mut data = follow_fixture();
+            data["flatten_view"]["tree"] = serde_json::json!({
+                "path": "", "children": [{ "path": "R", "children": [{ "path": "R.v", "children": [] }] }]
+            });
+            data
+        };
+        let mut data = with_tree();
+        let good = walk_of(serde_json::json!([
+            { "stage": "flatten", "tree": "", "text": "root" },
+            { "stage": "flatten", "tree": "R.v", "text": "leaf" },
+        ]));
+        attach_walk(&mut data, &good).expect("both nodes exist");
+        assert_eq!(data["walk"]["stops"][1]["tree"], "R.v");
+        assert!(
+            data["walk"]["stops"][1]["path"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+
+        let bad = walk_of(serde_json::json!([
+            { "stage": "flatten", "tree": "R.w", "text": "no such node" },
+            { "stage": "dae", "tree": "R", "text": "wrong stage" },
+            { "stage": "flatten", "path": ["equations"], "tree": "R", "text": "both" },
+        ]));
+        let error = attach_walk(&mut with_tree(), &bad).unwrap_err();
+        assert!(
+            error.contains("stop 1: no node `R.w` in the Flatten view's tree"),
+            "{error}"
+        );
+        assert!(
+            error.contains("stop 3: a tree stop is a `flatten` stop with no `path`"),
+            "{error}"
+        );
+        let mut no_tree = follow_fixture();
+        let error = attach_walk(
+            &mut no_tree,
+            &walk_of(serde_json::json!([{ "stage": "flatten", "tree": "", "text": "x" }])),
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("no node ``"),
+            "a report with no tree: {error}"
+        );
+    }
+
     /// **Prose is escaped before it is marked up**, so a stop's text cannot inject
     /// markup into the page; paragraphs, `code` and **bold** are the only marks, and
     /// an unclosed mark stays as typed.
@@ -2106,6 +2199,60 @@ pub(crate) mod tests {
             out["status3"], "Stop 2 of 2",
             "back from the first wraps to the last"
         );
+    }
+
+    /// **A tree stop opens Flatten's tree tab down to its node** and says where it is:
+    /// the walk calls the view's `_revealTree`, so the node is marked current and the
+    /// place reads `Flatten: the tree > R.v`. Must-fire: a stop that only scrolled to
+    /// the stage leaves no current node and the tree tab hidden.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn a_tree_stop_opens_the_flatten_tree() {
+        let mut data = follow_fixture();
+        let node = |name: &str, path: &str, children: serde_json::Value| {
+            serde_json::json!({
+                "name": name, "path": path, "type": "T", "class_equations": null,
+                "class_connections": 0, "flat_equations": [], "flat_asserts": 0,
+                "flat_variables": 1, "disabled": false, "children": children,
+            })
+        };
+        data["flatten_view"] = serde_json::json!({ "equations": [], "sets": [], "connects": [] });
+        data["flatten_view"]["tree"] = node(
+            "M",
+            "",
+            serde_json::json!([node(
+                "R",
+                "R",
+                serde_json::json!([node("v", "R.v", serde_json::json!([]))])
+            )]),
+        );
+        let walk = walk_of(serde_json::json!([
+            { "stage": "flatten", "tree": "R.v", "text": "A leaf." },
+        ]));
+        attach_walk(&mut data, &walk).unwrap();
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const panel = document.querySelector('.walk');
+          panel.querySelector('button[title="Next stop"]').click(); await wait(20);
+          out.where = panel.querySelector('.walk-where').textContent;
+          out.current = Array.from(document.querySelectorAll('.current')).map((c) => c.dataset.path);
+          const pane = document.querySelector('.fv-pane[data-pane="tree"]');
+          out.tree_shown = !!pane && !pane.hidden;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["where"], "Flatten: the tree > R.v");
+        assert_eq!(out["current"], serde_json::json!(["R.v"]));
+        assert_eq!(out["tree_shown"], true);
     }
 
     /// **A stop on a whole stage lands on the stage's top**, where Flatten's view sits
