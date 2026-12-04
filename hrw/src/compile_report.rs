@@ -293,6 +293,21 @@ pub fn export_report_with_walk(
             );
         }
     }
+    // The readable Instantiate view (`crate::instance_view`): each part's component
+    // instance, the class instance it owns, and that body's equations quoted from the
+    // files the DAE stage's index names.
+    if let Some(instantiate) = stages.instantiate.value.as_ref() {
+        let files = stages
+            .dae
+            .value
+            .as_ref()
+            .map_or_else(crate::instance_view::SourceFiles::default, |dae| {
+                crate::instance_view::SourceFiles::from_dae(dae, &crate::guide::repo_root())
+            });
+        if let Some(view) = crate::instance_view::build(instantiate, &files) {
+            data["instance_view"] = view;
+        }
+    }
     if let Some(walk) = walk {
         attach_walk(&mut data, walk)?;
     }
@@ -758,15 +773,17 @@ pub fn render_html(data: &serde_json::Value) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Compilation: {title}</title>\n<style>{CSS}{view_css}{token_css}</style>\n</head>\n<body>\n\
+         <title>Compilation: {title}</title>\n<style>{CSS}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
-         <script>{view_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
+         <script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
         title = escape_html(title),
         data = embeddable_json(data),
         view_css = crate::flatten_view::FLATTEN_VIEW_CSS,
+        instance_css = crate::instance_view::INSTANCE_VIEW_CSS,
         token_css = crate::source_tokens::page_css(),
         view_js = crate::flatten_view::FLATTEN_VIEW_JS,
+        instance_js = crate::instance_view::INSTANCE_VIEW_JS,
     )
 }
 
@@ -958,6 +975,15 @@ const JS: &str = r#"
           d._flattenView = view;
           // A variable already being found is marked in the source as it appears.
           if (followed && view._markSource) view._markSource(followed, sourceFound(), null);
+          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
+        }
+        // Instantiate, readable first: the instance tree beside the anatomy of the
+        // chosen part (`instance_view`), then the raw tree.
+        if (stage.key === 'instantiate' && data.instance_view && window.hrwDrawInstanceView) {
+          const view = el('div');
+          body.append(view);
+          window.hrwDrawInstanceView(view, data.instance_view, data.model);
+          d._instanceView = view;
           body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
         }
         const tree = node(null, stage.value, []);

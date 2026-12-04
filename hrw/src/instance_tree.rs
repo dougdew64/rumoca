@@ -252,7 +252,7 @@ fn within(path: &str, ancestor: &str) -> bool {
 
 /// A `QualifiedName` as Rumoca serializes it (`{"parts": [["R", []], ["p", []]]}`),
 /// spelled as a flat name (`R.p`, `x[2].y`).
-fn qualified_name(value: &Value) -> Option<String> {
+pub(crate) fn qualified_name(value: &Value) -> Option<String> {
     let parts = value["parts"].as_array()?;
     let mut out = String::new();
     for (i, part) in parts.iter().enumerate() {

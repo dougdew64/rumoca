@@ -113,6 +113,7 @@ pub mod guide;
 pub mod identifier_index;
 pub mod incidence_view;
 pub mod instance_tree;
+pub mod instance_view;
 pub mod json_read;
 pub mod lab;
 pub mod lab_panel;

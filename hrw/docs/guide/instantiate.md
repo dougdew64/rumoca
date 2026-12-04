@@ -107,9 +107,14 @@ supplies the optional heat port. Instantiate merges what they declare into the d
 ([`inheritance`](<code:crates/rumoca-phase-instantiate/src/inheritance.rs#merging inherited>)).
 
 So `R` owns **one** class instance, not one per base class. That class instance, number 16,
-holds eight equations from four source files: four written in `Resistor` itself, one in
-`ConditionalHeatPort`, and three in the pin interfaces it extends. In the tree, the members of
-all of them sit directly under `R`.
+holds eight equations from four classes: four written in `Resistor` itself, one in
+`ConditionalHeatPort`, two in `OnePort` and one in `TwoPin`, the pin interfaces it extends. In
+the tree, the members of all of them sit directly under `R`.
+
+You can see this in the compilation report's Instantiate stage, which opens with the instance
+tree beside a card for the chosen part. Click `R`: the card shows its component instance, the
+class instance it owns, each of the eight equations quoted from its source file with the class
+that wrote it, and `R`'s members with their bindings and where each is written.
 
 The equations are kept **as the class writes them**. Class instance 16 says `v = R_actual*i`,
 not `R.v = R.R_actual*R.i`. Giving each name its path is Flatten's job.
@@ -126,8 +131,13 @@ each level
 ([`populate_modification_environment`](<code:crates/rumoca-phase-instantiate/src/mod_env.rs#fn populate_modification_environment>))
 before it builds what lies below.
 
-This has been checked for this simple modification; nested modifications and `redeclare` have
-not been looked at yet.
+**Not every modification sets that flag.** The MSL `Resistor` itself writes
+`extends ConditionalHeatPort(T=T_ref)`, a modification on its base class. In Drivetrain that
+gives `R.T` the binding `T_ref`, written at Resistor.mo line 10, and `binding_from_modification`
+is false for it. So the flag does not answer "was this value modified?"; where the binding is
+written does. The report's Instantiate card shows both.
+
+Nested modifications and `redeclare` have not been looked at yet.
 
 ## Parts that do not exist
 
