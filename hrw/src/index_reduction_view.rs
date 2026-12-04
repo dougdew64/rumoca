@@ -300,4 +300,27 @@ mod tests {
             "{s}"
         );
     }
+
+    /// **The pane shows the summary and each kept reduction's source equation.**
+    #[test]
+    fn the_pane_shows_the_summary_and_the_kept_reductions() {
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::Queryable;
+        let view = IndexReductionView {
+            given_equations: 5,
+            given_left_over: 1,
+            kept: vec![KeptReduction {
+                lane: "direct".to_owned(),
+                excerpt: "phi_a = ratio*phi_b".to_owned(),
+                place: "IdealGear.mo, line 16".to_owned(),
+            }],
+            ..Default::default()
+        };
+        let mut h = Harness::builder()
+            .with_size(eframe::egui::Vec2::new(1200.0, 800.0))
+            .build_ui_state(|ui, v: &mut IndexReductionView| v.ui(ui), view);
+        h.run_steps(2);
+        assert!(h.query_by_label_contains("left 1 over").is_some());
+        assert!(h.query_by_label("phi_a = ratio*phi_b").is_some());
+    }
 }

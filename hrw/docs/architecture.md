@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**91 modules, 106,910 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**91 modules, 106,933 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -187,9 +187,9 @@ showing 48 equations. They are derived now, and
 | `colors.rs` | 343 |
 | `simplify_view.rs` | 336 |
 | `pointing.rs` | 335 |
+| `index_reduction_view.rs` | 326 |
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
-| `index_reduction_view.rs` | 303 |
 | `equation_text.rs` | 282 |
 | `structural_view.rs` | 274 |
 | `report.rs` | 265 |
@@ -208,7 +208,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **106,910** |
+| **total** | **106,933** |
 <!-- END GENERATED module-sizes -->
 
 
