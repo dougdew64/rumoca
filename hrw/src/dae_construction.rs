@@ -49,6 +49,39 @@ pub enum RowFate {
     Unrecorded,
 }
 
+/// The flat model's variables by their declared variability, as Flatten gives them to
+/// DAE construction. `none` is a variable with no variability prefix: Flatten does not say
+/// whether it is a state, an algebraic or discrete-valued; DAE construction decides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FlatVariables {
+    pub none: usize,
+    pub continuous: usize,
+    pub discrete: usize,
+    pub parameters: usize,
+    pub constants: usize,
+}
+
+impl FlatVariables {
+    fn of(flat: &rumoca_ir_flat::Model) -> Self {
+        use rumoca_core::Variability as V;
+        let mut out = Self::default();
+        for variable in flat.variables.values() {
+            match variable.variability {
+                V::Empty => out.none += 1,
+                V::Continuous(_) => out.continuous += 1,
+                V::Discrete(_) => out.discrete += 1,
+                V::Parameter(_) => out.parameters += 1,
+                V::Constant(_) => out.constants += 1,
+            }
+        }
+        out
+    }
+
+    fn total(self) -> usize {
+        self.none + self.continuous + self.discrete + self.parameters + self.constants
+    }
+}
+
 /// DAE construction's transformation of one model, as recorded.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DaeConstruction {
@@ -61,12 +94,17 @@ pub struct DaeConstruction {
     /// Structured families: the flat rows each stands for (`None` when Rumoca could not
     /// say), and how many continuous owners it became.
     pub families: Vec<(Option<std::ops::Range<usize>>, usize)>,
+    /// The variables Flatten gave, by declared variability.
+    pub flat_variables: FlatVariables,
+    /// What the DAE holds: its variables by role and its event structure.
+    pub dae: crate::dae_counts::DaeCounts,
 }
 
 impl DaeConstruction {
-    /// Build from the DAE, the steps captured while constructing it, and the number of
-    /// flat equations it was given.
-    pub fn build(dae: &dae::Dae, steps: &[ConstructionStep], flat_count: usize) -> Self {
+    /// Build from the DAE, the steps captured while constructing it, and the flat model it
+    /// was given.
+    pub fn build(dae: &dae::Dae, steps: &[ConstructionStep], flat: &rumoca_ir_flat::Model) -> Self {
+        let flat_count = flat.equations.len();
         // Owner index → residual index, from the DAE's own owner view.
         let owner_residual: Vec<Option<usize>> = dae.inspect(|view| {
             view.continuous_owners()
@@ -155,6 +193,8 @@ impl DaeConstruction {
             sources,
             rows,
             families,
+            flat_variables: FlatVariables::of(flat),
+            dae: crate::dae_counts::DaeCounts::of(dae),
         }
     }
 
@@ -169,7 +209,7 @@ impl DaeConstruction {
         if steps.is_empty() {
             return None;
         }
-        Some(Self::build(dae, steps, flat.equations.len()))
+        Some(Self::build(dae, steps, flat))
     }
 
     /// The report's form: the summary, and each DAE equation's input.
@@ -296,6 +336,8 @@ impl DaeConstruction {
                 elsewhere.join("; ")
             ));
         }
+        out.push(self.variables_sentence());
+        out.push(self.events_sentence());
         let unrecorded = self
             .sources
             .iter()
@@ -311,6 +353,103 @@ impl DaeConstruction {
             ));
         }
         out
+    }
+
+    /// **What DAE construction decided about the variables** — the step that makes the
+    /// model a DAE. Flatten gives each variable only its declared variability; most carry
+    /// none, so whether one is a state, an algebraic or discrete-valued is decided here.
+    fn variables_sentence(&self) -> String {
+        let f = self.flat_variables;
+        let d = &self.dae;
+        let plural =
+            |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let mut given = vec![format!(
+            "{} with no variability prefix",
+            plural(f.none, "variable", "variables")
+        )];
+        for (n, one, many) in [
+            (f.continuous, "declared continuous", "declared continuous"),
+            (f.discrete, "declared discrete", "declared discrete"),
+            (f.parameters, "parameter", "parameters"),
+            (f.constants, "constant", "constants"),
+        ] {
+            if n > 0 {
+                given.push(plural(n, one, many));
+            }
+        }
+        let mut roles = Vec::new();
+        if d.states > 0 {
+            roles.push(format!(
+                "{} (an equation takes {} derivative)",
+                plural(d.states, "state", "states"),
+                if d.states == 1 { "its" } else { "their" }
+            ));
+        }
+        for (n, one, many) in [
+            (d.algebraics, "algebraic", "algebraics"),
+            (d.discrete_reals, "discrete Real", "discrete Reals"),
+            (
+                d.discrete_values,
+                "discrete-valued variable",
+                "discrete-valued variables",
+            ),
+            (d.parameters, "parameter", "parameters"),
+            (d.constants, "constant", "constants"),
+            (d.inputs, "input", "inputs"),
+            (d.outputs, "output", "outputs"),
+        ] {
+            if n > 0 {
+                roles.push(plural(n, one, many));
+            }
+        }
+        format!(
+            "Flatten gave {}: {}. DAE construction gave each a role: {}.",
+            plural(f.total(), "variable", "variables"),
+            given.join(", "),
+            roles.join(", "),
+        )
+    }
+
+    /// **The event structure DAE construction built** — what the solver will watch
+    /// during integration and what it does when something happens. Rumoca's own names.
+    fn events_sentence(&self) -> String {
+        let d = &self.dae;
+        let mut parts = Vec::new();
+        for (n, one, many) in [
+            (
+                d.relations,
+                "relation that can trigger a state event",
+                "relations that can trigger a state event",
+            ),
+            (d.conditions, "condition", "conditions"),
+            (
+                d.roots,
+                "root surface the solver monitors",
+                "root surfaces the solver monitors",
+            ),
+            (d.time_events, "time event", "time events"),
+            (d.event_actions, "event action", "event actions"),
+        ] {
+            if n > 0 {
+                parts.push(format!("{n} {}", if n == 1 { one } else { many }));
+            }
+        }
+        if parts.is_empty() {
+            "It built no event structure: nothing in this model can trigger an event.".to_owned()
+        } else {
+            let reinit = if d.reinitializations > 0 {
+                format!(
+                    " ({} of the actions reinitialize a state)",
+                    d.reinitializations
+                )
+            } else {
+                String::new()
+            };
+            format!(
+                "It built the event structure: {}{reinit}.",
+                parts.join(", ")
+            )
+        }
     }
 
     /// One DAE equation's input, as a sentence (the flat equation's text is shown
@@ -396,8 +535,7 @@ end ConstructionView;
         rumoca_phase_dae::trace::start_capture();
         let compiled = session.compile_model("ConstructionView").expect("compiles");
         let steps = rumoca_phase_dae::trace::take_capture();
-        let flat_count = compiled.flat.equations.len();
-        let view = DaeConstruction::build(&compiled.dae, &steps, flat_count);
+        let view = DaeConstruction::build(&compiled.dae, &steps, &compiled.flat);
 
         assert!(
             view.sources
@@ -426,5 +564,13 @@ end ConstructionView;
         let summary = view.summary().join("\n");
         assert!(summary.contains("from variable bindings (y)"), "{summary}");
         assert!(summary.contains("discrete-value assignment"), "{summary}");
+        assert!(
+            summary.contains("1 state (an equation takes its derivative)"),
+            "x is the one state: {summary}"
+        );
+        assert!(
+            summary.contains("relation"),
+            "x > 0.5 is a relation: {summary}"
+        );
     }
 }
