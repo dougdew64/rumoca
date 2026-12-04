@@ -2,32 +2,50 @@
 
 ## The problem Instantiate solves
 
-Resolve hands Instantiate a set of **class definitions**: Drivetrain.mo and every Modelica
-Standard Library (MSL) class it names, with each name already resolved to the class it means. A
-definition is a type. `Resistor` says that a resistor has two pins, a resistance `R` with a
-default value, and a handful of equations. One definition serves every resistor in every model.
+**Modelica has no runtime instances of classes.** In C++ or Java a class is a template for
+objects that a running program creates: `new Resistor()` allocates one, fields refer to it, and
+it can be shared, replaced or freed while the program runs. Nothing like that happens in
+Modelica. A model is compiled into a system of equations, and then into a simulation model that
+integrates numbered unknowns. No object is ever created, and nothing refers to anything.
 
-Nothing in the definitions says what exists in *this* model. Drivetrain.mo writes one line for
-its resistor:
+**Instead, each declaration uses a modified class.** Drivetrain.mo writes one line for its
+resistor:
 
 ```modelica
 Modelica.Electrical.Analog.Basic.Resistor R(R = 0.5);
 ```
 
-That line says one thing about `R`'s contents: its member `R`, the resistance, is 0.5,
-overriding the class's default. Everything else comes from the definition. The line does not
-say that `R` has a voltage `v`, two pins, or a heat port that is switched off. Working that out
-is Instantiate's job. Starting from the model you asked for, it settles **which parts exist, what
-each contains, and with what values**:
+The part in parentheses is what Modelica's grammar calls a **class modification**. It modifies
+the class `Resistor` for this one use: `R` is "a Resistor whose member `R` is 0.5". A second
+resistor declared with `(R = 2)` would use a different modified class. A modification can also
+change structure, not only values: `Resistor R(useHeatPort = true)` would give `R` a heat port
+that the plain `Resistor` lacks.
 
-1. **Every declaration becomes an occurrence of its own**, all the way down to variables of
-   built-in types such as `Real`.
+**The modified class reaches all the way down.** Inside `Resistor` are declarations of its own:
+`v`, the pins `p` and `n`, the parameter `R`. Each is again a use of a class (`Real`, `PositivePin`, …),
+modified by its own declaration and by whatever modifications arrive from above, like the
+`R = 0.5` that targets the member `R`. Where two levels both set the same thing, the outer one
+wins ([`MLS §7.2`](<code:crates/rumoca-phase-instantiate/src/lib.rs#outer overrides inner>)).
+
+That is the problem Instantiate solves. Resolve hands it **class definitions**: Drivetrain.mo and
+every Modelica Standard Library (MSL) class it names, with each name resolved. A definition says
+what a resistor has by default, and one definition serves every resistor in every model. Starting
+from the model you asked for, Instantiate works out **the modified class of every declaration**,
+recursively:
+
+1. **Every declaration gets its own modified class**, all the way down to variables of built-in
+   types such as `Real`.
 2. **`extends` is merged**: a class's inherited members and equations become its own.
-3. **Each modification lands on the thing it sets**, such as `R = 0.5` on the parameter `R.R`.
-4. **Conditional parts exist or do not**, decided by their conditions.
+3. **Each modification is applied where it lands**, such as `R = 0.5` on the member `R.R`.
+4. **Conditional parts exist or do not**, decided by their conditions, which modifications can
+   change.
 
 It also sizes arrays from parameters and pairs `inner` with `outer` declarations, which
 Drivetrain does not use.
+
+Because uses nest inside uses, the result is a **tree**. That tree is scaffolding. Neither the
+system of equations Flatten builds from it nor the simulation model has a tree's shape: Flatten
+takes each modified class's equations, renames them by path, and puts them all in one flat list.
 
 The compile calls Instantiate through
 [`instantiate_model_with_outcome_options`](<code:crates/rumoca-phase-instantiate/src/entry.rs#pub fn instantiate_model_with_outcome_options>)
@@ -35,63 +53,51 @@ The compile calls Instantiate through
 and what it builds is an
 [`InstanceOverlay`](<code:crates/rumoca-ir-ast/src/instance.rs#pub struct InstanceOverlay>).
 
-## Two kinds of instance
+## Class instances, and why a component owns one
 
-Instantiate makes two kinds of occurrence, and both take their ids
-([`InstanceId`](<code:crates/rumoca-core/src/ir_primitives.rs#pub struct InstanceId>)) from one
-counter:
+Rumoca keeps two kinds of record in that tree, and calls both "instances". **Neither is a
+runtime object**: an instance here is a compile-time record of one use.
 
 - A **component instance**
-  ([`InstanceData`](<code:crates/rumoca-ir-ast/src/instance.rs#pub struct InstanceData>)) is one
-  occurrence of a declaration, such as `R`, `R.p` or `R.v`. It holds the declaration's name,
-  type and values. Its link up the tree is `owner_class_id`: the class instance that declares
-  it.
+  ([`InstanceData`](<code:crates/rumoca-ir-ast/src/instance.rs#pub struct InstanceData>)) records
+  a declaration: its name, its type, its value and attributes. `R`, `R.p` and `R.v` each have
+  one.
 - A **class instance**
   ([`ClassInstanceData`](<code:crates/rumoca-ir-ast/src/instance.rs#pub struct ClassInstanceData>))
-  is one copy of a class body (its equations, its `connect` statements and the declarations
-  inside it), made because one component has that class as its type. Its link is
-  `owner_component_id`: the component it belongs to.
+  records one modified class: the class body (its equations, its `connect` statements and the
+  declarations inside it), copied for one use, with that use's conditions decided.
 
-The two alternate down the tree. In Drivetrain:
+A modified class exists for exactly one declaration: it is *that* declaration's class, made by
+*its* modifications. So its class instance belongs to that declaration's component instance,
+which is what `owner_component_id` records. The declarations inside the body are component
+instances in turn, each owned by the class instance that declares it (`owner_class_id`). The two
+kinds alternate down the tree, and both take their ids
+([`InstanceId`](<code:crates/rumoca-core/src/ir_primitives.rs#pub struct InstanceId>)) from one
+counter. In Drivetrain:
 
 | id | kind | what it is | its owner |
 |---|---|---|---|
 | 1 | class instance | Drivetrain's own body | none: this is the root |
 | 15 | component instance | `R`, declared in Drivetrain | class instance 1 |
-| 16 | class instance | the Resistor body made for `R` | component instance 15 |
+| 16 | class instance | `R`'s modified Resistor | component instance 15 |
 | 18 | component instance | `R.v`, declared in that body | class instance 16 |
 
-**Definitions are shared; class instances are not.** Each class instance names the definition
-it copies (`class_def_id`). Four of Drivetrain's components (`src.p`, `R.p`, `L.p`, `emf.p`)
-have the same pin class as their type, and each still gets a class instance of its own, holding
-its own `v` and `i`. Drivetrain ends up with 48 class instances and 175 component instances.
+"Owner" means parent in this tree, not anything about memory or lifetime. *(If an analogy helps:
+a C++ member held by value, `struct Drivetrain { Resistor R; };`, lives inside its owner and is
+never shared or reseated. Unlike C++, the body here can differ from one member to the next.)*
 
-Instantiate stores these in two flat tables keyed by id, `classes` and `components`; the
-owner links are the only thing that makes them a tree. Here is that tree, drawn from those
-links:
+**Definitions are shared; class instances are not.** Each class instance names the definition it
+copies (`class_def_id`). Four of Drivetrain's components (`src.p`, `R.p`, `L.p`, `emf.p`) have the
+same pin class as their type, unmodified, and each still gets a class instance of its own. They
+are four uses, and each contributes its own `v` and `i`: four different pairs of unknowns in the
+system of equations. Drivetrain ends up with 48 class instances and 175 component instances.
+
+Instantiate stores these in two flat tables keyed by id, `classes` and `components`; the owner
+links are the only thing that makes them a tree. Here is that tree, drawn from those links:
 
 ```example
 drivetrain-instance-tree
 ```
-
-<details><summary>Question: why is a class instance "owned" by a component? That is not how Java works.</summary>
-
-In Java, `new Resistor()` makes an object that exists on its own; a field only refers to it.
-Two fields can share one object, a field can be pointed at another object, and the object can
-outlive the field. Nothing owns it.
-
-Modelica has no `new`, no references and no reassignment. A declaration *is* its part, and the
-model's structure is fixed before simulation starts. So a class instance is not an object
-somewhere in memory; it is the body that one declaration expanded into. It is never shared, and
-it means nothing without that declaration. "Owner" here means parent in a tree, not who manages
-a lifetime.
-
-*(An analogy, not Rumoca's wording: a C++ member held by value, `struct Drivetrain { Resistor
-R; };`, which lives inside its owner and cannot be shared or reseated. Rumoca keeps the
-declaration and the body as two records because they hold different things: the declaration
-holds `R`'s values, the body holds the Resistor's equations.)*
-
-</details>
 
 ## `extends` adds to a class instance, not to the tree
 
@@ -108,13 +114,15 @@ all of them sit directly under `R`.
 The equations are kept **as the class writes them**. Class instance 16 says `v = R_actual*i`,
 not `R.v = R.R_actual*R.i`. Giving each name its path is Flatten's job.
 
-## A modification lands on what it sets
+## Where Rumoca stores a modification
 
-`R(R = 0.5)` modifies `R`, but class instance 16 has no place to store a modification. The
-value is pushed down to the component it names: the parameter `R.R` gets `0.5` as its
-`binding`, with a source span pointing at Drivetrain.mo line 12, and is marked
+Rumoca does not keep the modification `(R = 0.5)` on the class instance; class instance 16 has no
+field for one. It applies the modification instead, at the member it names: the parameter `R.R`
+gets `0.5` as its `binding`, with a source span pointing at Drivetrain.mo line 12, and is marked
 [`binding_from_modification`](<code:crates/rumoca-ir-ast/src/instance.rs#pub binding_from_modification>).
-Instantiate collects the modifications in force at each level
+So the modified class is spread across the tree: its body in the class instance, and its modified
+values on the component instances inside it. Instantiate collects the modifications in force at
+each level
 ([`populate_modification_environment`](<code:crates/rumoca-phase-instantiate/src/mod_env.rs#fn populate_modification_environment>))
 before it builds what lies below.
 
@@ -136,9 +144,9 @@ A condition can also choose equations. `ConditionalHeatPort` says that when ther
 port, the temperature is the fixed parameter `T`: `if not useHeatPort then T_heatPort = T`.
 Class instance 16 records the branch it took on `not useHeatPort` in its
 [`parameter_branch_selections`](<code:crates/rumoca-ir-ast/src/instance.rs#pub parameter_branch_selections>).
-A resistor with `useHeatPort = true` would get a heat port and different equations. This is why
-every use of a class needs its own class instance: two uses can differ in **structure**, not
-only in values.
+A resistor declared `Resistor R(useHeatPort = true)` would get a heat port and different
+equations. Two modified classes of one definition can differ in **structure**, not only in
+values, which is why each use needs a class instance of its own rather than a shared one.
 
 ## What Instantiate hands on
 
