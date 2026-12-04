@@ -130,6 +130,10 @@ serde = "1"
 serde_json = "1.0.150"
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
+# The native file dialog behind File → Open… (Doug, 2026-12-04: the model list was
+# replaced by "a regular file dialog"). On Linux it goes through the desktop's XDG
+# portal; the dialog runs on its own thread so the egui loop never blocks.
+rfd = "0.18.0"
 
 [dev-dependencies]
 # **Headless UI testing** (`docs/verification-plan.md` item 2, approved by Doug
