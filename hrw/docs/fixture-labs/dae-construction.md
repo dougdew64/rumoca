@@ -41,7 +41,7 @@ same partition one variable at a time**, as a `role` on each, rather than as thr
 
 [Look — SingleInertia → DAE](hrw://load/SingleInertia/Dae)
 
-[Point at `storage.variables`](hrw://stage/Dae/node/storage.variables)
+[Point at `storage.variables`](hrw://stage/Dae/Tree/node/storage.variables)
 
 **Expected:** four entries, each with a `role`. Exactly two read `state` — `phi` and `w`.
 `J` and `tau` read `parameter`. **No entry reads `algebraic`.**
@@ -86,7 +86,7 @@ differentiates it. The equation sheet's Why column names the equation that did i
 > **Predict.** `SingleInertia` has two equations. Which one makes `phi` a state, and which makes
 > `w` one?
 
-[Look — SingleInertia → Flatten → Equations](hrw://load/SingleInertia/Flatten/EquationSheet)
+[Look — SingleInertia → DAE → Equations](hrw://load/SingleInertia/Dae/EquationSheet)
 
 **Expected:** exactly two rows in the Why column are non-blank —
 

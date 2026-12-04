@@ -47,7 +47,7 @@ This is a test, not an explanation. It exists so Doug can verify the half of cam
 A connector is a bundle of variables that two components meet at. `RcCircuit` wires four
 
 - **Specimens:** `RcCircuit`, `TwoLoops`, `ScopedConnect`
-- **Stages:** `Flatten`
+- **Stages:** `Dae`, `Flatten`
 - **Stations:**
   - `flatten-what-connect-actually-means` — Flatten — what `connect` actually means
   - `station-1-how-many-connection-sets` — Station 1 — How many connection sets?
@@ -66,7 +66,7 @@ A connector is a bundle of variables that two components meet at. `RcCircuit` wi
 A numerical integrator never sees your model. At each instant it is told where the system
 
 - **Specimens:** `SingleInertia`, `UnbalancedShaft`, `OverDeterminedShaft`
-- **Stages:** `Dae`, `Flatten`, `Structural`
+- **Stages:** `Dae`, `Structural`
 - **Stations:**
   - `fixture-lab-dae-construction-the-count-that-decides-everything` — Fixture lab — DAE construction: the count that decides everything
   - `station-1-which-declarations-carry-the-past` — Station 1 — Which declarations carry the past?

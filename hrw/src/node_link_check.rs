@@ -168,6 +168,9 @@ pub const STAGES_WITH_SUB_VIEWS: &[&str] = &[
     "Events",
     // **`Instantiate` joined 2026-12-04**, with its readable view beside the tree.
     "Instantiate",
+    // **`Dae` joined 2026-12-04**, when the equation sheet and source map moved there
+    // from Flatten (both are built from the DAE).
+    "Dae",
     // **`Initialization` left this list on 2026-11-04**, when `InitView` went with the
     // IC-plan view: v0.10.0 states initialization as initial-value pins rather than as
     // a solve sequence, so there was nothing for that sub-view to show. The stage is
@@ -364,11 +367,12 @@ mod tests {
         );
 
         // A tree-only stage needs no sub-view, and must not be nagged about one.
-        let dae = "[l](hrw://load/RcCircuit)\n[x](hrw://stage/Dae/node/equations[0])\n";
+        // (This was `Dae` until the equation sheet moved there, 2026-12-04.)
+        let simplify = "[l](hrw://load/RcCircuit)\n[x](hrw://stage/Simplify/node/equations[0])\n";
         assert_eq!(
-            check(dae, make())[0].verdict,
+            check(simplify, make())[0].verdict,
             Verdict::Resolved,
-            "Dae is tree-only, so a bare link there is complete",
+            "Simplify is tree-only, so a bare link there is complete",
         );
     }
 

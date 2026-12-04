@@ -83,27 +83,52 @@ impl StructuralView {
 // tree-only stage, and that list's own both-directions test is what forced the
 // entry out.
 
-/// Sub-tab selector for the Flatten stage: readable equation sheet, source
-/// traceability map, or the generic serde tree.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Sub-tab selector for the Flatten stage: the generic serde tree, or the replay of
+/// connection expansion.
+///
+/// **The equation sheet and source map were Flatten's until 2026-12-04**, and moved to
+/// [`DaeView`]: both are built from the typed DAE (`equation_sheet::build`), so under
+/// Flatten they showed DAE construction's 97 equations for Drivetrain where Flatten made
+/// 94, and sorted variables into states and algebraics, which Flatten never does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum FlattenView {
-    Equations,
-    SourceMap,
+    #[default]
+    Tree,
     /// Replay of connection expansion (MLS §9) — where most of a flat model's
     /// equations come from.
     Connections,
-    Tree,
 }
 
 impl FlattenView {
     /// Every variant — see `StructuralView::ALL`.
     #[cfg(test)]
-    pub(crate) const ALL: &'static [FlattenView] = &[
-        FlattenView::Equations,
-        FlattenView::SourceMap,
-        FlattenView::Connections,
-        FlattenView::Tree,
-    ];
+    pub(crate) const ALL: &'static [FlattenView] = &[FlattenView::Tree, FlattenView::Connections];
+}
+
+/// Sub-tab selector for the DAE stage: the readable equation sheet, the source beside
+/// it, or the generic serde tree. Both readable views draw `equation_sheet::EquationSheet`,
+/// which is built from the typed DAE, so this is the stage they describe (they sat under
+/// Flatten until 2026-12-04; see [`FlattenView`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DaeView {
+    Equations,
+    SourceMap,
+    Tree,
+}
+
+impl DaeView {
+    /// Every variant — see `StructuralView::ALL`.
+    #[cfg(test)]
+    pub(crate) const ALL: &'static [DaeView] =
+        &[DaeView::Equations, DaeView::SourceMap, DaeView::Tree];
+}
+
+pub(crate) fn dae_view_name(v: DaeView) -> &'static str {
+    match v {
+        DaeView::Equations => "EquationSheet",
+        DaeView::SourceMap => "SourceMap",
+        DaeView::Tree => "Tree",
+    }
 }
 
 /// Sub-tab selector for the Events stage: the IR tree, or a replay of `pre()`
@@ -180,8 +205,6 @@ pub(crate) fn structural_view_name(v: StructuralView) -> &'static str {
 
 pub(crate) fn flatten_view_name(v: FlattenView) -> &'static str {
     match v {
-        FlattenView::Equations => "EquationSheet",
-        FlattenView::SourceMap => "SourceMap",
         FlattenView::Connections => "Connections",
         FlattenView::Tree => "Tree",
     }
@@ -194,6 +217,7 @@ pub(crate) fn flatten_view_name(v: FlattenView) -> &'static str {
 pub(crate) fn sub_view_name_for(stage: StageKind, viewport: &Viewport) -> Option<&'static str> {
     match stage {
         StageKind::Flatten => Some(flatten_view_name(viewport.flatten)),
+        StageKind::Dae => Some(dae_view_name(viewport.dae)),
         StageKind::Structural | StageKind::IndexReduction => {
             Some(structural_view_name(viewport.structural))
         }
@@ -223,6 +247,8 @@ pub(crate) fn sub_view_name_for(stage: StageKind, viewport: &Viewport) -> Option
 pub(crate) struct Viewport {
     /// Which sub-view is open on the Flatten stage.
     pub(crate) flatten: FlattenView,
+    /// Which sub-view is open on the DAE stage.
+    pub(crate) dae: DaeView,
     /// Which sub-view is open on the Events stage.
     pub(crate) events: EventsView,
     /// Which sub-view is open on the Instantiate stage.
@@ -271,11 +297,12 @@ pub(crate) struct Viewport {
 impl Default for Viewport {
     fn default() -> Self {
         Self {
-            // **Not `FlattenView::default()`.** Equations is the sub-view worth
-            // opening on, and `FlattenView` has no meaningful default of its own
-            // — which is why `derive(Default)` does not compile here, and a good
-            // thing: it forced these two choices to stay explicit.
-            flatten: FlattenView::Equations,
+            flatten: FlattenView::default(),
+            // **Not `DaeView::default()`.** Equations is the sub-view worth opening
+            // on, and `DaeView` has no meaningful default of its own — which is why
+            // it derives no `Default`: the choice stays explicit here. (This was
+            // `FlattenView`'s note until the sheet moved to DAE, 2026-12-04.)
+            dae: DaeView::Equations,
             events: EventsView::default(),
             instantiate: InstantiateView::default(),
             instance_chosen: None,
