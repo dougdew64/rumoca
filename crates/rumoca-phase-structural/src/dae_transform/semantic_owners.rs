@@ -92,6 +92,8 @@ fn rebuild_equations<'target>(
     domains: &[RebuiltDomain<'target>],
     replacements: &[EquationReplacement<'target>],
 ) -> Result<(), dae::DaeConstructionError> {
+    // An observer may be recording which source owner each rebuilt owner came from.
+    crate::preparation_trace::owner_map_begin();
     target.continuous(|target| {
         for (owner_ordinal, owner) in source.continuous_owners().enumerate() {
             match owner {
@@ -121,6 +123,7 @@ fn rebuild_equations<'target>(
                     )?;
                 }
             }
+            crate::preparation_trace::owner_rebuilt(owner_ordinal);
         }
         Ok(())
     })?;

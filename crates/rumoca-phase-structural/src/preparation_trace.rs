@@ -231,6 +231,59 @@ pub fn set_equation_renderer(renderer: Option<EquationRenderer>) {
     RENDERER.with(|slot| *slot.borrow_mut() = renderer);
 }
 
+/// Render one continuous equation of `view` with the installed renderer, if one is
+/// installed (see [`set_equation_renderer`]). For a trace elsewhere in the pipeline that
+/// records equations as text the same way the incidence rows do.
+pub fn render_equation(view: dae::DaeView<'_>, index: usize) -> Option<String> {
+    RENDERER.with(|renderer| {
+        renderer
+            .borrow()
+            .as_ref()
+            .and_then(|render| render(view, index))
+    })
+}
+
+thread_local! {
+    /// Owner maps of the DAE rebuilds since [`start_owner_maps`]: `Some` while open.
+    static OWNER_MAPS: RefCell<Option<Vec<Vec<usize>>>> = const { RefCell::new(None) };
+}
+
+/// **Begin recording which source equation owner each rebuilt owner came from.**
+///
+/// A transform that rewrites a DAE (the alias quotient, constant folding, …) rebuilds
+/// it, copying each continuous equation owner of the source onto the new system with
+/// its expressions rewritten. While this scope is open, each rebuild records, for every
+/// owner it emits in order, the ordinal of the source owner it was copied from — so an
+/// observer can pair a rewritten equation with the one it rewrote without assuming the
+/// order is kept. One map per rebuild, in order; [`take_owner_maps`] drains and closes.
+pub fn start_owner_maps() {
+    OWNER_MAPS.with(|maps| *maps.borrow_mut() = Some(Vec::new()));
+}
+
+/// Take the owner maps recorded since [`start_owner_maps`] and close the scope. `None`
+/// when no scope was open.
+pub fn take_owner_maps() -> Option<Vec<Vec<usize>>> {
+    OWNER_MAPS.with(|maps| maps.borrow_mut().take())
+}
+
+/// A rebuild is starting: open its map.
+pub(crate) fn owner_map_begin() {
+    OWNER_MAPS.with(|maps| {
+        if let Some(maps) = maps.borrow_mut().as_mut() {
+            maps.push(Vec::new());
+        }
+    });
+}
+
+/// The rebuild just emitted an owner copied from source owner `ordinal`.
+pub(crate) fn owner_rebuilt(ordinal: usize) {
+    OWNER_MAPS.with(|maps| {
+        if let Some(map) = maps.borrow_mut().as_mut().and_then(|maps| maps.last_mut()) {
+            map.push(ordinal);
+        }
+    });
+}
+
 /// Take the captured events and close the scope.
 ///
 /// Returns empty if no scope was open, which is the honest answer: nothing was
