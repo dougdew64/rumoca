@@ -71,8 +71,8 @@ pub enum PointOrigin {
     /// is exactly the defect this whole enum exists to prevent, so the origin says which pane
     /// and lets the reader derive the rest.
     SpecimenPurpose,
-    /// The specimen list.
-    ModelList,
+    // **There was a `ModelList` origin here** — text selected in the left panel's model
+    // list. It went with the list on 2026-12-04 (models are opened from the File menu).
     /// The compile log.
     Log,
 }
@@ -91,7 +91,6 @@ impl PointOrigin {
             } => stage.name().to_owned(),
             Self::SpecimenSource => "the specimen's Modelica source".to_owned(),
             Self::SpecimenPurpose => "the specimen's purpose note".to_owned(),
-            Self::ModelList => "the specimen list".to_owned(),
             Self::Log => "the compile log".to_owned(),
         }
     }

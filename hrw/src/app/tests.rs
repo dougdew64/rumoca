@@ -281,11 +281,6 @@ impl App {
         self.viewing_log = true;
     }
 
-    pub(crate) fn test_set_specimen_files(&mut self, names: &[&str]) {
-        self.model_list.files = names.iter().map(PathBuf::from).collect();
-        self.model_list.polled_at = Some(std::time::Instant::now());
-    }
-
     /// Push a navigation entry, as **↪ Go to *Class*** would.
     ///
     /// **The navigation view is the branch of `central_panel_ui` that draws no tab
@@ -1654,6 +1649,36 @@ fn every_specimen_has_a_purpose_comment() {
     }
 }
 
+/// **The file File → Open… returns is opened on the next frame**, and a cancel opens
+/// nothing. The native dialog cannot run headless, so this answers on its channel, as its
+/// thread does, and drives one frame of `model_choice_ui`.
+#[test]
+fn the_file_the_dialog_returns_is_opened() {
+    let (mut app, _tx) = App::test_with_sender();
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.model_list.open_dialog = Some(rx);
+    tx.send(Some(PathBuf::from("specimens/RcCircuit.mo")))
+        .expect("send");
+    app.model_choice_ui(&egui::Context::default());
+    assert_eq!(
+        app.selected.as_deref(),
+        Some(std::path::Path::new("specimens/RcCircuit.mo")),
+        "the chosen file must be opened",
+    );
+    assert!(
+        app.model_list.open_dialog.is_none(),
+        "the answer is consumed"
+    );
+
+    let (mut app, _tx) = App::test_with_sender();
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.model_list.open_dialog = Some(rx);
+    tx.send(None).expect("send");
+    app.model_choice_ui(&egui::Context::default());
+    assert!(app.selected.is_none(), "a cancel opens nothing");
+    assert!(app.model_list.open_dialog.is_none());
+}
+
 fn make_app_with_stages(ok_through: StageKind) -> App {
     let ok_stage = Stage::ok(serde_json::json!({}));
     let empty = Stage::default();
@@ -2235,76 +2260,6 @@ fn report_cache_preserved_for_same_stage() {
         app.stage_views.spy_plot.is_some(),
         "rebuilding a view that was already correct wastes the work the cache exists \
              to avoid — and on a large model that work is seconds, not milliseconds",
-    );
-}
-
-/// The model list renders **without an `App`**, and reports a click instead
-/// of acting on it.
-///
-/// This is the payoff of the whole extraction, and the reason the signature
-/// was narrowed rather than left as `&mut self`. A pane that takes `&mut App`
-/// can be *called* in a test but not *isolated* in one: every assertion is
-/// entangled with 85 other fields, and a failure never tells you which.
-///
-/// **`ModelListState` is the entire input here.** No worker, no channels, no
-/// compile — the harness drives one struct.
-#[test]
-fn the_model_list_renders_and_reports_without_an_app() {
-    use egui_kittest::Harness;
-    use egui_kittest::kittest::Queryable;
-
-    let state = ModelListState {
-        dir: String::new(),
-        files: vec![
-            PathBuf::from("RcCircuit.mo"),
-            PathBuf::from("MotorWithBrake.mo"),
-        ],
-        // Park the scratch poll, or frame one rescans an empty `dir` and
-        // wipes the list — finding R2, the trap that made two UI tests pass
-        // while checking nothing.
-        polled_at: Some(std::time::Instant::now()),
-        filter: "rc".to_owned(),
-        ..ModelListState::default()
-    };
-
-    // The closure outlives this scope, so the observed navigation goes into a
-    // shared cell rather than a captured local.
-    let nav_seen = std::rc::Rc::new(std::cell::RefCell::new(None::<String>));
-    let sink = std::rc::Rc::clone(&nav_seen);
-    let mut h = Harness::builder()
-        .with_size(egui::Vec2::new(1600.0, 1200.0))
-        .build_ui_state(
-            |ui, s: &mut ModelListState| {
-                let out = s.ui(ui, None, false, false, false);
-                if let Some(ModelListNav::Select(p)) = out.nav {
-                    *sink.borrow_mut() = Some(p.display().to_string());
-                }
-            },
-            state,
-        );
-    h.run_steps(2);
-
-    assert!(
-        h.query_by_label_contains("RcCircuit").is_some(),
-        "the filtered specimen must render with no `App` in sight",
-    );
-    assert!(
-        h.query_by_label_contains("MotorWithBrake").is_none(),
-        "and the filter must still exclude the other one — a pane that renders \
-             everything regardless would pass the assertion above too",
-    );
-
-    h.get_all_by_label_contains("RcCircuit")
-        .next()
-        .expect("the row")
-        .click();
-    h.run_steps(2);
-
-    assert_eq!(
-        nav_seen.borrow().as_deref(),
-        Some("RcCircuit.mo"),
-        "a click must be REPORTED as a navigation, not applied — the list does not \
-             own the stages, the log or the question bar that opening a specimen resets",
     );
 }
 

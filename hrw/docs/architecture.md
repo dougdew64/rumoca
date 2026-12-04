@@ -113,19 +113,19 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**86 modules, 105,083 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**86 modules, 104,466 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,589 |
-| `app.rs` | 8,669 |
-| `app/tests.rs` | 7,895 |
+| `app.rs` | 8,706 |
+| `app/tests.rs` | 7,850 |
 | `worker.rs` | 7,284 |
-| `doc_citations.rs` | 6,496 |
+| `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
 | `fidelity.rs` | 3,319 |
 | `compile_report.rs` | 2,397 |
-| `ui_tests.rs` | 2,229 |
+| `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
 | `lib.rs` | 1,508 |
 | `diagnostics.rs` | 1,502 |
@@ -150,7 +150,6 @@ showing 48 equations. They are derived now, and
 | `field_help.rs` | 879 |
 | `worker/preparation.rs` | 874 |
 | `sub_view_rows.rs` | 873 |
-| `model_list.rs` | 849 |
 | `screenshot.rs` | 837 |
 | `reduction_anim.rs` | 815 |
 | `canvas.rs` | 793 |
@@ -180,11 +179,12 @@ showing 48 equations. They are derived now, and
 | `sweep_watchdog.rs` | 430 |
 | `error_summary.rs` | 410 |
 | `gate_policy.rs` | 408 |
+| `model_list.rs` | 396 |
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
 | `colors.rs` | 343 |
-| `pointing.rs` | 336 |
 | `stage_view.rs` | 336 |
+| `pointing.rs` | 335 |
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
 | `equation_text.rs` | 282 |
@@ -203,7 +203,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **105,083** |
+| **total** | **104,466** |
 <!-- END GENERATED module-sizes -->
 
 

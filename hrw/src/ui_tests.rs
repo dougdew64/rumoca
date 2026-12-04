@@ -714,12 +714,18 @@ fn the_load_verb_prefers_files_and_still_rejects_a_typo() {
 /// the reason the first version existed — 2,626 rows must not bury 18 curated
 /// specimens — while making the corpus's *existence* impossible to miss.
 #[test]
-fn the_corpus_is_visible_unfiltered_and_opens_on_click() {
+fn the_library_window_lists_the_corpus_and_opens_on_click() {
     let mut h = harness(App::test_default());
+    h.run_steps(2);
+    // File → Open library model… (the model list's corpus section until 2026-12-04).
+    h.get_by_label("File").click();
+    h.run_steps(2);
+    h.get_by_label("Open library model\u{2026}").click();
     h.run_steps(2);
 
     assert!(
-        h.query_by_label_contains("MSL corpus").is_some(),
+        h.query_by_label_contains("models in the MSL corpus")
+            .is_some(),
         "the corpus must announce itself with NO filter typed — its absence is \
          indistinguishable from it not being implemented, which is how it was reported",
     );
@@ -754,8 +760,6 @@ fn the_corpus_is_visible_unfiltered_and_opens_on_click() {
         .test_set_filter("Spice3BenchmarkDifferentialPair");
     h.run_steps(2);
 
-    // The row renders its LEAF name; the qualified name is 60 characters and
-    // would wrap every row.
     let row = h.query_by_label_contains("Spice3BenchmarkDifferentialPair");
     assert!(row.is_some(), "filtering must reveal the matching model");
     row.unwrap().click();
@@ -768,7 +772,12 @@ fn the_corpus_is_visible_unfiltered_and_opens_on_click() {
     assert_eq!(
         h.state().test_selected_name().as_deref(),
         Some("Modelica.Electrical.Spice3.Examples.Spice3BenchmarkDifferentialPair"),
-        "and it must select the FULLY QUALIFIED name, since the leaf is only a label",
+        "and it must select the FULLY QUALIFIED name",
+    );
+    assert!(
+        h.query_by_label_contains("models in the MSL corpus")
+            .is_none(),
+        "choosing a model closes the window",
     );
 }
 
@@ -829,126 +838,6 @@ fn the_background_names_the_stage_before_a_model_exists() {
             .is_some(),
         "with a specimen selected but no model compiled, the stage is still context \
          and must still be shown",
-    );
-}
-
-/// At startup **HRW specimens are open and the corpus is shut**.
-///
-/// Doug, 2026-09-24, reversing the 2026-08-01 arrangement — and the reason is a
-/// change of subject, not of mind. That arrangement was right while the corpus
-/// was the surface most sessions browsed; `docs/specimen-ladder.md` then made the
-/// curated files the working surface, since every one of its ten rungs names a
-/// specimen in `specimens/`.
-///
-/// **Both halves are asserted, because either alone can hold while the pair is
-/// wrong** — the same reason the 2026-08-01 version gave, which remains the right
-/// reason with the states swapped.
-///
-/// **Both headers must still be on screen.** The corpus's original defect was
-/// rendering only while filtering, so an unfiltered list showed no sign it
-/// existed; collapsed-but-headed is not that, and this test is what keeps the two
-/// distinguishable.
-#[test]
-fn at_startup_hrw_specimens_are_open_and_the_corpus_is_shut() {
-    let mut app = App::test_default();
-    app.test_set_specimen_files(&["RcCircuit.mo", "MotorWithBrake.mo"]);
-    let mut h = harness(app);
-    h.run_steps(2);
-
-    assert!(
-        h.query_by_label_contains("MSL corpus").is_some(),
-        "the corpus header must stay on screen while shut \u{2014} an absence you cannot \
-         see is indistinguishable from a feature that was never built",
-    );
-    assert!(
-        h.query_by_label_contains("HRW specimens").is_some(),
-        "the HRW section needs a header of its own",
-    );
-    // A specimen row proves the section is expanded, not merely present.
-    assert!(
-        h.query_by_label_contains("RcCircuit").is_some(),
-        "HRW specimens start EXPANDED, so the specimen rows must render",
-    );
-    // **A corpus ROW is the discriminator, and the first attempt at this assertion
-    // was vacuous.** It looked for the body's `no match` empty-state label, which
-    // never renders under the harness because the survey *does* load here — the
-    // corpus is not empty, so an open section shows rows instead. That version
-    // passed with the corpus open, proving nothing. U+1F4E6 prefixes corpus rows
-    // and nothing else in this pane (`model_list.rs` is its only use), so its
-    // absence is exactly "the corpus body did not render".
-    //
-    // **`query_all_…` is the only helper that can express this**, and the two
-    // obvious choices both fail, each in a way that looks like a working test:
-    // `query_by_label_contains` *panics* on two or more matches, and `get_all_…`
-    // panics on **zero** — which is the very state being asserted, so it turned a
-    // passing condition into a red. `query_all_…` asserts nothing and just counts.
-    let corpus_rows = h.query_all_by_label_contains("\u{1f4e6}").count();
-    assert_eq!(
-        corpus_rows, 0,
-        "the corpus starts COLLAPSED, so none of its rows should render \u{2014} \
-         found {corpus_rows}",
-    );
-}
-
-/// The HRW header's count matches what its body shows, and the header collapses.
-///
-/// **Retargeted 2026-09-24**, when the section became open at startup. It used to
-/// click the header *open* and check the rows appeared; with the default reversed
-/// that click now shuts it, so the same click tests the same wiring from the other
-/// side. The property under test is unchanged: the count is not decorative, and
-/// the header genuinely governs the body.
-#[test]
-fn the_hrw_section_count_matches_its_body_and_the_header_collapses_it() {
-    let mut app = App::test_default();
-    app.test_set_specimen_files(&["RcCircuit.mo", "MotorWithBrake.mo"]);
-    let mut h = harness(app);
-    h.run_steps(2);
-
-    assert!(
-        h.query_by_label_contains("HRW specimens \u{2014} 2")
-            .is_some(),
-        "the header must carry the count, or the number beside it is decorative",
-    );
-    assert!(
-        h.query_by_label_contains("RcCircuit").is_some()
-            && h.query_by_label_contains("MotorWithBrake").is_some(),
-        "both counted specimens must be on screen while the section is open",
-    );
-    h.get_by_label_contains("HRW specimens").click();
-    h.run_steps(2);
-    assert!(
-        h.query_by_label_contains("RcCircuit").is_none(),
-        "clicking the header must shut the section it counts",
-    );
-    assert!(
-        h.query_by_label_contains("HRW specimens \u{2014} 2")
-            .is_some(),
-        "the count must survive collapsing \u{2014} that is what makes a shut section \
-         worth anything",
-    );
-}
-
-/// A filter opens **both** sections, so one box searches everything.
-///
-/// The filter is the reason the corpus is reachable at all, and a section that
-/// stayed shut while matching would report "no results" by omission — the
-/// same absence-by-implication the Question Bar was fixed for.
-#[test]
-fn a_filter_opens_both_sections() {
-    let mut app = App::test_default();
-    app.test_set_specimen_files(&["RcCircuit.mo", "MotorWithBrake.mo"]);
-    app.test_set_filter("rc");
-    let mut h = harness(app);
-    h.run_steps(2);
-
-    assert!(
-        h.query_by_label_contains("RcCircuit").is_some(),
-        "a filter must open the HRW section, not merely narrow a shut one",
-    );
-    assert!(
-        h.query_by_label_contains("HRW specimens \u{2014} 1 of 2")
-            .is_some(),
-        "and the header must report the match count against the total",
     );
 }
 

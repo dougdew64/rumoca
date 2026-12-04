@@ -686,10 +686,6 @@ impl SplitState {
     }
 }
 
-/// Fraction of the left panel's height reserved for the specimen file list
-/// (the top third). The remaining two-thirds show source or purpose note.
-const SPECIMEN_LIST_HEIGHT_FRACTION: f32 = 1.0 / 3.0;
-
 /// Fraction of available height used by the trajectory plot when solver
 /// diagnostics are shown below it on the Simulation tab.
 const TRAJECTORY_PLOT_HEIGHT_FRACTION: f32 = 0.65;
@@ -838,7 +834,7 @@ struct CompileFrames {
 }
 
 use crate::compile_caches::CompileViewCaches;
-use crate::model_list::{ModelListNav, ModelListState};
+use crate::model_list::ModelListState;
 use crate::question_bar::{self, PointKind, PointedAt, QuestionBarPress, QuestionBarState};
 use crate::report_sub_view;
 use crate::specimen_purpose;
@@ -1926,13 +1922,67 @@ impl App {
     }
 
     /// Find a specimen by model name (e.g. "BouncingBall" → `specimens/BouncingBall.mo`).
-    fn find_specimen(&self, name: &str) -> Option<PathBuf> {
+    ///
+    /// **Rescans once on a miss**, so a specimen added since startup still resolves: the
+    /// File menu's *Rescan specimens* went with the model list on 2026-12-04, and
+    /// scratch specimens are already polled every frame.
+    fn find_specimen(&mut self, name: &str) -> Option<PathBuf> {
         let with_ext = format!("{name}.mo");
-        self.model_list
-            .files
-            .iter()
-            .find(|p| p.file_name().and_then(|f| f.to_str()) == Some(with_ext.as_str()))
-            .cloned()
+        let find = |files: &[PathBuf]| {
+            files
+                .iter()
+                .find(|p| p.file_name().and_then(|f| f.to_str()) == Some(with_ext.as_str()))
+                .cloned()
+        };
+        if let Some(found) = find(&self.model_list.files) {
+            return Some(found);
+        }
+        self.model_list.rescan();
+        self.report_model_scan();
+        find(&self.model_list.files)
+    }
+
+    /// Say what a specimen scan found wrong — a directory it could not read, or a
+    /// scratch specimen skipped because a curated one owns its name — in the status bar,
+    /// where the model list used to print it.
+    fn report_model_scan(&mut self) {
+        if let Some(err) = self.model_list.scan_error.clone() {
+            self.notify(format!("specimen scan failed: {err}"));
+        } else if !self.model_list.shadowed.is_empty() {
+            self.notify(format!(
+                "\u{26a0} ignored scratch specimen(s) shadowing curated names: {}",
+                self.model_list.shadowed.join(", "),
+            ));
+        }
+    }
+
+    /// **File → Reload**: compile the loaded model again. A library model reloads by
+    /// its qualified name, which is what `selected` holds for one.
+    fn reload_model(&mut self) {
+        let Some(path) = self.selected.clone() else {
+            return;
+        };
+        if self.selected_is_library {
+            let name = path.display().to_string();
+            self.open_library_model(&name);
+        } else {
+            self.open(path);
+        }
+    }
+
+    /// The per-frame half of choosing a model: the scratch poll, the file dialog's
+    /// answer, and the library window.
+    fn model_choice_ui(&mut self, ctx: &egui::Context) {
+        if self.model_list.poll_scratch_specimens() {
+            self.report_model_scan();
+        }
+        if let Some(path) = self.model_list.poll_open_dialog() {
+            self.open(path);
+        }
+        let selected = self.selected.clone();
+        if let Some(name) = self.model_list.library_window_ui(ctx, selected.as_deref()) {
+            self.open_library_model(&name);
+        }
     }
 
     /// Open (compile) a specimen. Called when the user clicks a file in the
@@ -3587,6 +3637,9 @@ impl App {
             FloatingWindow::Settings => &mut self.show_settings,
             FloatingWindow::UsingHrw => &mut self.show_help,
             FloatingWindow::About => &mut self.show_about,
+            // In the model state, with the rest of choosing a model (`App`'s field count
+            // is ratcheted).
+            FloatingWindow::OpenLibrary => &mut self.model_list.library_open,
         }
     }
 
@@ -4539,7 +4592,7 @@ impl App {
             .default_width(440.0)
             .show(ui.ctx(), |ui| {
                 ui.strong("Inspect");
-                ui.label("Pick a specimen (left), choose Parse/Resolve, and expand the IR tree.");
+                ui.label("Open a model (File \u{2192} Open\u{2026}), choose a stage tab, and expand the IR tree.");
                 ui.add_space(6.0);
                 ui.strong("Assemble context");
                 ui.label(
@@ -5969,8 +6022,39 @@ impl App {
             // `MenuBar` creates a horizontal bar with dropdown menus.
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("File", |ui| {
-                    if ui.button("Rescan specimens").clicked() {
-                        self.model_list.rescan();
+                    // **Choosing a model** (2026-12-04): these replaced the left panel's
+                    // model list and its row menu, which held a fixed third of the panel.
+                    if ui.button("Open\u{2026}").clicked() {
+                        self.model_list.start_open_dialog(ui.ctx());
+                        ui.close();
+                    }
+                    if ui.button("Open library model\u{2026}").clicked() {
+                        self.model_list.library_open = true;
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui
+                        .add_enabled(
+                            self.selected.is_some() && !self.compiling,
+                            egui::Button::new("Reload"),
+                        )
+                        .on_hover_text("Compile the loaded model again, from its file")
+                        .on_disabled_hover_text("Load a model, and let any compile finish")
+                        .clicked()
+                    {
+                        self.reload_model();
+                        ui.close();
+                    }
+                    if ui
+                        .add_enabled(
+                            self.selected.is_some() && !self.compiling && self.model.is_some(),
+                            egui::Button::new("Point at this model"),
+                        )
+                        .on_hover_text("Make the whole model the subject of your next question")
+                        .on_disabled_hover_text("Load a model and let it finish compiling")
+                        .clicked()
+                    {
+                        self.emit_focus(Focus::Specimen);
                         ui.close();
                     }
                     ui.separator();
@@ -6745,8 +6829,6 @@ impl App {
     /// load a specimen and move the camera, and `frame_ui` acts on it before the central
     /// panel renders so the whole frame sees one consistent state.
     ///
-    /// **The list's navigation stays here**, because only the caller knows what is
-    /// already selected — the list cannot tell a re-click from a switch.
     fn specimen_panel_ui(&mut self, ui: &mut egui::Ui) -> Option<HrwLink> {
         let avail = ui.available_width();
         let ctx = ui.ctx().clone();
@@ -6756,55 +6838,9 @@ impl App {
             .configure(&ctx, egui::Panel::left(LEFT_PANEL_ID), avail)
             .show(ui, |ui| {
                 self.split.inner_width = Some(ui.available_width());
-                let panel_height = ui.available_height();
-                let list_height = panel_height * SPECIMEN_LIST_HEIGHT_FRACTION;
-
-                // -- Top third: specimen list --
-                ui.allocate_ui_with_layout(
-                    egui::vec2(ui.available_width(), list_height),
-                    egui::Layout::top_down(egui::Align::Min),
-                    |ui| {
-                        let sel = self.selected.clone();
-                        let out = self.model_list.ui(
-                            ui,
-                            sel.as_deref(),
-                            self.compiling,
-                            self.model.is_some(),
-                            self.last_selection.is_some(),
-                        );
-                        match out.nav {
-                            Some(ModelListNav::OpenLibrary(name)) => {
-                                self.open_library_model(&name);
-                            }
-                            Some(ModelListNav::Reload(path)) => self.open(path),
-                            // **A click on the specimen already loaded reveals it
-                            // rather than recompiling.** The list cannot know that;
-                            // only the caller knows what is selected.
-                            Some(ModelListNav::Select(path)) => {
-                                if self.selected.as_ref() == Some(&path) {
-                                    self.viewing_log = false;
-                                } else {
-                                    self.open(path);
-                                }
-                            }
-                            None => {}
-                        }
-                        if out.point_at_specimen {
-                            self.emit_focus(Focus::Specimen);
-                        }
-                        // **A second region whose items carry their own menus**, so the item
-                        // goes in that menu rather than a wrapper that would never open — the
-                        // same finding the tree produced, and the reason `PointOrigin` has a
-                        // `ModelList` variant at all.
-                        if out.point_at_selection
-                            && let Some(text) = self.last_selection.clone()
-                        {
-                            self.point_at_selection(crate::pointing::PointOrigin::ModelList, text);
-                        }
-                    },
-                );
-
-                ui.add_space(10.0);
+                // **The whole panel is the source or the purpose note** since the model
+                // list left it on 2026-12-04 (it held a fixed top third; models are opened
+                // from the File menu now).
                 section_header_toggle(
                     ui,
                     &mut self.specimen_detail,
@@ -6815,7 +6851,6 @@ impl App {
                 );
                 ui.add_space(4.0);
 
-                // -- Bottom two-thirds: source or purpose --
                 match self.specimen_detail {
                     SpecimenDetail::Source => self.specimen_source_ui(ui),
                     SpecimenDetail::Purpose => link_action = self.specimen_purpose_ui(ui),
@@ -7392,6 +7427,7 @@ impl App {
         self.menu_bar_ui(ui);
 
         self.floating_windows(ui);
+        self.model_choice_ui(&ui.ctx().clone());
 
         // ---- Bottom status bar ----
         // Added BEFORE the side panels so it spans the full window width (egui
@@ -7606,6 +7642,10 @@ impl App {
 /// to compile. The purpose comment describes the *compiler feature* the
 /// specimen exercises, which is different from the Modelica `annotation`
 /// description string (which describes the *model* itself).
+///
+/// **Only the specimen-rule test reads it now** (`every_specimen_has_a_purpose_comment`):
+/// the model list showed it as each row's tooltip until the list went on 2026-12-04.
+#[cfg(test)]
 pub(crate) fn read_purpose(path: &Path) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
     text.lines().find_map(|line| {
@@ -7658,19 +7698,6 @@ pub(crate) fn section_style(ui: &egui::Ui) -> SectionStyle {
         inactive_color,
         frame,
     }
-}
-
-pub(crate) fn section_header(ui: &mut egui::Ui, title: &str) {
-    let style = section_style(ui);
-    style.frame.show(ui, |ui| {
-        ui.set_min_width(ui.available_width());
-        ui.label(
-            egui::RichText::new(title)
-                .strong()
-                .size(13.0)
-                .color(style.active_color),
-        );
-    });
 }
 
 /// A section header bar with clickable toggle options (e.g. "Source | Purpose").
@@ -8107,13 +8134,21 @@ pub(crate) enum FloatingWindow {
     UsingHrw,
     /// Help ▸ About HRW… — version and provenance.
     About,
+    /// File ▸ Open library model… — the MSL corpus, filtered, to open one from
+    /// (2026-12-04, with the model list's removal).
+    OpenLibrary,
 }
 
 impl FloatingWindow {
     /// Every variant. **A roster, not a list written in prose** — see
     /// `CLAUDE.md`'s rule about `StageKind::ALL`, which this follows for the same
     /// reason: a new window must fail a test rather than be silently unreachable.
-    pub(crate) const ALL: [Self; 3] = [Self::Settings, Self::UsingHrw, Self::About];
+    pub(crate) const ALL: [Self; 4] = [
+        Self::Settings,
+        Self::UsingHrw,
+        Self::About,
+        Self::OpenLibrary,
+    ];
 
     /// The slug a link spells it with. Lower-case and hyphenated, like a stage slug.
     pub(crate) fn slug(self) -> &'static str {
@@ -8121,6 +8156,7 @@ impl FloatingWindow {
             Self::Settings => "settings",
             Self::UsingHrw => "using-hrw",
             Self::About => "about",
+            Self::OpenLibrary => "open-library",
         }
     }
 
@@ -8138,6 +8174,7 @@ impl FloatingWindow {
             Self::Settings => "Settings",
             Self::UsingHrw => "Using HRW",
             Self::About => "About HRW Observatory",
+            Self::OpenLibrary => "Open library model",
         }
     }
 }
