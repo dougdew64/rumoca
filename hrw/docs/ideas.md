@@ -7250,7 +7250,8 @@ two-period plan (`DECISIONS.md`, *live HRW stays egui*) are where it would land 
 **Answers become collapsible Q&A blocks (Doug, 2026-12-04).** When a chat exchange settles
 something fundamental, Claude proposes a `<details><summary>Question: …</summary>` block at the
 point in the chapter where the question arises; Doug says yes or no. It is a docs-only commit,
-rendered once with `hrw --guide <chapter>` so its code links are checked. Rewrite the answer to
+rendered once with `hrw --guide <chapter> --open` so its code links are checked and Doug's
+open tab refreshes in place. Rewrite the answer to
 stand alone, keep code links, label analogies, and keep any unverified generalisation as a
 stated limit. First one: `flatten.md`, *why is a class instance "owned" by a component?*
 
