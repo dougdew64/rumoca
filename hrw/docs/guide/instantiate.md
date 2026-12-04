@@ -134,8 +134,14 @@ before it builds what lies below.
 **Not every modification sets that flag.** The MSL `Resistor` itself writes
 `extends ConditionalHeatPort(T=T_ref)`, a modification on its base class. In Drivetrain that
 gives `R.T` the binding `T_ref`, written at Resistor.mo line 10, and `binding_from_modification`
-is false for it. So the flag does not answer "was this value modified?"; where the binding is
-written does. The report's Instantiate card shows both.
+is false for it. The flag is set only for a binding that comes from the **modification
+environment**, the modifiers applied to a component from outside it
+([`extract_binding`](<code:crates/rumoca-eval-ast/src/eval_instantiate/component_params.rs#pub fn extract_binding>)).
+An extends clause's modifier is merged into the inherited declaration first, so Rumoca counts it
+as the declaration's own binding. Flatten uses the flag to decide where to look up the binding's
+names: where the modifier was written, or beside the component. So the flag does not answer
+"was this value modified?"; where the binding is written does. The report's Instantiate card
+shows both.
 
 Nested modifications and `redeclare` have not been looked at yet.
 
