@@ -285,13 +285,22 @@ pub fn export_report_with_walk(
     }
     // What Simplify did (`crate::simplify_view`), from the Simplify stage's own record:
     // drawn at the top of that stage.
-    if let Some(view) = stages
+    let simplify = stages
         .simplify
         .value
         .as_ref()
-        .and_then(crate::simplify_view::SimplifyView::build)
-    {
+        .and_then(crate::simplify_view::SimplifyView::build);
+    if let Some(view) = &simplify {
         data["simplify_view"] = view.to_json();
+    }
+    // What Structural found (`crate::structural_view`), drawn at the top of that stage.
+    if let Some(view) = stages
+        .structural
+        .value
+        .as_ref()
+        .and_then(|v| crate::structural_view::StructuralView::build(v, simplify.as_ref()))
+    {
+        data["structural_view"] = view.to_json();
     }
     // The readable Flatten view (`crate::flatten_view`): the model's source beside the
     // equations, linked through Rumoca's own connection sets. `frames` are the ones
@@ -1031,6 +1040,24 @@ const JS: &str = r#"
         if (stage.key === 'dae' && data.dae_construction) {
           const box = el('div', 'dc-summary');
           for (const line of data.dae_construction.summary) box.append(el('p', null, line));
+          body.append(box);
+          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
+        }
+        // Structural, what it found first (charter Decision 22; `structural_view`).
+        if (stage.key === 'structural' && data.structural_view) {
+          const sv = data.structural_view;
+          const box = el('div', 'dc-summary');
+          for (const line of sv.summary) box.append(el('p', null, line));
+          if (sv.unmatched_equations.length) {
+            box.append(el('p', null, 'The equations left over:'));
+            for (const u of sv.unmatched_equations) {
+              const row = el('div', 'sv-rewrite');
+              row.append(el('div', 'sv-id', u.id));
+              row.append(el('code', null, u.text));
+              box.append(row);
+            }
+            box.append(el('p', null, 'The unknowns left over: ' + sv.unmatched_unknowns.join(', ')));
+          }
           body.append(box);
           body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
         }

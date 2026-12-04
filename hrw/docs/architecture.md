@@ -113,27 +113,27 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**88 modules, 106,093 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**90 modules, 106,548 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,599 |
-| `app.rs` | 8,959 |
-| `app/tests.rs` | 7,974 |
+| `app.rs` | 8,992 |
+| `app/tests.rs` | 7,975 |
 | `worker.rs` | 7,296 |
 | `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
 | `fidelity.rs` | 3,319 |
-| `compile_report.rs` | 2,483 |
+| `compile_report.rs` | 2,510 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,510 |
+| `lib.rs` | 1,512 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
-| `report_sub_view.rs` | 1,361 |
+| `report_sub_view.rs` | 1,363 |
 | `matching_anim.rs` | 1,292 |
-| `guide.rs` | 1,222 |
+| `guide.rs` | 1,241 |
 | `flatten_view.rs` | 1,200 |
 | `incidence_view.rs` | 1,195 |
 | `playback.rs` | 1,135 |
@@ -183,13 +183,14 @@ showing 48 equations. They are derived now, and
 | `model_list.rs` | 396 |
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
-| `stage_view.rs` | 365 |
+| `stage_view.rs` | 367 |
 | `colors.rs` | 343 |
+| `simplify_view.rs` | 336 |
 | `pointing.rs` | 335 |
-| `simplify_view.rs` | 326 |
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
 | `equation_text.rs` | 282 |
+| `structural_view.rs` | 274 |
 | `report.rs` | 265 |
 | `test_support.rs` | 234 |
 | `log_view.rs` | 229 |
@@ -197,15 +198,16 @@ showing 48 equations. They are derived now, and
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
 | `main.rs` | 195 |
-| `simplify_readable.rs` | 180 |
+| `simplify_readable.rs` | 181 |
 | `lab.rs` | 160 |
 | `json_read.rs` | 119 |
 | `stage_caches.rs` | 117 |
 | `compile_caches.rs` | 112 |
+| `structural_readable.rs` | 84 |
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **106,093** |
+| **total** | **106,548** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1328,6 +1330,13 @@ then briefly offered an explicit link there, and both went. (Checked while the l
 existed, and still true: Structural's rows are the simplified DAE's own equations by
 index, and Simplify's alias quotient rewrites equations in place, keyed by position, so
 `f_x[i]` names the same equation in both stages.)
+
+**The Structural stage's Summary** (charter Decision 22, 2026-12-04; `structural_view.rs`,
+drawn by `structural_readable.rs` and the report): what Structural found in the system
+Simplify left — its equations and unknowns (the derivatives of the states among them), how
+far a maximum matching got, and either the block sort or what was left over, each
+left-over equation linking back to its DAE equation through Simplify's recorded maps. It
+is the default on Structural for every model; the singular-system details follow it.
 
 **The Simplify stage's view** (charter Decision 22, 2026-12-04; `simplify_view.rs`,
 drawn by `simplify_readable.rs` and the report): what each of Rumoca's four source

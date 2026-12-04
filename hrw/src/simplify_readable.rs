@@ -145,6 +145,7 @@ mod tests {
                 retained_states: Vec::new(),
             }],
             unchanged: Vec::new(),
+            to_dae: Some(vec![0, 1]),
         }
     }
 

@@ -330,8 +330,10 @@ fn default_sub_view_for(
         // `App::structural_view_available`: a view that stage does not offer must never
         // survive the change, or it survives with no tab to un-select it.
         //
-        // **Three until 2026-11-04**, when `AliasAnim` went with the view it selected.
-        StructuralView::Summary | StructuralView::Animate
+        // **Three until 2026-11-04**, when `AliasAnim` went with the view it selected;
+        // **one since 2026-12-04**, when Summary became Structural's too (what Structural
+        // found, charter Decision 22) and so is carried over like the shared views.
+        StructuralView::Animate
     ) {
         StructuralView::SpyPlot
     } else {
@@ -963,18 +965,19 @@ mod tests {
         );
     }
 
-    /// A **non**-singular Structural stage lands on the spy plot — but only from the three
-    /// views that do not exist there.
+    /// A **non**-singular Structural stage keeps the view the reader chose, when it offers
+    /// it, and lands on the spy plot from the one view it does not.
     ///
-    /// Coming from Incidence or Tree, the reader keeps looking at the same kind of thing
-    /// across the stage change. Summary, Animate and AliasAnim are Index-Reduction-only,
-    /// so each is redirected instead.
+    /// Coming from Incidence, Tree or Summary, the reader keeps looking at the same kind of
+    /// thing across the stage change. Animate is Index-Reduction-only, so it is
+    /// redirected. (Summary was redirected too until 2026-12-04, when it became what
+    /// Structural found, for every model.)
     #[test]
     fn a_stage_change_into_a_healthy_structural_stage_keeps_a_view_it_still_offers() {
         assert_eq!(
             default_sub_view_for(false, false, StructuralView::Summary),
-            StructuralView::SpyPlot,
-            "Summary is not offered here, so it must be replaced",
+            StructuralView::Summary,
+            "Summary is offered on Structural too, so it carries over",
         );
         assert_eq!(
             default_sub_view_for(false, false, StructuralView::Animate),
@@ -1006,15 +1009,14 @@ mod tests {
     /// teaches, and that outlives any one member.
     #[test]
     fn no_index_reduction_only_view_survives_a_move_to_structural() {
-        for view in [StructuralView::Summary, StructuralView::Animate] {
-            assert_eq!(
-                default_sub_view_for(false, false, view),
-                StructuralView::SpyPlot,
-                "{view:?} exists only on Index Reduction, so a non-singular Structural \
-                 stage must not keep it selected — it would leave the row with no \
-                 highlighted tab and the panel rendering against the wrong report",
-            );
-        }
+        // Summary left this list on 2026-12-04: it is Structural's too now, leaving one.
+        assert_eq!(
+            default_sub_view_for(false, false, StructuralView::Animate),
+            StructuralView::SpyPlot,
+            "Animate exists only on Index Reduction, so a non-singular Structural stage \
+             must not keep it selected — it would leave the row with no highlighted tab \
+             and the panel rendering against the wrong report",
+        );
     }
 
     /// And the same thing through the widget, because the pure function is only half the
