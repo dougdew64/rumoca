@@ -85,23 +85,6 @@ impl App {
         self.viewing_log
     }
 
-    /// Select a fixture lab by file stem, as clicking it in the picker would.
-    ///
-    /// Reads the file immediately rather than waiting for the poll interval, so a
-    /// headless test does not have to sleep to see the lab it just chose.
-    pub(crate) fn test_select_fixture_lab(&mut self, stem: &str) -> bool {
-        let Some(path) = bridge::fixture_labs()
-            .into_iter()
-            .find(|p| p.file_stem().and_then(|s| s.to_str()) == Some(stem))
-        else {
-            return false;
-        };
-        self.select_lab(LabSource::Fixture(path));
-        self.lab.polled_at = None;
-        self.poll_lab_file();
-        self.lab.text().is_some()
-    }
-
     /// Put the right-hand side on the log, as it is while a compile runs.
     pub(crate) fn test_view_log(&mut self) {
         self.viewing_log = true;
@@ -161,32 +144,6 @@ impl App {
         );
     }
 
-    /// Put lab text on screen **without touching the disk**.
-    ///
-    /// **Added 2026-08-05, because two tests were reading the live Answer.**
-    /// `.hrw-bridge/answer.md` was gitignored and ephemeral by construction, and
-    /// `a_station_needing_a_specimen_is_refused_with_a_visible_notice` and
-    /// `a_lab_link_acts_when_clicked_in_isolation` both clicked a link that happened
-    /// to be in whatever answer was last written. **They passed for months on content
-    /// no one had chosen**, and broke the moment an answer was written that did not
-    /// contain that link.
-    ///
-    /// A test whose fixture is a scratch file is not testing what it says it tests.
-    ///
-    /// **The selection is a fixture path that does not exist** since the Answer was
-    /// removed (2026-11-07). Nothing reads it: the text comes from `cached`, and the
-    /// `polled_at` below keeps a poll from noticing the path is not in the list.
-    pub(crate) fn test_set_lab_text(&mut self, markdown: &str) {
-        self.lab.selected = Some(LabSource::Fixture(PathBuf::from(
-            "test-injected-lab-text.md",
-        )));
-        self.lab.cached = Some((markdown.to_owned(), std::time::SystemTime::now()));
-        // Far in the future so `poll` does not immediately re-read the real file and
-        // replace what this just set.
-        self.lab.polled_at = Some(std::time::Instant::now());
-        self.ui_mode = UiMode::Lab;
-    }
-
     /// Drive the "Show in the Modelica source" verb, as the context menu does.
     pub(crate) fn test_dispatch_show_source(&mut self, line: u32) {
         self.dispatch_hrw_link(HrwLink::ShowSource(Some(line)));
@@ -209,10 +166,6 @@ impl App {
 
     pub(crate) fn test_stage(&self) -> StageKind {
         self.stage
-    }
-
-    pub(crate) fn test_model(&self) -> Option<&str> {
-        self.model.as_deref()
     }
 
     pub(crate) fn test_selected_name(&self) -> Option<String> {
@@ -333,10 +286,6 @@ impl App {
         self.model_list.polled_at = Some(std::time::Instant::now());
     }
 
-    pub(crate) fn test_set_ui_mode_specimen(&mut self) {
-        self.ui_mode = UiMode::Specimen;
-    }
-
     /// Push a navigation entry, as **↪ Go to *Class*** would.
     ///
     /// **The navigation view is the branch of `central_panel_ui` that draws no tab
@@ -357,23 +306,22 @@ impl App {
         }
     }
 
-    /// Seed a captured lab passage, as pressing 🎯 would leave it.
+    /// Seed a pointed-at selection from the specimen's source, as the context menu's
+    /// *Point at* would leave it.
     ///
-    /// **Sets the point directly rather than driving the button**, deliberately: the
+    /// **Sets the point directly rather than driving the menu**, deliberately: the
     /// capture needs a real label selection, which a headless harness cannot make, and
     /// the copy round trip is already pinned by
     /// [`the_copy_catcher_runs_after_plugins_registered_before_it`]. What is untested
     /// without this is the last hop — whether the bar *renders* what was captured.
-    pub(crate) fn test_point_at_lab_passage(&mut self, lab: &str, text: &str) {
+    /// (It seeded lab prose until the lab panel left HRW, 2026-12-04.)
+    pub(crate) fn test_point_at_source_selection(&mut self, text: &str) {
         let seq = self.context.next_seq();
         self.context.pointed_at = Some(PointedAt {
             seq,
             target: text.to_owned(),
             kind: PointKind::Selection {
-                origin: crate::pointing::PointOrigin::LabProse {
-                    lab: lab.to_owned(),
-                },
-                in_source: true,
+                origin: crate::pointing::PointOrigin::SpecimenSource,
             },
             stage: None,
             request: None,
@@ -462,7 +410,7 @@ impl App {
             nav_loading: None,
             nav_error: None,
             notice: None,
-            ui_mode: UiMode::Lab,
+            left_panel_open: true,
             specimen_detail: SpecimenDetail::default(),
             show_settings: false,
             show_help: false,
@@ -495,7 +443,6 @@ impl App {
             split: SplitState::default(),
             context: QuestionBarState::default(),
             source: SourceViewState::default(),
-            lab: LabState::default(),
             aim_at_equation: None,
             seek_frame: None,
             cached_purpose_notes: HashMap::new(),
@@ -625,7 +572,7 @@ fn the_empty_hint_names_only_gestures_that_are_available() {
 
     // The state Doug hit: specimen loaded, log showing, source on the left,
     // a compile finished so identifiers are underlined.
-    app.ui_mode = UiMode::Specimen;
+    app.left_panel_open = true;
     app.specimen_detail = SpecimenDetail::Source;
     app.viewing_log = true;
     app.identifier_index = Some(identifier_index::IdentifierIndex::default());
@@ -1599,7 +1546,6 @@ fn clearing_the_point_emits_nothing_not_the_current_stage() {
         resolve_value: None,
         focus: Focus::Nothing,
         view: bridge::View {
-            ui_mode: "Specimen",
             stage_view: None,
             specimen_detail: None,
             viewing_log: false,
@@ -3196,7 +3142,6 @@ fn a_running_simulation_is_announced_in_the_pane() {
     use egui_kittest::kittest::Queryable;
 
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", StageKind::Simulation);
     app.sim_running = true;
 
@@ -4086,175 +4031,6 @@ fn every_stage_round_trips_between_capture_and_link() {
             "hrw://stage/{slug} must navigate to {kind:?}",
         );
     }
-}
-
-/// Every link in every **fixture lab** resolves against the current parser.
-///
-/// A fixture lab is kept and versioned — unlike the HRW Answer was, gitignored
-/// and regenerated per question. The ephemerality rule was never about labs; it was
-/// about *explanation*, which rots because nothing checks it. A fixture lab has a
-/// pass/fail criterion, and **this test is what makes that true**: without something
-/// executing it, a saved lab is stored prose with extra steps, and would drift from
-/// the app exactly as `end_to_end_lab.md`'s 7x7 matrix did.
-///
-/// Checks the links only. Whether the camera *looks* right is Doug's half — that is
-/// the whole reason the fixture exists.
-/// The picker names each lab by what it *is*, not by where it lives.
-#[test]
-fn lab_labels_name_what_the_lab_is() {
-    let fixture = LabSource::Fixture(PathBuf::from("/x/docs/fixture-labs/camera-aiming.md"));
-    assert_eq!(fixture.label(), "camera-aiming");
-    assert_eq!(
-        fixture.path(),
-        PathBuf::from("/x/docs/fixture-labs/camera-aiming.md")
-    );
-}
-
-/// Switching labs re-initialises the right-hand side; re-selecting does not.
-///
-/// Doug: clicking a link in one lab and then choosing a second lab left the first
-/// lab's specimen on screen. A lab is a self-contained sequence whose first stop
-/// loads a specimen, so the leftover state invites reading the new lab's stops
-/// against the old lab's model — and makes Station 1 look already done.
-///
-/// The reset reuses `open`'s own field list via `clear_specimen_state`, rather than
-/// a second copy that would drift from it.
-#[test]
-fn switching_labs_resets_the_stage_side() {
-    let a = LabSource::Fixture(PathBuf::from("/x/a.md"));
-    let b = LabSource::Fixture(PathBuf::from("/x/b.md"));
-
-    let mut app = App::test_default();
-    app.select_lab(a.clone());
-    // Simulate having run a stop: a specimen loaded, a stage reached.
-    app.selected = Some(PathBuf::from("/x/RcCircuit.mo"));
-    app.model = Some("RcCircuit".to_owned());
-    app.stage = StageKind::Structural;
-
-    // Re-selecting the SAME lab must not throw away work in progress.
-    app.select_lab(a.clone());
-    assert_eq!(
-        app.selected,
-        Some(PathBuf::from("/x/RcCircuit.mo")),
-        "reselect keeps state"
-    );
-    assert_eq!(app.model.as_deref(), Some("RcCircuit"));
-
-    // A different lab starts clean.
-    app.select_lab(b.clone());
-    assert_eq!(app.selected, None, "the specimen is cleared");
-    assert_eq!(app.model, None, "and so is the model");
-    assert_eq!(
-        app.stage,
-        StageKind::Parse,
-        "and the stage returns to the start"
-    );
-    assert_eq!(app.lab.selected, Some(b));
-}
-
-/// The list offers the fixtures, and only the fixtures.
-///
-/// Doug asked for in-app selection so a fixture lab no longer had to be copied over
-/// `.hrw-bridge/answer.md` before starting HRW. The Answer used to sort first; it was
-/// removed 2026-11-07 (charter Decision 19), so the list is fixtures alone.
-#[test]
-fn the_lab_list_offers_the_fixture_labs() {
-    let mut app = App::test_default();
-    app.poll_lab_file();
-
-    assert!(
-        app.lab
-            .available
-            .iter()
-            .any(|t| matches!(t, LabSource::Fixture(_))),
-        "the checked-in fixture labs should be listed: {:?}",
-        app.lab
-            .available
-            .iter()
-            .map(LabSource::label)
-            .collect::<Vec<_>>(),
-    );
-
-    // **A README is not a lab.** `docs/fixture-labs/` gained one on
-    // 2026-08-01 under the two-audience convention (`DECISIONS.md`), and the
-    // enumeration takes every `.md` in the directory — so without the
-    // exclusion in `bridge::fixture_labs` the picker offers a lab called
-    // "README" whose stops do not exist. Pinned here because the next
-    // directory README would reintroduce it silently.
-    let labels: Vec<String> = app.lab.available.iter().map(LabSource::label).collect();
-    assert!(
-        !labels.iter().any(|l| l.eq_ignore_ascii_case("README")),
-        "README.md must not be offered as a lab: {labels:?}",
-    );
-    // **Nothing is selected by a poll.** The Answer used to select itself when
-    // `answer.md` appeared; now choosing a lab is only ever the reader's act.
-    assert_eq!(app.lab.selected, None, "a poll selects nothing");
-
-    // Selecting a fixture drops the previous text immediately rather than leaving
-    // it on screen until the next poll.
-    let fixture = app
-        .lab
-        .available
-        .iter()
-        .find(|t| matches!(t, LabSource::Fixture(_)))
-        .cloned()
-        .expect("a fixture exists");
-    app.select_lab(fixture.clone());
-    assert!(app.lab.cached.is_none(), "old text cleared on switch");
-    app.lab.polled_at = None;
-    app.poll_lab_file();
-    assert_eq!(app.lab.selected, Some(fixture));
-    assert!(app.lab.cached.is_some(), "the chosen fixture is loaded");
-}
-
-/// **The chain overview sorts first in the picker, and the separator follows it.**
-///
-/// Doug, 2026-08-17: *"I really want to be able to navigate backward from a
-/// subordinate lab to the top-level lab so that I can then navigate downward to
-/// another subordinate lab."* Two things answer that — a back-link inside each phase
-/// lab (checked by `doc_citations::every_lab_the_overview_links_to_links_back`) and
-/// the hub sitting at the top of the picker, which is this.
-///
-/// **Asserted against `available`, not against a literal list**, so a new lab cannot
-/// slip in above the overview: the check is *position relative to everything else*.
-///
-/// **And the non-vacuity guard matters here more than usual.** Alphabetically
-/// `the-pipeline` already sorts after most labs, so a test that merely looked for
-/// it in the list would pass with the hoist deleted. This asserts index 0 *and* that
-/// there is something below it to be above.
-#[test]
-fn the_chain_overview_sorts_first_in_the_picker() {
-    let mut app = App::test_default();
-    app.poll_lab_file();
-
-    let (ordered, hoisted) = app.lab.picker_order();
-    let labels: Vec<String> = ordered.iter().map(|s| s.label()).collect();
-
-    assert_eq!(
-        hoisted, 1,
-        "exactly one lab is the chain overview; the picker draws its separator at \
-             this index, so 0 would silently mean 'no hub on disk' and 2 would mean the \
-             predicate matched something else. Order was: {labels:?}",
-    );
-    assert!(
-        ordered[0].is_overview(),
-        "the-pipeline.md is the hub the nine phase labs hang off and must be the \
-             first row in the picker; it was {:?}",
-        labels.first(),
-    );
-    assert!(
-        ordered.len() > 1,
-        "the hoist is vacuous with nothing beneath it — the corpus should hold every \
-             phase lab as well: {labels:?}",
-    );
-    // The tail keeps the enumeration's own order. Not sorted here, deliberately: the
-    // hoist is the only reordering, and asserting more would pin `bridge::fixture_labs`
-    // twice.
-    assert!(
-        ordered[1..].iter().all(|s| !s.is_overview()),
-        "the overview appears once, at the top, and not again below the separator: \
-             {labels:?}",
-    );
 }
 
 /// **The lab catalogue is current.**
@@ -5434,6 +5210,24 @@ fn a_link_to_a_sub_view_this_model_lacks_is_refused() {
     );
 }
 
+/// **A lab link says the labs are gone, rather than doing nothing.** HRW stopped showing
+/// labs on 2026-12-04 (Doug's decision); the lab files remain until they are folded into
+/// the guide, and their `hrw://lab/…` links still parse so the link checkers keep running.
+/// A followed one must say why nothing opened, and where the lab can still be read.
+#[test]
+fn a_lab_link_says_the_labs_are_no_longer_shown() {
+    let (mut app, _tx) = App::test_with_sender();
+    app.dispatch_hrw_link(HrwLink::OpenLab {
+        lab: "connect-expansion".to_owned(),
+        stop: None,
+    });
+    let notice = app.notice.clone().unwrap_or_default();
+    assert!(
+        notice.contains("no longer shown") && notice.contains("connect-expansion.md"),
+        "a lab link must explain itself: {notice:?}",
+    );
+}
+
 /// **A sub-view link that arrives while the app is on another stage is passed through, not
 /// refused** — because availability is a question about the stage on screen.
 ///
@@ -5466,133 +5260,6 @@ fn a_sub_view_link_for_another_stage_is_not_refused() {
         app.viewport.flatten,
         FlattenView::default(),
         "and it must not be applied either \u{2014} `apply_sub_view` matches the stage",
-    );
-}
-
-/// **A `stop/<slug>` link records where that stop actually begins.**
-///
-/// The first half of the citation feature: `hrw://lab/<name>/station/<slug>` exists so
-/// an answer can send Doug to *a stop* rather than to a lab he then has to scan.
-///
-/// **It was written and never read for as long as it existed.** The handler set
-/// `scroll_to_offset` and no frame ever consumed it, so a stop link opened the lab
-/// and landed wherever the pane happened to be. Two things hid it: the corpus holds
-/// exactly **one** such link, and the symptom is indistinguishable from the
-/// stale-scroll bug fixed the same day — both look like *"it opened in the wrong
-/// place"*.
-///
-/// This asserts the offset **points at the heading it names**, not merely that it is
-/// `Some`. An offset that resolves to the wrong place would scroll confidently to the
-/// wrong stop, which is worse than not scrolling at all.
-#[test]
-fn a_station_link_records_where_that_station_begins() {
-    let mut app = App::test_default();
-
-    // The corpus's only stop link, from `failure-resolve.md`.
-    app.dispatch_hrw_link(HrwLink::OpenLab {
-        lab: "failure-parse".to_owned(),
-        stop: Some("station-4-the-distinction-this-specimen-anchors".to_owned()),
-    });
-
-    let offset = app
-        .lab
-        .scroll_to_offset
-        .expect("a stop link must record where to land");
-    let text = app.lab.text().expect("the lab must be loaded");
-    assert!(
-        text[offset..].starts_with("## Station 4"),
-        "the offset must name the heading the slug asked for, or the pane scrolls \
-             confidently to the wrong stop. It landed on: {:?}",
-        &text[offset..(offset + 40).min(text.len())],
-    );
-    assert!(
-        app.notice.is_none(),
-        "a stop that resolves must not also report a problem: {:?}",
-        app.notice,
-    );
-}
-
-/// **A stop that is gone says so, and does not silently land at the top.**
-///
-/// The handler's own message — *"opened at the top"* — was a promise the code did not
-/// keep until 2026-08-17, since nothing scrolled anywhere. Now that a stop link does
-/// move the pane, the failure branch matters more, not less: *"it opened at the top"*
-/// and *"it opened at the stop I asked for"* have to be distinguishable, or a renamed
-/// heading reads as a lab whose first stop is the one you wanted.
-#[test]
-fn a_station_link_naming_nothing_reports_it_rather_than_landing_anywhere() {
-    let mut app = App::test_default();
-
-    app.dispatch_hrw_link(HrwLink::OpenLab {
-        lab: "failure-parse".to_owned(),
-        stop: Some("no-such-stop-anywhere".to_owned()),
-    });
-
-    assert!(
-        app.lab.scroll_to_offset.is_none(),
-        "an unresolved stop must record no destination",
-    );
-    let notice = app.notice.as_deref().unwrap_or_default();
-    assert!(
-        notice.contains("no-such-stop-anywhere") && notice.contains("opened at the top"),
-        "the reader must be told which stop is missing and where they ended up \
-             instead; got {notice:?}",
-    );
-    // Non-vacuity: the lab itself did open, so this is the *stop* failing rather
-    // than the whole link.
-    assert!(
-        app.lab.text().is_some(),
-        "the lab still opens — only the stop within it was not found",
-    );
-}
-
-/// **Switching labs requests a return to the top.**
-///
-/// The state half of Doug's 2026-08-17 report; the paint half — that a rendering
-/// frame actually spends the request — is
-/// `ui_tests::switching_labs_asks_the_pane_to_return_to_the_top`. **Both are
-/// needed, and this one alone would have been the wrong test**: the bug lived
-/// precisely in the gap, where `reset_scroll` diligently cleared three fields and
-/// none of them positions the view.
-#[test]
-fn switching_labs_requests_a_return_to_the_top() {
-    let mut app = App::test_default();
-
-    // A switch that really happens. `test_select_fixture_lab` routes through
-    // `select_lab`, so this exercises the same path the picker and an
-    // `hrw://lab/…` link both take.
-    assert!(
-        app.test_select_fixture_lab("node-pointing"),
-        "the fixture must be readable, or the switch below does nothing",
-    );
-    assert!(
-        app.lab.scroll_to_top,
-        "arriving at a lab must ask the pane to start at the beginning",
-    );
-
-    // Spent by a paint, which this test does not do — so clear it by hand and
-    // confirm a *second* switch asks again. A one-shot that only ever fires once
-    // would fix the first navigation of a session and no other.
-    app.lab.scroll_to_top = false;
-    assert!(
-        app.test_select_fixture_lab("camera-aiming"),
-        "the second fixture must be readable too",
-    );
-    assert!(
-        app.lab.scroll_to_top,
-        "every switch asks, not just the first",
-    );
-
-    // **Re-selecting the lab already showing must NOT ask.** `select_lab` returns
-    // false there deliberately, to keep a reader's place in a lab they are partway
-    // through — and yanking them to the top would be the same defect wearing the
-    // opposite sign.
-    app.lab.scroll_to_top = false;
-    app.test_select_fixture_lab("camera-aiming");
-    assert!(
-        !app.lab.scroll_to_top,
-        "re-picking the lab already open is not a switch, and must leave the \
-             reader where they were",
     );
 }
 
@@ -6646,133 +6313,6 @@ mod tests_incidence_row_link {
     }
 }
 
-#[cfg(test)]
-mod tests_lab_in_diagnostics {
-    use super::*;
-
-    /// **The diagnostic capture names the lab that is open.**
-    ///
-    /// Doug, 2026-08-19: *"I'd like to enjoy the convenience of deixis when asking
-    /// questions about statements which you've made in labs. Currently, it seems that
-    /// I have to copy / paste those lab statements."*
-    ///
-    /// The capture reported `ui_mode: "Lab"` and nothing else about the lab, so
-    /// **which document he was reading was unrecoverable** — and pasting was the only
-    /// way to ask a question about it. With the name published, *"the Newton paragraph"*
-    /// resolves, because the labs are on disk and can be read once the document is
-    /// known.
-    ///
-    /// **Absence stays distinguishable from silence**, which is why the null case is
-    /// asserted too: no lab open must read as `null`, not as a missing key that could
-    /// equally mean the field was never written.
-    #[test]
-    fn the_capture_names_the_open_lab() {
-        let mut app = App::test_default();
-
-        let none_open = app.diagnostic_snapshot();
-        assert_eq!(
-            none_open.get("lab"),
-            Some(&serde_json::Value::Null),
-            "with no lab open the key must be present and null \u{2014} a missing key \
-             cannot be told apart from a field that was never published",
-        );
-
-        assert!(
-            app.test_select_fixture_lab("index-reduction"),
-            "the fixture must be readable, or nothing below is testing a selection",
-        );
-
-        let open = app.diagnostic_snapshot();
-        let name = open
-            .get("lab")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default();
-        assert!(
-            name.contains("index-reduction"),
-            "the capture must name the open lab so a question about it can be answered \
-             without pasting; got {name:?}",
-        );
-    }
-}
-
-#[cfg(test)]
-mod tests_lab_back {
-    use super::*;
-
-    /// **Back returns to the lab a link came from, at the offset it was left at.**
-    ///
-    /// Doug, 2026-08-19: *"while in the index reduction lab, I can click a link to
-    /// navigate to the blt-ordering lab, but then I cannot navigate back."* Authored
-    /// back-links solved the hub case in August and cannot solve this one: the
-    /// hub-to-lab edge has a canonical parent, cross-references do not.
-    #[test]
-    fn back_returns_to_the_previous_lab_where_it_was_left() {
-        let mut app = App::test_default();
-        assert!(app.test_select_fixture_lab("index-reduction"));
-
-        // Stand in for having read part way down before following a link.
-        app.lab.current_scroll_y = 812.0;
-        assert!(app.test_select_fixture_lab("blt-ordering"));
-        assert_eq!(
-            app.lab.history.len(),
-            1,
-            "following a link must record where it came from, or Back has nothing to pop",
-        );
-
-        app.lab_back();
-
-        let back_on = app
-            .lab
-            .selected
-            .as_ref()
-            .and_then(|LabSource::Fixture(p)| p.file_stem().and_then(|n| n.to_str()))
-            .unwrap_or_default()
-            .to_owned();
-        assert_eq!(back_on, "index-reduction");
-        assert_eq!(
-            app.lab.restore_scroll_y,
-            Some(812.0),
-            "and to the place in it the reader had reached \u{2014} landing at the top of \
-             a document you were halfway down is most of the friction, not a detail",
-        );
-        assert!(
-            app.lab.history.is_empty(),
-            "the entry is consumed, not reusable"
-        );
-    }
-
-    /// **Back does not record its own navigation.**
-    ///
-    /// The classic history bug named in `ideas.md` #78: a Back that pushes the lab it is
-    /// leaving ping-pongs between two documents, and nothing further up the stack is ever
-    /// reachable.
-    #[test]
-    fn back_does_not_push_what_it_is_leaving() {
-        let mut app = App::test_default();
-        assert!(app.test_select_fixture_lab("index-reduction"));
-        assert!(app.test_select_fixture_lab("blt-ordering"));
-        app.lab_back();
-
-        assert!(
-            app.lab.history.is_empty(),
-            "a stack that grows when you go back is one you can never reach the bottom of",
-        );
-        // And Back with nothing to return to is a no-op rather than a panic.
-        app.lab_back();
-        assert!(app.lab.history.is_empty());
-    }
-
-    /// **Re-selecting the lab already open records nothing**, or the stack fills with
-    /// entries that go nowhere and Back looks enabled while doing nothing visible.
-    #[test]
-    fn reselecting_the_open_lab_does_not_grow_the_history() {
-        let mut app = App::test_default();
-        assert!(app.test_select_fixture_lab("index-reduction"));
-        assert!(app.test_select_fixture_lab("index-reduction"));
-        assert!(app.lab.history.is_empty());
-    }
-}
-
 /// **A `▶ Look` link to the specimen already loaded must switch, not recompile.**
 ///
 /// Doug, 2026-08-22: *"the Look links always seem to compile specimens, even if those
@@ -6848,67 +6388,6 @@ mod tests_look_link_reuses_the_loaded_compile {
             "and the stage must wait for the compile rather than showing an empty one",
         );
     }
-}
-
-/// **A pane selection is not a lab passage, and the emitted context must not say it is.**
-///
-/// # The capture this was written for
-///
-/// Doug selected `flow sum equation: src.p.i + R.p.i = 0` in the Connections pane on
-/// 2026-09-22, with `connect-expansion` open, and pressed 🎯. The string is generated by
-/// `connection_anim` and appears in no lab; `focus.json` nevertheless carried
-/// `file: hrw/docs/fixture-labs/connect-expansion.md` and told Claude to locate it there.
-/// **The copy and the Question Bar were both correct** — Doug confirmed the bar named
-/// exactly what he had selected — so the defect was only ever the attribution, which is
-/// why the fix is a checked flag rather than a new capture shape.
-///
-/// # Why the normalisation is the load-bearing half
-///
-/// egui returns what the pane *displays*, so a genuine passage arrives with its markdown
-/// gone. A raw `contains` against the source would call almost every real passage foreign
-/// and fire this warning constantly — the failure mode that would have made the fix worse
-/// than the defect. Both arms are asserted here for that reason, the positive one using a
-/// sentence whose source is thick with markup.
-#[test]
-fn a_pane_selection_is_not_mistaken_for_lab_prose() {
-    let source = "# Flatten — what `connect` actually means
-
-**A connector is a bundle of variables that two components meet at.** `RcCircuit` wires four
-components together and never names a variable; it names `src.p`, `R.p`, `C.n` — see
-[`expand_connector_connection`](hrw://src/crates/rumoca-phase-flatten/src/connections/mod.rs#expand_connector_connection).
-";
-
-    // Rendered prose: bold gone, backticks gone, link shown as its text, lines rewrapped.
-    assert!(
-        App::passage_is_in_lab(
-            "A connector is a bundle of variables that two components meet at. RcCircuit wires \
-             four components together",
-            Some(source),
-        ),
-        "a real passage arrives with its markup stripped and its lines rewrapped; if that \
-         reads as foreign, every capture would carry the warning and the warning would stop \
-         meaning anything",
-    );
-
-    // The link's visible text survives; its target does not.
-    assert!(
-        App::passage_is_in_lab("see expand_connector_connection", Some(source)),
-        "a link displays as its text, so that is what a selection across one returns",
-    );
-
-    // The capture that prompted all of this.
-    assert!(
-        !App::passage_is_in_lab("flow sum equation: src.p.i + R.p.i = 0", Some(source)),
-        "this is `connection_anim` output selected from a pane, and calling it prose sends \
-         Claude to edit a file that does not contain it",
-    );
-
-    // No lab loaded is not evidence of foreignness.
-    assert!(
-        App::passage_is_in_lab("anything at all", None),
-        "with nothing to compare against, claiming the text is foreign would itself be a \
-         false statement",
-    );
 }
 
 /// **STEP 0 of `docs/pointing-plan.md`: the assumption the whole design rests on.**

@@ -113,24 +113,24 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**87 modules, 108,678 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**86 modules, 105,083 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,589 |
-| `app.rs` | 9,073 |
-| `app/tests.rs` | 8,416 |
+| `app.rs` | 8,669 |
+| `app/tests.rs` | 7,895 |
 | `worker.rs` | 7,284 |
 | `doc_citations.rs` | 6,496 |
-| `bridge.rs` | 5,569 |
+| `bridge.rs` | 5,431 |
 | `fidelity.rs` | 3,319 |
-| `ui_tests.rs` | 2,977 |
 | `compile_report.rs` | 2,397 |
+| `ui_tests.rs` | 2,229 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,509 |
+| `lib.rs` | 1,508 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
-| `context_hook.rs` | 1,400 |
+| `context_hook.rs` | 1,405 |
 | `report_sub_view.rs` | 1,361 |
 | `matching_anim.rs` | 1,292 |
 | `flatten_view.rs` | 1,200 |
@@ -143,17 +143,15 @@ showing 48 equations. They are derived now, and
 | `instance_view.rs` | 991 |
 | `tarjan_anim.rs` | 975 |
 | `matching_ledger.rs` | 954 |
-| `question_bar.rs` | 950 |
 | `stage_tabs.rs` | 935 |
 | `tearing_anim.rs` | 931 |
 | `dae_expr_format.rs` | 922 |
-| `lab_panel.rs` | 911 |
+| `question_bar.rs` | 904 |
 | `field_help.rs` | 879 |
 | `worker/preparation.rs` | 874 |
 | `sub_view_rows.rs` | 873 |
 | `model_list.rs` | 849 |
-| `lab.rs` | 837 |
-| `screenshot.rs` | 832 |
+| `screenshot.rs` | 837 |
 | `reduction_anim.rs` | 815 |
 | `canvas.rs` | 793 |
 | `capture_suite.rs` | 779 |
@@ -182,10 +180,10 @@ showing 48 equations. They are derived now, and
 | `sweep_watchdog.rs` | 430 |
 | `error_summary.rs` | 410 |
 | `gate_policy.rs` | 408 |
-| `pointing.rs` | 389 |
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
 | `colors.rs` | 343 |
+| `pointing.rs` | 336 |
 | `stage_view.rs` | 336 |
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
@@ -198,13 +196,14 @@ showing 48 equations. They are derived now, and
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
 | `main.rs` | 195 |
-| `ui_state.rs` | 171 |
+| `lab.rs` | 160 |
 | `json_read.rs` | 119 |
 | `stage_caches.rs` | 117 |
 | `compile_caches.rs` | 107 |
 | `doc_sizes.rs` | 78 |
+| `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **108,678** |
+| **total** | **105,083** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1290,29 +1289,16 @@ needs the resolved `ClassTree` (which contains the whole MSL) and the instance
 overlay on the UI thread. A worker-side live-debug path would be the right fix;
 see `docs/ideas.md` #9.
 
-### Lab mode (`lab.rs` + `lab_panel.rs` + `App::poll_lab_file`)
+### Lab mode — removed 2026-12-04
 
-Lab mode renders a **fixture lab** from `docs/fixture-labs/` — a route through HRW's
-panes, with a prediction to make at each station, as `hrw://` links the reader clicks
-to drive HRW to each stop. The reader picks one; nothing selects itself.
-
-**The HRW Answer was removed on 2026-11-07** (charter Decision 19). Until then lab
-mode also rendered whatever Claude wrote to `.hrw-bridge/answer.md` — the one bridge
-file that flowed *into* HRW — and auto-selected it. Decision 19 divides the work: HRW
-causes questions; the platform (VS Code as the hub, System Modeler, Wolfram Desktop)
-answers them; the conversation controls it. So questions now go *out*
-(`question.json`, below) and answers stay on the platform. What the Answer needed and
-the labs still use was kept: the `hrw://` link dispatcher, the node-link checker
-(`node_link_check`, run over every lab by `every_lab_node_link_lands_on_a_real_node`)
-and the hot reload below.
-
-- **Polled, not watched.** `poll_lab_file` stats the selected lab every
-  `LAB_POLL_INTERVAL` (250 ms) and re-reads only when the mtime changed, so an edit
-  to a lab appears without a restart. Simpler than a filesystem watcher, no platform
-  quirks, and keeps filesystem work out of the paint path, per the debugging
-  conventions.
-- **No selection is the normal state.** It shows `no_lab_ui` — a short note on what
-  lab mode is for, and where questions are asked now.
+HRW rendered **fixture labs** from `docs/fixture-labs/` in a Lab mode, one of three UI
+modes (Lab, Specimen, Debug). Doug retired it on 2026-12-04 (*"it never really worked
+all that well"*), and the modes with it: HRW has one layout, the left panel holding the
+model list and the source, with View → Left panel to hide it. The lab files remain
+until their useful content is folded into the guide's chapters; what still reads them
+is `lab::catalogue` (`CATALOGUE.md`) and the doc checkers, including the node-link
+checker (`node_link_check`). An `hrw://lab/…` link still parses, and following one
+says that labs are no longer shown. The account is in `DECISIONS.md`.
 
 ### Index reduction summary (`reduction_view.rs`)
 
@@ -1326,8 +1312,8 @@ differentiated equations, trivial eliminations — until the 2026-11-07 sweep.)*
 
 ### Equation sheet (`equation_sheet.rs`)
 
-A readable view of the flat DAE as math, replacing the raw JSON tree for the
-Flatten stage. Built from the typed `Dae` in the worker thread (where the typed IR
+A readable view of the flat DAE as math, beside the raw JSON tree in the DAE stage
+(it sat under Flatten until 2026-12-04, when it moved to the stage whose data it is). Built from the typed `Dae` in the worker thread (where the typed IR
 lives), using the precedence-aware `expr_format` pretty-printer. Equations are
 grouped by origin category (component, connection, flow conservation, binding,
 event) with counts and descriptions. Below the equations, a striped grid shows the

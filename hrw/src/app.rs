@@ -105,11 +105,6 @@ use crate::worker::{
 /// value was persisted.
 const DEFAULT_ZOOM: f32 = 1.0;
 
-/// How often lab mode re-stats the selected fixture lab, so an edit to it appears
-/// without a restart. A quarter second is well under human notice and keeps
-/// filesystem work out of the paint path.
-pub(crate) const LAB_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(250);
-
 /// How many paints a pending frame seek keeps trying for before giving up.
 ///
 /// Two would do — the target view needs one paint to build its animation — but a small
@@ -305,7 +300,8 @@ const LEFT_PANEL_WIDTH_FRACTION: f32 = 0.4;
 /// zero hides a panel *with no handle left to drag back* — the reader would have
 /// to know the layout resets on a mode switch to recover, which is exactly the
 /// kind of thing nobody knows at the moment they need it.
-/// **One id for both left panels**, so there is one stored width and one
+/// **One id for the left panel.** It was one id for both left panels (the lab panel
+/// went with the UI modes on 2026-12-04), so there was one stored width and one
 /// behaviour.
 ///
 /// egui remembers a resizable panel's width per id, so `"lab_panel"` and
@@ -348,7 +344,10 @@ pub(crate) fn clear_persisted_split(ctx: &egui::Context) {
     });
 }
 
-const MODE_SWITCH_RESET: std::time::Duration = std::time::Duration::from_millis(50);
+/// How long the split resets to its default width when the left panel is reopened.
+/// (Named `MODE_SWITCH_RESET` while the left panel changed with the UI mode; the modes
+/// went 2026-12-04.)
+const PANEL_REVEAL_RESET: std::time::Duration = std::time::Duration::from_millis(50);
 
 const MIN_LEFT_FRACTION: f32 = 0.15;
 const MAX_LEFT_FRACTION: f32 = 0.75;
@@ -839,8 +838,6 @@ struct CompileFrames {
 }
 
 use crate::compile_caches::CompileViewCaches;
-use crate::lab::{LabSource, LabState};
-use crate::lab_panel::{self, TransportRequest};
 use crate::model_list::{ModelListNav, ModelListState};
 use crate::question_bar::{self, PointKind, PointedAt, QuestionBarPress, QuestionBarState};
 use crate::report_sub_view;
@@ -853,7 +850,7 @@ use crate::stage_view::{
     events_view_name, flatten_view_name, instantiate_view_name, structural_view_name,
     sub_view_name_for,
 };
-use crate::ui_state::{NavEntry, SpecimenDetail, UiMode};
+use crate::ui_state::{NavEntry, SpecimenDetail};
 
 /// The entire application state. In immediate-mode UI, this struct IS the
 /// application — every frame, `ui()` reads and writes these fields to decide
@@ -943,7 +940,11 @@ pub struct App {
     notice: Option<String>,
 
     // ---- 7. Panels and windows toggled from the menu bar ----
-    ui_mode: UiMode,
+    /// Whether the left panel (the model list and the source) is shown. **There are no
+    /// UI modes since 2026-12-04** (Doug's decision): Lab mode went with the labs, and
+    /// Debug mode was only this panel hidden plus a model dropdown. Hiding the panel to
+    /// give the stage view the width is what remains of it (View → Left panel).
+    left_panel_open: bool,
     specimen_detail: SpecimenDetail,
     // egui's `Window::open(&mut bool)` pattern: the bool controls visibility,
     // and the window's close button flips it back to false.
@@ -1055,17 +1056,6 @@ pub struct App {
     context: QuestionBarState,
     /// Everything the source view owns. See [`SourceViewState`].
     source: SourceViewState,
-    /// Everything the lab panel owns. See [`LabState`].
-    ///
-    /// Polled rather than watched: stat-ing once per frame would be cheap but
-    /// puts filesystem work in the paint path, which the debugging conventions
-    /// rule out. A few polls a second is indistinguishable to a reader, and an
-    /// edit to a fixture lab still appears without a restart.
-    ///
-    /// `pub(crate)` for `ui_tests` only: a headless test injects the selected lab
-    /// rather than driving the picker, which is the race-free way to give a check a
-    /// subject.
-    pub(crate) lab: LabState,
     /// A pending camera aim from `hrw://…/equation/<n>`, consumed by whichever canvas
     /// view paints next. `None` means no link asked for one.
     ///
@@ -1821,11 +1811,6 @@ impl App {
 
         cc.egui_ctx.set_fonts(hrw_font_definitions());
 
-        // **Wake when a lab file changes**, so an edit made while HRW sits idle — Claude
-        // revising a lab mid-conversation — appears without anyone touching the window.
-        // The poll alone runs only when egui paints. See `lab::spawn_lab_waker`.
-        crate::lab::spawn_lab_waker(cc.egui_ctx.clone());
-
         // **Catch the copy before egui discards it**, with a plugin of our own so it
         // runs AFTER egui's `LabelSelectionState` rather than before it. See
         // [`CopyCatcher`] for why the obvious `Context::on_end_pass` wrapper cannot
@@ -1861,7 +1846,7 @@ impl App {
             nav_loading: None,
             nav_error: None,
             notice: None,
-            ui_mode: UiMode::Lab,
+            left_panel_open: true,
             specimen_detail: SpecimenDetail::default(),
             show_settings: false,
             show_help: false,
@@ -1895,7 +1880,6 @@ impl App {
             split: SplitState::default(),
             context: QuestionBarState::default(),
             source: SourceViewState::default(),
-            lab: LabState::default(),
             aim_at_equation: None,
             seek_frame: None,
             cached_purpose_notes: HashMap::new(),
@@ -2847,7 +2831,6 @@ impl App {
     /// and merging them would tie the capture's shape to the crash log's.
     fn view_context(&self) -> bridge::View<'_> {
         bridge::View {
-            ui_mode: self.ui_mode.label(),
             stage_view: match self.stage {
                 StageKind::Structural | StageKind::IndexReduction => {
                     Some(structural_view_name(self.viewport.structural))
@@ -2858,7 +2841,7 @@ impl App {
                 StageKind::Instantiate => Some(instantiate_view_name(self.viewport.instantiate)),
                 _ => None,
             },
-            specimen_detail: (self.ui_mode == UiMode::Specimen).then_some({
+            specimen_detail: self.left_panel_open.then_some({
                 match self.specimen_detail {
                     SpecimenDetail::Source => "Source",
                     SpecimenDetail::Purpose => "Purpose",
@@ -3351,42 +3334,15 @@ impl App {
             return;
         }
         match action {
-            HrwLink::OpenLab { lab, stop } => {
-                // **One lab citing another**, so a composed answer can send Doug to
-                // an existing demonstration rather than retelling it. `docs/ideas.md`
-                // #63.
-                let found = bridge::fixture_labs()
-                    .into_iter()
-                    .find(|p| p.file_stem().and_then(|s| s.to_str()) == Some(lab.as_str()));
-                let Some(path) = found else {
-                    // **Named, not silent.** A link that does nothing is the worst
-                    // outcome in a lab, because nothing on screen says why — the
-                    // reason the parser caps `splitn` at 5 rather than 4.
-                    self.notify(format!("no fixture lab named `{lab}`"));
-                    return;
-                };
-                self.select_lab(LabSource::Fixture(path));
-                self.lab.polled_at = None;
-                self.poll_lab_file();
-                if let Some(slug) = stop {
-                    match self.lab.text().map(|t| {
-                        crate::autoplay::parse_stations(t)
-                            .into_iter()
-                            .find(|s| crate::autoplay::station_slug(&s.heading) == slug)
-                    }) {
-                        Some(Some(found_station)) => {
-                            self.lab.scroll_to_offset = Some(found_station.heading_offset);
-                        }
-                        // The lab opened but the stop is gone — say which, because
-                        // "it opened at the top" is indistinguishable from a lab
-                        // whose first stop is the one that was asked for.
-                        _ => {
-                            self.notify(format!(
-                                "`{lab}` has no stop `{slug}` \u{2014} opened at the top"
-                            ));
-                        }
-                    }
-                }
+            HrwLink::OpenLab { lab, .. } => {
+                // **Labs are no longer shown in HRW** (Doug, 2026-12-04): their useful
+                // content is being folded into the guide's chapters. The link still
+                // parses, so the lab files' own links keep checking, and following one
+                // says so rather than doing nothing.
+                self.notify(format!(
+                    "labs are no longer shown in HRW \u{2014} read `{lab}` in \
+                     hrw/docs/fixture-labs/{lab}.md"
+                ));
             }
             HrwLink::LoadSpecimen(name) => {
                 // **One verb, three sources** — deliberately not a second verb.
@@ -3421,12 +3377,9 @@ impl App {
                 }
             }
             HrwLink::ShowSource(line) => {
-                // The source lives in Specimen mode's Source detail, so getting there
-                // means setting both — a lab should not have to tell Doug which mode
-                // to be in.
-                self.ui_mode = UiMode::Specimen;
-                self.split.request_reset(MODE_SWITCH_RESET);
-                self.specimen_detail = SpecimenDetail::Source;
+                // The source lives in the left panel's Source tab, so getting there
+                // means opening both.
+                self.reveal_source();
                 self.viewing_log = false;
                 self.source.scroll_target = line;
                 // Scrolling says "somewhere here"; the wash says "this one".
@@ -3822,25 +3775,7 @@ impl App {
         json!({
             "specimen": self.selected.as_ref().map(|p| p.display().to_string()),
             "model": self.model,
-            "ui_mode": format!("{:?}", self.ui_mode),
-            // **Which lab is open**, so a question about "this stop" can be answered.
-            //
-            // Doug, 2026-08-19: *"I'd like to enjoy the convenience of deixis when asking
-            // questions about statements which you've made in labs. Currently, it seems
-            // that I have to copy / paste those lab statements."* The capture said
-            // `ui_mode: "Lab"` and nothing more, so **which document he was reading was
-            // unrecoverable** and pasting was the only way to ask about it.
-            //
-            // The name, not the text: the labs are on disk, so naming the document is
-            // enough to read the exact wording from it. Publishing the prose would
-            // duplicate a file that is already the source of truth, and a duplicate can
-            // disagree with it.
-            //
-            // **Deliberately not the scroll position.** Publishing which *stop* is on
-            // screen was considered and recommended against the same day (`CLAUDE.md`):
-            // it answers a question Doug did not ask — he points at statements, not stops
-            // — and costs a per-heading render on a pane in constant use.
-            "lab": self.lab.selected.as_ref().map(LabSource::label),
+            "left_panel_open": self.left_panel_open,
             "specimen_detail": format!("{:?}", self.specimen_detail),
             "stage_tab": self.stage.name(),
             // **Which sub-tab of that stage**, which `stage_tab` alone does not say.
@@ -3925,8 +3860,8 @@ impl App {
     /// stage tab alone would have described that frame as ordinary.
     fn render_key(&self) -> String {
         format!(
-            "{:?}/{}/{}/{:?} model={} follow={}",
-            self.ui_mode,
+            "{}/{}/{}/{:?} model={} follow={}",
+            self.left_panel_open,
             self.stage.name(),
             sub_view_name_for(self.stage, &self.viewport).unwrap_or("-"),
             self.specimen_detail,
@@ -4841,14 +4776,10 @@ impl App {
             Some(SheetClick::Variable(name)) => {
                 self.set_tracked_identifier(name);
                 // The whole point of reverse tracking is *seeing* the declaration,
-                // and the specimen source view only renders in Specimen mode — in
-                // Lab or Debug mode the click sets tracking and appears to do
-                // nothing. So reveal the source, the same way clicking an equation
-                // already navigates to the incidence matrix.
+                // so reveal the source, the same way clicking an equation already
+                // navigates to the incidence matrix.
                 if self.find.name.is_some() {
-                    self.ui_mode = UiMode::Specimen;
-                    self.split.request_reset(MODE_SWITCH_RESET);
-                    self.specimen_detail = SpecimenDetail::Source;
+                    self.reveal_source();
                 }
             }
             None => {}
@@ -5565,22 +5496,12 @@ impl App {
                 // because the panel does not depend on which branch runs.
                 ui.separator();
 
-                if self.ui_mode == UiMode::Debug {
-                    // **Nothing here.** Debug mode's switcher lives in the tab
-                    // row above and is drawn unconditionally now, so a second
-                    // copy here put *two specimen selectors on screen* — one
-                    // disabled, one not — which is what Doug reported on
-                    // 2026-08-02. The row's copy already reads "(none)" and
-                    // already lists every specimen.
-                } else if self.ui_mode == UiMode::Lab {
-                    // **Lab mode has no specimen list to select from**, so telling Doug
-                    // to select one is advice he cannot take — the same species as the
-                    // Purpose tab telling him to select a specimen he had just selected.
-                    // In Lab mode the specimen arrives from a stop.
-                    ui.weak("Walk a lab \u{2014} its first stop loads a specimen.");
-                    ui.weak("Pick one from the list on the left.");
-                } else {
+                // **Advice the reader can take**: with the left panel hidden there is
+                // no list to pick from, so say how to get it back.
+                if self.left_panel_open {
                     ui.weak("Select a specimen to compile.");
+                } else {
+                    ui.weak("Open the left panel (View \u{2192} Left panel) to pick a model.");
                 }
                 return;
             }
@@ -6039,95 +5960,6 @@ impl App {
         }
     }
 
-    /// Re-read the lab list and the selected lab's text, at most once per
-    /// [`LAB_POLL_INTERVAL`].
-    ///
-    /// Polled rather than watched: a `stat` every [`LAB_POLL_INTERVAL`] is
-    /// simpler than a filesystem watcher, has no platform quirks, and an edit
-    /// appearing a quarter-second late is imperceptible. Re-reads only when the
-    /// mtime differs, so an unchanged lab costs one `stat` per poll and no
-    /// markdown re-parse.
-    ///
-    /// So an edit to a fixture lab appears without restarting HRW. (It also used to make
-    /// an Answer Claude wrote mid-conversation appear and select itself; the Answer was
-    /// removed 2026-11-07 under charter Decision 19, so a poll now only refreshes the lab
-    /// the reader chose.)
-    fn poll_lab_file(&mut self) {
-        self.lab.poll();
-    }
-
-    /// Switch the Lab panel to `source`, discarding the previous text.
-    ///
-    /// Clears `cached_lab` rather than letting the poll notice: without this the old
-    /// lab stays on screen until the next mtime comparison, and a reader who just
-    /// clicked a different lab would see the previous one for up to a poll interval.
-    fn select_lab(&mut self, source: LabSource) {
-        // **Switching labs re-initialises the right-hand side.** A lab is a
-        // self-contained sequence starting from its own first stop, which normally
-        // loads a specimen. Leaving the previous lab's model on screen invites reading
-        // the new lab's stops against the old lab's state — and worse, makes Station 1
-        // look as though it has already been done.
-        //
-        // Only on an actual change: re-clicking the lab already showing should not
-        // throw away a specimen the reader is partway through.
-        // **Remember where we were, before the selection changes.** Every switch is
-        // undoable — picker or `hrw://lab/…` link — because a reader
-        // who lands somewhere unintended wants out regardless of how they arrived.
-        if let Some(previous) = self.lab.selected.clone()
-            && previous != source
-        {
-            self.lab.history.push((previous, self.lab.current_scroll_y));
-        }
-        if self.lab.select(source) {
-            self.reset_for_new_lab();
-        }
-    }
-
-    /// **Return to the lab the reader came from, at the offset they left it.**
-    ///
-    /// Pops rather than pushes, which is the whole of the *"do not record your own
-    /// navigation"* problem `ideas.md` #78 warns about: a Back that pushed the lab it is
-    /// leaving would ping-pong between two documents and never reach the rest of the
-    /// stack.
-    ///
-    /// **No Forward, deliberately.** The back destination is unreachable — nothing in
-    /// `blt-ordering` links to `index-reduction`, which is why Back exists at all. The
-    /// forward destination is one click away, because the link that went there sits in the
-    /// prose being returned to. Forward would duplicate an available navigation and bring
-    /// the suppression-flag bug Back does not have. Purely additive if the friction ever
-    /// appears: the same stack, pushed instead of dropped.
-    fn lab_back(&mut self) {
-        let Some((previous, offset)) = self.lab.history.pop() else {
-            return;
-        };
-        if self.lab.select(previous) {
-            self.reset_for_new_lab();
-        }
-        // After `reset_for_new_lab`, which requests the top.
-        self.lab.restore_scroll_y = Some(offset);
-        self.lab.polled_at = None;
-        self.poll_lab_file();
-    }
-
-    /// Re-initialise the right-hand side for a lab that just became current.
-    ///
-    /// **Stays on `App` deliberately.** A lab is a self-contained sequence
-    /// starting from its own first stop, which normally loads a specimen, so
-    /// switching labs must clear the stage side — but *stages, selection and the
-    /// log are not the lab panel's to touch*. [`LabState`] reports that the
-    /// selection changed; deciding what that invalidates is the application's job.
-    fn reset_for_new_lab(&mut self) {
-        self.clear_specimen_state(false);
-        self.selected = None;
-        self.stage = StageKind::Parse;
-        self.viewing_log = false;
-        self.compiling = false;
-        // Scroll positions are measured in the *previous* document and mean nothing
-        // in this one. Keeping them let a new run interpolate from wherever the last
-        // one was stopped.
-        self.lab.reset_scroll();
-    }
-
     /// The top menu bar (File, View, Help).
     ///
     /// Extracted from `ui` during the 2026-07-28 sweep — self-contained, and
@@ -6168,31 +6000,11 @@ impl App {
                     }
                 });
                 ui.menu_button("View", |ui| {
-                    if ui
-                        .selectable_label(self.ui_mode == UiMode::Lab, UiMode::Lab.label())
-                        .clicked()
-                    {
-                        self.ui_mode = UiMode::Lab;
-                        self.split.request_reset(MODE_SWITCH_RESET);
-                        ui.close();
-                    }
-                    if ui
-                        .selectable_label(
-                            self.ui_mode == UiMode::Specimen,
-                            UiMode::Specimen.label(),
-                        )
-                        .clicked()
-                    {
-                        self.ui_mode = UiMode::Specimen;
-                        self.split.request_reset(MODE_SWITCH_RESET);
-                        ui.close();
-                    }
-                    if ui
-                        .selectable_label(self.ui_mode == UiMode::Debug, UiMode::Debug.label())
-                        .clicked()
-                    {
-                        self.ui_mode = UiMode::Debug;
-                        self.split.request_reset(MODE_SWITCH_RESET);
+                    // The left panel's one switch, which replaced the three UI modes
+                    // on 2026-12-04 (see `left_panel_open`).
+                    let mut open = self.left_panel_open;
+                    if ui.checkbox(&mut open, "Left panel").clicked() {
+                        self.set_left_panel_open(open);
                         ui.close();
                     }
                 });
@@ -6336,16 +6148,16 @@ impl App {
         // Rebuild whichever shape was captured. Handling only `Node` here would
         // silently drop stage and specimen captures on the next follow-change,
         // reintroducing the disagreement between bar and file.
-        // **A lab passage is emitted before the stage lookup, because it has no
+        // **A selection is emitted before the stage lookup, because it has no
         // stage.** Everything below rebuilds a capture out of some stage's IR; a
-        // passage of prose is the first point that is not in a compile at all.
-        if let PointKind::Selection { origin, in_source } = &point.kind {
+        // selection is the one point that is not in a compile at all.
+        if let PointKind::Selection { origin } = &point.kind {
             let ask = Ask {
                 seq: point.seq,
                 request: point.request,
                 specimen: self.selected.as_deref(),
                 model: self.model.as_deref(),
-                // Genuinely none. The reader was looking at prose, not at a phase.
+                // Genuinely none. The reader was looking at text, not at a phase.
                 stage: None,
                 libraries: self.library_strings(),
                 def_index: self.def_index_for(None),
@@ -6354,7 +6166,6 @@ impl App {
                 focus: Focus::Selection {
                     origin,
                     text: &point.target,
-                    in_source: *in_source,
                 },
                 view: self.view_context(),
                 failure: self.failure_context(),
@@ -6485,74 +6296,6 @@ impl App {
         }
     }
 
-    /// What the lab panel is currently drawing, as an origin.
-    ///
-    /// Always a fixture lab's prose now. **There was a second case**, Claude's HRW Answer —
-    /// regenerated per question, gitignored, in no file at all — and conflating the two once
-    /// emitted `file: hrw/docs/fixture-labs/✨ Answer.md`, a path that never existed. The
-    /// Answer was removed 2026-11-07 (charter Decision 19), so only the file-backed case
-    /// remains, and every lab-panel selection can be located and edited.
-    fn lab_panel_origin(&self) -> Option<crate::pointing::PointOrigin> {
-        match self.lab.selected.as_ref()? {
-            source @ LabSource::Fixture(_) => Some(crate::pointing::PointOrigin::LabProse {
-                lab: source.label(),
-            }),
-        }
-    }
-
-    /// Is this selected text actually in that lab's source?
-    ///
-    /// **The 🎯 press copies whatever is selected anywhere in the window**, then labels
-    /// it with whichever lab is open, so a selection made in a stage pane arrives
-    /// looking exactly like lab prose. Doug captured
-    /// `flow sum equation: src.p.i + R.p.i = 0` on 2026-09-22 — generated by
-    /// `connection_anim`, present in no lab — and `focus.json` told Claude to find it in
-    /// `connect-expansion.md`. The copy and the bar were both right; only the
-    /// attribution was wrong.
-    ///
-    /// **The comparison has to be normalised or it would reject real prose.** egui hands
-    /// back what the pane *displays*, so `**bold**` arrives as `bold` and
-    /// `` `code` `` as `code`; a raw `contains` against the markdown would call almost
-    /// every genuine passage foreign. Both sides are stripped of emphasis and code
-    /// marks, link targets are dropped so `[a](b)` compares as `a`, and whitespace is
-    /// collapsed — the same flattening the bar already does for display.
-    ///
-    /// Errs toward *true*: with no lab text loaded there is nothing to contradict, and
-    /// claiming prose is foreign would be its own false statement.
-    fn passage_is_in_lab(text: &str, source: Option<&str>) -> bool {
-        let Some(source) = source else {
-            return true;
-        };
-        fn flatten(raw: &str) -> String {
-            let mut out = String::with_capacity(raw.len());
-            let mut chars = raw.chars().peekable();
-            while let Some(c) = chars.next() {
-                match c {
-                    '*' | '`' | '_' | '#' | '>' => {}
-                    // `[a](b)` displays as `a`, so drop the bracket and the target.
-                    '[' | ']' => {}
-                    '(' => {
-                        // Only a link target follows `](`; an ordinary parenthesis is
-                        // kept. Distinguished by what preceded it.
-                        if out.ends_with(|c: char| c.is_alphanumeric() || c == ' ') {
-                            out.push('(');
-                        } else {
-                            for c in chars.by_ref() {
-                                if c == ')' {
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    c => out.push(c),
-                }
-            }
-            out.split_whitespace().collect::<Vec<_>>().join(" ")
-        }
-        let needle = flatten(text);
-        needle.is_empty() || flatten(source).contains(&needle)
-    }
-
     /// Make selected text the point, and emit it.
     ///
     /// `origin` is declared by the region that drew the text, so this never has to guess where
@@ -6572,8 +6315,6 @@ impl App {
 
         // **Only meaningful where the origin names a file.** Elsewhere there is nothing to
         // check the text against, and `false` would read as "we looked and it was not there".
-        let in_source =
-            origin.source_file().is_some() && Self::passage_is_in_lab(&text, self.lab.text());
         diagnostics::record_action("point-at-selection", origin.describe());
         self.context.jump_highlight = None;
         let seq = self.context.next_seq();
@@ -6582,7 +6323,7 @@ impl App {
             // The bar shows the abbreviation; `emit_context` sends `target` as the
             // passage text, so this MUST be the full prose, not the elision.
             target: text,
-            kind: PointKind::Selection { origin, in_source },
+            kind: PointKind::Selection { origin },
             // No stage. A passage of prose is not in one.
             stage: None,
             // No verb. "Point at selection" names a noun; whatever Doug wants done with
@@ -6660,11 +6401,9 @@ impl App {
         let (kind, path) = match self.find.step(forward) {
             None => return,
             Some(crate::find_bar::FindHit::Source(mention)) => {
-                // The source lives in Specimen mode's Source detail, as for
+                // The source lives in the left panel's Source tab, as for
                 // `HrwLink::ShowSource`; the pane turns the offset into its line.
-                self.ui_mode = UiMode::Specimen;
-                self.split.request_reset(MODE_SWITCH_RESET);
-                self.specimen_detail = SpecimenDetail::Source;
+                self.reveal_source();
                 self.viewing_log = false;
                 self.source.current_mention = Some((mention.start, mention.end));
                 self.source.pending_mention_scroll = true;
@@ -6768,7 +6507,7 @@ impl App {
     ///   a stage tab, not a node.
     fn empty_context_hint(&self) -> String {
         let mut ways: Vec<&str> = Vec::new();
-        if self.ui_mode == UiMode::Specimen
+        if self.left_panel_open
             && self.specimen_detail == SpecimenDetail::Source
             && self.identifier_index.is_some()
         {
@@ -6811,39 +6550,11 @@ impl App {
     /// Guarded by three headless tests from the baseline suite's chunk 3: a tab
     /// click selects the stage, leaves the log view, and reaches the Question Bar.
     fn stage_tab_bar_ui(&mut self, ui: &mut egui::Ui, intent: &mut FrameIntent) {
-        // Specimen switcher dropdown — only in Debug mode, where
-        // the specimen list is hidden.
-        if self.ui_mode == UiMode::Debug {
-            let current_name = self
-                .selected
-                .as_ref()
-                .and_then(|p| p.file_stem())
-                .and_then(|n| n.to_str())
-                .unwrap_or("(none)");
-            let combo = egui::ComboBox::from_id_salt("specimen_switcher")
-                .selected_text(current_name)
-                .width(120.0);
-            let mut switch_to = None;
-            combo.show_ui(ui, |ui| {
-                for path in &self.model_list.files {
-                    let name = path.file_stem().and_then(|n| n.to_str()).unwrap_or("?");
-                    let is_selected = self.selected.as_deref() == Some(path.as_path());
-                    if ui.selectable_label(is_selected, name).clicked() {
-                        switch_to = Some(path.clone());
-                    }
-                }
-            });
-            if let Some(path) = switch_to {
-                self.open(path);
-            }
-            ui.separator();
-        }
-        // **The tabs go inert without a specimen; the switcher above does
-        // not.** Drawn either way so the pipeline's phases are visible before
-        // anything is loaded, but a click must not set a stage that would
-        // linger and fire when a specimen arrived later. Disabling here
-        // rather than at the call site is what keeps the switcher usable —
-        // `Ui::disable` applies to everything drawn after it.
+        // **The tabs go inert without a specimen.** Drawn either way so the
+        // pipeline's phases are visible before anything is loaded, but a click
+        // must not set a stage that would linger and fire when a specimen
+        // arrived later. (Debug mode's model dropdown sat above them, and stayed
+        // usable, until the modes went on 2026-12-04.)
         if self.selected.is_none() {
             ui.disable();
         }
@@ -7022,103 +6733,15 @@ impl App {
         }
     }
 
-    /// The **lab panel**: the picker at the top, the lab's markdown below.
-    ///
-    /// Lifted out of `frame_ui` on 2026-08-02.
-    ///
-    /// Returns the `hrw://` link the reader clicked, if any. **Returned rather
-    /// than dispatched**, because a lab link can load a specimen, change stage
-    /// and move the camera — the panel has no business doing any of that, and
-    /// `frame_ui` acts on it before the central panel renders so the whole frame
-    /// sees one consistent state.
-    ///
-    /// Re-reads the lab file immediately after a pick rather than waiting for
-    /// the poll: *"a click that appears to do nothing for a quarter second reads
-    /// as a broken button."*
-    fn lab_panel_ui(&mut self, ui: &mut egui::Ui) -> Option<HrwLink> {
-        self.poll_lab_file();
-        let lab_text = self.lab.text().map(str::to_owned);
-        let lab_links = lab_text
-            .as_deref()
-            .map(extract_hrw_links)
-            .unwrap_or_default();
-        register_hrw_hooks(&mut self.commonmark_cache, &lab_links);
-        let avail = ui.available_width();
-        let mut switch_to: Option<LabSource> = None;
-        let mut pointing_event = None;
-        // **What HRW is holding, not what egui reports.** A right-click collapses the selection
-        // to a caret and `has_selection()` is true for a caret, so enabling the item from egui
-        // would offer to point at nothing.
-        let can_point = self.last_selection.is_some();
-        let ctx = ui.ctx().clone();
-        let shown = self
-            .split
-            .configure(&ctx, egui::Panel::left(LEFT_PANEL_ID), avail)
-            .show(ui, |ui| {
-                self.split.inner_width = Some(ui.available_width());
-                // **The lab picker lives in the transport bar**, not in a section of
-                // its own. Doug, 2026-08-16: the "Labs (23)" header and its divider
-                // stopped making sense once the list became one combo box and one
-                // button — a titled bar around two controls is chrome announcing
-                // chrome. Both moved into `lab_controls_ui`, which already owns
-                // a bar and already sits directly above the prose.
-                switch_to = self.lab_controls_ui(ui);
-                ui.separator();
-
-                // **Region 1 of `docs/pointing-plan.md` step 3, and the one Doug asked for
-                // first:** *"I will definitely want to use the new point-at mechanism to
-                // point at text in your answer documents. In fact, that is probably going to
-                // be the most likely place that I will use that mechanism."* The answer and a
-                // fixture lab drew in the same panel, and `lab_panel_origin` kept them apart,
-                // since only one was in a file. The Answer was removed 2026-11-07, so the
-                // panel now holds fixture labs only and the origin always names the file.
-                let origin = self.lab_panel_origin();
-                let (_, pointing) = match origin {
-                    Some(origin) => crate::pointing::region(ui, origin, can_point, |ui| {
-                        lab_panel::lab_prose_ui(
-                            ui,
-                            &mut self.lab,
-                            &mut self.commonmark_cache,
-                            &lab_text,
-                        );
-                    }),
-                    None => {
-                        lab_panel::lab_prose_ui(
-                            ui,
-                            &mut self.lab,
-                            &mut self.commonmark_cache,
-                            &lab_text,
-                        );
-                        ((), None)
-                    }
-                };
-                pointing_event = pointing;
-            });
-        if let Some(msg) = self.split.observe(shown.response.rect.width(), avail) {
-            self.log_split(msg);
-        }
-        self.perform_pointing(&ctx, pointing_event);
-        if let Some(source) = switch_to {
-            self.select_lab(source);
-            // Re-read now rather than waiting up to a poll interval: a click that
-            // appears to do nothing for a quarter second reads as a broken button.
-            self.lab.polled_at = None;
-            self.poll_lab_file();
-        }
-        drain_hrw_hooks(&mut self.commonmark_cache, &lab_links)
-    }
-
     /// The **Specimen left panel** — the specimen list above, and beneath it either the
     /// Modelica source or the purpose note.
     ///
-    /// Lifted out of `frame_ui` on 2026-08-21, the twin of [`Self::lab_panel_ui`] and
-    /// the reason the seam was visible: the two mode panels are one two-member list, and
-    /// one member had been a method call since 2026-08-02 while the other was a hundred
-    /// and thirteen lines of body. See
+    /// Lifted out of `frame_ui` on 2026-08-21, the twin of the lab panel (deleted with
+    /// the UI modes on 2026-12-04). See
     /// [`docs/app-split-plan.md`](../docs/app-split-plan.md).
     ///
     /// Returns the `hrw://` link the reader clicked in a purpose note, if any —
-    /// returned rather than dispatched for [`Self::lab_panel_ui`]'s reason: a link can
+    /// returned rather than dispatched because a link can
     /// load a specimen and move the camera, and `frame_ui` acts on it before the central
     /// panel renders so the whole frame sees one consistent state.
     ///
@@ -7207,15 +6830,8 @@ impl App {
     /// The specimen's purpose note — see [`specimen_purpose::purpose_ui`], which holds
     /// the body.
     ///
-    /// **Resolving the note and draining the link hooks stay here**, the same split
-    /// [`Self::lab_panel_ui`] uses for the lab's prose: the pane renders a document
-    /// and the caller decides what a click on it means.
-    ///
-    /// **The guard this replaced was dead, and saying so is the point.** The old code
-    /// wrote `if hrw_link_action.is_none()`, defending against a lab link the same
-    /// frame — but the lab and specimen panels are arms of a `ui_mode` comparison and
-    /// cannot both run. A condition that can never be false reads as a real interaction
-    /// between two panels; there is none.
+    /// **Resolving the note and draining the link hooks stay here**: the pane renders a
+    /// document and the caller decides what a click on it means.
     fn specimen_purpose_ui(&mut self, ui: &mut egui::Ui) -> Option<HrwLink> {
         let model = self.model.as_deref();
         let note = specimen_purpose::purpose_note(&mut self.cached_purpose_notes, model);
@@ -7242,24 +6858,6 @@ impl App {
         );
         self.perform_pointing(&pointing_ctx, pointing_event);
         drain_hrw_hooks(&mut self.commonmark_cache, &links)
-    }
-
-    /// The lab picker bar — see [`lab_panel::lab_controls_ui`], which holds the body
-    /// and the rationale.
-    ///
-    /// **The presses stay here on purpose.** Back reaches past the lab into the
-    /// application, so the bar reports what was pressed and `App` performs it — the
-    /// same split [`Self::specimen_source_ui`] uses for a clicked identifier. It was
-    /// Back, Play and Stop until the Play button went on 2026-11-05.
-    ///
-    /// Returns a lab to switch to, because that one is the caller's own business:
-    /// `lab_panel_ui` applies it after the panel has finished drawing.
-    fn lab_controls_ui(&mut self, ui: &mut egui::Ui) -> Option<LabSource> {
-        match lab_panel::lab_controls_ui(ui, &mut self.lab)? {
-            TransportRequest::Switch(source) => return Some(source),
-            TransportRequest::Back => self.lab_back(),
-        }
-        None
     }
 
     /// The **Question Bar** — what Claude will actually have behind the next question.
@@ -7346,7 +6944,6 @@ impl App {
             // making "nothing is assembled" distinguishable from "the bar is not
             // rendering" — which the bar being unconditional now settles by itself.
             let hint = self.empty_context_hint();
-            let lab = self.lab.selected.as_ref().map(LabSource::label);
             // Same headings as `question_bar_ui`'s — one bar, one structure (v1.18).
             // The hint is about the context being empty, so it hangs on "Context".
             ui.label(egui::RichText::new("Question").strong());
@@ -7358,7 +6955,6 @@ impl App {
                 ui,
                 self.model.as_deref(),
                 self.selected.is_some().then_some(self.stage),
-                lab.as_deref(),
                 question_bar::stage_ir_count(&self.stages),
                 self.def_index.len(),
             );
@@ -7372,7 +6968,6 @@ impl App {
             return;
         }
 
-        let lab = self.lab.selected.as_ref().map(LabSource::label);
         let press = question_bar::question_bar_ui(
             ui,
             &mut self.context,
@@ -7380,7 +6975,6 @@ impl App {
             &self.stages,
             &self.def_index,
             self.model.as_deref(),
-            lab.as_deref(),
         );
         self.apply_question_bar_press(press);
     }
@@ -7580,6 +7174,20 @@ impl App {
                     == 1
             })
         })
+    }
+
+    /// Show or hide the left panel; reopening it restores the split's default width.
+    fn set_left_panel_open(&mut self, open: bool) {
+        if open && !self.left_panel_open {
+            self.split.request_reset(PANEL_REVEAL_RESET);
+        }
+        self.left_panel_open = open;
+    }
+
+    /// Bring the source into view: open the left panel on its Source tab.
+    fn reveal_source(&mut self) {
+        self.set_left_panel_open(true);
+        self.specimen_detail = SpecimenDetail::Source;
     }
 
     /// The Flatten stage's readable view (`crate::flatten_readable`), from the same
@@ -7815,22 +7423,14 @@ impl App {
         // the LHS of HRW"*); see `question_bar_ui` for why it is not under the tabs.
         egui::Panel::bottom("question_bar").show(ui, |ui| self.question_bar_ui(ui));
 
-        // ---- Left panel: content depends on UI mode ----
-        // Lab and Specimen modes show a left panel (lab text or specimen list
-        // + purpose). Debug mode hides it so the stage tabs fill HRW's window
-        // (VS Code occupies the left half of the screen).
+        // ---- Left panel: the model list and the source, unless hidden ----
         let mut hrw_link_action: Option<HrwLink> = None;
-
-        if self.ui_mode == UiMode::Lab {
-            hrw_link_action = self.lab_panel_ui(ui);
-        }
-        if self.ui_mode == UiMode::Specimen {
+        if self.left_panel_open {
             hrw_link_action = self.specimen_panel_ui(ui);
         }
 
-        // **The reset is consumed here, after both panels have had their chance
-        // at it.** Clearing it inside either one would leave the other still
-        // holding a dragged width on the frame a mode switch happens.
+        // **The reset is consumed here, after the panel has had its chance at it**,
+        // so a reset requested on the frame the panel reopens still applies.
         self.split.end_frame();
 
         // ---- Dispatch hrw:// link actions ----
@@ -7920,9 +7520,7 @@ impl App {
         if let Some(name) = tree_actions.track {
             self.set_tracked_identifier(name);
             if self.find.name.is_some() {
-                self.ui_mode = UiMode::Specimen;
-                self.split.request_reset(MODE_SWITCH_RESET);
-                self.specimen_detail = SpecimenDetail::Source;
+                self.reveal_source();
             }
         }
         // **"Show in the Modelica source" — one hop to the declaration.**
@@ -9022,24 +8620,22 @@ fn open_with_os(path: &Path) -> std::io::Result<()> {
         .map(|_| ())
 }
 
-/// Cap markdown heading size to 1.15x body so rendered lab/narrative text stays compact,
+/// Cap markdown heading size to 1.15x body so rendered purpose notes stay compact,
 /// and tint inline `code` spans so they stop reading like bold prose.
 ///
-/// **Doug, 2026-09-01:** *"the labs are difficult to read … there's a lot in the labs
-/// which is competing for my visual attention."* Measured in `connect-expansion.md`: 98
-/// bold spans and **166 inline code spans** across 288 lines — roughly one styled
-/// fragment per line, so nothing read as emphasised.
+/// **Doug, 2026-09-01**, of the labs (this styled them until they left HRW on
+/// 2026-12-04): *"there's a lot in the labs which is competing for my visual
+/// attention"* — roughly one bold or code span per line, so nothing read as emphasised.
 ///
 /// **The tint is an interim, and the reason is a limit rather than a preference.**
-/// Fenced blocks are drawn by HRW itself (`lab_panel::code_block_ui`) and can take any
-/// foreground colour. Inline spans cannot: `egui_commonmark` renders them as
+/// Inline spans cannot take a text colour: `egui_commonmark` renders them as
 /// `RichText::code()`, which sets **only** the monospace font and `code_bg_color` and
 /// never a text colour, and the crate exposes no hook for inline spans. Colouring their
 /// text would mean rendering paragraphs ourselves — replacing the markdown renderer
 /// outright, which is a decision with its own cost rather than a styling change.
 ///
-/// So inline code is distinguished by a green-tinted **background** matching
-/// `lab_panel::code_colour`'s hue. If that proves insufficient, replacing
+/// So inline code is distinguished by a green-tinted **background**. If that proves
+/// insufficient, replacing
 /// `egui_commonmark` becomes a real proposal.
 pub(crate) fn set_markdown_text_sizes(ui: &mut egui::Ui) {
     let body_size = ui.text_style_height(&egui::TextStyle::Body);

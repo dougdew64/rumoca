@@ -1236,10 +1236,6 @@ pub enum Focus<'a> {
         origin: &'a crate::pointing::PointOrigin,
         /// The selected text, verbatim as rendered.
         text: &'a str,
-        /// Whether `text` was found in that lab's source. See
-        /// [`crate::question_bar::PointKind`]'s `LabPassage` for why this is checked
-        /// rather than assumed.
-        in_source: bool,
     },
 }
 
@@ -1577,12 +1573,10 @@ fn index_mentions<'n>(
 /// be a second thing to keep in sync.
 #[derive(Clone)]
 pub struct View<'a> {
-    /// Which of the three left-panel modes: Lab, Specimen, Debug.
-    pub ui_mode: &'a str,
     /// The sub-view within the current stage, when the stage has sub-tabs
     /// (Structural and Flatten do; the generic tree stages do not).
     pub stage_view: Option<&'a str>,
-    /// Which specimen-mode detail pane: source or narrative.
+    /// Which left-panel tab, Source or Purpose; `None` when the left panel is hidden.
     pub specimen_detail: Option<&'a str>,
     /// True when the Log pane has replaced the stage view.
     pub viewing_log: bool,
@@ -1622,7 +1616,6 @@ impl View<'_> {
             "note": "what HRW was showing when this context was assembled. A point \
                      made in a tree and one made mid-animation are different questions, \
                      and only this section can tell them apart.",
-            "ui_mode": self.ui_mode,
             "stage_view": self.stage_view,
             "specimen_detail": self.specimen_detail,
             "viewing_log": self.viewing_log,
@@ -2429,14 +2422,6 @@ fn build(ask: &Ask) -> Value {
         Focus::Stage => "stage",
         Focus::Specimen => "specimen",
         Focus::Nothing => "none",
-        // **Two kinds out of one variant, because `in_source` changes what the
-        // capture IS.** Emitting the prose kind for a pane selection put two
-        // contradictory claims in one document: this field said prose while the
-        // section below said the text is in no lab. That is the identical defect the
-        // stage sentinel below records having fixed once already.
-        Focus::Selection {
-            in_source: true, ..
-        } => "selection",
         Focus::Selection { .. } => "selection",
     };
     // **The slug, not the display name.** This used to emit `StageKind::name`, which
@@ -2455,9 +2440,6 @@ fn build(ask: &Ask) -> Value {
     // Absence stated, and stated *accurately* — the same rule that made the field an
     // `Option` rather than letting it borrow whichever stage was selected.
     let no_stage = match ask.focus {
-        Focus::Selection {
-            in_source: true, ..
-        } => "(lab prose, not a compile phase)",
         // **A third reason, added 2026-09-22.** The text was selected from a pane, so
         // it was almost certainly rendered *from* some stage — but the capture does not
         // record which, and `view.stage_view` names what was on screen rather than what
@@ -2548,44 +2530,12 @@ fn build(ask: &Ask) -> Value {
         doc["node"] = build_node(key_path, stage_value, ask.specimen);
         doc["cross_stage"] = build_cross_stage(ask, key_path);
     }
-    // **A lab passage carries its own section**, because none of the IR machinery
-    // above applies: there is no stage IR to navigate, no key path, and no cross-stage
-    // diff to build. The note says what the text IS, so a reader does not go looking
-    // for the passage byte-for-byte in the markdown and conclude the capture is wrong.
-    if let Focus::Selection {
-        origin,
-        text,
-        in_source,
-    } = &ask.focus
-    {
-        // **The file is the origin's to name, and only lab prose has one.** This used to be
-        // `format!("hrw/docs/fixture-labs/{lab}.md")` from whichever lab was open, which
-        // produced a path for Claude's answer document (`✨ Answer`) that has never existed,
-        // and a path for a stage-pane selection that does not contain the text.
-        doc["selection"] = match (origin.source_file(), in_source) {
-            (Some(file), true) => json!({
-                "note": "prose the reader selected in HRW's lab panel and pointed at. This is \
-                         the RENDERED text, so markdown markup is stripped and it will not \
-                         match the source byte-for-byte -- locate it in the file named below, \
-                         which HRW verified does contain it. Lab prose carries no provenance \
-                         markers: nothing records who wrote a passage or whether Doug has run \
-                         it (retired 2026-08-31), so judge that from the conversation, as \
-                         docs/fixture-labs/README.md says. Change the file only when the \
-                         request asks for a change.",
-                "from": origin.describe(),
-                "file": file,
-                "text": text,
-            }),
-            (Some(file), false) => json!({
-                "note": "the reader pointed at text in a lab's panel, and HRW could NOT find \
-                         it in that lab's source. Either the prose has changed since, or the \
-                         selection came from something else drawn in the same panel. Treat the \
-                         file below as a lead, not a location, and do not edit it to match.",
-                "from": origin.describe(),
-                "file_searched": file,
-                "text": text,
-            }),
-            (None, _) => json!({
+    // **A selection carries its own section**, because none of the IR machinery above
+    // applies: there is no stage IR to navigate, no key path, and no cross-stage diff.
+    // (A lab passage had a second arm naming its file, verified to contain the text; it
+    // went with the lab panel on 2026-12-04, and no other region names a file.)
+    if let Focus::Selection { origin, text } = &ask.focus {
+        doc["selection"] = json!({
                 // **Rewritten 2026-11-07, for two false claims.** It said the text was "NOT
                 // in any repository file" and that "there is no file it is in" — but this
                 // arm also serves `SpecimenSource` and `SpecimenPurpose`, whose text comes
@@ -2604,8 +2554,7 @@ fn build(ask: &Ask) -> Value {
                          location.",
                 "from": origin.describe(),
                 "text": text,
-            }),
-        };
+        });
     }
     doc
 }
@@ -3187,10 +3136,8 @@ mod tests {
                     sub_view: Some("Connections".to_owned()),
                 },
                 text: "flow \u{b7} 1 set(s)",
-                in_source: false,
             },
             view: View {
-                ui_mode: "Lab",
                 stage_view: Some("Connections"),
                 specimen_detail: None,
                 viewing_log: false,
@@ -3221,85 +3168,6 @@ mod tests {
         );
     }
 
-    /// **A lab-passage capture emits its lab, its text, and NO stage.**
-    ///
-    /// The file is what Claude actually reads, so this is the half that matters for
-    /// accuracy. Three claims, each of which the obvious implementation gets wrong:
-    ///
-    /// - `stage` names **why** there is no stage, not merely that there is none. It
-    ///   first emitted *"(navigated definition)"* — the only sentinel that existed —
-    ///   which was a false claim standing beside `kind: "selection"`. A column read
-    ///   found it the next day: absence must be stated *accurately*, not just stated.
-    /// - `kind` is `lab_passage`, distinguishable from the three IR shapes and from a
-    ///   `selection` made anywhere that is not a lab.
-    /// - the passage section names the **file**, because the emitted text is what the
-    ///   pane rendered and will not match the markdown byte-for-byte.
-    #[test]
-    fn lab_prose_emits_its_file_and_no_stage() {
-        let defs = BTreeMap::new();
-        let ask = Ask {
-            seq: 12,
-            request: None,
-            specimen: None,
-            model: None,
-            stage: None,
-            libraries: Vec::new(),
-            def_index: &defs,
-            parse_value: None,
-            resolve_value: None,
-            focus: Focus::Selection {
-                in_source: true,
-                origin: &crate::pointing::PointOrigin::LabProse {
-                    lab: "dae-construction".to_owned(),
-                },
-                text: "A DAE is well posed when the counts agree.",
-            },
-            view: View {
-                ui_mode: "Lab",
-                stage_view: None,
-                specimen_detail: None,
-                viewing_log: false,
-                animation: None,
-            },
-            failure: None,
-            flags: vec![],
-        };
-
-        let doc = build(&ask);
-        assert_eq!(doc["kind"], "selection");
-        assert_eq!(
-            doc["stage"], "(lab prose, not a compile phase)",
-            "the sentinel must say WHY there is no stage \u{2014} \u{201c}(navigated \
-             definition)\u{201d} was a false claim about this capture, and naming a \
-             phase would send Claude to the wrong place entirely",
-        );
-        assert_eq!(doc["selection"]["from"], "prose in dae-construction");
-        assert_eq!(
-            doc["selection"]["file"], "hrw/docs/fixture-labs/dae-construction.md",
-            "the file is named because the rendered text will not match the source",
-        );
-        assert_eq!(
-            doc["selection"]["text"],
-            "A DAE is well posed when the counts agree.",
-        );
-        // **Inverted 2026-11-08.** This asserted the note named the run and authored
-        // regions — markers retired on 2026-08-31 — so the test kept a dead rule alive, and
-        // Claude obeyed it while answering Doug about `the-pipeline.md`. The note must now
-        // say there are no markers and point at where the real rule lives.
-        let note = doc["selection"]["note"].as_str().unwrap_or_default();
-        assert!(
-            note.contains("no provenance markers")
-                && note.contains("judge that from the conversation")
-                && note.contains("docs/fixture-labs/README.md"),
-            "the note must carry the CURRENT editing rule, since this capture is what an \
-             \"improve this paragraph\" request arrives with: {note}",
-        );
-        assert!(
-            !note.contains("authored") && !note.contains("region"),
-            "the note revives the retired markers: {note}",
-        );
-    }
-
     /// **A selection with no named file does not claim there is no file.**
     ///
     /// The fileless note told Claude the text was *"NOT in any repository file"* and that
@@ -3322,12 +3190,10 @@ mod tests {
             parse_value: None,
             resolve_value: None,
             focus: Focus::Selection {
-                in_source: false,
                 origin: &crate::pointing::PointOrigin::SpecimenSource,
                 text: "C.v",
             },
             view: View {
-                ui_mode: "Specimen",
                 stage_view: None,
                 specimen_detail: None,
                 viewing_log: false,
@@ -3691,7 +3557,6 @@ mod tests {
     /// change here instead of an edit at every `Ask` in this module.
     fn test_view() -> View<'static> {
         View {
-            ui_mode: "Specimen",
             stage_view: None,
             specimen_detail: None,
             viewing_log: false,
@@ -4155,7 +4020,6 @@ mod tests {
             resolve_value: None,
             focus: Focus::Stage,
             view: View {
-                ui_mode: "Specimen",
                 stage_view: Some("MatchingAnim"),
                 specimen_detail: Some("Source"),
                 viewing_log: false,
@@ -4172,7 +4036,6 @@ mod tests {
         };
         let doc = build(&ask);
 
-        assert_eq!(doc["view"]["ui_mode"], json!("Specimen"));
         assert_eq!(doc["view"]["stage_view"], json!("MatchingAnim"));
         assert_eq!(doc["view"]["animation"]["frame"], json!(12));
         assert_eq!(doc["view"]["animation"]["frame_count"], json!(47));
@@ -5238,7 +5101,6 @@ mod screenshot_protocol_tests {
 
     fn a_view() -> View<'static> {
         View {
-            ui_mode: "Lab",
             stage_view: Some("Summary"),
             specimen_detail: None,
             viewing_log: false,

@@ -310,14 +310,9 @@ fn the_question_bar_is_present_in_every_state() {
     type Case = (&'static str, fn() -> App);
 
     let cases: [Case; 4] = [
-        ("nothing loaded", || {
-            let mut app = App::test_default();
-            app.test_set_ui_mode_specimen();
-            app
-        }),
+        ("nothing loaded", App::test_default),
         ("a specimen loaded", || {
             let mut app = App::test_default();
-            app.test_set_ui_mode_specimen();
             app.test_set_session_state(
                 "RcCircuit.mo",
                 "RcCircuit",
@@ -330,7 +325,6 @@ fn the_question_bar_is_present_in_every_state() {
         ("lab mode, nothing loaded", App::test_default),
         ("the navigation view", || {
             let mut app = App::test_default();
-            app.test_set_ui_mode_specimen();
             app.test_set_session_state(
                 "RcCircuit.mo",
                 "RcCircuit",
@@ -418,8 +412,9 @@ fn the_question_bar_spans_the_window_above_the_status_line() {
         .query_by_label("   Text")
         .expect("the Text label renders")
         .rect();
-    // A combo box, so its text is its value, not its label.
-    let lhs = h.get_by_value("Pick a lab\u{2026}").rect();
+    // The left panel's Source | Purpose toggle (the lab picker served until the lab
+    // panel went, 2026-12-04).
+    let lhs = h.get_by_label("Purpose").rect();
     let status = rect("Left-click a tree node");
 
     assert!(
@@ -457,7 +452,6 @@ fn the_question_bar_spans_the_window_above_the_status_line() {
 #[test]
 fn the_bar_shows_context_not_advice() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", crate::worker::StageKind::Parse);
     app.test_view_log();
     let h = harness(app);
@@ -506,7 +500,7 @@ fn the_three_context_categories_have_distinct_colours() {
     }
 }
 
-/// **A captured lab passage reaches the SCREEN, quoted and claiming no stage.**
+/// **A captured selection reaches the SCREEN, quoted and claiming no stage.**
 ///
 /// # The gap this closes, and why it is exactly the shape that hid all evening
 ///
@@ -524,11 +518,10 @@ fn the_three_context_categories_have_distinct_colours() {
 ///   a point captured elsewhere must stay silent rather than print the tab that happens
 ///   to be selected. That shortcut is the one the `Option` was introduced to refuse.
 #[test]
-fn a_captured_lab_passage_is_shown_quoted_and_claims_no_stage() {
+fn a_captured_selection_is_shown_quoted_and_claims_no_stage() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", crate::worker::StageKind::Parse);
-    app.test_point_at_lab_passage("connect-expansion", "two separate graphs");
+    app.test_point_at_source_selection("two separate graphs");
     let h = harness(app);
 
     // For part of 2026-11-07 the question row's `this =` preview repeated the point's
@@ -543,30 +536,6 @@ fn a_captured_lab_passage_is_shown_quoted_and_claims_no_stage() {
         h.query_by_label_contains("pointed at in").is_none(),
         "a passage is not in a phase, so the bar must not name one. `stage` is None \
          here, and printing the selected tab instead is the shortcut the Option refuses",
-    );
-}
-
-/// **The bar names the open lab**, which is what makes it context rather than
-/// something Claude has to be told.
-///
-/// `session.json` has carried the open lab's name since 2026-08-19, so the bar was
-/// under-reporting context Claude already had — the gap Doug's question opened. This
-/// is the *rendered* half, proving `App` actually passes the lab through; what the
-/// row says in each state is `question_bar::tests::always_summary_states_only_what_is_true`.
-#[test]
-fn the_bar_names_the_open_lab() {
-    let mut app = App::test_default();
-    assert!(
-        app.test_select_fixture_lab("connect-expansion"),
-        "precondition: connect-expansion is a checked-in fixture lab",
-    );
-    let h = harness(app);
-    assert!(
-        h.query_by_label_contains("lab: connect-expansion")
-            .is_some(),
-        "with a lab open the bar must name it \u{2014} it is context by the same rule \
-         specimen and stage are, and Claude has had it in session.json since \
-         2026-08-19 while the bar stayed silent",
     );
 }
 
@@ -589,7 +558,6 @@ fn the_bar_names_the_open_lab() {
 #[test]
 fn only_the_tab_row_starts_a_simulation_and_the_pane_says_so() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state(
         "RcCircuit.mo",
         "RcCircuit",
@@ -612,86 +580,6 @@ fn only_the_tab_row_starts_a_simulation_and_the_pane_says_so() {
             .is_some(),
         "with no data yet the pane must point at the control that does exist; it used \
          to say \u{201c}Press \u{25b6} Run\u{201d}, naming the button just deleted",
-    );
-}
-
-/// The lab picker offers exactly the fixture labs — **rendered**, not merely
-/// listed.
-///
-/// `app::tests::the_lab_list_offers_fixtures_with_ad_hoc_first` already asserts
-/// this against `App::labs`. **This asserts it against what is on screen**,
-/// which is the half that was previously checkable only by Doug looking at it.
-///
-/// It also pins the `README.md` exclusion at the rendered layer:
-/// `docs/fixture-labs/` gained a README on 2026-08-01 and `bridge::fixture_labs`
-/// had to learn to skip it, or the picker would offer a lab whose stops do not
-/// exist.
-#[test]
-fn the_lab_picker_shows_every_fixture_and_no_readme() {
-    let mut h = harness(App::test_default());
-
-    // **The picker is a combo box since 2026-08-16, so its items exist only while the
-    // popup is open.** Opening it is now part of the act being tested, not setup: with
-    // 22 labs the always-open list cost about 400 points of vertical space, over half
-    // the lab panel on a 13" screen, for a control used a few times a day.
-    //
-    // Asserting against the closed box instead would have been the easy way to keep
-    // this test green, and it would have stopped checking that every fixture is
-    // offered — which is the only thing it is for.
-    // **Queried by `value`, not by label.** A ComboBox exposes its selected text as
-    // the node value and carries no label, so `label_contains` finds nothing — which
-    // is how this test failed after the change, rather than by finding the wrong node.
-    h.get_by_value("Pick a lab…").click();
-    h.run_steps(2);
-
-    // **Derived from the corpus, not restated.** This loop used to iterate a
-    // hand-written list of eight names while the test's own name claimed *every*
-    // fixture; a census on 2026-08-22 found **22 labs on disk and 9 named here**, so
-    // fourteen were never checked. Worse than the shortfall is the shape: a
-    // hand-written roster can only notice a lab that **disappears** from the picker,
-    // never one that is added and never wired — because a lab missing from the picker
-    // is also missing from the list, so nothing queries it and the test stays green.
-    //
-    // The same circular guarantee was found and fixed in `stage_tabs.rs` the same day.
-    // [`crate::bridge::fixture_labs`] is *"the single definition of is-a-lab-file"*,
-    // so deriving from it makes the name true.
-    let labs: Vec<String> = crate::bridge::fixture_labs()
-        .iter()
-        .filter_map(|p| p.file_stem().and_then(|s| s.to_str()).map(str::to_owned))
-        .collect();
-    // Non-vacuity: an empty or truncated corpus would make the loop below assert
-    // nothing at all, which is the failure this whole change is about.
-    assert!(
-        labs.len() >= 20,
-        "expected the full lab corpus, found {}: {labs:?}",
-        labs.len(),
-    );
-    for lab in &labs {
-        // `contains`, not exact: since 2026-08-05 a row reads
-        // "failure-typecheck  ·  DimensionMismatch" so the model can be searched for
-        // as well as the phase. The lab name is still the row's identity.
-        //
-        // **`get_all_…().next()`, not `query_by_label_contains`** — the latter
-        // panics on two matches, and since `matching-live.md` split off on
-        // 2026-08-08 the substring "matching" matches two rows. Presence is all
-        // this loop asserts, so a second match is none of its business; the
-        // module doc above records the same rule.
-        assert!(
-            h.get_all_by_label_contains(lab).next().is_some(),
-            "the lab picker should offer {lab:?}; it is a checked-in fixture",
-        );
-    }
-    assert!(
-        h.query_by_label_contains("CATALOGUE").is_none(),
-        "CATALOGUE.md is generated FOR CLAUDE — the index that lets an answer cite a \
-         lab instead of retelling it. Doug found it in his picker on 2026-08-05, one \
-         row among fifteen offering to be run. It is not a lab and must not be \
-         offered as one",
-    );
-    assert!(
-        h.query_by_label("README").is_none(),
-        "README.md is documentation ABOUT the labs, not a lab — offering it would \
-         give the picker an entry whose stops do not exist",
     );
 }
 
@@ -748,229 +636,6 @@ fn a_tree_opens_its_root_but_not_its_children() {
         h.query_by_label_contains("grandchild_key").is_none(),
         "one level only \u{2014} an entirely expanded tree is as unhelpful as an \
          entirely collapsed one, in the other direction",
-    );
-}
-
-/// **Clicking a lab link dispatches it** — the interaction the whole lab system
-/// rests on, and until 2026-08-03 the one with no test.
-///
-/// Doug: *"I'm attempting to read through a lab manually without playing the lab.
-/// Unfortunately, clicking on the lab links now causes nothing to happen."*
-///
-/// Everything else about labs was guarded — that the links *resolve*
-/// (`fixture_lab_links_all_resolve`), that dispatch does the right thing
-/// (`app::tests`), that the picker lists them — and the click joining those two
-/// halves was covered by nothing at all. A whole feature can be verified end to end
-/// with a hole exactly where the user touches it.
-#[test]
-fn clicking_a_lab_link_dispatches_it() {
-    let mut h = harness(App::test_default());
-    // **`.mo`, not a bare stem.** `find_specimen` matches on `file_name()` against
-    // `"{name}.mo"`, so a stem here makes the lookup miss and the click looks dead
-    // when it was the fixture that was wrong.
-    h.state_mut().test_set_specimen_files(&["RcCircuit.mo"]);
-    assert!(
-        h.state_mut().test_select_fixture_lab("node-pointing"),
-        "the fixture must be readable, or the click below has nothing to hit",
-    );
-    h.run_steps(2);
-
-    // **A link near the top of the document, deliberately.** `node-pointing.md`
-    // carries its first on line 17. A link far down a long lab is in the
-    // accessibility tree but clipped by the scroll area, so the click lands on
-    // nothing and the test reads as "the feature is broken" — the harness trap this
-    // file's own header warns about.
-    h.get_by_label_contains("RcCircuit \u{2192} Structural")
-        .click();
-    h.run_steps(2);
-
-    assert_eq!(
-        h.state().test_selected_name().as_deref(),
-        Some("RcCircuit.mo"),
-        "clicking a load link must select the specimen it names",
-    );
-}
-
-/// **A link far down a long lab dispatches too.**
-///
-/// Separated from the near-top case because they fail for different reasons and a
-/// single test could not tell them apart. `matching.md` is 15k characters and its
-/// first link sits about 17% in — well below the fold at any window size — which is
-/// exactly the shape Doug reads manually.
-///
-/// If this passes and manual clicking still misbehaves, the cause is **not** link
-/// dispatch, and the next place to look is what the pane does to the click before
-/// the link sees it.
-///
-/// # Why this clicks through accesskit, and what that costs
-///
-/// **It used to use a synthesized pointer click, and it passed for a reason that was
-/// itself a bug** (2026-08-12). The lab pane was a vertical-only `ScrollArea`, so the
-/// panel inflated to its content's width — 899pt of a 1280pt window — and the wide
-/// layout made the document short enough that this link fell inside the visible
-/// viewport. Enabling horizontal scrolling fixed the panel width, prose now wraps to
-/// the width the reader chose, the document is correspondingly **taller**, and the link
-/// moved below the fold. egui does not deliver pointer interaction outside a scroll
-/// area's clip rect, so the click landed on nothing.
-///
-/// `click_accesskit` *"can also click widgets that are not currently visible"*, which
-/// matches what this test is for: **dispatch**, not reachability. The pointer path stays
-/// covered by `a_link_near_the_top_of_a_lab_dispatches` above, on a link that is
-/// genuinely on screen — so the pair still covers both, and neither depends on the pane
-/// happening to be mis-sized.
-#[test]
-fn a_link_far_down_a_long_lab_still_dispatches() {
-    let mut h = harness(App::test_default());
-    h.state_mut().test_set_specimen_files(&["BouncingBall.mo"]);
-    assert!(
-        h.state_mut().test_select_fixture_lab("matching"),
-        "the fixture must be readable, or the click below has nothing to hit",
-    );
-    h.run_steps(2);
-
-    h.get_by_label_contains("BouncingBall \u{2192} Structural")
-        .click_accesskit();
-    h.run_steps(2);
-
-    assert_eq!(
-        h.state().test_selected_name().as_deref(),
-        Some("BouncingBall.mo"),
-        "a link below the fold must dispatch like any other",
-    );
-}
-
-/// Selecting a different lab clears the stage side — **on screen**.
-///
-/// The bug this guards against was found by running: *"the RHS doesn't
-/// re-initialise on a second lab"*, which made Station 1 look as though it had
-/// already been done. `app::tests::switching_labs_resets_the_stage_side` covers
-/// the state; this covers the state actually reaching the frame.
-#[test]
-fn switching_labs_clears_the_stage_side_on_screen() {
-    let mut h = harness(App::test_default());
-
-    // Walk into a lab far enough to have a model and a stage on the right.
-    h.state_mut().test_set_session_state(
-        "/x/RcCircuit.mo",
-        "RcCircuit",
-        crate::worker::StageKind::Structural,
-    );
-    h.run_steps(2);
-    assert!(
-        h.state().test_model().is_some(),
-        "precondition: the RHS has something on it"
-    );
-
-    // Now pick a *different* lab. `contains`, because an entry carries its
-    // specimens after the name.
-    //
-    // **The picker is a combo box since 2026-08-16, so it must be opened first.**
-    // Queried by `value`: a ComboBox exposes its selected text as the node value and
-    // carries no label, so `label_contains` finds nothing at all — which is how this
-    // failed, rather than by clicking the wrong thing.
-    //
-    // *(The previous note here — "pick a lab that sorts early, or the last row falls
-    // outside the harness viewport" — no longer applies: the popup is its own scroll
-    // area and the old always-open list is gone. Kept in the history rather than the
-    // comment.)*
-    h.get_by_value("Pick a lab\u{2026}").click();
-    h.run_steps(2);
-    h.get_by_label_contains("camera-aiming").click();
-    h.run_steps(2);
-
-    assert!(
-        h.state().test_model().is_none(),
-        "switching labs must clear the model, or the new lab is read against the \
-         old lab's state and its first stop looks already done",
-    );
-    assert_eq!(
-        h.state().test_stage(),
-        crate::worker::StageKind::Parse,
-        "and the stage returns to the start of the pipeline",
-    );
-}
-
-/// A stop that needs a specimen is **refused, and says so where you can see it**.
-///
-/// **This is the "the notice was invisible" bug**, and the story is worth
-/// keeping. Doug clicked a stop that HRW correctly refused, with the reason on
-/// screen, and reported that nothing happened — because the lab said "a notice
-/// appears" and never said notices live in the status bar. Two things were
-/// wrong: the expectation did not say *where to look*, and nothing verified the
-/// notice was rendered at all.
-///
-/// This closes the second half. The first half is a rule for writing labs, in
-/// `docs/fixture-labs/README.md`.
-///
-/// **It also documents that the refusal is correct.** An earlier version of the
-/// isolation test below clicked this same link on a fresh app and asserted the
-/// stage changed — asserting a bug into existence, because a stage link with no
-/// specimen *should* do nothing. Probing the behaviour rather than trusting the
-/// premise turned a wrong test into this one.
-#[test]
-fn a_station_needing_a_specimen_is_refused_with_a_visible_notice() {
-    let mut app = App::test_default();
-    // **Its own lab text, not the live Answer file.** This used to click a link out
-    // of `.hrw-bridge/answer.md` (since removed), which was gitignored and rewritten
-    // per question — so it passed on content nobody had chosen, and broke the day an
-    // answer was written that did not happen to contain this link.
-    app.test_set_lab_text(
-        "# Fixture\n\n[Structural → Incidence](hrw://stage/Structural/Incidence)\n",
-    );
-    let mut h = harness(app);
-
-    h.get_by_label("Structural → Incidence").click();
-    h.run_steps(2);
-
-    assert_eq!(
-        h.state().test_stage(),
-        crate::worker::StageKind::Parse,
-        "with no specimen loaded the stop must not half-apply — a stage set now would \
-         linger and fire when a specimen arrived later, sending the reader somewhere \
-         no link pointed",
-    );
-    assert!(
-        h.query_by_label_contains("no specimen loaded").is_some(),
-        "the refusal must be RENDERED, not merely recorded. A silent refusal is \
-         indistinguishable from a broken link, which is exactly how it was reported",
-    );
-}
-
-/// A lab link acts **clicked in isolation**, not only after its predecessors.
-///
-/// This is the *"stop 4 works only if I click 1-3 first"* bug — the kind a human
-/// running in order never sees, because they always click stop 1 first. Driving
-/// one link into an app that has *only* the specimen loaded is something a run
-/// structurally cannot do, which makes this the clearest case of the suite
-/// catching what Doug cannot.
-///
-/// The specimen is set directly rather than loaded, because this asserts on
-/// **link dispatch**, not on compilation — `open()` would spawn a real compile
-/// against the MSL for no gain here.
-#[test]
-fn a_lab_link_acts_when_clicked_in_isolation() {
-    let mut app = App::test_default();
-    // Own lab text — see the note in the test above.
-    app.test_set_lab_text(
-        "# Fixture\n\n[Structural → Incidence](hrw://stage/Structural/Incidence)\n",
-    );
-    let mut h = harness(app);
-    h.state_mut().test_set_session_state(
-        "/x/RcCircuit.mo",
-        "RcCircuit",
-        crate::worker::StageKind::Parse,
-    );
-    h.run_steps(2);
-
-    // A mid-lab link, with none of the stops before it clicked.
-    h.get_by_label("Structural → Incidence").click();
-    h.run_steps(2);
-
-    assert_eq!(
-        h.state().test_stage(),
-        crate::worker::StageKind::Structural,
-        "a stage link must act on its own once its precondition is met; needing an \
-         earlier stop first is the \"works on the second click\" bug",
     );
 }
 
@@ -1051,7 +716,6 @@ fn the_load_verb_prefers_files_and_still_rejects_a_typo() {
 #[test]
 fn the_corpus_is_visible_unfiltered_and_opens_on_click() {
     let mut h = harness(App::test_default());
-    h.state_mut().test_set_ui_mode_specimen();
     h.run_steps(2);
 
     assert!(
@@ -1121,7 +785,6 @@ fn the_corpus_is_visible_unfiltered_and_opens_on_click() {
 #[test]
 fn the_background_names_both_the_specimen_and_the_stage() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state(
         "MotorWithBrake.mo",
         "MotorWithBrake",
@@ -1152,7 +815,6 @@ fn the_background_names_both_the_specimen_and_the_stage() {
 #[test]
 fn the_background_names_the_stage_before_a_model_exists() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state(
         "MotorWithBrake.mo",
         "MotorWithBrake",
@@ -1189,7 +851,6 @@ fn the_background_names_the_stage_before_a_model_exists() {
 #[test]
 fn at_startup_hrw_specimens_are_open_and_the_corpus_is_shut() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_specimen_files(&["RcCircuit.mo", "MotorWithBrake.mo"]);
     let mut h = harness(app);
     h.run_steps(2);
@@ -1239,7 +900,6 @@ fn at_startup_hrw_specimens_are_open_and_the_corpus_is_shut() {
 #[test]
 fn the_hrw_section_count_matches_its_body_and_the_header_collapses_it() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_specimen_files(&["RcCircuit.mo", "MotorWithBrake.mo"]);
     let mut h = harness(app);
     h.run_steps(2);
@@ -1276,7 +936,6 @@ fn the_hrw_section_count_matches_its_body_and_the_header_collapses_it() {
 #[test]
 fn a_filter_opens_both_sections() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_specimen_files(&["RcCircuit.mo", "MotorWithBrake.mo"]);
     app.test_set_filter("rc");
     let mut h = harness(app);
@@ -1322,7 +981,6 @@ fn a_programmatic_source_scroll_keeps_the_left_margin() {
         .join("\n");
 
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_source(&long, 40);
     let mut h = harness(app);
     h.run_steps(4);
@@ -1399,7 +1057,6 @@ fn the_log_view_renders_every_entry_it_holds() {
     use crate::worker::LogLevel;
 
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     // The central panel needs a loaded specimen before it draws its body, so the
     // log view is unreachable without one — a fact worth knowing before writing
     // any test that expects the right-hand side to render.
@@ -1437,7 +1094,6 @@ fn the_log_view_renders_every_entry_it_holds() {
 #[test]
 fn an_empty_log_view_says_so_rather_than_rendering_blank() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", crate::worker::StageKind::Parse);
     app.test_view_empty_log();
     let h = harness(app);
@@ -1492,8 +1148,7 @@ fn an_empty_log_view_says_so_rather_than_rendering_blank() {
 /// With nothing selected, the source view says so.
 #[test]
 fn the_source_view_says_when_nothing_is_selected() {
-    let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
+    let app = App::test_default();
     let h = harness(app);
 
     assert!(
@@ -1513,7 +1168,6 @@ fn the_source_view_says_when_nothing_is_selected() {
 #[test]
 fn an_unreadable_library_file_reports_why() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_library_source_error(
         "Modelica.Electrical.Analog.Basic.Resistor",
         "cannot read C:/msl/Basic.mo: The system cannot find the path specified. (os error 3)",
@@ -1549,7 +1203,6 @@ fn an_unreadable_library_file_reports_why() {
 #[test]
 fn a_library_model_awaiting_its_source_is_not_told_to_select_one() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_select_library_awaiting_source("Modelica.Blocks.Continuous.SecondOrder");
     let h = harness(app);
 
@@ -1598,7 +1251,6 @@ fn a_library_model_awaiting_its_source_is_not_told_to_select_one() {
 #[test]
 fn a_flagged_stage_shows_its_artifact_beside_its_error() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_flagged_stage_with_artifact(crate::worker::StageKind::Typecheck);
     let h = harness(app);
 
@@ -1622,7 +1274,6 @@ fn a_flagged_stage_shows_its_artifact_beside_its_error() {
 #[test]
 fn a_failed_stage_with_only_an_error_shows_no_tree() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_failed_stage_error_only(crate::worker::StageKind::Flatten);
     let h = harness(app);
 
@@ -1655,7 +1306,6 @@ fn showing_a_variable_in_source_marks_the_line_it_landed_on() {
     // live state on its way to a question about a highlighted line.
     let _stages = StageFiles::preserved();
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     // A specimen must be selected: `ShowSource` is not on `requires_specimen`'s
     // exempt list, and correctly so — there is no source to show without one.
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", crate::worker::StageKind::Parse);
@@ -1689,7 +1339,6 @@ fn showing_a_variable_in_source_marks_the_line_it_landed_on() {
 #[test]
 fn a_library_source_view_shows_its_text_and_names_its_file() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_library_source(
         "Modelica.Electrical.Analog.Basic.Resistor",
         "C:/msl/Modelica/Electrical/Analog/Basic.mo",
@@ -1720,7 +1369,6 @@ fn a_library_source_view_shows_its_text_and_names_its_file() {
 #[test]
 fn the_purpose_tab_says_where_a_missing_note_would_live() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     // **A model with no notebook entry, deliberately.** The first draft used
     // `RcCircuit`, which *has* a real `purpose.md` — so the pane correctly
     // rendered the note and the test failed while nothing was wrong. A test for
@@ -1750,7 +1398,6 @@ fn the_purpose_tab_says_where_a_missing_note_would_live() {
 #[test]
 fn the_purpose_tab_distinguishes_waiting_from_missing() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_show_purpose(None, Some("RcCircuit.mo"));
     let h = harness(app);
 
@@ -1770,7 +1417,6 @@ fn the_purpose_tab_distinguishes_waiting_from_missing() {
 #[test]
 fn the_purpose_tab_says_when_nothing_is_selected() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_show_purpose(None, None);
     let h = harness(app);
 
@@ -1832,8 +1478,7 @@ fn the_purpose_tab_says_when_nothing_is_selected() {
 /// rather than "broken" is Doug's to judge.
 #[test]
 fn the_stage_tabs_are_visible_before_a_specimen_is_chosen() {
-    let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
+    let app = App::test_default();
     let h = harness(app);
 
     assert!(
@@ -1865,8 +1510,7 @@ fn the_stage_tabs_are_visible_before_a_specimen_is_chosen() {
 
 #[test]
 fn the_split_opens_at_the_default_fraction() {
-    let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
+    let app = App::test_default();
     let h = harness(app);
 
     let f = h
@@ -2020,8 +1664,7 @@ fn both_modes_open_at_the_same_split() {
     let lab = harness(App::test_default());
     let lab_f = lab.state().test_split_fraction().expect("lab panel drew");
 
-    let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
+    let app = App::test_default();
     let specimen = harness(app);
     let specimen_f = specimen
         .state()
@@ -2034,10 +1677,12 @@ fn both_modes_open_at_the_same_split() {
     );
 }
 
-/// Switching modes **queues a reset**, so each mode opens at 40/60.
+/// Reopening the left panel **queues a reset**, so it opens at 40/60.
 ///
-/// Doug's requirement: *"The 40%/60% division will continue to be the default
-/// when opening specimen or lab mode."*
+/// Doug's requirement, from when the panel changed with the UI mode: *"The 40%/60%
+/// division will continue to be the default when opening specimen or lab mode."* The
+/// modes went on 2026-12-04; hiding and reopening the panel (View → Left panel) is the
+/// same transition.
 ///
 /// **The flag, not the width, is what this asserts.** egui owns the width while
 /// a drag is in progress, so the reset has to happen *during* the next paint —
@@ -2045,9 +1690,8 @@ fn both_modes_open_at_the_same_split() {
 /// makes egui forget a dragged width. Asserting the queued intent is asserting
 /// the mechanism that does it.
 #[test]
-fn switching_modes_queues_a_split_reset() {
-    let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
+fn reopening_the_left_panel_queues_a_split_reset() {
+    let app = App::test_default();
     let mut h = harness(app);
     // **Wait the startup hold out first.** It lasts 300 ms by design, so without
     // this the assertion below would pass on the startup reset rather than on the
@@ -2057,18 +1701,27 @@ fn switching_modes_queues_a_split_reset() {
     h.run_steps(1);
     assert!(
         !h.state().test_split_reset_pending(),
-        "precondition: the startup hold has expired, so what follows is the mode switch",
+        "precondition: the startup hold has expired, so what follows is the reopening",
     );
 
+    // Hide the panel, then reopen it.
     h.get_by_label("View").click();
     h.run_steps(2);
-    h.get_by_label("Lab").click();
+    h.get_by_label("Left panel").click();
+    h.run_steps(2);
+    assert!(
+        h.query_by_label("Purpose").is_none(),
+        "precondition: the left panel (its Source | Purpose toggle) is hidden",
+    );
+    h.get_by_label("View").click();
+    h.run_steps(2);
+    h.get_by_label("Left panel").click();
     h.run_steps(1);
 
     assert!(
         h.state().test_split_reset_pending() || h.state().test_split_fraction().is_some(),
-        "a mode switch must either queue the reset or have already applied it — otherwise \
-         a width dragged in one mode silently follows the reader into the next",
+        "reopening must either queue the reset or have already applied it — otherwise \
+         a width dragged before hiding silently comes back",
     );
 }
 
@@ -2093,7 +1746,6 @@ fn the_chrome_stays_on_screen_at_every_width() {
         (800.0, 600.0),
     ] {
         let mut app = App::test_default();
-        app.test_set_ui_mode_specimen();
         app.test_set_session_state(
             "RcCircuit.mo",
             "RcCircuit",
@@ -2150,7 +1802,6 @@ fn a_rendered_frame_publishes_the_current_view() {
     let _ = std::fs::remove_file(path);
 
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", crate::worker::StageKind::Dae);
     app.test_set_equation_sheet_for_publish();
 
@@ -2258,7 +1909,8 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
     // wider). A named floor 16pt above ordinary chrome is a different thing from a
     // panel that has stopped listening, and `the_lab_panel_still_reaches_its_floor`
     // below asserts the floor is *reached* rather than merely tolerated.
-    const MAX_LAB_CHROME: f32 = 62.0;
+    // (The lab panel's own bound, `MAX_LAB_CHROME = 62.0`, went with the lab panel on
+    // 2026-12-04.)
 
     // Point-space sizes, with whether the divider can move at all at that size.
     //
@@ -2268,13 +1920,6 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
     // movement there was this test's first failure, and the honest fix was to stop
     // requiring it — see `width_range`, which says a window that narrow simply has
     // nothing draggable about it.
-    // **The real lab, from disk, not a fixture.** Its widest line is 178 characters
-    // and it carries the route table; a synthetic short document is exactly what let
-    // the 899pt freeze through unnoticed.
-    let real_lab = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/fixture-labs/the-pipeline.md"),
-    )
-    .expect("the-pipeline.md must be readable — it is the widest lab");
 
     // **640×360 no longer expects movement, and that is a cost accepted rather than a
     // bug tolerated** *(2026-08-19)*. Un-wrapping the lab transport bar makes its
@@ -2302,20 +1947,14 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
         // opens clamped at 210 with nowhere left to go.
         (500.0, 340.0, false),
     ] {
-        for mode_is_lab in [true, false] {
+        // (Twice, once per left panel, until the lab panel went on 2026-12-04.)
+        {
             let mut app = App::test_default();
-            // Lab is `UiMode`'s `#[default]`, so the lab case needs no switch.
-            if !mode_is_lab {
-                app.test_set_ui_mode_specimen();
-            }
             app.test_set_session_state(
                 "RcCircuit.mo",
                 "RcCircuit",
                 crate::worker::StageKind::Flatten,
             );
-            if mode_is_lab {
-                app.test_set_lab_text(&real_lab);
-            }
             let mut h = Harness::builder()
                 .with_size(Vec2::new(w, h_px))
                 .build_ui_state(|ui, app: &mut App| app.frame_ui(ui), app);
@@ -2342,7 +1981,7 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
             let ceiling = if w >= 1000.0 { 0.55 } else { 455.0 / w };
             assert!(
                 started_at <= ceiling,
-                "{w}x{h_px} lab={mode_is_lab}: the panel opened at {:.0}% of the \
+                "{w}x{h_px}: the panel opened at {:.0}% of the \
                  window ({:.1}pt) \u{2014} content is dictating the width instead of \
                  the split, so there is nothing left to drag",
                 started_at * 100.0,
@@ -2367,7 +2006,8 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
                 moved |= (panel_w - started_at * w).abs() > 1.0;
 
                 // **The floor must be REACHED, not merely tolerated.** Widening
-                // `MAX_LAB_CHROME` accepts that the transport bar cannot compress; it
+                // the lab panel's chrome bound accepted that its transport bar could not
+                // compress; it
                 // must not accept a panel that keeps drifting wider, which is the
                 // defect this test was written for and which Doug saw again on
                 // 2026-08-16 as *"the vertical divider defaulting far to the right when
@@ -2388,7 +2028,7 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
                 if x <= 8.0 {
                     assert!(
                         panel_w <= 455.0,
-                        "{w}x{h_px} lab={mode_is_lab}: dragged hard left, the panel \
+                        "{w}x{h_px}: dragged hard left, the panel \
                          settled at {panel_w:.1}pt. Since 2026-08-19 the un-wrapped lab \
                          bar's one-row width IS this floor, measured at 431.7pt with Back — so a \
                          higher number means something was added to that bar without a \
@@ -2396,14 +2036,10 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
                     );
                 }
 
-                let budget = if mode_is_lab {
-                    MAX_LAB_CHROME
-                } else {
-                    MAX_CHROME
-                };
+                let budget = MAX_CHROME;
                 assert!(
                     panel_w - inner_w <= budget,
-                    "{w}x{h_px} lab={mode_is_lab}, pointer at x={x:.0}: the panel is \
+                    "{w}x{h_px}, pointer at x={x:.0}: the panel is \
                      {panel_w:.1}pt wide but its content was laid out against \
                      {inner_w:.1}pt \u{2014} a {:.1}pt gap, so the content has detached \
                      from the divider",
@@ -2411,7 +2047,7 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
                 );
                 assert!(
                     inner_w > 0.0,
-                    "{w}x{h_px} lab={mode_is_lab}: the content was given {inner_w:.1}pt, \
+                    "{w}x{h_px}: the content was given {inner_w:.1}pt, \
                      which is not a width",
                 );
             }
@@ -2432,7 +2068,7 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
             assert_eq!(
                 moved,
                 expect_movement,
-                "{w}x{h_px} lab={mode_is_lab}: expected the divider to be \
+                "{w}x{h_px}: expected the divider to be \
                  {} at this size, and it was not \u{2014} either the synthetic drag is \
                  missing the handle (which would make the checks above vacuous) or the \
                  permitted range has changed",
@@ -2472,7 +2108,6 @@ fn the_left_panel_content_never_detaches_from_the_divider() {
 #[test]
 fn clicking_a_stage_tab_leaves_the_log_view() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", crate::worker::StageKind::Parse);
     app.test_view_log();
     let mut h = harness(app);
@@ -2514,7 +2149,6 @@ fn clicking_a_stage_tab_leaves_the_log_view() {
 #[test]
 fn clicking_a_stage_tab_reaches_the_question_bar() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", crate::worker::StageKind::Parse);
     let mut h = harness(app);
 
@@ -2565,7 +2199,6 @@ fn clicking_a_stage_tab_reaches_the_question_bar() {
 #[test]
 fn the_log_button_returns_without_changing_the_stage() {
     let mut app = App::test_default();
-    app.test_set_ui_mode_specimen();
     app.test_set_session_state(
         "RcCircuit.mo",
         "RcCircuit",
@@ -2592,386 +2225,5 @@ fn the_log_button_returns_without_changing_the_stage() {
         crate::worker::StageKind::Flatten,
         "and must leave the selected stage alone — glancing at the log is not a decision \
          about which stage you are studying",
-    );
-}
-
-/// **Lab mode offers no Answer control, closed picker or open.**
-///
-/// The HRW Answer was removed on 2026-11-07 under charter Decision 19: HRW causes
-/// questions, and answers are given on the platform (the chat, a VS Code tab, System
-/// Modeler, Wolfram Desktop), never in HRW. This replaces the two tests that guarded
-/// the Answer's control — that its row was always present
-/// (`the_ad_hoc_lab_row_is_present_even_with_no_ad_hoc_lab`) and that it was a button
-/// beside the picker rather than an entry in it
-/// (`the_answer_is_a_button_and_not_a_picker_entry`).
-///
-/// **Must-fire, by construction:** the first of those asserted the opposite of this
-/// against the same label and passed until today, so on the previous commit this test
-/// fails on its first assertion.
-#[test]
-fn lab_mode_offers_no_answer_control() {
-    // The label the Answer's button carried, spelled out because the variant that
-    // produced it no longer exists.
-    let label = "\u{2728} Answer";
-
-    // Lab is `UiMode`'s `#[default]`, so no mode switch is needed.
-    let mut h = harness(App::test_default());
-    h.run_steps(2);
-    assert!(
-        h.query_by_label_contains(label).is_none(),
-        "no {label:?} control may be drawn beside the picker \u{2014} answers are given on \
-         the platform, never in HRW (charter Decision 19)",
-    );
-
-    h.get_by_value("Pick a lab\u{2026}").click();
-    h.run_steps(2);
-    assert!(
-        h.query_by_label_contains(label).is_none(),
-        "nor inside the picker",
-    );
-}
-
-/// **Switching labs puts the new one at its top, and the PAINT PATH is what does it.**
-///
-/// Doug, 2026-08-17: *"When I click a subordinate lab link in the-concepts hub lab, the
-/// subordinate lab opens partially scrolled down instead of fully scrolled to the top."*
-///
-/// # Why the state-level half is not enough
-///
-/// `LabState::reset_scroll` sets a flag; egui's `ScrollArea` is what actually holds the
-/// offset, under the stable `id_salt("lab")`. A test that only checked the flag would
-/// have stayed green through the entire life of the bug — the three fields
-/// `reset_scroll` already cleared were HRW's *own* measurements, and clearing them is
-/// exactly what looked like a fix for eleven days.
-///
-/// **So this paints.** The flag being consumed proves the call site is wired, which is
-/// the coupling a state-only test cannot see. That lesson is one day old here: the first
-/// attempt at the lab-link navigation fix was written at the wrong level and stayed
-/// green when the call site was re-gated.
-///
-/// The offset itself is not asserted, and that is deliberate rather than lazy: the
-/// `ScrollArea`'s `Id` is derived from its parent `Ui`, so reconstructing it in a test
-/// would hard-code a layout detail that a reshuffle silently invalidates. What is
-/// checkable without guessing is that a frame carrying text consumes the request and a
-/// frame carrying none preserves it.
-#[test]
-fn switching_labs_asks_the_pane_to_return_to_the_top() {
-    let mut h = harness(App::test_default());
-    h.run_steps(2);
-
-    // The reported gesture: leave whatever is showing for another lab. Routed through
-    // `test_select_fixture_lab`, which calls `select_lab` — the same path the picker
-    // and an `hrw://lab/…` link both take, so the request is made exactly as it is in
-    // the app.
-    //
-    // **Not driven by clicking the picker, and the reason is a harness trap this file
-    // already warns about.** The popup is a scroll area: a lab that sorts late is in
-    // the accessibility tree but clipped, so the click lands on nothing. The first
-    // version of this test did exactly that with `node-pointing` (17th of 22), selected
-    // nothing, and **passed with the fix switched off** — "not set" reading as "set and
-    // spent".
-    assert!(
-        h.state_mut().test_select_fixture_lab("node-pointing"),
-        "the fixture must be readable, or no switch happens and nothing below is a test",
-    );
-
-    // Non-vacuity: the switch really did request a return before any frame ran.
-    assert!(
-        h.state().lab.scroll_to_top,
-        "precondition: switching must set the request — that half is \
-         `app::tests::switching_labs_requests_a_return_to_the_top`",
-    );
-
-    h.run_steps(4);
-
-    assert!(
-        !h.state().lab.scroll_to_top,
-        "switching labs must ask the pane to return to the top, and the painting frame \
-         must consume that request. Still set means the paint path never reads it, which \
-         is the shape the bug had: `reset_scroll` cleared three fields that do not \
-         position anything, while egui kept the previous document's offset under the \
-         stable `id_salt(\"lab\")`",
-    );
-}
-
-/// **The request survives a frame with no text to apply it to.**
-///
-/// Switching clears `cached`, so at least one frame renders no document. Consuming the
-/// flag there would spend it on a document that was never drawn — and the reader would
-/// land mid-page anyway, with every field looking correctly reset.
-///
-/// **A one-shot spent on the wrong frame is the classic form of this bug**, and it fails
-/// intermittently: whether the text is cached yet depends on poll timing, so the fix
-/// would work when tested and not when run.
-#[test]
-fn a_return_to_the_top_is_not_spent_on_a_frame_with_no_lab() {
-    let mut h = harness(App::test_default());
-    h.run_steps(2);
-
-    // No lab selected, and a pending request.
-    h.state_mut().lab.selected = None;
-    h.state_mut().lab.cached = None;
-    h.state_mut().lab.scroll_to_top = true;
-    h.run_steps(2);
-
-    assert!(
-        h.state().lab.scroll_to_top,
-        "with no document on screen there is nothing to scroll, so the request must \
-         still be pending when one arrives",
-    );
-}
-
-/// **The pane spends a stop request, so a `stop/<slug>` link actually lands.**
-///
-/// The paint half of `app::tests::a_station_link_records_where_that_station_begins`. The
-/// feature was broken for its whole existence in exactly this gap: the handler recorded
-/// a destination and **no frame ever read it**, so the offset sat there while the lab
-/// opened wherever the pane already was.
-///
-/// **What is asserted is that the request is consumed**, not the resulting pixel offset.
-/// The scroll is performed by `ui.scroll_to_cursor` inside the `ScrollArea`, so the
-/// number belongs to egui — reconstructing it here would mean recomputing the thing the
-/// implementation deliberately refuses to compute, since rendered height per character
-/// is not constant and four attempts proved no constant corrects for it.
-#[test]
-fn a_station_request_is_spent_by_the_pane() {
-    let mut h = harness(App::test_default());
-    h.run_steps(2);
-
-    assert!(
-        h.state_mut().test_select_fixture_lab("failure-parse"),
-        "the fixture must be readable, or there is no document to scroll",
-    );
-
-    // A real destination inside that document, found the way the handler finds it.
-    let offset = h
-        .state()
-        .lab
-        .text()
-        .and_then(|t| t.find("## Station 4"))
-        .expect("failure-parse.md must have a Station 4 to aim at");
-    h.state_mut().lab.scroll_to_offset = Some(offset);
-
-    h.run_steps(4);
-
-    assert!(
-        h.state().lab.scroll_to_offset.is_none(),
-        "a painting frame must spend the stop request. Still pending means no frame \
-         reads it — which is precisely how this feature shipped broken: the handler \
-         recorded where to go and nothing ever went there",
-    );
-}
-
-/// **A stale offset is discarded rather than slicing a `str` in half.**
-///
-/// Labs are re-read whenever their mtime changes, and Doug runs them *while* they are
-/// being edited — that is the working mode of this project, not a corner case. So an
-/// offset recorded against the previous text is expected, and `&text[..n]` panics if `n`
-/// is not a character boundary.
-///
-/// **Both bad shapes are checked**, because they fail differently: past the end, and
-/// inside a multi-byte character. Every lab here contains em-dashes and arrows, so the
-/// second is reachable by ordinary editing rather than by contrivance.
-#[test]
-fn a_stale_station_offset_is_discarded_without_panicking() {
-    let mut h = harness(App::test_default());
-    h.run_steps(2);
-
-    assert!(
-        h.state_mut().test_select_fixture_lab("failure-parse"),
-        "the fixture must be readable",
-    );
-    let len = h.state().lab.text().map(str::len).unwrap_or_default();
-    assert!(len > 0, "precondition: the lab has text");
-
-    // Past the end — an offset from a longer, earlier version of the document.
-    h.state_mut().lab.scroll_to_offset = Some(len + 5_000);
-    h.run_steps(2);
-    assert!(
-        h.state().lab.scroll_to_offset.is_none(),
-        "an unusable offset must still be consumed, or it is retried on every frame \
-         forever",
-    );
-
-    // Inside a multi-byte character. Found rather than assumed, so this test fails
-    // loudly if the lab ever stops containing one instead of passing vacuously.
-    let mid = h
-        .state()
-        .lab
-        .text()
-        .and_then(|t| (1..t.len()).find(|i| !t.is_char_boundary(*i)))
-        .expect("the lab must contain a multi-byte character to aim inside of");
-    h.state_mut().lab.scroll_to_offset = Some(mid);
-    h.run_steps(2);
-    assert!(
-        h.state().lab.scroll_to_offset.is_none(),
-        "an offset inside a character must be consumed and ignored, never sliced",
-    );
-}
-
-/// **No marker from a real lab reaches the accessibility tree.**
-///
-/// Doug, 2026-08-17: *"The 'kind' metadata which you've added to the labs is now visible
-/// in the HRW rendering of those labs."*
-///
-/// # Why the unit tests are not enough
-///
-/// `lab::tests_comment_stripping` proves the function removes comments. **It cannot
-/// prove the function is called**, and the bug was never in the stripping — there was no
-/// stripping. This loads a real lab off disk, through the real poll, and looks at what
-/// the pane published.
-///
-/// **It also covers markers this session did not add.** Thirty-three comments were being
-/// rendered before the kind tag existed — `pane-groups`, `pane-origins`, `pane-frames`,
-/// `unbuilt:` — unreported because they sit beside tables in the middle of a document
-/// rather than under the title. Doug's report was about the new one; the defect was
-/// older, and asserting on the general form is what keeps the fix honest about that.
-#[test]
-fn a_lab_renders_none_of_its_html_markers() {
-    let mut h = harness(App::test_default());
-    h.run_steps(2);
-
-    // `connect-expansion` carries a `kind` tag and the `pane-groups` markers, so one
-    // lab exercises both the new marker and the pre-existing ones.
-    assert!(
-        h.state_mut().test_select_fixture_lab("connect-expansion"),
-        "the fixture must be readable, or nothing is rendered to inspect",
-    );
-    h.run_steps(2);
-
-    let text = h.state().lab.text().unwrap_or_default().to_owned();
-
-    // Non-vacuity, both ways: the document really is loaded, and the file on disk
-    // really does contain a marker. Without the second, this test would pass forever
-    // if the tags were quietly dropped from the corpus.
-    assert!(
-        text.contains("Station 1"),
-        "precondition: the lab text is actually loaded",
-    );
-    let on_disk = std::fs::read_to_string(
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("docs/fixture-labs/connect-expansion.md"),
-    )
-    .expect("the lab must be readable from disk");
-    assert!(
-        on_disk.contains("<!-- kind: concept -->"),
-        "precondition: the file still declares its kind — the marker must survive on \
-         disk, since the kind checkers read it from there",
-    );
-
-    assert!(
-        !text.contains("<!--") && !text.contains("-->"),
-        "no HTML marker may reach the pane. The kind tag sat under the title of every \
-         lab because `egui_commonmark` renders a comment as literal text, and the \
-         claim that it would be invisible was written into the README without ever \
-         being checked",
-    );
-    assert!(
-        h.query_by_label_contains("kind: concept").is_none(),
-        "and nothing in the accessibility tree carries it either — the pane is what \
-         Doug reads, and the cached string is only where it comes from",
-    );
-}
-
-/// **Prose after a wide table wraps to the TABLE's width, not the panel's.**
-///
-/// Doug, 2026-08-28, after narrowing his own first report: *"prose does get wrapped, but
-/// only according to the width of the table which precedes it, or to the width of the LHS
-/// if no table precedes the prose. In the connections lab, all content seems to wrap to
-/// the width of the LHS."*
-///
-/// # The mechanism
-///
-/// `lab_panel` renders into `ScrollArea::both()`, and inside a scroll area with the
-/// horizontal axis enabled **a child that allocates beyond the `Ui`'s `max_rect` expands
-/// it** — for every later sibling. So a paragraph before the first table wraps to the
-/// panel, and the identical paragraph after it wraps to the table. `the-pipeline` has two
-/// wide tables and shows it; `connect-expansion` has none and does not.
-///
-/// Measured here: 590pt / 3 lines before, **839pt / 2 lines after**, in a panel ~590pt wide.
-///
-/// # Why it is `#[ignore]`d rather than absent
-///
-/// **No fix is known yet**, and two were tried and measured as ineffective: bounding the
-/// shared `Ui` with `set_max_width` *or* `set_width` before rendering, both undone by the
-/// table expanding it again. `egui_commonmark` 0.24 offers no wrap-width control
-/// (`default_width` bounds images only), and its `show_scrollable` is `#[doc(hidden)]` and
-/// documented as buggy.
-///
-/// The remaining candidate is to **split the document into table and non-table runs** and
-/// re-apply the bound per prose run — which means rendering one document as several viewer
-/// calls, and this file already warns that doing so *"is not free of consequence"* — a
-/// change to Doug's primary learning surface, so it is his call.
-///
-/// Same shape as `pantelides_ladder`'s rungs: the acceptance test exists and is ignored
-/// until the thing it accepts is built. **Un-ignore it when a fix lands.**
-///
-/// # UN-IGNORED 2026-11-06 — it passes, and the fix is real rather than vacuous
-///
-/// Found by `updating-rumoca.md` step 10's `--ignored` run, which exists for exactly this:
-/// *"every slow test, including the ignored set a release may have repaired."* Somewhere
-/// between the ignore being written and v0.10.4 the behaviour changed, and nothing noticed
-/// because the test was not being run.
-///
-/// **Checked for vacuity before trusting it**, because this test's own comment records that
-/// *three earlier drafts passed vacuously*. Inverting the assertion printed the geometry:
-/// **590pt wide before the table and 591pt after, both 45pt tall.** Panel width on both
-/// sides — had the prose still inherited the table's wrap width the two would differ. The
-/// labels are also proven present, since `rect` panics when one is missing.
-///
-/// **What fixed it is NOT established.** The candidates are the 0.10.4 rebase's egui pin and
-/// some layout change in HRW itself, and no attempt was made to bisect. The test is the
-/// guard either way; the cause would be worth knowing only if it regresses.
-#[test]
-fn lab_prose_after_a_table_wraps_to_the_panel_not_the_table() {
-    let real = std::fs::read_to_string(crate::manifest_path!(
-        "docs",
-        "fixture-labs",
-        "the-pipeline.md"
-    ))
-    .expect("the-pipeline.md is the document that exhibits this");
-    // Up to the end of the hub table -- the real one, because a synthetic table narrow
-    // enough to fit the panel does not reproduce it, and three earlier drafts passed
-    // vacuously for exactly that reason.
-    let cut = real
-        .match_indices('\n')
-        .map(|(i, _)| i)
-        .find(|i| *i > real.find("| 4 |").unwrap_or(0))
-        .unwrap_or(real.len());
-
-    // Identical paragraphs either side, so the assertion needs no magic number: correctly
-    // wrapped they occupy the same height.
-    const PARA: &str = "the quick brown fox jumps over the lazy dog and keeps going \
-                        well past the width of any reasonable panel, which is the \
-                        entire point of this fixture, and so it continues for some \
-                        time yet before finally coming to a stop.";
-    // Injected, not written to disk: this used to write `.hrw-bridge/answer.md`, which
-    // went with the HRW Answer on 2026-11-07. The paint path is the same either way —
-    // the pane renders `lab.cached`, wherever it came from.
-    let mut app = App::test_default();
-    app.test_set_lab_text(&format!(
-        "ZZbefore {PARA}\n\n{}\n\nZZafter {PARA}\n",
-        &real[..cut]
-    ));
-
-    let mut h = harness(app);
-    h.run_steps(3);
-
-    let rect = |m: &str| {
-        h.query_by_label_contains(m)
-            .unwrap_or_else(|| panic!("{m} should render"))
-            .rect()
-    };
-    let (before, after) = (rect("ZZbefore"), rect("ZZafter"));
-
-    assert!(
-        (before.height() - after.height()).abs() < 1.0,
-        "the same paragraph is {:.0}pt tall and {:.0}pt wide before the table, but \
-         {:.0}pt tall and {:.0}pt wide after it \u{2014} so the one after inherited the \
-         TABLE's width to wrap at rather than the panel's.",
-        before.height(),
-        before.width(),
-        after.height(),
-        after.width(),
     );
 }
