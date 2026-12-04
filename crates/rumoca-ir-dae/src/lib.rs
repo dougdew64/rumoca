@@ -173,8 +173,8 @@ pub use input_policy::InputInitializationPolicy;
 pub use model::initial_parameters::InitialParameterValueView;
 pub use model::{
     ConditionalExpressionOperands, ContinuousOwnerView, CoordinateView, DAE_SCHEMA_VERSION, Dae,
-    DaeConstruction, DaeView, DeclaredCausality, DomainView, Domains, ExpressionKind,
-    ExpressionOperands, ExpressionOperation, ExpressionView, ExternalArgument,
+    DaeConstruction, DaeView, DeclaredCausality, DomainView, Domains, EquationCounts,
+    ExpressionKind, ExpressionOperands, ExpressionOperation, ExpressionView, ExternalArgument,
     ExternalArgumentView, ExternalFunctionBody, ExternalFunctionView, ExternalLanguage,
     ExternalLinkage, FunctionAssignedState, FunctionBody, FunctionBranchFinish,
     FunctionBranchOwner, FunctionBranchView, FunctionConditionalBodyView, FunctionDefinitionValues,

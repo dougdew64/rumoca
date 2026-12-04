@@ -47,6 +47,8 @@ pub mod cache;
 mod codegen_api;
 mod codegen_target;
 mod embedded_packages;
+#[cfg(test)]
+mod dae_construction_trace_tests;
 mod experiment;
 mod instrumentation;
 #[cfg(test)]
