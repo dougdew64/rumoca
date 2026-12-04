@@ -1,0 +1,303 @@
+//! **What Index reduction did with the system Structural analysed** — the stage's
+//! transformation (charter Decision 22), as aggregates over Rumoca's record of the real
+//! preparation (Decision 21): what it was given, how the reducer's search went, what
+//! state selection chose to integrate, and what it hands on.
+//!
+//! Read from the Index reduction stage's value (`worker::preparation::index_reduction_stage`):
+//! the reducer's `search` records (rounds, attempts, selections, the stop), the route
+//! solve lowering took, the states it integrates, the `FormalDerivatives` alias quotient,
+//! and the prepared system's shape. The detailed round-by-round view below it is
+//! `crate::reduction_view`; this module states the transformation in a few sentences,
+//! computed once for egui and the report (Decision 20). Rumoca's names are kept (`direct`,
+//! `holonomic`, `residue`); the stage publishes what each means.
+
+use serde_json::{Value, json};
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+fn usize_of(v: &Value) -> usize {
+    v.as_u64().unwrap_or_default() as usize
+}
+
+/// One reduction the reducer kept: the source equation it acted on, as Rumoca recorded it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptReduction {
+    pub lane: String,
+    /// The equation's text where it is declared.
+    pub excerpt: String,
+    /// `File.mo, line N`, where Rumoca located it.
+    pub place: String,
+}
+
+/// The stage's transformation, read from its record.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct IndexReductionView {
+    pub given_equations: usize,
+    /// How many equations the given system's matching left over (0 when it sorted).
+    pub given_left_over: usize,
+    pub given_states: usize,
+    /// The residue at the start of each round, with its lane.
+    pub rounds: Vec<(String, usize)>,
+    /// How the search stopped, in Rumoca's word (`sorted`), if it said.
+    pub stopped: Option<String>,
+    pub attempts: usize,
+    pub kept: Vec<KeptReduction>,
+    pub route: Vec<String>,
+    pub integrated: Vec<String>,
+    /// The `FormalDerivatives` quotient: variables merged and representatives.
+    pub formal_quotient: Option<(usize, usize)>,
+    /// The prepared system: equations, unknowns, blocks, coupled blocks.
+    pub handed_on: Option<(usize, usize, usize, usize)>,
+}
+
+impl IndexReductionView {
+    /// Build from the Index reduction stage's value. `None` when it carries no search
+    /// (the stage did not run).
+    pub fn build(stage: &Value) -> Option<Self> {
+        let search = stage["search"].as_array()?;
+        let before = &stage["before"];
+        let given_equations = before["n_equations"]
+            .as_u64()
+            .map(|n| n as usize)
+            .or_else(|| before["incidence"]["rows"].as_array().map(Vec::len))
+            .unwrap_or_default();
+        let given_left_over = before["error"]["unmatched_equation_ids"]
+            .as_array()
+            .map_or(0, Vec::len);
+        let mut view = IndexReductionView {
+            given_equations,
+            given_left_over,
+            given_states: usize_of(&before["n_states"]),
+            route: stage["route"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|r| r.as_str().map(str::to_owned))
+                .collect(),
+            integrated: stage["integrated"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|r| r.as_str().map(str::to_owned))
+                .collect(),
+            ..Default::default()
+        };
+        for record in search {
+            match record["kind"].as_str() {
+                Some("round") => view.rounds.push((
+                    record["lane"].as_str().unwrap_or_default().to_owned(),
+                    usize_of(&record["residue"]),
+                )),
+                Some("attempt") => view.attempts += 1,
+                Some("selected") => {
+                    let at = &record["identity"]["declared_at"];
+                    let file = at["file"]
+                        .as_str()
+                        .and_then(|f| f.rsplit('/').next())
+                        .unwrap_or("?");
+                    view.kept.push(KeptReduction {
+                        lane: record["lane"].as_str().unwrap_or_default().to_owned(),
+                        excerpt: at["excerpt"].as_str().unwrap_or_default().to_owned(),
+                        place: format!("{file}, line {}", usize_of(&at["line"])),
+                    });
+                }
+                Some("stopped") => {
+                    view.stopped = record["outcome"]["kind"].as_str().map(str::to_owned);
+                }
+                _ => {}
+            }
+        }
+        view.formal_quotient = stage["alias_quotients"]
+            .as_array()
+            .and_then(|q| q.first())
+            .map(|q| {
+                let classes = q["classes"].as_array().map_or(0, |c| {
+                    c.iter().filter(|c| c.get("quotiented").is_some()).count()
+                });
+                (usize_of(&q["eliminated"]), classes)
+            });
+        let after = &stage["after"];
+        if after.is_object() {
+            view.handed_on = Some((
+                usize_of(&after["n_equations"]),
+                usize_of(&after["n_unknowns"]),
+                after["blocks"].as_array().map_or(0, Vec::len),
+                usize_of(&after["coupled_block_count"]),
+            ));
+        }
+        Some(view)
+    }
+
+    /// **The transformation in a few sentences**, every count read from the record.
+    pub fn summary(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        out.push(if self.given_left_over > 0 {
+            format!(
+                "Index reduction was given the system Structural analysed: {}, of which a \
+                 maximum matching left {} over, so it cannot be sorted as it stands.",
+                plural(self.given_equations, "equation", "equations"),
+                self.given_left_over,
+            )
+        } else {
+            format!(
+                "Index reduction was given the system Structural analysed: {}, which a \
+                 maximum matching already paired completely.",
+                plural(self.given_equations, "equation", "equations"),
+            )
+        });
+        if self.rounds.is_empty() {
+            out.push("The reducer ran no round: nothing needed reducing.".to_owned());
+        } else {
+            let lanes: Vec<String> = {
+                let mut counts: Vec<(String, usize)> = Vec::new();
+                for (lane, _) in &self.rounds {
+                    match counts.iter_mut().find(|(l, _)| l == lane) {
+                        Some((_, n)) => *n += 1,
+                        None => counts.push((lane.clone(), 1)),
+                    }
+                }
+                counts
+                    .into_iter()
+                    .map(|(lane, n)| format!("{n} in the {lane} lane"))
+                    .collect()
+            };
+            let residues: Vec<String> = self.rounds.iter().map(|(_, r)| r.to_string()).collect();
+            let mut search = format!(
+                "Rumoca's reducer ran {} ({}); the residue at the start of each round went {}",
+                plural(self.rounds.len(), "round", "rounds"),
+                lanes.join(", "),
+                residues.join(" \u{2192} "),
+            );
+            match &self.stopped {
+                Some(how) => search.push_str(&format!(", and the search stopped: {how}.")),
+                None => search.push('.'),
+            }
+            out.push(search);
+            out.push(format!(
+                "It tried {} and kept {}.",
+                plural(self.attempts, "reduction", "reductions"),
+                self.kept.len()
+            ));
+        }
+        if !self.route.is_empty() {
+            let mut chose = format!("Solve lowering's route: {}.", self.route.join(", then "));
+            if !self.integrated.is_empty() {
+                chose.push_str(&format!(
+                    " It integrates {} ({}){}.",
+                    plural(self.integrated.len(), "coordinate", "coordinates"),
+                    self.integrated.join(", "),
+                    if self.given_states > 0 {
+                        format!(
+                            ", where the DAE declared {}",
+                            plural(self.given_states, "state", "states")
+                        )
+                    } else {
+                        String::new()
+                    }
+                ));
+            }
+            out.push(chose);
+        }
+        if let Some((merged, classes)) = self.formal_quotient
+            && merged > 0
+        {
+            out.push(format!(
+                "After constructing formal derivatives, state selection's alias quotient \
+                 merged {} onto {}.",
+                plural(merged, "variable", "variables"),
+                plural(classes, "representative", "representatives"),
+            ));
+        }
+        if let Some((equations, unknowns, blocks, coupled)) = self.handed_on {
+            out.push(format!(
+                "It hands on {} in {}, sorted into {} ({} coupled).",
+                plural(equations, "equation", "equations"),
+                plural(unknowns, "unknown", "unknowns"),
+                plural(blocks, "block", "blocks"),
+                coupled,
+            ));
+        }
+        out
+    }
+
+    /// Draw the summary and the kept reductions, in egui, above the detailed search
+    /// (`crate::reduction_view`).
+    pub(crate) fn ui(&self, ui: &mut eframe::egui::Ui) {
+        for line in self.summary() {
+            ui.label(line);
+        }
+        if !self.kept.is_empty() {
+            ui.add_space(4.0);
+            ui.strong("The reductions it kept");
+            for k in &self.kept {
+                ui.horizontal(|ui| {
+                    ui.label(eframe::egui::RichText::new(&k.excerpt).monospace());
+                    ui.weak(format!("{} \u{00b7} {} lane", k.place, k.lane));
+                });
+            }
+        }
+        ui.add_space(8.0);
+        ui.separator();
+    }
+
+    /// The report's form.
+    pub fn to_json(&self) -> Value {
+        json!({
+            "summary": self.summary(),
+            "kept": self.kept.iter().map(|k| json!({
+                "lane": k.lane, "excerpt": k.excerpt, "place": k.place,
+            })).collect::<Vec<_>>(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// **The summary states what the stage was given, how the search went, what state
+    /// selection chose and what it hands on**, each from the record.
+    #[test]
+    fn the_summary_states_the_transformation() {
+        let stage = json!({
+            "before": { "n_equations": 5, "n_states": 2,
+                        "error": { "unmatched_equation_ids": ["f_x[4]"] } },
+            "search": [
+                { "kind": "round", "lane": "direct", "residue": 2 },
+                { "kind": "attempt" },
+                { "kind": "attempt" },
+                { "kind": "selected", "lane": "direct", "identity": { "declared_at": {
+                    "file": "lib/Gear.mo", "line": 16, "excerpt": "phi_a = ratio*phi_b" } } },
+                { "kind": "stopped", "outcome": { "kind": "sorted" } },
+            ],
+            "route": ["reducer accepted the system"],
+            "integrated": ["x"],
+            "alias_quotients": [{ "eliminated": 3, "classes": [{ "quotiented": {} }] }],
+            "after": { "n_equations": 6, "n_unknowns": 6, "blocks": [1, 2], "coupled_block_count": 1 },
+        });
+        let view = IndexReductionView::build(&stage).unwrap();
+        assert_eq!(view.kept[0].place, "Gear.mo, line 16");
+        let s = view.summary().join("\n");
+        assert!(
+            s.contains("5 equations, of which a maximum matching left 1 over"),
+            "{s}"
+        );
+        assert!(s.contains("1 round (1 in the direct lane)"), "{s}");
+        assert!(s.contains("the search stopped: sorted"), "{s}");
+        assert!(s.contains("It tried 2 reductions and kept 1."), "{s}");
+        assert!(
+            s.contains("integrates 1 coordinate (x), where the DAE declared 2 states"),
+            "{s}"
+        );
+        assert!(
+            s.contains("merged 3 variables onto 1 representative"),
+            "{s}"
+        );
+        assert!(
+            s.contains("hands on 6 equations in 6 unknowns, sorted into 2 blocks (1 coupled)"),
+            "{s}"
+        );
+    }
+}
