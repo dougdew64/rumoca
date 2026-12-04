@@ -405,6 +405,11 @@ impl ScreenshotState {
     }
 }
 
+/// How often the waker stats the request file. A quarter second is well under human
+/// notice. (It borrowed the lab panel's poll interval until the labs left HRW,
+/// 2026-12-04.)
+const REQUEST_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(250);
+
 /// Wake the UI thread whenever the request file changes. See [`ScreenshotState::new`].
 ///
 /// Runs for the life of the process. There is nothing to shut down: it holds only a
@@ -416,7 +421,7 @@ fn spawn_waker(ctx: egui::Context) {
         .spawn(move || {
             let mut seen: Option<SystemTime> = None;
             loop {
-                std::thread::sleep(crate::app::LAB_POLL_INTERVAL);
+                std::thread::sleep(REQUEST_POLL_INTERVAL);
                 let mtime = std::fs::metadata(bridge::SCREENSHOT_REQUEST_FILE)
                     .ok()
                     .and_then(|m| m.modified().ok());

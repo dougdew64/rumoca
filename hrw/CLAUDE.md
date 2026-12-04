@@ -889,6 +889,11 @@ the next phase touches — is procedure and lives there.
 >
 > ### ⟶ THE LABS — order, standing constraints, and nothing about progress
 >
+> **HRW NO LONGER SHOWS LABS (Doug, 2026-12-04)**, and has one layout — no Lab, Specimen
+> or Debug mode. The lab files stay until their useful content is folded into the guide's
+> chapters, then go; until then keep their links resolving and do not rework them.
+> `DECISIONS.md`, 2026-12-04. What follows is the labs' history and still binds lab files.
+>
 > **Doug runs labs in compiler-phase order** *(2026-08-22)*: **dae-construction → matching (→
 > matching-live) → blt-ordering → tearing → index-reduction → initialization → solve-lowering →
 > events**. **That is a rule about sequence, not a report on position.** *(It said "which is

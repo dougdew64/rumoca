@@ -755,7 +755,7 @@ first: this line used to read *"invisible in the pane"* as though it were a prop
 format. It was an assumption, never checked, and Doug found the tag sitting under the title of
 every lab. The pre-existing markers — `pane-groups`, `pane-origins`, `unbuilt:` — had been
 rendering for weeks; they went unnoticed only because they sit beside tables mid-document.
-`ui_tests::a_lab_renders_none_of_its_html_markers` now fails if any marker reaches the pane.
+A test failed if any marker reached the pane, until the lab panel left HRW on 2026-12-04.
 Without it, no check can tell *"a concept lab missing its predictions"* from *"a feature lab
 correctly having none."*
 
@@ -923,7 +923,7 @@ guards a sentence, not its emphasis.
 
 ### Tag a Modelica fence `modelica`, and tag nothing else that way
 
-HRW draws fenced blocks itself (`lab_panel::code_block_ui`) and lexes **`modelica` fences only**,
+HRW drew fenced blocks itself (in the lab panel, removed 2026-12-04) and lexed **`modelica` fences only**,
 with `source_view::SourceHighlight` and `colors::syntax_color` — the same pair the specimen source
 pane uses, so the same `connect(src.p, R.p)` looks identical in both places.
 

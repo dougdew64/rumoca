@@ -570,15 +570,20 @@ fn report_context(out: &mut Vec<String>, bridge: &Path, now_ms: u128, hrw_runnin
 
     report_process(out, now_ms, hrw_running);
 
-    let mut place = vec![format!("mode: {}", text(&app["ui_mode"]))];
-    for (label, key) in [("tour", "tour"), ("model", "model"), ("stage", "stage_tab")] {
+    // **No "mode:" since 2026-12-04**: HRW has one layout, so there is no mode to name.
+    let mut place: Vec<String> = Vec::new();
+    for (label, key) in [("model", "model"), ("stage", "stage_tab")] {
         if present(&app[key]) {
             place.push(format!("{label}: {}", text(&app[key])));
         }
     }
     say(
         out,
-        format!("context #{} - {}", text(&ctx["seq"]), place.join(" - ")),
+        if place.is_empty() {
+            format!("context #{}", text(&ctx["seq"]))
+        } else {
+            format!("context #{} - {}", text(&ctx["seq"]), place.join(" - "))
+        },
     );
 
     // **A capture older than the session is not this session's.** `seq` restarts at 0

@@ -194,17 +194,12 @@ pub(crate) enum PointKind {
     Stage,
     /// The specimen as a whole.
     Specimen,
-    /// **A passage of lab prose**, selected in the lab panel and captured with 🎯.
+    /// **Selected text**, pointed at from a region's context menu.
     ///
     /// The first capture shape that is not part of a compile, which is why
-    /// [`PointedAt::stage`] became an `Option` when this landed. Doug asked for it
-    /// after four frictions in asking about lab text: switching to VS Code, finding
-    /// the `.md`, locating the passage in source, and — the one that decided it — a
-    /// bare *"What is this?"* having no referent unless he prefaced it.
-    ///
-    /// **The text is the rendered prose, not the markdown source**, on his ruling:
-    /// egui hands back what the pane displays. Locating it in the source is Claude's
-    /// job; nothing there marks who wrote a passage (retired 2026-08-31, `DECISIONS.md`).
+    /// [`PointedAt::stage`] became an `Option` when it landed (for lab prose, 2026-08-30;
+    /// the lab panel left HRW on 2026-12-04, and the other regions remain). **The text is
+    /// the rendered text**, as egui hands back what the pane displays.
     Selection {
         /// **Where the text came from, declared by the region that rendered it.**
         ///
@@ -215,20 +210,14 @@ pub(crate) enum PointKind {
         /// that has never existed. **An origin cannot be wrong about which region drew it**,
         /// because the region declares it.
         origin: crate::pointing::PointOrigin,
-        /// Whether the text was actually found in the file the origin names.
-        ///
-        /// Only lab prose names one, so this is only ever meaningful there — and there it is
-        /// checked rather than asserted, because a declaration can be right about the region
-        /// and still wrong about the file if the prose has since changed.
-        in_source: bool,
     },
 }
 
 /// What the Question Bar was asked to do, for `App` to perform.
 ///
 /// The **fourth instance** of the render-and-report pattern, after
-/// [`crate::specimen_source`]'s `Option<String>`, [`crate::lab_panel`]'s
-/// `TransportRequest` and [`crate::stage_tabs`]'s `TabClick` — and the first where
+/// [`crate::specimen_source`]'s `Option<String>`, the lab panel's `TransportRequest`
+/// (gone with the lab panel, 2026-12-04) and [`crate::stage_tabs`]'s `TabClick` — and the first where
 /// deferring costs provably nothing, because every one of these was already
 /// performed below the last `ui` call in the function.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -345,7 +334,6 @@ pub(crate) fn question_bar_ui(
     stages: &StageBundle,
     def_index: &BTreeMap<u64, DefInfo>,
     model: Option<&str>,
-    lab: Option<&str>,
 ) -> Option<QuestionBarPress> {
     let mut press: Option<QuestionBarPress> = None;
 
@@ -360,7 +348,7 @@ pub(crate) fn question_bar_ui(
             // Worth saying only when it **differs** from the background
             // stage; otherwise it repeats the line above as if it were a
             // second, independent fact.
-            // **`Some(other)` only.** A lab passage has no stage, so there is no
+            // **`Some(other)` only.** A selection has no stage, so there is no
             // divergence to report and saying "pointed at in Parse" would invent one.
             if let Some(point_stage) = point.stage
                 && point_stage != stage
@@ -388,7 +376,6 @@ pub(crate) fn question_bar_ui(
         ui,
         model,
         Some(stage),
-        lab,
         stage_ir_count(stages),
         def_index.len(),
     );
@@ -486,21 +473,18 @@ pub(crate) fn stage_ir_count(stages: &StageBundle) -> usize {
 /// than in a parallel flag, matching `bridge::Ask::stage`, which is already `None` for
 /// a navigated definition.
 ///
-/// **The lab is background too.** `session.json` has carried the open lab's name
-/// since 2026-08-19 for deixis, so Claude already had it while the bar did not say so —
-/// the under-reporting that prompted this. What is *not* here is the current stop,
-/// declined 2026-08-19 with four reasons; do not add it.
+/// *(It named the open lab too, from 2026-08-30 until the lab panel left HRW on
+/// 2026-12-04.)*
 /// What the **Always** row says, as a string, so the wording is testable without a
 /// frame.
 ///
 /// Split out of the painter on 2026-08-30 for the reason `working-with-doug.md` gives
 /// for the animation views: **move a computation out before adding one in.** Every
-/// claim this row makes — that a stage ran, that a lab is open — is now checkable
+/// claim this row makes — that a stage ran — is now checkable
 /// directly, and the painter is a label.
 pub(crate) fn always_summary(
     model: Option<&str>,
     stage: Option<StageKind>,
-    lab: Option<&str>,
     stage_ir_count: usize,
     def_count: usize,
 ) -> String {
@@ -516,9 +500,6 @@ pub(crate) fn always_summary(
         // No specimen. A stage name here would be a claim that a phase ran.
         (Some(model), None) => parts.push(model.to_owned()),
         (None, None) => {}
-    }
-    if let Some(lab) = lab {
-        parts.push(format!("lab: {lab}"));
     }
     // **Always present, including as zeroes.** They are the standing context Claude
     // reads without being pointed at anything, and a row that omitted them when empty
@@ -553,7 +534,6 @@ pub(crate) fn always_ui(
     ui: &mut egui::Ui,
     model: Option<&str>,
     stage: Option<StageKind>,
-    lab: Option<&str>,
     stage_ir_count: usize,
     def_count: usize,
 ) {
@@ -562,13 +542,13 @@ pub(crate) fn always_ui(
         ui.colored_label(crate::colors::CONTEXT_ALWAYS, "      Always       ");
         ui.colored_label(
             crate::colors::CONTEXT_ALWAYS,
-            always_summary(model, stage, lab, stage_ir_count, def_count),
+            always_summary(model, stage, stage_ir_count, def_count),
         )
         .on_hover_text(
             "True for the whole session, whatever you have clicked. Every pipeline \
              stage's full IR is on disk under .hrw-bridge/stages/, and the DefId table \
-             resolves numeric ids to names. Claude reads these \u{2014} and the specimen, \
-             stage and open lab \u{2014} without you pointing at anything.",
+             resolves numeric ids to names. Claude reads these \u{2014} and the specimen \
+             and stage \u{2014} without you pointing at anything.",
         );
     });
 }
@@ -577,45 +557,26 @@ pub(crate) fn always_ui(
 mod tests {
     use super::*;
 
-    /// **A lab passage records no stage, and the bar claims none.**
-    ///
-    /// [`PointedAt::stage`] became an `Option` for this capture shape, and the whole
-    /// point was refusing the shortcut: storing whichever stage happened to be selected
-    /// would have put *"pointed at in Parse"* into `focus.json` and `session.json`
-    /// about a sentence of prose — which Doug ruled out in advance with *"Accuracy is a
-    /// requirement. No shortcuts. Add types as necessary to ensure accuracy."*
-    ///
-    /// This pins the type-level half — that a passage can be constructed with no stage,
-    /// and that `PointKind` carries the lab so the quotation is never orphaned from
-    /// its document. What the *file* says is
-    /// [`crate::bridge::tests::lab_prose_emits_its_file_and_no_stage`].
+    /// **A selection records no stage, and the bar claims none.** Text pointed at in
+    /// the source or a purpose note is not in a compile phase, so naming one would invent
+    /// a fact — which Doug ruled out with *"Accuracy is a requirement. No shortcuts. Add
+    /// types as necessary to ensure accuracy."* (This was about lab prose until the lab
+    /// panel left HRW on 2026-12-04.)
     #[test]
-    fn a_lab_passage_point_has_no_stage() {
+    fn a_selection_point_has_no_stage() {
         let point = PointedAt {
             seq: 7,
-            target: "Tearing splits each block and takes a Schur complement.".to_owned(),
+            target: "connect(src.p, R.p);".to_owned(),
             kind: PointKind::Selection {
-                in_source: true,
-                origin: crate::pointing::PointOrigin::LabProse {
-                    lab: "the-pipeline".to_owned(),
-                },
+                origin: crate::pointing::PointOrigin::SpecimenSource,
             },
             stage: None,
             request: None,
         };
         assert!(
             point.stage.is_none(),
-            "prose is not in a compile phase, so naming one would invent a fact",
+            "a selection is not in a compile phase, so naming one would invent a fact",
         );
-        match &point.kind {
-            PointKind::Selection { origin, .. } => assert_eq!(
-                origin,
-                &crate::pointing::PointOrigin::LabProse {
-                    lab: "the-pipeline".to_owned()
-                }
-            ),
-            _ => panic!("expected a lab passage"),
-        }
     }
 
     /// **The Always row states only what is true, and states the standing facts even
@@ -632,7 +593,7 @@ mod tests {
     /// instead of reporting none.
     #[test]
     fn always_summary_states_only_what_is_true() {
-        let nothing = always_summary(None, None, None, 0, 0);
+        let nothing = always_summary(None, None, 0, 0);
         assert!(
             !nothing.contains("Parse"),
             "no specimen is loaded, so naming a stage claims a phase ran: {nothing:?}",
@@ -643,7 +604,7 @@ mod tests {
              not omitted: {nothing:?}",
         );
 
-        let loaded = always_summary(Some("RcCircuit"), Some(StageKind::Parse), None, 4, 38855);
+        let loaded = always_summary(Some("RcCircuit"), Some(StageKind::Parse), 4, 38855);
         // **"tab", because the stage is the tab's** (2026-11-07): the bar spans the
         // window now, so its position no longer says the stage came from the tab row.
         assert!(
@@ -652,16 +613,10 @@ mod tests {
         );
 
         // Mid-compile: a stage is selected but no model name has arrived yet.
-        let compiling = always_summary(None, Some(StageKind::Flatten), None, 1, 12);
+        let compiling = always_summary(None, Some(StageKind::Flatten), 1, 12);
         assert!(
             compiling.contains("Flatten tab"),
             "the stage is real even before the model name lands: {compiling:?}",
-        );
-
-        let with_lab = always_summary(None, None, Some("connect-expansion"), 0, 0);
-        assert!(
-            with_lab.contains("lab: connect-expansion"),
-            "an open lab is standing context and is named: {with_lab:?}",
         );
     }
     use egui_kittest::Harness;
@@ -709,7 +664,6 @@ mod tests {
                         &b.stages,
                         &b.defs,
                         Some("MotorWithBrake"),
-                        None,
                     );
                     if press.is_some() {
                         b.reported = press;

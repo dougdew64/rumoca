@@ -3932,7 +3932,7 @@ mod tests {
         };
 
         // `Answer` left this list on 2026-11-07, with the variant (charter Decision 19).
-        let missing: Vec<&str> = ["LabProse", "StagePane", "ModelList", "Log"]
+        let missing: Vec<&str> = ["StagePane", "ModelList", "Log"]
             .into_iter()
             .filter(|v| !constructed(v) && !NOT_YET_ADOPTED.contains(v))
             .collect();
@@ -4897,14 +4897,14 @@ mod tests {
                 }
                 "require" | "forbid" => {}
                 // **`blurb` pins the CATALOGUE SUMMARY, which is derived from position.**
-                // `LabSource::blurb_of` takes a lab's first bolded line, so inserting any
+                // `lab::blurb_of` takes a lab's first bolded line, so inserting any
                 // bolded paragraph above the opening one silently replaces the summary —
                 // once with a mid-sentence fragment. It bit three times on 2026-08-31 and
                 // nothing reported it, so the reflex became regenerating the catalogue
                 // after every prose edit. A prefix is enough: an insertion changes what
                 // comes first, which is exactly what this compares.
                 "blurb" => {
-                    let actual = crate::lab::LabSource::blurb_of(&text);
+                    let actual = crate::lab::blurb_of(&text);
                     if !actual.starts_with(claim) {
                         bad.push(format!(
                             "{lab}'s catalogue blurb starts {actual:?}, not {claim:?} — \
