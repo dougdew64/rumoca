@@ -29,12 +29,17 @@ pub(crate) enum SheetClick {
 /// `has_incidence` decides whether equation rows are clickable at all: without
 /// a Structural stage there is nothing to highlight them *in*. It is computed
 /// by the caller, which owns the two stage groups it reads.
+///
+/// `lit` are the equations to light ([`crate::colors::LIT_FILL`]): those written on the
+/// source line the reader clicked in the left-hand source (2026-12-04, when that view
+/// replaced the Source Map's copy of the source).
 pub(crate) fn equation_sheet_ui(
     ui: &mut egui::Ui,
     sheet: Option<&EquationSheet>,
     has_incidence: bool,
     tracked: Option<&str>,
     highlighted_eq_row: Option<usize>,
+    lit: &[usize],
 ) -> Option<SheetClick> {
     let Some(sheet) = sheet else {
         ui.weak("(no equation sheet)");
@@ -135,21 +140,28 @@ pub(crate) fn equation_sheet_ui(
                 for eq in eqs {
                     let selected = highlighted_eq_row == Some(eq.index);
                     let text = modelica.job(&eq.text);
-                    if has_incidence {
-                        let resp = ui.selectable_label(selected, text);
-                        if resp.clicked() {
-                            click = Some(SheetClick::Equation(if selected {
-                                None
-                            } else {
-                                Some(eq.index)
-                            }));
-                        }
-                        resp.on_hover_text(format!("f_x[{}] — {}", eq.index, &eq.origin));
+                    let frame = if lit.contains(&eq.index) {
+                        egui::Frame::NONE.fill(crate::colors::LIT_FILL)
                     } else {
-                        ui.horizontal(|ui| {
-                            ui.label(text);
-                        });
-                    }
+                        egui::Frame::NONE
+                    };
+                    frame.show(ui, |ui| {
+                        if has_incidence {
+                            let resp = ui.selectable_label(selected, text);
+                            if resp.clicked() {
+                                click = Some(SheetClick::Equation(if selected {
+                                    None
+                                } else {
+                                    Some(eq.index)
+                                }));
+                            }
+                            resp.on_hover_text(format!("f_x[{}] — {}", eq.index, &eq.origin));
+                        } else {
+                            ui.horizontal(|ui| {
+                                ui.label(text);
+                            });
+                        }
+                    });
                 }
             }
 
@@ -303,7 +315,7 @@ mod tests {
         let mut h = Harness::builder()
             .with_size(egui::Vec2::new(1200.0, 900.0))
             .build_ui(move |ui| {
-                equation_sheet_ui(ui, Some(&sheet), has_incidence, None, None);
+                equation_sheet_ui(ui, Some(&sheet), has_incidence, None, None, &[]);
             });
         h.run_steps(2);
         h
@@ -324,7 +336,8 @@ mod tests {
             .with_size(egui::Vec2::new(1200.0, 900.0))
             .build_ui_state(
                 |ui, p: &mut Pane| {
-                    let click = equation_sheet_ui(ui, Some(&p.sheet), true, None, p.highlighted);
+                    let click =
+                        equation_sheet_ui(ui, Some(&p.sheet), true, None, p.highlighted, &[]);
                     if click.is_some() {
                         p.reported = click;
                     }
@@ -442,5 +455,18 @@ mod tests {
             Some(SheetClick::Variable("h".to_string())),
             "a click on a variable name must come back as that name"
         );
+    }
+
+    /// **No sheet says so**, rather than drawing an empty pane. (The Source Map's test
+    /// covered this message until that view went on 2026-12-04.)
+    #[test]
+    fn no_sheet_says_so() {
+        let mut h = Harness::builder()
+            .with_size(egui::Vec2::new(600.0, 400.0))
+            .build_ui(|ui| {
+                equation_sheet_ui(ui, None, false, None, None, &[]);
+            });
+        h.run_steps(2);
+        assert!(h.query_by_label("(no equation sheet)").is_some());
     }
 }

@@ -83,8 +83,8 @@ impl StructuralView {
 // tree-only stage, and that list's own both-directions test is what forced the
 // entry out.
 
-/// Sub-tab selector for the Flatten stage: the readable view (the source beside
-/// Flatten's own equations, `crate::flatten_readable`, the view the compilation report
+/// Sub-tab selector for the Flatten stage: the readable view (Flatten's own equations
+/// beside the tree it is given, `crate::flatten_readable`, the view the compilation report
 /// draws), the replay of connection expansion, or the generic serde tree.
 ///
 /// **The equation sheet and source map were Flatten's until 2026-12-04**, and moved to
@@ -93,10 +93,12 @@ impl StructuralView {
 /// 94, and sorted variables into states and algebraics, which Flatten never does.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum FlattenView {
-    /// The model as written beside the equations Flatten made of it (added 2026-12-04
-    /// for parity with the report; the default, as it is the report's first sight).
+    /// The equations Flatten made beside the tree it is given, the report's Flatten view
+    /// (added 2026-12-04 for parity; the default, as it is the report's first sight). It
+    /// was `Source`, with the model's source as a column, until the left-hand source took
+    /// that job the same day.
     #[default]
-    Source,
+    FlatEquations,
     /// Replay of connection expansion (MLS §9) — where most of a flat model's
     /// equations come from.
     Connections,
@@ -107,34 +109,34 @@ impl FlattenView {
     /// Every variant — see `StructuralView::ALL`.
     #[cfg(test)]
     pub(crate) const ALL: &'static [FlattenView] = &[
-        FlattenView::Source,
+        FlattenView::FlatEquations,
         FlattenView::Connections,
         FlattenView::Tree,
     ];
 }
 
-/// Sub-tab selector for the DAE stage: the readable equation sheet, the source beside
-/// it, or the generic serde tree. Both readable views draw `equation_sheet::EquationSheet`,
-/// which is built from the typed DAE, so this is the stage they describe (they sat under
-/// Flatten until 2026-12-04; see [`FlattenView`]).
+/// Sub-tab selector for the DAE stage: the readable equation sheet, or the generic serde
+/// tree. The sheet is `equation_sheet::EquationSheet`, built from the typed DAE, so this is
+/// the stage it describes (it sat under Flatten until 2026-12-04; see [`FlattenView`]).
+///
+/// **There was a `SourceMap` beside it** — a second copy of the source next to the
+/// sheet. It went the same day (Doug's "one source view"): the left-hand source links its
+/// lines to the sheet instead (`App::source_line_links`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DaeView {
     Equations,
-    SourceMap,
     Tree,
 }
 
 impl DaeView {
     /// Every variant — see `StructuralView::ALL`.
     #[cfg(test)]
-    pub(crate) const ALL: &'static [DaeView] =
-        &[DaeView::Equations, DaeView::SourceMap, DaeView::Tree];
+    pub(crate) const ALL: &'static [DaeView] = &[DaeView::Equations, DaeView::Tree];
 }
 
 pub(crate) fn dae_view_name(v: DaeView) -> &'static str {
     match v {
         DaeView::Equations => "EquationSheet",
-        DaeView::SourceMap => "SourceMap",
         DaeView::Tree => "Tree",
     }
 }
@@ -213,7 +215,7 @@ pub(crate) fn structural_view_name(v: StructuralView) -> &'static str {
 
 pub(crate) fn flatten_view_name(v: FlattenView) -> &'static str {
     match v {
-        FlattenView::Source => "Source",
+        FlattenView::FlatEquations => "FlatEquations",
         FlattenView::Connections => "Connections",
         FlattenView::Tree => "Tree",
     }

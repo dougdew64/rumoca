@@ -4816,6 +4816,7 @@ impl App {
             has_incidence,
             self.find.name.as_deref(),
             self.viewport.highlighted_eq_row,
+            &self.dae_lit_equations(),
         );
 
         match click {
@@ -5394,13 +5395,6 @@ impl App {
     fn dae_content(&self) -> sub_view_rows::DaeContent {
         sub_view_rows::DaeContent {
             equation_sheet: self.cached_equation_sheet.is_some(),
-            // **Spans, not the sheet.** A sheet is built from the DAE whether or not the
-            // specimen's text could be read, and a source map with no lines is an empty
-            // pane rather than a missing one.
-            source_map: self
-                .cached_equation_sheet
-                .as_ref()
-                .is_some_and(|s| !s.source_lines.is_empty()),
         }
     }
 
@@ -5841,12 +5835,12 @@ impl App {
                             && self.viewport.instantiate == InstantiateView::Anatomy
                         {
                             self.instance_view_ui(ui);
-                        } else if flatten_ready && self.viewport.flatten == FlattenView::Source {
+                        } else if flatten_ready
+                            && self.viewport.flatten == FlattenView::FlatEquations
+                        {
                             self.flatten_readable_ui(ui);
                         } else if dae_ready && self.viewport.dae == DaeView::Equations {
                             self.equation_sheet_ui(ui);
-                        } else if dae_ready && self.viewport.dae == DaeView::SourceMap {
-                            self.source_map_ui(ui);
                         } else if flatten_ready && self.viewport.flatten == FlattenView::Connections
                         {
                             self.connection_anim_ui(ui);
@@ -6142,7 +6136,8 @@ impl App {
         // invisible to it.
         let can_point = self.last_selection.is_some();
         let pointing_ctx = ui.ctx().clone();
-        let (tracked, pointing_event) = crate::pointing::region(
+        let line_links = self.source_line_links();
+        let (clicked, pointing_event) = crate::pointing::region(
             ui,
             crate::pointing::PointOrigin::SpecimenSource,
             can_point,
@@ -6159,13 +6154,117 @@ impl App {
                     self.find.source_known.then_some(&self.find.source[..]),
                     &self.identifier_index,
                     &self.problem_lines,
+                    &line_links,
                 )
             },
         );
         self.perform_pointing(&pointing_ctx, pointing_event);
-        if let Some(name) = tracked {
+        if let Some(name) = clicked.identifier {
             self.set_tracked_identifier(name);
         }
+        if let Some(line) = clicked.line {
+            self.on_source_line_clicked(line);
+        }
+    }
+
+    /// The equation sheet, when it is the stage view on screen.
+    fn dae_sheet_showing(&self) -> Option<&equation_sheet::EquationSheet> {
+        (self.stage == StageKind::Dae && self.viewport.dae == DaeView::Equations)
+            .then_some(self.cached_equation_sheet.as_ref())
+            .flatten()
+    }
+
+    /// Flatten's readable view, when it is the stage view on screen and built.
+    fn flatten_view_showing(&self) -> Option<&crate::flatten_view::FlattenView> {
+        (self.stage == StageKind::Flatten
+            && self.viewport.flatten == FlattenView::FlatEquations
+            && self.flatten_content().view)
+            .then_some(self.compile_views.flatten_view.as_ref())
+            .flatten()
+            .and_then(Option::as_ref)
+    }
+
+    /// **How the stage view on screen reaches into the left-hand source** (Doug's "one
+    /// source view", 2026-12-04): the lines its selection lights, and the line numbers
+    /// that link into it. DAE's sheet links each line that produced equations; Flatten's
+    /// view links each `connect` line that formed a connection set. Every other view
+    /// links nothing.
+    fn source_line_links(&self) -> specimen_source::LineLinks {
+        let mut links = specimen_source::LineLinks::default();
+        if let Some(sheet) = self.dae_sheet_showing() {
+            for sl in &sheet.source_lines {
+                let n = sl.equation_indices.len();
+                if n > 0 {
+                    links.links.insert(
+                        sl.line_number,
+                        format!(
+                            "Light the {n} DAE equation{} written on this line",
+                            if n == 1 { "" } else { "s" }
+                        ),
+                    );
+                }
+            }
+            if let Some(line) = self.viewport.highlighted_source_line {
+                links.lit.insert(line);
+            }
+            if let Some(index) = self.viewport.highlighted_eq_row {
+                let lines = sheet
+                    .groups
+                    .iter()
+                    .flat_map(|(_, eqs)| eqs)
+                    .find(|e| e.index == index)
+                    .map(|e| e.source_lines.clone())
+                    .unwrap_or_default();
+                links.lit.extend(lines);
+            }
+        } else if let Some(view) = self.flatten_view_showing() {
+            for c in view.connects.iter().filter(|c| !c.sets.is_empty()) {
+                links.links.insert(
+                    c.line,
+                    "Light the equations of the connection set(s) this connect belongs to"
+                        .to_owned(),
+                );
+            }
+            links
+                .lit
+                .extend(self.viewport.flatten_state.lit.lines.iter().copied());
+        }
+        links
+    }
+
+    /// A linked line number was clicked in the left-hand source: light what the stage
+    /// view on screen relates to it. In DAE's sheet a second click on the same line
+    /// clears it.
+    fn on_source_line_clicked(&mut self, line: u32) {
+        if self.dae_sheet_showing().is_some() {
+            self.viewport.highlighted_source_line =
+                (self.viewport.highlighted_source_line != Some(line)).then_some(line);
+            self.viewport.highlighted_eq_row = None;
+        } else if self.flatten_view_showing().is_some()
+            && let Some(view) = self
+                .compile_views
+                .flatten_view
+                .as_ref()
+                .and_then(Option::as_ref)
+        {
+            self.viewport.flatten_state.light_connect(view, line);
+        }
+    }
+
+    /// The sheet's equations written on the source line the reader clicked, to light.
+    fn dae_lit_equations(&self) -> Vec<usize> {
+        let (Some(sheet), Some(line)) = (
+            self.cached_equation_sheet.as_ref(),
+            self.viewport.highlighted_source_line,
+        ) else {
+            return Vec::new();
+        };
+        sheet
+            .source_lines
+            .iter()
+            .find(|sl| sl.line_number == line)
+            .map(|sl| sl.equation_indices.clone())
+            .unwrap_or_default()
     }
 
     /// Re-emit the focus file from whatever context is currently assembled.
@@ -7144,18 +7243,6 @@ impl App {
         // the find bar shows the name. The matches are computed when next drawn.
     }
 
-    /// Delegates to [`crate::source_map::source_map_ui`], which names the four fields
-    /// this view may touch instead of taking all of `App`.
-    fn source_map_ui(&mut self, ui: &mut egui::Ui) {
-        crate::source_map::source_map_ui(
-            ui,
-            &self.cached_equation_sheet,
-            &self.identifier_index,
-            &self.find.name,
-            &mut self.viewport,
-        );
-    }
-
     /// The Instantiate stage's readable view (`crate::instance_anatomy`), from the same
     /// data the compilation report embeds (`crate::instance_view::build`), built once per
     /// compile.
@@ -7248,6 +7335,11 @@ impl App {
             None => {
                 ui.weak("Flatten produced no value, so there is nothing to draw.");
             }
+        }
+        // An equation of a connection set asks the left-hand source to show the
+        // `connect` line that formed it (its line is lit through `source_line_links`).
+        if let Some(line) = self.viewport.flatten_state.take_source_line() {
+            self.source.scroll_target = Some(line);
         }
     }
 
@@ -7836,16 +7928,15 @@ impl SubView {
                 _ => return None,
             }),
             StageKind::Flatten => Self::Flatten(match slug {
-                "Source" => FlattenView::Source,
+                "FlatEquations" => FlattenView::FlatEquations,
                 "Connections" => FlattenView::Connections,
                 "Tree" => FlattenView::Tree,
                 _ => return None,
             }),
-            // The equation sheet and source map moved here from Flatten on 2026-12-04
-            // (they are built from the DAE), keeping their slugs.
+            // The equation sheet moved here from Flatten on 2026-12-04 (it is built from
+            // the DAE), keeping its slug. Its Source Map sibling went the same day.
             StageKind::Dae => Self::Dae(match slug {
                 "EquationSheet" => DaeView::Equations,
-                "SourceMap" => DaeView::SourceMap,
                 "Tree" => DaeView::Tree,
                 _ => return None,
             }),

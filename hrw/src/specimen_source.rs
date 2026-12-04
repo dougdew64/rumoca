@@ -24,16 +24,46 @@
 //! for `model_list` — so this module renders and reports, and owns no policy about
 //! what following an identifier means.
 //!
-//! [`SourceViewState`] moved with the view, for the same reason
-//! `SOURCE_MAP_SPLIT_FRACTION` moved into [`crate::source_map`]: state used by exactly
-//! one pane is state that pane owns.
+//! [`SourceViewState`] moved with the view: state used by exactly one pane is state
+//! that pane owns.
+//!
+//! # The one source view (2026-12-04)
+//!
+//! **This is the only place HRW draws the model's source.** DAE's Source Map and the
+//! Flatten view's source column were copies, each with its own features; Doug decided on
+//! one. The stage views reach in through [`LineLinks`]: the lines their selection lights,
+//! and the line numbers that link back into them.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use eframe::egui;
 
 use crate::identifier_index as ident_index;
 use crate::source_mentions::{PlacedMention, SourceMention};
+
+/// **How the stage view on screen reaches into this source** (2026-12-04, Doug's "one
+/// source view"): which lines its selection lights, and which line numbers are links
+/// into it. `App` fills it from the stage view showing — DAE's equation sheet, Flatten's
+/// readable view — so the copies of the source those views used to carry could go.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct LineLinks {
+    /// Lines the stage view's selection lights, painted [`crate::colors::LIT_FILL`].
+    pub(crate) lit: BTreeSet<u32>,
+    /// Lines whose number is a link into the stage view, with the hover saying what
+    /// clicking it does. The number rather than the statement is the link, because the
+    /// statement's names are already links (each follows its variable).
+    pub(crate) links: BTreeMap<u32, String>,
+}
+
+/// What a click in the source pane asked for. `App` performs both.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct SourceClick {
+    /// A clickable name: follow it.
+    pub(crate) identifier: Option<String>,
+    /// A line number from [`LineLinks::links`]: light what the stage view relates to it.
+    pub(crate) line: Option<u32>,
+}
 
 /// Everything the **source view** owns.
 ///
@@ -45,7 +75,7 @@ use crate::source_mentions::{PlacedMention, SourceMention};
 /// # Seven fields, not eight
 ///
 /// `identifier_index` looks like it belongs here and does not. It is a **compile
-/// output**, built by the worker and read by `source_map_ui` as well, so it lives
+/// output**, built by the worker and read by the Question Bar and the trees as well, so it lives
 /// with the other results. The test for membership is not "does the source view
 /// use it" but **"is it nobody else's business"**.
 ///
@@ -122,9 +152,9 @@ pub(crate) struct SourceViewState {
 /// merging them — and that is much easier to keep straight in its own
 /// function than buried a thousand lines into a panel closure.
 ///
-/// **Returns the identifier that was clicked, if one was.** The follow itself is
-/// `App`'s to perform — this pane reports the click and does not decide what it
-/// means, the same shape `model_list` already uses.
+/// **Returns what was clicked**: an identifier to follow, or a linked line number
+/// ([`LineLinks`]). Both are `App`'s to perform — this pane reports the click and does not
+/// decide what it means.
 pub(crate) fn specimen_source_ui(
     ui: &mut egui::Ui,
     source: &mut SourceViewState,
@@ -135,7 +165,8 @@ pub(crate) fn specimen_source_ui(
     mentions: Option<&[SourceMention]>,
     identifier_index: &Option<ident_index::IdentifierIndex>,
     problem_lines: &[(u32, String)],
-) -> Option<String> {
+    line_links: &LineLinks,
+) -> SourceClick {
     // **Which file this is.** A library model's source is a whole package
     // file declaring dozens of classes, so a reader who asked for `Resistor`
     // and is looking at `Basic.mo` needs to be told. A specimen needs no such
@@ -162,7 +193,7 @@ pub(crate) fn specimen_source_ui(
             egui::RichText::new(format!("cannot show this file\n\n{why}"))
                 .color(crate::colors::ANIM_FAIL),
         );
-        return None;
+        return SourceClick::default();
     }
     // A library model's text is seeded by the worker from the document it
     // compiled; a specimen reads from its own file so live edits show.
@@ -198,6 +229,7 @@ pub(crate) fn specimen_source_ui(
     }
     let source_text = source.text.as_deref();
     let mut clicked_id: Option<String> = None;
+    let mut clicked_line: Option<u32> = None;
     match source_text {
         Some(text) if !text.is_empty() => {
             // *Find variable*'s matches in this source, placed on their lines when
@@ -312,12 +344,29 @@ pub(crate) fn specimen_source_ui(
                             // class of defect Claude cannot see.
                             let mut num =
                                 egui::RichText::new(format!("{:>4} ", line_1)).monospace();
+                            let link = line_links.links.get(&line_1);
                             num = if blamed.is_some() {
                                 num.color(crate::colors::ANIM_FAIL).strong()
+                            } else if link.is_some() {
+                                // A link into the stage view: the standard link look.
+                                num.color(ui.visuals().hyperlink_color).underline()
                             } else {
                                 num.weak()
                             };
-                            ui.label(num);
+                            match link {
+                                Some(hover) => {
+                                    let r = ui
+                                        .add(egui::Label::new(num).sense(egui::Sense::click()))
+                                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                        .on_hover_text(hover);
+                                    if r.clicked() {
+                                        clicked_line = Some(line_1);
+                                    }
+                                }
+                                None => {
+                                    ui.label(num);
+                                }
+                            }
                             for (seg, mark) in &pieces {
                                 // A *Find variable* match: washed gold, strongest on the
                                 // match the arrows are on, faint when it names a
@@ -390,13 +439,22 @@ pub(crate) fn specimen_source_ui(
                         // **The line a jump landed on**, washed so it is findable.
                         // Filled into the slot reserved before layout, so it sits
                         // behind the syntax colouring rather than dimming it.
-                        if source.jump_line == Some(line_1) {
+                        // A line the stage view's selection lights takes the same slot;
+                        // a jump's wash wins, being the more recent act.
+                        let fill = if source.jump_line == Some(line_1) {
+                            Some(crate::colors::JUMP_FILL)
+                        } else if line_links.lit.contains(&line_1) {
+                            Some(crate::colors::LIT_FILL)
+                        } else {
+                            None
+                        };
+                        if let Some(fill) = fill {
                             ui.painter().set(
                                 bg_slot,
                                 egui::Shape::rect_filled(
                                     row.response.rect,
                                     egui::CornerRadius::ZERO,
-                                    crate::colors::JUMP_FILL,
+                                    fill,
                                 ),
                             );
                         }
@@ -478,5 +536,59 @@ pub(crate) fn specimen_source_ui(
     // every other entry point, so clicking a name here toggles exactly as following
     // from a tree or the equation sheet does — and keeping the call on `App` is what
     // lets this pane take seven refs instead of `&mut self`.
-    clicked_id
+    SourceClick {
+        identifier: clicked_id,
+        line: clicked_line,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable;
+
+    /// **A linked line number is a link, and clicking it reports the line** — the way a
+    /// stage view's selection reaches back into the one source view (2026-12-04). An
+    /// unlinked line's number reports nothing.
+    #[test]
+    fn a_linked_line_number_reports_its_line() {
+        let source = SourceViewState {
+            text: Some("model M\n  connect(a.p, b.p);\nend M;\n".to_owned()),
+            ..Default::default()
+        };
+        let mut links = LineLinks::default();
+        links.links.insert(2, "Light the set".to_owned());
+        links.lit.insert(2);
+        let mut h = Harness::builder()
+            .with_size(egui::Vec2::new(800.0, 400.0))
+            .build_ui_state(
+                |ui, (source, links, clicked): &mut (SourceViewState, LineLinks, Vec<u32>)| {
+                    let click = specimen_source_ui(
+                        ui,
+                        source,
+                        &Some("M".to_owned()),
+                        &None,
+                        false,
+                        &None,
+                        None,
+                        &None,
+                        &[],
+                        links,
+                    );
+                    clicked.extend(click.line);
+                },
+                (source, links, Vec::new()),
+            );
+        h.run_steps(2);
+        h.get_by_label("   1 ").click();
+        h.run_steps(2);
+        assert!(
+            h.state().2.is_empty(),
+            "line 1 is not linked, so it reports nothing"
+        );
+        h.get_by_label("   2 ").click();
+        h.run_steps(2);
+        assert_eq!(h.state().2, vec![2], "a linked number reports its line");
+    }
 }

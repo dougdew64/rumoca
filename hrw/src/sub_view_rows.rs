@@ -100,11 +100,9 @@ pub(crate) struct FlattenContent {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct DaeContent {
     /// An equation sheet was built from the DAE. **This is the row's gate** — with no
-    /// sheet there is nothing to put beside the tree, so no row is drawn at all.
+    /// sheet there is nothing to put beside the tree, so no row is drawn at all. (A
+    /// second field, `source_map`, gated the Source Map tab until it went on 2026-12-04.)
     pub(crate) equation_sheet: bool,
-    /// The sheet carries source spans, so equations can be shown beside the text they
-    /// came from.
-    pub(crate) source_map: bool,
 }
 
 /// **Whether a Flatten sub-view will show what it names** — one predicate, consulted by
@@ -124,7 +122,7 @@ pub(crate) fn flatten_view_available(v: FlattenView, have: FlattenContent) -> bo
     match v {
         // Falls back to the generic tree, which every stage has.
         FlattenView::Tree => true,
-        FlattenView::Source => have.view,
+        FlattenView::FlatEquations => have.view,
         FlattenView::Connections => have.connections,
     }
 }
@@ -134,7 +132,6 @@ pub(crate) fn dae_view_available(v: DaeView, have: DaeContent) -> bool {
     match v {
         DaeView::Tree => true,
         DaeView::Equations => have.equation_sheet,
-        DaeView::SourceMap => have.equation_sheet && have.source_map,
     }
 }
 
@@ -167,10 +164,25 @@ pub(crate) fn instantiate_view_available(v: InstantiateView, have_view: bool) ->
 /// gates on. With neither a Flatten value nor connections there is nothing beside the
 /// tree, and no row.
 ///
-/// The clamp runs first, so a selection carried from a model that offered it to one that
-/// does not falls back to the landing view rather than surviving in the capture while
-/// another pane is on screen (see [`dae_row_ui`] for the stranding defect the clamp
-/// exists for).
+/// # Why this row clamps
+///
+/// **Connections comes and goes with the model**, and `FlattenView` lives in the
+/// [`Viewport`](crate::stage_view::Viewport) — a camera, which `clear_specimen_state`
+/// deliberately does not reset.
+///
+/// So before 2026-08-21: choose **Source Map** (then a Flatten tab) on a specimen that had
+/// one, open a specimen that did not, and the row drew `Equations | Tree` with **nothing
+/// highlighted**, over a pane reading `(no source mapping available)`. **The same shape as
+/// `report_sub_view`'s `AliasAnim` defect**, which is why the report stages have both a
+/// stage-change default and `App::clamp_structural_sub_view`.
+///
+/// **The clamp here is the analogue of `default_sub_view_for`, not of the backstop, and
+/// that is why it is silent.** The report stages' clamp notifies because after its
+/// 2026-08-19 fix nothing should reach it; this one runs on the ordinary path — a reader
+/// switching specimens — where a notice would report the app working.
+///
+/// The clamp runs **before** the caller's `apply_pending_view_and_seek`, so an `hrw://`
+/// link still wins over it — the ordering `report_sub_view` documents for the same reason.
 pub(crate) fn flatten_row_ui(
     ui: &mut egui::Ui,
     stage: StageKind,
@@ -182,7 +194,7 @@ pub(crate) fn flatten_row_ui(
     }
     if !flatten_view_available(*view, have) {
         *view = if have.view {
-            FlattenView::Source
+            FlattenView::FlatEquations
         } else {
             FlattenView::Tree
         };
@@ -195,13 +207,13 @@ pub(crate) fn flatten_row_ui(
         // link that is honoured cannot disagree.
         for (v, label, hover) in [
             (
-                FlattenView::Source,
-                "Source & equations",
+                FlattenView::FlatEquations,
+                "Flat equations",
                 Some(
-                    "The model as written beside the equations Flatten made of it, grouped \
-                     by origin; a connect line lights its connection set. The tree Flatten \
-                     is given is the left column's other tab. The compilation report draws \
-                     the same view.",
+                    "The equations Flatten made, grouped by origin, beside the tree \
+                     Flatten is given. A connect line's number in the source on the left \
+                     lights its connection set. The compilation report draws the same \
+                     view, with the source as its own column.",
                 ),
             ),
             (
@@ -228,31 +240,12 @@ pub(crate) fn flatten_row_ui(
     true
 }
 
-/// The DAE stage's sub-view row: the equation sheet, the source map, the tree.
+/// The DAE stage's sub-view row: the equation sheet, or the tree.
 ///
 /// Returns `dae_ready` — whether this stage has a sheet to offer, which is also what
-/// the caller's pane dispatch gates on.
-///
-/// # Why this row clamps
-///
-/// **Source Map comes and goes with the model**, and `DaeView` lives in the
-/// [`Viewport`](crate::stage_view::Viewport) — a camera, which `clear_specimen_state`
-/// deliberately does not reset.
-///
-/// So before 2026-08-21 (when this row was Flatten's): choose **Source Map** on a specimen
-/// that has one, open a specimen that does not, and the row drew `Equations | Tree` with
-/// **nothing highlighted**, over a pane reading `(no source mapping available)`. **The same
-/// shape as `report_sub_view`'s `AliasAnim` defect**, which is why the report stages have
-/// both a stage-change default and `App::clamp_structural_sub_view`.
-///
-/// **The clamp here is the analogue of `default_sub_view_for`, not of the backstop, and
-/// that is why it is silent.** The report stages' clamp notifies because after its 2026-08-19
-/// fix nothing should reach it; this one runs on the ordinary path — a reader switching
-/// specimens — where a notice would report the app working. `Equations` is the landing
-/// view for the same reason `Viewport::default()` picks it.
-///
-/// The clamp runs **before** the caller's `apply_pending_view_and_seek`, so an `hrw://`
-/// link still wins over it — the ordering `report_sub_view` documents for the same reason.
+/// the caller's pane dispatch gates on. **No clamp**: both tabs exist whenever the row
+/// does. (It clamped while Source Map, a conditional tab, sat between them; that went on
+/// 2026-12-04, and the account of the clamp is on [`flatten_row_ui`].)
 pub(crate) fn dae_row_ui(
     ui: &mut egui::Ui,
     stage: StageKind,
@@ -263,24 +256,9 @@ pub(crate) fn dae_row_ui(
     if stage != StageKind::Dae || !have.equation_sheet {
         return false;
     }
-    // **The result check, not another guard.** Both doors that write this field consult
-    // `dae_view_available`; this asks whether what they left is drawable, which is
-    // what the report stages learned to do the hard way.
-    if !dae_view_available(*view, have) {
-        *view = DaeView::Equations;
-    }
     ui.horizontal(|ui| {
-        // **Every tab is drawn iff the predicate approves it**, so a tab that exists and a
-        // link that is honoured cannot disagree.
-        for (v, label) in [
-            (DaeView::Equations, "Equations"),
-            (DaeView::SourceMap, "Source Map"),
-            (DaeView::Tree, "Tree"),
-        ] {
-            if dae_view_available(v, have) {
-                ui.selectable_value(view, v, label);
-            }
-        }
+        ui.selectable_value(view, DaeView::Equations, "Equations");
+        ui.selectable_value(view, DaeView::Tree, "Tree");
     });
     ui.separator();
     true
@@ -358,8 +336,8 @@ mod tests {
     ///
     /// Written out rather than derived: they are the strings on screen, and the
     /// leftmost-is-default rule below is a claim about this order.
-    const FLATTEN_TABS: &[&str] = &["Source & equations", "Connections \u{25b6}", "Tree"];
-    const DAE_TABS: &[&str] = &["Equations", "Source Map", "Tree"];
+    const FLATTEN_TABS: &[&str] = &["Flat equations", "Connections \u{25b6}", "Tree"];
+    const DAE_TABS: &[&str] = &["Equations", "Tree"];
     const EVENTS_TABS: &[&str] = &["Tree", "pre() lowering \u{25b6}"];
     // `INIT_TABS` went 2026-11-04 with the Initialization row: the stage is tree-only
     // now, and it is exercised below as one of the tree-only cases instead.
@@ -403,7 +381,6 @@ mod tests {
                 },
                 dae_have: DaeContent {
                     equation_sheet: true,
-                    source_map: true,
                 },
                 pre_lowering: true,
                 flatten: v.flatten,
@@ -541,29 +518,9 @@ mod tests {
     fn flatten_offers_no_tab_built_from_the_dae() {
         let h = draw(Rows::on(StageKind::Flatten));
         assert!(h.state().gates.flatten);
-        for tab in ["Equations", "Source Map"] {
-            assert!(
-                h.query_by_label(tab).is_none(),
-                "Flatten must not offer {tab:?}: it draws the DAE's equation sheet",
-            );
-        }
-    }
-
-    /// The Source Map tab exists only when the sheet carries source spans.
-    #[test]
-    fn the_source_map_tab_needs_source_spans() {
-        let mut rows = Rows::on(StageKind::Dae);
-        rows.dae_have.source_map = false;
-        let h = draw(rows);
-
-        assert!(h.state().gates.dae, "the sheet is still there");
         assert!(
-            h.query_by_label("Source Map").is_none(),
-            "a sheet with no spans has no source map to show",
-        );
-        assert!(
-            h.query_by_label("Equations").is_some(),
-            "the rest of the row is unaffected",
+            h.query_by_label("Equations").is_none(),
+            "Flatten must not offer \"Equations\": it draws the DAE's equation sheet",
         );
     }
 
@@ -582,7 +539,7 @@ mod tests {
             "no connect() statements, no expansion tab",
         );
         assert!(
-            h.query_by_label("Source & equations").is_some(),
+            h.query_by_label("Flat equations").is_some(),
             "the rest of the row is unaffected",
         );
     }
@@ -622,11 +579,11 @@ mod tests {
     #[test]
     fn a_tab_click_lands_in_the_view() {
         let mut h = draw(Rows::on(StageKind::Dae));
-        h.get_by_label("Source Map").click();
+        h.get_by_label("Tree").click();
         h.run_steps(2);
         assert_eq!(
             h.state().dae,
-            DaeView::SourceMap,
+            DaeView::Tree,
             "the row owns the selection, so the click must land in `viewport.dae`",
         );
 
@@ -696,36 +653,26 @@ mod tests {
     /// # The path is ordinary use, not a broken link
     ///
     /// The sub-view is viewport state — a camera, which `clear_specimen_state`
-    /// deliberately does not reset — so choosing **Source Map** on a specimen that has one
-    /// and then opening a specimen that does not carries the selection across. Until
-    /// 2026-08-21 the row drew `Equations | Tree` with nothing highlighted, over a pane
-    /// reading `(no source mapping available)`. Doug ruled on it the day it was found:
-    /// *"Accuracy is a requirement. And, consistency reduces my learning friction."*
+    /// deliberately does not reset — so choosing a conditional tab on a specimen that has
+    /// it and then opening a specimen that does not carries the selection across. Until
+    /// 2026-08-21 the row drew the rest with nothing highlighted (the case was Source Map,
+    /// which went on 2026-12-04). Doug ruled on it the day it was found: *"Accuracy is a
+    /// requirement. And, consistency reduces my learning friction."*
     #[test]
     fn a_view_the_model_no_longer_offers_is_clamped_to_the_landing_tab() {
-        let mut rows = Rows::on(StageKind::Dae);
-        rows.dae_have.source_map = false;
-        rows.dae = DaeView::SourceMap;
-        let h = draw(rows);
-        assert!(
-            h.query_by_label("Source Map").is_none(),
-            "precondition: Source Map has no tab for this model",
-        );
-        assert_eq!(h.state().dae, DaeView::Equations);
-        assert_eq!(
-            h.get_by_label("Equations").accesskit_node().toggled(),
-            Some(Toggled::True),
-            "and the fallback must be highlighted \u{2014} the row is never drawn blank",
-        );
-
         let mut rows = Rows::on(StageKind::Flatten);
         rows.have.connections = false;
         rows.flatten = FlattenView::Connections;
         let h = draw(rows);
         assert_eq!(
             h.state().flatten,
-            FlattenView::Source,
+            FlattenView::FlatEquations,
             "a Connections selection with no connections lands on the readable view",
+        );
+        assert_eq!(
+            h.get_by_label("Flat equations").accesskit_node().toggled(),
+            Some(Toggled::True),
+            "and the fallback must be highlighted \u{2014} the row is never drawn blank",
         );
 
         let mut rows = Rows::on(StageKind::Flatten);
@@ -737,38 +684,6 @@ mod tests {
             FlattenView::Tree,
             "with nothing beside it Flatten is its tree, so the selection must say so",
         );
-    }
-
-    /// **A tab is drawn exactly when its predicate approves it**, across every combination
-    /// of what a DAE compile can produce.
-    ///
-    /// This is the property the three doors share: the row draws what
-    /// [`dae_view_available`] approves, `App::apply_pending_view_and_seek` honours a
-    /// link the same predicate approves, and the clamp above rejects what it does not. **A
-    /// row that answered the question its own way is how the link guard came to disagree
-    /// with the tabs for nine days.**
-    #[test]
-    fn a_dae_tab_is_drawn_exactly_when_the_predicate_approves_it() {
-        for source_map in [false, true] {
-            let have = DaeContent {
-                equation_sheet: true,
-                source_map,
-            };
-            let mut rows = Rows::on(StageKind::Dae);
-            rows.dae_have = have;
-            let h = draw(rows);
-            for (v, label) in [
-                (DaeView::Equations, "Equations"),
-                (DaeView::SourceMap, "Source Map"),
-                (DaeView::Tree, "Tree"),
-            ] {
-                assert_eq!(
-                    h.query_by_label(label).is_some(),
-                    dae_view_available(v, have),
-                    "{have:?}: {label:?} on screen disagrees with the predicate",
-                );
-            }
-        }
     }
 
     /// **Events and Initialization need no clamp, and this is why** — both tabs are drawn
@@ -861,7 +776,7 @@ mod tests {
             FlattenContent::default()
         ));
         assert!(!flatten_view_available(
-            FlattenView::Source,
+            FlattenView::FlatEquations,
             FlattenContent::default()
         ));
         assert!(!dae_view_available(

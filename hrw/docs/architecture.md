@@ -113,13 +113,13 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**86 modules, 104,466 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**85 modules, 104,313 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,589 |
-| `app.rs` | 8,706 |
-| `app/tests.rs` | 7,850 |
+| `app.rs` | 8,797 |
+| `app/tests.rs` | 7,913 |
 | `worker.rs` | 7,284 |
 | `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
@@ -127,7 +127,7 @@ showing 48 equations. They are derived now, and
 | `compile_report.rs` | 2,397 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,508 |
+| `lib.rs` | 1,507 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
@@ -149,10 +149,10 @@ showing 48 equations. They are derived now, and
 | `question_bar.rs` | 904 |
 | `field_help.rs` | 879 |
 | `worker/preparation.rs` | 874 |
-| `sub_view_rows.rs` | 873 |
 | `screenshot.rs` | 837 |
 | `reduction_anim.rs` | 815 |
 | `canvas.rs` | 793 |
+| `sub_view_rows.rs` | 788 |
 | `capture_suite.rs` | 779 |
 | `arch_doc.rs` | 758 |
 | `find_bar.rs` | 742 |
@@ -165,17 +165,17 @@ showing 48 equations. They are derived now, and
 | `instance_anatomy.rs` | 650 |
 | `plot_labels.rs` | 600 |
 | `modelica_lex.rs` | 595 |
-| `flatten_readable.rs` | 556 |
+| `specimen_source.rs` | 594 |
 | `pre_lowering_anim.rs` | 531 |
 | `matrix_panes.rs` | 528 |
 | `node_link_check.rs` | 518 |
 | `artifact_pane.rs` | 514 |
 | `source_tokens.rs` | 504 |
 | `nav_view.rs` | 491 |
-| `specimen_source.rs` | 482 |
 | `instance_tree.rs` | 480 |
+| `flatten_readable.rs` | 476 |
+| `equation_sheet_view.rs` | 472 |
 | `promote.rs` | 452 |
-| `equation_sheet_view.rs` | 446 |
 | `sweep_watchdog.rs` | 430 |
 | `error_summary.rs` | 410 |
 | `gate_policy.rs` | 408 |
@@ -183,12 +183,11 @@ showing 48 equations. They are derived now, and
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
 | `colors.rs` | 343 |
-| `stage_view.rs` | 336 |
+| `stage_view.rs` | 338 |
 | `pointing.rs` | 335 |
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
 | `equation_text.rs` | 282 |
-| `source_map.rs` | 281 |
 | `report.rs` | 265 |
 | `test_support.rs` | 234 |
 | `log_view.rs` | 229 |
@@ -203,7 +202,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **104,466** |
+| **total** | **104,313** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1318,8 +1317,7 @@ lives), using the precedence-aware `expr_format` pretty-printer. Equations are
 grouped by origin category (component, connection, flow conservation, binding,
 event) with counts and descriptions. Below the equations, a striped grid shows the
 variable classification: name, kind (state/algebraic/parameter/...), start value,
-and unit. The Flatten tab gains three sub-tabs: "Equations" (the sheet),
-"Source Map" (bidirectional source ↔ equation traceability), and "Tree" (the
+and unit. The DAE tab has two sub-tabs: "Equations" (the sheet) and "Tree" (the
 generic serde-value inspector). Clicking an equation highlights its row in the
 incidence matrix and auto-switches to the Structural / Incidence view (cross-link
 via `App::highlighted_eq_row`).
@@ -1337,12 +1335,13 @@ with a typed provenance, and they were deleted as dead; the reasoning is at the
 `equation_sheet::build` loop. So each equation now maps to at most one line, though
 `source_lines` is still a `Vec`.)*
 
-The "Source Map" sub-tab shows a split pane: Modelica source on the left (with
-category color bars in the gutter for lines that produced equations) and the flat
-equations on the right. Clicking a source line filters equations to those it
-produced; clicking an equation highlights its source line(s). Category colors
-(component=blue, connection=orange, flow=red, binding=green, event=purple)
-visually distinguish equation origins in both panes.
+**The traceability goes through the one source view** (2026-12-04, Doug's decision).
+A "Source Map" sub-tab used to draw a second copy of the source beside the equations;
+it was deleted, and the left-hand source links instead (`specimen_source::LineLinks`,
+filled by `App::source_line_links`): while the sheet is on screen, each line that
+produced equations has its number drawn as a link, clicking it lights those equations,
+and a selected equation lights the line it was written on. Flatten's readable view
+links its `connect` lines the same way.
 
 Data model: `EquationSheet` struct with `FormattedEquation` entries (each carrying
 a `source_lines: Vec<u32>`), `ClassifiedVariable` entries, and `SourceLine`

@@ -153,6 +153,12 @@ const fn tint(r: u8, g: u8, b: u8, alpha: u8) -> Color32 {
 /// Doug run the lab and found the claim false (2026-07-30).
 pub const JUMP_FILL: Color32 = tint(0x42, 0xC5, 0xF5, 0x45);
 
+/// **Lit rows**: what a click in one view lights in another — a `connect` line's
+/// connection set, a source line's equations, an equation's source lines. The report's
+/// `.lit` colour (`#c9644233`), so a lit row looks the same in the page and in HRW, and in
+/// the left-hand source and the stage views alike.
+pub const LIT_FILL: Color32 = tint(0xC9, 0x64, 0x42, 0x33);
+
 /// Tracked-identifier background fill (subtle, alpha 0x30 ≈ 19%).
 pub const TRACKED_FILL: Color32 = tint(0xFF, 0xD5, 0x4F, 0x30);
 
@@ -194,12 +200,6 @@ pub const SOLVER_STEP_SIZE: Color32 = Color32::from_rgb(70, 130, 230);
 
 /// Solver diagnostics plot — BDF order (k) line.
 pub const SOLVER_BDF_ORDER: Color32 = Color32::from_rgb(230, 130, 70);
-
-/// Source-map equation-linked line highlight (light blue, alpha 40 ≈ 16%).
-///
-/// Sits behind syntax-coloured Modelica text, so it must shift the surface
-/// without competing with the glyphs — see [`tint`].
-pub const SOURCE_MAP_LINK: Color32 = tint(100, 180, 255, 40);
 
 /// Clickable identifier text in the source view (light blue).
 pub const CLICKABLE_IDENT: Color32 = Color32::from_rgb(0x64, 0xB5, 0xF6);
