@@ -5884,6 +5884,16 @@ impl App {
                                         .as_ref()
                                         .and_then(reduction_view::ReductionView::from_report)
                                 });
+                                // **The transformation first** (charter Decision 22):
+                                // what the stage was given and handed on, above the
+                                // detailed search.
+                                if let Some(summary) =
+                                    self.stages.index_reduction.value.as_ref().and_then(
+                                        crate::index_reduction_view::IndexReductionView::build,
+                                    )
+                                {
+                                    summary.ui(ui);
+                                }
                                 if let Some(view) = cached {
                                     view.ui(ui, self.find.name.as_deref());
                                 } else {

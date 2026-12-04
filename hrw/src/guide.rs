@@ -1017,6 +1017,28 @@ mod tests {
         assert_eq!(left.len(), 4);
         assert!(left.iter().all(|u| u["dae_owner"].is_u64()), "{left:?}");
 
+        // **What Index reduction did** (charter Decision 22), from the real preparation.
+        let reduction: Vec<&str> = report["index_reduction_view"]["summary"]
+            .as_array()
+            .expect("the report carries the Index reduction view")
+            .iter()
+            .filter_map(|line| line.as_str())
+            .collect();
+        let joined = reduction.join("\n");
+        for expected in [
+            "97 equations, of which a maximum matching left 4 over",
+            "ran 6 rounds (5 in the direct lane, 1 in the holonomic lane); the residue at \
+             the start of each round went 8 \u{2192} 6 \u{2192} 4 \u{2192} 4 \u{2192} 2 \
+             \u{2192} 2, and the search stopped: sorted.",
+            "It tried 16 reductions and kept 5.",
+            "It integrates 3 coordinates (mount.s_rel, L.i, mount.v_rel), where the DAE \
+             declared 9 states.",
+            "merged 23 variables onto 6 representatives",
+            "It hands on 122 equations in 122 unknowns, sorted into 116 blocks (1 coupled).",
+        ] {
+            assert!(joined.contains(expected), "{expected:?} not in {joined}");
+        }
+
         let overlay = report["stages"]
             .as_array()
             .unwrap()

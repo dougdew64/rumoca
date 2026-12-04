@@ -113,27 +113,27 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**90 modules, 106,548 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**91 modules, 106,910 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,599 |
-| `app.rs` | 8,992 |
+| `app.rs` | 9,002 |
 | `app/tests.rs` | 7,975 |
 | `worker.rs` | 7,296 |
 | `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
 | `fidelity.rs` | 3,319 |
-| `compile_report.rs` | 2,510 |
+| `compile_report.rs` | 2,536 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,512 |
+| `lib.rs` | 1,513 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
 | `report_sub_view.rs` | 1,363 |
 | `matching_anim.rs` | 1,292 |
-| `guide.rs` | 1,241 |
+| `guide.rs` | 1,263 |
 | `flatten_view.rs` | 1,200 |
 | `incidence_view.rs` | 1,195 |
 | `playback.rs` | 1,135 |
@@ -189,6 +189,7 @@ showing 48 equations. They are derived now, and
 | `pointing.rs` | 335 |
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
+| `index_reduction_view.rs` | 303 |
 | `equation_text.rs` | 282 |
 | `structural_view.rs` | 274 |
 | `report.rs` | 265 |
@@ -207,7 +208,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **106,548** |
+| **total** | **106,910** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1330,6 +1331,13 @@ then briefly offered an explicit link there, and both went. (Checked while the l
 existed, and still true: Structural's rows are the simplified DAE's own equations by
 index, and Simplify's alias quotient rewrites equations in place, keyed by position, so
 `f_x[i]` names the same equation in both stages.)
+
+**The Index reduction stage's summary** (charter Decision 22, 2026-12-04;
+`index_reduction_view.rs`, drawn above the detailed search and in the report): what the
+stage was given, the reducer's rounds by lane and residue, the reductions it tried and
+kept (each with the source equation it acted on), solve lowering's route and the
+coordinates it integrates, state selection's `FormalDerivatives` alias quotient, and the
+prepared system it hands on.
 
 **The Structural stage's Summary** (charter Decision 22, 2026-12-04; `structural_view.rs`,
 drawn by `structural_readable.rs` and the report): what Structural found in the system

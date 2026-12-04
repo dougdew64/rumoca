@@ -293,6 +293,15 @@ pub fn export_report_with_walk(
     if let Some(view) = &simplify {
         data["simplify_view"] = view.to_json();
     }
+    // What Index reduction did (`crate::index_reduction_view`), at the top of that stage.
+    if let Some(view) = stages
+        .index_reduction
+        .value
+        .as_ref()
+        .and_then(crate::index_reduction_view::IndexReductionView::build)
+    {
+        data["index_reduction_view"] = view.to_json();
+    }
     // What Structural found (`crate::structural_view`), drawn at the top of that stage.
     if let Some(view) = stages
         .structural
@@ -1040,6 +1049,23 @@ const JS: &str = r#"
         if (stage.key === 'dae' && data.dae_construction) {
           const box = el('div', 'dc-summary');
           for (const line of data.dae_construction.summary) box.append(el('p', null, line));
+          body.append(box);
+          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
+        }
+        // Index reduction, what it did first (charter Decision 22; `index_reduction_view`).
+        if (stage.key === 'index_reduction' && data.index_reduction_view) {
+          const iv = data.index_reduction_view;
+          const box = el('div', 'dc-summary');
+          for (const line of iv.summary) box.append(el('p', null, line));
+          if (iv.kept.length) {
+            box.append(el('p', null, 'The reductions it kept:'));
+            for (const k of iv.kept) {
+              const row = el('div', 'sv-rewrite');
+              row.append(el('code', null, k.excerpt));
+              row.append(el('div', 'sv-id', `${k.place} \u00b7 ${k.lane} lane`));
+              box.append(row);
+            }
+          }
           body.append(box);
           body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
         }
