@@ -1037,6 +1037,34 @@ mod tests {
         assert_eq!(rt_view["binding"]["file"], "Resistor.mo");
         assert_eq!(rt_view["binding"]["line"], 10);
         assert_eq!(rt_view["binding"]["from_modification"], false);
+        assert_eq!(rt_view["binding"]["in_declaration"], false, "set outside");
+        let tref_view = view["components"]
+            .as_object()
+            .unwrap()
+            .values()
+            .find(|c| c["path"] == "R.T_ref")
+            .expect("R.T_ref in the view");
+        assert_eq!(tref_view["binding"]["text"], "300.15");
+        assert_eq!(
+            tref_view["binding"]["in_declaration"], true,
+            "its own default"
+        );
+        // class_def_id is in the numbering of the tree the compile instantiates
+        // from, not Resolve's: R's type is 4070 at Resolve and 149 here. The card
+        // says so rather than looking 149 up in Resolve's index (where it names
+        // something else entirely).
+        assert_eq!(view["classes"]["16"]["def_id"], 149);
+        let resolve = report["stages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["key"] == "resolve")
+            .map(|s| &s["value"])
+            .unwrap();
+        assert_ne!(
+            resolve["components"]["R"]["type_def_id"], 149,
+            "the two numberings differ, or the card's sentence is wrong"
+        );
 
         // The six disabled parts.
         assert_eq!(

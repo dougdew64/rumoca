@@ -71,6 +71,11 @@ missed opportunity" next to what an answer in chat layers on.
   `R.T`, whose `T_ref` is written in Resistor's extends modifier while the flag is false.
   The badge now carries Rumoca's field name, and every binding shows where it is written,
   which answers the question the flag only seems to.
+- **Say why a value is what it is, in the model's terms** (Doug, 2026-12-04, of the root's
+  hint *"no declaration made it, so it has no owner component"*: "a helpfully meaningful
+  statement"). A raw `owner_component_id: none` is true and teaches nothing; one clause
+  tying the value to its cause turns a field into a fact about Modelica. Most worth it where
+  a value is null, empty, false or a bare id.
 - **Answers in chat are the specification.** The card was designed from a diagram drawn
   in answer to a question; the report should carry what the answers keep having to add.
 
