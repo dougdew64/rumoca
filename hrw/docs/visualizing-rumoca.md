@@ -145,6 +145,12 @@ equations; constant folding rewrites 6, turning the grounded node voltage into `
   publishing two quotients, Simplify's `Source` one and the `FormalDerivatives` one state
   selection applies later, in index reduction. Each now sits on the stage that ran it.
   A fixture could not have caught it; the count on the real compile did.
+- **Aggregates are the layer's strongest form** (Doug, 2026-12-04: the view "demonstrates
+  the value of layering and reporting aggregates atop Rumoca's data"). The raw record was
+  97 rewrites and 19 debug strings; what teaches is the count (72 of 97), the grouping (11
+  currents are one current) and the invariant (the equation count did not move). Each
+  aggregate is computed from the record and checked on the real compile. Lead with the
+  aggregate, and let the individual rows be the evidence under it.
 - **When two Rumoca types share a field name in one stage, rename the key and route the
   tooltip to the field.** `RewrittenEquation::before` is equation text and
   `Transform::before` is a shape; field help routes by key, so the text is published as
