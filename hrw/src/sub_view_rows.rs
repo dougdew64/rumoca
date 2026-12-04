@@ -71,7 +71,7 @@
 
 use eframe::egui;
 
-use crate::stage_view::{EventsView, FlattenView};
+use crate::stage_view::{EventsView, FlattenView, InstantiateView};
 use crate::worker::StageKind;
 
 /// What the Flatten compile produced, and therefore which of its tabs exist.
@@ -123,6 +123,16 @@ pub(crate) fn events_view_available(v: EventsView, have_pre_lowering: bool) -> b
     match v {
         EventsView::Tree => true,
         EventsView::PreLowering => have_pre_lowering,
+    }
+}
+
+/// Whether an Instantiate sub-view will show what it names. See
+/// [`flatten_view_available`]. `have_view` is whether the compile reached Instantiate
+/// with a single root, so [`crate::instance_view::build`] has something to draw.
+pub(crate) fn instantiate_view_available(v: InstantiateView, have_view: bool) -> bool {
+    match v {
+        InstantiateView::Tree => true,
+        InstantiateView::Anatomy => have_view,
     }
 }
 
@@ -232,6 +242,34 @@ pub(crate) fn events_row_ui(
                  appear in no source file: a `when` equation needs a value to hold \
                  when no branch fires, and a DAE cannot say \u{201c}unchanged\u{201d}.",
             );
+    });
+    ui.separator();
+    true
+}
+
+/// The Instantiate stage's sub-view row: the readable view, or the raw tree.
+///
+/// Returns `instantiate_ready`. With nothing to draw (`have_view` false: the compile
+/// stopped before Instantiate, or left no single root) there is no row, and the stage
+/// shows its tree as it always did.
+pub(crate) fn instantiate_row_ui(
+    ui: &mut egui::Ui,
+    stage: StageKind,
+    have_view: bool,
+    view: &mut InstantiateView,
+) -> bool {
+    if stage != StageKind::Instantiate || !have_view {
+        return false;
+    }
+    ui.horizontal(|ui| {
+        ui.selectable_value(view, InstantiateView::Anatomy, "Instances")
+            .on_hover_text(
+                "The instance tree beside the anatomy of the chosen part: its component \
+                 instance, the class instance it owns, that body's equations quoted from \
+                 source, and why each value is what it is. The compilation report draws \
+                 the same view.",
+            );
+        ui.selectable_value(view, InstantiateView::Tree, "Tree");
     });
     ui.separator();
     true
@@ -632,6 +670,55 @@ mod tests {
         let h = draw(Rows::on(StageKind::Events));
         for tab in EVENTS_TABS {
             assert!(h.query_by_label(tab).is_some(), "{tab:?} must be drawn");
+        }
+    }
+
+    /// **The Instantiate row offers both tabs whenever it is drawn, and is drawn only on
+    /// Instantiate with something to draw**: with no view (the compile stopped before
+    /// Instantiate, or left no single root) there is no row and the stage shows its tree.
+    #[test]
+    fn the_instantiate_row_draws_only_with_a_view() {
+        for v in InstantiateView::ALL {
+            assert!(instantiate_view_available(*v, true), "{v:?} with a view");
+        }
+        assert!(instantiate_view_available(InstantiateView::Tree, false));
+        assert!(!instantiate_view_available(InstantiateView::Anatomy, false));
+        let mut view = InstantiateView::default();
+        let mut h = Harness::builder()
+            .with_size(egui::Vec2::new(1200.0, 900.0))
+            .build_ui_state(
+                |ui, (stage, have, view, ready): &mut (StageKind, bool, InstantiateView, bool)| {
+                    *ready = instantiate_row_ui(ui, *stage, *have, view);
+                },
+                (StageKind::Instantiate, true, view, false),
+            );
+        h.run_steps(2);
+        assert!(h.state().3, "drawn on Instantiate with a view");
+        assert!(h.query_by_label("Instances").is_some());
+        assert!(h.query_by_label("Tree").is_some());
+        h.get_by_label("Tree").click();
+        h.run_steps(2);
+        assert_eq!(h.state().2, InstantiateView::Tree);
+        view = InstantiateView::default();
+        for (stage, have) in [(StageKind::Instantiate, false), (StageKind::Flatten, true)] {
+            let mut h =
+                Harness::builder()
+                    .with_size(egui::Vec2::new(1200.0, 900.0))
+                    .build_ui_state(
+                        |ui,
+                         (stage, have, view, ready): &mut (
+                            StageKind,
+                            bool,
+                            InstantiateView,
+                            bool,
+                        )| {
+                            *ready = instantiate_row_ui(ui, *stage, *have, view);
+                        },
+                        (stage, have, view, true),
+                    );
+            h.run_steps(2);
+            assert!(!h.state().3, "no row on {stage:?} with have_view={have}");
+            assert!(h.query_by_label("Instances").is_none());
         }
     }
 

@@ -166,6 +166,8 @@ pub const STAGES_WITH_SUB_VIEWS: &[&str] = &[
     "IndexReduction",
     "Flatten",
     "Events",
+    // **`Instantiate` joined 2026-12-04**, with its readable view beside the tree.
+    "Instantiate",
     // **`Initialization` left this list on 2026-11-04**, when `InitView` went with the
     // IC-plan view: v0.10.0 states initialization as initial-value pins rather than as
     // a solve sequence, so there was nothing for that sub-view to show. The stage is

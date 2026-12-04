@@ -3979,6 +3979,15 @@ fn every_capture_view_name_round_trips_as_a_link_slug() {
         );
         checked += 1;
     }
+    for v in InstantiateView::ALL {
+        let name = instantiate_view_name(*v);
+        assert_eq!(
+            SubView::from_slug(StageKind::Instantiate, name),
+            Some(SubView::Instantiate(*v)),
+            "Instantiate: capture emits {name:?}, hrw:// cannot parse it",
+        );
+        checked += 1;
+    }
     // Initialization was a fourth roster until 2026-11-04. It is tree-only now, and
     // `sub_view_name_for` returns `None` for it, so the capture emits no sub-view name
     // for that stage and there is nothing here to round-trip.
@@ -5025,6 +5034,11 @@ fn every_sub_view_slug_round_trips() {
             EventsView::ALL
                 .iter()
                 .map(|v| (StageKind::Events, SubView::Events(*v))),
+        )
+        .chain(
+            InstantiateView::ALL
+                .iter()
+                .map(|v| (StageKind::Instantiate, SubView::Instantiate(*v))),
         )
         .collect();
 

@@ -87,6 +87,10 @@ pub(crate) struct CompileViewCaches {
     pub(crate) reduction_anim: Option<Option<reduction_anim::ReductionAnimation>>,
     pub(crate) connection_anim: Option<Option<connection_anim::ConnectionAnimation>>,
     pub(crate) pre_lowering_anim: Option<Option<pre_lowering_anim::PreLoweringAnimation>>,
+    /// The Instantiate view's data (`instance_view::build`): not a replay, but built
+    /// from this compile's stages and valid until the next, which is this cache's
+    /// lifetime.
+    pub(crate) instance_view: Option<Option<serde_json::Value>>,
 }
 
 impl CompileViewCaches {

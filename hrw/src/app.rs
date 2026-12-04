@@ -849,8 +849,8 @@ use crate::specimen_source::{self, SourceViewState};
 use crate::stage_caches::StageViewCaches;
 use crate::stage_tabs;
 use crate::stage_view::{
-    EventsView, FlattenView, StructuralView, Viewport, events_view_name, flatten_view_name,
-    structural_view_name, sub_view_name_for,
+    EventsView, FlattenView, InstantiateView, StructuralView, Viewport, events_view_name,
+    flatten_view_name, instantiate_view_name, structural_view_name, sub_view_name_for,
 };
 use crate::ui_state::{NavEntry, SpecimenDetail, UiMode};
 
@@ -2853,6 +2853,7 @@ impl App {
                 }
                 StageKind::Flatten => Some(flatten_view_name(self.viewport.flatten)),
                 StageKind::Events => Some(events_view_name(self.viewport.events)),
+                StageKind::Instantiate => Some(instantiate_view_name(self.viewport.instantiate)),
                 _ => None,
             },
             specimen_detail: (self.ui_mode == UiMode::Specimen).then_some({
@@ -3495,9 +3496,12 @@ impl App {
             HrwLink::PointAtNode(kind, sub, path) => {
                 self.stage = kind;
                 self.viewing_log = false;
-                // `None` leaves whatever sub-view the stage is already showing, which
-                // for a tree-only stage is its only one.
-                self.pending_sub_view = sub;
+                // A node lives in the stage's tree, so a link naming no sub-view lands
+                // there: `from_slug(kind, "Tree")` is `None` for a tree-only stage, which
+                // then shows its only view, and the tree for a stage with sub-views
+                // (Instantiate gained them 2026-12-04, with its readable view as the
+                // default, so "leave the current view" would hide the node).
+                self.pending_sub_view = sub.or_else(|| SubView::from_slug(kind, "Tree"));
                 // `jump_target` already forces ancestors open and scrolls, and is
                 // consumed on the frame it is honoured — the same one-shot discipline
                 // as the camera aim and the frame seek.
@@ -5656,6 +5660,12 @@ impl App {
                     self.has_pre_lowering_trace(),
                     &mut self.viewport.events,
                 );
+                let instantiate_ready = sub_view_rows::instantiate_row_ui(
+                    ui,
+                    self.stage,
+                    self.has_instance_view(),
+                    &mut self.viewport.instantiate,
+                );
 
                 // The report stages (Structural + Index reduction) offer a custom
                 // BLT spy-plot alongside the generic tree; every other stage is
@@ -5833,6 +5843,10 @@ impl App {
                             self.reduction_anim_ui(ui);
                         } else if events_ready && self.viewport.events == EventsView::PreLowering {
                             self.pre_lowering_anim_ui(ui);
+                        } else if instantiate_ready
+                            && self.viewport.instantiate == InstantiateView::Anatomy
+                        {
+                            self.instance_view_ui(ui);
                         } else if flatten_ready && self.viewport.flatten == FlattenView::Equations {
                             self.equation_sheet_ui(ui);
                         } else if flatten_ready && self.viewport.flatten == FlattenView::SourceMap {
@@ -5995,6 +6009,9 @@ impl App {
             }
             (Some(SubView::Flatten(v)), StageKind::Flatten) => self.viewport.flatten = v,
             (Some(SubView::Events(v)), StageKind::Events) => self.viewport.events = v,
+            (Some(SubView::Instantiate(v)), StageKind::Instantiate) => {
+                self.viewport.instantiate = v;
+            }
             _ => {}
         }
     }
@@ -6951,6 +6968,9 @@ impl App {
                 (SubView::Events(v), StageKind::Events) => {
                     sub_view_rows::events_view_available(v, self.has_pre_lowering_trace())
                 }
+                (SubView::Instantiate(v), StageKind::Instantiate) => {
+                    sub_view_rows::instantiate_view_available(v, self.has_instance_view())
+                }
                 // Stage mismatch — see above. `apply_sub_view` matches the same pairs and
                 // ignores it, so this changes nothing except which message is *not* shown.
                 _ => true,
@@ -7479,6 +7499,61 @@ impl App {
             &self.find.name,
             &mut self.viewport,
         );
+    }
+
+    /// The Instantiate stage's readable view (`crate::instance_anatomy`), from the same
+    /// data the compilation report embeds (`crate::instance_view::build`), built once per
+    /// compile.
+    fn instance_view_ui(&mut self, ui: &mut egui::Ui) {
+        if self.compile_views.instance_view.is_none() {
+            self.compile_views.instance_view = Some(self.build_instance_view());
+        }
+        let model = self.model.clone().unwrap_or_default();
+        match self
+            .compile_views
+            .instance_view
+            .as_ref()
+            .and_then(Option::as_ref)
+        {
+            Some(view) => crate::instance_anatomy::anatomy_ui(
+                ui,
+                view,
+                &model,
+                &mut self.viewport.instance_chosen,
+            ),
+            None => {
+                ui.weak("Instantiate left no single root instance, so there is nothing to draw.");
+            }
+        }
+    }
+
+    /// The view's data: Instantiate's value, with files named through the DAE stage's
+    /// index and read from the repository (as the report does).
+    fn build_instance_view(&self) -> Option<serde_json::Value> {
+        let instantiate = self.stages.instantiate.value.as_ref()?;
+        let files = self
+            .stages
+            .dae
+            .value
+            .as_ref()
+            .map_or_else(crate::instance_view::SourceFiles::default, |dae| {
+                crate::instance_view::SourceFiles::from_dae(dae, &crate::guide::repo_root())
+            });
+        crate::instance_view::build(instantiate, &files)
+    }
+
+    /// Whether the Instantiate view has something to draw: Instantiate reached, with
+    /// a single root class instance (the condition `instance_view::build` needs).
+    fn has_instance_view(&self) -> bool {
+        self.stages.instantiate.value.as_ref().is_some_and(|v| {
+            v["classes"].as_object().is_some_and(|classes| {
+                classes
+                    .values()
+                    .filter(|c| c["owner_component_id"].is_null())
+                    .count()
+                    == 1
+            })
+        })
     }
 }
 
@@ -8018,6 +8093,7 @@ pub(crate) enum SubView {
     Structural(StructuralView),
     Flatten(FlattenView),
     Events(EventsView),
+    Instantiate(InstantiateView),
 }
 
 impl SubView {
@@ -8036,6 +8112,7 @@ impl SubView {
             Self::Structural(v) => structural_view_name(*v),
             Self::Flatten(v) => flatten_view_name(*v),
             Self::Events(v) => events_view_name(*v),
+            Self::Instantiate(v) => instantiate_view_name(*v),
         }
     }
 
@@ -8068,6 +8145,11 @@ impl SubView {
             StageKind::Events => Self::Events(match slug {
                 "PreLowering" => EventsView::PreLowering,
                 "Tree" => EventsView::Tree,
+                _ => return None,
+            }),
+            StageKind::Instantiate => Self::Instantiate(match slug {
+                "Anatomy" => InstantiateView::Anatomy,
+                "Tree" => InstantiateView::Tree,
                 _ => return None,
             }),
             // Stages with no sub-views: a link naming one is malformed.

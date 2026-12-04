@@ -136,6 +136,127 @@ fn in_declaration(declared: &Value, binding: &Value, files: &SourceFiles) -> Val
     }
 }
 
+/// **The card's fixed sentences**, one home for both renderers (the report's page and
+/// live HRW's Instantiate view), so they cannot drift apart.
+pub const HINTS: [(&str, &str); 7] = [
+    ("tree", "Click a part to see what Instantiate made of it."),
+    ("component", "A declaration: its name, type and values."),
+    (
+        "class",
+        "This use\u{2019}s own copy of the class body: its equations, connects and declarations, \
+         with the use\u{2019}s conditions decided. It belongs to the component above.",
+    ),
+    (
+        "root",
+        "The root: no declaration made it, so it has no owner component.",
+    ),
+    (
+        "primitive",
+        "No class instance: its type is built in (is_primitive), so there is no body to copy.",
+    ),
+    ("no_class", "No class instance in the overlay."),
+    (
+        "modification_flag",
+        "Rumoca sets this when the binding comes from the modification environment: modifiers \
+         applied to this component from outside it, such as R(R = 0.5) on R.R. Flatten uses it \
+         to decide where to look up the binding\u{2019}s names. An extends clause\u{2019}s \
+         modifier is merged into the inherited declaration first, so it does not set it.",
+    ),
+];
+
+/// One of [`HINTS`] by key.
+pub fn hint(key: &str) -> &'static str {
+    HINTS
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map_or("", |(_, text)| text)
+}
+
+/// `"OnePort.mo, line 7"` for a placed span, as the card prints it.
+fn at(p: &Value) -> String {
+    match (p["file"].as_str(), p["line"].as_u64()) {
+        (Some(file), Some(line)) => format!("{file}, line {line}"),
+        (Some(file), None) => file.to_owned(),
+        _ => "a file not known".to_owned(),
+    }
+}
+
+/// **Why a component's value is what it is, in the model's terms** (Doug, 2026-12-04:
+/// "a helpfully meaningful statement"). Each sentence is chosen by a rule on Rumoca's own
+/// fields, so none is a guess; a case no rule covers says nothing rather than something
+/// vague. `c` is the view's component (see [`build`]).
+fn reasons(c: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    let b = &c["binding"];
+    let bound = !b.is_null();
+    if b["from_modification"] == true {
+        out.push(format!(
+            "Its value is set by a modification, written at {} (binding_from_modification).",
+            at(b)
+        ));
+    } else if b["in_declaration"] == false {
+        out.push(format!(
+            "Its value is set by a modification written outside its declaration, at {}. Rumoca \
+             merged it into the declaration itself (as it does with an extends clause\u{2019}s \
+             modifier), so it counts as the declaration\u{2019}s own binding and \
+             binding_from_modification is false.",
+            at(b)
+        ));
+    } else if b["in_declaration"] == true {
+        out.push("Its value is its declaration\u{2019}s own default.".to_owned());
+    }
+    match c["variability"].as_str() {
+        Some("parameter") if bound => out.push(
+            "A parameter: fixed before the simulation starts, so it is not an unknown of the system."
+                .to_owned(),
+        ),
+        Some("parameter") => out.push(
+            "A parameter with no binding: Modelica takes its start value, or computes it at \
+             initialization."
+                .to_owned(),
+        ),
+        Some("constant") => out.push("A constant: fixed when the model is compiled.".to_owned()),
+        Some("discrete") => out.push("Discrete: it changes only at events.".to_owned()),
+        _ if !bound && c["primitive"] == true && c["causality"] != "input" => out.push(
+            "No binding: it is an unknown, which the equations must determine.".to_owned(),
+        ),
+        _ => {}
+    }
+    out
+}
+
+/// Why a class instance holds no equations: its connects are what it brings, it is a
+/// connector's body, or nothing is written there at all. `owner` is the view's
+/// component that owns it (`None` for the root).
+fn no_equations(class: &Value, owner: Option<&Value>) -> String {
+    if class["connections"]
+        .as_array()
+        .is_some_and(|c| !c.is_empty())
+    {
+        "No equations are written in this class; what it brings is its connect statements, \
+         which Flatten turns into equations."
+            .to_owned()
+    } else if owner.is_some_and(|o| o["connector"] == true) {
+        "A connector declares variables and no equations. The equations involving its \
+         variables come from the connect statements it appears in, which Flatten expands."
+            .to_owned()
+    } else {
+        "No equations are written in this class or in the classes it extends.".to_owned()
+    }
+}
+
+/// What `class_def_id` is, and why the view does not name it: it is a DefId in the
+/// numbering of the tree the compile instantiates from, which is not the Resolve
+/// stage's (Drivetrain's Resistor is 149 here and 4070 there; see
+/// `App::def_index_for`).
+fn def_note(id: u64) -> String {
+    format!(
+        "{id}: the definition this body copies, as a DefId in the numbering of the tree the \
+         compile instantiates from. That is not the Resolve stage\u{2019}s numbering, so the \
+         report does not look it up there; source_scope names the class."
+    )
+}
+
 /// Build the view from Instantiate's value. `None` when it has no single root class
 /// instance (a failed or partial compile).
 pub fn build(instantiate: &Value, files: &SourceFiles) -> Option<Value> {
@@ -282,7 +403,25 @@ pub fn build(instantiate: &Value, files: &SourceFiles) -> Option<Value> {
         );
     }
 
+    // **Why each value is what it is** (`reasons`, `no_equations`, `def_note`): computed
+    // here, once, so the report and live HRW say the same sentences (Decision 20).
+    for c in component_out.values_mut() {
+        c["reasons"] = json!(reasons(c));
+    }
+    for class in class_out.values_mut() {
+        let owner = class["owner"]
+            .as_u64()
+            .and_then(|id| component_out.get(&id.to_string()));
+        if class["equations"].as_array().is_some_and(Vec::is_empty) {
+            class["no_equations"] = json!(no_equations(class, owner));
+        }
+        class["def_note"] = class["def_id"]
+            .as_u64()
+            .map_or(Value::Null, |id| json!(def_note(id)));
+    }
+
     Some(json!({
+        "hints": HINTS.iter().map(|(k, v)| ((*k).to_owned(), json!(v))).collect::<serde_json::Map<_, _>>(),
         "root": root_id,
         "classes": class_out,
         "components": component_out,
@@ -334,53 +473,8 @@ pub const INSTANCE_VIEW_JS: &str = r#"
   // inherited declaration first, so it counts as the declaration's own (R.T).
   function modBadge() {
     const b = el('span', 'iv-mod', 'binding_from_modification');
-    b.title = 'Rumoca sets this when the binding comes from the modification environment: ' +
-      'modifiers applied to this component from outside it, such as R(R = 0.5) on R.R. ' +
-      'Flatten uses it to decide where to look up the binding’s names. An extends ' +
-      'clause’s modifier is merged into the inherited declaration first, so it does not set it.';
+    b.title = window.hrwInstanceHints.modification_flag;
     return b;
-  }
-  // **Why a value is what it is, in the model's terms** (Doug, 2026-12-04: "a helpfully
-  // meaningful statement"). Each sentence is chosen by a rule on Rumoca's own fields,
-  // so none is a guess; a case no rule covers says nothing rather than something vague.
-  function at(p) {
-    return p && p.file ? (p.line ? `${p.file}, line ${p.line}` : p.file) : 'a file not known';
-  }
-  function reasons(c) {
-    const out = [];
-    const b = c.binding;
-    if (b && b.from_modification) {
-      out.push(`Its value is set by a modification, written at ${at(b)} (binding_from_modification).`);
-    } else if (b && b.in_declaration === false) {
-      out.push(`Its value is set by a modification written outside its declaration, at ${at(b)}. ` +
-        'Rumoca merged it into the declaration itself (as it does with an extends ' +
-        'clause\u2019s modifier), so it counts as the declaration\u2019s own binding and ' +
-        'binding_from_modification is false.');
-    } else if (b && b.in_declaration === true) {
-      out.push('Its value is its declaration\u2019s own default.');
-    }
-    if (c.variability === 'parameter') {
-      out.push(b ? 'A parameter: fixed before the simulation starts, so it is not an unknown of the system.'
-                 : 'A parameter with no binding: Modelica takes its start value, or computes it at initialization.');
-    } else if (c.variability === 'constant') {
-      out.push('A constant: fixed when the model is compiled.');
-    } else if (c.variability === 'discrete') {
-      out.push('Discrete: it changes only at events.');
-    } else if (!b && c.primitive && c.causality !== 'input') {
-      out.push('No binding: it is an unknown, which the equations must determine.');
-    }
-    return out;
-  }
-  function noEquations(cls, owner) {
-    if (cls.connections.length) {
-      return 'No equations are written in this class; what it brings is its connect statements, ' +
-        'which Flatten turns into equations.';
-    }
-    if (owner && owner.connector) {
-      return 'A connector declares variables and no equations. The equations involving its variables ' +
-        'come from the connect statements it appears in, which Flatten expands.';
-    }
-    return 'No equations are written in this class or in the classes it extends.';
   }
   // "OnePort, line 7", with the file's full path as its hover.
   function where(p) {
@@ -391,12 +485,13 @@ pub const INSTANCE_VIEW_JS: &str = r#"
   }
   window.hrwDrawInstanceView = function (box, view, model) {
     box.classList.add('instance-view');
+    window.hrwInstanceHints = view.hints;
     const comps = view.components, classes = view.classes;
     const left = el('div', 'iv-col iv-tree');
     const right = el('div', 'iv-col iv-card');
     box.append(left, right);
     left.append(el('div', 'iv-title', 'The instance tree'));
-    left.append(el('div', 'iv-hint', 'Click a part to see what Instantiate made of it.'));
+    left.append(el('div', 'iv-hint', view.hints.tree));
     const heads = new Map(); // component id (or 'root') -> its head in the tree
 
     // ---- the tree, built lazily as branches open ----
@@ -490,16 +585,11 @@ pub const INSTANCE_VIEW_JS: &str = r#"
                          : `class instance ${cls.id}: the class body made for ${cls.path}`);
       head.append(el('span', 'iv-kind', 'ClassInstanceData'));
       b.append(head);
-      b.append(el('div', 'iv-hint', isRoot
-        ? 'The root: no declaration made it, so it has no owner component.'
-        : 'This use’s own copy of the class body: its equations, connects and declarations, with the use’s conditions decided. It belongs to the component above.'));
+      b.append(el('div', 'iv-hint', isRoot ? view.hints.root : view.hints.class));
       const imports = cls.imports.map((p) => Array.isArray(p) ? `${p[0]} = ${p[1]}` : JSON.stringify(p)).join(', ');
       b.append(facts([
         ['owner_component_id', isRoot ? 'none' : String(cls.owner)],
-        ['class_def_id', cls.def_id === null ? null
-          : `${cls.def_id}: the definition this body copies, as a DefId in the numbering of the tree ` +
-            'the compile instantiates from. That is not the Resolve stage\u2019s numbering, so the ' +
-            'report does not look it up there; source_scope names the class.'],
+        ['class_def_id', cls.def_note],
         ['source_scope', cls.scope],
         ['resolved_imports', imports],
       ]));
@@ -516,7 +606,7 @@ pub const INSTANCE_VIEW_JS: &str = r#"
         return row;
       };
       section('equations', cls.equations, quoted);
-      if (!cls.equations.length) b.append(el('div', 'iv-hint', noEquations(cls, isRoot ? null : comps[cls.owner])));
+      if (cls.no_equations) b.append(el('div', 'iv-hint', cls.no_equations));
       if (cls.initial_equations.length) section('initial_equations', cls.initial_equations, quoted);
       if (cls.algorithms) b.append(el('div', 'iv-section', `algorithms (${cls.algorithms})`));
       if (cls.initial_algorithms) b.append(el('div', 'iv-section', `initial_algorithms (${cls.initial_algorithms})`));
@@ -582,7 +672,7 @@ pub const INSTANCE_VIEW_JS: &str = r#"
       const h = el('div', 'iv-head');
       h.append(`component instance ${c.id}: ${c.path}`, el('span', 'iv-kind', 'InstanceData'));
       b.append(h);
-      b.append(el('div', 'iv-hint', 'A declaration: its name, type and values.'));
+      b.append(el('div', 'iv-hint', view.hints.component));
       const ownerClass = classes[c.owner];
       const ownerLink = ownerClass
         ? link(`${c.owner} (${ownerClass.owner === null ? model + '’s body' : 'the body made for ' + ownerClass.path})`,
@@ -605,13 +695,11 @@ pub const INSTANCE_VIEW_JS: &str = r#"
         ['is_protected', c.protected ? 'true' : null],
         ['binding', binding],
       ]));
-      for (const why of reasons(c)) b.append(el('div', 'iv-hint iv-why', why));
+      for (const why of c.reasons) b.append(el('div', 'iv-hint iv-why', why));
       if (c.class !== null && c.class !== undefined) {
         b.append(classBox(classes[c.class], false));
       } else {
-        b.append(el('div', 'iv-hint', c.primitive
-          ? 'No class instance: its type is built in (is_primitive), so there is no body to copy.'
-          : 'No class instance in the overlay.'));
+        b.append(el('div', 'iv-hint', c.primitive ? view.hints.primitive : view.hints.no_class));
       }
       right.append(b);
       if (head) {

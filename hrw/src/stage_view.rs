@@ -134,6 +134,31 @@ pub(crate) fn events_view_name(v: EventsView) -> &'static str {
     }
 }
 
+/// Sub-tab selector for the Instantiate stage: the readable view (the instance tree
+/// beside the anatomy of the chosen part, `crate::instance_anatomy`, the same view the
+/// compilation report draws), or the raw IR tree. Added 2026-12-04 for parity with the
+/// report; the readable view is the default, as it is the report's first sight.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum InstantiateView {
+    #[default]
+    Anatomy,
+    Tree,
+}
+
+impl InstantiateView {
+    /// Every variant — see `StructuralView::ALL`.
+    #[cfg(test)]
+    pub(crate) const ALL: &'static [InstantiateView] =
+        &[InstantiateView::Anatomy, InstantiateView::Tree];
+}
+
+pub(crate) fn instantiate_view_name(v: InstantiateView) -> &'static str {
+    match v {
+        InstantiateView::Anatomy => "Anatomy",
+        InstantiateView::Tree => "Tree",
+    }
+}
+
 /// Sub-view names for the capture's `view` section.
 ///
 /// Written out rather than derived from `Debug` because these strings are read
@@ -173,6 +198,7 @@ pub(crate) fn sub_view_name_for(stage: StageKind, viewport: &Viewport) -> Option
             Some(structural_view_name(viewport.structural))
         }
         StageKind::Events => Some(events_view_name(viewport.events)),
+        StageKind::Instantiate => Some(instantiate_view_name(viewport.instantiate)),
         _ => None,
     }
 }
@@ -199,6 +225,11 @@ pub(crate) struct Viewport {
     pub(crate) flatten: FlattenView,
     /// Which sub-view is open on the Events stage.
     pub(crate) events: EventsView,
+    /// Which sub-view is open on the Instantiate stage.
+    pub(crate) instantiate: InstantiateView,
+    /// The part chosen in the Instantiate view: a component instance id, or `None` for
+    /// the root. Kept here so returning to the stage finds the same part chosen.
+    pub(crate) instance_chosen: Option<u64>,
     /// Which sub-view is open on the report stages (Structural, Index Reduction).
     pub(crate) structural: StructuralView,
     /// Pan/zoom camera for the spy plot.
@@ -246,6 +277,8 @@ impl Default for Viewport {
             // thing: it forced these two choices to stay explicit.
             flatten: FlattenView::Equations,
             events: EventsView::default(),
+            instantiate: InstantiateView::default(),
+            instance_chosen: None,
             structural: StructuralView::SpyPlot,
             // The bias lifts the fitted content slightly above centre, leaving
             // room for the labels drawn under each matrix.
