@@ -8345,3 +8345,34 @@ fn export_writes_the_loaded_compile_and_reports_the_open() {
     );
     let _ = std::fs::remove_dir_all(&bridge);
 }
+
+/// **The def index labels only the Resolve stage, whose tree issued its ids.** The
+/// compile instantiates from a tree with its own DefId numbering, so in Drivetrain
+/// Instantiate's DefId 104 is `emf` while the index's 104 is Resolve's `src`. Every
+/// other stage, and a capture with no stage, gets an empty index. Must-fire: handing
+/// the index to every stage, as the inspector and bridge did until 2026-12-04, fails.
+#[test]
+fn the_def_index_labels_only_the_stage_that_issued_it() {
+    let mut app = App::test_default();
+    app.def_index.insert(
+        104,
+        DefInfo {
+            name: "src".to_owned(),
+            kind: crate::worker::DefKind::Definition,
+            class_type: None,
+            file_name: None,
+            line: None,
+        },
+    );
+    assert_eq!(app.def_index_for(Some(StageKind::Resolve)).len(), 1);
+    for stage in [
+        StageKind::Parse,
+        StageKind::Instantiate,
+        StageKind::Typecheck,
+        StageKind::Flatten,
+        StageKind::Dae,
+    ] {
+        assert!(app.def_index_for(Some(stage)).is_empty(), "{stage:?}");
+    }
+    assert!(app.def_index_for(None).is_empty());
+}
