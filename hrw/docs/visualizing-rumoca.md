@@ -76,6 +76,11 @@ missed opportunity" next to what an answer in chat layers on.
   statement"). A raw `owner_component_id: none` is true and teaches nothing; one clause
   tying the value to its cause turns a field into a fact about Modelica. Most worth it where
   a value is null, empty, false or a bare id.
+- **An id means something only in the numbering that issued it.** Naming `class_def_id`
+  through the Resolve-built def index looked right and returned `Complex.'+'.c2` for the
+  Resistor: the compile instantiates from a tree with its own DefId numbering. The slow test
+  on the real compile caught it; a fixture never could have, since it numbers both sides
+  alike. Before joining two stages by an id, check that one tree issued both.
 - **Answers in chat are the specification.** The card was designed from a diagram drawn
   in answer to a question; the report should carry what the answers keep having to add.
 
