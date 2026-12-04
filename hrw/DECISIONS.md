@@ -6552,3 +6552,27 @@ Flatten view next. `sub_view_rows::tests::flatten_offers_no_tab_built_from_the_d
 all that well."* Helpful, reusable lab content folds into the guide's chapters and the rest is
 deleted. Until then the labs' links are kept resolving (the five `Flatten/EquationSheet` links
 now name `Dae/EquationSheet`), but no lab is reworked.
+
+## 2026-12-04 (later) — One source view, clicks that stay put, File → Open, one layout
+
+Doug's observations on live HRW after the parity work, decided the same session:
+
+1. **One source view.** The specimen file was drawn three times (the left-hand Source tab,
+   DAE → Source Map, Flatten → Source & equations' left column), each with its own
+   features. Only the left-hand view stays; DAE's line↔equation link and Flatten's
+   connect→set link move into it. Source Map is deleted; Flatten's egui view keeps its tree
+   tab. The report keeps its source column (a page has no left-hand pane), and the
+   Instantiate card's quoted snippets stay (they quote library files that are not open).
+2. **A click acts in its own view; leaving it is an explicit link.** DAE → Equations sent an
+   equation click to Structural → Incidence, where Simplify has rewritten the equation (23 of
+   Drivetrain's 97 rows read the same), and a variable click switched the left pane. Now a
+   click selects in place and lights the source lines; Structural is a labelled link on the
+   selected row that says it shows the equation after Simplify.
+3. **The model list goes.** It held a fixed third of the left panel. Replaced by
+   **File → Open…** (a regular file dialog for `.mo` files) and **File → Open library
+   model…** (a searchable window over the MSL corpus, with outcomes); Recompile becomes
+   File → Reload, and Point at moves with them.
+4. **One layout.** Lab and Debug modes go now (Debug was only a layout: left panel hidden,
+   model dropdown in the tab row; the animations' Debug buttons work in any mode). The left
+   panel gains a collapse toggle, which was Debug mode's only use. Folding lab content into
+   chapters and deleting the lab files is separate, later work.
