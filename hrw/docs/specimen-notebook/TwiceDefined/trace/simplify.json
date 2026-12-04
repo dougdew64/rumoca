@@ -15,7 +15,9 @@
         "continuous_equations": 2,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "inline_annotated_calls",
@@ -32,7 +34,9 @@
         "continuous_equations": 2,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "quotient_aliases",
@@ -49,7 +53,9 @@
         "continuous_equations": 2,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "fold_constant_values",
@@ -76,7 +82,19 @@
         "discrete": 0,
         "continuous_equations": 2,
         "initialization_equations": 0
-      }
+      },
+      "sources": [
+        0,
+        1
+      ],
+      "rewritten": [
+        {
+          "owner": 1,
+          "source_owner": 1,
+          "before_equation": "0 = a - time",
+          "after_equation": "0 = 1 - time"
+        }
+      ]
     }
   ],
   "alias_quotients": [

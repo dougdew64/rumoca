@@ -532,6 +532,116 @@
     "n_state_declarations": 1,
     "n_algebraics": 11
   },
+  "alias_quotients": [
+    {
+      "scope": "FormalDerivatives",
+      "eliminated": 4,
+      "classes": [
+        {
+          "quotiented": {
+            "representative": "vx",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.1.x",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "vy",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.1.y",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "$formal_derivative.2.x",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.1.vx",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "$formal_derivative.2.y",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.1.vy",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        }
+      ]
+    },
+    {
+      "scope": "FormalDerivatives",
+      "eliminated": 4,
+      "classes": [
+        {
+          "quotiented": {
+            "representative": "vx",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.1.x",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "vy",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.1.y",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "$formal_derivative.2.x",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.1.vx",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "$formal_derivative.2.y",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.1.vy",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        }
+      ]
+    }
+  ],
   "search": [
     {
       "kind": "round",

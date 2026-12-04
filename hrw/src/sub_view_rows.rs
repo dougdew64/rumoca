@@ -76,7 +76,7 @@
 
 use eframe::egui;
 
-use crate::stage_view::{DaeView, EventsView, FlattenView, InstantiateView};
+use crate::stage_view::{DaeView, EventsView, FlattenView, InstantiateView, SimplifyView};
 use crate::worker::StageKind;
 
 /// What the Flatten compile produced, and therefore which of its tabs exist.
@@ -316,6 +316,39 @@ pub(crate) fn instantiate_row_ui(
                  the same view.",
             );
         ui.selectable_value(view, InstantiateView::Tree, "Tree");
+    });
+    ui.separator();
+    true
+}
+
+/// Whether a Simplify sub-view will show what it names. `have_view` is whether the
+/// Simplify stage recorded its transforms (`crate::simplify_view::SimplifyView::build`).
+pub(crate) fn simplify_view_available(v: SimplifyView, have_view: bool) -> bool {
+    match v {
+        SimplifyView::Tree => true,
+        SimplifyView::Transforms => have_view,
+    }
+}
+
+/// The Simplify stage's sub-view row: what Simplify did, or the raw tree. No row when
+/// the stage recorded no transforms.
+pub(crate) fn simplify_row_ui(
+    ui: &mut egui::Ui,
+    stage: StageKind,
+    have_view: bool,
+    view: &mut SimplifyView,
+) -> bool {
+    if stage != StageKind::Simplify || !have_view {
+        return false;
+    }
+    ui.horizontal(|ui| {
+        ui.selectable_value(view, SimplifyView::Transforms, "Transforms")
+            .on_hover_text(
+                "What Simplify did to DAE construction's system: each of Rumoca's four \
+                 source transforms, the equations it rewrote (before and after), and the \
+                 alias classes it merged. The compilation report draws the same view.",
+            );
+        ui.selectable_value(view, SimplifyView::Tree, "Tree");
     });
     ui.separator();
     true
@@ -752,6 +785,34 @@ mod tests {
             h.run_steps(2);
             assert!(!h.state().3, "no row on {stage:?} with have_view={have}");
             assert!(h.query_by_label("Instances").is_none());
+        }
+    }
+
+    /// **The Simplify row is drawn only on Simplify with a recorded view**, and offers
+    /// both tabs when it is.
+    #[test]
+    fn the_simplify_row_draws_only_with_a_view() {
+        for v in SimplifyView::ALL {
+            assert!(simplify_view_available(*v, true), "{v:?} with a view");
+        }
+        assert!(simplify_view_available(SimplifyView::Tree, false));
+        assert!(!simplify_view_available(SimplifyView::Transforms, false));
+        for (stage, have, drawn) in [
+            (StageKind::Simplify, true, true),
+            (StageKind::Simplify, false, false),
+            (StageKind::Dae, true, false),
+        ] {
+            let mut h = Harness::builder()
+                .with_size(egui::Vec2::new(1200.0, 900.0))
+                .build_ui_state(
+                    |ui, (stage, have, view, ready): &mut (StageKind, bool, SimplifyView, bool)| {
+                        *ready = simplify_row_ui(ui, *stage, *have, view);
+                    },
+                    (stage, have, SimplifyView::default(), false),
+                );
+            h.run_steps(2);
+            assert_eq!(h.state().3, drawn, "{stage:?} with have_view={have}");
+            assert_eq!(h.query_by_label("Transforms").is_some(), drawn);
         }
     }
 

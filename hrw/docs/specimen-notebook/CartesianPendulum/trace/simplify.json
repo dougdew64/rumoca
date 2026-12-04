@@ -15,7 +15,9 @@
         "continuous_equations": 5,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "inline_annotated_calls",
@@ -32,7 +34,9 @@
         "continuous_equations": 5,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "quotient_aliases",
@@ -49,7 +53,9 @@
         "continuous_equations": 5,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "fold_constant_values",
@@ -66,7 +72,9 @@
         "continuous_equations": 5,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     }
   ],
   "alias_quotients": [
@@ -74,26 +82,6 @@
       "scope": "Source",
       "eliminated": 0,
       "classes": []
-    },
-    {
-      "scope": "FormalDerivatives",
-      "eliminated": 4,
-      "classes": [
-        "Quotiented { representative: \"vx\", eliminated: [AliasMemberReport { name: \"$formal_derivative.1.x\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"vy\", eliminated: [AliasMemberReport { name: \"$formal_derivative.1.y\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"$formal_derivative.2.x\", eliminated: [AliasMemberReport { name: \"$formal_derivative.1.vx\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"$formal_derivative.2.y\", eliminated: [AliasMemberReport { name: \"$formal_derivative.1.vy\", negated: false }], retained_states: [] }"
-      ]
-    },
-    {
-      "scope": "FormalDerivatives",
-      "eliminated": 4,
-      "classes": [
-        "Quotiented { representative: \"vx\", eliminated: [AliasMemberReport { name: \"$formal_derivative.1.x\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"vy\", eliminated: [AliasMemberReport { name: \"$formal_derivative.1.y\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"$formal_derivative.2.x\", eliminated: [AliasMemberReport { name: \"$formal_derivative.1.vx\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"$formal_derivative.2.y\", eliminated: [AliasMemberReport { name: \"$formal_derivative.1.vy\", negated: false }], retained_states: [] }"
-      ]
     }
   ],
   "note": "solve lowering runs these four, in this order, on the DAE before any structural analysis; each reads the previous one's output"

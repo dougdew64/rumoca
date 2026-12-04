@@ -187,6 +187,29 @@ impl InstantiateView {
         &[InstantiateView::Anatomy, InstantiateView::Tree];
 }
 
+/// Sub-tab selector for the Simplify stage: what Simplify did (`crate::simplify_readable`,
+/// the view the compilation report draws), or the raw tree. Added 2026-12-04 under charter
+/// Decision 22; the readable view is the default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum SimplifyView {
+    #[default]
+    Transforms,
+    Tree,
+}
+
+impl SimplifyView {
+    /// Every variant — see `StructuralView::ALL`.
+    #[cfg(test)]
+    pub(crate) const ALL: &'static [SimplifyView] = &[SimplifyView::Transforms, SimplifyView::Tree];
+}
+
+pub(crate) fn simplify_view_name(v: SimplifyView) -> &'static str {
+    match v {
+        SimplifyView::Transforms => "Transforms",
+        SimplifyView::Tree => "Tree",
+    }
+}
+
 pub(crate) fn instantiate_view_name(v: InstantiateView) -> &'static str {
     match v {
         InstantiateView::Anatomy => "Anatomy",
@@ -234,6 +257,7 @@ pub(crate) fn sub_view_name_for(stage: StageKind, viewport: &Viewport) -> Option
         }
         StageKind::Events => Some(events_view_name(viewport.events)),
         StageKind::Instantiate => Some(instantiate_view_name(viewport.instantiate)),
+        StageKind::Simplify => Some(simplify_view_name(viewport.simplify)),
         _ => None,
     }
 }
@@ -267,6 +291,8 @@ pub(crate) struct Viewport {
     pub(crate) events: EventsView,
     /// Which sub-view is open on the Instantiate stage.
     pub(crate) instantiate: InstantiateView,
+    /// Which sub-view is open on the Simplify stage.
+    pub(crate) simplify: SimplifyView,
     /// The part chosen in the Instantiate view: a component instance id, or `None` for
     /// the root. Kept here so returning to the stage finds the same part chosen.
     pub(crate) instance_chosen: Option<u64>,
@@ -320,6 +346,7 @@ impl Default for Viewport {
             dae: DaeView::Equations,
             events: EventsView::default(),
             instantiate: InstantiateView::default(),
+            simplify: SimplifyView::default(),
             instance_chosen: None,
             structural: StructuralView::SpyPlot,
             // The bias lifts the fitted content slightly above centre, leaving

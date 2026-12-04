@@ -2280,6 +2280,114 @@
     "n_state_declarations": 1,
     "n_algebraics": 58
   },
+  "alias_quotients": [
+    {
+      "scope": "FormalDerivatives",
+      "eliminated": 17,
+      "classes": [
+        {
+          "quotiented": {
+            "representative": "motor.w",
+            "eliminated": [
+              {
+                "name": "rotor.w",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.motor.phi",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.rotor.phi",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.gear.phi_a",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "rotor.a",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.2.rotor.phi",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.rotor.w",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.2.gear.phi_a",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "spring.w_rel",
+            "eliminated": [
+              {
+                "name": "load.w",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.1.gear.phi_b",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.1.load.phi",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.1.spring.phi_rel",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "load.a",
+            "eliminated": [
+              {
+                "name": "spring.a_rel",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.2.gear.phi_b",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.2.load.phi",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.load.w",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.2.spring.phi_rel",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.1.spring.w_rel",
+                "negated": true
+              }
+            ],
+            "retained_states": []
+          }
+        }
+      ]
+    }
+  ],
   "search": [
     {
       "kind": "round",

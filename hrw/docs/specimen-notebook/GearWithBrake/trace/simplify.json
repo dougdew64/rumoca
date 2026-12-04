@@ -15,7 +15,9 @@
         "continuous_equations": 44,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "inline_annotated_calls",
@@ -32,7 +34,9 @@
         "continuous_equations": 44,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "quotient_aliases",
@@ -59,7 +63,223 @@
         "discrete": 1,
         "continuous_equations": 44,
         "initialization_equations": 0
-      }
+      },
+      "sources": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43
+      ],
+      "rewritten": [
+        {
+          "owner": 0,
+          "source_owner": 0,
+          "before_equation": "0 = motor.phi - (motor.flange.phi - motor.phi_support)",
+          "after_equation": "0 = motor.phi - (rotor.phi - motor.phi_support)"
+        },
+        {
+          "owner": 3,
+          "source_owner": 3,
+          "before_equation": "0 = motor.tau - -motor.flange.tau",
+          "after_equation": "0 = motor.tau + motor.flange.tau"
+        },
+        {
+          "owner": 4,
+          "source_owner": 4,
+          "before_equation": "0 = motor.tau - motor.tau_constant",
+          "after_equation": "0 = -motor.flange.tau - motor.tau_constant"
+        },
+        {
+          "owner": 5,
+          "source_owner": 5,
+          "before_equation": "0 = rotor.phi - rotor.flange_a.phi",
+          "after_equation": "0 = rotor.flange_a.phi - rotor.phi"
+        },
+        {
+          "owner": 6,
+          "source_owner": 6,
+          "before_equation": "0 = rotor.phi - rotor.flange_b.phi",
+          "after_equation": "0 = rotor.flange_b.phi - rotor.phi"
+        },
+        {
+          "owner": 9,
+          "source_owner": 9,
+          "before_equation": "0 = rotor.J*rotor.a - (rotor.flange_a.tau + rotor.flange_b.tau)",
+          "after_equation": "0 = rotor.J*rotor.a - (-motor.flange.tau + rotor.flange_b.tau)"
+        },
+        {
+          "owner": 11,
+          "source_owner": 11,
+          "before_equation": "0 = gear.phi_a - (gear.flange_a.phi - gear.phi_support)",
+          "after_equation": "0 = gear.phi_a - (rotor.phi - gear.phi_support)"
+        },
+        {
+          "owner": 12,
+          "source_owner": 12,
+          "before_equation": "0 = gear.phi_b - (gear.flange_b.phi - gear.phi_support)",
+          "after_equation": "0 = gear.phi_b - (load.phi - gear.phi_support)"
+        },
+        {
+          "owner": 14,
+          "source_owner": 14,
+          "before_equation": "0 = 0 - (gear.ratio*gear.flange_a.tau + gear.flange_b.tau)",
+          "after_equation": "0 = 0 - (gear.ratio*-rotor.flange_b.tau + gear.flange_b.tau)"
+        },
+        {
+          "owner": 15,
+          "source_owner": 15,
+          "before_equation": "0 = load.phi - load.flange_a.phi",
+          "after_equation": "0 = load.flange_a.phi - load.phi"
+        },
+        {
+          "owner": 16,
+          "source_owner": 16,
+          "before_equation": "0 = load.phi - load.flange_b.phi",
+          "after_equation": "0 = load.flange_b.phi - load.phi"
+        },
+        {
+          "owner": 19,
+          "source_owner": 19,
+          "before_equation": "0 = load.J*load.a - (load.flange_a.tau + load.flange_b.tau)",
+          "after_equation": "0 = load.J*load.a - (-gear.flange_b.tau + load.flange_b.tau)"
+        },
+        {
+          "owner": 20,
+          "source_owner": 20,
+          "before_equation": "0 = spring.phi_rel - (spring.flange_b.phi - spring.flange_a.phi)",
+          "after_equation": "0 = spring.phi_rel - (spring.flange_b.phi - load.phi)"
+        },
+        {
+          "owner": 24,
+          "source_owner": 24,
+          "before_equation": "0 = spring.flange_a.tau - -spring.tau",
+          "after_equation": "0 = spring.flange_a.tau + spring.tau"
+        },
+        {
+          "owner": 29,
+          "source_owner": 29,
+          "before_equation": "0 = frame.flange.phi - frame.phi0",
+          "after_equation": "0 = spring.flange_b.phi - frame.phi0"
+        },
+        {
+          "owner": 31,
+          "source_owner": 31,
+          "before_equation": "0 = brakeTorque.flange.tau - -brakeTorque.tau",
+          "after_equation": "0 = brakeTorque.tau + brakeTorque.flange.tau"
+        },
+        {
+          "owner": 32,
+          "source_owner": 32,
+          "before_equation": "0 = brakeTorque.tau - if braking then if load.w > 0 then -brakeForce else brakeForce else 0",
+          "after_equation": "0 = -brakeTorque.flange.tau - if braking then if load.w > 0 then -brakeForce else brakeForce else 0"
+        },
+        {
+          "owner": 33,
+          "source_owner": 33,
+          "before_equation": "0 = motor.flange.tau + rotor.flange_a.tau",
+          "after_equation": "0 = rotor.flange_a.tau + motor.flange.tau"
+        },
+        {
+          "owner": 34,
+          "source_owner": 34,
+          "before_equation": "0 = rotor.flange_b.tau + gear.flange_a.tau",
+          "after_equation": "0 = gear.flange_a.tau + rotor.flange_b.tau"
+        },
+        {
+          "owner": 35,
+          "source_owner": 35,
+          "before_equation": "0 = gear.flange_b.tau + load.flange_a.tau",
+          "after_equation": "0 = load.flange_a.tau + gear.flange_b.tau"
+        },
+        {
+          "owner": 36,
+          "source_owner": 36,
+          "before_equation": "0 = load.flange_b.tau + spring.flange_a.tau + brakeTorque.flange.tau",
+          "after_equation": "0 = load.flange_b.tau + -spring.tau + brakeTorque.flange.tau"
+        },
+        {
+          "owner": 37,
+          "source_owner": 37,
+          "before_equation": "0 = spring.flange_b.tau + frame.flange.tau",
+          "after_equation": "0 = frame.flange.tau + spring.tau"
+        },
+        {
+          "owner": 38,
+          "source_owner": 38,
+          "before_equation": "0 = motor.flange.phi - rotor.flange_a.phi",
+          "after_equation": "0 = motor.flange.phi - rotor.phi"
+        },
+        {
+          "owner": 39,
+          "source_owner": 39,
+          "before_equation": "0 = rotor.flange_b.phi - gear.flange_a.phi",
+          "after_equation": "0 = gear.flange_a.phi - rotor.phi"
+        },
+        {
+          "owner": 40,
+          "source_owner": 40,
+          "before_equation": "0 = gear.flange_b.phi - load.flange_a.phi",
+          "after_equation": "0 = gear.flange_b.phi - load.phi"
+        },
+        {
+          "owner": 41,
+          "source_owner": 41,
+          "before_equation": "0 = load.flange_b.phi - spring.flange_a.phi",
+          "after_equation": "0 = spring.flange_a.phi - load.phi"
+        },
+        {
+          "owner": 42,
+          "source_owner": 42,
+          "before_equation": "0 = spring.flange_a.phi - brakeTorque.flange.phi",
+          "after_equation": "0 = brakeTorque.flange.phi - load.phi"
+        },
+        {
+          "owner": 43,
+          "source_owner": 43,
+          "before_equation": "0 = spring.flange_b.phi - frame.flange.phi",
+          "after_equation": "0 = frame.flange.phi - spring.flange_b.phi"
+        }
+      ]
     },
     {
       "transform": "fold_constant_values",
@@ -86,7 +306,73 @@
         "discrete": 1,
         "continuous_equations": 44,
         "initialization_equations": 0
-      }
+      },
+      "sources": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43
+      ],
+      "rewritten": [
+        {
+          "owner": 0,
+          "source_owner": 0,
+          "before_equation": "0 = motor.phi - (rotor.phi - motor.phi_support)",
+          "after_equation": "0 = motor.phi - (rotor.phi - 0)"
+        },
+        {
+          "owner": 11,
+          "source_owner": 11,
+          "before_equation": "0 = gear.phi_a - (rotor.phi - gear.phi_support)",
+          "after_equation": "0 = gear.phi_a - (rotor.phi - 0)"
+        },
+        {
+          "owner": 12,
+          "source_owner": 12,
+          "before_equation": "0 = gear.phi_b - (load.phi - gear.phi_support)",
+          "after_equation": "0 = gear.phi_b - (load.phi - 0)"
+        }
+      ]
     }
   ],
   "alias_quotients": [
@@ -94,24 +380,142 @@
       "scope": "Source",
       "eliminated": 18,
       "classes": [
-        "Quotiented { representative: \"rotor.phi\", eliminated: [AliasMemberReport { name: \"motor.flange.phi\", negated: false }, AliasMemberReport { name: \"rotor.flange_a.phi\", negated: false }, AliasMemberReport { name: \"rotor.flange_b.phi\", negated: false }, AliasMemberReport { name: \"gear.flange_a.phi\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"motor.flange.tau\", eliminated: [AliasMemberReport { name: \"motor.tau\", negated: true }, AliasMemberReport { name: \"rotor.flange_a.tau\", negated: true }], retained_states: [] }",
-        "Quotiented { representative: \"rotor.flange_b.tau\", eliminated: [AliasMemberReport { name: \"gear.flange_a.tau\", negated: true }], retained_states: [] }",
-        "Quotiented { representative: \"load.phi\", eliminated: [AliasMemberReport { name: \"gear.flange_b.phi\", negated: false }, AliasMemberReport { name: \"load.flange_a.phi\", negated: false }, AliasMemberReport { name: \"load.flange_b.phi\", negated: false }, AliasMemberReport { name: \"spring.flange_a.phi\", negated: false }, AliasMemberReport { name: \"brakeTorque.flange.phi\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"gear.flange_b.tau\", eliminated: [AliasMemberReport { name: \"load.flange_a.tau\", negated: true }], retained_states: [] }",
-        "Quotiented { representative: \"spring.tau\", eliminated: [AliasMemberReport { name: \"spring.flange_a.tau\", negated: true }, AliasMemberReport { name: \"spring.flange_b.tau\", negated: false }, AliasMemberReport { name: \"frame.flange.tau\", negated: true }], retained_states: [] }",
-        "Quotiented { representative: \"spring.flange_b.phi\", eliminated: [AliasMemberReport { name: \"frame.flange.phi\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"brakeTorque.flange.tau\", eliminated: [AliasMemberReport { name: \"brakeTorque.tau\", negated: true }], retained_states: [] }"
-      ]
-    },
-    {
-      "scope": "FormalDerivatives",
-      "eliminated": 17,
-      "classes": [
-        "Quotiented { representative: \"motor.w\", eliminated: [AliasMemberReport { name: \"rotor.w\", negated: false }, AliasMemberReport { name: \"$formal_derivative.1.motor.phi\", negated: false }, AliasMemberReport { name: \"$formal_derivative.1.rotor.phi\", negated: false }, AliasMemberReport { name: \"$formal_derivative.1.gear.phi_a\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"rotor.a\", eliminated: [AliasMemberReport { name: \"$formal_derivative.2.rotor.phi\", negated: false }, AliasMemberReport { name: \"$formal_derivative.1.rotor.w\", negated: false }, AliasMemberReport { name: \"$formal_derivative.2.gear.phi_a\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"spring.w_rel\", eliminated: [AliasMemberReport { name: \"load.w\", negated: true }, AliasMemberReport { name: \"$formal_derivative.1.gear.phi_b\", negated: true }, AliasMemberReport { name: \"$formal_derivative.1.load.phi\", negated: true }, AliasMemberReport { name: \"$formal_derivative.1.spring.phi_rel\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"load.a\", eliminated: [AliasMemberReport { name: \"spring.a_rel\", negated: true }, AliasMemberReport { name: \"$formal_derivative.2.gear.phi_b\", negated: false }, AliasMemberReport { name: \"$formal_derivative.2.load.phi\", negated: false }, AliasMemberReport { name: \"$formal_derivative.1.load.w\", negated: false }, AliasMemberReport { name: \"$formal_derivative.2.spring.phi_rel\", negated: true }, AliasMemberReport { name: \"$formal_derivative.1.spring.w_rel\", negated: true }], retained_states: [] }"
+        {
+          "quotiented": {
+            "representative": "rotor.phi",
+            "eliminated": [
+              {
+                "name": "motor.flange.phi",
+                "negated": false
+              },
+              {
+                "name": "rotor.flange_a.phi",
+                "negated": false
+              },
+              {
+                "name": "rotor.flange_b.phi",
+                "negated": false
+              },
+              {
+                "name": "gear.flange_a.phi",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "motor.flange.tau",
+            "eliminated": [
+              {
+                "name": "motor.tau",
+                "negated": true
+              },
+              {
+                "name": "rotor.flange_a.tau",
+                "negated": true
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "rotor.flange_b.tau",
+            "eliminated": [
+              {
+                "name": "gear.flange_a.tau",
+                "negated": true
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "load.phi",
+            "eliminated": [
+              {
+                "name": "gear.flange_b.phi",
+                "negated": false
+              },
+              {
+                "name": "load.flange_a.phi",
+                "negated": false
+              },
+              {
+                "name": "load.flange_b.phi",
+                "negated": false
+              },
+              {
+                "name": "spring.flange_a.phi",
+                "negated": false
+              },
+              {
+                "name": "brakeTorque.flange.phi",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "gear.flange_b.tau",
+            "eliminated": [
+              {
+                "name": "load.flange_a.tau",
+                "negated": true
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "spring.tau",
+            "eliminated": [
+              {
+                "name": "spring.flange_a.tau",
+                "negated": true
+              },
+              {
+                "name": "spring.flange_b.tau",
+                "negated": false
+              },
+              {
+                "name": "frame.flange.tau",
+                "negated": true
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "spring.flange_b.phi",
+            "eliminated": [
+              {
+                "name": "frame.flange.phi",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "brakeTorque.flange.tau",
+            "eliminated": [
+              {
+                "name": "brakeTorque.tau",
+                "negated": true
+              }
+            ],
+            "retained_states": []
+          }
+        }
       ]
     }
   ],

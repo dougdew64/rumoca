@@ -283,6 +283,16 @@ pub fn export_report_with_walk(
     if let Some(construction) = construction {
         data["dae_construction"] = construction.to_json();
     }
+    // What Simplify did (`crate::simplify_view`), from the Simplify stage's own record:
+    // drawn at the top of that stage.
+    if let Some(view) = stages
+        .simplify
+        .value
+        .as_ref()
+        .and_then(crate::simplify_view::SimplifyView::build)
+    {
+        data["simplify_view"] = view.to_json();
+    }
     // The readable Flatten view (`crate::flatten_view`): the model's source beside the
     // equations, linked through Rumoca's own connection sets. `frames` are the ones
     // captured during this compile, so the view describes the run on the page.
@@ -827,6 +837,14 @@ a[href], a.code, a.fv-link, a.iv-go { color: var(--vscode-textLink-foreground, L
   text-decoration: underline; cursor: pointer; }
 a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
   color: var(--vscode-textLink-activeForeground, LinkText); }
+/* A stage's transformation, above its raw tree (DAE construction, Simplify). */
+.dc-summary { margin: 0.5rem 0 0.75rem; }
+.dc-summary p { margin: 0.25rem 0; }
+.dc-summary details { margin: 0.3rem 0; }
+.sv-rewrite { margin: 0.3rem 0 0.3rem 1rem; }
+.sv-rewrite .sv-id { font-size: 0.85em; opacity: 0.6; }
+.sv-rewrite code { display: block; }
+.sv-rewrite .sv-before { opacity: 0.65; }
 h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .meta { opacity: 0.75; font-size: 0.9em; margin-bottom: 1rem; }
 .stage { border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px; margin: 0.5rem 0; }
@@ -1013,6 +1031,42 @@ const JS: &str = r#"
         if (stage.key === 'dae' && data.dae_construction) {
           const box = el('div', 'dc-summary');
           for (const line of data.dae_construction.summary) box.append(el('p', null, line));
+          body.append(box);
+          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
+        }
+        // Simplify, the transformation first (charter Decision 22): the four transforms,
+        // each rewritten equation before and after, and the alias classes
+        // (`simplify_view`).
+        if (stage.key === 'simplify' && data.simplify_view) {
+          const sv = data.simplify_view;
+          const box = el('div', 'dc-summary');
+          for (const line of sv.summary) box.append(el('p', null, line));
+          for (const t of sv.transforms) {
+            if (!t.changed || !t.rewritten.length) continue;
+            const d = el('details');
+            d.append(el('summary', null, `${t.name}: the ${t.rewritten.length} equations it rewrote`));
+            for (const r of t.rewritten) {
+              const row = el('div', 'sv-rewrite');
+              row.append(el('div', 'sv-id', `f_x[${r.owner}]`));
+              row.append(el('code', 'sv-before', r.before));
+              row.append(el('code', 'sv-after', '\u2192 ' + r.after));
+              d.append(row);
+            }
+            box.append(d);
+          }
+          if (sv.classes.length) {
+            box.append(el('p', null, `The alias classes quotient_aliases merged (${sv.classes.length}): each is a set of variables Rumoca found equal or opposite, through equations of the form a = b or a = \u2212b; one representative stays and each other member is read through it.`));
+            for (const c of sv.classes) {
+              const d = el('details');
+              d.append(el('summary', null, `${c.representative} stands for ${c.equations.length} other variable${c.equations.length === 1 ? '' : 's'}`));
+              for (const eq of c.equations) {
+                const line = el('div');
+                line.append(el('code', null, eq));
+                d.append(line);
+              }
+              box.append(d);
+            }
+          }
           body.append(box);
           body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
         }

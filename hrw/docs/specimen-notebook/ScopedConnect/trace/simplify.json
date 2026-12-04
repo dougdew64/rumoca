@@ -15,7 +15,9 @@
         "continuous_equations": 34,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "inline_annotated_calls",
@@ -32,7 +34,9 @@
         "continuous_equations": 34,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "quotient_aliases",
@@ -59,7 +63,195 @@
         "discrete": 0,
         "continuous_equations": 34,
         "initialization_equations": 0
-      }
+      },
+      "sources": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33
+      ],
+      "rewritten": [
+        {
+          "owner": 0,
+          "source_owner": 0,
+          "before_equation": "0 = 0 - (src.p.i + src.n.i)",
+          "after_equation": "0 = src.n.i + src.i"
+        },
+        {
+          "owner": 1,
+          "source_owner": 1,
+          "before_equation": "0 = src.i - src.p.i",
+          "after_equation": "0 = src.p.i - src.i"
+        },
+        {
+          "owner": 4,
+          "source_owner": 4,
+          "before_equation": "0 = 0 - (seg1.R.p.i + seg1.R.n.i)",
+          "after_equation": "0 = seg1.R.n.i - src.i"
+        },
+        {
+          "owner": 5,
+          "source_owner": 5,
+          "before_equation": "0 = seg1.R.i - seg1.R.p.i",
+          "after_equation": "0 = seg1.R.i + src.i"
+        },
+        {
+          "owner": 6,
+          "source_owner": 6,
+          "before_equation": "0 = seg1.R.v - (seg1.R.p.v - seg1.R.n.v)",
+          "after_equation": "0 = seg1.R.v - (src.p.v - seg1.n.v)"
+        },
+        {
+          "owner": 9,
+          "source_owner": 9,
+          "before_equation": "0 = seg1.R.v - seg1.R.R_actual*seg1.R.i",
+          "after_equation": "0 = seg1.R.v - seg1.R.R_actual*-src.i"
+        },
+        {
+          "owner": 10,
+          "source_owner": 10,
+          "before_equation": "0 = seg1.R.LossPower - seg1.R.v*seg1.R.i",
+          "after_equation": "0 = seg1.R.LossPower - seg1.R.v*-src.i"
+        },
+        {
+          "owner": 11,
+          "source_owner": 11,
+          "before_equation": "0 = 0 - (seg2.R.p.i + seg2.R.n.i)",
+          "after_equation": "0 = seg2.R.n.i - src.i"
+        },
+        {
+          "owner": 12,
+          "source_owner": 12,
+          "before_equation": "0 = seg2.R.i - seg2.R.p.i",
+          "after_equation": "0 = seg2.R.i + src.i"
+        },
+        {
+          "owner": 13,
+          "source_owner": 13,
+          "before_equation": "0 = seg2.R.v - (seg2.R.p.v - seg2.R.n.v)",
+          "after_equation": "0 = seg2.R.v - (seg1.n.v - src.n.v)"
+        },
+        {
+          "owner": 16,
+          "source_owner": 16,
+          "before_equation": "0 = seg2.R.v - seg2.R.R_actual*seg2.R.i",
+          "after_equation": "0 = seg2.R.v - seg2.R.R_actual*-src.i"
+        },
+        {
+          "owner": 17,
+          "source_owner": 17,
+          "before_equation": "0 = seg2.R.LossPower - seg2.R.v*seg2.R.i",
+          "after_equation": "0 = seg2.R.LossPower - seg2.R.v*-src.i"
+        },
+        {
+          "owner": 18,
+          "source_owner": 18,
+          "before_equation": "0 = gnd.p.v - 0",
+          "after_equation": "0 = src.n.v - 0"
+        },
+        {
+          "owner": 19,
+          "source_owner": 19,
+          "before_equation": "0 = -seg1.p.i + seg1.R.p.i",
+          "after_equation": "0 = seg1.R.p.i + src.i"
+        },
+        {
+          "owner": 20,
+          "source_owner": 20,
+          "before_equation": "0 = seg1.R.n.i + -seg1.n.i",
+          "after_equation": "0 = seg1.n.i - src.i"
+        },
+        {
+          "owner": 21,
+          "source_owner": 21,
+          "before_equation": "0 = -seg2.p.i + seg2.R.p.i",
+          "after_equation": "0 = seg2.R.p.i + src.i"
+        },
+        {
+          "owner": 22,
+          "source_owner": 22,
+          "before_equation": "0 = seg2.R.n.i + -seg2.n.i",
+          "after_equation": "0 = seg2.n.i - src.i"
+        },
+        {
+          "owner": 23,
+          "source_owner": 23,
+          "before_equation": "0 = src.p.i + seg1.p.i",
+          "after_equation": "0 = seg1.p.i + src.i"
+        },
+        {
+          "owner": 24,
+          "source_owner": 24,
+          "before_equation": "0 = seg1.n.i + seg2.p.i",
+          "after_equation": "0 = seg2.p.i + src.i"
+        },
+        {
+          "owner": 25,
+          "source_owner": 25,
+          "before_equation": "0 = seg2.n.i + src.n.i + gnd.p.i",
+          "after_equation": "0 = src.i + -src.i + gnd.p.i"
+        },
+        {
+          "owner": 26,
+          "source_owner": 26,
+          "before_equation": "0 = seg1.p.v - seg1.R.p.v",
+          "after_equation": "0 = seg1.p.v - src.p.v"
+        },
+        {
+          "owner": 29,
+          "source_owner": 29,
+          "before_equation": "0 = seg1.n.v - seg2.p.v",
+          "after_equation": "0 = seg2.p.v - seg1.n.v"
+        },
+        {
+          "owner": 30,
+          "source_owner": 30,
+          "before_equation": "0 = seg2.p.v - seg2.R.p.v",
+          "after_equation": "0 = seg2.R.p.v - seg1.n.v"
+        },
+        {
+          "owner": 31,
+          "source_owner": 31,
+          "before_equation": "0 = seg2.R.n.v - seg2.n.v",
+          "after_equation": "0 = seg2.R.n.v - src.n.v"
+        },
+        {
+          "owner": 33,
+          "source_owner": 33,
+          "before_equation": "0 = src.n.v - gnd.p.v",
+          "after_equation": "0 = gnd.p.v - src.n.v"
+        }
+      ]
     },
     {
       "transform": "fold_constant_values",
@@ -86,7 +278,75 @@
         "discrete": 0,
         "continuous_equations": 34,
         "initialization_equations": 0
-      }
+      },
+      "sources": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33
+      ],
+      "rewritten": [
+        {
+          "owner": 2,
+          "source_owner": 2,
+          "before_equation": "0 = src.v - (src.p.v - src.n.v)",
+          "after_equation": "0 = src.v - (src.p.v - 0)"
+        },
+        {
+          "owner": 13,
+          "source_owner": 13,
+          "before_equation": "0 = seg2.R.v - (seg1.n.v - src.n.v)",
+          "after_equation": "0 = seg2.R.v - (seg1.n.v - 0)"
+        },
+        {
+          "owner": 31,
+          "source_owner": 31,
+          "before_equation": "0 = seg2.R.n.v - src.n.v",
+          "after_equation": "0 = seg2.R.n.v - 0"
+        },
+        {
+          "owner": 32,
+          "source_owner": 32,
+          "before_equation": "0 = seg2.n.v - src.n.v",
+          "after_equation": "0 = seg2.n.v - 0"
+        },
+        {
+          "owner": 33,
+          "source_owner": 33,
+          "before_equation": "0 = gnd.p.v - src.n.v",
+          "after_equation": "0 = gnd.p.v - 0"
+        }
+      ]
     }
   ],
   "alias_quotients": [
@@ -94,10 +354,118 @@
       "scope": "Source",
       "eliminated": 20,
       "classes": [
-        "Quotiented { representative: \"src.i\", eliminated: [AliasMemberReport { name: \"src.p.i\", negated: false }, AliasMemberReport { name: \"src.n.i\", negated: true }, AliasMemberReport { name: \"seg1.p.i\", negated: true }, AliasMemberReport { name: \"seg1.n.i\", negated: false }, AliasMemberReport { name: \"seg1.R.i\", negated: true }, AliasMemberReport { name: \"seg1.R.p.i\", negated: true }, AliasMemberReport { name: \"seg1.R.n.i\", negated: false }, AliasMemberReport { name: \"seg2.p.i\", negated: true }, AliasMemberReport { name: \"seg2.n.i\", negated: false }, AliasMemberReport { name: \"seg2.R.i\", negated: true }, AliasMemberReport { name: \"seg2.R.p.i\", negated: true }, AliasMemberReport { name: \"seg2.R.n.i\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"src.p.v\", eliminated: [AliasMemberReport { name: \"seg1.p.v\", negated: false }, AliasMemberReport { name: \"seg1.R.p.v\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"src.n.v\", eliminated: [AliasMemberReport { name: \"seg2.n.v\", negated: false }, AliasMemberReport { name: \"seg2.R.n.v\", negated: false }, AliasMemberReport { name: \"gnd.p.v\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"seg1.n.v\", eliminated: [AliasMemberReport { name: \"seg1.R.n.v\", negated: false }, AliasMemberReport { name: \"seg2.p.v\", negated: false }, AliasMemberReport { name: \"seg2.R.p.v\", negated: false }], retained_states: [] }"
+        {
+          "quotiented": {
+            "representative": "src.i",
+            "eliminated": [
+              {
+                "name": "src.p.i",
+                "negated": false
+              },
+              {
+                "name": "src.n.i",
+                "negated": true
+              },
+              {
+                "name": "seg1.p.i",
+                "negated": true
+              },
+              {
+                "name": "seg1.n.i",
+                "negated": false
+              },
+              {
+                "name": "seg1.R.i",
+                "negated": true
+              },
+              {
+                "name": "seg1.R.p.i",
+                "negated": true
+              },
+              {
+                "name": "seg1.R.n.i",
+                "negated": false
+              },
+              {
+                "name": "seg2.p.i",
+                "negated": true
+              },
+              {
+                "name": "seg2.n.i",
+                "negated": false
+              },
+              {
+                "name": "seg2.R.i",
+                "negated": true
+              },
+              {
+                "name": "seg2.R.p.i",
+                "negated": true
+              },
+              {
+                "name": "seg2.R.n.i",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "src.p.v",
+            "eliminated": [
+              {
+                "name": "seg1.p.v",
+                "negated": false
+              },
+              {
+                "name": "seg1.R.p.v",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "src.n.v",
+            "eliminated": [
+              {
+                "name": "seg2.n.v",
+                "negated": false
+              },
+              {
+                "name": "seg2.R.n.v",
+                "negated": false
+              },
+              {
+                "name": "gnd.p.v",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "seg1.n.v",
+            "eliminated": [
+              {
+                "name": "seg1.R.n.v",
+                "negated": false
+              },
+              {
+                "name": "seg2.p.v",
+                "negated": false
+              },
+              {
+                "name": "seg2.R.p.v",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        }
       ]
     }
   ],

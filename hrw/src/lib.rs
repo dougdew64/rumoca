@@ -144,6 +144,8 @@ pub mod reduction_view;
 pub mod report;
 pub mod report_sub_view;
 pub mod screenshot;
+pub mod simplify_readable;
+pub mod simplify_view;
 pub mod source_mentions;
 pub mod source_tokens;
 pub mod source_view;

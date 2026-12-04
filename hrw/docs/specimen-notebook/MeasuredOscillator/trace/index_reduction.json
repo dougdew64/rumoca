@@ -239,6 +239,7 @@
     "n_state_declarations": 3,
     "n_algebraics": 1
   },
+  "alias_quotients": [],
   "search": [
     {
       "kind": "alias_class_unchanged",

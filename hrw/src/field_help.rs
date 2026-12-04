@@ -154,6 +154,14 @@ const SIMPLIFY_ROUTES: &[Route] = &[
     Route::transform("transform"),
     Route::transform("before"),
     Route::transform("after"),
+    // Each transform's recorded owner map and rewritten equations (2026-12-04).
+    Route::transform("sources"),
+    Route::transform("rewritten"),
+    Route::rewritten("owner", "owner"),
+    Route::rewritten("source_owner", "source_owner"),
+    // Published renamed: this stage's `before` / `after` are the transform's shapes.
+    Route::rewritten("before_equation", "before"),
+    Route::rewritten("after_equation", "after"),
     Route {
         key: "scope",
         krate: "rumoca-phase-structural",
@@ -166,6 +174,12 @@ const SIMPLIFY_ROUTES: &[Route] = &[
 /// `what_it_does`, `changed`, `eliminated` and `note` are HRW's gloss, comparison,
 /// tally and note; `transforms` and `alias_quotients` are its containers; and
 /// `classes` is `AliasQuotientReport::classes`, which Rumoca leaves undocumented.
+/// Since 2026-12-04 each class is published field by field (it was its `Debug` text):
+/// `quotiented` and `unchanged` name `AliasClassReport`'s variants, and
+/// `representative`, `members`, `reason`, `name` and `negated` are its and
+/// `AliasMemberReport`'s fields, all undocumented in Rumoca; `retained_states` is
+/// documented on an enum variant's field, which the harvest does not reach. (`eliminated`
+/// is both HRW's tally and the variant's member list, untooltipped either way.)
 pub const SIMPLIFY_UNDOCUMENTED: &[&str] = &[
     "what_it_does",
     "changed",
@@ -174,6 +188,14 @@ pub const SIMPLIFY_UNDOCUMENTED: &[&str] = &[
     "transforms",
     "alias_quotients",
     "classes",
+    "quotiented",
+    "unchanged",
+    "representative",
+    "members",
+    "reason",
+    "name",
+    "negated",
+    "retained_states",
 ];
 
 /// Since 2026-11-26 the stage publishes the plan solve lowering lowered
@@ -239,6 +261,16 @@ impl Route {
             key: field,
             krate: "rumoca-phase-solve",
             ty: "SolvePreparationEvent",
+            field,
+        }
+    }
+
+    /// A field of `RewrittenEquation`, published under `key`.
+    const fn rewritten(key: &'static str, field: &'static str) -> Self {
+        Self {
+            key,
+            krate: "rumoca-phase-solve",
+            ty: "RewrittenEquation",
             field,
         }
     }

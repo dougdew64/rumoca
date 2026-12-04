@@ -113,29 +113,29 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**86 modules, 105,215 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**88 modules, 106,093 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,599 |
-| `app.rs` | 8,877 |
-| `app/tests.rs` | 7,960 |
+| `app.rs` | 8,959 |
+| `app/tests.rs` | 7,974 |
 | `worker.rs` | 7,296 |
 | `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
 | `fidelity.rs` | 3,319 |
-| `compile_report.rs` | 2,429 |
+| `compile_report.rs` | 2,483 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,508 |
+| `lib.rs` | 1,510 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
 | `report_sub_view.rs` | 1,361 |
 | `matching_anim.rs` | 1,292 |
+| `guide.rs` | 1,222 |
 | `flatten_view.rs` | 1,200 |
 | `incidence_view.rs` | 1,195 |
-| `guide.rs` | 1,183 |
 | `playback.rs` | 1,135 |
 | `survey.rs` | 1,120 |
 | `connection_anim.rs` | 1,106 |
@@ -145,14 +145,14 @@ showing 48 equations. They are derived now, and
 | `matching_ledger.rs` | 954 |
 | `stage_tabs.rs` | 935 |
 | `tearing_anim.rs` | 931 |
+| `worker/preparation.rs` | 931 |
 | `dae_expr_format.rs` | 922 |
+| `field_help.rs` | 911 |
 | `question_bar.rs` | 904 |
-| `field_help.rs` | 879 |
-| `worker/preparation.rs` | 874 |
+| `sub_view_rows.rs` | 849 |
 | `screenshot.rs` | 837 |
 | `reduction_anim.rs` | 815 |
 | `canvas.rs` | 793 |
-| `sub_view_rows.rs` | 788 |
 | `capture_suite.rs` | 779 |
 | `arch_doc.rs` | 758 |
 | `find_bar.rs` | 742 |
@@ -170,7 +170,7 @@ showing 48 equations. They are derived now, and
 | `equation_sheet_view.rs` | 544 |
 | `pre_lowering_anim.rs` | 531 |
 | `matrix_panes.rs` | 528 |
-| `node_link_check.rs` | 518 |
+| `node_link_check.rs` | 520 |
 | `artifact_pane.rs` | 514 |
 | `source_tokens.rs` | 504 |
 | `nav_view.rs` | 491 |
@@ -183,9 +183,10 @@ showing 48 equations. They are derived now, and
 | `model_list.rs` | 396 |
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
+| `stage_view.rs` | 365 |
 | `colors.rs` | 343 |
-| `stage_view.rs` | 338 |
 | `pointing.rs` | 335 |
+| `simplify_view.rs` | 326 |
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
 | `equation_text.rs` | 282 |
@@ -196,14 +197,15 @@ showing 48 equations. They are derived now, and
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
 | `main.rs` | 195 |
+| `simplify_readable.rs` | 180 |
 | `lab.rs` | 160 |
 | `json_read.rs` | 119 |
 | `stage_caches.rs` | 117 |
-| `compile_caches.rs` | 110 |
+| `compile_caches.rs` | 112 |
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **105,215** |
+| **total** | **106,093** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1326,6 +1328,14 @@ then briefly offered an explicit link there, and both went. (Checked while the l
 existed, and still true: Structural's rows are the simplified DAE's own equations by
 index, and Simplify's alias quotient rewrites equations in place, keyed by position, so
 `f_x[i]` names the same equation in both stages.)
+
+**The Simplify stage's view** (charter Decision 22, 2026-12-04; `simplify_view.rs`,
+drawn by `simplify_readable.rs` and the report): what each of Rumoca's four source
+transforms did — the equations it rewrote, before and after, paired by the owner map its
+rebuild recorded (`rumoca_phase_structural::preparation_trace::start_owner_maps`), each
+linking back to its DAE equation — and the alias classes the `Source` quotient merged.
+The `FormalDerivatives` quotient is state selection's, and is published by the Index
+reduction stage.
 
 **What DAE construction made each equation from** (charter Decision 22, 2026-12-04;
 `dae_construction.rs`). The sheet opens with the stage's transformation — what Flatten

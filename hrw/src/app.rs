@@ -845,9 +845,9 @@ use crate::specimen_source::{self, SourceViewState};
 use crate::stage_caches::StageViewCaches;
 use crate::stage_tabs;
 use crate::stage_view::{
-    DaeView, EventsView, FlattenView, InstantiateView, StructuralView, Viewport, dae_view_name,
-    events_view_name, flatten_view_name, instantiate_view_name, structural_view_name,
-    sub_view_name_for,
+    DaeView, EventsView, FlattenView, InstantiateView, SimplifyView, StructuralView, Viewport,
+    dae_view_name, events_view_name, flatten_view_name, instantiate_view_name, simplify_view_name,
+    structural_view_name, sub_view_name_for,
 };
 use crate::ui_state::{NavEntry, SpecimenDetail};
 
@@ -2894,6 +2894,7 @@ impl App {
                 StageKind::Dae => Some(dae_view_name(self.viewport.dae)),
                 StageKind::Events => Some(events_view_name(self.viewport.events)),
                 StageKind::Instantiate => Some(instantiate_view_name(self.viewport.instantiate)),
+                StageKind::Simplify => Some(simplify_view_name(self.viewport.simplify)),
                 _ => None,
             },
             specimen_detail: self.left_panel_open.then_some({
@@ -5734,6 +5735,12 @@ impl App {
                     self.has_instance_view(),
                     &mut self.viewport.instantiate,
                 );
+                let simplify_ready = sub_view_rows::simplify_row_ui(
+                    ui,
+                    self.stage,
+                    self.has_simplify_view(),
+                    &mut self.viewport.simplify,
+                );
 
                 // The report stages (Structural + Index reduction) offer a custom
                 // BLT spy-plot alongside the generic tree; every other stage is
@@ -5915,6 +5922,10 @@ impl App {
                             && self.viewport.instantiate == InstantiateView::Anatomy
                         {
                             self.instance_view_ui(ui);
+                        } else if simplify_ready
+                            && self.viewport.simplify == SimplifyView::Transforms
+                        {
+                            self.simplify_view_ui(ui);
                         } else if flatten_ready
                             && self.viewport.flatten == FlattenView::FlatEquations
                         {
@@ -6083,6 +6094,7 @@ impl App {
             (Some(SubView::Instantiate(v)), StageKind::Instantiate) => {
                 self.viewport.instantiate = v;
             }
+            (Some(SubView::Simplify(v)), StageKind::Simplify) => self.viewport.simplify = v,
             _ => {}
         }
     }
@@ -6971,6 +6983,9 @@ impl App {
                 (SubView::Instantiate(v), StageKind::Instantiate) => {
                     sub_view_rows::instantiate_view_available(v, self.has_instance_view())
                 }
+                (SubView::Simplify(v), StageKind::Simplify) => {
+                    sub_view_rows::simplify_view_available(v, self.has_simplify_view())
+                }
                 // Stage mismatch — see above. `apply_sub_view` matches the same pairs and
                 // ignores it, so this changes nothing except which message is *not* shown.
                 _ => true,
@@ -7390,6 +7405,66 @@ impl App {
     fn reveal_source(&mut self) {
         self.set_left_panel_open(true);
         self.specimen_detail = SpecimenDetail::Source;
+    }
+
+    /// What Simplify did, as `crate::simplify_view` reads it from this compile's Simplify
+    /// stage. Built once per compile.
+    fn simplify_record(&mut self) -> Option<&crate::simplify_view::SimplifyView> {
+        if self.compile_views.simplify_view.is_none() {
+            self.compile_views.simplify_view = Some(
+                self.stages
+                    .simplify
+                    .value
+                    .as_ref()
+                    .and_then(crate::simplify_view::SimplifyView::build),
+            );
+        }
+        self.compile_views
+            .simplify_view
+            .as_ref()
+            .and_then(Option::as_ref)
+    }
+
+    /// Whether the Simplify stage recorded its transforms, so the view has something to
+    /// draw.
+    fn has_simplify_view(&self) -> bool {
+        self.stages
+            .simplify
+            .value
+            .as_ref()
+            .is_some_and(|v| v["transforms"].as_array().is_some_and(|t| !t.is_empty()))
+    }
+
+    /// The Simplify stage's readable view (`crate::simplify_readable`). A rewritten
+    /// equation's link leads back to the DAE equation it descends from.
+    fn simplify_view_ui(&mut self, ui: &mut egui::Ui) {
+        let Some(view) = self.simplify_record().cloned() else {
+            ui.weak("Simplify recorded no transforms, so there is nothing to draw.");
+            return;
+        };
+        if let Some(dae_owner) = crate::simplify_readable::simplify_view_ui(ui, &view) {
+            self.show_dae_owner(dae_owner);
+        }
+    }
+
+    /// Select one DAE equation, by its owner ordinal, in DAE → Equations: the backward
+    /// link from a later stage's view. The owner is translated to the sheet's residual
+    /// index through the DAE's own owner view; an owner that is a structured family has
+    /// no sheet row, and the stage opens without a selection.
+    fn show_dae_owner(&mut self, owner: usize) {
+        let residual = self.cached_dae.as_ref().and_then(|dae| {
+            dae.inspect(|view| match view.continuous_owner(owner)? {
+                rumoca_ir_dae::ContinuousOwnerView::Residual { id, .. } => {
+                    Some(id.index() as usize)
+                }
+                rumoca_ir_dae::ContinuousOwnerView::Structured { .. } => None,
+            })
+        });
+        self.stage = StageKind::Dae;
+        self.viewing_log = false;
+        self.viewport.dae = DaeView::Equations;
+        self.viewport.highlighted_eq_row = residual;
+        self.viewport.highlighted_source_line = None;
     }
 
     /// The Flatten stage's readable view (`crate::flatten_readable`), from the same
@@ -7965,6 +8040,7 @@ pub(crate) enum SubView {
     Dae(DaeView),
     Events(EventsView),
     Instantiate(InstantiateView),
+    Simplify(SimplifyView),
 }
 
 impl SubView {
@@ -7985,6 +8061,7 @@ impl SubView {
             Self::Dae(v) => dae_view_name(*v),
             Self::Events(v) => events_view_name(*v),
             Self::Instantiate(v) => instantiate_view_name(*v),
+            Self::Simplify(v) => simplify_view_name(*v),
         }
     }
 
@@ -8028,6 +8105,11 @@ impl SubView {
             StageKind::Instantiate => Self::Instantiate(match slug {
                 "Anatomy" => InstantiateView::Anatomy,
                 "Tree" => InstantiateView::Tree,
+                _ => return None,
+            }),
+            StageKind::Simplify => Self::Simplify(match slug {
+                "Transforms" => SimplifyView::Transforms,
+                "Tree" => SimplifyView::Tree,
                 _ => return None,
             }),
             // Stages with no sub-views: a link naming one is malformed.

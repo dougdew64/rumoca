@@ -408,28 +408,37 @@ pub(super) fn simplify_stage(prep: &RealPreparation) -> Stage {
                 transform,
                 before,
                 after,
+                sources,
+                rewritten,
             } => Some(serde_json::json!({
                 "transform": transform_name(*transform),
                 "what_it_does": transform_meaning(*transform),
                 "changed": after.is_some(),
                 "before": shape_json(before),
                 "after": after.as_ref().map(shape_json),
+                // For each output equation owner, the input owner its rebuild copied it
+                // from, as Rumoca recorded it; `null` when it recorded none.
+                "sources": sources,
+                // The equations it rewrote, both sides printed by HRW's renderer
+                // (installed above) while each system existed. Rumoca's `before` and
+                // `after` are published as `before_equation` / `after_equation`, because
+                // this stage already uses `before` / `after` for the transform's shapes
+                // and field help routes by key (`field_help::SIMPLIFY_ROUTES`).
+                "rewritten": rewritten.iter().map(|r| serde_json::json!({
+                    "owner": r.owner,
+                    "source_owner": r.source_owner,
+                    "before_equation": r.before,
+                    "after_equation": r.after,
+                })).collect::<Vec<_>>(),
             })),
             _ => None,
         })
         .collect();
-    let quotients: Vec<serde_json::Value> = prep
-        .structural
-        .iter()
-        .filter_map(|event| match event {
-            PreparationEvent::AliasQuotient { scope, report } => Some(serde_json::json!({
-                "scope": format!("{scope:?}"),
-                "eliminated": report.eliminated_count(),
-                "classes": report.classes.iter().map(|class| format!("{class:?}")).collect::<Vec<_>>(),
-            })),
-            _ => None,
-        })
-        .collect();
+    // **Only the `Source` quotient is Simplify's** — `quotient_aliases`, the third of its
+    // transforms. Until 2026-12-04 this also published the `FormalDerivatives` quotient,
+    // which state selection applies later during index reduction, so the Simplify tab
+    // showed a later stage's work; it is published by `index_reduction_stage` now.
+    let quotients = alias_quotients_json(prep, rumoca_phase_structural::AliasQuotientScope::Source);
     if transforms.is_empty() {
         return Stage::info(prep_failure_note(prep, "no source transform ran"));
     }
@@ -445,6 +454,51 @@ pub(super) fn simplify_stage(prep: &RealPreparation) -> Stage {
         transforms.len()
     ));
     stage
+}
+
+/// The alias quotients of one scope the real preparation applied, each with Rumoca's
+/// typed report published field by field (it was each class's `Debug` text until
+/// 2026-12-04, which a view could not read).
+fn alias_quotients_json(
+    prep: &RealPreparation,
+    wanted: rumoca_phase_structural::AliasQuotientScope,
+) -> Vec<serde_json::Value> {
+    prep.structural
+        .iter()
+        .filter_map(|event| match event {
+            PreparationEvent::AliasQuotient { scope, report } if *scope == wanted => {
+                Some(serde_json::json!({
+                    "scope": format!("{scope:?}"),
+                    "eliminated": report.eliminated_count(),
+                    "classes": report.classes.iter().map(alias_class_json).collect::<Vec<_>>(),
+                }))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// One alias class of Rumoca's quotient report, field by field.
+fn alias_class_json(class: &rumoca_phase_structural::AliasClassReport) -> serde_json::Value {
+    use rumoca_phase_structural::AliasClassReport as C;
+    match class {
+        C::Quotiented {
+            representative,
+            eliminated,
+            retained_states,
+        } => serde_json::json!({
+            "quotiented": {
+                "representative": representative,
+                "eliminated": eliminated.iter().map(|m| serde_json::json!({
+                    "name": m.name, "negated": m.negated,
+                })).collect::<Vec<_>>(),
+                "retained_states": retained_states,
+            }
+        }),
+        C::Unchanged { members, reason } => serde_json::json!({
+            "unchanged": { "members": members, "reason": format!("{reason:?}") }
+        }),
+    }
 }
 
 fn transform_name(transform: SourceTransform) -> &'static str {
@@ -735,6 +789,9 @@ pub(super) fn index_reduction_stage(
              a span and stable across rebuilds",
         "before": before,
         "after": after,
+        // The quotient state selection applies after constructing formal derivatives,
+        // during this stage (it was published under Simplify until 2026-12-04).
+        "alias_quotients": alias_quotients_json(prep, rumoca_phase_structural::AliasQuotientScope::FormalDerivatives),
         "search": owned
             .iter()
             .map(|record| reduction_record_to_json(record, source_map))

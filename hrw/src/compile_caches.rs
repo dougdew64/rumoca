@@ -97,6 +97,8 @@ pub(crate) struct CompileViewCaches {
     /// What DAE construction made each DAE equation from, as the equation sheet shows
     /// it (`crate::dae_construction`), built from this compile's construction trace.
     pub(crate) dae_origins: Option<Option<crate::equation_sheet_view::SheetOrigins>>,
+    /// What Simplify did (`crate::simplify_view`), from this compile's Simplify stage.
+    pub(crate) simplify_view: Option<Option<crate::simplify_view::SimplifyView>>,
 }
 
 impl CompileViewCaches {

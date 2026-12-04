@@ -127,3 +127,26 @@ construction did with Flatten's equations, from `rumoca_phase_dae::trace`.
   ArrayFamily's residuals and hid its one structured family; the first sentence counts
   both.
 
+## What Simplify did, recorded (2026-12-04)
+
+The Simplify stage's view (`simplify_view.rs`, `simplify_readable.rs`, and the report's
+Simplify stage): each of the four source transforms, the equations it rewrote before and
+after, and the alias classes the quotient merged. Drivetrain: the quotient merges 53
+variables onto 19 representatives (11 loop currents become `L.i`) and rewrites 72 of 97
+equations; constant folding rewrites 6, turning the grounded node voltage into `0`.
+
+- **Pair by the rebuild's record, not by position.** The transforms rebuild the DAE in
+  `rebuild_equations`, which keeps owner order by construction; the instrumentation still
+  has that loop record each output owner's source (`start_owner_maps`), so the pairing is
+  Rumoca's statement, and a rewrite leads back to its DAE equation through every
+  transform's map.
+- **A real-compile number exposed a mis-attribution that predated the view.** The slow
+  test expected the quotient's 53 variables and read 76: HRW's Simplify stage had been
+  publishing two quotients, Simplify's `Source` one and the `FormalDerivatives` one state
+  selection applies later, in index reduction. Each now sits on the stage that ran it.
+  A fixture could not have caught it; the count on the real compile did.
+- **When two Rumoca types share a field name in one stage, rename the key and route the
+  tooltip to the field.** `RewrittenEquation::before` is equation text and
+  `Transform::before` is a shape; field help routes by key, so the text is published as
+  `before_equation`, routed to Rumoca's own doc for `before`.
+
