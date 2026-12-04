@@ -14,10 +14,10 @@ its resistor:
 Modelica.Electrical.Analog.Basic.Resistor R(R = 0.5);
 ```
 
-That line does say one thing about `R`'s contents: its resistance is 0.5, overriding the
-class's default. Everything else comes from the definition. The line does not say that `R` has
-a voltage `v`, two pins, or a heat port that is switched off, nor which member `R = 0.5` sets
-(a parameter, also named `R`, inside the resistor). Working that out is Instantiate's job. Starting from the model you asked for, it settles **which parts exist, what
+That line says one thing about `R`'s contents: its member `R`, the resistance, is 0.5,
+overriding the class's default. Everything else comes from the definition. The line does not
+say that `R` has a voltage `v`, two pins, or a heat port that is switched off. Working that out
+is Instantiate's job. Starting from the model you asked for, it settles **which parts exist, what
 each contains, and with what values**:
 
 1. **Every declaration becomes an occurrence of its own**, all the way down to variables of
