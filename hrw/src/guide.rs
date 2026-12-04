@@ -998,6 +998,25 @@ mod tests {
             "every rewrite leads back to its DAE equation"
         );
 
+        // **What Structural found** (charter Decision 22): 97 equations in 97 unknowns,
+        // the derivatives of 9 states among them; a maximum matching pairs 93, and the 4
+        // left over each lead back to their DAE equation.
+        let structural = &report["structural_view"];
+        let found: Vec<&str> = structural["summary"]
+            .as_array()
+            .expect("the report carries the Structural view")
+            .iter()
+            .filter_map(|line| line.as_str())
+            .collect();
+        assert!(found[0].starts_with("Structural analysed the system Simplify left: 97 equations in 97 unknowns. The unknowns are 88 other variables and the derivatives of 9 states"), "{found:?}");
+        assert!(
+            found[1].starts_with("A maximum matching paired 93 of the 97 equations"),
+            "{found:?}"
+        );
+        let left = structural["unmatched_equations"].as_array().unwrap();
+        assert_eq!(left.len(), 4);
+        assert!(left.iter().all(|u| u["dae_owner"].is_u64()), "{left:?}");
+
         let overlay = report["stages"]
             .as_array()
             .unwrap()

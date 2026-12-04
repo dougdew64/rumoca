@@ -5497,14 +5497,15 @@ fn a_sub_view_is_available_only_when_its_tab_is() {
     // carries on into index reduction.
     let singular = Stage::recovered(serde_json::json!({ "error": {} }), "singular");
 
-    // A non-singular Structural stage: no Summary, but the pattern views are there.
+    // A non-singular Structural stage: Summary (what Structural found, since 2026-12-04)
+    // and the pattern views are there.
     let mut app = App::test_default();
     app.stage = StageKind::Structural;
     app.stages.structural = clean.clone();
     app.frames.structural = some_frames.clone();
     assert!(
-        !app.structural_view_available(StructuralView::Summary),
-        "no Summary here"
+        app.structural_view_available(StructuralView::Summary),
+        "Summary says what Structural found, for every model"
     );
     assert!(app.structural_view_available(StructuralView::SpyPlot));
     assert!(app.structural_view_available(StructuralView::TearingAnim));

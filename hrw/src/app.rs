@@ -3110,8 +3110,10 @@ impl App {
         is_singular: bool,
     ) -> Option<bool> {
         match v {
-            // Summary is the singular-system explanation, plus Index Reduction's report.
-            StructuralView::Summary => Some(is_index_reduction || is_singular),
+            // Summary is what Structural found, for every model since 2026-12-04 (charter
+            // Decision 22; it was the singular-system explanation only), plus Index
+            // Reduction's report.
+            StructuralView::Summary => Some(true),
             // **The three frame-driven animations are NOT offered on Index Reduction**,
             // stated rather than left to starve. Their frames come from
             // `structural_frames_for_stage`, which hands them only the Structural
@@ -5873,10 +5875,7 @@ impl App {
                             && self.viewport.structural == StructuralView::Summary
                         {
                             if self.stage == StageKind::Structural {
-                                crate::error_summary::structural_singular_summary(
-                                    ui,
-                                    &self.stages.structural,
-                                );
+                                self.structural_readable_ui(ui);
                             } else {
                                 let cached = self.stage_views.reduction.get_or_insert_with(|| {
                                     self.stages
@@ -7465,6 +7464,40 @@ impl App {
         self.viewport.dae = DaeView::Equations;
         self.viewport.highlighted_eq_row = residual;
         self.viewport.highlighted_source_line = None;
+    }
+
+    /// The Structural stage's Summary: **what Structural found, first** (charter Decision
+    /// 22; `crate::structural_readable`), then the singular system's details as before. The
+    /// scroll area is the pane's; the views inside it do not scroll themselves.
+    fn structural_readable_ui(&mut self, ui: &mut egui::Ui) {
+        let simplify = self.simplify_record().cloned();
+        let view = self
+            .stages
+            .structural
+            .value
+            .as_ref()
+            .and_then(|v| crate::structural_view::StructuralView::build(v, simplify.as_ref()));
+        let singular = self
+            .stages
+            .structural
+            .value
+            .as_ref()
+            .is_some_and(|v| v.get("error").is_some_and(|e| !e.is_null()));
+        let mut back = None;
+        egui::ScrollArea::vertical()
+            .id_salt("structural_summary")
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                if let Some(view) = &view {
+                    back = crate::structural_readable::structural_summary_ui(ui, view);
+                }
+                if singular {
+                    crate::error_summary::structural_singular_summary(ui, &self.stages.structural);
+                }
+            });
+        if let Some(owner) = back {
+            self.show_dae_owner(owner);
+        }
     }
 
     /// The Flatten stage's readable view (`crate::flatten_readable`), from the same

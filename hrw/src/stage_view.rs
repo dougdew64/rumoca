@@ -348,7 +348,9 @@ impl Default for Viewport {
             instantiate: InstantiateView::default(),
             simplify: SimplifyView::default(),
             instance_chosen: None,
-            structural: StructuralView::SpyPlot,
+            // **Summary first** (2026-12-04, charter Decision 22): it says what the stage
+            // did, for every model. It was the spy plot until then.
+            structural: StructuralView::Summary,
             // The bias lifts the fitted content slightly above centre, leaving
             // room for the labels drawn under each matrix.
             spy: Canvas::default().with_fit_vertical_bias(0.15),

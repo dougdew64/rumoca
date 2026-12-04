@@ -77,6 +77,10 @@ pub struct SimplifyView {
     pub classes: Vec<AliasClass>,
     /// Classes the quotient found and left unchanged, with Rumoca's reason.
     pub unchanged: Vec<(Vec<String>, String)>,
+    /// For each equation owner of the system Simplify hands on, the DAE stage's owner it
+    /// descends from, through every transform's recorded map; `None` when some map is
+    /// missing. What a later stage's backward link to the DAE reads.
+    pub to_dae: Option<Vec<usize>>,
 }
 
 fn str_of(v: &Value) -> String {
@@ -180,6 +184,7 @@ impl SimplifyView {
             transforms: out,
             classes,
             unchanged,
+            to_dae,
         })
     }
 
@@ -232,6 +237,11 @@ impl SimplifyView {
             ));
         }
         out
+    }
+
+    /// The DAE stage's owner that owner `owner` of Simplify's output descends from.
+    pub fn dae_owner(&self, owner: usize) -> Option<usize> {
+        self.to_dae.as_ref()?.get(owner).copied()
     }
 
     /// The report's form.
