@@ -1823,6 +1823,26 @@ fn a_dae_equation_click_stays_in_the_sheet() {
     assert_eq!(app.viewport.flatten_state.lit.equations, vec![3]);
 }
 
+/// **A tree-only stage's transformation summary is drawn above its tree**
+/// (`stage_summaries`, charter Decision 22): on Initialization, the plan's own words.
+#[test]
+fn a_tree_only_stage_shows_its_summary_above_the_tree() {
+    use egui_kittest::kittest::Queryable;
+    let mut app = App::test_default();
+    app.test_set_session_state("RcCircuit.mo", "RcCircuit", StageKind::Initialization);
+    app.stages.initialization = Stage::ok(serde_json::json!({
+        "rows": [], "summary": [], "unknowns": [], "given_states": [],
+        "manifold_rows": 0, "update_targets": ["R.T"],
+    }));
+    let mut h = crate::ui_tests::harness(app);
+    h.run_steps(2);
+    assert!(
+        h.query_by_label_contains("solves nothing at the initial instant")
+            .is_some(),
+        "the summary must be on screen above the tree"
+    );
+}
+
 fn make_app_with_stages(ok_through: StageKind) -> App {
     let ok_stage = Stage::ok(serde_json::json!({}));
     let empty = Stage::default();

@@ -113,21 +113,21 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**91 modules, 106,933 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**92 modules, 107,179 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,599 |
-| `app.rs` | 9,002 |
-| `app/tests.rs` | 7,975 |
+| `app.rs` | 9,012 |
+| `app/tests.rs` | 7,995 |
 | `worker.rs` | 7,296 |
 | `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
 | `fidelity.rs` | 3,319 |
-| `compile_report.rs` | 2,536 |
+| `compile_report.rs` | 2,558 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,513 |
+| `lib.rs` | 1,514 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
@@ -144,10 +144,10 @@ showing 48 equations. They are derived now, and
 | `tarjan_anim.rs` | 975 |
 | `matching_ledger.rs` | 954 |
 | `stage_tabs.rs` | 935 |
+| `worker/preparation.rs` | 934 |
 | `tearing_anim.rs` | 931 |
-| `worker/preparation.rs` | 931 |
 | `dae_expr_format.rs` | 922 |
-| `field_help.rs` | 911 |
+| `field_help.rs` | 912 |
 | `question_bar.rs` | 904 |
 | `sub_view_rows.rs` | 849 |
 | `screenshot.rs` | 837 |
@@ -199,6 +199,7 @@ showing 48 equations. They are derived now, and
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
 | `main.rs` | 195 |
+| `stage_summaries.rs` | 189 |
 | `simplify_readable.rs` | 181 |
 | `lab.rs` | 160 |
 | `json_read.rs` | 119 |
@@ -208,7 +209,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **106,933** |
+| **total** | **107,179** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1331,6 +1332,13 @@ then briefly offered an explicit link there, and both went. (Checked while the l
 existed, and still true: Structural's rows are the simplified DAE's own equations by
 index, and Simplify's alias quotient rewrites equations in place, keyed by position, so
 `f_x[i]` names the same equation in both stages.)
+
+**Transformation summaries above the tree-only stages** (charter Decision 22,
+2026-12-04; `stage_summaries.rs`): a few sentences of what the stage did, from its own
+record, drawn above the tree in live HRW and at the top of the stage in the report.
+Initialization is the first: its plan's rows by role, what they solve, the explicit
+assignments it evaluates (`update_targets`, published since the same day), and the given
+states.
 
 **The Index reduction stage's summary** (charter Decision 22, 2026-12-04;
 `index_reduction_view.rs`, drawn above the detailed search and in the report): what the
