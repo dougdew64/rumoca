@@ -831,6 +831,9 @@ struct CompileFrames {
     pre_lowering: Vec<crate::pre_lowering_anim::PreLoweringSite>,
     /// Connection expansion (MLS §9).
     connection: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
+    /// DAE construction: which input produced each DAE equation
+    /// (`rumoca_phase_dae::trace`), read by the DAE view (`crate::dae_construction`).
+    construction: Vec<rumoca_phase_dae::trace::ConstructionStep>,
 }
 
 use crate::compile_caches::CompileViewCaches;
@@ -2263,6 +2266,7 @@ impl App {
                     pre_lowering_sites,
                     dae,
                     connection_frames,
+                    construction_steps,
                     resolved_references,
                     flat,
                     library_source,
@@ -2315,6 +2319,7 @@ impl App {
                         },
                         pre_lowering: pre_lowering_sites,
                         connection: connection_frames,
+                        construction: construction_steps,
                     };
                     self.cached_flat = flat;
                     self.cached_dae = dae;
@@ -3231,6 +3236,14 @@ impl App {
             // The frames this compile captured, so the report's Flatten view links
             // the same connection sets as the run on screen.
             &self.frames.connection,
+            // And what DAE construction made each DAE equation from, as the DAE view
+            // shows it.
+            crate::dae_construction::DaeConstruction::from_compile(
+                self.cached_dae.as_deref(),
+                self.cached_flat.as_ref(),
+                &self.frames.construction,
+            )
+            .as_ref(),
             // And the source's name resolution, for *Find variable*'s first stop.
             &self.find.references,
             Some(out),
@@ -4803,14 +4816,64 @@ impl App {
     }
 
     fn equation_sheet_ui(&mut self, ui: &mut egui::Ui) {
+        if self.compile_views.dae_origins.is_none() {
+            self.compile_views.dae_origins = Some(self.build_dae_origins());
+        }
         let click = crate::equation_sheet_view::equation_sheet_ui(
             ui,
             self.cached_equation_sheet.as_ref(),
             self.find.name.as_deref(),
             self.viewport.highlighted_eq_row,
             &self.dae_lit_equations(),
+            self.compile_views
+                .dae_origins
+                .as_ref()
+                .and_then(Option::as_ref),
         );
         self.apply_sheet_click(click);
+    }
+
+    /// **What DAE construction made each equation from**, for the sheet (charter
+    /// Decision 22): `crate::dae_construction` over this compile's construction trace,
+    /// with each flat equation's printed text from Flatten's readable view. `None` when
+    /// construction left no trace (a compile that stopped before it).
+    fn build_dae_origins(&mut self) -> Option<crate::equation_sheet_view::SheetOrigins> {
+        use crate::dae_construction::{DaeConstruction, EquationSource};
+        let dae = self.cached_dae.clone()?;
+        if self.frames.construction.is_empty() {
+            return None;
+        }
+        let flat_count = self.cached_flat.as_ref()?.equations.len();
+        let construction = DaeConstruction::build(&dae, &self.frames.construction, flat_count);
+        if self.compile_views.flatten_view.is_none() {
+            self.compile_views.flatten_view = Some(self.build_flatten_view());
+        }
+        let flat_text = |row: usize| {
+            self.compile_views
+                .flatten_view
+                .as_ref()
+                .and_then(Option::as_ref)
+                .and_then(|view| view.equations.get(row))
+                .map(|e| e.text.clone())
+        };
+        let per_equation = construction
+            .sources
+            .iter()
+            .enumerate()
+            .map(|(index, source)| {
+                let flat = match source {
+                    EquationSource::FlatEquation { row } => {
+                        flat_text(*row).map(|text| (*row, text))
+                    }
+                    _ => None,
+                };
+                (construction.origin_sentence(index), flat)
+            })
+            .collect();
+        Some(crate::equation_sheet_view::SheetOrigins {
+            summary: construction.summary(),
+            per_equation,
+        })
     }
 
     /// What a click in the equation sheet does. Split from the drawing so a test can
@@ -4838,6 +4901,13 @@ impl App {
                 if first_line.is_some() {
                     self.source.scroll_target = first_line;
                 }
+            }
+            // The backward link: the flat equation this one was made from, lit in
+            // Flatten's readable view.
+            Some(SheetClick::ShowFlatEquation(row)) => {
+                self.stage = StageKind::Flatten;
+                self.viewport.flatten = FlattenView::FlatEquations;
+                self.viewport.flatten_state.light_equation(row);
             }
             Some(SheetClick::Variable(name)) => {
                 // Follows the variable, as *Find variable* does, and reveals its

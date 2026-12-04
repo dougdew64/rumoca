@@ -94,6 +94,9 @@ pub(crate) struct CompileViewCaches {
     /// Flatten's readable view (`flatten_view::build`), the same struct the report
     /// embeds, built from this compile's stages and captured connection frames.
     pub(crate) flatten_view: Option<Option<crate::flatten_view::FlattenView>>,
+    /// What DAE construction made each DAE equation from, as the equation sheet shows
+    /// it (`crate::dae_construction`), built from this compile's construction trace.
+    pub(crate) dae_origins: Option<Option<crate::equation_sheet_view::SheetOrigins>>,
 }
 
 impl CompileViewCaches {

@@ -22,7 +22,25 @@ pub(crate) enum SheetClick {
     Equation(Option<usize>),
     /// A variable name in the classification grid.
     Variable(String),
+    /// The selected equation's backward link: the flat equation it was made from, by row.
+    ShowFlatEquation(usize),
 }
+
+/// **What DAE construction made each equation from** (charter Decision 22), as the sheet
+/// shows it: the transformation's summary above the equations, and under the selected
+/// equation its input. Built by `App` from `crate::dae_construction::DaeConstruction`
+/// and the flat equations' printed text; `None` when no construction trace was captured.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct SheetOrigins {
+    /// The summary sentences (`DaeConstruction::summary`).
+    pub(crate) summary: Vec<String>,
+    /// For each equation by index: its origin sentence, and the flat equation it was made
+    /// from (row and printed text), when it was made from one.
+    pub(crate) per_equation: Vec<(String, Option<(usize, String)>)>,
+}
+
+/// The selected equation's link back to its input, in Flatten.
+pub(crate) const FLAT_EQUATION_LINK: &str = "\u{2190} this flat equation in Flatten";
 
 /// Draw the equation sheet.
 ///
@@ -40,6 +58,7 @@ pub(crate) fn equation_sheet_ui(
     tracked: Option<&str>,
     highlighted_eq_row: Option<usize>,
     lit: &[usize],
+    origins: Option<&SheetOrigins>,
 ) -> Option<SheetClick> {
     let Some(sheet) = sheet else {
         ui.weak("(no equation sheet)");
@@ -81,7 +100,19 @@ pub(crate) fn equation_sheet_ui(
                 ui.weak(extras.join(", "));
             }
 
-            ui.weak("Click an equation to select it and light the source line it was written on.");
+            // **The transformation, first** (charter Decision 22): what Flatten gave and
+            // what DAE construction made of it, from Rumoca's own record.
+            if let Some(origins) = origins {
+                ui.add_space(4.0);
+                for line in &origins.summary {
+                    ui.label(line);
+                }
+                ui.add_space(4.0);
+            }
+            ui.weak(
+                "Click an equation to see what it was made from and light the source line \
+                 it was written on.",
+            );
 
             ui.add_space(8.0);
 
@@ -154,6 +185,22 @@ pub(crate) fn equation_sheet_ui(
                         }
                         resp.on_hover_text(format!("f_x[{}] — {}", eq.index, &eq.origin));
                     });
+                    // Under the selected equation, its input: what DAE construction made
+                    // it from, and the way back to it.
+                    if selected
+                        && let Some((sentence, flat)) =
+                            origins.and_then(|o| o.per_equation.get(eq.index))
+                    {
+                        ui.indent(("sheet_origin", eq.index), |ui| {
+                            ui.weak(sentence);
+                            if let Some((row, text)) = flat {
+                                ui.label(modelica.job(text));
+                                if ui.link(FLAT_EQUATION_LINK).clicked() {
+                                    click = Some(SheetClick::ShowFlatEquation(*row));
+                                }
+                            }
+                        });
+                    }
                 }
             }
 
@@ -307,7 +354,7 @@ mod tests {
         let mut h = Harness::builder()
             .with_size(egui::Vec2::new(1200.0, 900.0))
             .build_ui(move |ui| {
-                equation_sheet_ui(ui, Some(&sheet), None, None, &[]);
+                equation_sheet_ui(ui, Some(&sheet), None, None, &[], None);
             });
         h.run_steps(2);
         h
@@ -328,7 +375,8 @@ mod tests {
             .with_size(egui::Vec2::new(1200.0, 900.0))
             .build_ui_state(
                 |ui, p: &mut Pane| {
-                    let click = equation_sheet_ui(ui, Some(&p.sheet), None, p.highlighted, &[]);
+                    let click =
+                        equation_sheet_ui(ui, Some(&p.sheet), None, p.highlighted, &[], None);
                     if click.is_some() {
                         p.reported = click;
                     }
@@ -425,9 +473,72 @@ mod tests {
         let mut h = Harness::builder()
             .with_size(egui::Vec2::new(600.0, 400.0))
             .build_ui(|ui| {
-                equation_sheet_ui(ui, None, None, None, &[]);
+                equation_sheet_ui(ui, None, None, None, &[], None);
             });
         h.run_steps(2);
         assert!(h.query_by_label("(no equation sheet)").is_some());
+    }
+
+    /// **A selected equation shows what DAE construction made it from**, and its link
+    /// back to that input reports the flat equation (charter Decision 22). The summary of
+    /// the transformation is drawn above the equations.
+    #[test]
+    fn a_selected_equation_shows_its_input_and_links_back_to_it() {
+        let origins = SheetOrigins {
+            summary: vec!["Flatten gave DAE construction 3 equations.".to_owned()],
+            per_equation: vec![
+                (
+                    "Made from flat equation 0:".to_owned(),
+                    Some((0, "0 = der(h) - v".to_owned())),
+                ),
+                (
+                    "Made from flat equation 1:".to_owned(),
+                    Some((1, "0 = p1.v - p2.v".to_owned())),
+                ),
+                (
+                    "Made from flat equation 2:".to_owned(),
+                    Some((2, "0 = p2.v - p3.v".to_owned())),
+                ),
+                (
+                    "Added by DAE construction from the binding of `x`.".to_owned(),
+                    None,
+                ),
+            ],
+        };
+        let mut h = Harness::builder()
+            .with_size(egui::Vec2::new(1200.0, 900.0))
+            .build_ui_state(
+                move |ui, p: &mut Pane| {
+                    let click = equation_sheet_ui(
+                        ui,
+                        Some(&p.sheet),
+                        None,
+                        p.highlighted,
+                        &[],
+                        Some(&origins),
+                    );
+                    if click.is_some() {
+                        p.reported = click;
+                    }
+                },
+                Pane {
+                    sheet: connector_sheet(),
+                    highlighted: Some(2),
+                    reported: None,
+                },
+            );
+        h.run_steps(2);
+        assert!(
+            h.query_by_label("Flatten gave DAE construction 3 equations.")
+                .is_some()
+        );
+        assert!(h.query_by_label("Made from flat equation 2:").is_some());
+        assert!(
+            h.query_by_label("Made from flat equation 1:").is_none(),
+            "only the selected equation shows its input",
+        );
+        h.get_by_label(FLAT_EQUATION_LINK).click();
+        h.run_steps(2);
+        assert_eq!(h.state().reported, Some(SheetClick::ShowFlatEquation(2)));
     }
 }

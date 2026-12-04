@@ -10246,6 +10246,16 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
         ),
         (
             "src/worker.rs",
+            "rumoca_phase_dae::trace::start_capture(",
+            "captures the compile's own DAE construction steps",
+        ),
+        (
+            "src/worker.rs",
+            "rumoca_phase_dae::trace::take_capture(",
+            "captures the compile's own DAE construction steps",
+        ),
+        (
+            "src/worker.rs",
             "rumoca_phase_flatten::connections::trace::start_live(",
             "the connections live session, around the same compile",
         ),

@@ -113,21 +113,21 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**85 modules, 104,321 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**86 modules, 105,054 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 10,589 |
-| `app.rs` | 8,808 |
-| `app/tests.rs` | 7,949 |
-| `worker.rs` | 7,284 |
+| `worker/tests.rs` | 10,599 |
+| `app.rs` | 8,878 |
+| `app/tests.rs` | 7,960 |
+| `worker.rs` | 7,296 |
 | `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
 | `fidelity.rs` | 3,319 |
-| `compile_report.rs` | 2,397 |
+| `compile_report.rs` | 2,429 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,507 |
+| `lib.rs` | 1,508 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
@@ -135,8 +135,8 @@ showing 48 equations. They are derived now, and
 | `matching_anim.rs` | 1,292 |
 | `flatten_view.rs` | 1,200 |
 | `incidence_view.rs` | 1,195 |
+| `guide.rs` | 1,167 |
 | `playback.rs` | 1,135 |
-| `guide.rs` | 1,125 |
 | `survey.rs` | 1,120 |
 | `connection_anim.rs` | 1,106 |
 | `reduction_view.rs` | 1,056 |
@@ -166,16 +166,17 @@ showing 48 equations. They are derived now, and
 | `plot_labels.rs` | 600 |
 | `modelica_lex.rs` | 595 |
 | `specimen_source.rs` | 594 |
+| `equation_sheet_view.rs` | 544 |
 | `pre_lowering_anim.rs` | 531 |
 | `matrix_panes.rs` | 528 |
 | `node_link_check.rs` | 518 |
 | `artifact_pane.rs` | 514 |
 | `source_tokens.rs` | 504 |
 | `nav_view.rs` | 491 |
+| `flatten_readable.rs` | 487 |
 | `instance_tree.rs` | 480 |
-| `flatten_readable.rs` | 476 |
 | `promote.rs` | 452 |
-| `equation_sheet_view.rs` | 433 |
+| `dae_construction.rs` | 430 |
 | `sweep_watchdog.rs` | 430 |
 | `error_summary.rs` | 410 |
 | `gate_policy.rs` | 408 |
@@ -198,11 +199,11 @@ showing 48 equations. They are derived now, and
 | `lab.rs` | 160 |
 | `json_read.rs` | 119 |
 | `stage_caches.rs` | 117 |
-| `compile_caches.rs` | 107 |
+| `compile_caches.rs` | 110 |
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **104,321** |
+| **total** | **105,054** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1325,6 +1326,15 @@ then briefly offered an explicit link there, and both went. (Checked while the l
 existed, and still true: Structural's rows are the simplified DAE's own equations by
 index, and Simplify's alias quotient rewrites equations in place, keyed by position, so
 `f_x[i]` names the same equation in both stages.)
+
+**What DAE construction made each equation from** (charter Decision 22, 2026-12-04;
+`dae_construction.rs`). The sheet opens with the stage's transformation — what Flatten
+gave and what DAE construction made of it — and a selected equation shows its input:
+the flat equation it was made from (printed, with a link back to it in Flatten → Flat
+equations), or the binding DAE construction wrote out. It reads
+`rumoca_phase_dae::trace`, captured during the compile: each flat row, structured family
+and binding's measured equation counts, each row's route, and why set-aside rows add
+nothing. The report's DAE stage draws the same summary from the same struct.
 
 **Source-to-equation traceability** (#28): when the specimen source is available,
 each equation is linked to its originating source line by its **span** alone: the
