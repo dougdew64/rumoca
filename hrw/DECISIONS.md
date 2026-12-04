@@ -6536,3 +6536,19 @@ whole-stage stop, which lands on the stage's top where its view sits. The ```` `
 block, `figure_html` and the guide's copy of the view's script are removed: a chapter shows
 the compile by opening a report, so there is one drawing of each view.
 
+
+## 2026-12-04 — The equation sheet moves to DAE; egui's labs feature is to be retired
+
+**Flatten's *Equations* and *Source Map* tabs showed the DAE.** Both draw `EquationSheet`,
+which `equation_sheet::build` makes from the typed DAE, so for Drivetrain the Flatten tab
+listed 97 equations (DAE construction adds 3 `binding_equation`s) where Flatten made 94, and
+sorted variables into states and algebraics, which Flatten never does. Found while planning
+egui parity with the report. Doug agreed the fix: the two tabs move to the DAE stage
+(`DaeView`, slugs unchanged: `Dae/EquationSheet`, `Dae/SourceMap`), where every number they
+show is that stage's; Flatten keeps `Tree | Connections ▶` and gains the report's readable
+Flatten view next. `sub_view_rows::tests::flatten_offers_no_tab_built_from_the_dae` holds it.
+
+**Doug, same day: the egui labs feature will probably be removed** — *"it never really worked
+all that well."* Helpful, reusable lab content folds into the guide's chapters and the rest is
+deleted. Until then the labs' links are kept resolving (the five `Flatten/EquationSheet` links
+now name `Dae/EquationSheet`), but no lab is reworked.

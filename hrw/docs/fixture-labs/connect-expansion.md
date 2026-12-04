@@ -160,7 +160,7 @@ Same three variables, different arithmetic. Everything below is that, once per s
 > **Predict.** Potential sets of 2, 2 and 3 `.v`, and flow sets of 2, 2 and 3 `.i`. How many
 > equations in total, and how do they split between the two kinds?
 
-[Look — RcCircuit → Flatten → Equations](hrw://load/RcCircuit/Flatten/EquationSheet)
+[Look — RcCircuit → DAE → Equations](hrw://load/RcCircuit/Dae/EquationSheet)
 
 **Expected:** 7 — four potential and three flow. `Component equations` stands alone, and a
 `Connector equations` heading covers two sub-groups:
@@ -213,7 +213,7 @@ recoverable, and the two kinds give them up differently.
 > **Predict.** Of the four `Potential equality` rows, which two came from the same set — and
 > which single `Flow conservation` row is that same set's `.i` twin, seen whole?
 
-[Look — RcCircuit → Flatten → Equations](hrw://load/RcCircuit/Flatten/EquationSheet)
+[Look — RcCircuit → DAE → Equations](hrw://load/RcCircuit/Dae/EquationSheet)
 
 **Expected:**
 
@@ -252,7 +252,7 @@ from the six connection sets.
 > **Predict.** How many equations does the whole model have — and does the origin text tell you
 > *which component* each one came from?
 
-[Look — RcCircuit → Flatten → Equations](hrw://load/RcCircuit/Flatten/EquationSheet)
+[Look — RcCircuit → DAE → Equations](hrw://load/RcCircuit/Dae/EquationSheet)
 
 **Expected:** 23 equations, of which 16 are `Component equations`. The origin text answers the
 second question **no**:
@@ -333,7 +333,7 @@ instantiated with a prefix. Only seven are new — and those seven determine the
 
 > **Predict.** How many groups will the equation sheet show?
 
-[Look — TwoLoops → Flatten → Equations](hrw://load/TwoLoops/Flatten/EquationSheet)
+[Look — TwoLoops → DAE → Equations](hrw://load/TwoLoops/Dae/EquationSheet)
 
 **Expected:** one group only — no `Connector equations` heading at all:
 
@@ -395,7 +395,7 @@ Three junctions, the same as `RcCircuit`. Eight `connect` statements instead of 
 > **Predict.** How many potential sets and how many flow sets? The rule from Station 1 says
 > the two counts are equal. Commit to that, or to a reason it breaks.
 
-[Look — ScopedConnect → Flatten → Equations](hrw://load/ScopedConnect/Flatten/EquationSheet)
+[Look — ScopedConnect → DAE → Equations](hrw://load/ScopedConnect/Dae/EquationSheet)
 
 **Expected:** they are not equal — 8 potential equality rows and 7 flow conservation
 rows:

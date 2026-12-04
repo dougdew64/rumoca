@@ -5178,12 +5178,12 @@ mod view_file_tests {
         let path = temp_view_path("absence");
         let body = json!({"rows": [1, 2, 3]});
 
-        write_view_to(&path, Some("Flatten/EquationSheet"), Some(&body)).expect("write");
+        write_view_to(&path, Some("Dae/EquationSheet"), Some(&body)).expect("write");
         assert!(path.exists(), "a published view must be written");
 
         let doc: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(
-            doc["view"], "Flatten/EquationSheet",
+            doc["view"], "Dae/EquationSheet",
             "the file must name which pane it describes, or a reader cannot tell \
              whether it is the one on screen",
         );

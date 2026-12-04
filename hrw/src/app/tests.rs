@@ -405,7 +405,7 @@ impl App {
     /// Index 0 deliberately, so the assertion can look for the literal `f_x[0]` — the
     /// id form the other views use.
     pub(crate) fn test_set_equation_sheet_for_publish(&mut self) {
-        self.viewport.flatten = FlattenView::Equations;
+        self.viewport.dae = DaeView::Equations;
         self.cached_equation_sheet = Some(equation_sheet::EquationSheet {
             groups: vec![(
                 equation_sheet::EquationCategory::Connection,
@@ -2519,7 +2519,8 @@ fn an_animation_built_from_an_empty_report_says_the_model_has_none() {
 ///
 /// Finding C12, and it is reachable by a route worth knowing: the SourceMap
 /// sub-view is only *offered* when the sheet has source lines, but
-/// `Viewport::flatten` survives a specimen change. Sit on SourceMap for a
+/// `Viewport::dae` survives a specimen change (it was `Viewport::flatten` until the
+/// sheet moved to DAE, 2026-12-04). Sit on SourceMap for a
 /// model that has one, load a model that does not, and this is what you see.
 ///
 /// **Deferred as needing a compile, and that was wrong.** `EquationSheet`
@@ -2528,7 +2529,7 @@ fn an_animation_built_from_an_empty_report_says_the_model_has_none() {
 /// about it. Checking cost less than the deferral did.
 ///
 /// Its sibling `"(no equation sheet)"` stays unreachable (C1): the only call
-/// site is gated on `flatten_ready`, which *is* `cached_equation_sheet
+/// site is gated on `dae_ready`, which *is* `cached_equation_sheet
 /// .is_some()`.
 #[test]
 fn the_source_map_reports_a_model_with_no_mapping() {
@@ -2539,7 +2540,7 @@ fn the_source_map_reports_a_model_with_no_mapping() {
     // A sheet that exists but carries no source lines: the exact state a
     // persisting sub-view lands the reader in.
     app.cached_equation_sheet = Some(equation_sheet::EquationSheet::default());
-    app.viewport.flatten = FlattenView::SourceMap;
+    app.viewport.dae = DaeView::SourceMap;
 
     let mut h = Harness::builder()
         .with_size(egui::Vec2::new(900.0, 700.0))
@@ -3970,6 +3971,15 @@ fn every_capture_view_name_round_trips_as_a_link_slug() {
         );
         checked += 1;
     }
+    for v in DaeView::ALL {
+        let name = dae_view_name(*v);
+        assert_eq!(
+            SubView::from_slug(StageKind::Dae, name),
+            Some(SubView::Dae(*v)),
+            "DAE: capture emits {name:?}, hrw:// cannot parse it",
+        );
+        checked += 1;
+    }
     for v in EventsView::ALL {
         let name = events_view_name(*v);
         assert_eq!(
@@ -4670,7 +4680,7 @@ fn every_lab_sub_view_link_is_available_for_its_specimen() {
                 // connection-frame count. So these are **skipped loudly**, exactly as
                 // `Animate` and `AliasAnim` are, rather than assumed to pass.
                 //
-                // `Tree` and `EquationSheet` are the two that could be settled from the
+                // `Tree` and DAE's `EquationSheet` are the ones that could be settled from the
                 // manifest today, and both are available on any model that compiles at
                 // all, so settling them would assert nothing. What would make this real is
                 // a manifest field for each conditional tab — filed as a follow-up in
@@ -4678,7 +4688,7 @@ fn every_lab_sub_view_link_is_available_for_its_specimen() {
                 if !matches!(
                     sub,
                     SubView::Flatten(FlattenView::Tree)
-                        | SubView::Flatten(FlattenView::Equations)
+                        | SubView::Dae(DaeView::Equations | DaeView::Tree)
                         | SubView::Events(EventsView::Tree)
                 ) {
                     skipped_conditional_non_report += 1;
@@ -5031,6 +5041,11 @@ fn every_sub_view_slug_round_trips() {
                 .map(|v| (StageKind::Flatten, SubView::Flatten(*v))),
         )
         .chain(
+            DaeView::ALL
+                .iter()
+                .map(|v| (StageKind::Dae, SubView::Dae(*v))),
+        )
+        .chain(
             EventsView::ALL
                 .iter()
                 .map(|v| (StageKind::Events, SubView::Events(*v))),
@@ -5184,27 +5199,23 @@ fn a_frame_link_round_trips_through_the_parser() {
 /// bypassed.
 #[test]
 fn a_link_into_a_non_report_stage_applies_its_sub_view() {
-    for (stage, sub, expected) in [
+    for (stage, sub) in [
         (
             StageKind::Flatten,
             SubView::Flatten(FlattenView::Connections),
-            FlattenView::Connections,
         ),
-        (
-            StageKind::Flatten,
-            SubView::Flatten(FlattenView::SourceMap),
-            FlattenView::SourceMap,
-        ),
+        (StageKind::Dae, SubView::Dae(DaeView::SourceMap)),
     ] {
         let (mut app, _tx) = App::test_with_sender();
         app.stage = stage;
-        app.viewport.flatten = FlattenView::Equations;
+        app.viewport.flatten = FlattenView::Tree;
+        app.viewport.dae = DaeView::Equations;
         // **The compile must have produced these tabs, and until 2026-08-21 it did not
         // have to.** The link guard was `_ => true` for every non-report sub-view, so this
         // test passed against an `App` with no sheet and no connection frames — asserting
         // that a link is *applied* while the app was, separately, unable to refuse one that
         // should not be. Both halves are now real: `give_flatten_every_tab` is what makes
-        // the link legitimate, and `a_link_to_a_flatten_sub_view_this_model_lacks_is_refused`
+        // the link legitimate, and `a_link_to_a_sub_view_this_model_lacks_is_refused`
         // is the other side of the same predicate.
         give_flatten_every_tab(&mut app);
         app.pending_sub_view = Some(sub);
@@ -5212,10 +5223,10 @@ fn a_link_into_a_non_report_stage_applies_its_sub_view() {
         app.apply_pending_view_and_seek();
 
         assert_eq!(
-            app.viewport.flatten, expected,
-            "a link naming {:?} left the viewport on {:?} \u{2014} Flatten is not a \
-                 report stage, so this used to be dropped in silence",
-            sub, app.viewport.flatten,
+            sub_view_name_for(stage, &app.viewport),
+            Some(sub.slug()),
+            "a link naming {sub:?} was not applied \u{2014} {stage:?} is not a report \
+             stage, so this used to be dropped in silence",
         );
         assert!(
             app.pending_sub_view.is_none(),
@@ -5253,7 +5264,7 @@ fn a_frame_link_into_flatten_connections_navigates() {
     // loaded" guard Doug saw when he clicked the link first.
     app.selected = Some(std::path::PathBuf::from("specimens/RcCircuit.mo"));
     app.stage = StageKind::Flatten;
-    app.viewport.flatten = FlattenView::Equations;
+    app.viewport.flatten = FlattenView::Tree;
     // Since 2026-08-21 the link guard asks whether this model has a Connections tab, so
     // the fixture must give it one. `RcCircuit` really does — four `connect()` statements
     // — which is why this test names it.
@@ -5291,7 +5302,7 @@ fn a_frame_link_into_flatten_connections_navigates() {
 /// Each is given the thing its tab needs — a captured `pre()`-lowering trace, an
 /// initial-condition plan — because since 2026-08-21 the link guard asks. Without them the
 /// link is refused, which is the subject of
-/// `a_link_to_a_flatten_sub_view_this_model_lacks_is_refused`'s siblings below.
+/// `a_link_to_a_sub_view_this_model_lacks_is_refused`'s siblings below.
 #[test]
 fn links_into_events_and_initialization_apply_their_sub_views() {
     // **The Events half now asserts the refusal, because the refusal is
@@ -5372,23 +5383,30 @@ fn give_flatten_every_tab(app: &mut App) {
 /// **`Tree` is not refused** and must not be — it is what the stage falls back to, so a
 /// link naming it always shows what it names. Same rule as `StructuralView::Tree`.
 #[test]
-fn a_link_to_a_flatten_sub_view_this_model_lacks_is_refused() {
-    for (missing, sub) in [
-        ("source map", SubView::Flatten(FlattenView::SourceMap)),
-        ("connections", SubView::Flatten(FlattenView::Connections)),
+fn a_link_to_a_sub_view_this_model_lacks_is_refused() {
+    for (missing, stage, sub) in [
+        (
+            "source map",
+            StageKind::Dae,
+            SubView::Dae(DaeView::SourceMap),
+        ),
+        (
+            "connections",
+            StageKind::Flatten,
+            SubView::Flatten(FlattenView::Connections),
+        ),
     ] {
         let (mut app, _tx) = App::test_with_sender();
-        app.stage = StageKind::Flatten;
-        // A sheet, so the row draws — but neither of the two conditional tabs.
+        app.stage = stage;
+        // A sheet, so the DAE row draws — but neither of the two conditional tabs.
         app.cached_equation_sheet = Some(crate::equation_sheet::EquationSheet::default());
-        app.viewport.flatten = FlattenView::Equations;
         app.pending_sub_view = Some(sub);
 
         app.apply_pending_view_and_seek();
 
         assert_eq!(
-            app.viewport.flatten,
-            FlattenView::Equations,
+            (app.viewport.flatten, app.viewport.dae),
+            (FlattenView::Tree, DaeView::Equations),
             "a link naming a {missing} view this model has no tab for must be refused, \
              not applied to a pane that will report its own absence",
         );
@@ -5406,7 +5424,7 @@ fn a_link_to_a_flatten_sub_view_this_model_lacks_is_refused() {
     let (mut app, _tx) = App::test_with_sender();
     app.stage = StageKind::Flatten;
     app.cached_equation_sheet = Some(crate::equation_sheet::EquationSheet::default());
-    app.viewport.flatten = FlattenView::Equations;
+    app.viewport.flatten = FlattenView::Connections;
     app.pending_sub_view = Some(SubView::Flatten(FlattenView::Tree));
     app.apply_pending_view_and_seek();
     assert_eq!(
@@ -5446,7 +5464,7 @@ fn a_sub_view_link_for_another_stage_is_not_refused() {
     );
     assert_eq!(
         app.viewport.flatten,
-        FlattenView::Equations,
+        FlattenView::Tree,
         "and it must not be applied either \u{2014} `apply_sub_view` matches the stage",
     );
 }
@@ -6254,10 +6272,16 @@ fn link_slugs_and_capture_names_are_the_same_vocabulary() {
         (
             StageKind::Flatten,
             &[
-                flatten_view_name(FlattenView::Equations),
-                flatten_view_name(FlattenView::SourceMap),
                 flatten_view_name(FlattenView::Connections),
                 flatten_view_name(FlattenView::Tree),
+            ],
+        ),
+        (
+            StageKind::Dae,
+            &[
+                dae_view_name(DaeView::Equations),
+                dae_view_name(DaeView::SourceMap),
+                dae_view_name(DaeView::Tree),
             ],
         ),
         (
@@ -6453,8 +6477,8 @@ fn the_diagnostic_snapshot_names_the_sub_view() {
     let mut app = App::test_default();
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", StageKind::Flatten);
 
-    app.viewport.flatten = FlattenView::Equations;
-    assert_eq!(app.diagnostic_snapshot()["sub_view"], "EquationSheet");
+    app.viewport.flatten = FlattenView::Tree;
+    assert_eq!(app.diagnostic_snapshot()["sub_view"], "Tree");
 
     app.viewport.flatten = FlattenView::Connections;
     assert_eq!(app.diagnostic_snapshot()["sub_view"], "Connections");
@@ -6479,8 +6503,8 @@ fn the_diagnostic_snapshot_names_the_sub_view() {
 #[test]
 fn leaving_a_published_view_removes_the_file() {
     let mut app = App::test_default();
-    app.test_set_session_state("RcCircuit.mo", "RcCircuit", StageKind::Flatten);
-    app.viewport.flatten = FlattenView::Equations;
+    app.test_set_session_state("RcCircuit.mo", "RcCircuit", StageKind::Dae);
+    app.viewport.dae = DaeView::Equations;
     app.cached_equation_sheet = Some(equation_sheet::EquationSheet {
         n_equations: 1,
         ..equation_sheet::EquationSheet::default()
@@ -6491,7 +6515,7 @@ fn leaving_a_published_view_removes_the_file() {
     assert!(path.exists(), "the equation sheet must be published");
     let text = std::fs::read_to_string(path).expect("read view.json");
     assert!(
-        text.contains("Flatten/EquationSheet"),
+        text.contains("Dae/EquationSheet"),
         "the file must name the pane it describes, got: {text}",
     );
 

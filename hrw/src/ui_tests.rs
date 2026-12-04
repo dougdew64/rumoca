@@ -2151,11 +2151,7 @@ fn a_rendered_frame_publishes_the_current_view() {
 
     let mut app = App::test_default();
     app.test_set_ui_mode_specimen();
-    app.test_set_session_state(
-        "RcCircuit.mo",
-        "RcCircuit",
-        crate::worker::StageKind::Flatten,
-    );
+    app.test_set_session_state("RcCircuit.mo", "RcCircuit", crate::worker::StageKind::Dae);
     app.test_set_equation_sheet_for_publish();
 
     let mut h = harness(app);
@@ -2163,12 +2159,12 @@ fn a_rendered_frame_publishes_the_current_view() {
 
     assert!(
         path.exists(),
-        "a frame on Flatten with an equation sheet must publish it \u{2014} \
+        "a frame on DAE with an equation sheet must publish it \u{2014} \
          `publish_current_view` is not being reached from `frame_ui`",
     );
     let text = std::fs::read_to_string(path).expect("read view.json");
     assert!(
-        text.contains("Flatten/EquationSheet"),
+        text.contains("Dae/EquationSheet"),
         "the published file must name the pane, got: {text}",
     );
     assert!(

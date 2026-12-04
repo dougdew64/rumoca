@@ -849,8 +849,9 @@ use crate::specimen_source::{self, SourceViewState};
 use crate::stage_caches::StageViewCaches;
 use crate::stage_tabs;
 use crate::stage_view::{
-    EventsView, FlattenView, InstantiateView, StructuralView, Viewport, events_view_name,
-    flatten_view_name, instantiate_view_name, structural_view_name, sub_view_name_for,
+    DaeView, EventsView, FlattenView, InstantiateView, StructuralView, Viewport, dae_view_name,
+    events_view_name, flatten_view_name, instantiate_view_name, structural_view_name,
+    sub_view_name_for,
 };
 use crate::ui_state::{NavEntry, SpecimenDetail, UiMode};
 
@@ -2852,6 +2853,7 @@ impl App {
                     Some(structural_view_name(self.viewport.structural))
                 }
                 StageKind::Flatten => Some(flatten_view_name(self.viewport.flatten)),
+                StageKind::Dae => Some(dae_view_name(self.viewport.dae)),
                 StageKind::Events => Some(events_view_name(self.viewport.events)),
                 StageKind::Instantiate => Some(instantiate_view_name(self.viewport.instantiate)),
                 _ => None,
@@ -3760,7 +3762,7 @@ impl App {
         // One arm per publishable view. The body is the renderer's own input, never a
         // description of it — see `EquationSheet::to_bridge_json`.
         let body = match self.stage {
-            StageKind::Flatten if self.viewport.flatten == FlattenView::Equations => self
+            StageKind::Dae if self.viewport.dae == DaeView::Equations => self
                 .cached_equation_sheet
                 .as_ref()
                 .map(equation_sheet::EquationSheet::to_bridge_json),
@@ -5394,6 +5396,14 @@ impl App {
     /// drawn.
     fn flatten_content(&self) -> sub_view_rows::FlattenContent {
         sub_view_rows::FlattenContent {
+            connections: !self.frames.connection.is_empty(),
+        }
+    }
+
+    /// What the DAE stage's tabs can show — see [`Self::flatten_content`]; the same
+    /// three doors consult it through `sub_view_rows::dae_view_available`.
+    fn dae_content(&self) -> sub_view_rows::DaeContent {
+        sub_view_rows::DaeContent {
             equation_sheet: self.cached_equation_sheet.is_some(),
             // **Spans, not the sheet.** A sheet is built from the DAE whether or not the
             // specimen's text could be read, and a source map with no lines is an empty
@@ -5402,7 +5412,6 @@ impl App {
                 .cached_equation_sheet
                 .as_ref()
                 .is_some_and(|s| !s.source_lines.is_empty()),
-            connections: !self.frames.connection.is_empty(),
         }
     }
 
@@ -5654,6 +5663,12 @@ impl App {
                     self.flatten_content(),
                     &mut self.viewport.flatten,
                 );
+                let dae_ready = sub_view_rows::dae_row_ui(
+                    ui,
+                    self.stage,
+                    self.dae_content(),
+                    &mut self.viewport.dae,
+                );
                 let events_ready = sub_view_rows::events_row_ui(
                     ui,
                     self.stage,
@@ -5847,9 +5862,9 @@ impl App {
                             && self.viewport.instantiate == InstantiateView::Anatomy
                         {
                             self.instance_view_ui(ui);
-                        } else if flatten_ready && self.viewport.flatten == FlattenView::Equations {
+                        } else if dae_ready && self.viewport.dae == DaeView::Equations {
                             self.equation_sheet_ui(ui);
-                        } else if flatten_ready && self.viewport.flatten == FlattenView::SourceMap {
+                        } else if dae_ready && self.viewport.dae == DaeView::SourceMap {
                             self.source_map_ui(ui);
                         } else if flatten_ready && self.viewport.flatten == FlattenView::Connections
                         {
@@ -6008,6 +6023,7 @@ impl App {
                 self.viewport.structural = v;
             }
             (Some(SubView::Flatten(v)), StageKind::Flatten) => self.viewport.flatten = v,
+            (Some(SubView::Dae(v)), StageKind::Dae) => self.viewport.dae = v,
             (Some(SubView::Events(v)), StageKind::Events) => self.viewport.events = v,
             (Some(SubView::Instantiate(v)), StageKind::Instantiate) => {
                 self.viewport.instantiate = v;
@@ -6964,6 +6980,9 @@ impl App {
                 }
                 (SubView::Flatten(v), StageKind::Flatten) => {
                     sub_view_rows::flatten_view_available(v, self.flatten_content())
+                }
+                (SubView::Dae(v), StageKind::Dae) => {
+                    sub_view_rows::dae_view_available(v, self.dae_content())
                 }
                 (SubView::Events(v), StageKind::Events) => {
                     sub_view_rows::events_view_available(v, self.has_pre_lowering_trace())
@@ -8092,6 +8111,7 @@ struct FrameIntent {
 pub(crate) enum SubView {
     Structural(StructuralView),
     Flatten(FlattenView),
+    Dae(DaeView),
     Events(EventsView),
     Instantiate(InstantiateView),
 }
@@ -8111,6 +8131,7 @@ impl SubView {
         match self {
             Self::Structural(v) => structural_view_name(*v),
             Self::Flatten(v) => flatten_view_name(*v),
+            Self::Dae(v) => dae_view_name(*v),
             Self::Events(v) => events_view_name(*v),
             Self::Instantiate(v) => instantiate_view_name(*v),
         }
@@ -8136,10 +8157,16 @@ impl SubView {
                 _ => return None,
             }),
             StageKind::Flatten => Self::Flatten(match slug {
-                "EquationSheet" => FlattenView::Equations,
-                "SourceMap" => FlattenView::SourceMap,
                 "Connections" => FlattenView::Connections,
                 "Tree" => FlattenView::Tree,
+                _ => return None,
+            }),
+            // The equation sheet and source map moved here from Flatten on 2026-12-04
+            // (they are built from the DAE), keeping their slugs.
+            StageKind::Dae => Self::Dae(match slug {
+                "EquationSheet" => DaeView::Equations,
+                "SourceMap" => DaeView::SourceMap,
+                "Tree" => DaeView::Tree,
                 _ => return None,
             }),
             StageKind::Events => Self::Events(match slug {
