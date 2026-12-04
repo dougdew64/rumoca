@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**92 modules, 107,179 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**92 modules, 107,682 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -158,6 +158,7 @@ showing 48 equations. They are derived now, and
 | `find_bar.rs` | 742 |
 | `pantelides_ladder.rs` | 740 |
 | `spyplot.rs` | 738 |
+| `stage_summaries.rs` | 692 |
 | `identifier_index.rs` | 688 |
 | `source_view.rs` | 681 |
 | `expr_format.rs` | 672 |
@@ -199,7 +200,6 @@ showing 48 equations. They are derived now, and
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
 | `main.rs` | 195 |
-| `stage_summaries.rs` | 189 |
 | `simplify_readable.rs` | 181 |
 | `lab.rs` | 160 |
 | `json_read.rs` | 119 |
@@ -209,7 +209,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **107,179** |
+| **total** | **107,682** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1338,7 +1338,10 @@ index, and Simplify's alias quotient rewrites equations in place, keyed by posit
 record, drawn above the tree in live HRW and at the top of the stage in the report.
 Initialization is the first: its plan's rows by role, what they solve, the explicit
 assignments it evaluates (`update_targets`, published since the same day), and the given
-states.
+states. Events names its relations and actions. Solve lowering states its y/p layout by
+storage role and named runtime slot, its projection plan's blocks (each coupled block's
+tear variables named through the layout's bindings), and what each section lowered;
+`every_specimen_layout_is_fully_attributed` runs it over every specimen's real record.
 
 **The Index reduction stage's summary** (charter Decision 22, 2026-12-04;
 `index_reduction_view.rs`, drawn above the detailed search and in the report): what the
