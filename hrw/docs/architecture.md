@@ -113,13 +113,13 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**85 modules, 104,313 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**85 modules, 104,421 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,589 |
-| `app.rs` | 8,797 |
-| `app/tests.rs` | 7,913 |
+| `app.rs` | 8,822 |
+| `app/tests.rs` | 7,958 |
 | `worker.rs` | 7,284 |
 | `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
@@ -170,11 +170,11 @@ showing 48 equations. They are derived now, and
 | `matrix_panes.rs` | 528 |
 | `node_link_check.rs` | 518 |
 | `artifact_pane.rs` | 514 |
+| `equation_sheet_view.rs` | 510 |
 | `source_tokens.rs` | 504 |
 | `nav_view.rs` | 491 |
 | `instance_tree.rs` | 480 |
 | `flatten_readable.rs` | 476 |
-| `equation_sheet_view.rs` | 472 |
 | `promote.rs` | 452 |
 | `sweep_watchdog.rs` | 430 |
 | `error_summary.rs` | 410 |
@@ -202,7 +202,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **104,313** |
+| **total** | **104,421** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1318,9 +1318,14 @@ grouped by origin category (component, connection, flow conservation, binding,
 event) with counts and descriptions. Below the equations, a striped grid shows the
 variable classification: name, kind (state/algebraic/parameter/...), start value,
 and unit. The DAE tab has two sub-tabs: "Equations" (the sheet) and "Tree" (the
-generic serde-value inspector). Clicking an equation highlights its row in the
-incidence matrix and auto-switches to the Structural / Incidence view (cross-link
-via `App::highlighted_eq_row`).
+generic serde-value inspector). **Clicking an equation selects it in the sheet**
+and lights the source line it was written on; the selected row then offers an
+explicit link, *→ this equation in Structural, after Simplify*, to the same row of
+the Incidence view (`App::highlighted_eq_row`). Until 2026-12-04 the click itself
+switched to Structural, unannounced (Doug's observation; `DECISIONS.md`). The link's
+"same row" claim was checked against Rumoca: Structural's rows are the simplified
+DAE's own equations by index, and Simplify's alias quotient rewrites equations in
+place, keyed by position, so `f_x[i]` names the same equation on both sides.
 
 **Source-to-equation traceability** (#28): when the specimen source is available,
 each equation is linked to its originating source line by its **span** alone: the
