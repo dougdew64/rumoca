@@ -796,6 +796,13 @@ body { font: 14px/1.5 var(--vscode-font-family, system-ui, sans-serif);
   margin: 0; }
 /* The page fills its tab (Doug, 2026-12-03). */
 main { max-width: none; margin: 0; padding: 1rem 1.5rem 3rem; }
+/* Links look like links (Doug, 2026-12-04): the theme's link colour and a solid underline,
+   one rule for every link the report and the guide draw. Most are <a> without href, which
+   a browser leaves unstyled, so this says it explicitly. */
+a[href], a.code, a.fv-link, a.iv-go { color: var(--vscode-textLink-foreground, LinkText);
+  text-decoration: underline; cursor: pointer; }
+a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
+  color: var(--vscode-textLink-activeForeground, LinkText); }
 h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .meta { opacity: 0.75; font-size: 0.9em; margin-bottom: 1rem; }
 .stage { border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px; margin: 0.5rem 0; }
@@ -2224,6 +2231,56 @@ pub(crate) mod tests {
         assert_eq!(
             out["status3"], "Stop 2 of 2",
             "back from the first wraps to the last"
+        );
+    }
+
+    /// **Every kind of link the pages draw looks like a link, and the same** (Doug,
+    /// 2026-12-04): the guide's code links, Flatten's links, the Instantiate card's
+    /// links and an ordinary `href` all get a solid underline, the link colour (not the
+    /// text colour) and a pointer. Must-fire: a view's own style, such as the dotted
+    /// underline these replaced, makes one differ.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn every_link_looks_like_a_link() {
+        let page = format!(
+            "<!doctype html><html><head><style>{CSS}{}{}{}</style></head><body><main class=\"guide\">\
+             <p id=\"text\">plain</p><a class=\"code\">code</a><a class=\"fv-link\">flat</a>\
+             <div class=\"instance-view\"><a class=\"iv-go\">go</a></div>\
+             <div class=\"flatten-view\"><a class=\"fv-link\">fv</a></div><a href=\"#x\">href</a></main><script></script></body></html>",
+            crate::flatten_view::FLATTEN_VIEW_CSS,
+            crate::instance_view::INSTANCE_VIEW_CSS,
+            crate::guide::GUIDE_CSS,
+        );
+        let driver = r#"<script>
+          const look = (e) => { const s = getComputedStyle(e);
+            return [s.textDecorationLine, s.textDecorationStyle, s.color, s.cursor].join(' | '); };
+          const out = { text: getComputedStyle(document.getElementById('text')).color,
+                        links: Array.from(document.querySelectorAll('a')).map(look) };
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        let links: Vec<&str> = out["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| l.as_str().unwrap())
+            .collect();
+        assert_eq!(links.len(), 5);
+        assert!(
+            links.iter().all(|l| *l == links[0]),
+            "every link alike: {links:?}"
+        );
+        assert!(links[0].starts_with("underline | solid | "), "{}", links[0]);
+        assert!(links[0].ends_with(" | pointer"), "{}", links[0]);
+        assert!(
+            !links[0].contains(out["text"].as_str().unwrap()),
+            "a link is not the text colour: {}",
+            links[0]
         );
     }
 
