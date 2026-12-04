@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**85 modules, 106,426 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**85 modules, 106,478 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -125,7 +125,7 @@ showing 48 equations. They are derived now, and
 | `bridge.rs` | 5,569 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,981 |
-| `compile_report.rs` | 2,332 |
+| `compile_report.rs` | 2,389 |
 | `equation_sheet.rs` | 1,565 |
 | `lib.rs` | 1,507 |
 | `diagnostics.rs` | 1,502 |
@@ -134,11 +134,11 @@ showing 48 equations. They are derived now, and
 | `report_sub_view.rs` | 1,361 |
 | `matching_anim.rs` | 1,292 |
 | `incidence_view.rs` | 1,195 |
-| `flatten_view.rs` | 1,141 |
+| `flatten_view.rs` | 1,138 |
 | `playback.rs` | 1,135 |
 | `survey.rs` | 1,120 |
 | `connection_anim.rs` | 1,106 |
-| `guide.rs` | 1,098 |
+| `guide.rs` | 1,097 |
 | `reduction_view.rs` | 1,056 |
 | `tarjan_anim.rs` | 975 |
 | `matching_ledger.rs` | 954 |
@@ -159,7 +159,7 @@ showing 48 equations. They are derived now, and
 | `find_bar.rs` | 742 |
 | `pantelides_ladder.rs` | 740 |
 | `spyplot.rs` | 738 |
-| `instance_view.rs` | 737 |
+| `instance_view.rs` | 736 |
 | `identifier_index.rs` | 688 |
 | `source_view.rs` | 681 |
 | `expr_format.rs` | 672 |
@@ -202,7 +202,7 @@ showing 48 equations. They are derived now, and
 | `compile_caches.rs` | 100 |
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **106,426** |
+| **total** | **106,478** |
 <!-- END GENERATED module-sizes -->
 
 

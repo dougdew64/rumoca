@@ -324,9 +324,6 @@ pub const FLATTEN_VIEW_CSS: &str = r#"
 .flatten-view .fv-src { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); white-space: pre; }
 .flatten-view .fv-line { padding: 0 0.6rem 0 0; }
 .flatten-view .fv-line .no { display: inline-block; width: 2.6rem; text-align: right; margin-right: 0.6rem; opacity: 0.5; }
-.flatten-view .fv-link { cursor: pointer; text-decoration: underline;
-  text-decoration-color: var(--vscode-textLink-foreground, #3794ff); text-underline-offset: 3px; }
-.flatten-view .fv-link:hover { text-decoration-thickness: 2px; }
 .flatten-view .fv-group { padding: 0.3rem 0.6rem 0.1rem; font-weight: 600; font-size: 0.9em; opacity: 0.85; }
 .flatten-view .fv-eq { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); padding: 0 0.6rem 0 1.2rem; }
 .flatten-view .fv-eq .no { opacity: 0.5; margin-right: 0.5rem; }

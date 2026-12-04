@@ -266,7 +266,6 @@ pub const INSTANCE_VIEW_CSS: &str = r#"
 .instance-view .iv-type, .instance-view .iv-dim { opacity: 0.6; font-size: 0.9em; }
 .instance-view .disabled { opacity: 0.5; font-style: italic; }
 .instance-view .iv-crumbs { font-size: 0.9em; margin-bottom: 0.5rem; }
-.instance-view .iv-crumbs a, .instance-view a.iv-go { cursor: pointer; text-decoration: underline dotted; }
 .instance-view .iv-box { border: 1px solid #8886; border-radius: 6px; padding: 0.4rem 0.6rem; margin: 0.4rem 0; }
 .instance-view .iv-box.iv-class { border-color: #c9644299; margin-left: 1.2rem; }
 .instance-view .iv-head { font-weight: 600; }

@@ -519,13 +519,12 @@ pub fn base64(bytes: &[u8]) -> String {
 }
 
 /// The guide page's own styles, on top of the report's.
-const GUIDE_CSS: &str = r#"
+pub(crate) const GUIDE_CSS: &str = r#"
 /* The chapter fills its tab (Doug, 2026-12-03). */
 main.guide { max-width: none; font-size: 15px; line-height: 1.6; }
 main.guide h1 { font-size: 1.8rem; }
 main.guide h2 { font-size: 1.3rem; margin-top: 2rem; }
 main.guide code { font: 0.92em var(--vscode-editor-font-family, ui-monospace, monospace); }
-main.guide a.code { text-decoration: underline dotted; cursor: pointer; }
 main.guide a.code.broken { color: #d14343; }
 main.guide .example { border: 1px solid #c96442; border-radius: 6px; padding: 0.6rem 0.9rem; margin: 1rem 0; }
 main.guide .example-label { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.05em; color: #c96442; }
