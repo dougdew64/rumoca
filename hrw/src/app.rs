@@ -2643,7 +2643,7 @@ impl App {
             model: self.model.as_deref(),
             stage: Some(self.stage),
             libraries: self.library_strings(),
-            def_index: &self.def_index,
+            def_index: self.def_index_for(Some(self.stage)),
             parse_value: self.stages.parse.value.as_ref(),
             resolve_value: self.stages.resolve.value.as_ref(),
             focus,
@@ -4569,7 +4569,25 @@ fn status_line(
 // entire window's contents from scratch. This is the heart of the
 // immediate-mode pattern — no persistent widget tree, just code that runs
 // every frame.
+/// No definitions: what a stage outside Resolve's numbering is given.
+static NO_DEFS: BTreeMap<u64, DefInfo> = BTreeMap::new();
+
 impl App {
+    /// **The def index, only for the stage whose tree issued its ids** (found
+    /// 2026-12-04). `def_index` is built from the Resolve stage's tree, and the
+    /// compile instantiates from a tree with its own DefId numbering: in Drivetrain,
+    /// Instantiate's `emf` is DefId 104 while Resolve's 104 is `src`. Handing the
+    /// index to the Instantiate, Typecheck or Flatten tree would label a DefId with
+    /// another definition's name and send *Go to* to the wrong class, in the
+    /// inspector and in what the bridge publishes. So every other stage gets none.
+    fn def_index_for(&self, stage: Option<StageKind>) -> &BTreeMap<u64, DefInfo> {
+        if stage == Some(StageKind::Resolve) {
+            &self.def_index
+        } else {
+            &NO_DEFS
+        }
+    }
+
     fn floating_windows(&mut self, ui: &mut egui::Ui) {
         // The titles come from `FloatingWindow::title()` rather than literals, because
         // `egui::Window` keys its area on its title: a link, a test and the window
@@ -5851,7 +5869,7 @@ impl App {
                                 },
                                 artifact_pane::ArtifactTree {
                                     opts: self.specimen_tree_options(),
-                                    def_index: &self.def_index,
+                                    def_index: self.def_index_for(Some(self.stage)),
                                     field_help: self.field_help.for_stage(self.stage),
                                     jump_target: self.context.jump_target.as_deref(),
                                     jump_highlight: self.context.jump_highlight.as_deref(),
@@ -6260,7 +6278,7 @@ impl App {
                 model: self.model.as_deref(),
                 stage: Some(self.stage),
                 libraries: self.library_strings(),
-                def_index: &self.def_index,
+                def_index: self.def_index_for(Some(self.stage)),
                 parse_value: self.stages.parse.value.as_ref(),
                 resolve_value: self.stages.resolve.value.as_ref(),
                 focus: Focus::Nothing,
@@ -6290,7 +6308,7 @@ impl App {
                 // Genuinely none. The reader was looking at prose, not at a phase.
                 stage: None,
                 libraries: self.library_strings(),
-                def_index: &self.def_index,
+                def_index: self.def_index_for(None),
                 parse_value: self.stages.parse.value.as_ref(),
                 resolve_value: self.stages.resolve.value.as_ref(),
                 focus: Focus::Selection {
@@ -6346,7 +6364,7 @@ impl App {
             // be describing context Claude does not have.
             stage: point.stage,
             libraries: self.library_strings(),
-            def_index: &self.def_index,
+            def_index: self.def_index_for(point.stage),
             parse_value: self.stages.parse.value.as_ref(),
             resolve_value: self.stages.resolve.value.as_ref(),
             focus,
