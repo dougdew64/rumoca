@@ -154,6 +154,7 @@ pub mod specimen_purpose;
 pub mod specimen_source;
 pub mod spyplot;
 pub mod stage_caches;
+pub mod stage_summaries;
 pub mod stage_tabs;
 pub mod stage_view;
 pub mod structural_readable;

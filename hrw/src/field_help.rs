@@ -210,6 +210,7 @@ const INITIALIZATION_ROUTES: &[Route] = &[
     Route::solve("unknowns", "projection_unknowns"),
     Route::solve("given_states", "given_state_indices"),
     Route::solve("manifold_rows", "manifold_row_count"),
+    Route::solve("update_targets", "update_targets"),
 ];
 
 /// Keys the Initialization stage publishes that **deliberately carry no tooltip**.

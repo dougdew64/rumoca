@@ -2,7 +2,7 @@
   "model": "ThresholdCounter",
   "specimen": "specimens/ThresholdCounter.mo",
   "specimen_fnv1a": "2528c4020944765f",
-  "rumoca_rev": "adb195509",
+  "rumoca_rev": "944ee6c7e",
   "rumoca_version": "0.11.0",
   "stages": {
     "parse": {

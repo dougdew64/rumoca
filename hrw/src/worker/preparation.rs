@@ -372,6 +372,9 @@ fn initialization_plan_json(
             .map(|index| problem.solver_name(*index))
             .collect::<Vec<_>>(),
         "manifold_rows": system.manifold_row_count(),
+        // Explicit assignments the plan evaluates rather than solves, by the coordinate
+        // each writes (`update_targets`; published since 2026-12-04).
+        "update_targets": system.update_targets().iter().map(name).collect::<Vec<_>>(),
         "roles_note":
             "Rumoca's own InitializationRowRole per residual row: Solved rows determine \
              an unknown; a SurplusCheck row reads only values something else fixed, so \

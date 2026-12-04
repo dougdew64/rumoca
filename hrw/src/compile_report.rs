@@ -293,6 +293,21 @@ pub fn export_report_with_walk(
     if let Some(view) = &simplify {
         data["simplify_view"] = view.to_json();
     }
+    // The transformation summaries of the tree-only stages (`crate::stage_summaries`),
+    // drawn at the top of each.
+    let mut summaries = serde_json::Map::new();
+    // Every compilation stage; Simulation is not one, and `StageBundle` holds none.
+    for &kind in crate::worker::StageKind::ALL
+        .iter()
+        .filter(|kind| **kind != crate::worker::StageKind::Simulation)
+    {
+        if let Some(lines) =
+            crate::stage_summaries::for_stage(kind, stages.get(kind).value.as_ref())
+        {
+            summaries.insert(kind.notebook_key(), serde_json::json!(lines));
+        }
+    }
+    data["stage_summaries"] = serde_json::Value::Object(summaries);
     // What Index reduction did (`crate::index_reduction_view`), at the top of that stage.
     if let Some(view) = stages
         .index_reduction
@@ -1049,6 +1064,13 @@ const JS: &str = r#"
         if (stage.key === 'dae' && data.dae_construction) {
           const box = el('div', 'dc-summary');
           for (const line of data.dae_construction.summary) box.append(el('p', null, line));
+          body.append(box);
+          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
+        }
+        // A tree-only stage's transformation summary (`stage_summaries`), first.
+        if (data.stage_summaries && data.stage_summaries[stage.key]) {
+          const box = el('div', 'dc-summary');
+          for (const line of data.stage_summaries[stage.key]) box.append(el('p', null, line));
           body.append(box);
           body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
         }

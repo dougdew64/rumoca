@@ -5958,6 +5958,16 @@ impl App {
                             // updates either way. The selection item lives in `tree::row_menu`, which
                             // is the only menu a right-click here can reach.
                             let stage = self.current_stage();
+                            // **The stage's transformation, above its tree** (charter
+                            // Decision 22), for the stages `stage_summaries` covers.
+                            if let Some(lines) =
+                                crate::stage_summaries::for_stage(self.stage, stage.value.as_ref())
+                            {
+                                for line in lines {
+                                    ui.label(line);
+                                }
+                                ui.separator();
+                            }
                             let notice = artifact_pane::artifact_pane_ui(
                                 ui,
                                 stage,
