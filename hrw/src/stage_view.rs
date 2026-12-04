@@ -83,8 +83,9 @@ impl StructuralView {
 // tree-only stage, and that list's own both-directions test is what forced the
 // entry out.
 
-/// Sub-tab selector for the Flatten stage: the generic serde tree, or the replay of
-/// connection expansion.
+/// Sub-tab selector for the Flatten stage: the readable view (the source beside
+/// Flatten's own equations, `crate::flatten_readable`, the view the compilation report
+/// draws), the replay of connection expansion, or the generic serde tree.
 ///
 /// **The equation sheet and source map were Flatten's until 2026-12-04**, and moved to
 /// [`DaeView`]: both are built from the typed DAE (`equation_sheet::build`), so under
@@ -92,17 +93,24 @@ impl StructuralView {
 /// 94, and sorted variables into states and algebraics, which Flatten never does.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum FlattenView {
+    /// The model as written beside the equations Flatten made of it (added 2026-12-04
+    /// for parity with the report; the default, as it is the report's first sight).
     #[default]
-    Tree,
+    Source,
     /// Replay of connection expansion (MLS §9) — where most of a flat model's
     /// equations come from.
     Connections,
+    Tree,
 }
 
 impl FlattenView {
     /// Every variant — see `StructuralView::ALL`.
     #[cfg(test)]
-    pub(crate) const ALL: &'static [FlattenView] = &[FlattenView::Tree, FlattenView::Connections];
+    pub(crate) const ALL: &'static [FlattenView] = &[
+        FlattenView::Source,
+        FlattenView::Connections,
+        FlattenView::Tree,
+    ];
 }
 
 /// Sub-tab selector for the DAE stage: the readable equation sheet, the source beside
@@ -205,6 +213,7 @@ pub(crate) fn structural_view_name(v: StructuralView) -> &'static str {
 
 pub(crate) fn flatten_view_name(v: FlattenView) -> &'static str {
     match v {
+        FlattenView::Source => "Source",
         FlattenView::Connections => "Connections",
         FlattenView::Tree => "Tree",
     }
@@ -247,6 +256,9 @@ pub(crate) fn sub_view_name_for(stage: StageKind, viewport: &Viewport) -> Option
 pub(crate) struct Viewport {
     /// Which sub-view is open on the Flatten stage.
     pub(crate) flatten: FlattenView,
+    /// What the reader has chosen in Flatten's readable view: the left tab and the lit
+    /// rows. Kept here so returning to the stage finds them as they were.
+    pub(crate) flatten_state: crate::flatten_readable::FlattenViewState,
     /// Which sub-view is open on the DAE stage.
     pub(crate) dae: DaeView,
     /// Which sub-view is open on the Events stage.
@@ -298,6 +310,7 @@ impl Default for Viewport {
     fn default() -> Self {
         Self {
             flatten: FlattenView::default(),
+            flatten_state: crate::flatten_readable::FlattenViewState::default(),
             // **Not `DaeView::default()`.** Equations is the sub-view worth opening
             // on, and `DaeView` has no meaningful default of its own — which is why
             // it derives no `Default`: the choice stays explicit here. (This was

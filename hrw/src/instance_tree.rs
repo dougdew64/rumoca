@@ -55,6 +55,22 @@ pub struct TreeNode {
     pub children: Vec<TreeNode>,
 }
 
+/// A node's sentence in three parts: the text before the link, the link's own text (the
+/// count of flat equations, which lights them; `None` when there is nothing to light),
+/// and the text after it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NodeFacts {
+    pub before: String,
+    pub link: Option<String>,
+    pub after: String,
+}
+
+impl NodeFacts {
+    fn to_json(&self) -> Value {
+        json!({ "before": self.before, "link": self.link, "after": self.after })
+    }
+}
+
 /// Build the tree from Instantiate's value, with Flatten's alongside when there is one.
 /// `None` when the value has no single root class instance.
 pub fn build(instantiate: &Value, flatten: Option<&Value>, model: &str) -> Option<TreeNode> {
@@ -291,8 +307,66 @@ impl TreeNode {
             "flat_asserts": self.flat_asserts,
             "flat_variables": self.flat_variables,
             "disabled": self.disabled,
+            "facts": self.facts().to_json(),
             "children": self.children.iter().map(TreeNode::to_json).collect::<Vec<_>>(),
         })
+    }
+
+    /// **What the node says about itself**, as both the report and live HRW print it:
+    /// what its class holds, then what Flatten made of its subtree. Computed here once
+    /// (charter Decision 20) so the two drawings cannot word it differently.
+    pub fn facts(&self) -> NodeFacts {
+        let plural =
+            |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        if self.disabled {
+            return NodeFacts {
+                before: "disabled: its condition is false, so it does not exist".to_owned(),
+                link: None,
+                after: String::new(),
+            };
+        }
+        let Some(class_equations) = self.class_equations else {
+            return NodeFacts {
+                before: if self.flat_variables > 0 {
+                    "a flat variable"
+                } else {
+                    "no flat variable"
+                }
+                .to_owned(),
+                link: None,
+                after: String::new(),
+            };
+        };
+        let mut before = format!(
+            "{} in its class",
+            plural(class_equations, "equation", "equations")
+        );
+        if self.class_connections > 0 {
+            before.push_str(", ");
+            before.push_str(&plural(self.class_connections, "connect", "connects"));
+        }
+        before.push_str(" \u{2192} ");
+        let (link, mut after) = if self.flat_equations.is_empty() {
+            (None, "no flat equations".to_owned())
+        } else {
+            (
+                Some(plural(
+                    self.flat_equations.len(),
+                    "flat equation",
+                    "flat equations",
+                )),
+                String::new(),
+            )
+        };
+        if self.flat_asserts > 0 {
+            after.push_str(", ");
+            after.push_str(&plural(self.flat_asserts, "assert", "asserts"));
+        }
+        NodeFacts {
+            before,
+            link,
+            after,
+        }
     }
 
     /// The node at `path`, searching this subtree.
@@ -377,6 +451,24 @@ mod tests {
             "the root holds every component's"
         );
         assert_eq!(root.find("R.p").unwrap().flat_variables, 1);
+    }
+
+    /// **Each node's sentence**, the one both drawings print: what its class holds, the
+    /// count of flat equations as the link that lights them, then its asserts; a part
+    /// with no class instance says whether it is a flat variable.
+    #[test]
+    fn each_node_says_what_its_class_holds_and_what_flatten_made() {
+        let (i, f) = fixture();
+        let root = build(&i, Some(&f), "M").unwrap();
+        let r = root.find("R").unwrap().facts();
+        assert_eq!(r.before, "2 equations in its class \u{2192} ");
+        assert_eq!(r.link.as_deref(), Some("1 flat equation"));
+        assert_eq!(r.after, ", 1 assert");
+        let v = root.find("R.v").unwrap().facts();
+        assert_eq!((v.before.as_str(), v.link), ("a flat variable", None));
+        let mut off = root.find("R").unwrap().clone();
+        off.disabled = true;
+        assert!(off.facts().before.starts_with("disabled"));
     }
 
     #[test]

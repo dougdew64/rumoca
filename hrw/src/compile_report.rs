@@ -1927,12 +1927,13 @@ pub(crate) mod tests {
     #[test]
     fn the_page_finds_a_variable_in_the_source_first() {
         let mut data = follow_fixture();
-        data["flatten_view"] = serde_json::json!({
-            "equations": [], "sets": [{ "kind": "potential", "scope": "", "variables": [] }],
-            "connects": [{ "line": 2, "sets": [0] }],
-            "source": ["Real x;", "  connect(a.p, R.p);", "end M;"],
-            "source_colours": null
-        });
+        // From the Rust type, so the fixture carries every field `to_json` writes.
+        data["flatten_view"] = crate::flatten_view::FlattenView::default().to_json();
+        data["flatten_view"]["sets"] =
+            serde_json::json!([{ "kind": "potential", "scope": "", "variables": [] }]);
+        data["flatten_view"]["connects"] = serde_json::json!([{ "line": 2, "sets": [0] }]);
+        data["flatten_view"]["source"] =
+            serde_json::json!(["Real x;", "  connect(a.p, R.p);", "end M;"]);
         data["follow"]["source"] = serde_json::json!({ "x": [[1, 5, 6, null], [2, 15, 16, "R"]] });
         data["follow"]["source_note"] =
             serde_json::json!(crate::source_mentions::SOURCE_COUNT_HOVER);
@@ -2295,23 +2296,30 @@ pub(crate) mod tests {
     )]
     fn a_tree_stop_opens_the_flatten_tree() {
         let mut data = follow_fixture();
-        let node = |name: &str, path: &str, children: serde_json::Value| {
-            serde_json::json!({
-                "name": name, "path": path, "type": "T", "class_equations": null,
-                "class_connections": 0, "flat_equations": [], "flat_asserts": 0,
-                "flat_variables": 1, "disabled": false, "children": children,
-            })
+        // From the Rust types, so the fixture carries every field `to_json` writes.
+        let node = |name: &str, path: &str, children: Vec<crate::instance_tree::TreeNode>| {
+            crate::instance_tree::TreeNode {
+                name: name.to_owned(),
+                path: path.to_owned(),
+                type_name: "T".to_owned(),
+                class_equations: None,
+                class_connections: 0,
+                flat_equations: Vec::new(),
+                flat_asserts: 0,
+                flat_variables: 1,
+                disabled: false,
+                children,
+            }
         };
-        data["flatten_view"] = serde_json::json!({ "equations": [], "sets": [], "connects": [] });
-        data["flatten_view"]["tree"] = node(
-            "M",
-            "",
-            serde_json::json!([node(
-                "R",
-                "R",
-                serde_json::json!([node("v", "R.v", serde_json::json!([]))])
-            )]),
-        );
+        let view = crate::flatten_view::FlattenView {
+            tree: Some(node(
+                "M",
+                "",
+                vec![node("R", "R", vec![node("v", "R.v", Vec::new())])],
+            )),
+            ..Default::default()
+        };
+        data["flatten_view"] = view.to_json();
         let walk = walk_of(serde_json::json!([
             { "stage": "flatten", "tree": "R.v", "text": "A leaf." },
         ]));

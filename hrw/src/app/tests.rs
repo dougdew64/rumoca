@@ -5406,7 +5406,7 @@ fn a_link_to_a_sub_view_this_model_lacks_is_refused() {
 
         assert_eq!(
             (app.viewport.flatten, app.viewport.dae),
-            (FlattenView::Tree, DaeView::Equations),
+            (FlattenView::default(), DaeView::Equations),
             "a link naming a {missing} view this model has no tab for must be refused, \
              not applied to a pane that will report its own absence",
         );
@@ -5464,7 +5464,7 @@ fn a_sub_view_link_for_another_stage_is_not_refused() {
     );
     assert_eq!(
         app.viewport.flatten,
-        FlattenView::Tree,
+        FlattenView::default(),
         "and it must not be applied either \u{2014} `apply_sub_view` matches the stage",
     );
 }

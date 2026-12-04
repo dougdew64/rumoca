@@ -92,6 +92,82 @@ pub struct FlattenView {
     pub tree: Option<crate::instance_tree::TreeNode>,
 }
 
+/// The equation groups, in the order both drawings list them: each origin
+/// [`FlatEquation::origin`] can take, and its heading.
+pub const GROUPS: &[(&str, &str)] = &[
+    ("component", "Equations the components bring"),
+    ("connection", "Potential equalities, from connection sets"),
+    ("flow_sum", "Flow sums, from connection sets"),
+    ("unconnected_flow", "Unconnected flows, set to zero"),
+    ("binding", "Bindings"),
+    ("other", "Other"),
+];
+
+/// The left column's tab headings.
+pub const SOURCE_TITLE: &str = "The model as written";
+pub const TREE_TITLE: &str = "The tree Flatten is given";
+
+/// Under the equations, when there is source to click.
+pub const CONNECT_HINT: &str = "Click a connect line to see the equations of its connection set.";
+
+/// Above the tree. **Says what a count counts**, or the root's 65 would read as
+/// Flatten's 94 (`docs/visualizing-rumoca.md`).
+pub const TREE_HINT: &str = "Instantiate\u{2019}s instances, nested by its owner links. \
+     Click a count of flat equations to light the equations Flatten made from that part \
+     of the tree. The counts are of equations from equation sections; the equations \
+     connection sets make are grouped by set on the right, and are not counted here.";
+
+/// An equation row's note: the component it came from, or the component whose own
+/// `connect`s formed its set. Empty when the group heading already says it all.
+pub fn equation_note(view: &FlattenView, e: &FlatEquation) -> String {
+    if e.origin == "component" {
+        return e.detail.clone();
+    }
+    match e.set.and_then(|s| view.sets.get(s)) {
+        Some(set) if !set.scope.is_empty() => format!("connect inside {}", set.scope),
+        _ => String::new(),
+    }
+}
+
+/// What a click lights: equations by index and source lines by number.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Lit {
+    pub equations: Vec<usize>,
+    pub lines: Vec<u32>,
+}
+
+impl FlattenView {
+    /// The right column's heading.
+    pub fn title(&self) -> String {
+        format!("What Flatten makes: {} equations", self.equations.len())
+    }
+
+    /// **What clicking a `connect` line, or an equation of a set, lights**: every
+    /// equation of the given sets, and every `connect` line belonging to the first of
+    /// them. The relation is Rust's ([`build`] linked each to its sets); the report's
+    /// script applies the same rule through the links it was given.
+    pub fn lit_by_sets(&self, sets: &[usize]) -> Lit {
+        Lit {
+            equations: self
+                .equations
+                .iter()
+                .filter(|e| e.set.is_some_and(|s| sets.contains(&s)))
+                .map(|e| e.index)
+                .collect(),
+            lines: sets
+                .first()
+                .map(|first| {
+                    self.connects
+                        .iter()
+                        .filter(|c| c.sets.contains(first))
+                        .map(|c| c.line)
+                        .collect()
+                })
+                .unwrap_or_default(),
+        }
+    }
+}
+
 /// Build the view from the Flatten and Resolve stages' values, the captured connection
 /// frames, and the model's source text.
 pub fn build(
@@ -296,10 +372,18 @@ impl FlattenView {
     /// The view as the page's data.
     pub fn to_json(&self) -> Value {
         json!({
+            "title": self.title(),
+            "groups": GROUPS,
+            "hints": {
+                "connect": CONNECT_HINT,
+                "tree": TREE_HINT,
+                "source_title": SOURCE_TITLE,
+                "tree_title": TREE_TITLE,
+            },
             "equations": self.equations.iter().map(|e| json!({
                 "index": e.index, "text": e.text, "origin": e.origin,
                 "colours": crate::source_tokens::colours_json(std::slice::from_ref(&e.colours))[0],
-                "detail": e.detail, "set": e.set,
+                "detail": e.detail, "set": e.set, "note": equation_note(self, e),
             })).collect::<Vec<_>>(),
             "sets": self.sets.iter().map(|s| json!({
                 "kind": s.kind, "scope": s.scope, "variables": s.variables,
@@ -365,14 +449,8 @@ pub const FLATTEN_VIEW_JS: &str = r#"
     if (text !== undefined) e.textContent = text;
     return e;
   }
-  const GROUPS = [
-    ['component', 'Equations the components bring'],
-    ['connection', 'Potential equalities, from connection sets'],
-    ['flow_sum', 'Flow sums, from connection sets'],
-    ['unconnected_flow', 'Unconnected flows, set to zero'],
-    ['binding', 'Bindings'],
-    ['other', 'Other'],
-  ];
+  // The groups, headings, hints and each tree node's sentence come from Rust
+  // (`flatten_view::GROUPS`, `TreeNode::facts`), which live HRW prints too.
   // Paint text[from, to) into parent, colouring the runs Rust classified
   // (`source_tokens::colour_lines`, as [start16, end16, class] per line), and
   // wrapping *Find variable*'s matches (`marks`, as {s, e, cls, title}) in <mark>.
@@ -430,8 +508,8 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       const title = el('div', 'fv-title fv-tabs');
       left.append(title);
       const tabs = [];
-      if (view.source) tabs.push(['written', 'The model as written']);
-      if (view.tree) tabs.push(['tree', 'The tree Flatten is given']);
+      if (view.source) tabs.push(['written', view.hints.source_title]);
+      if (view.tree) tabs.push(['tree', view.hints.tree_title]);
       for (const [key, label] of tabs) {
         const tab = el(tabs.length > 1 ? 'button' : 'span', 'fv-tab', label);
         tab.dataset.pane = key;
@@ -523,9 +601,9 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       };
     }
     const col = el('div', 'fv-col');
-    col.append(el('div', 'fv-title', `What Flatten makes: ${view.equations.length} equations`));
-    if (view.source) col.append(el('div', 'fv-hint', 'Click a connect line to see the equations of its connection set.'));
-    for (const [origin, title] of GROUPS) {
+    col.append(el('div', 'fv-title', view.title));
+    if (view.source) col.append(el('div', 'fv-hint', view.hints.connect));
+    for (const [origin, title] of view.groups) {
       const rows = view.equations.filter((e) => e.origin === origin);
       if (!rows.length) continue;
       col.append(el('div', 'fv-group', `${title} (${rows.length})`));
@@ -534,11 +612,9 @@ pub const FLATTEN_VIEW_JS: &str = r#"
         row.dataset.index = String(e.index);
         row.append(el('span', 'no', String(e.index)));
         paint(row, e.text, e.colours || [], 0, e.text.length);
-        if (origin === 'component') row.append(el('span', 'why', e.detail));
+        if (e.note) row.append(el('span', 'why', e.note));
         if (e.set !== null && e.set !== undefined) {
-          const set = view.sets[e.set];
           row.dataset.set = String(e.set);
-          if (set && set.scope) row.append(el('span', 'why', `connect inside ${set.scope}`));
           row.addEventListener('click', (ev) => {
             if (ev.target.closest('button')) return;
             const rows = lit(`.fv-eq[data-set="${e.set}"], .fv-line[data-sets~="${e.set}"]`);
@@ -555,19 +631,15 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       }
     }
     box.append(col);
-    if (view.tree) drawTree(panes.tree, view.tree);
+    if (view.tree) drawTree(panes.tree, view.tree, view.hints.tree);
   };
 
   // The tree Flatten is given: each component under the class instance that owns it
   // (Rust followed Instantiate's owner links), with what its class holds and what
   // Flatten made of its subtree. A count of flat equations is a link that lights them.
-  function drawTree(pane, tree) {
+  function drawTree(pane, tree, hint) {
     const box = pane.closest('.flatten-view');
-    pane.append(el('div', 'fv-hint', 'Instantiate\u2019s instances, nested by its owner links. ' +
-      'Click a count of flat equations to light the equations Flatten made from that part of the tree. ' +
-      'The counts are of equations from equation sections; the equations connection sets make are ' +
-      'grouped by set on the right, and are not counted here.'));
-    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    pane.append(el('div', 'fv-hint', hint));
     // Mark a node's head and light the equations Flatten made from its subtree.
     function lightSubtree(n, head) {
       for (const s of pane.querySelectorAll('.fv-node.on')) s.classList.remove('on');
@@ -586,32 +658,22 @@ pub const FLATTEN_VIEW_JS: &str = r#"
     // Each node's drawn element by instance path, as it is built (branches are
     // built lazily), so a walk stop can find what it opened.
     const drawn = new Map();
+    // The node's sentence, as Rust worded it (`TreeNode::facts`); its count of flat
+    // equations is the link that lights them.
     function facts(n) {
       const out = el('span', 'fv-facts');
-      if (n.disabled) {
-        out.append('disabled: its condition is false, so it does not exist');
-        return out;
+      out.append(n.facts.before);
+      if (n.facts.link) {
+        const link = el('a', 'fv-link', n.facts.link);
+        link.title = 'Light the equations Flatten made from this part of the tree';
+        link.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          lightSubtree(n, ev.target.closest('.fv-node'));
+        });
+        out.append(link);
       }
-      if (n.class_equations !== null && n.class_equations !== undefined) {
-        let held = plural(n.class_equations, 'equation', 'equations') + ' in its class';
-        if (n.class_connections) held += ', ' + plural(n.class_connections, 'connect', 'connects');
-        out.append(held, ' \u2192 ');
-        if (n.flat_equations.length) {
-          const link = el('a', 'fv-link', plural(n.flat_equations.length, 'flat equation', 'flat equations'));
-          link.title = 'Light the equations Flatten made from this part of the tree';
-          link.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            lightSubtree(n, ev.target.closest('.fv-node'));
-          });
-          out.append(link);
-        } else {
-          out.append('no flat equations');
-        }
-        if (n.flat_asserts) out.append(', ' + plural(n.flat_asserts, 'assert', 'asserts'));
-      } else {
-        out.append(n.flat_variables ? 'a flat variable' : 'no flat variable');
-      }
+      out.append(n.facts.after);
       return out;
     }
     function node(n, depth) {

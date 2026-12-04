@@ -105,6 +105,7 @@ pub mod expr_format;
 pub mod fidelity;
 pub mod field_help;
 pub mod find_bar;
+pub mod flatten_readable;
 pub mod flatten_view;
 /// Which pre-commit gate a change needs. Used by `examples/gate.rs`, and here
 /// rather than there so the decision is reachable by a test.
