@@ -22,13 +22,31 @@ pub(crate) enum SheetClick {
     Equation(Option<usize>),
     /// A variable name in the classification grid.
     Variable(String),
+    /// The selected row's explicit link to the same equation in Structural.
+    ShowInStructural(usize),
 }
+
+/// The selected row's link out of the sheet, and what it means. **A click on a row acts
+/// in the sheet** (Doug, 2026-12-04): until then it jumped straight to Structural →
+/// Incidence, unannounced, where Simplify has rewritten the equation (23 of Drivetrain's
+/// 97 rows read the same). Leaving the stage is now this link, which says so.
+pub(crate) const STRUCTURAL_LINK: &str = "\u{2192} this equation in Structural, after Simplify";
+
+/// Why the link says "after Simplify", on hover. Checked against Rumoca: Structural's
+/// rows are the simplified DAE's own equations, `f_x[i]` by index, and Simplify's alias
+/// quotient rewrites each equation in place (it keeps every eliminated member's defining
+/// equation, keyed by its position), so the index names the same equation; no Simplify
+/// transform changed the equation count in any specimen's trace.
+const STRUCTURAL_LINK_HOVER: &str = "Structural analyses the DAE after Simplify, which \
+     may have rewritten this equation: aliases merged onto one representative, evaluable \
+     parameters and constants folded. Its row with the same number is this equation, in \
+     that rewritten form.";
 
 /// Draw the equation sheet.
 ///
-/// `has_incidence` decides whether equation rows are clickable at all: without
-/// a Structural stage there is nothing to highlight them *in*. It is computed
-/// by the caller, which owns the two stage groups it reads.
+/// A click on an equation row selects it, in place; `has_incidence` decides whether the
+/// selected row offers [`STRUCTURAL_LINK`]: without a Structural stage there is nothing to
+/// show it *in*. It is computed by the caller, which owns the two stage groups it reads.
 ///
 /// `lit` are the equations to light ([`crate::colors::LIT_FILL`]): those written on the
 /// source line the reader clicked in the left-hand source (2026-12-04, when that view
@@ -81,9 +99,7 @@ pub(crate) fn equation_sheet_ui(
                 ui.weak(extras.join(", "));
             }
 
-            if has_incidence {
-                ui.weak("Click an equation to highlight it in the incidence matrix.");
-            }
+            ui.weak("Click an equation to select it and light the source line it was written on.");
 
             ui.add_space(8.0);
 
@@ -146,22 +162,28 @@ pub(crate) fn equation_sheet_ui(
                         egui::Frame::NONE
                     };
                     frame.show(ui, |ui| {
-                        if has_incidence {
-                            let resp = ui.selectable_label(selected, text);
-                            if resp.clicked() {
-                                click = Some(SheetClick::Equation(if selected {
-                                    None
-                                } else {
-                                    Some(eq.index)
-                                }));
-                            }
-                            resp.on_hover_text(format!("f_x[{}] — {}", eq.index, &eq.origin));
-                        } else {
-                            ui.horizontal(|ui| {
-                                ui.label(text);
-                            });
+                        let resp = ui.selectable_label(selected, text);
+                        if resp.clicked() {
+                            click = Some(SheetClick::Equation(if selected {
+                                None
+                            } else {
+                                Some(eq.index)
+                            }));
                         }
+                        resp.on_hover_text(format!("f_x[{}] — {}", eq.index, &eq.origin));
                     });
+                    if selected && has_incidence {
+                        ui.horizontal(|ui| {
+                            ui.add_space(24.0);
+                            if ui
+                                .link(STRUCTURAL_LINK)
+                                .on_hover_text(STRUCTURAL_LINK_HOVER)
+                                .clicked()
+                            {
+                                click = Some(SheetClick::ShowInStructural(eq.index));
+                            }
+                        });
+                    }
                 }
             }
 
@@ -394,34 +416,50 @@ mod tests {
         );
     }
 
-    /// **No incidence matrix, no invitation to click one.** The hint and the
-    /// selectability are the same fact stated twice; offering the click where the
-    /// highlight has nowhere to land would promise navigation that cannot happen.
+    /// **A selected row offers the link to Structural only when there is a Structural
+    /// stage to show it in**; offering it otherwise would promise navigation that cannot
+    /// happen. Selecting is in place either way, and the hint says what it does.
     #[test]
-    fn without_an_incidence_matrix_the_pane_does_not_offer_the_click() {
-        let h = draw(connector_sheet(), false);
-
-        assert!(
-            h.query_by_label_contains("Click an equation").is_none(),
-            "the click hint must be withheld when there is no matrix to highlight in"
-        );
-        // Non-vacuity: the equations themselves did render, so the query above was
-        // looking at a populated pane.
-        assert!(
-            h.query_by_label_contains("p1.v = p2.v").is_some(),
-            "the equations must render regardless of the incidence matrix"
-        );
-    }
-
-    /// The partner: with a matrix present, the hint appears.
-    #[test]
-    fn with_an_incidence_matrix_the_pane_says_the_rows_are_clickable() {
-        let h = draw(connector_sheet(), true);
-
-        assert!(
-            h.query_by_label_contains("Click an equation").is_some(),
-            "a clickable row must say it is clickable"
-        );
+    fn the_structural_link_needs_a_structural_stage() {
+        for (has_incidence, offered) in [(false, false), (true, true)] {
+            let mut h = Harness::builder()
+                .with_size(egui::Vec2::new(1200.0, 900.0))
+                .build_ui_state(
+                    move |ui, p: &mut Pane| {
+                        let click = equation_sheet_ui(
+                            ui,
+                            Some(&p.sheet),
+                            has_incidence,
+                            None,
+                            p.highlighted,
+                            &[],
+                        );
+                        if click.is_some() {
+                            p.reported = click;
+                        }
+                    },
+                    Pane {
+                        sheet: connector_sheet(),
+                        highlighted: Some(2),
+                        reported: None,
+                    },
+                );
+            h.run_steps(2);
+            assert!(
+                h.query_by_label_contains("Click an equation to select it")
+                    .is_some()
+            );
+            assert_eq!(
+                h.query_by_label(STRUCTURAL_LINK).is_some(),
+                offered,
+                "has_incidence={has_incidence}: the link is offered iff Structural exists",
+            );
+            if offered {
+                h.get_by_label(STRUCTURAL_LINK).click();
+                h.run_steps(2);
+                assert_eq!(h.state().reported, Some(SheetClick::ShowInStructural(2)));
+            }
+        }
     }
 
     /// **Clicking a row reports the index; clicking the highlighted row reports

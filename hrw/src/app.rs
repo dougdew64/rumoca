@@ -4818,20 +4818,45 @@ impl App {
             self.viewport.highlighted_eq_row,
             &self.dae_lit_equations(),
         );
+        self.apply_sheet_click(click);
+    }
 
+    /// What a click in the equation sheet does. Split from the drawing so a test can
+    /// check that a row click stays in the sheet and only the link leaves it.
+    fn apply_sheet_click(&mut self, click: Option<SheetClick>) {
         match click {
+            // **A click acts in the sheet** (Doug, 2026-12-04): it selects the equation,
+            // which lights the source line it was written on (`source_line_links`), and
+            // brings that line into view. It used to switch to Structural → Incidence,
+            // unannounced; that is now the explicit link below.
             Some(SheetClick::Equation(new_val)) => {
                 self.viewport.highlighted_eq_row = new_val;
-                if new_val.is_some() {
-                    self.stage = StageKind::Structural;
-                    self.viewport.structural = StructuralView::Incidence;
+                self.viewport.highlighted_source_line = None;
+                let first_line = new_val.and_then(|index| {
+                    self.cached_equation_sheet
+                        .as_ref()?
+                        .groups
+                        .iter()
+                        .flat_map(|(_, eqs)| eqs)
+                        .find(|e| e.index == index)?
+                        .source_lines
+                        .first()
+                        .copied()
+                });
+                if first_line.is_some() {
+                    self.source.scroll_target = first_line;
                 }
             }
+            // The selected row's link, which says Structural shows it after Simplify.
+            Some(SheetClick::ShowInStructural(index)) => {
+                self.viewport.highlighted_eq_row = Some(index);
+                self.stage = StageKind::Structural;
+                self.viewport.structural = StructuralView::Incidence;
+            }
             Some(SheetClick::Variable(name)) => {
+                // Follows the variable, as *Find variable* does, and reveals its
+                // declaration in the source: the point of following is seeing it.
                 self.set_tracked_identifier(name);
-                // The whole point of reverse tracking is *seeing* the declaration,
-                // so reveal the source, the same way clicking an equation already
-                // navigates to the incidence matrix.
                 if self.find.name.is_some() {
                     self.reveal_source();
                 }
