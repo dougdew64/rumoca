@@ -29,6 +29,7 @@ pub fn for_stage(kind: StageKind, value: Option<&Value>) -> Option<Vec<String>> 
     let value = value?;
     match kind {
         StageKind::Initialization => initialization(value),
+        StageKind::Events => events(value),
         _ => None,
     }
 }
@@ -138,6 +139,79 @@ fn initialization(v: &Value) -> Option<Vec<String>> {
     Some(out)
 }
 
+/// **Events: the model's event structure** — recorded by DAE construction and lowered by
+/// solve lowering (Events is a tab, not a phase of its own), as the stage publishes it.
+fn events(v: &Value) -> Option<Vec<String>> {
+    let summary = v.get("summary")?;
+    let count = |key: &str| summary[key].as_u64().unwrap_or_default() as usize;
+    let mut parts = Vec::new();
+    for (key, one, many) in [
+        ("relations", "relation", "relations"),
+        ("roots", "root surface", "root surfaces"),
+        ("conditions", "condition", "conditions"),
+        ("time_events", "time event", "time events"),
+        ("event_actions", "event action", "event actions"),
+        ("clocks", "clock", "clocks"),
+        ("previous_values", "previous value", "previous values"),
+        ("structured_roots", "structured root", "structured roots"),
+        ("terminals", "terminal() use", "terminal() uses"),
+        (
+            "discrete_real_equations",
+            "discrete Real equation",
+            "discrete Real equations",
+        ),
+        (
+            "discrete_value_definitions",
+            "discrete-value definition",
+            "discrete-value definitions",
+        ),
+    ] {
+        let n = count(key);
+        if n > 0 {
+            parts.push(plural(n, one, many));
+        }
+    }
+    let mut out = Vec::new();
+    if parts.is_empty() {
+        out.push(
+            "No event structure: DAE construction recorded nothing in this model that can \
+             trigger an event."
+                .to_owned(),
+        );
+        return Some(out);
+    }
+    out.push(format!(
+        "DAE construction recorded this model's event structure, and solve lowering lowered \
+         it: {}.",
+        parts.join(", ")
+    ));
+    for relation in v["relations"].as_array().into_iter().flatten() {
+        out.push(format!(
+            "Relation {}: `{}`, which can trigger a state event when its truth changes during \
+             integration.",
+            relation["id"].as_str().unwrap_or("?"),
+            relation["expression"].as_str().unwrap_or("?")
+        ));
+    }
+    for action in v["event_actions"].as_array().into_iter().flatten() {
+        out.push(format!(
+            "Event action ({}): {}, triggered {}{}.",
+            action["kind"].as_str().unwrap_or("?"),
+            action["detail"].as_str().unwrap_or("?"),
+            match action["trigger"].as_str() {
+                Some("always") => "at every event".to_owned(),
+                Some(t) => format!("by `{t}`"),
+                None => "by an unrecorded trigger".to_owned(),
+            },
+            action["guard"]
+                .as_str()
+                .map(|g| format!(", when `{g}`"))
+                .unwrap_or_default()
+        ));
+    }
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,6 +254,30 @@ mod tests {
             "{s}"
         );
         assert!(s.contains("Row 1 (SurplusAlgebraicCheck)."), "{s}");
+    }
+
+    /// **Events names its structure, each relation and each action** — the BouncingBall
+    /// case — and says so when there is none.
+    #[test]
+    fn events_names_the_structure_relations_and_actions() {
+        let v = json!({
+            "summary": { "relations": 1, "roots": 1, "conditions": 1, "event_actions": 1 },
+            "relations": [{ "id": "r[0]", "expression": "h <= 0" }],
+            "event_actions": [{ "kind": "reinitialize", "detail": "v := -(e*pre(v))",
+                                "trigger": "h <= 0", "guard": "h <= 0" }],
+        });
+        let s = for_stage(StageKind::Events, Some(&v)).unwrap().join("\n");
+        assert!(
+            s.contains("lowered it: 1 relation, 1 root surface, 1 condition, 1 event action."),
+            "{s}"
+        );
+        assert!(s.contains("Relation r[0]: `h <= 0`"), "{s}");
+        assert!(s.contains("Event action (reinitialize): v := -(e*pre(v)), triggered by `h <= 0`, when `h <= 0`."), "{s}");
+        let none = json!({ "summary": {}, "relations": [], "event_actions": [] });
+        let s = for_stage(StageKind::Events, Some(&none))
+            .unwrap()
+            .join("\n");
+        assert!(s.contains("No event structure"), "{s}");
     }
 
     #[test]
