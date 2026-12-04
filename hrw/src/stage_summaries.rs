@@ -30,6 +30,7 @@ pub fn for_stage(kind: StageKind, value: Option<&Value>) -> Option<Vec<String>> 
     match kind {
         StageKind::Initialization => initialization(value),
         StageKind::Events => events(value),
+        StageKind::SolveLowering => solve_lowering(value),
         _ => None,
     }
 }
@@ -212,6 +213,330 @@ fn events(v: &Value) -> Option<Vec<String>> {
     Some(out)
 }
 
+fn len_of(v: &Value) -> usize {
+    v.as_array().map_or(0, Vec::len)
+}
+
+/// The program count of a lowered `ScalarProgramBlock` (`{programs, ..}`).
+fn programs_of(v: &Value) -> usize {
+    len_of(&v["programs"])
+}
+
+/// The name solve lowering's layout binds to solver-Y index `y`: the binding itself, or
+/// an element of an array binding whose shape covers it.
+fn y_name(layout: &Value, y: u64) -> String {
+    let Some(bindings) = layout["bindings"].as_object() else {
+        return format!("y[{y}]");
+    };
+    for (name, binding) in bindings {
+        let Some(start) = binding["Y"]["index"].as_u64() else {
+            continue;
+        };
+        if start == y {
+            return name.clone();
+        }
+        let size: u64 = layout["shapes"][name]
+            .as_array()
+            .map(|dims| dims.iter().filter_map(Value::as_u64).product())
+            .unwrap_or(1);
+        if start < y && y < start + size {
+            return format!("{name}[{}]", y - start + 1);
+        }
+    }
+    format!("y[{y}]")
+}
+
+/// **Solve lowering: the numeric problem it built from the prepared system** — the
+/// storage layout, the continuous projection plan, and the initialization, discrete and
+/// event sections, as the stage publishes `SolveProblem`.
+fn solve_lowering(v: &Value) -> Option<Vec<String>> {
+    if let Some(message) = v["error"]["message"].as_str() {
+        return Some(vec![format!(
+            "Solve lowering produced no problem: {message}."
+        )]);
+    }
+    let layout = &v["layout"];
+    let solve_layout = v.get("solve_layout")?;
+    let mut out = Vec::new();
+
+    // Storage: y and p, by the role of each storage run, then p's named runtime slots.
+    let mut y_roles: Vec<(String, u64)> = Vec::new();
+    let mut p_roles: Vec<(String, u64)> = Vec::new();
+    for run in solve_layout["variable_storage_runs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let roles = if run["base"].get("Y").is_some() {
+            &mut y_roles
+        } else {
+            &mut p_roles
+        };
+        let role = run["role"].as_str().unwrap_or("?").to_owned();
+        let n = run["scalar_count"].as_u64().unwrap_or_default();
+        match roles.iter_mut().find(|(r, _)| *r == role) {
+            Some((_, total)) => *total += n,
+            None => roles.push((role, n)),
+        }
+    }
+    let events = &v["events"];
+    let optional = |key: &str| u64::from(!solve_layout[key].is_null());
+    for (n, one, many) in [
+        (
+            len_of(&events["condition_memory_parameter_indices"]) as u64,
+            "condition memory",
+            "condition memories",
+        ),
+        (
+            len_of(&solve_layout["relation_memory_parameter_indices"]) as u64,
+            "relation memory",
+            "relation memories",
+        ),
+        (
+            len_of(&solve_layout["pre_param_bindings"]) as u64,
+            "pre() slot",
+            "pre() slots",
+        ),
+        (
+            len_of(&v["clocks"]["activation_parameter_indices"]) as u64,
+            "clock activation",
+            "clock activations",
+        ),
+        (
+            len_of(&events["delays"]["value_parameter_indices"]) as u64,
+            "delay value",
+            "delay values",
+        ),
+        (
+            optional("initial_event_parameter_index"),
+            "initial-event flag",
+            "",
+        ),
+        (
+            optional("terminal_event_parameter_index"),
+            "terminal-event flag",
+            "",
+        ),
+        (
+            optional("initial_homotopy_parameter_index"),
+            "homotopy parameter",
+            "",
+        ),
+    ] {
+        if n > 0 {
+            p_roles.push((if n == 1 { one } else { many }.to_owned(), n));
+        }
+    }
+    let describe = |total: u64, roles: &[(String, u64)]| {
+        let named: u64 = roles.iter().map(|(_, n)| n).sum();
+        let mut parts: Vec<String> = roles.iter().map(|(r, n)| format!("{n} {r}")).collect();
+        if named != total {
+            parts.push(format!("{} unattributed", total.abs_diff(named)));
+        }
+        if parts.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", parts.join(", "))
+        }
+    };
+    let y_total = layout["y_scalars"].as_u64().unwrap_or_default();
+    let p_total = solve_layout["compiled_parameter_len"]
+        .as_u64()
+        .unwrap_or_default();
+    out.push(format!(
+        "Solve lowering laid the prepared system out for the solver: y holds {}{} and p holds \
+         {}{}.",
+        plural(y_total as usize, "scalar", "scalars"),
+        describe(y_total, &y_roles),
+        plural(p_total as usize, "slot", "slots"),
+        describe(p_total, &p_roles),
+    ));
+
+    // The continuous projection plan.
+    let continuous = &v["continuous"];
+    let blocks: Vec<&Value> = continuous["algebraic_projection_plan"]["blocks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|b| b.as_object().and_then(|o| o.values().next()))
+        .collect();
+    if blocks.is_empty() {
+        out.push("Its algebraic projection plan is empty.".to_owned());
+    } else {
+        let single = blocks.iter().filter(|b| len_of(&b["rows"]) == 1).count();
+        let mut sentence = format!(
+            "Its algebraic projection plan solves in {}:",
+            plural(blocks.len(), "block", "blocks")
+        );
+        let coupled: Vec<String> = blocks
+            .iter()
+            .filter(|b| len_of(&b["rows"]) > 1)
+            .map(|b| {
+                let rows = len_of(&b["rows"]);
+                match b["tearing"].as_object() {
+                    Some(t) => {
+                        let tears: Vec<String> = t["tear_y_indices"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(Value::as_u64)
+                            .map(|y| y_name(layout, y))
+                            .collect();
+                        format!(
+                            "a {rows}-row block torn to {} ({}) with {}",
+                            plural(tears.len(), "tear variable", "tear variables"),
+                            tears.join(", "),
+                            plural(len_of(&t["causal_steps"]), "causal step", "causal steps"),
+                        )
+                    }
+                    None => format!("a {rows}-row block solved by dense Newton over every unknown"),
+                }
+            })
+            .collect();
+        let mut parts = Vec::new();
+        if single > 0 {
+            parts.push(format!("{single} single-row"));
+        }
+        parts.extend(coupled);
+        sentence.push(' ');
+        sentence.push_str(&match parts.split_last() {
+            Some((last, rest)) if !rest.is_empty() => format!("{}; and {last}", rest.join("; ")),
+            _ => parts.join(""),
+        });
+        sentence.push('.');
+        out.push(sentence);
+    }
+    let manifold = len_of(&continuous["manifold_projection_plan"]["blocks"]);
+    if manifold > 0 {
+        out.push(format!(
+            "It keeps {} projecting accepted steps onto the retained manifold residual.",
+            plural(manifold, "manifold block", "manifold blocks")
+        ));
+    }
+
+    // Initialization, discrete and events, as counts of what was lowered.
+    let initialization = &v["initialization"];
+    out.push(format!(
+        "Initialization: {} and {}.",
+        plural(
+            len_of(&initialization["row_roles"]),
+            "residual row",
+            "residual rows"
+        ),
+        plural(
+            len_of(&initialization["update_targets"]),
+            "explicit update",
+            "explicit updates"
+        ),
+    ));
+    let discrete = &v["discrete"];
+    let discrete_parts: Vec<String> = [
+        (
+            len_of(&discrete["update_targets"]),
+            "discrete update",
+            "discrete updates",
+        ),
+        (
+            len_of(&discrete["guarded_assignments"]),
+            "guarded assignment",
+            "guarded assignments",
+        ),
+        (
+            len_of(&discrete["runtime_assignment_targets"]),
+            "runtime assignment",
+            "runtime assignments",
+        ),
+        (
+            len_of(&discrete["post_commit_assignment_targets"]),
+            "post-commit assignment",
+            "post-commit assignments",
+        ),
+        (
+            len_of(&discrete["event_transactions"]),
+            "event transaction",
+            "event transactions",
+        ),
+        (
+            len_of(&discrete["clock_partition_order"]),
+            "clock partition",
+            "clock partitions",
+        ),
+    ]
+    .into_iter()
+    .filter(|(n, ..)| *n > 0)
+    .map(|(n, one, many)| plural(n, one, many))
+    .collect();
+    out.push(if discrete_parts.is_empty() {
+        "Discrete: nothing lowered.".to_owned()
+    } else {
+        format!("Discrete: {}.", discrete_parts.join(", "))
+    });
+    let mut action_kinds: Vec<(String, usize)> = Vec::new();
+    for action in events["actions"].as_array().into_iter().flatten() {
+        let kind = action["kind"].as_str().unwrap_or("?").to_owned();
+        match action_kinds.iter_mut().find(|(k, _)| *k == kind) {
+            Some((_, n)) => *n += 1,
+            None => action_kinds.push((kind, 1)),
+        }
+    }
+    let mut event_parts: Vec<String> = [
+        (
+            programs_of(&events["root_conditions"]),
+            "root-condition program",
+            "root-condition programs",
+        ),
+        (
+            len_of(&events["scheduled_time_events"]),
+            "scheduled time event",
+            "scheduled time events",
+        ),
+        (
+            len_of(&events["dynamic_time_event_names"]),
+            "dynamic time event",
+            "dynamic time events",
+        ),
+        (
+            programs_of(&events["action_conditions"]),
+            "action-condition program",
+            "action-condition programs",
+        ),
+        (
+            programs_of(&events["delays"]["source_rhs"]),
+            "delay",
+            "delays",
+        ),
+        (
+            len_of(&v["clocks"]["periodic_event_schedules"]),
+            "periodic clock schedule",
+            "periodic clock schedules",
+        ),
+    ]
+    .into_iter()
+    .filter(|(n, ..)| *n > 0)
+    .map(|(n, one, many)| plural(n, one, many))
+    .collect();
+    if !action_kinds.is_empty() {
+        let kinds: Vec<String> = action_kinds
+            .iter()
+            .map(|(k, n)| format!("{n} {k}"))
+            .collect();
+        event_parts.push(format!(
+            "{} ({})",
+            plural(len_of(&events["actions"]), "action", "actions"),
+            kinds.join(", ")
+        ));
+    }
+    if events["has_terminal_event"].as_bool() == Some(true) {
+        event_parts.push("a terminal event".to_owned());
+    }
+    out.push(if event_parts.is_empty() {
+        "Events: nothing lowered.".to_owned()
+    } else {
+        format!("Events: {}.", event_parts.join(", "))
+    });
+    Some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -278,6 +603,86 @@ mod tests {
             .unwrap()
             .join("\n");
         assert!(s.contains("No event structure"), "{s}");
+    }
+
+    /// **Solve lowering states its layout by role, names each coupled block's tear
+    /// variables, and counts what each section lowered** — a Drivetrain-shaped record.
+    #[test]
+    fn solve_lowering_states_layout_blocks_and_sections() {
+        let v = json!({
+            "layout": { "y_scalars": 5, "bindings": {
+                "$state_coordinates": { "Y": { "index": 0 } }, "a": { "Y": { "index": 2 } },
+                "b": { "Y": { "index": 3 } }, "c": { "Y": { "index": 4 } }, "k": { "P": { "index": 0 } } },
+                "shapes": { "$state_coordinates": [2] } },
+            "solve_layout": {
+                "variable_storage_runs": [
+                    { "base": { "Y": {} }, "role": "State", "scalar_count": 2 },
+                    { "base": { "Y": {} }, "role": "Algebraic", "scalar_count": 3 },
+                    { "base": { "P": {} }, "role": "Parameter", "scalar_count": 1 } ],
+                "compiled_parameter_len": 3, "relation_memory_parameter_indices": [1],
+                "initial_event_parameter_index": 2, "terminal_event_parameter_index": null,
+                "initial_homotopy_parameter_index": null, "pre_param_bindings": [] },
+            "continuous": { "algebraic_projection_plan": { "blocks": [
+                { "Explicit": { "rows": [0], "tearing": null } },
+                { "Explicit": { "rows": [1, 2], "tearing": {
+                    "tear_y_indices": [1], "causal_steps": [{}] } } } ] },
+                "manifold_projection_plan": { "blocks": [] } },
+            "initialization": { "row_roles": [], "update_targets": [{}] },
+            "discrete": {},
+            "events": { "condition_memory_parameter_indices": [],
+                        "root_conditions": { "programs": [[]] },
+                        "action_conditions": { "programs": [[]] },
+                        "actions": [{ "kind": "Assert" }], "delays": {} },
+            "clocks": {},
+        });
+        let s = for_stage(StageKind::SolveLowering, Some(&v))
+            .unwrap()
+            .join("\n");
+        assert!(s.contains("y holds 5 scalars (2 State, 3 Algebraic) and p holds 3 slots (1 Parameter, 1 relation memory, 1 initial-event flag)."), "{s}");
+        assert!(s.contains("solves in 2 blocks: 1 single-row; and a 2-row block torn to 1 tear variable ($state_coordinates[2]) with 1 causal step."), "{s}");
+        assert!(
+            s.contains("Initialization: 0 residual rows and 1 explicit update."),
+            "{s}"
+        );
+        assert!(s.contains("Discrete: nothing lowered."), "{s}");
+        assert!(
+            s.contains(
+                "Events: 1 root-condition program, 1 action-condition program, 1 action (1 Assert)."
+            ),
+            "{s}"
+        );
+        let refused = json!({ "error": { "message": "structurally singular" } });
+        let s = for_stage(StageKind::SolveLowering, Some(&refused))
+            .unwrap()
+            .join("\n");
+        assert!(
+            s.contains("produced no problem: structurally singular."),
+            "{s}"
+        );
+    }
+
+    /// **Every specimen's real Solve lowering record is fully attributed**: each y scalar
+    /// and p slot the compile laid out falls under a role or named slot this summary
+    /// knows, so no count in the sentence is a remainder HRW guessed at.
+    #[test]
+    fn every_specimen_layout_is_fully_attributed() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+        let mut seen = 0;
+        for entry in std::fs::read_dir(&root).unwrap().flatten() {
+            let path = entry.path().join("trace/solve_lowering.json");
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let v: Value = serde_json::from_str(&text).unwrap();
+            let s = for_stage(StageKind::SolveLowering, Some(&v))
+                .unwrap()
+                .join("\n");
+            println!("{}:\n{s}\n", entry.file_name().to_string_lossy());
+            assert!(!s.contains("unattributed"), "{}: {s}", path.display());
+            assert!(!s.contains("y["), "{}: {s}", path.display());
+            seen += 1;
+        }
+        assert!(seen > 20, "only {seen} specimen records found");
     }
 
     #[test]
