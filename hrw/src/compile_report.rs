@@ -176,7 +176,10 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         stages,
         equation_sheet,
         connection_frames,
+        construction_steps,
         resolved_references,
+        flat,
+        dae,
         ..
     } = result
     else {
@@ -212,6 +215,12 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         &stages,
         &followable_names(equation_sheet.as_ref()),
         &connection_frames,
+        crate::dae_construction::DaeConstruction::from_compile(
+            dae.as_deref(),
+            flat.as_ref(),
+            &construction_steps,
+        )
+        .as_ref(),
         &references,
         walk.as_ref(),
         out,
@@ -238,11 +247,20 @@ pub fn export_report(
     stages: &StageBundle,
     followable: &[String],
     frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
+    construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
     export_report_with_walk(
-        model, source, stages, followable, frames, references, None, out,
+        model,
+        source,
+        stages,
+        followable,
+        frames,
+        construction,
+        references,
+        None,
+        out,
     )
 }
 
@@ -254,11 +272,17 @@ pub fn export_report_with_walk(
     stages: &StageBundle,
     followable: &[String],
     frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
+    construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
     walk: Option<&Walk>,
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
     let mut data = report_data(model, source, stages, followable);
+    // What DAE construction made each DAE equation from (`crate::dae_construction`),
+    // from the trace this compile captured: drawn at the top of the DAE stage.
+    if let Some(construction) = construction {
+        data["dae_construction"] = construction.to_json();
+    }
     // The readable Flatten view (`crate::flatten_view`): the model's source beside the
     // equations, linked through Rumoca's own connection sets. `frames` are the ones
     // captured during this compile, so the view describes the run on the page.
@@ -982,6 +1006,14 @@ const JS: &str = r#"
           d._flattenView = view;
           // A variable already being found is marked in the source as it appears.
           if (followed && view._markSource) view._markSource(followed, sourceFound(), null);
+          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
+        }
+        // DAE, the transformation first (charter Decision 22): what Flatten gave and what
+        // DAE construction made of it, from Rumoca's record (`dae_construction`).
+        if (stage.key === 'dae' && data.dae_construction) {
+          const box = el('div', 'dc-summary');
+          for (const line of data.dae_construction.summary) box.append(el('p', null, line));
+          body.append(box);
           body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
         }
         // Instantiate, readable first: the instance tree beside the anatomy of the

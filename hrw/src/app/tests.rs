@@ -1815,6 +1815,12 @@ fn a_dae_equation_click_stays_in_the_sheet() {
         Some(7),
         "the source is brought to the line the equation was written on",
     );
+
+    // The one link out of the sheet points back, to the flat equation it was made from.
+    app.apply_sheet_click(Some(SheetClick::ShowFlatEquation(3)));
+    assert_eq!(app.stage, StageKind::Flatten, "the input is Flatten's");
+    assert_eq!(app.viewport.flatten, FlattenView::FlatEquations);
+    assert_eq!(app.viewport.flatten_state.lit.equations, vec![3]);
 }
 
 fn make_app_with_stages(ok_through: StageKind) -> App {
@@ -2799,6 +2805,7 @@ fn drain_worker_compiled_clears_caches_and_updates_state() {
         tearing_frames: Vec::new(),
         pre_lowering_sites: Vec::new(),
         connection_frames: Vec::new(),
+        construction_steps: Vec::new(),
         resolved_references: Vec::new(),
         flat: None,
         dae: None,
@@ -2837,6 +2844,7 @@ fn drain_worker_compiled_stale_path_ignored() {
         tearing_frames: Vec::new(),
         pre_lowering_sites: Vec::new(),
         connection_frames: Vec::new(),
+        construction_steps: Vec::new(),
         resolved_references: Vec::new(),
         flat: None,
         dae: None,
@@ -2878,6 +2886,7 @@ fn drain_worker_compiled_applies_pending_stage() {
         tearing_frames: Vec::new(),
         pre_lowering_sites: Vec::new(),
         connection_frames: Vec::new(),
+        construction_steps: Vec::new(),
         resolved_references: Vec::new(),
         flat: None,
         dae: None,
@@ -2930,6 +2939,7 @@ fn drain_worker_compiled_falls_back_without_pending_stage() {
         tearing_frames: Vec::new(),
         pre_lowering_sites: Vec::new(),
         connection_frames: Vec::new(),
+        construction_steps: Vec::new(),
         resolved_references: Vec::new(),
         flat: None,
         dae: None,
@@ -2974,6 +2984,7 @@ fn drain_worker_compiled_preserves_log_view() {
         tearing_frames: Vec::new(),
         pre_lowering_sites: Vec::new(),
         connection_frames: Vec::new(),
+        construction_steps: Vec::new(),
         resolved_references: Vec::new(),
         flat: None,
         dae: None,

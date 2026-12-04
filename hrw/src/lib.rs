@@ -92,6 +92,7 @@ pub mod compile_caches;
 pub mod compile_report;
 pub mod connection_anim;
 pub mod context_hook;
+pub mod dae_construction;
 pub mod dae_counts;
 pub mod dae_expr_format;
 pub mod diagnostics;

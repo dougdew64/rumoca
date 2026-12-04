@@ -99,10 +99,11 @@ rumoca-phase-flatten = { path = "../crates/rumoca-phase-flatten" }
 # Arc 3: structural analysis (matching / BLT / tearing) via build_structural_report,
 # and index reduction + initialization via inspect_prepare_for_solve.
 rumoca-phase-structural = { path = "../crates/rumoca-phase-structural" }
-# **No direct `rumoca-phase-dae` dependency** (removed in the 2026-11-07 sweep). It
-# was named for `PreLoweringFrame` and `to_dae_with_options_traced`, both gone in
-# v0.10.0; pre() lowering is now read from the DAE's construction record. HRW still
-# names the crate as a tracing *target* string, which needs no dependency.
+# **DAE construction's trace** (`rumoca_phase_dae::trace`, added 2026-12-04): which flat
+# equation, family or binding produced each DAE equation, captured during the compile,
+# for the DAE view (charter Decision 22). The direct dependency was removed in the
+# 2026-11-07 sweep, when nothing else of the crate was read, and returns for this.
+rumoca-phase-dae = { path = "../crates/rumoca-phase-dae" }
 # The flat model and its equation origins, read by the Flatten panes.
 rumoca-ir-flat = { path = "../crates/rumoca-ir-flat" }
 rumoca-ir-dae = { path = "../crates/rumoca-ir-dae" }  # the DAE type and its views (DaeView, conditions)

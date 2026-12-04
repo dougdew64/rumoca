@@ -65,6 +65,17 @@ impl FlattenViewState {
         self.scroll_equations = true;
     }
 
+    /// **Light one flat equation**, as the DAE sheet's backward link asks ("this flat
+    /// equation in Flatten"), and bring it into view.
+    pub(crate) fn light_equation(&mut self, row: usize) {
+        self.lit = Lit {
+            equations: vec![row],
+            lines: Vec::new(),
+        };
+        self.lit_node = None;
+        self.scroll_equations = true;
+    }
+
     /// The source line an equation click asked the left-hand source to show, once.
     pub(crate) fn take_source_line(&mut self) -> Option<u32> {
         self.source_line.take()

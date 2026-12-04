@@ -1472,6 +1472,11 @@ pub enum FromWorker {
         /// That re-run was the fiction Doug named first — "the connection replay is
         /// a fiction, invented for logging" — and it is gone.)*
         connection_frames: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
+        /// DAE construction's record of which input — a flat equation, a structured
+        /// family, a binding — produced each DAE equation (`rumoca_phase_dae::trace`),
+        /// **captured during the same compile**. Empty when construction was not
+        /// reached.
+        construction_steps: Vec<rumoca_phase_dae::trace::ConstructionStep>,
         /// Name resolution's pairings of written occurrences with instance
         /// paths (`rumoca_core::reference_trace`), **captured during the same
         /// compile** as `connection_frames`. Find variable reads these to locate
@@ -1580,6 +1585,7 @@ fn panicked_compile(path: PathBuf, note: &str) -> FromWorker {
         tearing_frames: Vec::new(),
         pre_lowering_sites: Vec::new(),
         connection_frames: Vec::new(),
+        construction_steps: Vec::new(),
         resolved_references: Vec::new(),
         flat: None,
         dae: None,
@@ -2998,6 +3004,7 @@ impl WorkerState {
                     tearing_frames: Vec::new(),
                     pre_lowering_sites: Vec::new(),
                     connection_frames: Vec::new(),
+                    construction_steps: Vec::new(),
                     resolved_references: Vec::new(),
                     flat: None,
                     dae: None,
@@ -3239,6 +3246,7 @@ impl WorkerState {
         let mut instantiate = unreached.clone();
         let mut typecheck = unreached;
         let mut connection_frames = Vec::new();
+        let mut construction_steps = Vec::new();
         let mut resolved_references = Vec::new();
         let resolve = match &model {
             // `info`, not `err`: parse is where the pipeline stopped, and it already
@@ -3576,6 +3584,8 @@ impl WorkerState {
                 // the Connections and pre()-lowering views now show the compilation
                 // below, not a second one configured to look like it.
                 rumoca_phase_flatten::connections::trace::start_capture();
+                // And DAE construction's record of which input made each equation.
+                rumoca_phase_dae::trace::start_capture();
                 // And name resolution's pairings, which Instantiate and Flatten
                 // both report, for Find variable in the source.
                 rumoca_core::reference_trace::start_capture();
@@ -3592,6 +3602,7 @@ impl WorkerState {
                 // closes the scope, so this both collects the frames and guarantees
                 // no later work can add to them.
                 connection_frames = rumoca_phase_flatten::connections::trace::take_capture();
+                construction_steps = rumoca_phase_dae::trace::take_capture();
                 resolved_references = rumoca_core::reference_trace::take_capture();
                 let typed = rumoca_compile::observe::take_typed_model_capture();
 
@@ -4129,6 +4140,7 @@ impl WorkerState {
             tearing_frames: structural_frames.tearing,
             pre_lowering_sites,
             connection_frames,
+            construction_steps,
             resolved_references,
             library_source,
             flat: compiled_flat,

@@ -397,6 +397,7 @@ fn build_example(
         &c.stages,
         &c.names,
         &c.frames,
+        c.construction.as_ref(),
         &c.references,
         Some(walk),
         Some(out.join("examples").join(format!("{name}.html"))),
@@ -412,6 +413,8 @@ struct CompiledSpecimen {
     names: Vec<String>,
     /// Connection expansion as Rumoca recorded it during this compile.
     frames: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
+    /// What DAE construction made each DAE equation from, as recorded during this compile.
+    construction: Option<crate::dae_construction::DaeConstruction>,
     /// Name resolution's records for the specimen's file, from this compile.
     references: crate::source_mentions::SourceReferences,
 }
@@ -428,7 +431,10 @@ fn compile_cached<'c>(
             stages,
             equation_sheet,
             connection_frames,
+            construction_steps,
             resolved_references,
+            flat,
+            dae,
             ..
         } = crate::worker::compile_specimen(&file, crate::msl_roots())?
         else {
@@ -445,6 +451,11 @@ fn compile_cached<'c>(
                 names: compile_report::followable_names(equation_sheet.as_ref()),
                 stages,
                 frames: connection_frames,
+                construction: crate::dae_construction::DaeConstruction::from_compile(
+                    dae.as_deref(),
+                    flat.as_ref(),
+                    &construction_steps,
+                ),
                 references: crate::source_mentions::SourceReferences::new(
                     &resolved_references,
                     rumoca_core::source_id_for_name(&file.display().to_string()),
@@ -901,6 +912,37 @@ mod tests {
             .unwrap(),
         )
         .unwrap();
+
+        // **DAE construction's transformation, from Rumoca's own record** (charter
+        // Decision 22; `rumoca_phase_dae::trace`): on Drivetrain, Flatten's 94 equations
+        // become 97 DAE equations — 94 one-to-one, and 3 written out from bindings — and
+        // every DAE equation has a recorded input.
+        let construction = &report["dae_construction"];
+        let summary: Vec<&str> = construction["summary"]
+            .as_array()
+            .expect("the report carries the DAE construction view")
+            .iter()
+            .filter_map(|line| line.as_str())
+            .collect();
+        assert_eq!(
+            summary[0],
+            "Flatten gave DAE construction 94 equations; it made 97 continuous equations \
+             from them."
+        );
+        assert!(summary.contains(&"94 equations came from flat equations, one each."));
+        assert!(
+            summary
+                .iter()
+                .any(|line| line.starts_with("3 equations were added from variable bindings")),
+            "{summary:?}"
+        );
+        assert!(
+            !summary
+                .iter()
+                .any(|line| line.contains("no recorded input")),
+            "every DAE equation has a recorded input: {summary:?}"
+        );
+
         let overlay = report["stages"]
             .as_array()
             .unwrap()

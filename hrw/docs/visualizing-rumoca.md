@@ -104,3 +104,26 @@ Live HRW's Instantiate and Flatten stages draw the report's views (`src/instance
 
 To be recorded when built: the capture seam chosen in `rumoca-phase-flatten`, what the
 steps are, how playback is driven, and what iterating on it taught.
+
+## DAE construction's transformation, recorded (2026-12-04)
+
+The first view built under charter Decisions 21 and 22: the DAE sheet says what DAE
+construction did with Flatten's equations, from `rumoca_phase_dae::trace`.
+
+- **Instrument the relation; never infer it from order.** In 23 of 25 specimens the DAE is
+  the binding equations followed by the flat equations in order, and an order-and-span
+  mapping would have looked right. ArrayFamily (8 flat equations → one structured family)
+  and ThresholdCounter (3 → 2) are exactly where it would have been wrong.
+- **Measure at the choke point, then account for every part.** The trace measures the
+  equation counts before and after each input, so each input owns the exact range it
+  added; the tests assert every DAE equation is owned once and every flat row is routed
+  or set aside with a reason, so a missed path is a failure, not a silent shift.
+- **A measurement can be true and still teach something false.** ThresholdCounter's
+  `above = x > threshold` added nothing to any count while its row was lowered, and the
+  first sentence said so: "was lowered and added no equation". It is a discrete-value
+  assignment, staged and installed when construction finishes. The trace now records each
+  row's route — Rumoca's own decision — and the sentence says where the row went.
+- **Count what the reader will look for.** "Made 0 continuous equations" was true of
+  ArrayFamily's residuals and hid its one structured family; the first sentence counts
+  both.
+
