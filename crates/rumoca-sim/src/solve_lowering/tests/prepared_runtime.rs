@@ -200,6 +200,60 @@ fn both_preparation_traces_record_the_run_that_was_integrated() {
     }
 }
 
+/// **A rewriting transform records which input equation each output equation came
+/// from**, from the rebuild that copied it rather than by assuming the order is kept:
+/// the alias quotient on `y = x` returns both equations, each mapped to the input owner
+/// it was rebuilt from. With no equation renderer installed, no rewritten text is
+/// recorded (there is nothing to print it with), rather than an empty string.
+#[test]
+fn a_rewriting_transform_records_where_each_equation_came_from() {
+    use rumoca_phase_solve::preparation_trace::{self as solve_trace, SolvePreparationEvent};
+
+    let model = compile(ALIASED_DECAY, "AliasedDecay");
+    let opts = auto_options();
+    solve_trace::start_capture();
+    crate::prepare_runtime_observed(&model, &opts, |_| {}).unwrap();
+    let events = solve_trace::take_capture();
+
+    let quotient = events
+        .iter()
+        .find_map(|event| match event {
+            SolvePreparationEvent::Transform {
+                transform: solve_trace::SourceTransform::QuotientAliases,
+                after: Some(after),
+                sources,
+                rewritten,
+                ..
+            } => Some((
+                after.continuous_equations,
+                sources.clone(),
+                rewritten.clone(),
+            )),
+            _ => None,
+        })
+        .expect("the alias quotient rewrites `y = x`");
+    let (equations, sources, rewritten) = quotient;
+    assert_eq!(
+        sources,
+        Some((0..equations).collect::<Vec<_>>()),
+        "each output equation is mapped to the input equation it was rebuilt from",
+    );
+    assert!(
+        rewritten.is_empty(),
+        "no renderer installed, so no text recorded"
+    );
+
+    // The transforms that returned nothing record no map.
+    assert!(events.iter().all(|event| match event {
+        SolvePreparationEvent::Transform {
+            after: None,
+            sources,
+            ..
+        } => sources.is_none(),
+        _ => true,
+    }));
+}
+
 #[test]
 fn the_observer_sees_the_lowered_model_once_and_before_integration() {
     let model = compile(OSCILLATOR, "PreparedOscillator");

@@ -126,6 +126,19 @@ pub enum SelectionRoute {
     ReducedToFormalBasis,
 }
 
+/// One continuous equation a source transform rewrote, before and after.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RewrittenEquation {
+    /// Its owner ordinal in the system the transform returned.
+    pub owner: usize,
+    /// The owner of the transform's input it was rebuilt from.
+    pub source_owner: usize,
+    /// The input owner's equation, rendered.
+    pub before: String,
+    /// The output owner's equation, rendered.
+    pub after: String,
+}
+
 /// One observed step of solve preparation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SolvePreparationEvent {
@@ -139,6 +152,16 @@ pub enum SolvePreparationEvent {
         /// The shape of the system it returned; `None` when it returned none,
         /// leaving its input as the next transform's input.
         after: Option<DaeShape>,
+        /// For each continuous equation owner of the system it returned, the owner of
+        /// its input it was rebuilt from, as the rebuilds recorded it
+        /// (`rumoca_phase_structural::preparation_trace::start_owner_maps`). `None` when
+        /// it returned nothing, or its rebuild recorded no complete map.
+        sources: Option<Vec<usize>>,
+        /// The equations it rewrote: each output residual whose text differs from the
+        /// one it was rebuilt from, both rendered by the installed equation renderer
+        /// (`rumoca_phase_structural::preparation_trace::set_equation_renderer`). Empty
+        /// when nothing was rewritten, no renderer is installed, or `sources` is `None`.
+        rewritten: Vec<RewrittenEquation>,
     },
     /// A routing decision, in the order it was made. A route that names a
     /// decision (`PreferencesDecided`, `InertStatesDemoted`) is recorded when
@@ -187,15 +210,89 @@ fn emit(event: SolvePreparationEvent) {
     });
 }
 
+/// A source transform is about to run: while a scope is open, have its rebuilds record
+/// which input owner each output owner came from.
+pub(crate) fn begin_transform() {
+    if capturing() {
+        rumoca_phase_structural::preparation_trace::start_owner_maps();
+    }
+}
+
 /// Record one transform's run, measuring only while a scope is open.
 pub(crate) fn transform(transform: SourceTransform, input: &dae::Dae, output: Option<&dae::Dae>) {
     if capturing() {
+        let maps = rumoca_phase_structural::preparation_trace::take_owner_maps();
+        let sources = output.and_then(|output| compose_owner_maps(maps?, output));
+        let rewritten = match (output, &sources) {
+            (Some(output), Some(sources)) => rewritten_equations(input, output, sources),
+            _ => Vec::new(),
+        };
         emit(SolvePreparationEvent::Transform {
             transform,
             before: DaeShape::of(input),
             after: output.map(DaeShape::of),
+            sources,
+            rewritten,
         });
     }
+}
+
+/// Compose a transform's rebuild maps (each maps one rebuild's output owners to its
+/// input owners, in order) into one map from the final output's owners to the
+/// transform's input owners. `None` unless every step resolves and the last map covers
+/// every output owner.
+fn compose_owner_maps(maps: Vec<Vec<usize>>, output: &dae::Dae) -> Option<Vec<usize>> {
+    let last = maps.last()?;
+    if last.len() != output.inspect(|view| view.continuous_owner_count()) {
+        return None;
+    }
+    (0..last.len())
+        .map(|owner| {
+            maps.iter()
+                .rev()
+                .try_fold(owner, |owner, map| map.get(owner).copied())
+        })
+        .collect()
+}
+
+/// The output residuals whose rendered text differs from the input owner each was
+/// rebuilt from.
+fn rewritten_equations(
+    input: &dae::Dae,
+    output: &dae::Dae,
+    sources: &[usize],
+) -> Vec<RewrittenEquation> {
+    let render = |model: &dae::Dae| -> Vec<Option<String>> {
+        model.inspect(|view| {
+            view.continuous_owners()
+                .map(|owner| match owner {
+                    dae::ContinuousOwnerView::Residual { id, .. } => {
+                        rumoca_phase_structural::preparation_trace::render_equation(
+                            view,
+                            id.index() as usize,
+                        )
+                    }
+                    dae::ContinuousOwnerView::Structured { .. } => None,
+                })
+                .collect()
+        })
+    };
+    let before = render(input);
+    let after = render(output);
+    sources
+        .iter()
+        .enumerate()
+        .filter_map(|(owner, &source_owner)| {
+            let after = after.get(owner)?.as_ref()?;
+            let before = before.get(source_owner)?.as_ref()?;
+            (before != after).then(|| RewrittenEquation {
+                owner,
+                source_owner,
+                before: before.clone(),
+                after: after.clone(),
+            })
+        })
+        .collect()
 }
 
 /// Record one routing decision.

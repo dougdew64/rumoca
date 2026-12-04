@@ -86,17 +86,21 @@ pub(crate) fn prepare_with_input_policy<'source>(
     use trace::SourceTransform as T;
     // Each transform reads the latest system any earlier one produced; the
     // trace records what each was given and what it returned.
+    trace::begin_transform();
     let folded = fold_evaluable_parameters(model)?;
     trace::transform(T::FoldEvaluableParameters, model, folded.as_ref());
     let input = folded.as_ref().unwrap_or(model);
+    trace::begin_transform();
     let inlined = inline_annotated_calls(input)?;
     trace::transform(T::InlineAnnotatedCalls, input, inlined.as_ref());
     let inlined = inlined.or(folded);
     let input = inlined.as_ref().unwrap_or(model);
+    trace::begin_transform();
     let quotient = quotient_aliases(input)?;
     trace::transform(T::QuotientAliases, input, quotient.as_ref());
     let quotient = quotient.or(inlined);
     let input = quotient.as_ref().unwrap_or(model);
+    trace::begin_transform();
     let constants = fold_constant_values(input)?;
     trace::transform(T::FoldConstantValues, input, constants.as_ref());
     let selection = match constants.or(quotient) {
