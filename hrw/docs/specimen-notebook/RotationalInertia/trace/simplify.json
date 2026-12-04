@@ -15,7 +15,9 @@
         "continuous_equations": 12,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "inline_annotated_calls",
@@ -32,7 +34,9 @@
         "continuous_equations": 12,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "quotient_aliases",
@@ -59,7 +63,59 @@
         "discrete": 0,
         "continuous_equations": 12,
         "initialization_equations": 0
-      }
+      },
+      "sources": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "rewritten": [
+        {
+          "owner": 0,
+          "source_owner": 0,
+          "before_equation": "0 = inertia.phi - inertia.flange_a.phi",
+          "after_equation": "0 = inertia.flange_a.phi - inertia.phi"
+        },
+        {
+          "owner": 1,
+          "source_owner": 1,
+          "before_equation": "0 = inertia.phi - inertia.flange_b.phi",
+          "after_equation": "0 = inertia.flange_b.phi - inertia.phi"
+        },
+        {
+          "owner": 6,
+          "source_owner": 6,
+          "before_equation": "0 = torque.flange.tau - -torque.tau",
+          "after_equation": "0 = torque.tau - inertia.flange_a.tau"
+        },
+        {
+          "owner": 7,
+          "source_owner": 7,
+          "before_equation": "0 = tau.y - tau.k",
+          "after_equation": "0 = inertia.flange_a.tau - tau.k"
+        },
+        {
+          "owner": 9,
+          "source_owner": 9,
+          "before_equation": "0 = tau.y - torque.tau",
+          "after_equation": "0 = tau.y - inertia.flange_a.tau"
+        },
+        {
+          "owner": 10,
+          "source_owner": 10,
+          "before_equation": "0 = torque.flange.phi - inertia.flange_a.phi",
+          "after_equation": "0 = torque.flange.phi - inertia.phi"
+        }
+      ]
     },
     {
       "transform": "fold_constant_values",
@@ -76,7 +132,9 @@
         "continuous_equations": 12,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     }
   ],
   "alias_quotients": [
@@ -84,8 +142,46 @@
       "scope": "Source",
       "eliminated": 6,
       "classes": [
-        "Quotiented { representative: \"inertia.phi\", eliminated: [AliasMemberReport { name: \"inertia.flange_a.phi\", negated: false }, AliasMemberReport { name: \"inertia.flange_b.phi\", negated: false }, AliasMemberReport { name: \"torque.flange.phi\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"inertia.flange_a.tau\", eliminated: [AliasMemberReport { name: \"torque.flange.tau\", negated: true }, AliasMemberReport { name: \"torque.tau\", negated: false }, AliasMemberReport { name: \"tau.y\", negated: false }], retained_states: [] }"
+        {
+          "quotiented": {
+            "representative": "inertia.phi",
+            "eliminated": [
+              {
+                "name": "inertia.flange_a.phi",
+                "negated": false
+              },
+              {
+                "name": "inertia.flange_b.phi",
+                "negated": false
+              },
+              {
+                "name": "torque.flange.phi",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "inertia.flange_a.tau",
+            "eliminated": [
+              {
+                "name": "torque.flange.tau",
+                "negated": true
+              },
+              {
+                "name": "torque.tau",
+                "negated": false
+              },
+              {
+                "name": "tau.y",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        }
       ]
     }
   ],

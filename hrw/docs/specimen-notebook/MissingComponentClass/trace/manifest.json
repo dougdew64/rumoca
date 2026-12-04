@@ -2,7 +2,7 @@
   "model": "MissingComponentClass",
   "specimen": "specimens/MissingComponentClass.mo",
   "specimen_fnv1a": "3d0e276edae63e8f",
-  "rumoca_rev": "d5dbe697b",
+  "rumoca_rev": "adb195509",
   "rumoca_version": "0.11.0",
   "stages": {
     "parse": {

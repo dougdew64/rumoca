@@ -3997,6 +3997,15 @@ fn every_capture_view_name_round_trips_as_a_link_slug() {
         );
         checked += 1;
     }
+    for v in SimplifyView::ALL {
+        let name = simplify_view_name(*v);
+        assert_eq!(
+            SubView::from_slug(StageKind::Simplify, name),
+            Some(SubView::Simplify(*v)),
+            "Simplify: capture emits {name:?}, hrw:// cannot parse it",
+        );
+        checked += 1;
+    }
     for v in InstantiateView::ALL {
         let name = instantiate_view_name(*v);
         assert_eq!(
@@ -4893,6 +4902,11 @@ fn every_sub_view_slug_round_trips() {
             InstantiateView::ALL
                 .iter()
                 .map(|v| (StageKind::Instantiate, SubView::Instantiate(*v))),
+        )
+        .chain(
+            SimplifyView::ALL
+                .iter()
+                .map(|v| (StageKind::Simplify, SubView::Simplify(*v))),
         )
         .collect();
 

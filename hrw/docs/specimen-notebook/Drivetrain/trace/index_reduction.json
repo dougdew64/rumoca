@@ -4442,6 +4442,154 @@
     "n_state_declarations": 1,
     "n_algebraics": 119
   },
+  "alias_quotients": [
+    {
+      "scope": "FormalDerivatives",
+      "eliminated": 23,
+      "classes": [
+        {
+          "quotiented": {
+            "representative": "emf.w",
+            "eliminated": [
+              {
+                "name": "rotor.w",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.emf.phi",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.rotor.phi",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.gear.phi_a",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "rotor.a",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.2.rotor.phi",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.rotor.w",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.2.gear.phi_a",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "shaft.w",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.1.gear.phi_b",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.shaft.phi",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "shaft.a",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.2.gear.phi_b",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.2.shaft.phi",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.shaft.w",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "mount.v_rel",
+            "eliminated": [
+              {
+                "name": "load.v",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.1.r2t.flangeT.s",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.1.load.s",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.1.load.flange_b.s",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.1.mount.s_rel",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "load.a",
+            "eliminated": [
+              {
+                "name": "$formal_derivative.2.r2t.flangeT.s",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.2.load.s",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.2.load.flange_b.s",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.1.load.v",
+                "negated": false
+              },
+              {
+                "name": "$formal_derivative.2.mount.s_rel",
+                "negated": true
+              },
+              {
+                "name": "$formal_derivative.1.mount.v_rel",
+                "negated": true
+              }
+            ],
+            "retained_states": []
+          }
+        }
+      ]
+    }
+  ],
   "search": [
     {
       "kind": "round",

@@ -154,7 +154,7 @@
       "rumoca-ir-flat": "Base-clock partitions (execute asynchronously from each other)."
     },
     "before": {
-      "rumoca-phase-solve": "The shape of the system it was given."
+      "rumoca-phase-solve": "The input owner's equation, rendered."
     },
     "binding": {
       "rumoca-ir-ast": "The binding expression from `= expr` in declaration (e.g., `Real v = p.v - n.v`) Separate from `start` to preserve binding when both binding and start modifier are present.",
@@ -396,6 +396,9 @@
       "rumoca-ir-solve": "An early-exit predicate over the carried tuple, the captures and the binder values of the pass about to run, evaluated before each pass; the first false value ends the loop with the current tuple (MLS §11.2.3). The producer proves that every skipped pass would leave the tuple unchanged, so the domain stays the static capacity while a run-time bound such as `i <= n` decides how many passes execute.",
       "rumoca-phase-solve": "A bounded `while` fold's predicate over the carried state."
     },
+    "continuous": {
+      "rumoca-ir-dae": "Continuous equation owners: residual rows and structured families, in the order the DAE serializes them as `continuous_equation_operations`."
+    },
     "continuous_equations": {
       "rumoca-phase-solve": "Entries in the continuous residual arena (`continuous_equation_count`). A structured equation family is not counted here, so this is not the number of scalar rows."
     },
@@ -493,8 +496,14 @@
     "discrete_order": {
       "rumoca-ir-solve": "The evaluation orders of the parameter-determined discrete rows."
     },
+    "discrete_real": {
+      "rumoca-ir-dae": "Discrete Real equations."
+    },
     "discrete_targets": {
       "rumoca-ir-solve": "Per discrete output: its parameter target."
+    },
+    "discrete_value": {
+      "rumoca-ir-dae": "Discrete-value owners."
     },
     "discretized_at": {
       "rumoca-ir-flat": "Whether this is a discretized partition (contains der(), delay(), etc.). MLS §16.8.1: \"If the partition contains a Discretized Variables, it is called discretized.\""
@@ -883,6 +892,9 @@
     },
     "initial_structured_equations": {
       "rumoca-ir-flat": "Structured source equation families for initial equations."
+    },
+    "initialization": {
+      "rumoca-ir-dae": "Initialization equation owners, likewise."
     },
     "initialization_equations": {
       "rumoca-phase-solve": "Entries in the initialization equation partition."
@@ -1356,7 +1368,8 @@
     },
     "owner": {
       "rumoca-ir-dae": "First projection node issued for this exact source call occurrence. Every result projection shares this identity and operand range.",
-      "rumoca-ir-solve": "The projection block solving each algebraic (solver `state_count + k`)."
+      "rumoca-ir-solve": "The projection block solving each algebraic (solver `state_count + k`).",
+      "rumoca-phase-solve": "Its owner ordinal in the system the transform returned."
     },
     "owner_class_id": {
       "rumoca-ir-ast": "Exact class occurrence that owns this component."
@@ -1698,6 +1711,9 @@
     "reuse": {
       "rumoca-phase-structural": "The prior round's incidence, reused for owners this demotion leaves untouched; `None` disables reuse and rebuilds the incidence in full."
     },
+    "rewritten": {
+      "rumoca-phase-solve": "The equations it rewrote: each output residual whose text differs from the one it was rebuilt from, both rendered by the installed equation renderer (`rumoca_phase_structural::preparation_trace::set_equation_renderer`). Empty when nothing was rewritten, no renderer is installed, or `sources` is `None`."
+    },
     "rhs_jacobian_v": {
       "rumoca-ir-solve": "Row-aligned with [`DiscreteSolveSystem::rhs`]."
     },
@@ -1902,6 +1918,9 @@
     "source_only": {
       "rumoca-phase-solve": "Rows pushed now belong to the refresh source alone: the scalar form of the family the compact form just kept as a tensor node."
     },
+    "source_owner": {
+      "rumoca-phase-solve": "The owner of the transform's input it was rebuilt from."
+    },
     "source_pins": {
       "rumoca-phase-structural": "Exact initial-value transfers, indexed only in `source`."
     },
@@ -1922,6 +1941,9 @@
     },
     "source_starts": {
       "rumoca-ir-dae": "Source ordinal each emitted record occupies; a model quotient owner record spans seven source ordinals, everything else one."
+    },
+    "sources": {
+      "rumoca-phase-solve": "For each continuous equation owner of the system it returned, the owner of its input it was rebuilt from, as the rebuilds recorded it (`rumoca_phase_structural::preparation_trace::start_owner_maps`). `None` when it returned nothing, or its rebuild recorded no complete map."
     },
     "span": {
       "rumoca-ir-ast": "Exact source range of the complete call, including delimiters.",
@@ -2722,6 +2744,12 @@
       },
       "DiscreteValueOwnerEntry": {
         "observed": "The targets are unread observations of a continuous-time definition, evaluated at every output point (SPEC_0022 EXPR-012)."
+      },
+      "EquationCounts": {
+        "continuous": "Continuous equation owners: residual rows and structured families, in the order the DAE serializes them as `continuous_equation_operations`.",
+        "discrete_real": "Discrete Real equations.",
+        "discrete_value": "Discrete-value owners.",
+        "initialization": "Initialization equation owners, likewise."
       },
       "ExprNode": {
         "owner": "First projection node issued for this exact source call occurrence. Every result projection shares this identity and operand range."
@@ -3654,6 +3682,12 @@
       "RegisteredAssertion": {
         "message_values": "Owner output carrying each converted message value, keyed by the value expression the message converts."
       },
+      "RewrittenEquation": {
+        "after": "The output owner's equation, rendered.",
+        "before": "The input owner's equation, rendered.",
+        "owner": "Its owner ordinal in the system the transform returned.",
+        "source_owner": "The owner of the transform's input it was rebuilt from."
+      },
       "RowIncidence": {
         "held_discretes": "Whether the row reads an unsettled discrete it holds fixed."
       },
@@ -3675,6 +3709,8 @@
         "alternate_charts": "How many alternate charts were prepared beside the primary one.",
         "before": "The shape of the system it was given.",
         "integrated": "The primary chart's integrated scalar names.",
+        "rewritten": "The equations it rewrote: each output residual whose text differs from the one it was rebuilt from, both rendered by the installed equation renderer (`rumoca_phase_structural::preparation_trace::set_equation_renderer`). Empty when nothing was rewritten, no renderer is installed, or `sources` is `None`.",
+        "sources": "For each continuous equation owner of the system it returned, the owner of its input it was rebuilt from, as the rebuilds recorded it (`rumoca_phase_structural::preparation_trace::start_owner_maps`). `None` when it returned nothing, or its rebuild recorded no complete map.",
         "transform": "Which transform ran."
       },
       "StructuralMatching": {

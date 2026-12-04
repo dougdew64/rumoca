@@ -1,0 +1,326 @@
+//! **What Simplify did to DAE construction's system** — the Simplify stage's
+//! transformation (charter Decision 22), as an explanatory layer over Rumoca's record of it
+//! (Decision 21).
+//!
+//! The record is the Simplify stage's own value (`worker::preparation::simplify_stage`),
+//! read from the real solve preparation: the four source transforms solve lowering runs
+//! before any structural analysis, each with the shapes it was given and returned, the
+//! **input equation each output equation was rebuilt from** (recorded by the rebuild,
+//! `rumoca_phase_structural::preparation_trace::start_owner_maps`, added 2026-12-04), and
+//! each rewritten equation before and after; plus the alias quotient's classes. This module
+//! turns that into sentences, readable alias classes and before/after pairs, computed once
+//! for egui (`crate::simplify_readable`) and the report alike (charter Decision 20).
+//!
+//! **Nothing is inferred.** A rewritten equation is paired with the one it rewrote by the
+//! recorded map, never by position; when a transform recorded no map, its equations are
+//! listed without a way back, and the view says so.
+
+use serde_json::{Value, json};
+
+/// One equation a transform rewrote.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rewritten {
+    /// Its owner ordinal in the transform's output.
+    pub owner: usize,
+    /// The owner of the DAE stage's system it descends from, through every earlier
+    /// transform's recorded map; `None` when some map is missing.
+    pub dae_owner: Option<usize>,
+    pub before: String,
+    pub after: String,
+}
+
+/// One of the four source transforms, as it ran.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Transform {
+    /// Rumoca's name (`quotient_aliases`).
+    pub name: String,
+    /// What it does, in a phrase.
+    pub meaning: String,
+    pub changed: bool,
+    /// Whether its rebuild recorded where each equation came from.
+    pub recorded: bool,
+    /// Its continuous equation count before and after.
+    pub equations: (u64, Option<u64>),
+    pub rewritten: Vec<Rewritten>,
+}
+
+/// One alias class the quotient merged: the representative, and each eliminated member
+/// with its sign (`member = ±representative`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AliasClass {
+    pub representative: String,
+    pub members: Vec<(String, bool)>,
+    /// States of the class that keep their role and their defining equation.
+    pub retained_states: Vec<String>,
+}
+
+impl AliasClass {
+    /// Each member as the equation that makes it an alias: `src.i = −L.i`.
+    pub fn member_equations(&self) -> Vec<String> {
+        self.members
+            .iter()
+            .map(|(name, negated)| {
+                format!(
+                    "{name} = {}{}",
+                    if *negated { "\u{2212}" } else { "" },
+                    self.representative
+                )
+            })
+            .collect()
+    }
+}
+
+/// Simplify's transformation of one model, as recorded.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SimplifyView {
+    pub transforms: Vec<Transform>,
+    pub classes: Vec<AliasClass>,
+    /// Classes the quotient found and left unchanged, with Rumoca's reason.
+    pub unchanged: Vec<(Vec<String>, String)>,
+}
+
+fn str_of(v: &Value) -> String {
+    v.as_str().unwrap_or_default().to_owned()
+}
+
+impl SimplifyView {
+    /// Build from the Simplify stage's value. `None` when it records no transform (the
+    /// preparation did not reach them).
+    pub fn build(simplify: &Value) -> Option<Self> {
+        let transforms = simplify["transforms"].as_array()?;
+        if transforms.is_empty() {
+            return None;
+        }
+        // Each system's owner → the DAE stage's owner; `None` once a map is missing.
+        // The first transform's input is the DAE stage's system itself.
+        let mut to_dae: Option<Vec<usize>> = transforms[0]["before"]["continuous_equations"]
+            .as_u64()
+            .map(|n| (0..n as usize).collect());
+        let mut out = Vec::new();
+        for t in transforms {
+            let changed = t["changed"].as_bool().unwrap_or(false);
+            let sources: Option<Vec<usize>> = t["sources"].as_array().map(|s| {
+                s.iter()
+                    .filter_map(|v| v.as_u64().map(|n| n as usize))
+                    .collect()
+            });
+            let input_to_dae = to_dae.clone();
+            let rewritten = t["rewritten"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|r| {
+                    let source_owner = r["source_owner"].as_u64().map(|n| n as usize);
+                    Rewritten {
+                        owner: r["owner"].as_u64().unwrap_or_default() as usize,
+                        dae_owner: source_owner
+                            .and_then(|s| input_to_dae.as_ref()?.get(s).copied()),
+                        before: str_of(&r["before_equation"]),
+                        after: str_of(&r["after_equation"]),
+                    }
+                })
+                .collect();
+            if changed {
+                to_dae = match (&sources, &to_dae) {
+                    (Some(sources), Some(map)) => sources
+                        .iter()
+                        .map(|s| map.get(*s).copied())
+                        .collect::<Option<Vec<_>>>(),
+                    _ => None,
+                };
+            }
+            out.push(Transform {
+                name: str_of(&t["transform"]),
+                meaning: str_of(&t["what_it_does"]),
+                changed,
+                recorded: sources.is_some(),
+                equations: (
+                    t["before"]["continuous_equations"]
+                        .as_u64()
+                        .unwrap_or_default(),
+                    t["after"]["continuous_equations"].as_u64(),
+                ),
+                rewritten,
+            });
+        }
+        let mut classes = Vec::new();
+        let mut unchanged = Vec::new();
+        for quotient in simplify["alias_quotients"].as_array().into_iter().flatten() {
+            for class in quotient["classes"].as_array().into_iter().flatten() {
+                if let Some(q) = class.get("quotiented") {
+                    classes.push(AliasClass {
+                        representative: str_of(&q["representative"]),
+                        members: q["eliminated"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(|m| (str_of(&m["name"]), m["negated"].as_bool().unwrap_or(false)))
+                            .collect(),
+                        retained_states: q["retained_states"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(str_of)
+                            .collect(),
+                    });
+                } else if let Some(u) = class.get("unchanged") {
+                    unchanged.push((
+                        u["members"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(str_of)
+                            .collect(),
+                        str_of(&u["reason"]),
+                    ));
+                }
+            }
+        }
+        Some(SimplifyView {
+            transforms: out,
+            classes,
+            unchanged,
+        })
+    }
+
+    /// **The transformation in a few sentences**: what Simplify ran, what each part did,
+    /// and what it left the same. Every count is read from the record.
+    pub fn summary(&self) -> Vec<String> {
+        let changed = self.transforms.iter().filter(|t| t.changed).count();
+        let mut out = vec![format!(
+            "Simplify ran Rumoca's {} source transforms on DAE construction's system, in this \
+             order, each reading the previous one's output; {changed} of them changed it.",
+            self.transforms.len()
+        )];
+        for t in &self.transforms {
+            let what = if !t.changed {
+                "changed nothing".to_owned()
+            } else if !t.recorded {
+                "changed the system; its rebuild recorded no map, so its equations cannot be \
+                 traced back"
+                    .to_owned()
+            } else {
+                let mut what = format!(
+                    "rewrote {} of its {} equations",
+                    t.rewritten.len(),
+                    t.equations.0
+                );
+                if t.name == "quotient_aliases" && !self.classes.is_empty() {
+                    let merged: usize = self.classes.iter().map(|c| c.members.len()).sum();
+                    what.push_str(&format!(
+                        ", after merging {merged} variables onto {} representatives",
+                        self.classes.len()
+                    ));
+                }
+                what
+            };
+            out.push(format!("{} ({}): {what}.", t.name, t.meaning));
+        }
+        let first = self.transforms.first().map(|t| t.equations.0);
+        let last = self
+            .transforms
+            .iter()
+            .rev()
+            .find_map(|t| t.equations.1)
+            .or(first);
+        if changed > 0 && first == last {
+            out.push(format!(
+                "The system kept its {} equations: a merged variable stays a computed variable, \
+                 read through \u{00b1} its representative, so what changed is the equations' \
+                 text.",
+                first.unwrap_or_default()
+            ));
+        }
+        out
+    }
+
+    /// The report's form.
+    pub fn to_json(&self) -> Value {
+        json!({
+            "summary": self.summary(),
+            "transforms": self.transforms.iter().map(|t| json!({
+                "name": t.name,
+                "changed": t.changed,
+                "rewritten": t.rewritten.iter().map(|r| json!({
+                    "owner": r.owner, "dae_owner": r.dae_owner,
+                    "before": r.before, "after": r.after,
+                })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+            "classes": self.classes.iter().map(|c| json!({
+                "representative": c.representative,
+                "equations": c.member_equations(),
+                "retained_states": c.retained_states,
+            })).collect::<Vec<_>>(),
+            "unchanged": self.unchanged.iter().map(|(members, reason)| json!({
+                "members": members, "reason": reason,
+            })).collect::<Vec<_>>(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A stage value shaped as `simplify_stage` writes it: the quotient merges `R.i` and
+    /// `src.i` onto `L.i` and rewrites equation 1, and constant folding then rewrites the
+    /// equation the quotient's output owner 1 became — which came from the DAE's owner 1.
+    fn stage() -> Value {
+        let shape = |n: u64| json!({ "continuous_equations": n });
+        json!({
+            "transforms": [
+                { "transform": "fold_evaluable_parameters", "what_it_does": "folds",
+                  "changed": false, "before": shape(3), "after": null, "sources": null, "rewritten": [] },
+                { "transform": "quotient_aliases", "what_it_does": "merges aliases",
+                  "changed": true, "before": shape(3), "after": shape(3), "sources": [0, 1, 2],
+                  "rewritten": [{ "owner": 1, "source_owner": 1,
+                                  "before_equation": "0 = R.i - src.i", "after_equation": "0 = L.i - L.i" }] },
+                { "transform": "fold_constant_values", "what_it_does": "folds constants",
+                  "changed": true, "before": shape(3), "after": shape(3), "sources": [0, 2, 1],
+                  "rewritten": [{ "owner": 2, "source_owner": 1,
+                                  "before_equation": "0 = L.i - L.i", "after_equation": "0 = 0" }] },
+            ],
+            "alias_quotients": [{ "classes": [
+                { "quotiented": { "representative": "L.i",
+                  "eliminated": [{ "name": "R.i", "negated": false }, { "name": "src.i", "negated": true }],
+                  "retained_states": [] } },
+                { "unchanged": { "members": ["a", "b"], "reason": "BothStates" } },
+            ]}],
+        })
+    }
+
+    /// **A rewritten equation leads back to the DAE equation it descends from through the
+    /// recorded maps, never by position**: constant folding's output owner 2 came from the
+    /// quotient's owner 1, which came from the DAE's owner 1.
+    #[test]
+    fn a_rewritten_equation_leads_back_through_the_recorded_maps() {
+        let view = SimplifyView::build(&stage()).unwrap();
+        let folded = &view.transforms[2].rewritten[0];
+        assert_eq!(folded.owner, 2);
+        assert_eq!(folded.dae_owner, Some(1), "2 → quotient's 1 → DAE's 1");
+        assert_eq!(view.transforms[1].rewritten[0].dae_owner, Some(1));
+        assert_eq!(
+            view.classes[0].member_equations(),
+            vec!["R.i = L.i".to_owned(), "src.i = \u{2212}L.i".to_owned()]
+        );
+        assert_eq!(view.unchanged.len(), 1);
+        let summary = view.summary().join("\n");
+        assert!(summary.contains("2 of them changed it"), "{summary}");
+        assert!(
+            summary.contains("merging 2 variables onto 1 representatives"),
+            "{summary}"
+        );
+        assert!(summary.contains("kept its 3 equations"), "{summary}");
+    }
+
+    /// **A transform whose rebuild recorded no map breaks the way back, and says so** —
+    /// rather than falling back to position.
+    #[test]
+    fn a_missing_map_is_stated_not_assumed() {
+        let mut stage = stage();
+        stage["transforms"][1]["sources"] = Value::Null;
+        let view = SimplifyView::build(&stage).unwrap();
+        assert_eq!(view.transforms[2].rewritten[0].dae_owner, None);
+        assert!(view.summary().join("\n").contains("recorded no map"));
+    }
+}

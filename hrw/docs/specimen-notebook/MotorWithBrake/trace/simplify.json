@@ -15,7 +15,9 @@
         "continuous_equations": 48,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "inline_annotated_calls",
@@ -32,7 +34,9 @@
         "continuous_equations": 48,
         "initialization_equations": 0
       },
-      "after": null
+      "after": null,
+      "sources": null,
+      "rewritten": []
     },
     {
       "transform": "quotient_aliases",
@@ -59,7 +63,269 @@
         "discrete": 1,
         "continuous_equations": 48,
         "initialization_equations": 0
-      }
+      },
+      "sources": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "rewritten": [
+        {
+          "owner": 0,
+          "source_owner": 0,
+          "before_equation": "0 = emf.internalSupport.tau - -emf.tau",
+          "after_equation": "0 = emf.internalSupport.tau + emf.tau"
+        },
+        {
+          "owner": 1,
+          "source_owner": 1,
+          "before_equation": "0 = 0 - (src.p.i + src.n.i)",
+          "after_equation": "0 = src.n.i - L.i"
+        },
+        {
+          "owner": 2,
+          "source_owner": 2,
+          "before_equation": "0 = src.i - src.p.i",
+          "after_equation": "0 = src.i + L.i"
+        },
+        {
+          "owner": 5,
+          "source_owner": 5,
+          "before_equation": "0 = 0 - (R.p.i + R.n.i)",
+          "after_equation": "0 = R.p.i - L.i"
+        },
+        {
+          "owner": 6,
+          "source_owner": 6,
+          "before_equation": "0 = R.i - R.p.i",
+          "after_equation": "0 = R.i - L.i"
+        },
+        {
+          "owner": 7,
+          "source_owner": 7,
+          "before_equation": "0 = R.v - (R.p.v - R.n.v)",
+          "after_equation": "0 = R.v - (src.p.v - R.n.v)"
+        },
+        {
+          "owner": 10,
+          "source_owner": 10,
+          "before_equation": "0 = R.v - R.R_actual*R.i",
+          "after_equation": "0 = R.v - R.R_actual*L.i"
+        },
+        {
+          "owner": 11,
+          "source_owner": 11,
+          "before_equation": "0 = R.LossPower - R.v*R.i",
+          "after_equation": "0 = R.LossPower - R.v*L.i"
+        },
+        {
+          "owner": 12,
+          "source_owner": 12,
+          "before_equation": "0 = 0 - (L.p.i + L.n.i)",
+          "after_equation": "0 = L.n.i + L.i"
+        },
+        {
+          "owner": 13,
+          "source_owner": 13,
+          "before_equation": "0 = L.i - L.p.i",
+          "after_equation": "0 = L.p.i - L.i"
+        },
+        {
+          "owner": 14,
+          "source_owner": 14,
+          "before_equation": "0 = L.v - (L.p.v - L.n.v)",
+          "after_equation": "0 = L.v - (R.n.v - L.n.v)"
+        },
+        {
+          "owner": 17,
+          "source_owner": 17,
+          "before_equation": "0 = emf.internalSupport.flange.tau - emf.internalSupport.tau",
+          "after_equation": "0 = emf.internalSupport.flange.tau + emf.tau"
+        },
+        {
+          "owner": 18,
+          "source_owner": 18,
+          "before_equation": "0 = emf.internalSupport.flange.phi - emf.internalSupport.phi",
+          "after_equation": "0 = emf.internalSupport.phi - emf.fixed.flange.phi"
+        },
+        {
+          "owner": 19,
+          "source_owner": 19,
+          "before_equation": "0 = emf.v - (emf.p.v - emf.n.v)",
+          "after_equation": "0 = emf.v - (L.n.v - src.n.v)"
+        },
+        {
+          "owner": 20,
+          "source_owner": 20,
+          "before_equation": "0 = 0 - (emf.p.i + emf.n.i)",
+          "after_equation": "0 = emf.n.i + L.i"
+        },
+        {
+          "owner": 21,
+          "source_owner": 21,
+          "before_equation": "0 = emf.i - emf.p.i",
+          "after_equation": "0 = emf.i - L.i"
+        },
+        {
+          "owner": 22,
+          "source_owner": 22,
+          "before_equation": "0 = emf.phi - (emf.flange.phi - emf.internalSupport.phi)",
+          "after_equation": "0 = emf.phi - (load.phi - emf.fixed.flange.phi)"
+        },
+        {
+          "owner": 25,
+          "source_owner": 25,
+          "before_equation": "0 = emf.tau - -(emf.k*emf.i)",
+          "after_equation": "0 = emf.tau - -(emf.k*L.i)"
+        },
+        {
+          "owner": 26,
+          "source_owner": 26,
+          "before_equation": "0 = emf.tauElectrical - -emf.tau",
+          "after_equation": "0 = emf.tauElectrical + emf.tau"
+        },
+        {
+          "owner": 27,
+          "source_owner": 27,
+          "before_equation": "0 = emf.tau - emf.flange.tau",
+          "after_equation": "0 = emf.flange.tau - emf.tau"
+        },
+        {
+          "owner": 28,
+          "source_owner": 28,
+          "before_equation": "0 = gnd.p.v - 0",
+          "after_equation": "0 = src.n.v - 0"
+        },
+        {
+          "owner": 29,
+          "source_owner": 29,
+          "before_equation": "0 = load.phi - load.flange_a.phi",
+          "after_equation": "0 = load.flange_a.phi - load.phi"
+        },
+        {
+          "owner": 30,
+          "source_owner": 30,
+          "before_equation": "0 = load.phi - load.flange_b.phi",
+          "after_equation": "0 = load.flange_b.phi - load.phi"
+        },
+        {
+          "owner": 33,
+          "source_owner": 33,
+          "before_equation": "0 = load.J*load.a - (load.flange_a.tau + load.flange_b.tau)",
+          "after_equation": "0 = load.J*load.a - (-emf.tau + load.flange_b.tau)"
+        },
+        {
+          "owner": 34,
+          "source_owner": 34,
+          "before_equation": "0 = emf.internalSupport.flange.tau + emf.fixed.flange.tau",
+          "after_equation": "0 = emf.fixed.flange.tau - emf.tau"
+        },
+        {
+          "owner": 35,
+          "source_owner": 35,
+          "before_equation": "0 = src.p.i + R.p.i",
+          "after_equation": "0 = src.p.i + L.i"
+        },
+        {
+          "owner": 36,
+          "source_owner": 36,
+          "before_equation": "0 = R.n.i + L.p.i",
+          "after_equation": "0 = R.n.i + L.i"
+        },
+        {
+          "owner": 37,
+          "source_owner": 37,
+          "before_equation": "0 = L.n.i + emf.p.i",
+          "after_equation": "0 = emf.p.i - L.i"
+        },
+        {
+          "owner": 38,
+          "source_owner": 38,
+          "before_equation": "0 = emf.n.i + src.n.i + gnd.p.i",
+          "after_equation": "0 = -L.i + L.i + gnd.p.i"
+        },
+        {
+          "owner": 39,
+          "source_owner": 39,
+          "before_equation": "0 = emf.flange.tau + load.flange_a.tau",
+          "after_equation": "0 = load.flange_a.tau + emf.tau"
+        },
+        {
+          "owner": 41,
+          "source_owner": 41,
+          "before_equation": "0 = src.p.v - R.p.v",
+          "after_equation": "0 = R.p.v - src.p.v"
+        },
+        {
+          "owner": 42,
+          "source_owner": 42,
+          "before_equation": "0 = R.n.v - L.p.v",
+          "after_equation": "0 = L.p.v - R.n.v"
+        },
+        {
+          "owner": 43,
+          "source_owner": 43,
+          "before_equation": "0 = L.n.v - emf.p.v",
+          "after_equation": "0 = emf.p.v - L.n.v"
+        },
+        {
+          "owner": 45,
+          "source_owner": 45,
+          "before_equation": "0 = src.n.v - gnd.p.v",
+          "after_equation": "0 = gnd.p.v - src.n.v"
+        },
+        {
+          "owner": 46,
+          "source_owner": 46,
+          "before_equation": "0 = emf.flange.phi - load.flange_a.phi",
+          "after_equation": "0 = emf.flange.phi - load.phi"
+        }
+      ]
     },
     {
       "transform": "fold_constant_values",
@@ -86,7 +352,83 @@
         "discrete": 1,
         "continuous_equations": 48,
         "initialization_equations": 0
-      }
+      },
+      "sources": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "rewritten": [
+        {
+          "owner": 3,
+          "source_owner": 3,
+          "before_equation": "0 = src.v - (src.p.v - src.n.v)",
+          "after_equation": "0 = src.v - (src.p.v - 0)"
+        },
+        {
+          "owner": 19,
+          "source_owner": 19,
+          "before_equation": "0 = emf.v - (L.n.v - src.n.v)",
+          "after_equation": "0 = emf.v - (L.n.v - 0)"
+        },
+        {
+          "owner": 44,
+          "source_owner": 44,
+          "before_equation": "0 = emf.n.v - src.n.v",
+          "after_equation": "0 = emf.n.v - 0"
+        },
+        {
+          "owner": 45,
+          "source_owner": 45,
+          "before_equation": "0 = gnd.p.v - src.n.v",
+          "after_equation": "0 = gnd.p.v - 0"
+        }
+      ]
     }
   ],
   "alias_quotients": [
@@ -94,14 +436,178 @@
       "scope": "Source",
       "eliminated": 27,
       "classes": [
-        "Quotiented { representative: \"L.i\", eliminated: [AliasMemberReport { name: \"src.i\", negated: true }, AliasMemberReport { name: \"src.p.i\", negated: true }, AliasMemberReport { name: \"src.n.i\", negated: false }, AliasMemberReport { name: \"R.i\", negated: false }, AliasMemberReport { name: \"R.p.i\", negated: false }, AliasMemberReport { name: \"R.n.i\", negated: true }, AliasMemberReport { name: \"L.p.i\", negated: false }, AliasMemberReport { name: \"L.n.i\", negated: true }, AliasMemberReport { name: \"emf.i\", negated: false }, AliasMemberReport { name: \"emf.p.i\", negated: false }, AliasMemberReport { name: \"emf.n.i\", negated: true }], retained_states: [] }",
-        "Quotiented { representative: \"src.p.v\", eliminated: [AliasMemberReport { name: \"R.p.v\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"src.n.v\", eliminated: [AliasMemberReport { name: \"emf.n.v\", negated: false }, AliasMemberReport { name: \"gnd.p.v\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"R.n.v\", eliminated: [AliasMemberReport { name: \"L.p.v\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"L.n.v\", eliminated: [AliasMemberReport { name: \"emf.p.v\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"emf.tau\", eliminated: [AliasMemberReport { name: \"emf.tauElectrical\", negated: true }, AliasMemberReport { name: \"emf.flange.tau\", negated: false }, AliasMemberReport { name: \"emf.fixed.flange.tau\", negated: false }, AliasMemberReport { name: \"emf.internalSupport.tau\", negated: true }, AliasMemberReport { name: \"emf.internalSupport.flange.tau\", negated: true }, AliasMemberReport { name: \"load.flange_a.tau\", negated: true }], retained_states: [] }",
-        "Quotiented { representative: \"load.phi\", eliminated: [AliasMemberReport { name: \"emf.flange.phi\", negated: false }, AliasMemberReport { name: \"load.flange_a.phi\", negated: false }, AliasMemberReport { name: \"load.flange_b.phi\", negated: false }], retained_states: [] }",
-        "Quotiented { representative: \"emf.fixed.flange.phi\", eliminated: [AliasMemberReport { name: \"emf.internalSupport.phi\", negated: false }, AliasMemberReport { name: \"emf.internalSupport.flange.phi\", negated: false }], retained_states: [] }"
+        {
+          "quotiented": {
+            "representative": "L.i",
+            "eliminated": [
+              {
+                "name": "src.i",
+                "negated": true
+              },
+              {
+                "name": "src.p.i",
+                "negated": true
+              },
+              {
+                "name": "src.n.i",
+                "negated": false
+              },
+              {
+                "name": "R.i",
+                "negated": false
+              },
+              {
+                "name": "R.p.i",
+                "negated": false
+              },
+              {
+                "name": "R.n.i",
+                "negated": true
+              },
+              {
+                "name": "L.p.i",
+                "negated": false
+              },
+              {
+                "name": "L.n.i",
+                "negated": true
+              },
+              {
+                "name": "emf.i",
+                "negated": false
+              },
+              {
+                "name": "emf.p.i",
+                "negated": false
+              },
+              {
+                "name": "emf.n.i",
+                "negated": true
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "src.p.v",
+            "eliminated": [
+              {
+                "name": "R.p.v",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "src.n.v",
+            "eliminated": [
+              {
+                "name": "emf.n.v",
+                "negated": false
+              },
+              {
+                "name": "gnd.p.v",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "R.n.v",
+            "eliminated": [
+              {
+                "name": "L.p.v",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "L.n.v",
+            "eliminated": [
+              {
+                "name": "emf.p.v",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "emf.tau",
+            "eliminated": [
+              {
+                "name": "emf.tauElectrical",
+                "negated": true
+              },
+              {
+                "name": "emf.flange.tau",
+                "negated": false
+              },
+              {
+                "name": "emf.fixed.flange.tau",
+                "negated": false
+              },
+              {
+                "name": "emf.internalSupport.tau",
+                "negated": true
+              },
+              {
+                "name": "emf.internalSupport.flange.tau",
+                "negated": true
+              },
+              {
+                "name": "load.flange_a.tau",
+                "negated": true
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "load.phi",
+            "eliminated": [
+              {
+                "name": "emf.flange.phi",
+                "negated": false
+              },
+              {
+                "name": "load.flange_a.phi",
+                "negated": false
+              },
+              {
+                "name": "load.flange_b.phi",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "emf.fixed.flange.phi",
+            "eliminated": [
+              {
+                "name": "emf.internalSupport.phi",
+                "negated": false
+              },
+              {
+                "name": "emf.internalSupport.flange.phi",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        }
       ]
     }
   ],

@@ -168,6 +168,8 @@ pub const STAGES_WITH_SUB_VIEWS: &[&str] = &[
     "Events",
     // **`Instantiate` joined 2026-12-04**, with its readable view beside the tree.
     "Instantiate",
+    // **`Simplify` joined 2026-12-04**, with its readable view of the four transforms.
+    "Simplify",
     // **`Dae` joined 2026-12-04**, when the equation sheet and source map moved there
     // from Flatten (both are built from the DAE).
     "Dae",
@@ -368,11 +370,11 @@ mod tests {
 
         // A tree-only stage needs no sub-view, and must not be nagged about one.
         // (This was `Dae` until the equation sheet moved there, 2026-12-04.)
-        let simplify = "[l](hrw://load/RcCircuit)\n[x](hrw://stage/Simplify/node/equations[0])\n";
+        let typecheck = "[l](hrw://load/RcCircuit)\n[x](hrw://stage/Typecheck/node/equations[0])\n";
         assert_eq!(
-            check(simplify, make())[0].verdict,
+            check(typecheck, make())[0].verdict,
             Verdict::Resolved,
-            "Simplify is tree-only, so a bare link there is complete",
+            "Typecheck is tree-only, so a bare link there is complete",
         );
     }
 

@@ -959,6 +959,45 @@ mod tests {
             "{summary:?}"
         );
 
+        // **What Simplify did, from Rumoca's record of each transform** (charter
+        // Decision 22; `rumoca_phase_structural::preparation_trace::start_owner_maps`):
+        // the alias quotient rewrites 72 of Drivetrain's 97 equations after merging 53
+        // variables onto 19 representatives, constant folding rewrites 6, and every
+        // rewritten equation leads back to the DAE equation it descends from.
+        let simplify = &report["simplify_view"];
+        let lines: Vec<&str> = simplify["summary"]
+            .as_array()
+            .expect("the report carries the Simplify view")
+            .iter()
+            .filter_map(|line| line.as_str())
+            .collect();
+        assert!(
+            lines.iter().any(|line| line.starts_with("quotient_aliases")
+                && line.ends_with(
+                    "rewrote 72 of its 97 equations, after merging 53 variables onto 19 \
+                     representatives."
+                )),
+            "{lines:?}"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.starts_with("fold_constant_values")
+                    && line.ends_with("rewrote 6 of its 97 equations.")),
+            "{lines:?}"
+        );
+        let rewrites: Vec<&serde_json::Value> = simplify["transforms"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|t| t["rewritten"].as_array().unwrap())
+            .collect();
+        assert_eq!(rewrites.len(), 78);
+        assert!(
+            rewrites.iter().all(|r| r["dae_owner"].is_u64()),
+            "every rewrite leads back to its DAE equation"
+        );
+
         let overlay = report["stages"]
             .as_array()
             .unwrap()
