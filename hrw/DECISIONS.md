@@ -6576,3 +6576,23 @@ Doug's observations on live HRW after the parity work, decided the same session:
    model dropdown in the tab row; the animations' Debug buttons work in any mode). The left
    panel gains a collapse toggle, which was Debug mode's only use. Folding lab content into
    chapters and deleting the lab files is separate, later work.
+
+## 2026-12-04 (evening) — Charter v1.22: the explanatory layer, and stage views show transformations
+
+Doug, after noting that the DAE sheet's equations linked forward (to Structural) while its
+variables linked back (to the source): stage views should show the transformation the stage
+performed, and forward references do not help with that. Then, worried that earlier rulings
+would read against it, he stated what HRW is for: an educationally valuable explanatory layer
+atop Rumoca, with "no fictions" a rule about the lower layer Rumoca provides. Claude found
+Decision 19 ("a feature that answers belongs on the platform") reading against the layer, and
+Decision 8's tone against ambitious layers; Doug ratified Decisions 21 and 22 and the narrowing
+of 19 and 8 the same day.
+
+**The instance that showed the boundary.** DAE construction records each equation's origin (a
+source class equation with its Instantiate class instance — 65 of 65 in Drivetrain match that
+instance's equation spans — a connection, a flow balance, or a binding) but not which flat
+equation it came from. In 23 of 25 specimens the DAE is the added binding equations followed by
+the flat equations in order; ArrayFamily folds 8 flat equations into one structured family
+(which is also why its DAE sheet is empty) and ThresholdCounter turns 3 into 2. An order-and-span
+mapping would be wrong exactly where DAE construction does something worth seeing, so the
+relation is to be instrumented in `rumoca-phase-dae`, the first application of Decision 22.

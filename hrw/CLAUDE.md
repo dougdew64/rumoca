@@ -24,6 +24,12 @@ Decision 8, the instrument assumes the reasoner, which governs what UI gets buil
 it for any design question; do not re-litigate settled decisions in-session.** Append any nontrivial
 implementation choice to [`DECISIONS.md`](DECISIONS.md) with a one-line rationale.
 
+**WHAT HRW IS FOR, SINCE v1.22 (charter Decisions 21 and 22, 2026-12-04): AN EXPLANATORY LAYER
+ATOP RUMOCA'S FACTS, AND STAGE VIEWS THAT SHOW EACH STAGE'S TRANSFORMATION.** Rumoca's facts are never
+substituted (instrument Rumoca when one is missing); the explanation built on them is the point of
+HRW and should be ambitious. A stage view relates the stage's output to its input, and links back,
+never forward. Read the two decisions before designing a view; they narrowed Decisions 19 and 8.
+
 **[`docs/working-with-doug.md`](docs/working-with-doug.md) — read it too.** Who Doug is and
 how he learns, which nothing else in this repository carries. The short form:
 
