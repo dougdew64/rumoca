@@ -8,6 +8,7 @@
 pub mod balance;
 mod construction;
 mod errors;
+pub mod trace;
 
 use rumoca_core::SourceMap;
 use rumoca_ir_dae as dae;

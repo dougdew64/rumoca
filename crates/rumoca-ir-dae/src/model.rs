@@ -944,6 +944,23 @@ macro_rules! construction_owner_scopes {
     };
 }
 
+/// How many equation owners each equation system holds at one moment of a construction.
+///
+/// Observation-only: a tool relates a construction's inputs to what each one produced by
+/// reading these before and after it (`rumoca-phase-dae`'s construction trace does).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EquationCounts {
+    /// Continuous equation owners: residual rows and structured families, in the order the
+    /// DAE serializes them as `continuous_equation_operations`.
+    pub continuous: usize,
+    /// Initialization equation owners, likewise.
+    pub initialization: usize,
+    /// Discrete Real equations.
+    pub discrete_real: usize,
+    /// Discrete-value owners.
+    pub discrete_value: usize,
+}
+
 impl<'dae> DaeConstruction<'dae> {
     construction_owner_scopes! {
         types => ValueTypes,
@@ -959,6 +976,16 @@ impl<'dae> DaeConstruction<'dae> {
         events => Events,
         clocks => Clocks,
         temporal => Temporal,
+    }
+
+    /// The equation counts so far. Reads only; see [`EquationCounts`].
+    pub fn equation_counts(&self) -> EquationCounts {
+        EquationCounts {
+            continuous: self.storage.continuous_equation_owners.len(),
+            initialization: self.storage.initialization_equation_owners.len(),
+            discrete_real: self.storage.discrete_real_equations.len(),
+            discrete_value: self.storage.discrete_value_owners.len(),
+        }
     }
 
     /// Register the Resolve-proven predefined `String` declaration before any

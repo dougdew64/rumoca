@@ -46,6 +46,8 @@ mod adversarial_when_call_tests;
 pub mod cache;
 mod codegen_api;
 mod codegen_target;
+#[cfg(test)]
+mod dae_construction_trace_tests;
 mod experiment;
 mod instrumentation;
 #[cfg(test)]

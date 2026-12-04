@@ -137,7 +137,7 @@ use native_lapack::lower_native_lapack;
 use ordinary_equations::{OrdinaryEquationRow, lower_ordinary_equation};
 use record_equation::{lower_record_equation, lower_record_projection};
 use structured_body::{lower_structured_body, normalize_conditional_residual};
-use structured_templates::{SelectedFamilies, TemplateSelection};
+use structured_templates::{SelectedFamilies, SelectedFamily, TemplateSelection};
 use variable_construction::{
     VariableConstructionPlan, VariableDefinitionContext, define_reserved_variables,
     insert_variable_identities, plan_variable_construction,
@@ -660,35 +660,54 @@ fn lower_bindings<'dae>(
         let binding_source = dae::DaeProvenance::source(binding_span)?;
         let owner_span = binding_source.span();
         let owner = dae::DaeProvenance::generated(dae::DaeGeneration::BindingEquation, owner_span)?;
-        let owner_clock = coordinate_owners
-            .get(&variable.instance_id)
-            .map(|plan| clocks.id(plan, binding_span))
-            .transpose()?;
-        let rhs = lower_equation_expression(
+        // The construction trace measures what each binding added.
+        crate::trace::lowered(
             construction,
-            coordinates,
-            functions,
-            owner_clock,
-            binding,
-            None,
+            false,
+            || crate::trace::ConstructionInput::Binding {
+                variable: name.to_string(),
+            },
+            |construction| -> Result<(), dae::DaeConstructionError> {
+                let owner_clock = coordinate_owners
+                    .get(&variable.instance_id)
+                    .map(|plan| clocks.id(plan, binding_span))
+                    .transpose()?;
+                let rhs = lower_equation_expression(
+                    construction,
+                    coordinates,
+                    functions,
+                    owner_clock,
+                    binding,
+                    None,
+                )?;
+                match coordinate {
+                    Coordinate::DiscreteValue(target) => {
+                        let semantic_owner = discrete_values
+                            .owner(owner, [name.clone()], coordinates, topology)?
+                            .expect("a discrete-value binding has one planned B.1c owner");
+                        discrete_values.always(
+                            semantic_owner,
+                            target,
+                            rhs,
+                            owner,
+                            binding_source,
+                        )?;
+                    }
+                    Coordinate::Parameter(_)
+                    | Coordinate::Input(_)
+                    | Coordinate::FunctionParameter(_)
+                    | Coordinate::FunctionValue(_) => {
+                        unreachable!(
+                            "non-equation binding coordinates were filtered before lowering"
+                        )
+                    }
+                    coordinate => {
+                        lower_residual_binding(construction, coordinate, owner, rhs)?;
+                    }
+                }
+                Ok(())
+            },
         )?;
-        match coordinate {
-            Coordinate::DiscreteValue(target) => {
-                let semantic_owner = discrete_values
-                    .owner(owner, [name.clone()], coordinates, topology)?
-                    .expect("a discrete-value binding has one planned B.1c owner");
-                discrete_values.always(semantic_owner, target, rhs, owner, binding_source)?;
-            }
-            Coordinate::Parameter(_)
-            | Coordinate::Input(_)
-            | Coordinate::FunctionParameter(_)
-            | Coordinate::FunctionValue(_) => {
-                unreachable!("non-equation binding coordinates were filtered before lowering")
-            }
-            coordinate => {
-                lower_residual_binding(construction, coordinate, owner, rhs)?;
-            }
-        }
     }
     Ok(())
 }
@@ -909,91 +928,120 @@ fn lower_structured_equations<'dae>(
         {
             continue;
         }
-        let owner = equation_owner_provenance(&family.origin, family.span)?;
-        let generated_root = equation_generation(&family.origin);
-        let domain =
-            construction.domains(|domains| domains.structured(family.domain.clone(), owner))?;
-        // A discrete-value family is owned by its source template whether or not
-        // its optional compact view is selected: Appendix B discrete assignments
-        // never become continuous residual rows.
-        let mut compact = None;
-        if let Some(template) = family.source_template() {
-            let (binders, scoped_shapes) =
-                structured_template_scope(construction, functions, &family, domain, owner)?;
-            if lower_partitioned_structured_template(
-                construction,
-                discrete_values,
-                StructuredTemplatePartitionInput {
-                    coordinates,
-                    functions,
-                    family: &family,
-                    template,
-                    domain,
-                    scalar_view: template.scalar_view,
-                    binders: &binders,
-                    shapes: &scoped_shapes,
-                    environment: rows.environment,
-                    owner,
-                },
-            )? {
-                continue;
-            }
-            compact = Some((binders, scoped_shapes));
-        }
-        if let (Some(template), Some(_)) = (family.template, &compact) {
-            // MLS §8.5: only a continuous family whose own scalar views were
-            // analyzed has its scheduled instants owned by them.
-            if rows.initialization || !family.interiors_materialized() {
-                refuse_unowned_time_events(&template.body, functions)?;
-            }
-        }
-        let bodies = match (family.template, compact) {
-            (Some(template), Some((binders, scoped_shapes))) => template
-                .body
-                .iter()
-                .map(|body| {
-                    let symbols = LoweringSymbols {
-                        source_comprehension_binders: None,
-                        coordinates,
-                        functions,
-                        shapes: &scoped_shapes,
-                        function_body: None,
-                        values: None,
-                        owner_clock: None,
-                    };
-                    lower_structured_body(
-                        construction,
-                        symbols,
-                        &binders,
-                        body,
-                        generated_root,
-                        owner.span(),
-                    )
-                })
-                .collect::<Result<Vec<_>, _>>()?,
-            _ => lower_materialized_family_bodies(
-                construction,
-                coordinates,
-                functions,
-                rows.equations,
-                &family,
-                owner,
-            )?,
-        };
-        let scalar_view = family
-            .template
-            .as_ref()
-            .map(|template| template.scalar_view)
-            .unwrap_or(rumoca_core::ComprehensionScalarView::RowMajorProjection);
-        insert_structured_family(
+        crate::trace::lowered(
             construction,
             rows.initialization,
-            owner,
-            domain,
-            scalar_view,
-            bodies,
+            || crate::trace::ConstructionInput::StructuredFamily {
+                rows: family.materialized_rows(),
+            },
+            |construction| {
+                lower_structured_family(
+                    construction,
+                    discrete_values,
+                    coordinates,
+                    functions,
+                    &rows,
+                    &family,
+                )
+            },
         )?;
     }
+    Ok(())
+}
+
+/// Lower one structured equation family as one owner, by its partition.
+fn lower_structured_family<'dae>(
+    construction: &mut dae::DaeConstruction<'dae>,
+    discrete_values: &mut DiscreteValueStaging<'dae>,
+    coordinates: &HashMap<VarName, Coordinate<'dae>>,
+    functions: &FunctionRegistry<'_, 'dae>,
+    rows: &StructuredEquationRows<'_, 'dae>,
+    family: &SelectedFamily<'_>,
+) -> Result<(), dae::DaeConstructionError> {
+    let owner = equation_owner_provenance(&family.origin, family.span)?;
+    let generated_root = equation_generation(&family.origin);
+    let domain =
+        construction.domains(|domains| domains.structured(family.domain.clone(), owner))?;
+    // A discrete-value family is owned by its source template whether or not
+    // its optional compact view is selected: Appendix B discrete assignments
+    // never become continuous residual rows.
+    let mut compact = None;
+    if let Some(template) = family.source_template() {
+        let (binders, scoped_shapes) =
+            structured_template_scope(construction, functions, family, domain, owner)?;
+        if lower_partitioned_structured_template(
+            construction,
+            discrete_values,
+            StructuredTemplatePartitionInput {
+                coordinates,
+                functions,
+                family,
+                template,
+                domain,
+                scalar_view: template.scalar_view,
+                binders: &binders,
+                shapes: &scoped_shapes,
+                environment: rows.environment,
+                owner,
+            },
+        )? {
+            return Ok(());
+        }
+        compact = Some((binders, scoped_shapes));
+    }
+    if let (Some(template), Some(_)) = (family.template, &compact) {
+        // MLS §8.5: only a continuous family whose own scalar views were
+        // analyzed has its scheduled instants owned by them.
+        if rows.initialization || !family.interiors_materialized() {
+            refuse_unowned_time_events(&template.body, functions)?;
+        }
+    }
+    let bodies = match (family.template, compact) {
+        (Some(template), Some((binders, scoped_shapes))) => template
+            .body
+            .iter()
+            .map(|body| {
+                let symbols = LoweringSymbols {
+                    source_comprehension_binders: None,
+                    coordinates,
+                    functions,
+                    shapes: &scoped_shapes,
+                    function_body: None,
+                    values: None,
+                    owner_clock: None,
+                };
+                lower_structured_body(
+                    construction,
+                    symbols,
+                    &binders,
+                    body,
+                    generated_root,
+                    owner.span(),
+                )
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+        _ => lower_materialized_family_bodies(
+            construction,
+            coordinates,
+            functions,
+            rows.equations,
+            family,
+            owner,
+        )?,
+    };
+    let scalar_view = family
+        .template
+        .as_ref()
+        .map(|template| template.scalar_view)
+        .unwrap_or(rumoca_core::ComprehensionScalarView::RowMajorProjection);
+    insert_structured_family(
+        construction,
+        rows.initialization,
+        owner,
+        domain,
+        scalar_view,
+        bodies,
+    )?;
     Ok(())
 }
 
@@ -1375,61 +1423,94 @@ fn lower_equations<'dae>(
         if input.excluded.contains(&index) {
             continue;
         }
-        let owner = equation_owner_provenance(&equation.origin, equation.span)?;
-        let occurrence = input.component_occurrence(equation)?;
-        let generation = equation_generation(&equation.origin);
-        let owner_clock = input
-            .clocked_owners
-            .get(&index)
-            .map(|plan| input.clocks.id(plan, equation.span))
-            .transpose()?;
-        if let Some(plan) = input.multi_output.get(&index) {
-            lower_multi_output_equation(
-                construction,
-                coordinates,
-                functions,
-                equation,
-                plan,
-                (owner, occurrence),
-                (!input.initialization).then_some(MultiOutputDiscreteOwners {
-                    discrete_values: &mut *discrete_values,
-                    topology: input.topology,
-                    owner_clock,
-                }),
-            )?;
-            continue;
-        }
-        if let Some(plan) = input.records.get(&index) {
-            lower_record_equation(
-                construction,
-                coordinates,
-                functions,
-                (equation, plan),
-                (owner, occurrence),
-                (!input.initialization).then_some(MultiOutputDiscreteOwners {
-                    discrete_values: &mut *discrete_values,
-                    topology: input.topology,
-                    owner_clock,
-                }),
-            )?;
-            continue;
-        }
-        lower_ordinary_equation(
+        crate::trace::lowered(
             construction,
-            discrete_values,
-            coordinates,
-            functions,
-            OrdinaryEquationRow {
-                input: &input,
-                index,
-                equation,
-                occurrence,
-                owner,
-                generation,
-                owner_clock,
+            input.initialization,
+            || crate::trace::ConstructionInput::FlatEquation { row: index },
+            |construction| {
+                lower_equation_row(
+                    construction,
+                    discrete_values,
+                    coordinates,
+                    functions,
+                    &input,
+                    (index, equation),
+                )
             },
         )?;
     }
+    Ok(())
+}
+
+/// Lower one flat equation row, by the route its analysis chose.
+fn lower_equation_row<'dae>(
+    construction: &mut dae::DaeConstruction<'dae>,
+    discrete_values: &mut DiscreteValueStaging<'dae>,
+    coordinates: &HashMap<VarName, Coordinate<'dae>>,
+    functions: &FunctionRegistry<'_, 'dae>,
+    input: &EquationRows<'_, 'dae>,
+    (index, equation): (usize, &flat::Equation),
+) -> Result<(), dae::DaeConstructionError> {
+    let owner = equation_owner_provenance(&equation.origin, equation.span)?;
+    let occurrence = input.component_occurrence(equation)?;
+    let generation = equation_generation(&equation.origin);
+    let owner_clock = input
+        .clocked_owners
+        .get(&index)
+        .map(|plan| input.clocks.id(plan, equation.span))
+        .transpose()?;
+    if let Some(plan) = input.multi_output.get(&index) {
+        crate::trace::row_routed(
+            index,
+            input.initialization,
+            crate::trace::RowRoute::MultiOutput,
+        );
+        lower_multi_output_equation(
+            construction,
+            coordinates,
+            functions,
+            equation,
+            plan,
+            (owner, occurrence),
+            (!input.initialization).then_some(MultiOutputDiscreteOwners {
+                discrete_values: &mut *discrete_values,
+                topology: input.topology,
+                owner_clock,
+            }),
+        )?;
+        return Ok(());
+    }
+    if let Some(plan) = input.records.get(&index) {
+        crate::trace::row_routed(index, input.initialization, crate::trace::RowRoute::Record);
+        lower_record_equation(
+            construction,
+            coordinates,
+            functions,
+            (equation, plan),
+            (owner, occurrence),
+            (!input.initialization).then_some(MultiOutputDiscreteOwners {
+                discrete_values: &mut *discrete_values,
+                topology: input.topology,
+                owner_clock,
+            }),
+        )?;
+        return Ok(());
+    }
+    lower_ordinary_equation(
+        construction,
+        discrete_values,
+        coordinates,
+        functions,
+        OrdinaryEquationRow {
+            input,
+            index,
+            equation,
+            occurrence,
+            owner,
+            generation,
+            owner_clock,
+        },
+    )?;
     Ok(())
 }
 

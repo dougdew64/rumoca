@@ -29,6 +29,7 @@ pub(super) fn lower_equation_systems<'dae>(
             .iter()
             .map(|definition| definition.row),
     );
+    record_set_aside_rows(analysis);
     lower_equations(
         construction,
         discrete_values,
@@ -153,4 +154,46 @@ fn initial_excluded_families(analysis: &Analysis) -> HashSet<usize> {
         .union(&analysis.initial_scalar_owned_families)
         .copied()
         .collect()
+}
+
+/// Tell the construction trace why each set-aside row produces nothing of its own in
+/// row-by-row lowering (`crate::trace`). Observation-only.
+fn record_set_aside_rows(analysis: &Analysis) {
+    use crate::trace::{RowExclusion, rows_excluded};
+    rows_excluded(
+        &analysis.continuous_family_rows,
+        false,
+        RowExclusion::StructuredFamily,
+    );
+    rows_excluded(
+        &analysis.clock_equation_rows,
+        false,
+        RowExclusion::ClockEquation,
+    );
+    rows_excluded(
+        &analysis.derived_parameter_rows,
+        false,
+        RowExclusion::DerivedParameter,
+    );
+    rows_excluded(
+        &analysis.initialization_family_rows,
+        true,
+        RowExclusion::StructuredFamily,
+    );
+    let initialization_set_aside: Vec<usize> = analysis
+        .initial_discrete_equation_rows
+        .iter()
+        .copied()
+        .chain(
+            analysis
+                .initial_parameter_equations
+                .iter()
+                .map(|definition| definition.row),
+        )
+        .collect();
+    rows_excluded(
+        &initialization_set_aside,
+        true,
+        RowExclusion::InitializationSetAside,
+    );
 }

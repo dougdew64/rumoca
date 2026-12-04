@@ -27,6 +27,7 @@ pub(super) fn lower_ordinary_equation<'dae>(
         owner_clock,
     } = row;
     if input.initialization {
+        crate::trace::row_routed(index, true, crate::trace::RowRoute::Initialization);
         let residual = lower_expression(
             construction,
             coordinates,
@@ -39,7 +40,22 @@ pub(super) fn lower_ordinary_equation<'dae>(
         })?;
         return Ok(());
     }
-    match input.partition(index, equation) {
+    let partition = input.partition(index, equation);
+    {
+        use crate::trace::RowRoute as R;
+        let route = match &partition {
+            EquationPartition::Continuous => Some(R::Continuous),
+            EquationPartition::DiscreteReal { .. } => Some(R::DiscreteReal),
+            EquationPartition::DiscreteValue(_) => Some(R::DiscreteValue),
+            EquationPartition::DiscreteElements(_) => Some(R::DiscreteElements),
+            EquationPartition::ConsumedDiscreteValue => Some(R::ConsumedByDiscreteConnection),
+            EquationPartition::MultiOutput { .. } => None,
+        };
+        if let Some(route) = route {
+            crate::trace::row_routed(index, false, route);
+        }
+    }
+    match partition {
         EquationPartition::Continuous => {
             let (source, generation) = match input.semi_linear.residual(index) {
                 Some(replacement) => (replacement, Some(dae::DaeGeneration::SemiLinearLowering)),
