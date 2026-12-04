@@ -4,29 +4,34 @@
   "question": "Instantiate has worked out every instance. What does the tree it hands to Flatten look like?",
   "stops": [
     {
+      "stage": "flatten",
+      "tree": "",
+      "text": "**The tree, at its root: Drivetrain itself.** Its children are the twelve parts the model declares: a voltage source, `R`, `L`, the motor `emf`, the ground, and the mechanical parts. Each row gives the part's type, how many equations its class holds, and how many flat equations Flatten made from it.\n\nThe root's class holds no equations of its own, only 12 `connect` statements. Its 65 flat equations all come from its parts; the equations Flatten makes from connections are not counted here."
+    },
+    {
       "stage": "instantiate",
       "path": ["classes", "1"],
-      "text": "**The root: Drivetrain itself**, a class instance with no owner (`owner_component_id` is null).\n\nInstantiate does not store a nested tree. It keeps two flat tables keyed by instance id, `classes` and `components`, and **the links between their rows are the tree**."
+      "text": "**How Instantiate actually stores that tree: not nested.** It keeps two flat tables keyed by instance id, `classes` and `components`. This row is the root, a class instance with no owner (`owner_component_id` is null).\n\nThe tree you just saw is drawn by following the links between rows: each component's `owner_class_id`, and each class instance's `owner_component_id`. Every edge in the picture is one of those links."
     },
     {
-      "stage": "instantiate",
-      "path": ["components", "15"],
-      "text": "**The resistor `R`**, a component whose `owner_class_id` is 1: it belongs to the root. Its `type_name` is the MSL `Resistor`, and its `qualified_name` is already the path `R`."
+      "stage": "flatten",
+      "tree": "R",
+      "text": "**The resistor `R`, opened.** Under it are the members the MSL Resistor and its base classes declare: `v` and `i`, the pins `p` and `n`, the parameters `R`, `T_ref` and `alpha`, and so on. Drivetrain's source declares only `R`; Instantiate made all of these.\n\nIts class holds **8 equations**, and Flatten made **7 flat equations and 1 assert** from them: the `assert` goes to a list of its own. They are lit on the right.\n\n`heatPort` is greyed: it is conditional on `useHeatPort`, which is false, so it does not exist."
     },
     {
-      "stage": "instantiate",
-      "path": ["classes", "16"],
-      "text": "**`R`'s class instance**: the Resistor class, instantiated once for `R` (`owner_component_id` 15).\n\nIt carries the Resistor's own equations, eight of them, still written in the class's local names: the first is `0 = p.i + n.i`, not `0 = R.p.i + R.n.i`. Renaming them is Flatten's job."
+      "stage": "flatten",
+      "tree": "R.p",
+      "text": "**`R.p`, the resistor's positive pin.** Its class holds no equations; a pin only declares the two variables `v` and `i`. A pin's equations come from the `connect` statements it appears in, which Flatten turns into the connection equations grouped by set on the right."
     },
     {
-      "stage": "instantiate",
-      "path": ["components", "18"],
-      "text": "**`R.v`**, a component of that class instance (`owner_class_id` 16), so it lives inside `R`. The source never writes `R.v`; Instantiate made it by instantiating the Resistor's member `v` for `R`."
+      "stage": "flatten",
+      "tree": "R.p.v",
+      "text": "**Three levels down: `R.p.v`, a leaf.** A leaf is a variable of a built-in type, with no class body of its own, so it becomes one flat variable.\n\nIn the tables, its owner chain is: component 21 (`R.p.v`) is owned by class instance 20, which belongs to component 19 (`R.p`), owned by class instance 16, which belongs to component 15 (`R`), owned by class instance 1, the root. Following owner links upward from any component reaches the root."
     },
     {
-      "stage": "instantiate",
-      "path": ["components", "21"],
-      "text": "**Three levels down: `R.p.v`.** Its `owner_class_id` is 20, the class instance of the pin `R.p` (component 19), whose own owner is 16, `R`'s class instance, whose owner is `R`, which belongs to the root.\n\nFollowing owner links upward from any component reaches the root. That is the tree Flatten turns into one flat list."
+      "stage": "flatten",
+      "tree": "emf",
+      "text": "**The motor `emf`: a part with parts of its own.** Its class holds 9 equations and 2 connects, yet Flatten made **12** flat equations from it, because two of its sub-instances bring their own: `fixed` adds 1 and `internalSupport` adds 2.\n\nSo a node's count of flat equations is for its whole subtree, not only its own class. `support` is greyed for the same reason as `R.heatPort`: its condition is false."
     }
   ]
 }

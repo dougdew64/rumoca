@@ -48,6 +48,11 @@ subtree, and that count lights those equations on the right.
   `R`'s counts in Drivetrain's report, built from a real compile.
 - **Test craft:** a lazily built branch fills on its `toggle` event, which fires
   asynchronously, so a page test must wait a tick after opening one.
+- **A walk must stop on the picture, not on the data behind it** (Doug, 2026-12-04). The
+  first instance-tree walk stepped between rows of the raw tables, collapsed, and never
+  showed the tree's shape. A stop can now name a view's node (`WalkStop::tree`); it opens
+  the branches down to the node, closes those an earlier stop opened, and lights its
+  equations. One stop on the raw rows stays, to show how Rumoca actually stores it.
 
 ## Kind 2: an animation of Flatten (not yet built)
 
