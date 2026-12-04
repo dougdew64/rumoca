@@ -605,6 +605,13 @@ the next phase touches — is procedure and lives there.
 > follow; aggregates serve understanding of a stage, visualizations will be needed for the
 > algorithms. Lessons so far: `docs/visualizing-rumoca.md`.
 >
+> **The two surfaces have different readers (Doug, 2026-12-04).** *"VS Code is where I will
+> ask questions and learn. Egui is where I will use HRW as a person who understands Rumoca
+> and who is attempting to experiment with compilation and simulation for models of
+> interest."* So a summary may use Rumoca's terms without explaining them; the
+> explanation happens in the conversation, from an exported report. That is why report
+> parity matters, and why the views keep Rumoca's own names.
+>
 > ### ⟶ THE REPORT FOR RAMP-UP, EGUI AFTER IT — charter v1.20, Decision 20, narrowed 2026-12-03
 >
 > **While Doug ramps up, new views go into the compilation report**, a VS Code tab; egui
