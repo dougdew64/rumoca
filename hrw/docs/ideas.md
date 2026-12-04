@@ -7247,6 +7247,13 @@ first (some paths name 0.9.20).
 the whole loop once; (3) the rest, then HRW's evolution. Charter: Decisions 19 and 20 and the
 two-period plan (`DECISIONS.md`, *live HRW stays egui*) are where it would land once tried.
 
+**Answers become collapsible Q&A blocks (Doug, 2026-12-04).** When a chat exchange settles
+something fundamental, Claude proposes a `<details><summary>Question: …</summary>` block at the
+point in the chapter where the question arises; Doug says yes or no. It is a docs-only commit,
+rendered once with `hrw --guide <chapter>` so its code links are checked. Rewrite the answer to
+stand alone, keep code links, label analogies, and keep any unverified generalisation as a
+stated limit. First one: `flatten.md`, *why is a class instance "owned" by a component?*
+
 **Relates to:** #93 (Find variable in the source, and the report's Source section), #92, the
 ila project (the living-textbook pattern), `docs/question-ledger.md`.
 
