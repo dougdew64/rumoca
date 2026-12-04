@@ -65,14 +65,14 @@
 //!
 //! # The default sub-view is the leftmost tab
 //!
-//! Flatten reads `Equations | Source Map | Connections ▶ | Tree` and the other two read
-//! `Tree | …`, which looks like two different conventions until you check
-//! [`Viewport::default`](crate::stage_view::Viewport): Flatten opens on `Equations`,
-//! Events and Initialization open on `Tree`. **The rule is "the default is leftmost", and
-//! Tree's position is a consequence of it** — generic where it is the fallback, first
+//! Flatten reads `Source & equations | Connections ▶ | Tree`, DAE `Equations | Source Map |
+//! Tree`, and Events `Tree | …`, which looks like two different conventions until you
+//! check [`Viewport::default`](crate::stage_view::Viewport): Flatten opens on its readable
+//! view, DAE on `Equations`, Events on `Tree`. **The rule is "the default is leftmost",
+//! and Tree's position is a consequence of it** — generic where it is the fallback, first
 //! where it is the landing place. Asserted by
 //! `the_default_sub_view_is_the_leftmost_tab_of_its_row`, because the rule is invisible in
-//! any one row and only a reader who compares all three can see it at all.
+//! any one row and only a reader who compares them can see it at all.
 
 use eframe::egui;
 
@@ -88,6 +88,9 @@ use crate::worker::StageKind;
 /// Every field is `pub(crate)` so a test can build one field-by-field.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct FlattenContent {
+    /// Flatten produced a value, so its readable view (`crate::flatten_view::build`)
+    /// has equations to show.
+    pub(crate) view: bool,
     /// The model has `connect()` statements to expand. A hand-written model has none, and
     /// shows no empty tab.
     pub(crate) connections: bool,
@@ -121,6 +124,7 @@ pub(crate) fn flatten_view_available(v: FlattenView, have: FlattenContent) -> bo
     match v {
         // Falls back to the generic tree, which every stage has.
         FlattenView::Tree => true,
+        FlattenView::Source => have.view,
         FlattenView::Connections => have.connections,
     }
 }
@@ -157,16 +161,16 @@ pub(crate) fn instantiate_view_available(v: InstantiateView, have_view: bool) ->
 // `ic_plan` solve sequence, which v0.10.0 does not publish. See `stage_view.rs` for
 // why the enum went rather than keeping a one-variant version.
 
-/// The Flatten stage's sub-view row: the tree, or the connection replay.
+/// The Flatten stage's sub-view row: the readable view, the connection replay, the tree.
 ///
 /// Returns `flatten_ready`: whether the row is drawn, which the caller's pane dispatch
-/// gates on. Drawn only for a model with `connect()` statements; otherwise the stage is
-/// its tree, as a tree-only stage is.
+/// gates on. With neither a Flatten value nor connections there is nothing beside the
+/// tree, and no row.
 ///
-/// The clamp runs first, so a `Connections` selection carried from a model that had
-/// connections to one that has none falls back to `Tree` rather than surviving in the
-/// capture while the tree is on screen (see [`dae_row_ui`] for the stranding defect the
-/// clamp exists for).
+/// The clamp runs first, so a selection carried from a model that offered it to one that
+/// does not falls back to the landing view rather than surviving in the capture while
+/// another pane is on screen (see [`dae_row_ui`] for the stranding defect the clamp
+/// exists for).
 pub(crate) fn flatten_row_ui(
     ui: &mut egui::Ui,
     stage: StageKind,
@@ -177,19 +181,48 @@ pub(crate) fn flatten_row_ui(
         return false;
     }
     if !flatten_view_available(*view, have) {
-        *view = FlattenView::Tree;
+        *view = if have.view {
+            FlattenView::Source
+        } else {
+            FlattenView::Tree
+        };
     }
-    if !have.connections {
+    if !have.view && !have.connections {
         return false;
     }
     ui.horizontal(|ui| {
-        ui.selectable_value(view, FlattenView::Tree, "Tree");
-        ui.selectable_value(view, FlattenView::Connections, "Connections \u{25b6}")
-            .on_hover_text(
-                "Watch connect() statements become equations. A potential set \
-                 of n variables yields n-1 equalities; a flow set of the same \
-                 n yields one sum-to-zero equation (Kirchhoff).",
-            );
+        // **Every tab is drawn iff the predicate approves it**, so a tab that exists and a
+        // link that is honoured cannot disagree.
+        for (v, label, hover) in [
+            (
+                FlattenView::Source,
+                "Source & equations",
+                Some(
+                    "The model as written beside the equations Flatten made of it, grouped \
+                     by origin; a connect line lights its connection set. The tree Flatten \
+                     is given is the left column's other tab. The compilation report draws \
+                     the same view.",
+                ),
+            ),
+            (
+                FlattenView::Connections,
+                "Connections \u{25b6}",
+                Some(
+                    "Watch connect() statements become equations. A potential set \
+                     of n variables yields n-1 equalities; a flow set of the same \
+                     n yields one sum-to-zero equation (Kirchhoff).",
+                ),
+            ),
+            (FlattenView::Tree, "Tree", None),
+        ] {
+            if !flatten_view_available(v, have) {
+                continue;
+            }
+            let r = ui.selectable_value(view, v, label);
+            if let Some(hover) = hover {
+                r.on_hover_text(hover);
+            }
+        }
     });
     ui.separator();
     true
@@ -325,7 +358,7 @@ mod tests {
     ///
     /// Written out rather than derived: they are the strings on screen, and the
     /// leftmost-is-default rule below is a claim about this order.
-    const FLATTEN_TABS: &[&str] = &["Tree", "Connections \u{25b6}"];
+    const FLATTEN_TABS: &[&str] = &["Source & equations", "Connections \u{25b6}", "Tree"];
     const DAE_TABS: &[&str] = &["Equations", "Source Map", "Tree"];
     const EVENTS_TABS: &[&str] = &["Tree", "pre() lowering \u{25b6}"];
     // `INIT_TABS` went 2026-11-04 with the Initialization row: the stage is tree-only
@@ -364,7 +397,10 @@ mod tests {
             let v = Viewport::default();
             Rows {
                 stage,
-                have: FlattenContent { connections: true },
+                have: FlattenContent {
+                    view: true,
+                    connections: true,
+                },
                 dae_have: DaeContent {
                     equation_sheet: true,
                     source_map: true,
@@ -531,9 +567,7 @@ mod tests {
         );
     }
 
-    /// The Connections tab exists only for a model with `connect()` statements, and
-    /// without it Flatten has no row: a lone "Tree" tab would say a choice exists where
-    /// none does.
+    /// The Connections tab exists only for a model with `connect()` statements.
     ///
     /// A hand-written model has none, and an empty replay tab would invite the reader to
     /// conclude the expansion produced nothing.
@@ -543,11 +577,25 @@ mod tests {
         rows.have.connections = false;
         let h = draw(rows);
 
-        assert!(!h.state().gates.flatten, "no connect() statements, no row");
         assert!(
             h.query_by_label("Connections \u{25b6}").is_none(),
             "no connect() statements, no expansion tab",
         );
+        assert!(
+            h.query_by_label("Source & equations").is_some(),
+            "the rest of the row is unaffected",
+        );
+    }
+
+    /// No Flatten value and no connections: nothing beside the tree, so no row — a lone
+    /// "Tree" tab would say a choice exists where none does.
+    #[test]
+    fn the_flatten_row_needs_something_beside_the_tree() {
+        let mut rows = Rows::on(StageKind::Flatten);
+        rows.have = FlattenContent::default();
+        let h = draw(rows);
+        assert!(!h.state().gates.flatten, "nothing to offer, no row");
+        assert!(h.query_by_label("Tree").is_none());
     }
 
     /// The Events row needs a captured `pre()`-lowering trace.
@@ -583,6 +631,9 @@ mod tests {
         );
 
         let mut h = draw(Rows::on(StageKind::Flatten));
+        h.get_by_label("Tree").click();
+        h.run_steps(2);
+        assert_eq!(h.state().flatten, FlattenView::Tree);
         h.get_by_label("Connections \u{25b6}").click();
         h.run_steps(2);
         assert_eq!(h.state().flatten, FlattenView::Connections);
@@ -593,11 +644,11 @@ mod tests {
         assert_eq!(h.state().events, EventsView::PreLowering);
     }
 
-    /// **The default sub-view is the leftmost tab of its row**, in all three rows.
+    /// **The default sub-view is the leftmost tab of its row**, in every row.
     ///
-    /// Flatten ends with Tree and the other two begin with it, which reads as two
-    /// conventions until this rule is applied: Flatten opens on `Equations`, Events and
-    /// Initialization open on `Tree`, and each of those is drawn first. **The rule is
+    /// Flatten and DAE end with Tree and Events begins with it, which reads as two
+    /// conventions until this rule is applied: Flatten opens on its readable view, DAE on
+    /// `Equations`, Events on `Tree`, and each of those is drawn first. **The rule is
     /// invisible in any single row** — only a reader who compares all three can see it,
     /// which is exactly the kind of claim that belongs in a test rather than a comment.
     ///
@@ -673,8 +724,18 @@ mod tests {
         let h = draw(rows);
         assert_eq!(
             h.state().flatten,
+            FlattenView::Source,
+            "a Connections selection with no connections lands on the readable view",
+        );
+
+        let mut rows = Rows::on(StageKind::Flatten);
+        rows.have = FlattenContent::default();
+        rows.flatten = FlattenView::Connections;
+        let h = draw(rows);
+        assert_eq!(
+            h.state().flatten,
             FlattenView::Tree,
-            "with no connections Flatten is its tree, so the selection must say so",
+            "with nothing beside it Flatten is its tree, so the selection must say so",
         );
     }
 
@@ -797,6 +858,10 @@ mod tests {
         assert!(dae_view_available(DaeView::Tree, DaeContent::default()));
         assert!(!flatten_view_available(
             FlattenView::Connections,
+            FlattenContent::default()
+        ));
+        assert!(!flatten_view_available(
+            FlattenView::Source,
             FlattenContent::default()
         ));
         assert!(!dae_view_available(

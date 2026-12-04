@@ -91,6 +91,9 @@ pub(crate) struct CompileViewCaches {
     /// from this compile's stages and valid until the next, which is this cache's
     /// lifetime.
     pub(crate) instance_view: Option<Option<serde_json::Value>>,
+    /// Flatten's readable view (`flatten_view::build`), the same struct the report
+    /// embeds, built from this compile's stages and captured connection frames.
+    pub(crate) flatten_view: Option<Option<crate::flatten_view::FlattenView>>,
 }
 
 impl CompileViewCaches {

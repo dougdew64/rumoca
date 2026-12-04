@@ -84,6 +84,22 @@ missed opportunity" next to what an answer in chat layers on.
 - **Answers in chat are the specification.** The card was designed from a diagram drawn
   in answer to a question; the report should carry what the answers keep having to add.
 
+## Both views in live HRW too (2026-12-04)
+
+Live HRW's Instantiate and Flatten stages draw the report's views (`src/instance_anatomy.rs`,
+`src/flatten_readable.rs`) from the same Rust the page embeds.
+
+- **Move the words into Rust before drawing twice.** Group headings, hints and each tree
+  node's sentence lived in the page's script; they are now `flatten_view::GROUPS`,
+  `TreeNode::facts` and their neighbours, and both drawings print them. A test fixture
+  built as hand-written JSON broke at once, because it lacked the new fields. Build
+  fixtures from the Rust types, so they carry whatever `to_json` writes.
+- **A tab names a stage, and that is a claim about whose data it shows.** Flatten's
+  *Equations* tab drew the equation sheet, which is built from the DAE: 97 equations for
+  Drivetrain where Flatten made 94, and a state/algebraic split Flatten never makes. It
+  surfaced only when comparing the egui tabs with the report's view. The sheet now sits
+  under DAE, where every number on it is that stage's.
+
 ## Kind 2: an animation of Flatten (not yet built)
 
 To be recorded when built: the capture seam chosen in `rumoca-phase-flatten`, what the

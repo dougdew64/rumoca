@@ -5396,6 +5396,11 @@ impl App {
     /// drawn.
     fn flatten_content(&self) -> sub_view_rows::FlattenContent {
         sub_view_rows::FlattenContent {
+            // **`Ok` only.** A failed Flatten's value is its error payload, and a flagged
+            // one has a diagnostic the stage's own pane shows beside its tree; either way
+            // the readable view would take the pane and hide what went wrong
+            // (`ui_tests::a_failed_stage_with_only_an_error_shows_no_tree` caught it).
+            view: self.stages.flatten.value.is_some() && self.stages.flatten.outcome == Outcome::Ok,
             connections: !self.frames.connection.is_empty(),
         }
     }
@@ -5862,6 +5867,8 @@ impl App {
                             && self.viewport.instantiate == InstantiateView::Anatomy
                         {
                             self.instance_view_ui(ui);
+                        } else if flatten_ready && self.viewport.flatten == FlattenView::Source {
+                            self.flatten_readable_ui(ui);
                         } else if dae_ready && self.viewport.dae == DaeView::Equations {
                             self.equation_sheet_ui(ui);
                         } else if dae_ready && self.viewport.dae == DaeView::SourceMap {
@@ -7574,6 +7581,53 @@ impl App {
             })
         })
     }
+
+    /// The Flatten stage's readable view (`crate::flatten_readable`), from the same
+    /// struct the compilation report embeds (`crate::flatten_view::build`), built once
+    /// per compile.
+    fn flatten_readable_ui(&mut self, ui: &mut egui::Ui) {
+        if self.compile_views.flatten_view.is_none() {
+            self.compile_views.flatten_view = Some(self.build_flatten_view());
+        }
+        match self
+            .compile_views
+            .flatten_view
+            .as_ref()
+            .and_then(Option::as_ref)
+        {
+            Some(view) => {
+                crate::flatten_readable::flatten_view_ui(
+                    ui,
+                    view,
+                    &mut self.viewport.flatten_state,
+                );
+            }
+            None => {
+                ui.weak("Flatten produced no value, so there is nothing to draw.");
+            }
+        }
+    }
+
+    /// The view's data, built exactly as the report builds it: Flatten's value, the
+    /// connection frames captured during this compile, Resolve's root `connect`s, the
+    /// model's source, and the tree Instantiate gave Flatten.
+    fn build_flatten_view(&self) -> Option<crate::flatten_view::FlattenView> {
+        let flatten = self.stages.flatten.value.as_ref()?;
+        let mut view = crate::flatten_view::build(
+            flatten,
+            &self.frames.connection,
+            self.stages.resolve.value.as_ref(),
+            self.source.text.as_deref(),
+        );
+        let model = self.model.clone().unwrap_or_default();
+        view.tree = self
+            .stages
+            .instantiate
+            .value
+            .as_ref()
+            .and_then(|i| crate::instance_tree::build(i, Some(flatten), &model));
+        Some(view)
+    }
 }
 
 impl eframe::App for App {
@@ -8157,6 +8211,7 @@ impl SubView {
                 _ => return None,
             }),
             StageKind::Flatten => Self::Flatten(match slug {
+                "Source" => FlattenView::Source,
                 "Connections" => FlattenView::Connections,
                 "Tree" => FlattenView::Tree,
                 _ => return None,
