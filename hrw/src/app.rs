@@ -4839,12 +4839,11 @@ impl App {
     /// construction left no trace (a compile that stopped before it).
     fn build_dae_origins(&mut self) -> Option<crate::equation_sheet_view::SheetOrigins> {
         use crate::dae_construction::{DaeConstruction, EquationSource};
-        let dae = self.cached_dae.clone()?;
-        if self.frames.construction.is_empty() {
-            return None;
-        }
-        let flat_count = self.cached_flat.as_ref()?.equations.len();
-        let construction = DaeConstruction::build(&dae, &self.frames.construction, flat_count);
+        let construction = DaeConstruction::from_compile(
+            self.cached_dae.as_deref(),
+            self.cached_flat.as_ref(),
+            &self.frames.construction,
+        )?;
         if self.compile_views.flatten_view.is_none() {
             self.compile_views.flatten_view = Some(self.build_flatten_view());
         }

@@ -942,6 +942,22 @@ mod tests {
                 .any(|line| line.contains("no recorded input")),
             "every DAE equation has a recorded input: {summary:?}"
         );
+        // And the variables: Flatten's 97 unprefixed variables become 9 states and 88
+        // algebraics, which is what makes the model a DAE.
+        assert!(
+            summary.contains(
+                &"Flatten gave 124 variables: 97 variables with no variability prefix, 27 \
+                  parameters. DAE construction gave each a role: 9 states (an equation \
+                  takes their derivative), 88 algebraics, 27 parameters."
+            ),
+            "{summary:?}"
+        );
+        assert!(
+            summary
+                .iter()
+                .any(|line| line.starts_with("It built the event structure:")),
+            "{summary:?}"
+        );
 
         let overlay = report["stages"]
             .as_array()
