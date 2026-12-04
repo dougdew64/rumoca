@@ -830,7 +830,6 @@ mod tests {
         let html = std::fs::read_to_string(&pages[0]).unwrap();
         assert!(html.contains("<title>Guide: Flatten</title>"));
         for example in [
-            "drivetrain-instance-tree",
             "drivetrain-flatten",
             "drivetrain-r-v",
             "drivetrain-connect",
@@ -848,51 +847,6 @@ mod tests {
                 "{example}'s report was written"
             );
         }
-
-        // The instance-tree walk's prose names instance ids. A stop only has to
-        // resolve to be accepted, so hold the ids to what the prose says they are:
-        // a rebase that renumbers instances fails here, not in Doug's reading.
-        let report: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(
-                out_dir()
-                    .join("examples")
-                    .join("drivetrain-instance-tree.json"),
-            )
-            .unwrap(),
-        )
-        .unwrap();
-        let tree = report["stages"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|s| s["key"] == "instantiate")
-            .map(|s| &s["value"])
-            .unwrap();
-        let name = |v: &serde_json::Value| -> String {
-            v["qualified_name"]["parts"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|p| p[0].as_str().unwrap().to_owned())
-                .collect::<Vec<_>>()
-                .join(".")
-        };
-        let component = |id: &str| &tree["components"][id];
-        let class = |id: &str| &tree["classes"][id];
-        assert!(
-            class("1")["owner_component_id"].is_null(),
-            "classes.1 is the root"
-        );
-        assert_eq!(name(component("15")), "R");
-        assert_eq!(component("15")["owner_class_id"], 1);
-        assert_eq!(class("16")["owner_component_id"], 15);
-        assert_eq!(class("16")["equations"].as_array().unwrap().len(), 8);
-        assert_eq!(name(component("18")), "R.v");
-        assert_eq!(component("18")["owner_class_id"], 16);
-        assert_eq!(name(component("19")), "R.p");
-        assert_eq!(class("20")["owner_component_id"], 19);
-        assert_eq!(name(component("21")), "R.p.v");
-        assert_eq!(component("21")["owner_class_id"], 20);
 
         // The Flatten view's tree tab, from the same real compile: R's class holds 8
         // equations, which Flatten turns into 7 equations and 1 assert, and its
@@ -920,15 +874,130 @@ mod tests {
                 .any(|c| c["path"] == "R.heatPort" && c["disabled"] == true),
             "R.heatPort is shown disabled"
         );
+    }
 
-        // The instance-tree walk's tree stops quote these counts: the root's twelve
-        // parts and connects and 65 flat equations, R.p's empty class, and emf's
-        // 9 equations becoming 12 because `fixed` adds 1 and `internalSupport` 2.
-        let children = tree["children"].as_array().unwrap();
-        assert_eq!(children.len(), 12, "the root has twelve parts");
-        assert_eq!(tree["class_equations"], 0);
-        assert_eq!(tree["class_connections"], 12);
-        assert_eq!(tree["flat_equations"].as_array().unwrap().len(), 65);
+    /// **The Instantiate chapter builds**, and the numbers its prose and its
+    /// instance-tree walk quote hold in a real compile of Drivetrain. A stop only has
+    /// to resolve to be accepted, so the ids, counts and paths the prose names are held
+    /// here: a rebase that renumbers instances or changes a count fails here, not in
+    /// Doug's reading.
+    #[test]
+    #[cfg_attr(
+        not(feature = "slow-tests"),
+        ignore = "compiles the examples' specimens; run with --features slow-tests"
+    )]
+    fn the_instantiate_chapter_builds() {
+        let pages =
+            build_guide(Some("instantiate")).unwrap_or_else(|problems| panic!("{problems}"));
+        assert_eq!(pages.len(), 1);
+        let html = std::fs::read_to_string(&pages[0]).unwrap();
+        assert!(html.contains("<title>Guide: Instantiate</title>"));
+        assert!(html.contains("data-example=\"drivetrain-instance-tree\""));
+        let report: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(
+                out_dir()
+                    .join("examples")
+                    .join("drivetrain-instance-tree.json"),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let overlay = report["stages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["key"] == "instantiate")
+            .map(|s| &s["value"])
+            .unwrap();
+        let name = |v: &serde_json::Value| -> String {
+            v["qualified_name"]["parts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| p[0].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+                .join(".")
+        };
+        let components = overlay["components"].as_object().unwrap();
+        let classes = overlay["classes"].as_object().unwrap();
+        let component = |id: &str| &overlay["components"][id];
+        let class = |id: &str| &overlay["classes"][id];
+
+        // The id table and the walk's owner chain.
+        assert!(
+            class("1")["owner_component_id"].is_null(),
+            "classes.1 is the root"
+        );
+        assert_eq!(name(component("15")), "R");
+        assert_eq!(component("15")["owner_class_id"], 1);
+        assert_eq!(class("16")["owner_component_id"], 15);
+        assert_eq!(name(component("18")), "R.v");
+        assert_eq!(component("18")["owner_class_id"], 16);
+        assert_eq!(name(component("19")), "R.p");
+        assert_eq!(class("20")["owner_component_id"], 19);
+        assert_eq!(name(component("21")), "R.p.v");
+        assert_eq!(component("21")["owner_class_id"], 20);
+
+        // "48 class instances and 175 component instances", and R owns exactly one.
+        assert_eq!(classes.len(), 48);
+        assert_eq!(components.len(), 175);
+        let owned_by_r: Vec<&String> = classes
+            .iter()
+            .filter(|(_, c)| c["owner_component_id"] == 15)
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(owned_by_r, ["16"], "extends adds no class instance");
+        assert_eq!(class("16")["equations"].as_array().unwrap().len(), 8);
+
+        // Four pins share one definition, each with its own class instance.
+        let class_of = |path: &str| -> &serde_json::Value {
+            let id: u64 = components
+                .iter()
+                .find(|(_, c)| name(c) == path)
+                .map(|(id, _)| id.parse().unwrap())
+                .unwrap_or_else(|| panic!("{path}"));
+            classes
+                .values()
+                .find(|c| c["owner_component_id"] == id)
+                .unwrap_or_else(|| panic!("{path} has a class instance"))
+        };
+        let pins = ["src.p", "R.p", "L.p", "emf.p"].map(class_of);
+        assert!(
+            pins.iter()
+                .all(|c| c["class_def_id"] == pins[0]["class_def_id"])
+        );
+        let ids: std::collections::HashSet<String> =
+            pins.iter().map(|c| c["instance_id"].to_string()).collect();
+        assert_eq!(ids.len(), 4, "four class instances");
+
+        // The modification lands on R.R; the branch on `not useHeatPort` is recorded.
+        let rr = components.values().find(|c| name(c) == "R.R").expect("R.R");
+        assert_eq!(rr["binding_from_modification"], true);
+        assert_eq!(rr["binding"]["Terminal"]["token"]["text"], "0.5");
+        assert!(
+            !class("16")["parameter_branch_selections"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+
+        // The six disabled parts.
+        assert_eq!(
+            overlay["disabled_components"],
+            serde_json::json!([
+                "R.heatPort",
+                "emf.support",
+                "gear.support",
+                "r2t.supportR",
+                "r2t.supportT",
+                "mount.heatPort"
+            ])
+        );
+
+        // The walk's tree stops: the root's twelve parts and connects and 65 flat
+        // equations, R's 8 → 7 + 1, R.p's empty class, and emf's 9 equations becoming
+        // 12 because `fixed` adds 1 and `internalSupport` 2.
+        let tree = &report["flatten_view"]["tree"];
         let child = |n: &serde_json::Value, path: &str| -> serde_json::Value {
             n["children"]
                 .as_array()
@@ -938,6 +1007,15 @@ mod tests {
                 .unwrap_or_else(|| panic!("{path}"))
                 .clone()
         };
+        let r = &child(tree, "R");
+        assert_eq!(r["class_equations"], 8);
+        assert_eq!(r["flat_equations"].as_array().unwrap().len(), 7);
+        assert_eq!(r["flat_asserts"], 1);
+        let children = tree["children"].as_array().unwrap();
+        assert_eq!(children.len(), 12, "the root has twelve parts");
+        assert_eq!(tree["class_equations"], 0);
+        assert_eq!(tree["class_connections"], 12);
+        assert_eq!(tree["flat_equations"].as_array().unwrap().len(), 65);
         assert_eq!(child(r, "R.p")["class_equations"], 0);
         let emf = child(tree, "emf");
         assert_eq!(emf["class_equations"], 9);

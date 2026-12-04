@@ -5,72 +5,8 @@
 A Modelica model is a tree. Drivetrain is a voltage source, a resistor, an inductor, a motor
 (`emf`), a gear and a few mechanical parts, each an instance of a class from the Modelica
 Standard Library (MSL), and each class has members and equations of its own. Instantiate has
-already worked out every instance and every modification, so by now the tree is complete. But it
-is still a tree.
-
-```example
-drivetrain-instance-tree
-```
-
-<details><summary>Question: why is a class instance "owned" by a component? That is not how Java works.</summary>
-
-**Two kinds of instance.** Instantiate makes two kinds of thing, and both draw their ids
-([`InstanceId`](<code:crates/rumoca-core/src/ir_primitives.rs#pub struct InstanceId>)) from one
-counter:
-
-- A **component instance**
-  ([`InstanceData`](<code:crates/rumoca-ir-ast/src/instance.rs#pub struct InstanceData>)) is one
-  occurrence of a declaration, such as `R` or `R.v`. Its link up the tree is `owner_class_id`:
-  the class body that declares it.
-- A **class instance**
-  ([`ClassInstanceData`](<code:crates/rumoca-ir-ast/src/instance.rs#pub struct ClassInstanceData>))
-  is one copy of a class body (its equations, connects and inner declarations), made because one
-  component has that type. Its link is `owner_component_id`: the component whose type it is.
-  The root model has none, since no declaration made it.
-
-In Drivetrain: class 1 (the model's body) declares component 15 (`R`). Component 15 has class
-16, its own copy of the Resistor body, which declares component 18 (`R.v`).
-
-**Why "owned" fits.** Java objects are made with `new` and only referred to by fields, so they
-can be shared, reassigned and outlive the field. Modelica has none of that: a declaration *is*
-its part. So a class instance is the body that one declaration expands into; it is never shared
-and means nothing without that declaration. "Owner" here means parent in a tree, not lifetime.
-*(An analogy, not Rumoca's wording: a C++ member held by value, or a template stamped out once
-per use.)*
-
-**Types are shared; class instances are not.** Each class instance names the definition it
-copies (`class_def_id`). In Drivetrain four components (`src.p`, `R.p`, `L.p`, `emf.p`) share one
-pin definition and still get four class instances, each with its own `v` and `i`.
-
-**A modification is stored on the component it sets, not on the class instance.** Drivetrain
-writes `Resistor R(R = 0.5)`. Class 16 has no field for modifiers. The `0.5` becomes the
-`binding` of the component `R.R`, marked
-[`binding_from_modification`](<code:crates/rumoca-ir-ast/src/instance.rs#pub binding_from_modification>).
-*(Seen for this simple case; nested and `redeclare` modifiers have not been checked.)*
-
-**Instantiate does not rename; Flatten does.** Class 16 still holds the Resistor's equations as
-the library writes them (`R_actual`, `T_heatPort`, `i`, unprefixed). What the class instance
-supplies is the context: its place in the tree, which becomes the prefix `R.`, and the scope
-its names are looked up in. Flatten applies it in
-[`qualify_cr_inner`](<code:crates/rumoca-phase-flatten/src/qualify.rs#fn qualify_cr_inner(>).
-The model ends up in one namespace because it is one system of equations, and every unknown
-needs a unique name.
-
-**But copies exist for more than names.** Renaming alone would need no stored copies, only a
-walk that adds prefixes. Copies are needed because two uses of one class can have different
-*structure*. Class 16 records a
-[branch selection](<code:crates/rumoca-ir-ast/src/instance.rs#pub parameter_branch_selections>)
-on `not useHeatPort`: with `useHeatPort = false`, `R` has no heat port and supplies
-`T_heatPort = T` itself. A resistor with `useHeatPort = true` would get different equations.
-Parameters that size arrays or bound `for` loops, and `redeclare`, change structure the same
-way.
-
-**A dotted name is spelling, not identity.** Rumoca does not use names like `R.v` to decide
-what is the same variable. The `InstanceId` comment says ids are carried through Flat "so phase
-boundaries never reconstruct occurrence identity from rendered names." `R.v` is how the variable
-is written; instance 18 is what it is.
-
-</details>
+already worked out every instance and every modification (the Instantiate chapter walks the
+tree it builds), so by now the tree is complete. But it is still a tree.
 
 A simulator cannot work with a tree. It needs **one flat list of unknowns and one flat list of
 equations**, and nothing else. Flatten makes those two lists. Everything that follows (the DAE,
@@ -103,13 +39,36 @@ variable, joined with dots. The resistor `R`'s voltage is `R.v`; the voltage at 
 is `R.p.v`.
 
 **A path can name something the model's source never writes.** Drivetrain.mo declares `R` but
-never writes `R.v`. The member `v` is declared in the MSL resistor's base class, and Flatten
-gives each instance its own copy. If Drivetrain had two resistors, there would be two
-variables, `R1.v` and `R2.v`.
+never writes `R.v`. The member `v` is declared in the MSL resistor's base class; Instantiate
+made a copy of it for `R`, and Flatten gives that copy its path. If Drivetrain had two
+resistors, there would be two variables, `R1.v` and `R2.v`.
 
 ```example
 drivetrain-r-v
 ```
+
+<details><summary>Question: does a class instance exist so that Flatten can prefix every name?</summary>
+
+**Partly: it supplies the prefix, and Flatten does the renaming.** A class instance still holds
+its class's equations as the library writes them. `R`'s says `v = R_actual*i`, unprefixed. What
+it supplies is the context: its place in the tree, which becomes the prefix `R.`, and the scope
+its names are looked up in. Flatten applies that in
+[`qualify_cr_inner`](<code:crates/rumoca-phase-flatten/src/qualify.rs#fn qualify_cr_inner(>).
+The model needs one namespace because it is one system of equations, and every unknown needs a
+unique name.
+
+**But renaming alone would need no stored copies**, only a walk that adds prefixes. The copies
+exist because two uses of one class can differ in structure: a conditional part present in one
+and absent in the other, an `if` equation taking a different branch, an array sized by a
+different parameter. The Instantiate chapter's *Parts that do not exist* shows one in `R`.
+
+**A dotted name is spelling, not identity.** Rumoca does not decide what is the same variable
+by comparing names like `R.v`. The
+[`InstanceId`](<code:crates/rumoca-core/src/ir_primitives.rs#pub struct InstanceId>) comment
+says ids are carried through Flat "so phase boundaries never reconstruct occurrence identity
+from rendered names." `R.v` is how the variable is written; instance 18 is what it is.
+
+</details>
 
 ## Equations that components bring
 
