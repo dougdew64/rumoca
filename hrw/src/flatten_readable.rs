@@ -1,7 +1,12 @@
-//! **Live HRW's readable Flatten view** — the model as written beside the equations
-//! Flatten made of it, with the instance tree as the left column's other tab: the view
-//! the compilation report draws in its Flatten stage (Doug, 2026-12-04: bring the egui
-//! views "into functional parity with the static reports").
+//! **Live HRW's readable Flatten view** — the tree Flatten is given beside the equations
+//! Flatten made of it, the view the compilation report draws in its Flatten stage (Doug,
+//! 2026-12-04: bring the egui views "into functional parity with the static reports").
+//!
+//! **The model's source is the left-hand source view**, not a column here (Doug's "one
+//! source view", the same day). A `connect` line's number there is a link: `App` hands
+//! the click to [`FlattenViewState::light_connect`], and lights the lines this view's
+//! selection names ([`Lit::lines`]) through `specimen_source::LineLinks`. The report keeps
+//! its own source column, having no left-hand pane.
 //!
 //! **Drawn twice, computed once** (charter Decision 20). Everything shown comes from
 //! [`crate::flatten_view::FlattenView`], the struct whose `to_json` the report embeds:
@@ -13,7 +18,7 @@
 //! # Reading this file (written for Doug's Scenario 2: he may edit it)
 //!
 //! A straight sequence of egui calls in screen order: [`flatten_view_ui`] splits the
-//! pane, [`source_ui`] or [`tree_ui`] draws the left column, [`equations_ui`] the right.
+//! pane, [`tree_ui`] draws the left column, [`equations_ui`] the right.
 //! Clicks are collected into a [`Click`] while drawing and applied once at the end, so
 //! one frame never shows a selection half-applied. [`coloured`] turns a line and its
 //! colour runs into an egui `LayoutJob`, egui's "one label, many styles" text.
@@ -24,62 +29,69 @@ use egui::text::{LayoutJob, TextFormat};
 use crate::flatten_view::{FlattenView, Lit};
 use crate::instance_tree::TreeNode;
 
-/// The highlight behind a lit row: the report's `.lit` colour (`#c9644233`).
-const LIT: egui::Color32 = egui::Color32::from_rgba_premultiplied(0x28, 0x14, 0x0d, 0x33);
-
-/// Which tab the left column shows.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum LeftPane {
-    #[default]
-    Source,
-    Tree,
-}
+/// Under the equations when the model has source: where its `connect` lines are now.
+const CONNECT_HINT: &str = "Click a connect line\u{2019}s number in the source on the \
+     left to light the equations of its connection set.";
 
 /// What the reader has chosen in the view. Kept in the viewport, so returning to the
 /// stage finds the same rows lit.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct FlattenViewState {
-    pub(crate) left: LeftPane,
     /// The rows lit by the last click.
     pub(crate) lit: Lit,
     /// The tree node whose count was clicked, by instance path.
     pub(crate) lit_node: Option<String>,
     /// Bring the first lit equation into view on the next frame (then cleared).
     scroll_equations: bool,
-    /// Bring the first lit source line into view on the next frame (then cleared).
-    scroll_source: bool,
+    /// The source line to bring into view in the left-hand source, once `App` takes it
+    /// ([`Self::take_source_line`]).
+    source_line: Option<u32>,
+}
+
+impl FlattenViewState {
+    /// **A `connect` line's number was clicked in the left-hand source**: light the
+    /// equations of its sets, and the line. A line that is not a linked `connect` lights
+    /// nothing.
+    pub(crate) fn light_connect(&mut self, view: &FlattenView, line: u32) {
+        let Some(c) = view
+            .connects
+            .iter()
+            .find(|c| c.line == line && !c.sets.is_empty())
+        else {
+            return;
+        };
+        self.lit = view.lit_by_sets(&c.sets);
+        self.lit_node = None;
+        self.scroll_equations = true;
+    }
+
+    /// The source line an equation click asked the left-hand source to show, once.
+    pub(crate) fn take_source_line(&mut self) -> Option<u32> {
+        self.source_line.take()
+    }
 }
 
 /// A click, collected while drawing and applied after.
 enum Click {
-    /// A `connect` line: light its sets, and bring their equations into view.
-    Connect(Vec<usize>),
     /// An equation of a set: light the set, and bring its `connect` lines into view.
     Equation(usize),
     /// A tree node's count of flat equations.
     Subtree(String, Vec<usize>),
 }
 
-/// The whole view: the left column (source or tree) beside the equations.
+/// The whole view: the tree beside the equations (the equations alone when Instantiate
+/// left no tree).
 pub(crate) fn flatten_view_ui(ui: &mut egui::Ui, view: &FlattenView, state: &mut FlattenViewState) {
-    let has_source = view.source.is_some();
-    let has_tree = view.tree.is_some();
-    // Fall back to whichever left tab exists.
-    if state.left == LeftPane::Source && !has_source {
-        state.left = LeftPane::Tree;
-    }
-    if state.left == LeftPane::Tree && !has_tree {
-        state.left = LeftPane::Source;
-    }
-
     let full = ui.available_rect_before_wrap();
     let mut click: Option<Click> = None;
-    let right_rect = if has_source || has_tree {
+    let right_rect = if view.tree.is_some() {
         // Two equal columns, as the report's grid gives them.
         let half = (full.width() - 8.0) / 2.0;
         let left_rect = egui::Rect::from_min_size(full.min, egui::vec2(half, full.height()));
         let mut left = ui.new_child(egui::UiBuilder::new().max_rect(left_rect));
-        left_column_ui(&mut left, view, state, &mut click);
+        left.strong(crate::flatten_view::TREE_TITLE);
+        left.separator();
+        tree_ui(&mut left, view, state, &mut click);
         egui::Rect::from_min_max(egui::pos2(left_rect.max.x + 8.0, full.min.y), full.max)
     } else {
         full
@@ -88,19 +100,13 @@ pub(crate) fn flatten_view_ui(ui: &mut egui::Ui, view: &FlattenView, state: &mut
     equations_ui(&mut right, view, state, &mut click);
     ui.allocate_rect(full, egui::Sense::hover());
 
-    // The scroll requests were honoured by this frame's drawing.
+    // The scroll request was honoured by this frame's drawing.
     state.scroll_equations = false;
-    state.scroll_source = false;
     match click {
-        Some(Click::Connect(sets)) => {
-            state.lit = view.lit_by_sets(&sets);
-            state.lit_node = None;
-            state.scroll_equations = true;
-        }
         Some(Click::Equation(set)) => {
             state.lit = view.lit_by_sets(&[set]);
             state.lit_node = None;
-            state.scroll_source = true;
+            state.source_line = state.lit.lines.first().copied();
         }
         Some(Click::Subtree(path, equations)) => {
             state.lit = Lit {
@@ -114,99 +120,6 @@ pub(crate) fn flatten_view_ui(ui: &mut egui::Ui, view: &FlattenView, state: &mut
     }
 }
 
-/// The left column: a tab row when both panes exist, then the chosen pane.
-fn left_column_ui(
-    ui: &mut egui::Ui,
-    view: &FlattenView,
-    state: &mut FlattenViewState,
-    click: &mut Option<Click>,
-) {
-    use crate::flatten_view::{SOURCE_TITLE, TREE_TITLE};
-    ui.horizontal(|ui| {
-        if view.source.is_some() && view.tree.is_some() {
-            ui.selectable_value(&mut state.left, LeftPane::Source, SOURCE_TITLE);
-            ui.selectable_value(&mut state.left, LeftPane::Tree, TREE_TITLE);
-        } else if view.source.is_some() {
-            ui.strong(SOURCE_TITLE);
-        } else {
-            ui.strong(TREE_TITLE);
-        }
-    });
-    ui.separator();
-    match state.left {
-        LeftPane::Source => source_ui(ui, view, state, click),
-        LeftPane::Tree => tree_ui(ui, view, state, click),
-    }
-}
-
-/// The model's source, line by line, coloured; each linked `connect` line is a link.
-fn source_ui(
-    ui: &mut egui::Ui,
-    view: &FlattenView,
-    state: &FlattenViewState,
-    click: &mut Option<Click>,
-) {
-    let Some(lines) = view.source.as_ref() else {
-        return;
-    };
-    let no_colours = Vec::new();
-    // The first lit line is brought into view once, when an equation was clicked.
-    let mut scroll_pending = state.scroll_source;
-    egui::ScrollArea::both()
-        .id_salt("flatten_readable_source")
-        .auto_shrink(false)
-        .show(ui, |ui| {
-            for (i, text) in lines.iter().enumerate() {
-                let number = u32::try_from(i + 1).unwrap_or(u32::MAX);
-                let colours = view
-                    .source_colours
-                    .as_ref()
-                    .and_then(|c| c.get(i))
-                    .unwrap_or(&no_colours);
-                let connect = view
-                    .connects
-                    .iter()
-                    .find(|c| c.line == number && !c.sets.is_empty());
-                let lit = state.lit.lines.contains(&number);
-                let row = lit_frame(lit).show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 0.0;
-                        ui.label(
-                            egui::RichText::new(format!("{number:>4}  "))
-                                .monospace()
-                                .weak(),
-                        );
-                        match connect {
-                            Some(c) => {
-                                // Only the statement is the link, not its indentation.
-                                let indent = text.len() - text.trim_start().len();
-                                ui.label(egui::RichText::new(&text[..indent]).monospace());
-                                let job = coloured(ui, text, colours, indent, true);
-                                let link = ui
-                                    .add(egui::Label::new(job).sense(egui::Sense::click()))
-                                    .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                    .on_hover_text(
-                                        "Show the equations of the connection set(s) this \
-                                         connect belongs to",
-                                    );
-                                if link.clicked() {
-                                    *click = Some(Click::Connect(c.sets.clone()));
-                                }
-                            }
-                            None => {
-                                ui.label(coloured(ui, text, colours, 0, false));
-                            }
-                        }
-                    });
-                });
-                if lit && scroll_pending {
-                    row.response.scroll_to_me(Some(egui::Align::Center));
-                    scroll_pending = false;
-                }
-            }
-        });
-}
-
 /// The right column: the heading, the hint, then each origin group's equations.
 fn equations_ui(
     ui: &mut egui::Ui,
@@ -214,7 +127,7 @@ fn equations_ui(
     state: &FlattenViewState,
     click: &mut Option<Click>,
 ) {
-    use crate::flatten_view::{CONNECT_HINT, GROUPS, equation_note};
+    use crate::flatten_view::{GROUPS, equation_note};
     ui.strong(view.title());
     if view.source.is_some() {
         ui.weak(CONNECT_HINT);
@@ -242,7 +155,7 @@ fn equations_ui(
                         ui.horizontal(|ui| {
                             ui.add_space(12.0);
                             ui.label(egui::RichText::new(e.index.to_string()).monospace().weak());
-                            let job = coloured(ui, &e.text, &e.colours, 0, false);
+                            let job = coloured(ui, &e.text, &e.colours);
                             match e.set {
                                 Some(set) => {
                                     let r = ui
@@ -250,7 +163,7 @@ fn equations_ui(
                                         .on_hover_cursor(egui::CursorIcon::PointingHand)
                                         .on_hover_text(
                                             "Light the other equations of this connection set, \
-                                             and the connect lines that formed it",
+                                             and the connect lines that formed it in the source",
                                         );
                                     if r.clicked() {
                                         *click = Some(Click::Equation(set));
@@ -355,28 +268,20 @@ fn node_head_ui(
 /// A frame that paints the lit highlight behind its contents, or nothing.
 fn lit_frame(lit: bool) -> egui::Frame {
     let frame = egui::Frame::NONE;
-    if lit { frame.fill(LIT) } else { frame }
+    if lit {
+        frame.fill(crate::colors::LIT_FILL)
+    } else {
+        frame
+    }
 }
 
-/// `text[from..]` as one label of many colours: each run in `colours` (byte offsets
-/// into `text`) in its kind's colour, the rest in the default text colour, all in the
-/// monospace font. `link` underlines every run in the link colour, so a `connect`
-/// line looks like a link while keeping its colouring.
-fn coloured(
-    ui: &egui::Ui,
-    text: &str,
-    colours: &[crate::source_tokens::ColourSpan],
-    from: usize,
-    link: bool,
-) -> LayoutJob {
+/// `text` as one label of many colours: each run in `colours` (byte offsets into
+/// `text`) in its kind's colour, the rest in the default text colour, all in the
+/// monospace font.
+fn coloured(ui: &egui::Ui, text: &str, colours: &[crate::source_tokens::ColourSpan]) -> LayoutJob {
     let font = egui::TextStyle::Monospace.resolve(ui.style());
     let dark = ui.visuals().dark_mode;
     let plain = ui.visuals().text_color();
-    let underline = if link {
-        egui::Stroke::new(1.0, ui.visuals().hyperlink_color)
-    } else {
-        egui::Stroke::NONE
-    };
     let mut job = LayoutJob::default();
     let push = |job: &mut LayoutJob, piece: &str, color: egui::Color32| {
         job.append(
@@ -385,7 +290,6 @@ fn coloured(
             TextFormat {
                 font_id: font.clone(),
                 color,
-                underline,
                 ..Default::default()
             },
         );
@@ -394,7 +298,7 @@ fn coloured(
     // character boundaries, so every byte is painted exactly once.
     let mut runs: Vec<_> = colours.iter().collect();
     runs.sort_by_key(|c| c.start_byte);
-    let mut at = from.min(text.len());
+    let mut at = 0;
     for c in runs {
         let usable = c.start_byte >= at
             && c.end_byte <= text.len()
@@ -495,11 +399,13 @@ mod tests {
     }
 
     /// **The view says what the report says, and its clicks light what the report's
-    /// do**: a `connect` line lights its set's equation and itself; that equation
-    /// lights the set again; a tree node's count lights the equations of its subtree.
-    /// The headings and the node's sentence are the shared Rust strings.
+    /// do**: a `connect` line (clicked in the left-hand source, which hands it to
+    /// `light_connect`) lights its set's equation and itself; that equation lights the set
+    /// again and asks the source to show the line; a tree node's count lights the
+    /// equations of its subtree. The headings and the node's sentence are the shared Rust
+    /// strings.
     #[test]
-    fn clicking_a_connect_or_a_count_lights_what_flatten_made_of_it() {
+    fn a_connect_an_equation_or_a_count_lights_what_flatten_made_of_it() {
         let mut h = harness();
         assert!(
             h.query_by_label("What Flatten makes: 2 equations")
@@ -514,7 +420,16 @@ mod tests {
                 .is_some()
         );
 
-        h.get_by_label("connect(a.p, R.p);").click();
+        assert!(
+            h.query_by_label("connect(a.p, R.p);").is_none(),
+            "the source is the left-hand view's, not a column here",
+        );
+        {
+            let (view, state) = h.state_mut();
+            state.light_connect(view, 3);
+            assert_eq!(state.lit, Lit::default(), "line 3 is not a connect");
+            state.light_connect(view, 2);
+        }
         h.run_steps(2);
         assert_eq!(
             h.state().1.lit,
@@ -525,12 +440,17 @@ mod tests {
             "a connect line lights its set's equations and its own line",
         );
 
+        h.state_mut().1 = FlattenViewState::default();
         h.get_by_label("0 = a.p.v - R.p.v").click();
         h.run_steps(2);
         assert_eq!(h.state().1.lit.equations, vec![1]);
+        assert_eq!(
+            h.state_mut().1.take_source_line(),
+            Some(2),
+            "an equation of a set asks the source to show its connect line, once",
+        );
+        assert_eq!(h.state_mut().1.take_source_line(), None);
 
-        h.get_by_label(crate::flatten_view::TREE_TITLE).click();
-        h.run_steps(2);
         assert!(h.query_by_label(crate::flatten_view::TREE_HINT).is_some());
         assert!(
             h.query_by_label("1 equation in its class \u{2192} ")

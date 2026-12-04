@@ -1679,6 +1679,108 @@ fn the_file_the_dialog_returns_is_opened() {
     assert!(app.model_list.open_dialog.is_none());
 }
 
+/// **The one source view links into the stage view on screen** (2026-12-04): DAE's sheet
+/// links each line that produced equations and lights them; Flatten's view links each
+/// `connect` line and lights its set; any other stage links nothing.
+#[test]
+fn the_source_links_into_the_stage_view_on_screen() {
+    use crate::equation_sheet::{EquationCategory, EquationSheet, FormattedEquation, SourceLine};
+    let (mut app, _tx) = App::test_with_sender();
+    let eq = |index: usize, lines: Vec<u32>| FormattedEquation {
+        index,
+        text: format!("0 = x{index}"),
+        origin: String::new(),
+        category: EquationCategory::Component,
+        source_lines: lines,
+    };
+    app.cached_equation_sheet = Some(EquationSheet {
+        groups: vec![(
+            EquationCategory::Component,
+            vec![eq(0, vec![3]), eq(1, vec![5])],
+        )],
+        source_lines: vec![
+            SourceLine {
+                line_number: 3,
+                text: "x0 = 1;".to_owned(),
+                equation_indices: vec![0],
+                category: None,
+            },
+            SourceLine {
+                line_number: 4,
+                text: "// nothing".to_owned(),
+                equation_indices: Vec::new(),
+                category: None,
+            },
+        ],
+        ..Default::default()
+    });
+    app.stage = StageKind::Dae;
+    app.viewport.dae = DaeView::Equations;
+    let links = app.source_line_links();
+    assert!(
+        links.links.contains_key(&3),
+        "a line with equations is a link"
+    );
+    assert!(!links.links.contains_key(&4), "a line with none is not");
+    app.on_source_line_clicked(3);
+    assert_eq!(
+        app.dae_lit_equations(),
+        vec![0],
+        "the line lights its equations"
+    );
+    assert!(app.source_line_links().lit.contains(&3), "and itself");
+    app.on_source_line_clicked(3);
+    assert!(
+        app.dae_lit_equations().is_empty(),
+        "a second click clears it"
+    );
+    app.viewport.highlighted_eq_row = Some(1);
+    assert!(
+        app.source_line_links().lit.contains(&5),
+        "a selected equation lights the line it was written on",
+    );
+
+    // Flatten's readable view: a connect line lights its set.
+    use crate::flatten_view::{ConnectStatement, ConnectionSet, FlatEquation};
+    app.stage = StageKind::Flatten;
+    app.viewport.flatten = FlattenView::FlatEquations;
+    *app.stages.get_mut(StageKind::Flatten) = Stage::ok(serde_json::json!({}));
+    app.compile_views.flatten_view = Some(Some(crate::flatten_view::FlattenView {
+        equations: vec![FlatEquation {
+            index: 0,
+            text: "0 = a.p.v - b.p.v".to_owned(),
+            colours: Vec::new(),
+            origin: "connection",
+            detail: String::new(),
+            set: Some(0),
+        }],
+        sets: vec![ConnectionSet {
+            kind: "potential".to_owned(),
+            scope: String::new(),
+            variables: vec!["a.p.v".to_owned(), "b.p.v".to_owned()],
+        }],
+        connects: vec![ConnectStatement {
+            line: 2,
+            a: "a.p".to_owned(),
+            b: "b.p".to_owned(),
+            sets: vec![0],
+        }],
+        ..Default::default()
+    }));
+    let links = app.source_line_links();
+    assert_eq!(links.links.keys().copied().collect::<Vec<_>>(), vec![2]);
+    app.on_source_line_clicked(2);
+    assert_eq!(app.viewport.flatten_state.lit.equations, vec![0]);
+    assert!(app.source_line_links().lit.contains(&2));
+
+    app.stage = StageKind::Parse;
+    assert_eq!(
+        app.source_line_links(),
+        crate::specimen_source::LineLinks::default(),
+        "a stage view with no relation to the source links nothing",
+    );
+}
+
 fn make_app_with_stages(ok_through: StageKind) -> App {
     let ok_stage = Stage::ok(serde_json::json!({}));
     let empty = Stage::default();
@@ -2414,47 +2516,6 @@ fn an_animation_built_from_an_empty_report_says_the_model_has_none() {
              facts, and the message is the only thing that carries the difference",
         );
     }
-}
-
-/// The source map **says when the model has no source mapping**.
-///
-/// Finding C12, and it is reachable by a route worth knowing: the SourceMap
-/// sub-view is only *offered* when the sheet has source lines, but
-/// `Viewport::dae` survives a specimen change (it was `Viewport::flatten` until the
-/// sheet moved to DAE, 2026-12-04). Sit on SourceMap for a
-/// model that has one, load a model that does not, and this is what you see.
-///
-/// **Deferred as needing a compile, and that was wrong.** `EquationSheet`
-/// derives `Default` and its fields are public, so the state is one struct
-/// literal away — the deferral was an assumption about the type, not a fact
-/// about it. Checking cost less than the deferral did.
-///
-/// Its sibling `"(no equation sheet)"` stays unreachable (C1): the only call
-/// site is gated on `dae_ready`, which *is* `cached_equation_sheet
-/// .is_some()`.
-#[test]
-fn the_source_map_reports_a_model_with_no_mapping() {
-    use egui_kittest::Harness;
-    use egui_kittest::kittest::Queryable;
-
-    let mut app = App::test_default();
-    // A sheet that exists but carries no source lines: the exact state a
-    // persisting sub-view lands the reader in.
-    app.cached_equation_sheet = Some(equation_sheet::EquationSheet::default());
-    app.viewport.dae = DaeView::SourceMap;
-
-    let mut h = Harness::builder()
-        .with_size(egui::Vec2::new(900.0, 700.0))
-        .build_ui_state(|ui, a: &mut App| a.source_map_ui(ui), app);
-    h.run_steps(2);
-
-    assert!(
-        h.query_by_label_contains("no source mapping available")
-            .is_some(),
-        "a sheet with no source lines must say so. Rendering blank here is worse than \
-         elsewhere: the reader arrived on this sub-view by inertia, not by choosing \
-         it, so a blank pane looks like the tab they picked is broken",
-    );
 }
 
 #[test]
@@ -4935,7 +4996,7 @@ fn a_link_into_a_non_report_stage_applies_its_sub_view() {
             StageKind::Flatten,
             SubView::Flatten(FlattenView::Connections),
         ),
-        (StageKind::Dae, SubView::Dae(DaeView::SourceMap)),
+        (StageKind::Dae, SubView::Dae(DaeView::Tree)),
     ] {
         let (mut app, _tx) = App::test_with_sender();
         app.stage = stage;
@@ -5117,9 +5178,9 @@ fn give_flatten_every_tab(app: &mut App) {
 fn a_link_to_a_sub_view_this_model_lacks_is_refused() {
     for (missing, stage, sub) in [
         (
-            "source map",
-            StageKind::Dae,
-            SubView::Dae(DaeView::SourceMap),
+            "flat equations",
+            StageKind::Flatten,
+            SubView::Flatten(FlattenView::FlatEquations),
         ),
         (
             "connections",
@@ -5129,15 +5190,17 @@ fn a_link_to_a_sub_view_this_model_lacks_is_refused() {
     ] {
         let (mut app, _tx) = App::test_with_sender();
         app.stage = stage;
-        // A sheet, so the DAE row draws — but neither of the two conditional tabs.
-        app.cached_equation_sheet = Some(crate::equation_sheet::EquationSheet::default());
+        // No Flatten value and no connection frames, so neither conditional tab exists.
+        // (DAE's conditional tab, Source Map, was the first case until it went on
+        // 2026-12-04; DAE has none now.)
+        app.viewport.flatten = FlattenView::Tree;
         app.pending_sub_view = Some(sub);
 
         app.apply_pending_view_and_seek();
 
         assert_eq!(
-            (app.viewport.flatten, app.viewport.dae),
-            (FlattenView::default(), DaeView::Equations),
+            app.viewport.flatten,
+            FlattenView::Tree,
             "a link naming a {missing} view this model has no tab for must be refused, \
              not applied to a pane that will report its own absence",
         );
@@ -5894,6 +5957,7 @@ fn link_slugs_and_capture_names_are_the_same_vocabulary() {
         (
             StageKind::Flatten,
             &[
+                flatten_view_name(FlattenView::FlatEquations),
                 flatten_view_name(FlattenView::Connections),
                 flatten_view_name(FlattenView::Tree),
             ],
@@ -5902,7 +5966,6 @@ fn link_slugs_and_capture_names_are_the_same_vocabulary() {
             StageKind::Dae,
             &[
                 dae_view_name(DaeView::Equations),
-                dae_view_name(DaeView::SourceMap),
                 dae_view_name(DaeView::Tree),
             ],
         ),
