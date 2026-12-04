@@ -328,12 +328,16 @@ pub const INSTANCE_VIEW_JS: &str = r#"
     return e;
   }
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  // Rumoca's own flag, by its own name. It is not "every modification": a binding
-  // written in an extends clause's modifier can leave it false (R.T in Drivetrain).
+  // Rumoca's own flag, by its own name. `extract_binding` (rumoca-eval-ast) sets it
+  // when the binding comes from the modification environment, the modifiers applied
+  // to this component from outside it. An extends clause's modifier is merged into the
+  // inherited declaration first, so it counts as the declaration's own (R.T).
   function modBadge() {
     const b = el('span', 'iv-mod', 'binding_from_modification');
-    b.title = 'Rumoca’s flag on this component. A binding written in an extends ' +
-      'clause’s modifier can leave it false; where each binding is written is shown beside it.';
+    b.title = 'Rumoca sets this when the binding comes from the modification environment: ' +
+      'modifiers applied to this component from outside it, such as R(R = 0.5) on R.R. ' +
+      'Flatten uses it to decide where to look up the binding’s names. An extends ' +
+      'clause’s modifier is merged into the inherited declaration first, so it does not set it.';
     return b;
   }
   // **Why a value is what it is, in the model's terms** (Doug, 2026-12-04: "a helpfully
@@ -349,7 +353,9 @@ pub const INSTANCE_VIEW_JS: &str = r#"
       out.push(`Its value is set by a modification, written at ${at(b)} (binding_from_modification).`);
     } else if (b && b.in_declaration === false) {
       out.push(`Its value is set by a modification written outside its declaration, at ${at(b)}. ` +
-        'Rumoca\u2019s binding_from_modification is false for it, so where the binding is written is the better guide.');
+        'Rumoca merged it into the declaration itself (as it does with an extends ' +
+        'clause\u2019s modifier), so it counts as the declaration\u2019s own binding and ' +
+        'binding_from_modification is false.');
     } else if (b && b.in_declaration === true) {
       out.push('Its value is its declaration\u2019s own default.');
     }
