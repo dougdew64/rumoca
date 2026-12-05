@@ -26,6 +26,12 @@ pub const REPLAY_CSS: &str = r#"
 .rp-frame .rp-weak { opacity: 0.65; }
 .rp-frame .rp-strong { font-weight: 600; }
 .rp-frame .rp-icon { font-size: 16px; margin-right: 0.4rem; }
+.rp-frame .rp-goal { font-style: italic; }
+.rp-frame .rp-warn { color: #c98a00; margin-top: 0.5rem; }
+.rp-frame table.rp-sequence { border-collapse: collapse; }
+.rp-frame table.rp-sequence td { padding: 0.05rem 0.6rem 0.05rem 0; }
+.rp-frame table.rp-sequence tr:nth-child(even) { background: #8881; }
+.rp-frame .rp-mono { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); }
 .rp-graph { position: relative; height: 65vh; border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px;
   overflow: hidden; cursor: grab; user-select: none; }
 .rp-graph svg { width: 100%; height: 100%; display: block; }
@@ -235,6 +241,31 @@ pub const REPLAY_JS: &str = r#"
       into.append(progress);
       if (!keep._graph) keep._graph = graph(r, keep);
       keep._graph._frame(f);
+    },
+    // **Tearing ▶** (`tearing_anim`): the step in egui's colour, the goal, what is torn
+    // and causal so far, the solve sequence, and the run-plan sentence.
+    TearingAnim(r, i, into) {
+      const f = r.frames[i];
+      const head = el('p', 'rp-strong');
+      head.append(el('span', 'rp-icon', f.icon));
+      const text = el('span', null, f.heading);
+      text.style.color = f.color;
+      head.append(text);
+      into.append(head);
+      const goal = el('p', 'rp-goal', r.goal);
+      goal.style.color = r.goal_color;
+      into.append(goal, el('p', null, f.torn), el('p', null, f.causal));
+      if (f.sequence.length) {
+        into.append(el('p', 'rp-strong', r.sequence_heading));
+        const table = el('table', 'rp-sequence');
+        for (const row of f.sequence) {
+          const tr = el('tr');
+          row.forEach((cell, k) => tr.append(el('td', k ? 'rp-mono' : null, cell)));
+          table.append(tr);
+        }
+        into.append(table);
+      }
+      if (f.run_plan) into.append(el('p', 'rp-warn', f.run_plan));
     },
     // **Matching ▶** (`matching_anim::frame_text`, `frame_marks`): the step, the goal,
     // how much is matched, and the matrix with the partial matching and the step marked.

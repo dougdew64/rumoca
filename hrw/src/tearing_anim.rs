@@ -310,11 +310,8 @@ impl TearingAnimation {
         let live = self.playback.live_state(arming);
 
         if self.playback.is_empty() && !arming {
-            ui.label("No algebraic loops in this model \u{2014} nothing to tear.");
-            ui.weak(
-                "Every BLT block is 1x1, so the system solves as a straight sequence of \
-                 assignments.",
-            );
+            ui.label(EMPTY);
+            ui.weak(EMPTY_NOTE);
             return false;
         }
 
@@ -549,16 +546,44 @@ fn render_step(ui: &mut egui::Ui, bf: &BlockFrame, names: &BlockNames) {
 /// block that has made causal. This is the "am I winning?" panel: a good tear
 /// is one that buys many causal assignments.
 fn render_running_state(ui: &mut egui::Ui, bf: &BlockFrame, names: &BlockNames) {
-    let n = names.unknowns.len();
+    let text = running_text(bf, names);
     ui.label(
-        egui::RichText::new(
-            "Goal: tear as few variables as possible \u{2014} each tear is one more unknown the \
-             nonlinear solver must iterate on.",
-        )
-        .italics()
-        .color(crate::colors::ANIM_EXPLORE),
+        egui::RichText::new(GOAL)
+            .italics()
+            .color(crate::colors::ANIM_EXPLORE),
     );
+    ui.add_space(4.0);
+    ui.label(text.torn);
+    ui.label(text.causal);
+    if text.sequence.is_empty() {
+        return;
+    }
+    ui.add_space(6.0);
+    ui.label(egui::RichText::new(SEQUENCE_HEADING).strong());
+    egui::Grid::new("tearing_causal_grid")
+        .num_columns(3)
+        .spacing([10.0, 2.0])
+        .striped(true)
+        .show(ui, |ui| {
+            for [number, equation, unknown] in &text.sequence {
+                ui.label(number);
+                ui.label(egui::RichText::new(equation).monospace());
+                ui.label(egui::RichText::new(unknown).monospace());
+                ui.end_row();
+            }
+        });
+}
 
+/// The state under the step, composed once for both surfaces (Decision 20).
+struct RunningText {
+    torn: String,
+    causal: String,
+    /// The solve sequence so far: number, equation, `→ unknown`.
+    sequence: Vec<[String; 3]>,
+}
+
+fn running_text(bf: &BlockFrame, names: &BlockNames) -> RunningText {
+    let n = names.unknowns.len();
     let torn: Vec<String> = bf
         .frame
         .tears_so_far
@@ -566,38 +591,68 @@ fn render_running_state(ui: &mut egui::Ui, bf: &BlockFrame, names: &BlockNames) 
         .map(|&v| name_of(&names.unknowns, v))
         .collect();
     let causal = bf.frame.causal_so_far.len();
-
-    ui.add_space(4.0);
-    ui.label(if torn.is_empty() {
-        "Nothing torn yet.".to_owned()
-    } else {
-        format!("Torn so far ({}): {}", torn.len(), torn.join(", "),)
-    });
-    ui.label(format!(
-        "{causal} of {n} equations made causal \u{2014} {} still tangled",
-        n.saturating_sub(causal),
-    ));
-
-    if bf.frame.causal_so_far.is_empty() {
-        return;
+    RunningText {
+        torn: if torn.is_empty() {
+            "Nothing torn yet.".to_owned()
+        } else {
+            format!("Torn so far ({}): {}", torn.len(), torn.join(", "))
+        },
+        causal: format!(
+            "{causal} of {n} equations made causal \u{2014} {} still tangled",
+            n.saturating_sub(causal),
+        ),
+        sequence: bf
+            .frame
+            .causal_so_far
+            .iter()
+            .enumerate()
+            .map(|(i, &(eq, var))| {
+                [
+                    format!("{}.", i + 1),
+                    name_of(&names.equations, eq),
+                    format!("\u{2192} {}", name_of(&names.unknowns, var)),
+                ]
+            })
+            .collect(),
     }
-    ui.add_space(6.0);
-    ui.label(egui::RichText::new("Solve sequence so far").strong());
-    egui::Grid::new("tearing_causal_grid")
-        .num_columns(3)
-        .spacing([10.0, 2.0])
-        .striped(true)
-        .show(ui, |ui| {
-            for (i, &(eq, var)) in bf.frame.causal_so_far.iter().enumerate() {
-                ui.label(format!("{}.", i + 1));
-                ui.label(egui::RichText::new(name_of(&names.equations, eq)).monospace());
-                ui.label(
-                    egui::RichText::new(format!("\u{2192} {}", name_of(&names.unknowns, var)))
-                        .monospace(),
-                );
-                ui.end_row();
-            }
-        });
+}
+
+/// The goal sentence, on both surfaces.
+const GOAL: &str = "Goal: tear as few variables as possible \u{2014} each tear is one more \
+     unknown the nonlinear solver must iterate on.";
+/// The solve sequence's heading, on both surfaces.
+const SEQUENCE_HEADING: &str = "Solve sequence so far";
+/// The pane's sentences when nothing was torn, shared with the report.
+const EMPTY: &str = "No algebraic loops in this model \u{2014} nothing to tear.";
+/// See [`EMPTY`].
+const EMPTY_NOTE: &str =
+    "Every BLT block is 1x1, so the system solves as a straight sequence of assignments.";
+
+impl TearingAnimation {
+    /// **The report's form** (Decision 20): every frame's step line (icon, egui's colour,
+    /// text), the state under it, and the block's run-plan sentence, from the functions
+    /// egui's pane draws with.
+    pub fn to_json(&self) -> serde_json::Value {
+        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        serde_json::json!({
+            "interval": FRAME_INTERVAL,
+            "goal": GOAL,
+            "goal_color": hex(crate::colors::ANIM_EXPLORE),
+            "sequence_heading": SEQUENCE_HEADING,
+            "empty": self.playback.is_empty().then_some(EMPTY),
+            "empty_note": self.playback.is_empty().then_some(EMPTY_NOTE),
+            "frames": self.playback.frames().iter().map(|bf| {
+                let names = self.blocks.get(bf.block).cloned().unwrap_or_default();
+                let (icon, color, summary) = step_style(bf, &names);
+                let t = running_text(bf, &names);
+                serde_json::json!({
+                    "icon": icon, "color": hex(color), "heading": summary,
+                    "torn": t.torn, "causal": t.causal, "sequence": t.sequence,
+                    "run_plan": names.run_plan,
+                })
+            }).collect::<Vec<_>>(),
+        })
+    }
 }
 
 #[cfg(test)]
