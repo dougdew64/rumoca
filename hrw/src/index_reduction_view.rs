@@ -31,6 +31,16 @@ pub struct KeptReduction {
     pub place: String,
 }
 
+impl KeptReduction {
+    /// Where it acted and in which lane, as both surfaces print it under the excerpt.
+    pub fn where_line(&self) -> String {
+        format!("{} \u{00b7} {} lane", self.place, self.lane)
+    }
+}
+
+/// The heading over the kept reductions, on both surfaces.
+pub const KEPT_HEADING: &str = "The reductions it kept";
+
 /// The stage's transformation, read from its record.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct IndexReductionView {
@@ -263,11 +273,11 @@ impl IndexReductionView {
         }
         if !self.kept.is_empty() {
             ui.add_space(4.0);
-            ui.strong("The reductions it kept");
+            ui.strong(KEPT_HEADING);
             for k in &self.kept {
                 ui.horizontal(|ui| {
                     ui.label(eframe::egui::RichText::new(&k.excerpt).monospace());
-                    ui.weak(format!("{} \u{00b7} {} lane", k.place, k.lane));
+                    ui.weak(k.where_line());
                 });
             }
         }
@@ -279,8 +289,10 @@ impl IndexReductionView {
     pub fn to_json(&self) -> Value {
         json!({
             "summary": self.summary(),
+            "kept_heading": KEPT_HEADING,
             "kept": self.kept.iter().map(|k| json!({
                 "lane": k.lane, "excerpt": k.excerpt, "place": k.place,
+                "where": k.where_line(),
             })).collect::<Vec<_>>(),
         })
     }

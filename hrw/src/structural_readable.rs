@@ -18,7 +18,7 @@ pub(crate) fn structural_summary_ui(ui: &mut egui::Ui, view: &StructuralView) ->
     }
     if !view.unmatched_equations.is_empty() {
         ui.add_space(6.0);
-        ui.strong("The equations left over");
+        ui.strong(crate::structural_view::EQUATIONS_LEFT_OVER);
         for u in &view.unmatched_equations {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(&u.id).monospace().weak());
@@ -34,7 +34,7 @@ pub(crate) fn structural_summary_ui(ui: &mut egui::Ui, view: &StructuralView) ->
             });
         }
         ui.add_space(4.0);
-        ui.strong("The unknowns left over");
+        ui.strong(crate::structural_view::UNKNOWNS_LEFT_OVER);
         ui.label(egui::RichText::new(view.unmatched_unknowns.join(", ")).monospace());
     }
     ui.add_space(8.0);

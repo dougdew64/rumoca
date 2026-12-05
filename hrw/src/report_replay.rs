@@ -58,6 +58,11 @@ pub const REPLAY_JS: &str = r#"
   }
   window.hrwReplay = function (box, replay, render) {
     const n = replay.frames.length;
+    if (n === 0) {
+      // Never offered empty (`replays_json`), but a player must not index frame 0.
+      box.append(el('p', 'rv-weak', replay.no_frames));
+      return;
+    }
     const controls = el('div', 'rp-controls');
     const play = el('button', null, '▶ Play');
     const reset = el('button', null, '⏮ Reset');
@@ -89,6 +94,8 @@ pub const REPLAY_JS: &str = r#"
     }
     function tick() {
       if (!playing) return;
+      // Hidden (another tab is showing): pause, rather than play on unseen.
+      if (box.offsetParent === null) { playing = false; show(); return; }
       if (cursor + 1 >= n) { playing = false; show(); return; }
       cursor += 1; show();
       timer = setTimeout(tick, Number(speed.value));
@@ -214,7 +221,7 @@ pub const REPLAY_JS: &str = r#"
         active.style.display = 'none';
       }
       rings.replaceChildren();
-      const hit = new Set((followed && r.follow[followed]) || []);
+      const hit = new Set((followed && Object.prototype.hasOwnProperty.call(r.follow, followed) && r.follow[followed]) || []);
       for (const i of hit) {
         svg('circle', { cx: r.nodes[i].x, cy: r.nodes[i].y, r: 0.36, fill: 'none', stroke: r.tracked_color, 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke' }, rings);
       }

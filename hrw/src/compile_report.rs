@@ -3,8 +3,11 @@
 //! `hrw --report --file <Model.mo>` (or `--msl <Qualified.Name>`) compiles the model
 //! on the same path the app's worker runs ([`crate::worker::compile_specimen`],
 //! [`crate::worker::WorkerState::compile_model_by_name`]) and writes what every
-//! compilation stage produced into one self-contained page: each stage's outcome,
-//! note and provenance, and its value as an expandable tree. No window opens.
+//! compilation stage produced into one self-contained page, laid out as live HRW's
+//! stage tabs and sub-view tabs (`DECISIONS.md`, 2026-12-04 night): each stage's
+//! outcome, note and provenance, its Summary, its value as an expandable tree, the
+//! stage-specific views and replays, the Simulation tab's run, and an embedded source
+//! panel. Only live debugging stays egui's. No window opens.
 //!
 //! # Why a report, and why it is shaped like Rumoca's
 //!
@@ -218,6 +221,8 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
     export_report_with_walk(
         &model,
         &source,
+        // Just compiled from this file, so reading it now reads what was compiled.
+        None,
         &stages,
         equation_sheet.as_ref(),
         &ReportCaptures {
@@ -269,6 +274,7 @@ pub fn followable_names(sheet: Option<&crate::equation_sheet::EquationSheet>) ->
 pub fn export_report(
     model: &str,
     source: &str,
+    source_text: Option<&str>,
     stages: &StageBundle,
     sheet: Option<&crate::equation_sheet::EquationSheet>,
     captures: &ReportCaptures<'_>,
@@ -280,6 +286,7 @@ pub fn export_report(
     export_report_with_walk(
         model,
         source,
+        source_text,
         stages,
         sheet,
         captures,
@@ -296,6 +303,7 @@ pub fn export_report(
 pub fn export_report_with_walk(
     model: &str,
     source: &str,
+    source_text: Option<&str>,
     stages: &StageBundle,
     sheet: Option<&crate::equation_sheet::EquationSheet>,
     captures: &ReportCaptures<'_>,
@@ -308,13 +316,8 @@ pub fn export_report_with_walk(
     // The names offered for following: the sheet's variables, as live HRW offers.
     let followable = &followable_names(sheet)[..];
     let mut data = report_data(model, source, stages, followable);
-    // What DAE construction made each DAE equation from (`crate::dae_construction`),
-    // from the trace this compile captured: drawn at the top of the DAE stage.
-    if let Some(construction) = construction {
-        data["dae_construction"] = construction.to_json();
-    }
     // What Simplify did (`crate::simplify_view`), from the Simplify stage's own record:
-    // drawn at the top of that stage.
+    // its Summary tab's lines, and the evidence its Transforms tab draws.
     let simplify = stages
         .simplify
         .value
@@ -342,7 +345,7 @@ pub fn export_report_with_walk(
         }
     }
     data["stage_summaries"] = serde_json::Value::Object(summaries);
-    // What Index reduction did (`crate::index_reduction_view`), at the top of that stage.
+    // What Index reduction did (`crate::index_reduction_view`): its Summary tab.
     if let Some(view) = stages
         .index_reduction
         .value
@@ -361,7 +364,7 @@ pub fn export_report_with_walk(
     {
         data["reduction_view"] = view.to_json();
     }
-    // What Structural found (`crate::structural_view`), drawn at the top of that stage.
+    // What Structural found (`crate::structural_view`): its Summary tab.
     if let Some(view) = stages
         .structural
         .value
@@ -389,8 +392,11 @@ pub fn export_report_with_walk(
     data["replays"] = replays_json(stages, captures, followable);
     // The model's source, for the page's source panel (Doug, 2026-12-04: the report
     // takes egui's left-hand source pane). A library model's page names no file, so it
-    // has none.
-    let text = std::fs::read_to_string(source).ok();
+    // has none. The text is the caller's when it has it (live HRW's source pane, so the
+    // panel is the text that window showed), else the file's.
+    let text = source_text
+        .map(str::to_owned)
+        .or_else(|| std::fs::read_to_string(source).ok());
     if let Some(text) = text.as_deref() {
         data["source_panel"] = source_panel_json(source, text);
         // *Find variable*'s first stop: each name's occurrences in that source, by
@@ -525,6 +531,7 @@ pub fn replays_json(
     let with_labels = |mut replay: serde_json::Value| {
         let n = replay["frames"].as_array().map_or(0, Vec::len);
         replay["labels"] = serde_json::json!(crate::report_replay::frame_labels(n));
+        replay["no_frames"] = serde_json::json!(crate::frame_label(0, 0, crate::LiveState::Idle));
         replay
     };
     let mut out = serde_json::Map::new();
@@ -727,10 +734,8 @@ pub fn source_panel_json(file: &str, text: &str) -> serde_json::Value {
 /// two tabs has no row, as in egui, where a lone tab would offer a choice that does not
 /// exist; such a stage shows its pane directly.
 ///
-/// **Only the sub-views the page can draw are listed.** Egui's other tabs — Spy-plot,
-/// Incidence, the animations, Connections, pre() lowering — arrive in the order Doug set
-/// (static views, then Simulation, then animations), each added here when the page can
-/// draw it.
+/// **A sub-view is listed where the page has its data**: every egui tab has a report
+/// form (live debugging aside), and a replay is listed where [`replays_json`] built one.
 pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
     use crate::stage_view::*;
     let has = |key: &str| !data[key].is_null();
@@ -1354,7 +1359,7 @@ a[href], a.code, a.fv-link, a.iv-go { color: var(--vscode-textLink-foreground, L
   text-decoration: underline; cursor: pointer; }
 a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
   color: var(--vscode-textLink-activeForeground, LinkText); }
-/* A stage's transformation, above its raw tree (DAE construction, Simplify). */
+/* A stage's transformation, in its own sub-view (Summary, Transforms). */
 .dc-summary { margin: 0.5rem 0 0.75rem; }
 .dc-summary p { margin: 0.25rem 0; }
 .dc-summary details { margin: 0.3rem 0; }
@@ -1420,9 +1425,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 .stage-tabs, .sub-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
 .stage-tabs { padding-bottom: 0.4rem; border-bottom: 1px solid var(--vscode-panel-border, #8884); }
 .sub-tabs { margin: 0.25rem 0 0.5rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--vscode-panel-border, #8884); }
-.stage-tabs button, .sub-tabs button { font: inherit; color: inherit; background: none; cursor: pointer;
+.stage-tabs .stage-tab, .stage-tabs button, .sub-tabs button { font: inherit; color: inherit; background: none; cursor: pointer;
   border: 1px solid transparent; border-radius: 4px; padding: 0.15rem 0.55rem; display: inline-flex; gap: 0.35rem; align-items: center; }
-.stage-tabs button.on, .sub-tabs button.on { border-color: var(--vscode-focusBorder, #8888);
+.stage-tabs .stage-tab.on, .stage-tabs button.on, .sub-tabs button.on { border-color: var(--vscode-focusBorder, #8888);
   background: var(--vscode-list-activeSelectionBackground, #8882); font-weight: 600; }
 .stage-tabs button.side-toggle { margin-right: 0.5rem; opacity: 0.6; }
 .stage-tabs button.side-toggle.on { opacity: 1; }
@@ -1472,7 +1477,11 @@ button.add { display: none; margin-left: 0.4rem; padding: 0 0.4rem; border: 1px 
   cursor: pointer; visibility: hidden; }
 .gather button.add { display: inline; }
 button.add::before { content: '+'; }
-.gather .leaf:hover > button.add, .gather summary:hover > button.add { visibility: visible; }
+.gather .leaf:hover > button.add, .gather summary:hover > button.add,
+.gather .stage-tab:hover > button.add, .gather .stage-tab:focus-within > button.add { visibility: visible; }
+.stage-tab:focus-visible, .sub-tabs button:focus-visible { outline: 2px solid var(--vscode-focusBorder, #c96442); }
+/* Weak text, wherever a view uses it. */
+.rv-weak { opacity: 0.65; }
 button.add-text { position: fixed; display: none; z-index: 10; padding: 3px 10px; border: 0; border-radius: 4px;
   font: 13px/1.4 system-ui, sans-serif; color: #fff; background: #c96442; cursor: pointer;
   box-shadow: 0 2px 6px rgba(0,0,0,.3); }
@@ -1505,6 +1514,9 @@ const JS: &str = r#"
     if (text !== undefined) e.textContent = text;
     return e;
   }
+  // A key's own value, never an inherited one: a Modelica name such as `valueOf` or
+  // `constructor` must not find `Object.prototype`'s.
+  const own = (o, k) => (o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 
   // The `+` that adds a row to the question. Hidden by CSS unless the page is in
   // a VS Code tab (`body.gather`); one delegated handler below serves them all.
@@ -1598,6 +1610,16 @@ const JS: &str = r#"
   // (and across reports, where the page may keep local storage).
   const splitter = el('div', 'splitter');
   splitter.title = 'Drag to resize the source panel; double-click to restore its width';
+  splitter.setAttribute('role', 'separator');
+  splitter.setAttribute('aria-orientation', 'vertical');
+  splitter.tabIndex = 0;
+  // The keyboard's way to resize: arrows move the boundary 24px.
+  splitter.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    setSideWidth(side.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? -24 : 24));
+    remember(side.getBoundingClientRect().width);
+  });
   frame.append(side, splitter, area);
   const SIDE_KEY = 'hrw-report-side-width';
   const SIDE_MIN = 160, AREA_MIN = 320;
@@ -1632,23 +1654,26 @@ const JS: &str = r#"
   splitter.addEventListener('dblclick', () => { setSideWidth(null); remember(null); });
   const panel = window.hrwSourcePanel(side, data.source_panel || null, data.follow || {});
   const stageTabs = el('nav', 'stage-tabs');
+  stageTabs.setAttribute('role', 'tablist');
   // egui's View → Left panel.
   const sideToggle = el('button', 'side-toggle', 'Source');
   sideToggle.title = 'Show or hide the source panel (live HRW: View → Left panel)';
   sideToggle.classList.add('on');
+  sideToggle.setAttribute('aria-pressed', 'true');
   sideToggle.addEventListener('click', () => showSide(frame.classList.contains('no-side')));
   function showSide(on) {
     frame.classList.toggle('no-side', !on);
     sideToggle.classList.toggle('on', on);
+    sideToggle.setAttribute('aria-pressed', String(on));
   }
   stageTabs.append(sideToggle);
   area.append(stageTabs);
 
-  // A summary box: lines of prose Rust worded, then the note that the raw value
-  // follows.
+  // A summary box: lines of prose Rust worded. A stage with no summary has no Summary
+  // tab (`sub_view_tabs`); the guard keeps a missing one from stopping the page.
   function summaryBox(lines) {
     const box = el('div', 'dc-summary');
-    for (const line of lines) box.append(el('p', null, line));
+    for (const line of lines || []) box.append(el('p', null, line));
     return box;
   }
 
@@ -1827,6 +1852,9 @@ const JS: &str = r#"
       }
       panel.light(index === null ? [] : rows.get(index)._eq.source_lines);
     }
+    box._relight = function () {
+      if (selected !== null && rows.has(selected)) panel.light(rows.get(selected)._eq.source_lines);
+    };
     // The source panel's line numbers that link here (egui's `source_line_links`).
     box._lineLinks = function () {
       const links = new Map();
@@ -1846,7 +1874,7 @@ const JS: &str = r#"
     };
     // *Find variable*: egui's tokens for the followed name, and its row in the table.
     box._follow = function (name) {
-      followSpans = (name && sh.follow[name]) || {};
+      followSpans = (name && own(sh.follow, name)) || {};
       for (const row of rows.values()) drawRow(row._eq);
       for (const n of box.querySelectorAll('.sh-var')) n.classList.toggle('sh-followed', n.dataset.name === name);
     };
@@ -1912,10 +1940,11 @@ const JS: &str = r#"
       const sv = data.simplify_view;
       // The narrative is Simplify's Summary tab; this is the evidence under it.
       const box = el('div', 'dc-summary');
+      if (sv.nothing) box.append(el('p', 'rv-weak', sv.nothing));
       for (const t of sv.transforms) {
         if (!t.changed || !t.rewritten.length) continue;
         const d = el('details');
-        d.append(el('summary', null, `${t.name}: the ${t.rewritten.length} equations it rewrote`));
+        d.append(el('summary', null, t.heading));
         for (const r of t.rewritten) {
           const row = el('div', 'sv-rewrite');
           row.append(el('div', 'sv-id', `f_x[${r.owner}]`));
@@ -1926,17 +1955,24 @@ const JS: &str = r#"
         box.append(d);
       }
       if (sv.classes.length) {
-        box.append(el('p', null, `The alias classes quotient_aliases merged (${sv.classes.length}): each is a set of variables Rumoca found equal or opposite, through equations of the form a = b or a = −b; one representative stays and each other member is read through it.`));
+        { const h = el('p'); h.append(el('strong', null, sv.classes_heading)); box.append(h); }
+        box.append(el('p', 'rv-weak', sv.classes_note));
         for (const c of sv.classes) {
           const d = el('details');
-          d.append(el('summary', null, `${c.representative} stands for ${c.equations.length} other variable${c.equations.length === 1 ? '' : 's'}`));
+          d.append(el('summary', null, c.heading));
           for (const eq of c.equations) {
             const line = el('div');
             line.append(el('code', null, eq));
             d.append(line);
           }
+          if (c.retained) d.append(el('p', 'rv-weak', c.retained));
           box.append(d);
         }
+      }
+      // As egui: the classes the quotient found and left alone, with Rumoca's reason.
+      if (sv.unchanged.length) {
+        { const h = el('p'); h.append(el('strong', null, sv.unchanged_heading)); box.append(h); }
+        for (const line of sv.unchanged) box.append(el('div', null, line));
       }
       body.append(box);
     },
@@ -1954,11 +1990,11 @@ const JS: &str = r#"
         const iv = data.index_reduction_view;
         const box = summaryBox(iv.summary);
         if (iv.kept.length) {
-          box.append(el('p', null, 'The reductions it kept:'));
+          box.append(el('p', null, iv.kept_heading));
           for (const k of iv.kept) {
             const row = el('div', 'sv-rewrite');
             row.append(el('code', null, k.excerpt));
-            row.append(el('div', 'sv-id', `${k.place} · ${k.lane} lane`));
+            row.append(el('div', 'sv-id', k.where));
             box.append(row);
           }
         }
@@ -1969,14 +2005,15 @@ const JS: &str = r#"
       const sv = data.structural_view;
       const box = summaryBox(sv.summary);
       if (sv.unmatched_equations.length) {
-        box.append(el('p', null, 'The equations left over:'));
+        box.append(el('p', null, sv.equations_heading));
         for (const u of sv.unmatched_equations) {
           const row = el('div', 'sv-rewrite');
           row.append(el('div', 'sv-id', u.id));
           row.append(el('code', null, u.text));
           box.append(row);
         }
-        box.append(el('p', null, 'The unknowns left over: ' + sv.unmatched_unknowns.join(', ')));
+        box.append(el('p', null, sv.unknowns_heading));
+        box.append(el('code', null, sv.unmatched_unknowns.join(', ')));
       }
       body.append(box);
     },
@@ -2012,10 +2049,14 @@ const JS: &str = r#"
   const simulationTab = {
     key: 'simulation', name: 'Simulation', simulation: true,
     outcome: sim.simulated ? 'ok' : sim.error ? 'failed' : 'none',
-    provenance: sim.simulated || sim.error ? 'solver' : '', note: null, value: null,
+    provenance: '', note: null, value: null,
   };
   for (const stage of data.stages.concat([simulationTab])) {
-    const tab = el('button', 'stage-tab ' + stage.outcome);
+    // A focusable tab rather than a <button>, so the `+` inside it is not a button
+    // nested in a button (which HTML forbids and assistive technology misreads).
+    const tab = el('div', 'stage-tab ' + stage.outcome);
+    tab.setAttribute('role', 'tab');
+    tab.tabIndex = 0;
     tab.dataset.stage = stage.key;
     tab.dataset.stageName = stage.name;
     tab.title = stage.outcome + (stage.note ? ` — ${stage.note}` : '');
@@ -2042,10 +2083,12 @@ const JS: &str = r#"
         : [{ view: 'Plots', label: data.plots_label }])
       : (data.tabs && data.tabs[stage.key]) || [{ view: 'Tree', label: 'Tree' }];
     const subTabs = el('div', 'sub-tabs');
+    subTabs.setAttribute('role', 'tablist');
     if (row.length > 1) d.append(subTabs);
     const bodies = {};
     for (const t of row) {
       const button = el('button', 'sub-tab', t.label);
+      button.setAttribute('role', 'tab');
       button.dataset.view = t.view;
       if (t.hover) button.title = t.hover;
       subTabs.append(button);
@@ -2068,7 +2111,10 @@ const JS: &str = r#"
           markWithin(b.body);
         }
       }
-      for (const b of subTabs.children) b.classList.toggle('on', b.dataset.view === name);
+      for (const b of subTabs.children) {
+        b.classList.toggle('on', b.dataset.view === name);
+        b.setAttribute('aria-selected', String(b.dataset.view === name));
+      }
       // The source panel's links belong to the view on screen (egui's `LineLinks`).
       if (shown === stage.key) linkSource();
     };
@@ -2084,6 +2130,9 @@ const JS: &str = r#"
       if (e.target.closest('button.add, .follow-count')) return;
       select(stage.key);
     });
+    tab.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === tab) { e.preventDefault(); select(stage.key); }
+    });
     stageEls[stage.key] = { stage, d, tab };
     area.append(d);
   }
@@ -2096,6 +2145,9 @@ const JS: &str = r#"
     const flatten = view === 'FlatEquations' && at.d._flattenView;
     const sheet = view === 'EquationSheet' && at.d._sheet;
     panel.setLinks(flatten ? flatten._lineLinks() : sheet ? sheet._lineLinks() : null);
+    // Setting links clears what the last view lit; a sheet coming back re-lights its
+    // selection.
+    if (sheet && sheet._relight) sheet._relight();
   }
 
   // **Show one stage**, on its sub-view `view` if given, else the one it was on.
@@ -2106,6 +2158,7 @@ const JS: &str = r#"
     for (const [k, other] of Object.entries(stageEls)) {
       other.d.hidden = k !== key;
       other.tab.classList.toggle('on', k === key);
+      other.tab.setAttribute('aria-selected', String(k === key));
     }
     at.d._view(view || at.d._current());
     return at.d;
@@ -2131,7 +2184,7 @@ const JS: &str = r#"
   // or null when the page has no name resolution for its source (no claim of none).
   function sourceFound() {
     if (!followed || !follow.source) return null;
-    return follow.source[followed] || [];
+    return own(follow.source, followed) || [];
   }
 
   const input = el('input');
@@ -2183,7 +2236,7 @@ const JS: &str = r#"
       const d = document.getElementById('stage-' + stage.key);
       const byName = follow.mentions[stage.key];
       if (!followed) { d._chip.textContent = ''; d._chip.title = ''; continue; }
-      const paths = byName ? (byName[followed] || []) : null;
+      const paths = byName ? (own(byName, followed) || []) : null;
       if (paths === null) {
         d._chip.textContent = 'no IR';
         d._chip.title = 'This stage produced no value to search';
@@ -2863,6 +2916,19 @@ pub(crate) mod tests {
           out.delivered_status = document.querySelector('.tray .status').textContent;
           row.querySelector('button.add').click();
           out.after_delivery = window.__posted[window.__posted.length - 1];
+          // A stage tab is a focusable tab, not a button around a button: focused, its
+          // `+` shows (as on hover), and Enter selects it.
+          const parseTab = document.querySelector('.stage-tab[data-stage="parse"]');
+          out.tab_role = [parseTab.tagName, parseTab.getAttribute('role')];
+          out.nested_buttons = document.querySelectorAll('button button').length;
+          parseTab.focus();
+          out.focused_add = getComputedStyle(parseTab.querySelector('button.add')).visibility;
+          out.unfocused_add = getComputedStyle(
+            document.querySelector('.stage-tab[data-stage="flatten"] button.add')).visibility;
+          parseTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+          await wait(20);
+          out.enter_selects = [!document.getElementById('stage-parse').hidden,
+                               parseTab.getAttribute('aria-selected')];
           document.getElementById('test-result').textContent = JSON.stringify(out);
         })();
         </script>"#;
@@ -2907,6 +2973,14 @@ pub(crate) mod tests {
             "after delivery a + starts a new set: {}",
             out["after_delivery"]
         );
+        assert_eq!(out["tab_role"], serde_json::json!(["DIV", "tab"]));
+        assert_eq!(
+            out["nested_buttons"], 0,
+            "HTML forbids a button inside a button"
+        );
+        assert_eq!(out["focused_add"], "visible");
+        assert_eq!(out["unfocused_add"], "hidden");
+        assert_eq!(out["enter_selects"], serde_json::json!([true, "true"]));
 
         // Outside VS Code: the report draws, and offers nothing it cannot deliver.
         let plain = drive_page(
@@ -2980,6 +3054,52 @@ pub(crate) mod tests {
             follow["mentions"]["parse"].is_null(),
             "the default bundle's Parse has no value either"
         );
+    }
+
+    /// **A Modelica name that is also a JavaScript built-in finds only its own entries.**
+    /// `constructor` is a legal variable name, and `mentions[stage]["constructor"]` on a
+    /// plain object finds `Object`, whose `length` is 1: before the page's `own()` lookup,
+    /// following such a variable counted a phantom match in every stage.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn following_a_name_shaped_like_a_builtin_counts_only_real_matches() {
+        let mut data = follow_fixture();
+        data["follow"]["names"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!("constructor"));
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const input = document.querySelector('.follow input');
+          input.value = 'constructor'; input.dispatchEvent(new Event('change')); await wait(20);
+          const chips = {};
+          for (const t of document.querySelectorAll('.stage-tab')) {
+            chips[t.dataset.stage] = t.querySelector('.follow-count').textContent;
+          }
+          document.getElementById('test-result').textContent = JSON.stringify({
+            status: document.querySelector('.follow-status').textContent, chips,
+          });
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert!(
+            out["status"].as_str().unwrap().starts_with("0 found"),
+            "{}",
+            out["status"]
+        );
+        for (stage, chip) in out["chips"].as_object().unwrap() {
+            assert!(
+                !chip.as_str().unwrap().starts_with('1'),
+                "{stage} counted a phantom match: {chip}"
+            );
+        }
     }
 
     /// **Following on the page**, in real Chromium: choosing a name labels every

@@ -328,7 +328,7 @@ pub const MATRIX_JS: &str = r#"
       followLayer.replaceChildren();
       followBands.replaceChildren();
       followTop.replaceChildren();
-      const hit = name && m.follow ? m.follow[name] : undefined;
+      const hit = name && m.follow && Object.prototype.hasOwnProperty.call(m.follow, name) ? m.follow[name] : undefined;
       if (hit === undefined) return;
       if (spy) {
         for (const i of hit) {

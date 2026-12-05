@@ -11,7 +11,7 @@
 
 use eframe::egui;
 
-use crate::simplify_view::{AliasClass, SimplifyView, Transform};
+use crate::simplify_view::{AliasClass, CLASSES_NOTE, NOTHING_REWRITTEN, SimplifyView, Transform};
 
 /// The link from a rewritten equation back to the DAE equation it descends from.
 pub(crate) const DAE_LINK: &str = "\u{2190} in DAE";
@@ -25,6 +25,9 @@ pub(crate) fn simplify_view_ui(ui: &mut egui::Ui, view: &SimplifyView) -> Option
         .show(ui, |ui| {
             // The narrative is the stage's Summary tab (Doug, 2026-12-04); this view is
             // the evidence under it.
+            if !view.has_rewrites() {
+                ui.weak(NOTHING_REWRITTEN);
+            }
             for (ordinal, t) in view.transforms.iter().enumerate() {
                 if t.changed && !t.rewritten.is_empty() {
                     transform_ui(ui, ordinal, t, &mut clicked);
@@ -32,27 +35,17 @@ pub(crate) fn simplify_view_ui(ui: &mut egui::Ui, view: &SimplifyView) -> Option
             }
             if !view.classes.is_empty() {
                 ui.add_space(8.0);
-                ui.strong(format!(
-                    "The alias classes quotient_aliases merged ({})",
-                    view.classes.len()
-                ));
-                ui.weak(
-                    "Each class is a set of variables Rumoca found equal or opposite, through \
-                     equations of the form a = b or a = \u{2212}b. One representative stays; \
-                     each other member is read through it.",
-                );
+                ui.strong(view.classes_heading());
+                ui.weak(CLASSES_NOTE);
                 for (ordinal, class) in view.classes.iter().enumerate() {
                     class_ui(ui, ordinal, class);
                 }
             }
             if !view.unchanged.is_empty() {
                 ui.add_space(8.0);
-                ui.strong(format!(
-                    "Alias classes left unchanged ({})",
-                    view.unchanged.len()
-                ));
+                ui.strong(view.unchanged_heading());
                 for (members, reason) in &view.unchanged {
-                    ui.label(format!("{} \u{2014} {reason}", members.join(", ")));
+                    ui.label(SimplifyView::unchanged_line(members, reason));
                 }
             }
         });
@@ -61,58 +54,46 @@ pub(crate) fn simplify_view_ui(ui: &mut egui::Ui, view: &SimplifyView) -> Option
 
 /// One transform's rewritten equations, each before and after, in a collapsing section.
 fn transform_ui(ui: &mut egui::Ui, ordinal: usize, t: &Transform, clicked: &mut Option<usize>) {
-    egui::CollapsingHeader::new(format!(
-        "{}: the {} equations it rewrote",
-        t.name,
-        t.rewritten.len()
-    ))
-    .id_salt(("simplify_transform", ordinal))
-    .show(ui, |ui| {
-        for r in &t.rewritten {
-            ui.horizontal(|ui| {
-                ui.label(
-                    egui::RichText::new(format!("f_x[{}]", r.owner))
-                        .monospace()
-                        .weak(),
-                );
-                if let Some(owner) = r.dae_owner
-                    && ui
-                        .link(DAE_LINK)
-                        .on_hover_text("Select the DAE equation this one descends from")
-                        .clicked()
-                {
-                    *clicked = Some(owner);
-                }
-            });
-            ui.indent(("simplify_rewrite", ordinal, r.owner), |ui| {
-                ui.label(egui::RichText::new(&r.before).monospace().weak());
-                ui.label(egui::RichText::new(format!("\u{2192} {}", r.after)).monospace());
-            });
-        }
-    });
+    egui::CollapsingHeader::new(t.heading())
+        .id_salt(("simplify_transform", ordinal))
+        .show(ui, |ui| {
+            for r in &t.rewritten {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(format!("f_x[{}]", r.owner))
+                            .monospace()
+                            .weak(),
+                    );
+                    if let Some(owner) = r.dae_owner
+                        && ui
+                            .link(DAE_LINK)
+                            .on_hover_text("Select the DAE equation this one descends from")
+                            .clicked()
+                    {
+                        *clicked = Some(owner);
+                    }
+                });
+                ui.indent(("simplify_rewrite", ordinal, r.owner), |ui| {
+                    ui.label(egui::RichText::new(&r.before).monospace().weak());
+                    ui.label(egui::RichText::new(format!("\u{2192} {}", r.after)).monospace());
+                });
+            }
+        });
 }
 
 /// One alias class: the representative, and each member as the equation that makes it
 /// an alias.
 fn class_ui(ui: &mut egui::Ui, ordinal: usize, class: &AliasClass) {
-    egui::CollapsingHeader::new(format!(
-        "{} stands for {} other variable{}",
-        class.representative,
-        class.members.len(),
-        if class.members.len() == 1 { "" } else { "s" }
-    ))
-    .id_salt(("simplify_class", ordinal))
-    .show(ui, |ui| {
-        for equation in class.member_equations() {
-            ui.label(egui::RichText::new(equation).monospace());
-        }
-        if !class.retained_states.is_empty() {
-            ui.weak(format!(
-                "States that keep their role and their defining equation: {}",
-                class.retained_states.join(", ")
-            ));
-        }
-    });
+    egui::CollapsingHeader::new(class.heading())
+        .id_salt(("simplify_class", ordinal))
+        .show(ui, |ui| {
+            for equation in class.member_equations() {
+                ui.label(egui::RichText::new(equation).monospace());
+            }
+            if let Some(line) = class.retained_line() {
+                ui.weak(line);
+            }
+        });
 }
 
 #[cfg(test)]
@@ -178,5 +159,39 @@ mod tests {
         h.get_by_label("L.i stands for 1 other variable").click();
         h.run_steps(2);
         assert!(h.query_by_label("src.i = \u{2212}L.i").is_some());
+    }
+
+    /// **A Simplify that rewrote nothing says so** rather than drawing a blank view, and
+    /// the report carries the same sentence (`SimplifyView::to_json`'s `nothing`); a view
+    /// with rewrites carries none, and its headings are the ones egui draws.
+    #[test]
+    fn a_simplify_that_rewrote_nothing_says_so_on_both_surfaces() {
+        let mut idle = view();
+        idle.transforms[0].changed = false;
+        idle.transforms[0].rewritten.clear();
+        idle.classes.clear();
+        let mut h = Harness::builder()
+            .with_size(egui::Vec2::new(1200.0, 900.0))
+            .build_ui_state(
+                |ui, v: &mut SimplifyView| {
+                    simplify_view_ui(ui, v);
+                },
+                idle.clone(),
+            );
+        h.run_steps(2);
+        assert!(h.query_by_label(NOTHING_REWRITTEN).is_some());
+        assert_eq!(idle.to_json()["nothing"], NOTHING_REWRITTEN);
+
+        let busy = view().to_json();
+        assert!(busy["nothing"].is_null());
+        assert_eq!(
+            busy["transforms"][0]["heading"],
+            "quotient_aliases: the 1 equations it rewrote"
+        );
+        assert_eq!(
+            busy["classes"][0]["heading"],
+            "L.i stands for 1 other variable"
+        );
+        assert_eq!(busy["classes_note"], CLASSES_NOTE);
     }
 }

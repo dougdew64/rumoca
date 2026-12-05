@@ -113,19 +113,19 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**98 modules, 114,412 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**98 modules, 114,669 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,605 |
-| `app.rs` | 9,252 |
+| `app.rs` | 9,259 |
 | `app/tests.rs` | 8,203 |
 | `worker.rs` | 7,308 |
 | `doc_citations.rs` | 6,497 |
 | `bridge.rs` | 5,431 |
-| `compile_report.rs` | 4,673 |
+| `compile_report.rs` | 4,793 |
 | `fidelity.rs` | 3,319 |
-| `ui_tests.rs` | 2,123 |
+| `ui_tests.rs` | 2,122 |
 | `equation_sheet.rs` | 1,565 |
 | `lib.rs` | 1,520 |
 | `diagnostics.rs` | 1,502 |
@@ -179,23 +179,23 @@ showing 48 equations. They are derived now, and
 | `stage_view.rs` | 481 |
 | `instance_tree.rs` | 480 |
 | `promote.rs` | 452 |
+| `simplify_view.rs` | 434 |
 | `sweep_watchdog.rs` | 430 |
 | `error_summary.rs` | 410 |
 | `gate_policy.rs` | 408 |
 | `model_list.rs` | 402 |
+| `simulation_view.rs` | 382 |
 | `source_mentions.rs` | 375 |
+| `index_reduction_view.rs` | 371 |
+| `report_replay.rs` | 371 |
 | `dae_counts.rs` | 367 |
 | `report_matrix.rs` | 366 |
-| `report_replay.rs` | 364 |
-| `colors.rs` | 362 |
-| `simulation_view.rs` | 360 |
-| `index_reduction_view.rs` | 359 |
-| `simplify_view.rs` | 359 |
-| `structural_view.rs` | 358 |
+| `structural_view.rs` | 365 |
+| `colors.rs` | 351 |
 | `pointing.rs` | 335 |
 | `specimen_purpose.rs` | 316 |
 | `machine_policy.rs` | 311 |
-| `report_plot.rs` | 304 |
+| `report_plot.rs` | 308 |
 | `equation_text.rs` | 282 |
 | `report.rs` | 265 |
 | `test_support.rs` | 234 |
@@ -203,10 +203,10 @@ showing 48 equations. They are derived now, and
 | `worker/test_msl.rs` | 221 |
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
+| `simplify_readable.rs` | 197 |
 | `matrix_marks.rs` | 196 |
 | `main.rs` | 195 |
 | `report_source.rs` | 193 |
-| `simplify_readable.rs` | 182 |
 | `lab.rs` | 160 |
 | `json_read.rs` | 119 |
 | `stage_caches.rs` | 117 |
@@ -215,7 +215,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **114,412** |
+| **total** | **114,669** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -561,7 +561,7 @@ error a total is powerless to catch.
 |---|---|
 | 1 | Worker thread |
 | 2 | Library configuration |
-| 3 | The model list |
+| 3 | The models that can be opened |
 | 4 | Current selection + compilation results |
 | 5 | Navigation stack (↪ Go to <Class>; see `nav_view`'s module doc) |
 | 7 | Panels and windows toggled from the menu bar |
@@ -596,58 +596,29 @@ Three groups need more than a title:
 - **Deferred live debug spawn** is the breakpoint ack handshake, described in full under
   [§7](#algorithm-animation-steppers) — four cooperating layers, none of them optional.
 
-### Panel layout and UI modes
+### Panel layout
 
-HRW has three UI modes (`UiMode` enum), selectable from the **View** menu.
-All three share the same app state — the mode controls the left panel content:
+HRW has **one layout** since 2026-12-04 (`DECISIONS.md`, *one layout*): the three UI
+modes — Lab, Specimen and Debug — went, with the labs and the model list. The left panel
+shows the loaded model's **Source** (or its **Purpose** note, `SpecimenDetail`), and
+**View → Left panel** hides it to give the stage views the full width (`left_panel_open`),
+which was all Debug mode had been. Models are opened from **File → Open…** and **File →
+Open library model…**; **File → Reload** recompiles.
 
-| Mode       | Left panel                              | Right (center) panel |
-|------------|----------------------------------------|----------------------|
-| **Lab**   | End-to-end lab (rendered markdown)     | Stage tabs           |
-| **Specimen** | Specimen list (top ⅓) + narrative (bottom ⅔) | Stage tabs   |
-| **Debug**  | Hidden (VS Code alongside)             | Stage tabs           |
-
-**Lab mode** (fullscreen, no VS Code):
 ```
 ┌───────────────────────┬──────────────────────────────────┐
-│  Lab guide           │  [Specimen ▾] Log│Parse│...│Sim   │
-│  (rendered markdown)  ├──────────────────────────────────┤
-│                       │  Stage views                     │
-│                       │                                  │
+│  Source │ Purpose     │  Log│Parse│...│▶ Simulation      │
+│                       ├──────────────────────────────────┤
+│  (the model's .mo,    │  Summary│Tree│... (sub-views)    │
+│   lines linked to     │  Stage views                     │
+│   the stage on screen)│                                  │
 └───────────────────────┴──────────────────────────────────┘
-```
-
-**Specimen mode** (fullscreen, default):
-```
-┌───────────────────────┬──────────────────────────────────┐
-│  Specimens            │  [Specimen ▾] Log│Parse│...│Sim   │
-│  BouncingBall         ├──────────────────────────────────┤
-│  Drivetrain  ◄───┐    │  Stage views                     │
-│  ...              │    │                                  │
-│───────────────────│────│                                  │
-│  Narrative        │    │                                  │
-│  (rendered md)    │    │                                  │
-└───────────────────────┴──────────────────────────────────┘
-```
-
-**Debug mode** (HRW on right half, VS Code on left):
-```
-┌──────────────────────────────────────────────────────────┐
-│  [Specimen ▾] Log│Parse│Resolve│...│Simulation  [▶Play]   │
-├──────────────────────────────────────────────────────────┤
-│  Stage views (full width)                                 │
-│                                                          │
-└──────────────────────────────────────────────────────────┘
 ```
 
 Panels are added in **top → bottom → left → center** order. In egui,
 each panel claims space from what remains, so order determines layout.
 The `CentralPanel` automatically fills whatever space the left panel
 doesn't claim.
-
-A **specimen-switcher dropdown** (combo box) is embedded in the stage
-tab bar header, visible only in Debug mode — where the specimen list is
-hidden, this is the only way to switch specimens.
 
 ### Navigation links (`hrw://`)
 
@@ -1306,7 +1277,7 @@ see `docs/ideas.md` #9.
 HRW rendered **fixture labs** from `docs/fixture-labs/` in a Lab mode, one of three UI
 modes (Lab, Specimen, Debug). Doug retired it on 2026-12-04 (*"it never really worked
 all that well"*), and the modes with it: HRW has one layout, the left panel holding the
-model list and the source, with View → Left panel to hide it. The lab files remain
+model's source, with View → Left panel to hide it. The lab files remain
 until their useful content is folded into the guide's chapters; what still reads them
 is `lab::catalogue` (`CATALOGUE.md`) and the doc checkers, including the node-link
 checker (`node_link_check`). An `hrw://lab/…` link still parses, and following one
