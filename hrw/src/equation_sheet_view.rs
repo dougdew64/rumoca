@@ -44,6 +44,19 @@ pub(crate) const NO_SHEET: &str = "(no equation sheet)";
 /// See [`NO_SHEET`].
 pub(crate) const SHEET_HINT: &str = "Click an equation to see what it was made from and light \
      the source line it was written on.";
+/// [`SHEET_HINT`] when the compile recorded no origins: a click still lights the source
+/// line, and shows nothing it was made from, so the hint does not promise it.
+pub(crate) const SHEET_HINT_NO_ORIGINS: &str =
+    "Click an equation to light the source line it was written on.";
+
+/// The hint the sheet shows, on both surfaces: the full one only when origins exist.
+pub(crate) fn sheet_hint(origins: Option<&SheetOrigins>) -> &'static str {
+    if origins.is_some() {
+        SHEET_HINT
+    } else {
+        SHEET_HINT_NO_ORIGINS
+    }
+}
 /// See [`NO_SHEET`].
 pub(crate) const CONNECTOR_NOTE: &str =
     "Every one of these exists because two connectors were joined.";
@@ -207,7 +220,7 @@ pub(crate) fn sheet_json(
     json!({
         "header": header_line(sheet),
         "extras": extras_line(sheet),
-        "hint": SHEET_HINT,
+        "hint": sheet_hint(origins),
         "groups": groups,
         "flat_link": FLAT_EQUATION_LINK,
         "variables_heading": VARIABLES_HEADING,
@@ -273,7 +286,7 @@ pub(crate) fn equation_sheet_ui(
 
             // What DAE construction made of Flatten's equations is the stage's Summary tab
             // (Doug, 2026-12-04); the sheet is the evidence under it.
-            ui.weak(SHEET_HINT);
+            ui.weak(sheet_hint(origins));
 
             ui.add_space(8.0);
 
@@ -699,5 +712,23 @@ mod tests {
         h.get_by_label(FLAT_EQUATION_LINK).click();
         h.run_steps(2);
         assert_eq!(h.state().reported, Some(SheetClick::ShowFlatEquation(2)));
+        assert!(
+            h.query_by_label(SHEET_HINT).is_some(),
+            "with origins, the full hint"
+        );
+    }
+
+    /// **Without origins the hint promises only what a click does**: it lights the source
+    /// line, and there is nothing it was made from to show. The report's hint is the same
+    /// function's.
+    #[test]
+    fn without_origins_the_hint_does_not_promise_them() {
+        let h = draw(connector_sheet());
+        assert!(h.query_by_label(SHEET_HINT_NO_ORIGINS).is_some());
+        assert!(h.query_by_label(SHEET_HINT).is_none());
+        assert_eq!(
+            sheet_json(&connector_sheet(), None, &[])["hint"],
+            SHEET_HINT_NO_ORIGINS
+        );
     }
 }
