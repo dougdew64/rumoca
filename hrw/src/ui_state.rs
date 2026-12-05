@@ -1,5 +1,5 @@
-//! **Where the reader is, at the coarsest grain** — which mode is showing, which
-//! detail of a specimen, and the go-to-definition stack.
+//! **Where the reader is, at the coarsest grain** — which detail of a specimen is
+//! showing, and the go-to-definition stack.
 //!
 //! Lifted out of `app.rs` on 2026-08-19, fifth move of
 //! [`docs/app-split-plan.md`](../docs/app-split-plan.md).
@@ -11,16 +11,16 @@
 //! interleaved rather than clustered. Moving them deliberately is the tidy end of that
 //! accident.
 //!
-//! They also belong together on their own merits. `UiMode` says which pane is showing,
-//! `SpecimenDetail` says which face of a specimen, and `NavEntry` records where a jump
-//! came from — three answers to *where is the reader*, at a coarser grain than
-//! [`crate::stage_view`], which answers it within a single stage.
+//! They also belong together on their own merits. `SpecimenDetail` says which face of a
+//! specimen is showing and `NavEntry` records where a jump came from — answers to *where
+//! is the reader*, at a coarser grain than [`crate::stage_view`], which answers it within
+//! a single stage. (`UiMode`, the third, went with the modes on 2026-12-04.)
 
 use std::collections::BTreeMap;
 
 use crate::worker::DefInfo;
 
-/// What the bottom two-thirds of the Specimen mode LHS shows.
+/// What the left panel shows: the model's source, or its purpose note.
 ///
 /// `Debug` so the crash log can name it — the derived variant name is exactly
 /// the right thing to record, and hand-writing a second mapping would let the

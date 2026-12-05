@@ -294,8 +294,7 @@ const DEFAULT_LIBRARIES: &str = crate::manifest_path!("vendor", "msl");
 /// why the width is pinned and what the unpinned version did.
 pub(crate) const SETTINGS_WIDTH: f32 = 560.0;
 
-/// Fraction of available width used by the left panel (lab text or specimen
-/// list) in Lab and Specimen modes.
+/// Fraction of available width the left panel (the model's source) opens at.
 const LEFT_PANEL_WIDTH_FRACTION: f32 = 0.4;
 
 /// How far the divider may be dragged, as a fraction of the window.
@@ -3573,18 +3572,18 @@ impl App {
             HrwLink::LoadAndSwitch(name, kind, sub) => {
                 if let Some(path) = self.find_specimen(&name) {
                     // **Already loaded means switch, not recompile** — the rule the
-                    // left panel's `ModelListNav::Select` arm has always followed, and
-                    // which this arm did not. Doug, 2026-08-22: every `▶ Look` link in
+                    // model list's `ModelListNav::Select` arm followed (the list went on
+                    // 2026-12-04), and which this arm did not. Doug, 2026-08-22: every `▶ Look` link in
                     // a stop recompiled the specimen the previous link had just
                     // compiled, so running one lab paid a full compile per stop.
                     //
                     // **Nothing is lost by skipping it.** The workflow `open`'s comment
                     // protects — assemble context, arm a breakpoint, recompile to hit
-                    // it — belongs to `ModelListNav::Reload` ("Recompile" in the
-                    // context menu), which always compiles and is unaffected.
+                    // it — belongs to File → Reload (`App::reload_model`), which always
+                    // compiles and is unaffected.
                     //
                     // **Deliberately no mtime check**, though an edited specimen would
-                    // now show its previous compile. The left panel has never checked
+                    // now show its previous compile. Opening a model has never checked
                     // either, and a link path stricter than the panel would put the
                     // same inconsistency in a new place. If staleness needs closing it
                     // should close for both, in one change.

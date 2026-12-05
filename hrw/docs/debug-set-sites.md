@@ -158,7 +158,7 @@ current state. When the user continues (F5), the next frame is pushed and the UI
 ### How to use it
 
 1. **Launch HRW under the debugger** (F5).
-2. **Load a specimen** in HRW (select it from the specimen list).
+2. **Load a specimen** in HRW (File → Open…).
 3. **Navigate to the Structural or Index Reduction tab**, then select the **Matching**,
    **BLT**, or **Reduction** animation sub-tab.
 4. **Click the "Debug" button** — this automatically arms a breakpoint on

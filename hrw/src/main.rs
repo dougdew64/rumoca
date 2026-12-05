@@ -55,8 +55,8 @@ fn main() -> eframe::Result<()> {
     run_app()
 }
 
-/// Half the screen width, full screen height — used with `--half` for
-/// side-by-side Debug mode with VS Code. Falls back to 960×700 if the screen
+/// Half the screen width, full screen height — used with `--half` to sit
+/// side by side with VS Code. Falls back to 960×700 if the screen
 /// size can't be queried.
 fn initial_window_geometry() -> (eframe::egui::Vec2, Option<eframe::egui::Pos2>) {
     if let Some((w, h)) = query_screen_dimensions() {

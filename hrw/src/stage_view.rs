@@ -246,8 +246,9 @@ pub(crate) fn flatten_view_name(v: FlattenView) -> &'static str {
 
 /// The name of the sub-view the given stage is currently showing.
 ///
-/// `None` for the stages that have only one view — a tree-only stage has no sub-tab,
-/// and reporting an invented name for it would be a claim about UI that does not exist.
+/// `"Summary"` while a stage shows its Summary tab. Otherwise `None` for a stage whose
+/// only other view is its tree — it has no sub-tab row, and reporting an invented name
+/// for it would be a claim about UI that does not exist.
 pub(crate) fn sub_view_name_for(stage: StageKind, viewport: &Viewport) -> Option<&'static str> {
     if viewport.showing_summary
         && !matches!(stage, StageKind::Structural | StageKind::IndexReduction)
