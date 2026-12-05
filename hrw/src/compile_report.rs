@@ -315,6 +315,16 @@ pub fn export_report_with_walk(
     {
         data["index_reduction_view"] = view.to_json();
     }
+    // The reducer's search, round by round (`crate::reduction_view`), drawn under that
+    // summary as egui draws it.
+    if let Some(view) = stages
+        .index_reduction
+        .value
+        .as_ref()
+        .and_then(crate::reduction_view::ReductionView::from_report)
+    {
+        data["reduction_view"] = view.to_json();
+    }
     // What Structural found (`crate::structural_view`), drawn at the top of that stage.
     if let Some(view) = stages
         .structural
@@ -982,6 +992,24 @@ a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
 .dc-summary p { margin: 0.25rem 0; }
 .dc-summary details { margin: 0.3rem 0; }
 .sv-rewrite { margin: 0.3rem 0 0.3rem 1rem; }
+/* The reducer's search (`reduction_view`), laid out as egui draws it. */
+.rv p { margin: 0.25rem 0; }
+.rv .rv-weak { opacity: 0.65; }
+.rv .rv-warn { color: #c98a00; }
+.rv .rv-verdict, .rv .rv-heading, .rv .rv-selected { font-weight: 600; }
+.rv .rv-heading { margin-top: 0.75rem; }
+.rv table.rv-sizes { border-collapse: collapse; margin: 0.5rem 0; }
+.rv table.rv-sizes th, .rv table.rv-sizes td { padding: 0.1rem 0.75rem; text-align: right; }
+.rv table.rv-sizes td:first-child { text-align: left; }
+.rv table.rv-sizes tr:nth-child(even) { background: #8881; }
+.rv details.rv-round { margin: 0.3rem 0; }
+.rv details.rv-round > summary { cursor: pointer; }
+.rv details.rv-round > div { margin-left: 1.2rem; }
+.rv .rv-attempt { margin-left: 2rem !important; }
+.rv .rv-indent { margin-left: 3.5rem !important; }
+.rv .rv-code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); }
+.rv .rv-name { margin-right: 0.9rem; border-bottom: 1px dotted #8886; }
+.rv .rv-name.rv-followed { font-weight: 600; color: var(--vscode-textLink-foreground, LinkText); }
 .sv-rewrite .sv-id { font-size: 0.85em; opacity: 0.6; }
 .sv-rewrite code { display: block; }
 .sv-rewrite .sv-before { opacity: 0.65; }
@@ -1190,6 +1218,82 @@ const JS: &str = r#"
     return box;
   }
 
+  // **The reducer's search** (`reduction_view::to_json`): every sentence is the egui
+  // pane's own, from the same Rust; this lays them out as egui does.
+  function drawReduction(rv) {
+    const box = el('div', 'rv');
+    for (const p of rv.problems) box.append(el('p', 'rv-warn', '\u26a0 ' + p));
+    box.append(el('p', 'rv-verdict' + (rv.admitted ? '' : ' rv-warn'), rv.verdict));
+    if (rv.meaning) box.append(el('p', null, rv.meaning));
+    box.append(el('p', 'rv-weak', rv.tally));
+    const table = el('table', 'rv-sizes');
+    const head = el('tr');
+    for (const h of ['', 'states', 'algebraics', 'equations', 'manifold']) head.append(el('th', null, h));
+    table.append(head);
+    for (const [label, size] of [['before', rv.before], ['after', rv.after]]) {
+      const row = el('tr');
+      row.append(el('td', null, label));
+      for (const k of ['states', 'algebraics', 'equations', 'manifold']) {
+        const v = size ? size[k] : null;
+        row.append(el('td', v === null || v === undefined ? 'rv-weak' : null,
+          v === null || v === undefined ? '\u2014' : String(v)));
+      }
+      table.append(row);
+    }
+    box.append(table);
+    if (rv.sizes_note) box.append(el('p', rv.sizes_note_weak ? 'rv-weak' : null, rv.sizes_note));
+    if (rv.no_round) {
+      box.append(el('p', 'rv-weak', rv.no_round));
+      return box;
+    }
+    box.append(el('p', 'rv-heading', 'The search'));
+    if (rv.residue_definition) box.append(el('p', 'rv-weak', rv.residue_definition));
+    if (rv.ordinals_note) box.append(el('p', 'rv-weak', rv.ordinals_note));
+    const indented = (cls, text) => el('div', 'rv-indent' + (cls ? ' ' + cls : ''), text);
+    for (const r of rv.rounds) {
+      const d = el('details', 'rv-round');
+      d.open = r.open;
+      d.append(el('summary', null, r.header));
+      if (r.retried) d.append(el('div', 'rv-weak', r.retried));
+      for (const u of r.unmatched) {
+        if (!u.names.length) continue;
+        const line = el('div', 'rv-unmatched');
+        line.append(el('span', 'rv-weak', u.label + ':'));
+        for (const name of u.names) {
+          const n = el('span', 'rv-name', name);
+          n.dataset.name = name;
+          line.append(' ', n);
+        }
+        d.append(line);
+      }
+      for (const g of r.groups) d.append(el('div', g.weak ? 'rv-weak' : null, g.line));
+      if (r.nothing_tried) d.append(el('div', 'rv-weak', r.nothing_tried));
+      for (const a of r.attempts) {
+        d.append(el('div', 'rv-attempt' + (a.strong ? '' : ' rv-weak'), a.line));
+        if (a.at) d.append(indented('rv-weak', 'at ' + a.at));
+        if (a.excerpt) d.append(indented('rv-code', a.excerpt));
+      }
+      if (r.selection) {
+        d.append(el('div', 'rv-selected', r.selection.line));
+        if (r.selection.at) d.append(indented('rv-weak', 'at ' + r.selection.at));
+        if (r.selection.excerpt) d.append(indented('rv-code', r.selection.excerpt));
+      }
+      box.append(d);
+    }
+    if (rv.stalled) box.append(el('p', 'rv-warn', rv.stalled));
+    markNames(box);
+    return box;
+  }
+
+  // *Find variable* in the search's unmatched lists, by egui's rule: the name itself
+  // or its leading token, never a substring (`a.v` must not light `a.vx`).
+  function markNames(container) {
+    for (const n of container.querySelectorAll('.rv-name')) {
+      const name = n.dataset.name;
+      n.classList.toggle('rv-followed', !!followed && (name === followed || name.split(' ')[0] === followed));
+    }
+  }
+
   // Each sub-view's content, by its slug (`stage_view::*_view_name`). `Tree` is every
   // stage's own: the summary of a stage without a readable view, then the raw tree.
   const draws = {
@@ -1259,6 +1363,7 @@ const JS: &str = r#"
           }
         }
         body.append(box);
+        if (data.reduction_view) body.append(drawReduction(data.reduction_view));
         return;
       }
       const sv = data.structural_view;
@@ -1476,6 +1581,7 @@ const JS: &str = r#"
         'DAE’s discrete-equation targets, and later stages’ registers) are not counted.';
     }
     root.classList.toggle('following', !!followed);
+    markNames(root);
     if (followed) {
       const inStages = hits.filter((h) => !h.source);
       const stages = new Set(inStages.map((h) => h.stage)).size;
@@ -2507,6 +2613,72 @@ pub(crate) mod tests {
         assert_eq!(out["kept"], "Tree");
         assert_eq!(out["side_hidden"], true);
         assert_eq!(out["side_back"], true);
+    }
+
+    /// **Index reduction's Summary carries the reducer's search, as egui draws it**: on
+    /// Drivetrain's real record (the notebook trace), the page draws one section per
+    /// round with egui's own headers (`reduction_view::to_json`, from the methods the
+    /// egui pane calls), opens the first and the last, and marks the followed name in the
+    /// unmatched lists by egui's rule.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_index_reduction_summary_draws_the_search() {
+        let record: serde_json::Value = serde_json::from_str(include_str!(
+            "../docs/specimen-notebook/Drivetrain/trace/index_reduction.json"
+        ))
+        .unwrap();
+        let view = crate::reduction_view::ReductionView::from_report(&record).unwrap();
+        let mut data = follow_fixture();
+        data["index_reduction_view"] =
+            crate::index_reduction_view::IndexReductionView::build(&record)
+                .unwrap()
+                .to_json();
+        data["reduction_view"] = view.to_json();
+        data["follow"]["names"] = serde_json::json!(["load.a"]);
+        let headers: Vec<serde_json::Value> = data["reduction_view"]["rounds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["header"].clone())
+            .collect();
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          document.querySelector('.stage-tab[data-stage="index_reduction"]').click(); await wait(20);
+          const rounds = Array.from(document.querySelectorAll('#stage-index_reduction details.rv-round'));
+          out.headers = rounds.map((d) => d.querySelector('summary').textContent);
+          out.open = rounds.map((d) => d.open);
+          out.verdict = document.querySelector('.rv-verdict').textContent;
+          const input = document.querySelector('.follow input');
+          input.value = 'load.a'; input.dispatchEvent(new Event('change')); await wait(20);
+          out.followed = Array.from(document.querySelectorAll('.rv-name.rv-followed')).map((n) => n.textContent);
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["headers"], serde_json::Value::Array(headers.clone()));
+        assert_eq!(headers.len(), 6, "Drivetrain's six rounds");
+        assert_eq!(
+            out["open"],
+            serde_json::json!([true, false, false, false, false, true]),
+            "the first and the last open, as in egui"
+        );
+        assert_eq!(out["verdict"], "Admitted \u{2014} sorted");
+        assert!(
+            out["followed"]
+                .as_array()
+                .is_some_and(|f| !f.is_empty()
+                    && f.iter().all(|n| n.as_str().unwrap().starts_with("load.a "))),
+            "the followed name, by its leading token: {}",
+            out["followed"]
+        );
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.

@@ -159,7 +159,96 @@ impl Round {
     fn discovered(&self) -> u64 {
         self.groups.iter().map(|g| g.discovered).sum()
     }
+
+    /// The round's heading. `pass` is its position in the log, counted from 1 — see
+    /// `ReductionView::round_ui` for why the pass leads.
+    fn header(&self, pass: usize) -> String {
+        format!(
+            "Pass {pass} \u{2014} round {} [{}], residue {}, {} candidate(s)",
+            self.number,
+            self.lane,
+            self.residue,
+            self.discovered(),
+        )
+    }
+
+    /// No candidate was found, so nothing was attempted.
+    fn nothing_tried(&self) -> bool {
+        self.attempts.is_empty() && self.discovered() == 0
+    }
 }
+
+impl Group {
+    /// One proof boundary's count. **Nothing to try, which is not a refusal**: said in
+    /// words, because a `0` in a list of counts reads as a rejection.
+    fn line(&self) -> String {
+        let line = format!(
+            "{} / {}: {} candidate(s)",
+            self.lane, self.group, self.discovered
+        );
+        if self.discovered == 0 {
+            format!("{line} \u{2014} nothing to try here")
+        } else {
+            line
+        }
+    }
+}
+
+impl Attempt {
+    /// One attempt, with `Held` worded as progress.
+    fn line(&self) -> String {
+        let residue = match self.residue {
+            Some(r) => format!(" \u{2192} residue {r}"),
+            None => String::new(),
+        };
+        let gloss = match self.outcome.as_str() {
+            // **The three that need a word, because the bare name misleads.**
+            "held" => " (the residue held, and the system changed \u{2014} progress)",
+            "raised" => " (the residue grew, so this candidate was not taken)",
+            "sorted" => " (this one sorted the system)",
+            _ => "",
+        };
+        format!(
+            "{} [{}]: {}{residue}{gloss}",
+            self.form, self.lane, self.outcome
+        )
+    }
+
+    /// Whether the attempt moved the search (drawn strong) or not (drawn weak).
+    fn took_effect(&self) -> bool {
+        matches!(self.outcome.as_str(), "sorted" | "reduced" | "held")
+    }
+}
+
+impl Selection {
+    /// What the round took, and the residue it left.
+    fn line(&self) -> String {
+        let after = match self.residue_after {
+            Some(r) => r.to_string(),
+            None => "sorted".to_owned(),
+        };
+        format!(
+            "Selected: {} [{}], residue {} \u{2192} {after}",
+            self.form, self.lane, self.residue_before,
+        )
+    }
+}
+
+/// No round ran. **Not an empty table**: zero rounds is a real and informative state,
+/// and it means two different things — see the payload's own `meaning`.
+const NO_ROUND: &str = "No reduction round ran. Either the system sorted as it stood, or \
+     normalizing it was enough.";
+/// The system was not admitted, so there is no after side.
+const NO_REDUCED_SYSTEM: &str = "No reduced system: preparation did not admit this one, so \
+     there is nothing to show on the other side.";
+/// **The `CapacitorLoop` sentence.** Without it, identical columns read as "reduction did
+/// nothing", which is the opposite of what happened.
+const CHANGED_WITHOUT_RESIZING: &str = "Every count is unchanged, and the system still \
+     changed: reduction added a manifold constraint and a different matching. Reduction is \
+     not a size reduction.";
+const RETRIED_PRISTINE: &str = "The lane restarted from the unmodified system.";
+const NOTHING_TRIED: &str = "No attempt was made, because no candidate was found \u{2014} \
+     this lane had nothing admissible to rebuild with.";
 
 /// Parsed index-reduction report, ready for rendering.
 pub struct ReductionView {
@@ -376,10 +465,7 @@ impl ReductionView {
             // **Not an empty table.** Zero rounds is a real and informative state, and
             // it means two different things — see the payload's own `meaning`, shown in
             // the summary above.
-            ui.weak(
-                "No reduction round ran. Either the system sorted as it stood, or \
-                 normalizing it was enough.",
-            );
+            ui.weak(NO_ROUND);
             return;
         }
 
@@ -407,27 +493,101 @@ impl ReductionView {
 
     /// The headline: how it ended, in how many rounds, through which lanes.
     fn summary(&self, ui: &mut egui::Ui) {
-        let verdict = if self.admitted {
-            egui::RichText::new(format!("Admitted \u{2014} {}", self.outcome)).strong()
+        let verdict = egui::RichText::new(self.verdict()).strong();
+        ui.label(if self.admitted {
+            verdict
         } else {
-            egui::RichText::new(format!("Not admitted \u{2014} {}", self.outcome))
-                .strong()
-                .color(ui.visuals().warn_fg_color)
-        };
-        ui.label(verdict);
+            verdict.color(ui.visuals().warn_fg_color)
+        });
         if let Some(meaning) = &self.meaning {
             ui.label(meaning.as_str());
         }
+        ui.weak(self.tally());
+    }
+
+    /// **The report's form** (Decision 20): every sentence the egui pane draws, from the
+    /// same methods, with what the page needs to style it as egui does. Rounds open on
+    /// arrival are marked `open`, by the rule egui uses (`ROUNDS_OPEN_BY_DEFAULT` and the
+    /// last round).
+    pub fn to_json(&self) -> Value {
+        let size = |s: &Option<SystemSize>| {
+            s.as_ref().map(|s| {
+                serde_json::json!({
+                    "states": s.states, "algebraics": s.algebraics,
+                    "equations": s.equations, "manifold": s.manifold,
+                })
+            })
+        };
+        let last = self.rounds.len().saturating_sub(1);
+        serde_json::json!({
+            "problems": self.problems,
+            "verdict": self.verdict(),
+            "admitted": self.admitted,
+            "meaning": self.meaning,
+            "tally": self.tally(),
+            "before": size(&self.before),
+            "after": size(&self.after),
+            "sizes_note": self.sizes_note(),
+            "sizes_note_weak": self.sizes_note() == Some(NO_REDUCED_SYSTEM),
+            "no_round": self.rounds.is_empty().then_some(NO_ROUND),
+            "residue_definition": self.residue_definition.as_ref().map(|d| format!("residue = {d}")),
+            "ordinals_note": self.ordinals_note,
+            "rounds": self.rounds.iter().enumerate().map(|(i, r)| serde_json::json!({
+                "header": r.header(i + 1),
+                "open": i < ROUNDS_OPEN_BY_DEFAULT || i == last,
+                "retried": r.retried_pristine.then_some(RETRIED_PRISTINE),
+                "unmatched": [
+                    { "label": "unmatched equations", "names": r.unmatched_equations },
+                    { "label": "unmatched unknowns", "names": r.unmatched_unknowns },
+                ],
+                "groups": r.groups.iter().map(|g| serde_json::json!({
+                    "line": g.line(), "weak": g.discovered == 0,
+                })).collect::<Vec<_>>(),
+                "nothing_tried": r.nothing_tried().then_some(NOTHING_TRIED),
+                "attempts": r.attempts.iter().map(|a| serde_json::json!({
+                    "line": a.line(), "strong": a.took_effect(),
+                    "at": a.at, "excerpt": a.excerpt,
+                })).collect::<Vec<_>>(),
+                "selection": r.selection.as_ref().map(|s| serde_json::json!({
+                    "line": s.line(), "at": s.at, "excerpt": s.excerpt,
+                })),
+            })).collect::<Vec<_>>(),
+            "stalled": self.stalled.as_ref().map(|s| format!("Stalled: {s}")),
+        })
+    }
+
+    /// How the run ended, in Rumoca's word.
+    fn verdict(&self) -> String {
+        if self.admitted {
+            format!("Admitted \u{2014} {}", self.outcome)
+        } else {
+            format!("Not admitted \u{2014} {}", self.outcome)
+        }
+    }
+
+    /// Rounds, candidates and lanes, in one line.
+    fn tally(&self) -> String {
         let lanes = if self.lanes.is_empty() {
             "no lane was entered".to_owned()
         } else {
             format!("lanes: {}", self.lanes.join(", "))
         };
-        ui.weak(format!(
+        format!(
             "{} round(s), {} candidate(s) discovered, {lanes}",
             self.rounds.len(),
             self.n_discovered(),
-        ));
+        )
+    }
+
+    /// The sentence under the sizes, when one is needed.
+    fn sizes_note(&self) -> Option<&'static str> {
+        if self.after.is_none() {
+            Some(NO_REDUCED_SYSTEM)
+        } else if self.changed_without_resizing() {
+            Some(CHANGED_WITHOUT_RESIZING)
+        } else {
+            None
+        }
     }
 
     /// Before and after, side by side.
@@ -466,19 +626,14 @@ impl ReductionView {
                 }
             });
 
-        if self.after.is_none() {
-            ui.weak(
-                "No reduced system: preparation did not admit this one, so there is \
-                 nothing to show on the other side.",
-            );
-        } else if self.changed_without_resizing() {
-            // **The `CapacitorLoop` sentence.** Without it, identical columns read as
-            // "reduction did nothing", which is the opposite of what happened.
-            ui.label(
-                "Every count is unchanged, and the system still changed: reduction \
-                 added a manifold constraint and a different matching. Reduction is \
-                 not a size reduction.",
-            );
+        match self.sizes_note() {
+            Some(NO_REDUCED_SYSTEM) => {
+                ui.weak(NO_REDUCED_SYSTEM);
+            }
+            Some(note) => {
+                ui.label(note);
+            }
+            None => {}
         }
     }
 
@@ -509,59 +664,33 @@ impl ReductionView {
         open: bool,
         tracked: Option<&str>,
     ) {
-        let header = format!(
-            "Pass {pass} \u{2014} round {} [{}], residue {}, {} candidate(s)",
-            round.number,
-            round.lane,
-            round.residue,
-            round.discovered(),
-        );
-        egui::CollapsingHeader::new(header)
+        egui::CollapsingHeader::new(round.header(pass))
             .id_salt(("reduction_round", pass))
             .default_open(open)
             .show(ui, |ui| {
                 if round.retried_pristine {
-                    ui.weak("The lane restarted from the unmodified system.");
+                    ui.weak(RETRIED_PRISTINE);
                 }
 
                 self.unmatched_ui(ui, round, tracked);
 
                 for group in &round.groups {
-                    let line = format!(
-                        "{} / {}: {} candidate(s)",
-                        group.lane, group.group, group.discovered
-                    );
                     if group.discovered == 0 {
-                        // **Nothing to try, which is not a refusal.** Said in words,
-                        // because a `0` in a list of counts reads as a rejection.
-                        ui.weak(format!("{line} \u{2014} nothing to try here"));
+                        ui.weak(group.line());
                     } else {
-                        ui.label(line);
+                        ui.label(group.line());
                     }
                 }
 
-                if round.attempts.is_empty() && round.discovered() == 0 {
-                    ui.weak(
-                        "No attempt was made, because no candidate was found \u{2014} \
-                         this lane had nothing admissible to rebuild with.",
-                    );
+                if round.nothing_tried() {
+                    ui.weak(NOTHING_TRIED);
                 }
                 for attempt in &round.attempts {
                     self.attempt_ui(ui, attempt);
                 }
 
                 if let Some(selection) = &round.selection {
-                    let after = match selection.residue_after {
-                        Some(r) => r.to_string(),
-                        None => "sorted".to_owned(),
-                    };
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "Selected: {} [{}], residue {} \u{2192} {after}",
-                            selection.form, selection.lane, selection.residue_before,
-                        ))
-                        .strong(),
-                    );
+                    ui.label(egui::RichText::new(selection.line()).strong());
                     // **The constraint itself, under the selection.** This is what the
                     // reader is really being shown: one line of Modelica, usually from
                     // a library file they did not write, that made a state redundant.
@@ -609,25 +738,12 @@ impl ReductionView {
 
     /// One attempt, with `Held` rendered as progress.
     fn attempt_ui(&self, ui: &mut egui::Ui, attempt: &Attempt) {
-        let residue = match attempt.residue {
-            Some(r) => format!(" \u{2192} residue {r}"),
-            None => String::new(),
-        };
-        let gloss = match attempt.outcome.as_str() {
-            // **The three that need a word, because the bare name misleads.**
-            "held" => " (the residue held, and the system changed \u{2014} progress)",
-            "raised" => " (the residue grew, so this candidate was not taken)",
-            "sorted" => " (this one sorted the system)",
-            _ => "",
-        };
-        let line = format!(
-            "  {} [{}]: {}{residue}{gloss}",
-            attempt.form, attempt.lane, attempt.outcome,
-        );
-        match attempt.outcome.as_str() {
-            "sorted" | "reduced" | "held" => ui.label(line),
-            _ => ui.weak(line),
-        };
+        let line = format!("  {}", attempt.line());
+        if attempt.took_effect() {
+            ui.label(line);
+        } else {
+            ui.weak(line);
+        }
         if let Some(at) = &attempt.at {
             ui.weak(format!("      at {at}"));
         }
