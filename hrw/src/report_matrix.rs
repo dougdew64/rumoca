@@ -49,6 +49,7 @@ pub fn matrix_css() -> String {
 .mx .matched {{ fill: {matched}; }}
 .mx .coupled {{ fill: {coupled_fill}; stroke: {coupled}; }}
 .mx .cell {{ fill: {cell}; }}
+.mx .cell.faint {{ fill-opacity: 0.4; }}
 .mx .cell.hover {{ fill: {hover}; }}
 .mx .marker {{ fill: {marker}; }}
 .mx .unmatched {{ fill: {unmatched}; }}
@@ -101,15 +102,20 @@ pub const MATRIX_JS: &str = r#"
 
   window.hrwDrawMatrix = function (box, kind, m, opts) {
     const spy = kind === 'spy';
+    // `replay`: a matrix replay's canvas (Matching ▶, BLT ▶): the incidence pattern
+    // faint, and each frame's marks over it (`matrix_marks::Mark`, via `box._marks`).
+    const replay = kind === 'replay';
     const nCols = spy ? m.n : m.n_unknowns;
     const nRows = spy ? m.n : m.n_equations;
     box.classList.add('mx');
-    const what = spy ? 'block' : 'cell';
-    const hint = inVscode()
-      ? `hover a ${what} to inspect, click to add it to the question`
-      : `hover a ${what} to inspect`;
-    box.append(el('p', 'mx-caption' + (m.problems.length ? ' mx-error' : ''), `${m.caption} — ${hint}`));
-    for (const p of m.problems) box.append(el('p', 'mx-error', '⚠ ' + p));
+    if (!replay) {
+      const what = spy ? 'block' : 'cell';
+      const hint = inVscode()
+        ? `hover a ${what} to inspect, click to add it to the question`
+        : `hover a ${what} to inspect`;
+      box.append(el('p', 'mx-caption' + (m.problems.length ? ' mx-error' : ''), `${m.caption} — ${hint}`));
+      for (const p of m.problems) box.append(el('p', 'mx-error', '⚠ ' + p));
+    }
     const frame = el('div', 'mx-frame');
     box.append(frame);
     const root = svg('svg', {}, frame);
@@ -127,6 +133,7 @@ pub const MATRIX_JS: &str = r#"
     const grid = layer('mx-grid');
     const cells = layer();
     const overlay = layer();
+    const markLayer = layer();
     const followLayer = layer();
     const hoverLayer = layer();
     const labels = layer('mx-labels');
@@ -141,7 +148,16 @@ pub const MATRIX_JS: &str = r#"
     let pathAt = null;     // (col, row) -> the node path a click adds, or null
     let tipFor = null;     // (col, row) -> [{kind, text}]
     let hoverDraw = null;  // (col, row) -> draws the hover marks
-    if (spy) {
+    if (replay) {
+      m.equations.forEach((e, r) => {
+        for (const c of e.unknown_columns || []) rect(cells, 'cell faint', c + 0.08, r + 0.08, 0.84, 0.84);
+      });
+      cellAt = (c, r) => (c >= 0 && c < nCols && r >= 0 && r < nRows ? { c, r } : null);
+      pathAt = () => null;
+      tipFor = (c, r) => [{ kind: 'weak', text: m.tip.row }, { kind: 'mono', text: m.equation_names[r] || '?' },
+        { kind: 'space' }, { kind: 'weak', text: m.tip.col }, { kind: 'mono', text: m.unknown_names[c] || '?' }];
+      hoverDraw = () => {};
+    } else if (spy) {
       for (const b of m.blocks) {
         if (b.coupled) rect(overlay, 'coupled', b.start, b.start, b.size, b.size, 1.5);
         for (let i = 0; i < b.size; i++) rect(cells, 'matched', b.start + i + 0.12, b.start + i + 0.12, 0.76, 0.76);
@@ -259,7 +275,7 @@ pub const MATRIX_JS: &str = r#"
         else if (l.kind === 'space') tip.append(el('div', 'space'));
         else tip.append(el('div', l.kind, l.text));
       }
-      if (inVscode()) {
+      if (inVscode() && !replay) {
         tip.append(el('div', 'space'), el('div', 'weak', spy
           ? 'click to add this block to the question'
           : 'click to add this equation’s incidence to the question'));
@@ -317,6 +333,22 @@ pub const MATRIX_JS: &str = r#"
         }
       } else {
         rect(followBands, 'tracked-band', hit, 0, 1, nRows);
+      }
+    };
+    // A replay frame's marks (`matrix_marks::Mark::to_json`), drawn as egui paints them.
+    box._marks = function (marks) {
+      markLayer.replaceChildren();
+      for (const k of marks) {
+        const style = (e) => { e.style.fill = k.c; return e; };
+        if (k.k === 'row') style(rect(markLayer, '', 0, k.r, nCols, 1));
+        else if (k.k === 'col') style(rect(markLayer, '', k.col, 0, 1, nRows));
+        else if (k.k === 'cell') style(rect(markLayer, '', k.col + k.inset, k.r + k.inset, 1 - 2 * k.inset, 1 - 2 * k.inset));
+        else if (k.k === 'marker') style(svg('circle', { cx: k.col + 0.5, cy: k.r + 0.5, r: k.radius }, markLayer));
+        else if (k.k === 'stroke' || k.k === 'region') {
+          const [r0, r1, c0, c1] = k.k === 'stroke' ? [k.r, k.r + 1, k.col, k.col + 1] : [k.rows[0], k.rows[1], k.cols[0], k.cols[1]];
+          const e = rect(markLayer, '', c0, r0, c1 - c0, r1 - r0, k.w);
+          e.style.fill = 'none'; e.style.stroke = k.c;
+        }
       }
     };
     box._fit = fit;

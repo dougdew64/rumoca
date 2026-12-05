@@ -20,6 +20,7 @@ use rumoca_phase_structural::{MatchingRecord, MatchingStep, StructuralRecord};
 
 use crate::canvas::Canvas;
 use crate::incidence_view::IncidenceMatrix;
+use crate::matrix_marks::Mark;
 use crate::playback::{Animated, Playback};
 
 /// Seconds between auto-advance frames.
@@ -352,45 +353,180 @@ impl MatchingAnimation {
     /// the content of an augmenting-path algorithm; the final number says
     /// nothing about how it got there.
     fn render_running_state(&self, ui: &mut egui::Ui, frame: &MatchingRecord) {
-        let matched = frame.match_eq.iter().filter(|m| m.is_some()).count();
+        let text = self.frame_text(frame);
         ui.add_space(2.0);
         ui.horizontal_wrapped(|ui| {
             ui.weak("Goal:");
-            ui.weak(
-                "pair every equation with a distinct unknown it will solve for. \
-                 Kuhn's algorithm grows the pairing one equation at a time, \
-                 backtracking through already-paired unknowns when it has to.",
-            );
+            ui.weak(GOAL);
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(
-                egui::RichText::new(format!("Matched {matched} of {}", self.n_eq))
+                egui::RichText::new(&text.matched)
                     .strong()
-                    .color(if matched == self.n_eq {
+                    .color(if text.complete {
                         crate::colors::ANIM_PATH_FOUND
                     } else {
                         crate::colors::ANIM_EXPLORE
                     }),
             );
-            // Naming what is *not* matched yet is the useful half: a system that
-            // ends with an unmatched equation is structurally singular, and that
-            // is the outcome the Index Reduction stage exists to fix.
-            let unmatched: Vec<&str> = frame
-                .match_eq
-                .iter()
-                .enumerate()
-                .filter(|(_, m)| m.is_none())
-                .map(|(eq, _)| {
-                    self.equation_names
-                        .get(eq)
-                        .map(String::as_str)
-                        .unwrap_or("?")
-                })
-                .collect();
-            if let Some(phrase) = unmatched_phrase(&unmatched, UNMATCHED_NAMES_SHOWN) {
+            if let Some(phrase) = &text.unmatched {
                 ui.weak(phrase);
             }
         });
+    }
+
+    /// **One frame's text**, composed once for both surfaces (Decision 20).
+    fn frame_text(&self, frame: &MatchingRecord) -> MatchingText {
+        let matched = frame.match_eq.iter().filter(|m| m.is_some()).count();
+        let unmatched: Vec<&str> = frame
+            .match_eq
+            .iter()
+            .enumerate()
+            .filter(|(_, m)| m.is_none())
+            .map(|(eq, _)| {
+                self.equation_names
+                    .get(eq)
+                    .map(String::as_str)
+                    .unwrap_or("?")
+            })
+            .collect();
+        let (icon, step) = step_description(&frame.step, &self.equation_names, &self.unknown_names);
+        MatchingText {
+            icon,
+            step,
+            matched: format!("Matched {matched} of {}", self.n_eq),
+            complete: matched == self.n_eq,
+            unmatched: unmatched_phrase(&unmatched, UNMATCHED_NAMES_SHOWN),
+        }
+    }
+
+    /// **What one frame draws over the matrix** (`matrix_marks`): the partial matching —
+    /// each pair's cell filled and marked — then the step's own highlight.
+    pub(crate) fn frame_marks(&self, frame: &MatchingRecord) -> Vec<Mark> {
+        let mut marks: Vec<Mark> = frame
+            .match_eq
+            .iter()
+            .enumerate()
+            .filter_map(|(row, mc)| mc.map(|col| pair_marks(row, col)))
+            .flatten()
+            .collect();
+        marks.extend(self.step_marks(frame));
+        marks
+    }
+
+    /// The step's own highlight, without the partial matching under it.
+    fn step_marks(&self, frame: &MatchingRecord) -> Vec<Mark> {
+        use crate::colors::{ANIM_EXPLORE, ANIM_FAIL, ANIM_PATH_FOUND, MATCHED_MARKER};
+        let mut marks = Vec::new();
+        let cell = |row: usize, col: usize, color, alpha| Mark::Cell {
+            row,
+            col,
+            color,
+            alpha,
+            inset: 0.0,
+        };
+        match frame.step {
+            MatchingStep::Start { .. } => {}
+            MatchingStep::TryEquation(eq) => {
+                marks.push(Mark::Row {
+                    row: eq,
+                    color: ANIM_EXPLORE,
+                    alpha: 0.2,
+                });
+            }
+            MatchingStep::Explore { eq, var } => {
+                marks.push(cell(eq, var, ANIM_EXPLORE, 0.5));
+                marks.push(Mark::Stroke {
+                    row: eq,
+                    col: var,
+                    color: ANIM_EXPLORE,
+                    width: 2.0,
+                });
+            }
+            MatchingStep::FoundFree { eq, var } | MatchingStep::DisplaceOk { eq, var } => {
+                marks.push(cell(eq, var, ANIM_PATH_FOUND, 0.5));
+            }
+            MatchingStep::DisplaceFail { eq, var } => {
+                marks.push(cell(eq, var, ANIM_FAIL, 0.5));
+            }
+            MatchingStep::TryDisplace { eq, var, holder } => {
+                marks.push(Mark::Stroke {
+                    row: eq,
+                    col: var,
+                    color: ANIM_EXPLORE,
+                    width: 2.0,
+                });
+                marks.push(Mark::Row {
+                    row: holder,
+                    color: ANIM_EXPLORE,
+                    alpha: 0.15,
+                });
+            }
+            MatchingStep::Assign { eq, var }
+            | MatchingStep::SeedStructured { eq, var }
+            | MatchingStep::ClaimedPreference { eq, var } => {
+                marks.push(cell(eq, var, ANIM_PATH_FOUND, 0.6));
+                marks.push(Mark::Marker {
+                    row: eq,
+                    col: var,
+                    color: MATCHED_MARKER,
+                    radius: 0.25,
+                });
+            }
+            MatchingStep::EquationFailed(eq) => {
+                marks.push(Mark::Row {
+                    row: eq,
+                    color: ANIM_FAIL,
+                    alpha: 0.2,
+                });
+            }
+            MatchingStep::PreferenceUnavailable { eq, var } => {
+                marks.push(Mark::Stroke {
+                    row: eq,
+                    col: var,
+                    color: ANIM_FAIL,
+                    width: 2.0,
+                });
+            }
+        }
+        marks
+    }
+
+    /// **The report's form** (Decision 20): the matrix it replays over, every frame's
+    /// text and marks, the goal sentence, and for each followable name the column egui
+    /// highlights when it is followed (`tracked_column`, egui's rule).
+    pub fn to_json(&self, followable: &[String]) -> serde_json::Value {
+        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        serde_json::json!({
+            "interval": FRAME_INTERVAL,
+            "goal": GOAL,
+            "n_equations": self.n_eq,
+            "n_unknowns": self.n_var,
+            "equations": self.rows.iter().map(|cols| serde_json::json!({ "unknown_columns": cols })).collect::<Vec<_>>(),
+            "equation_names": self.equation_names,
+            "unknown_names": self.unknown_names,
+            "cols": self.unknown_names.iter().map(|u| crate::truncate_label(u, 20)).collect::<Vec<_>>(),
+            "rows": self.equation_names.iter().map(|e| crate::truncate_label(e, 20)).collect::<Vec<_>>(),
+            "tip": { "row": crate::incidence_view::TIP_ROW, "col": crate::incidence_view::TIP_COL },
+            "complete_color": hex(crate::colors::ANIM_PATH_FOUND),
+            "progress_color": hex(crate::colors::ANIM_EXPLORE),
+            "follow": followable.iter().filter_map(|name| {
+                self.tracked_column(name).map(|c| (name.clone(), serde_json::json!(c)))
+            }).collect::<serde_json::Map<_, _>>(),
+            // A matched pair's marks, with row and column 0: the page places one at each
+            // pair of a frame's `match_eq`, then draws the frame's `marks` (the step) over
+            // them — the order `frame_marks` paints them in.
+            "pair_marks": pair_marks(0, 0).iter().map(Mark::to_json).collect::<Vec<_>>(),
+            "frames": self.playback.frames().iter().map(|frame| {
+                let t = self.frame_text(frame);
+                serde_json::json!({
+                    "icon": t.icon, "heading": t.step, "matched": t.matched,
+                    "complete": t.complete, "unmatched": t.unmatched,
+                    "match_eq": frame.match_eq,
+                    "marks": self.step_marks(frame).iter().map(Mark::to_json).collect::<Vec<_>>(),
+                })
+            }).collect::<Vec<_>>(),
+        })
     }
 
     /// The column showing `name`, if this matrix has one.
@@ -451,161 +587,20 @@ impl MatchingAnimation {
         };
 
         // Draw partial matching from the frame snapshot.
-        let matched_color = crate::colors::MATCHED_MARKER;
-        for (row, mc) in frame.match_eq.iter().enumerate() {
-            if let Some(col) = *mc {
-                let rect = view.cell_rect(col, row);
-                // Matched cell: bright fill.
-                painter.rect_filled(
-                    rect.shrink(view.zoom() * 0.08),
-                    egui::CornerRadius::ZERO,
-                    crate::colors::INCIDENCE_CELL,
-                );
-                let center = rect.center();
-                let r = view.zoom() * 0.2;
-                painter.circle_filled(center, r, matched_color);
-            }
+        // The frame's marks (`frame_marks`): the partial matching, then the step.
+        for mark in self.frame_marks(frame) {
+            mark.paint(&painter, view, (self.n_eq, self.n_var));
         }
 
-        // Highlight based on current step.
-        match &frame.step {
-            // The opening frame highlights nothing: the algorithm has not looked
-            // at a row yet, and drawing a band would claim it had. The matrix
-            // above is the whole content of this frame.
-            MatchingStep::Start { .. } => {}
-            MatchingStep::TryEquation(eq) => {
-                // Highlight the entire row being attempted.
-                let band = egui::Rect::from_min_size(
-                    egui::pos2(0.0, *eq as f32),
-                    egui::vec2(self.n_var as f32, 1.0),
-                );
-                painter.rect_filled(
-                    view.to_screen_rect(band),
-                    egui::CornerRadius::ZERO,
-                    crate::colors::ANIM_EXPLORE.gamma_multiply(0.2),
-                );
-            }
-            MatchingStep::Explore { eq, var } => {
-                let rect = view.cell_rect(*var, *eq);
-                painter.rect_filled(
-                    rect,
-                    egui::CornerRadius::ZERO,
-                    crate::colors::ANIM_EXPLORE.gamma_multiply(0.5),
-                );
-                painter.rect_stroke(
-                    rect,
-                    egui::CornerRadius::ZERO,
-                    egui::Stroke::new(2.0, crate::colors::ANIM_EXPLORE),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            MatchingStep::FoundFree { eq, var } | MatchingStep::DisplaceOk { eq, var } => {
-                let rect = view.cell_rect(*var, *eq);
-                painter.rect_filled(
-                    rect,
-                    egui::CornerRadius::ZERO,
-                    crate::colors::ANIM_PATH_FOUND.gamma_multiply(0.5),
-                );
-            }
-            MatchingStep::DisplaceFail { eq, var } => {
-                let rect = view.cell_rect(*var, *eq);
-                painter.rect_filled(
-                    rect,
-                    egui::CornerRadius::ZERO,
-                    crate::colors::ANIM_FAIL.gamma_multiply(0.5),
-                );
-            }
-            MatchingStep::TryDisplace { eq, var, holder } => {
-                // The contested cell.
-                let rect = view.cell_rect(*var, *eq);
-                painter.rect_stroke(
-                    rect,
-                    egui::CornerRadius::ZERO,
-                    egui::Stroke::new(2.0, crate::colors::ANIM_EXPLORE),
-                    egui::StrokeKind::Inside,
-                );
-                // Highlight the holder's row — it must find an alternative.
-                let band = egui::Rect::from_min_size(
-                    egui::pos2(0.0, *holder as f32),
-                    egui::vec2(self.n_var as f32, 1.0),
-                );
-                painter.rect_filled(
-                    view.to_screen_rect(band),
-                    egui::CornerRadius::ZERO,
-                    crate::colors::ANIM_EXPLORE.gamma_multiply(0.15),
-                );
-            }
-            MatchingStep::Assign { eq, var } => {
-                let rect = view.cell_rect(*var, *eq);
-                painter.rect_filled(
-                    rect,
-                    egui::CornerRadius::ZERO,
-                    crate::colors::ANIM_PATH_FOUND.gamma_multiply(0.6),
-                );
-                let center = rect.center();
-                let r = view.zoom() * 0.25;
-                painter.circle_filled(center, r, crate::colors::MATCHED_MARKER);
-            }
-            MatchingStep::EquationFailed(eq) => {
-                let band = egui::Rect::from_min_size(
-                    egui::pos2(0.0, *eq as f32),
-                    egui::vec2(self.n_var as f32, 1.0),
-                );
-                painter.rect_filled(
-                    view.to_screen_rect(band),
-                    egui::CornerRadius::ZERO,
-                    crate::colors::ANIM_FAIL.gamma_multiply(0.2),
-                );
-            }
-            // **Two phases that bracket Kuhn's, new on 0.10.0.** A seeded row
-            // was matched from a regular-family descriptor before the
-            // augmenting search began; a claimed preference was moved onto its
-            // causal target after the search finished. Both are drawn as a
-            // settled assignment rather than as exploration, because that is
-            // what they are — no path was searched for either.
-            MatchingStep::SeedStructured { eq, var }
-            | MatchingStep::ClaimedPreference { eq, var } => {
-                let rect = view.cell_rect(*var, *eq);
-                painter.rect_filled(
-                    rect,
-                    egui::CornerRadius::ZERO,
-                    crate::colors::ANIM_PATH_FOUND.gamma_multiply(0.6),
-                );
-                let center = rect.center();
-                let r = view.zoom() * 0.25;
-                painter.circle_filled(center, r, crate::colors::MATCHED_MARKER);
-            }
-            // The preference could not be taken without reducing the
-            // matching's cardinality, so the matching is **unchanged**. Drawn
-            // on the cell that was refused, not on a row: nothing about the
-            // equation failed, only this one target was unavailable.
-            MatchingStep::PreferenceUnavailable { eq, var } => {
-                let rect = view.cell_rect(*var, *eq);
-                painter.rect_stroke(
-                    rect,
-                    egui::CornerRadius::ZERO,
-                    egui::Stroke::new(2.0, crate::colors::ANIM_FAIL),
-                    egui::StrokeKind::Inside,
-                );
-            }
-        }
-
-        // A let-chain: both conditions in one `if`, which is the shape rustc
-        // and clippy want here. Reads as "if something is tracked AND this
-        // matrix has a column for it" — the C/Java `if (a != null && ...)`,
-        // except each binding is usable in the body.
         if let Some(name) = tracked
             && let Some(col) = self.tracked_column(name)
         {
-            let band = egui::Rect::from_min_size(
-                egui::pos2(col as f32, 0.0),
-                egui::vec2(1.0, self.n_eq as f32),
-            );
-            painter.rect_filled(
-                view.to_screen_rect(band),
-                egui::CornerRadius::ZERO,
-                crate::colors::TRACKED_FILL,
-            );
+            Mark::Col {
+                col,
+                color: crate::colors::TRACKED_FILL,
+                alpha: 1.0,
+            }
+            .paint(&painter, view, (self.n_eq, self.n_var));
         }
 
         if view.zoom() >= crate::LABEL_ZOOM_THRESHOLD {
@@ -624,7 +619,7 @@ impl MatchingAnimation {
         let hovered_cell = view.hovered_cell(&response, self.n_var, self.n_eq);
         if let Some((col, row)) = hovered_cell {
             response.on_hover_ui(|ui| {
-                ui.label(egui::RichText::new("equation (row)").weak());
+                ui.label(egui::RichText::new(crate::incidence_view::TIP_ROW).weak());
                 ui.label(
                     egui::RichText::new(
                         self.equation_names
@@ -635,7 +630,7 @@ impl MatchingAnimation {
                     .monospace(),
                 );
                 ui.add_space(4.0);
-                ui.label(egui::RichText::new("unknown (col)").weak());
+                ui.label(egui::RichText::new(crate::incidence_view::TIP_COL).weak());
                 ui.label(
                     egui::RichText::new(
                         self.unknown_names
@@ -649,6 +644,39 @@ impl MatchingAnimation {
         }
     }
 }
+
+/// How a matched pair is drawn: its cell filled, and marked at the centre.
+fn pair_marks(row: usize, col: usize) -> [Mark; 2] {
+    [
+        Mark::Cell {
+            row,
+            col,
+            color: crate::colors::INCIDENCE_CELL,
+            alpha: 1.0,
+            inset: 0.08,
+        },
+        Mark::Marker {
+            row,
+            col,
+            color: crate::colors::MATCHED_MARKER,
+            radius: 0.2,
+        },
+    ]
+}
+
+/// One frame's text, as both surfaces show it (`MatchingAnimation::frame_text`).
+struct MatchingText {
+    icon: &'static str,
+    step: String,
+    matched: String,
+    complete: bool,
+    unmatched: Option<String>,
+}
+
+/// The goal sentence under the step, on both surfaces.
+const GOAL: &str = "pair every equation with a distinct unknown it will solve for. Kuhn's \
+     algorithm grows the pairing one equation at a time, backtracking through \
+     already-paired unknowns when it has to.";
 
 /// How many unmatched equation names the status line lists before summarising.
 ///

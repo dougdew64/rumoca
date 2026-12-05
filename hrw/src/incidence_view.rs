@@ -101,8 +101,8 @@ pub struct IncidenceMatrix {
 /// The hover text's headings, shared by egui's tooltip and the report's.
 const TIP_FILLED: &str = "incidence entry (equation references this unknown)";
 const TIP_EMPTY: &str = "empty (no reference)";
-const TIP_ROW: &str = "equation (row)";
-const TIP_COL: &str = "unknown (col)";
+pub(crate) const TIP_ROW: &str = "equation (row)";
+pub(crate) const TIP_COL: &str = "unknown (col)";
 
 struct BltOverlay {
     // Block position in equation/unknown index space. These are indices into

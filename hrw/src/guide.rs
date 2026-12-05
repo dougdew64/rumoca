@@ -396,7 +396,11 @@ fn build_example(
         &c.source,
         &c.stages,
         c.sheet.as_ref(),
-        &c.frames,
+        &compile_report::ReportCaptures {
+            connection: &c.frames,
+            structural: &c.structural,
+            pre_lowering: &c.pre_lowering,
+        },
         c.construction.as_ref(),
         &c.references,
         c.simulation.as_ref(),
@@ -415,6 +419,10 @@ struct CompiledSpecimen {
     sheet: Option<crate::equation_sheet::EquationSheet>,
     /// Connection expansion as Rumoca recorded it during this compile.
     frames: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
+    /// The structural searches this compile captured.
+    structural: crate::worker::StructuralFrames,
+    /// The history-operator sites this compile lowered.
+    pre_lowering: Vec<crate::pre_lowering_anim::PreLoweringSite>,
     /// What DAE construction made each DAE equation from, as recorded during this compile.
     construction: Option<crate::dae_construction::DaeConstruction>,
     /// Name resolution's records for the specimen's file, from this compile.
@@ -436,6 +444,10 @@ fn compile_cached<'c>(
             equation_sheet,
             connection_frames,
             construction_steps,
+            matching_frames,
+            tarjan_frames,
+            tearing_frames,
+            pre_lowering_sites,
             resolved_references,
             flat,
             dae,
@@ -464,6 +476,12 @@ fn compile_cached<'c>(
                 sheet: equation_sheet,
                 stages,
                 frames: connection_frames,
+                structural: crate::worker::StructuralFrames {
+                    matching: matching_frames,
+                    tarjan: tarjan_frames,
+                    tearing: tearing_frames,
+                },
+                pre_lowering: pre_lowering_sites,
                 construction: crate::dae_construction::DaeConstruction::from_compile(
                     dae.as_deref(),
                     flat.as_ref(),

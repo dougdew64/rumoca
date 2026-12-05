@@ -3108,6 +3108,16 @@ impl App {
     /// `every_lab_sub_view_link_is_available_for_its_specimen` check 14 links without
     /// running a compile — it answers the half it can see, and says so.
     fn stage_offers(&self, v: StructuralView, is_index_reduction: bool, is_singular: bool) -> bool {
+        Self::structural_view_offered_by_stage(v, is_index_reduction, is_singular)
+    }
+
+    /// The stage-and-singularity half as a plain function, for the compilation report's
+    /// replays (which have no `App`): the same answer [`Self::stage_offers`] gives.
+    pub(crate) fn structural_view_offered_by_stage(
+        v: StructuralView,
+        is_index_reduction: bool,
+        is_singular: bool,
+    ) -> bool {
         Self::structural_view_available_from_stage(v, is_index_reduction, is_singular) == Some(true)
     }
 
@@ -3120,7 +3130,7 @@ impl App {
     /// matched out of 48…"*. A substring test is right here for the same reason it
     /// is wrong for identity (`docs/identity-and-provenance.md`): this asks a
     /// *question about prose Rumoca wrote*, not which thing a name refers to.
-    fn note_says_singular(note: Option<&str>) -> bool {
+    pub(crate) fn note_says_singular(note: Option<&str>) -> bool {
         note.is_some_and(|n| n.contains("singular"))
     }
 
@@ -3297,9 +3307,13 @@ impl App {
             // The sheet on screen: the report's DAE Equations, and the names this window
             // offers for following, so the report offers the same.
             self.cached_equation_sheet.as_ref(),
-            // The frames this compile captured, so the report's Flatten view links
-            // the same connection sets as the run on screen.
-            &self.frames.connection,
+            // What this compile captured, so the report's Flatten view links the same
+            // connection sets as the run on screen and its replays play the same runs.
+            &crate::compile_report::ReportCaptures {
+                connection: &self.frames.connection,
+                structural: &self.frames.structural,
+                pre_lowering: &self.frames.pre_lowering,
+            },
             // And what DAE construction made each DAE equation from, as the DAE view
             // shows it.
             crate::dae_construction::DaeConstruction::from_compile(
