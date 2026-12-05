@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**92 modules, 107,682 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**92 modules, 108,098 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -124,7 +124,7 @@ showing 48 equations. They are derived now, and
 | `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
 | `fidelity.rs` | 3,319 |
-| `compile_report.rs` | 2,558 |
+| `compile_report.rs` | 2,556 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
 | `lib.rs` | 1,514 |
@@ -138,6 +138,7 @@ showing 48 equations. They are derived now, and
 | `incidence_view.rs` | 1,195 |
 | `playback.rs` | 1,135 |
 | `survey.rs` | 1,120 |
+| `stage_summaries.rs` | 1,110 |
 | `connection_anim.rs` | 1,106 |
 | `reduction_view.rs` | 1,056 |
 | `instance_view.rs` | 991 |
@@ -158,7 +159,6 @@ showing 48 equations. They are derived now, and
 | `find_bar.rs` | 742 |
 | `pantelides_ladder.rs` | 740 |
 | `spyplot.rs` | 738 |
-| `stage_summaries.rs` | 692 |
 | `identifier_index.rs` | 688 |
 | `source_view.rs` | 681 |
 | `expr_format.rs` | 672 |
@@ -209,7 +209,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **107,682** |
+| **total** | **108,098** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1342,6 +1342,13 @@ states. Events names its relations and actions. Solve lowering states its y/p la
 storage role and named runtime slot, its projection plan's blocks (each coupled block's
 tear variables named through the layout's bindings), and what each section lowered;
 `every_specimen_layout_is_fully_attributed` runs it over every specimen's real record.
+Parse names the classes it read. Resolve and Typecheck state what they changed on the tree
+they were handed, so `for_stage` takes the `StageBundle` and compares with Parse's and
+Instantiate's records (`input_of`): Resolve fills DefIds on classes and components, binds
+component type names and gives iteration indices binders (references in equations carry
+no DefId); Typecheck builds the type tables and re-points every component's type id into
+them, and changes nothing else in the tree on any specimen. A refused Typecheck shows
+Instantiate's tree (`worker.rs`), so its summary states only the refusal.
 
 **The Index reduction stage's summary** (charter Decision 22, 2026-12-04;
 `index_reduction_view.rs`, drawn above the detailed search and in the report): what the

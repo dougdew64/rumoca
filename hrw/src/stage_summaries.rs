@@ -10,7 +10,7 @@
 
 use serde_json::Value;
 
-use crate::worker::StageKind;
+use crate::worker::{StageBundle, StageKind};
 
 fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
@@ -24,15 +24,381 @@ fn names(v: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The summary for one stage's value, if this module has one for that stage.
-pub fn for_stage(kind: StageKind, value: Option<&Value>) -> Option<Vec<String>> {
+/// The stage whose record a stage's summary compares against: the tree that stage was
+/// handed, when the transformation is best stated as what changed in it.
+fn input_of(kind: StageKind) -> Option<StageKind> {
+    match kind {
+        StageKind::Resolve => Some(StageKind::Parse),
+        StageKind::Typecheck => Some(StageKind::Instantiate),
+        _ => None,
+    }
+}
+
+/// The summary for one stage of a compile, if this module has one for that stage.
+pub fn for_stage(kind: StageKind, stages: &StageBundle) -> Option<Vec<String>> {
+    if kind == StageKind::Simulation {
+        return None;
+    }
+    let input = input_of(kind).and_then(|input| stages.get(input).value.as_ref());
+    summarise(kind, stages.get(kind).value.as_ref(), input)
+}
+
+/// The summary for one stage's value, given the record of the stage it was handed
+/// ([`input_of`]) where it has one.
+fn summarise(kind: StageKind, value: Option<&Value>, input: Option<&Value>) -> Option<Vec<String>> {
     let value = value?;
     match kind {
+        StageKind::Parse => parse(value),
+        StageKind::Resolve => resolve(value, input),
+        StageKind::Typecheck => typecheck(value, input),
         StageKind::Initialization => initialization(value),
         StageKind::Events => events(value),
         StageKind::SolveLowering => solve_lowering(value),
         _ => None,
     }
+}
+
+/// Whether a stage's record carries Rumoca's refusal. Summaries state *that* a stage
+/// refused and leave *why* to the error the stage shows beside them (live HRW's error
+/// summary, the report's note and tree), so the diagnostic is never drawn twice.
+fn refused(v: &Value) -> bool {
+    v.get("error").is_some()
+}
+
+fn object_len(v: &Value) -> usize {
+    v.as_object().map_or(0, serde_json::Map::len)
+}
+
+/// **Parse: the classes it read from the document**, as the session's parse publishes
+/// its tree.
+fn parse(v: &Value) -> Option<Vec<String>> {
+    if refused(v) {
+        return Some(vec![
+            "Parse refused the document; its diagnostic is shown with the stage.".to_owned(),
+        ]);
+    }
+    let classes = v["classes"].as_object()?;
+    let mut out = vec![format!(
+        "Parse read the document into {}{}.",
+        plural(classes.len(), "top-level class", "top-level classes"),
+        v["within"]
+            .as_str()
+            .map(|w| format!(", within {w}"))
+            .unwrap_or_default()
+    )];
+    for (name, class) in classes {
+        let mut parts = vec![
+            plural(object_len(&class["components"]), "component", "components"),
+            plural(len_of(&class["equations"]), "equation", "equations"),
+        ];
+        for (key, one, many) in [
+            ("initial_equations", "initial equation", "initial equations"),
+            ("algorithms", "algorithm section", "algorithm sections"),
+            (
+                "initial_algorithms",
+                "initial algorithm section",
+                "initial algorithm sections",
+            ),
+            ("extends", "extends clause", "extends clauses"),
+            ("imports", "import", "imports"),
+        ] {
+            let n = len_of(&class[key]);
+            if n > 0 {
+                parts.push(plural(n, one, many));
+            }
+        }
+        let nested = object_len(&class["classes"]);
+        if nested > 0 {
+            parts.push(plural(nested, "nested class", "nested classes"));
+        }
+        out.push(format!(
+            "{} {name}: {}.",
+            class["class_type_token"]["text"]
+                .as_str()
+                .unwrap_or("class"),
+            parts.join(", ")
+        ));
+    }
+    Some(out)
+}
+
+/// What resolution fills in on a class tree: DefIds on classes and components, each
+/// component's type bound to a definition, and binders on iteration indices.
+#[derive(Default)]
+struct Resolved {
+    classes: usize,
+    classes_with_def: usize,
+    components: usize,
+    components_with_def: usize,
+    types_bound: usize,
+    binders: usize,
+}
+
+fn resolved(class: &Value, into: &mut Resolved) {
+    into.classes += 1;
+    into.classes_with_def += usize::from(!class["def_id"].is_null());
+    for component in class["components"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(_, c)| c)
+    {
+        into.components += 1;
+        into.components_with_def += usize::from(!component["def_id"].is_null());
+        into.types_bound += usize::from(!component["type_def_id"].is_null());
+    }
+    for nested in class["classes"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(_, c)| c)
+    {
+        resolved(nested, into);
+    }
+}
+
+fn binders(v: &Value) -> usize {
+    match v {
+        Value::Object(map) => map
+            .iter()
+            .map(|(key, value)| {
+                if key == "binder" {
+                    usize::from(!value.is_null())
+                } else {
+                    binders(value)
+                }
+            })
+            .sum(),
+        Value::Array(items) => items.iter().map(binders).sum(),
+        _ => 0,
+    }
+}
+
+/// **Resolve: what it filled in on the tree Parse built** — the strict compile's
+/// resolved root class, compared with Parse's class of the same name.
+fn resolve(v: &Value, parse: Option<&Value>) -> Option<Vec<String>> {
+    let name = v["name"]["text"].as_str()?;
+    let mut after = Resolved::default();
+    resolved(v, &mut after);
+    after.binders = binders(v);
+    let before = parse.and_then(|p| p["classes"].get(name)).map(|class| {
+        let mut before = Resolved::default();
+        resolved(class, &mut before);
+        before.binders = binders(class);
+        before
+    });
+    let mut out = vec![format!(
+        "Resolve resolved {name}: it gave {} of {} a DefId and {} of {} a DefId, and bound \
+         {} of their {} to definitions{}.",
+        after.classes_with_def,
+        plural(after.classes, "class", "classes"),
+        after.components_with_def,
+        plural(after.components, "component", "components"),
+        after.types_bound,
+        plural(after.components, "type name", "type names"),
+        if after.binders > 0 {
+            format!(
+                "; {} got a binder",
+                plural(after.binders, "iteration index", "iteration indices")
+            )
+        } else {
+            String::new()
+        },
+    )];
+    if let Some(before) = before {
+        let carried = before.classes_with_def
+            + before.components_with_def
+            + before.types_bound
+            + before.binders;
+        out.push(if carried == 0 {
+            "Parse's tree carried none of these.".to_owned()
+        } else {
+            format!(
+                "Parse's tree already carried {carried} of them (DefIds on {} classes and {} \
+                 components, {} type bindings, {} binders).",
+                before.classes_with_def,
+                before.components_with_def,
+                before.types_bound,
+                before.binders
+            )
+        });
+    }
+    out.push(
+        "The component references in its equations carry no DefId in the resolved tree; a \
+         reference Resolve cannot resolve is reported as an error."
+            .to_owned(),
+    );
+    if refused(v) {
+        out.push(
+            "Resolve refused, so the compile stops here; its diagnostics are shown with the \
+             stage."
+                .to_owned(),
+        );
+    }
+    Some(out)
+}
+
+/// `TypeId::UNKNOWN` (`u32::MAX`), the sentinel for an unresolved type.
+const UNKNOWN_TYPE: u64 = u32::MAX as u64;
+
+/// How many of a tree's components carry a type id that names an entry in that tree's
+/// own type table (`type_roots`).
+fn typed_components(tree: &Value) -> usize {
+    let table = &tree["type_roots"];
+    tree["components"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, c)| {
+            c["type_id"]
+                .as_u64()
+                .is_some_and(|t| table.get(t.to_string()).is_some())
+        })
+        .count()
+}
+
+/// **Typecheck: what it changed on the instance tree Instantiate built**, compared field
+/// by field with Instantiate's record, and the type tables it built.
+///
+/// When Typecheck refused, the stage shows Instantiate's tree beside the diagnostics
+/// (Typecheck produced none), so there is no change to state: only the refusal.
+fn typecheck(v: &Value, instantiate: Option<&Value>) -> Option<Vec<String>> {
+    if refused(v) {
+        return Some(vec![
+            "Typecheck refused; its diagnostics are shown with the stage. It produced no \
+             tree: the tree below is Instantiate's, the last good state."
+                .to_owned(),
+        ]);
+    }
+    let components = v["components"].as_object()?;
+    let mut type_names: Vec<&str> = components
+        .values()
+        .filter_map(|c| c["type_name"].as_str())
+        .collect();
+    type_names.sort_unstable();
+    type_names.dedup();
+    let primitive = components
+        .values()
+        .filter(|c| c["is_primitive"].as_bool() == Some(true))
+        .count();
+    let tables: Vec<String> = [
+        (object_len(&v["type_roots"]), "type root", "type roots"),
+        (
+            object_len(&v["effective_types"]),
+            "effective type",
+            "effective types",
+        ),
+        (
+            len_of(&v["enumeration_types"]),
+            "enumeration type",
+            "enumeration types",
+        ),
+    ]
+    .into_iter()
+    .map(|(n, one, many)| plural(n, one, many))
+    .collect();
+    let mut out = vec![
+        format!(
+            "Typecheck checked the instance tree Instantiate built, and built its type \
+             tables: {}.",
+            tables.join(", ")
+        ),
+        format!(
+            "{} of {} component type ids now name an entry in those tables; the components \
+             declare {} ({} primitive components).",
+            typed_components(v),
+            components.len(),
+            plural(type_names.len(), "distinct type", "distinct types"),
+            primitive,
+        ),
+    ];
+    if let Some(before) = instantiate {
+        let old = before["components"].as_object();
+        let unknown = old
+            .into_iter()
+            .flatten()
+            .filter(|(_, c)| c["type_id"].as_u64() == Some(UNKNOWN_TYPE))
+            .count();
+        let total = old.map_or(0, serde_json::Map::len);
+        let entries = object_len(&before["type_roots"]);
+        out.push(if entries == 0 {
+            format!(
+                "In Instantiate's tree the type table was empty, so none of its type ids \
+                 named an entry: {unknown} were the unknown-type sentinel and {} another id.",
+                total - unknown
+            )
+        } else {
+            format!(
+                "In Instantiate's tree the type table had {}, and {} of its {total} type ids \
+                 named one ({unknown} were the unknown-type sentinel).",
+                plural(entries, "entry", "entries"),
+                typed_components(before),
+            )
+        });
+        // Every field of every component and class, and every top-level field
+        // outside the type tables, compared with Instantiate's.
+        let type_tables = [
+            "type_roots",
+            "type_ids_by_def_id",
+            "enumeration_type_roots",
+            "effective_types",
+            "enumeration_types",
+            "next_id",
+            "error",
+        ];
+        let mut changed: Vec<(String, usize)> = Vec::new();
+        let mut note = |field: String| match changed.iter_mut().find(|(f, _)| *f == field) {
+            Some((_, n)) => *n += 1,
+            None => changed.push((field, 1)),
+        };
+        for section in ["components", "classes"] {
+            let old = &before[section];
+            for (id, node) in v[section].as_object().into_iter().flatten() {
+                for (field, value) in node.as_object().into_iter().flatten() {
+                    if old[id].get(field) != Some(value) {
+                        note(format!("{section}.{field}"));
+                    }
+                }
+            }
+            if object_len(old) != object_len(&v[section]) {
+                note(format!("{section} (count)"));
+            }
+        }
+        for (field, value) in v.as_object().into_iter().flatten() {
+            if !["components", "classes"].contains(&field.as_str())
+                && !type_tables.contains(&field.as_str())
+                && before.get(field) != Some(value)
+            {
+                note(field.clone());
+            }
+        }
+        let others: Vec<String> = changed
+            .iter()
+            .filter(|(f, _)| f != "components.type_id")
+            .map(|(f, n)| format!("{f} ({n})"))
+            .collect();
+        let retyped = changed
+            .iter()
+            .find(|(f, _)| f == "components.type_id")
+            .map_or(0, |(_, n)| *n);
+        let ids = if retyped == 0 {
+            "no type id".to_owned()
+        } else {
+            format!(
+                "type ids, on {}",
+                plural(retyped, "component", "components")
+            )
+        };
+        out.push(if others.is_empty() {
+            format!("Besides building the tables, Typecheck changed {ids}, and nothing else in the tree.")
+        } else {
+            format!(
+                "Besides building the tables, Typecheck changed {ids}, and also {}.",
+                others.join(", ")
+            )
+        });
+    }
+    Some(out)
 }
 
 /// **Initialization: the plan solve lowering lowered for the initial instant** (MLS §8.6),
@@ -250,10 +616,10 @@ fn y_name(layout: &Value, y: u64) -> String {
 /// storage layout, the continuous projection plan, and the initialization, discrete and
 /// event sections, as the stage publishes `SolveProblem`.
 fn solve_lowering(v: &Value) -> Option<Vec<String>> {
-    if let Some(message) = v["error"]["message"].as_str() {
-        return Some(vec![format!(
-            "Solve lowering produced no problem: {message}."
-        )]);
+    if refused(v) {
+        return Some(vec![
+            "Solve lowering produced no problem; the reason is shown with the stage.".to_owned(),
+        ]);
     }
     let layout = &v["layout"];
     let solve_layout = v.get("solve_layout")?;
@@ -548,7 +914,7 @@ mod tests {
     fn an_empty_plan_says_it_solves_nothing() {
         let v = json!({ "rows": [], "summary": [], "unknowns": [], "given_states": [],
                         "manifold_rows": 0, "update_targets": ["R.T"] });
-        let s = for_stage(StageKind::Initialization, Some(&v))
+        let s = summarise(StageKind::Initialization, Some(&v), None)
             .unwrap()
             .join("\n");
         assert!(s.contains("has no residual row: it solves nothing at the initial instant, and evaluates 1 explicit assignment (R.T)"), "{s}");
@@ -567,7 +933,7 @@ mod tests {
             "summary": [{ "role": "Solved", "rows": 1 }, { "role": "SurplusAlgebraicCheck", "rows": 1 }],
             "unknowns": ["C.v"], "given_states": [], "manifold_rows": 0, "update_targets": [],
         });
-        let s = for_stage(StageKind::Initialization, Some(&v))
+        let s = summarise(StageKind::Initialization, Some(&v), None)
             .unwrap()
             .join("\n");
         assert!(
@@ -591,7 +957,9 @@ mod tests {
             "event_actions": [{ "kind": "reinitialize", "detail": "v := -(e*pre(v))",
                                 "trigger": "h <= 0", "guard": "h <= 0" }],
         });
-        let s = for_stage(StageKind::Events, Some(&v)).unwrap().join("\n");
+        let s = summarise(StageKind::Events, Some(&v), None)
+            .unwrap()
+            .join("\n");
         assert!(
             s.contains("lowered it: 1 relation, 1 root surface, 1 condition, 1 event action."),
             "{s}"
@@ -599,7 +967,7 @@ mod tests {
         assert!(s.contains("Relation r[0]: `h <= 0`"), "{s}");
         assert!(s.contains("Event action (reinitialize): v := -(e*pre(v)), triggered by `h <= 0`, when `h <= 0`."), "{s}");
         let none = json!({ "summary": {}, "relations": [], "event_actions": [] });
-        let s = for_stage(StageKind::Events, Some(&none))
+        let s = summarise(StageKind::Events, Some(&none), None)
             .unwrap()
             .join("\n");
         assert!(s.contains("No event structure"), "{s}");
@@ -635,7 +1003,7 @@ mod tests {
                         "actions": [{ "kind": "Assert" }], "delays": {} },
             "clocks": {},
         });
-        let s = for_stage(StageKind::SolveLowering, Some(&v))
+        let s = summarise(StageKind::SolveLowering, Some(&v), None)
             .unwrap()
             .join("\n");
         assert!(s.contains("y holds 5 scalars (2 State, 3 Algebraic) and p holds 3 slots (1 Parameter, 1 relation memory, 1 initial-event flag)."), "{s}");
@@ -652,13 +1020,45 @@ mod tests {
             "{s}"
         );
         let refused = json!({ "error": { "message": "structurally singular" } });
-        let s = for_stage(StageKind::SolveLowering, Some(&refused))
+        let s = summarise(StageKind::SolveLowering, Some(&refused), None)
             .unwrap()
             .join("\n");
         assert!(
-            s.contains("produced no problem: structurally singular."),
+            s.contains("produced no problem; the reason is shown with the stage."),
             "{s}"
         );
+    }
+
+    /// Every specimen's real record of `kind`, with the record of the stage it was
+    /// handed, as the notebook traces hold them (regenerated from real compiles).
+    fn specimen_records(kind: StageKind) -> Vec<(String, Value, Option<Value>)> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+        let read = |dir: &std::path::Path, kind: StageKind| {
+            std::fs::read_to_string(dir.join(format!("trace/{}.json", kind.notebook_key())))
+                .ok()
+                .map(|text| serde_json::from_str::<Value>(&text).unwrap())
+        };
+        let mut records: Vec<_> = std::fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .filter_map(|entry| {
+                let dir = entry.path();
+                let value = read(&dir, kind)?;
+                let input = input_of(kind).and_then(|input| read(&dir, input));
+                Some((
+                    entry.file_name().to_string_lossy().into_owned(),
+                    value,
+                    input,
+                ))
+            })
+            .collect();
+        records.sort_by(|a, b| a.0.cmp(&b.0));
+        assert!(
+            records.len() > 20,
+            "only {} {kind:?} records found",
+            records.len()
+        );
+        records
     }
 
     /// **Every specimen's real Solve lowering record is fully attributed**: each y scalar
@@ -666,27 +1066,45 @@ mod tests {
     /// knows, so no count in the sentence is a remainder HRW guessed at.
     #[test]
     fn every_specimen_layout_is_fully_attributed() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
-        let mut seen = 0;
-        for entry in std::fs::read_dir(&root).unwrap().flatten() {
-            let path = entry.path().join("trace/solve_lowering.json");
-            let Ok(text) = std::fs::read_to_string(&path) else {
-                continue;
-            };
-            let v: Value = serde_json::from_str(&text).unwrap();
-            let s = for_stage(StageKind::SolveLowering, Some(&v))
+        for (name, v, _) in specimen_records(StageKind::SolveLowering) {
+            let s = summarise(StageKind::SolveLowering, Some(&v), None)
                 .unwrap()
                 .join("\n");
-            println!("{}:\n{s}\n", entry.file_name().to_string_lossy());
-            assert!(!s.contains("unattributed"), "{}: {s}", path.display());
-            assert!(!s.contains("y["), "{}: {s}", path.display());
-            seen += 1;
+            println!("{name}:\n{s}\n");
+            assert!(!s.contains("unattributed"), "{name}: {s}");
+            assert!(!s.contains("y["), "{name}: {s}");
         }
-        assert!(seen > 20, "only {seen} specimen records found");
+    }
+
+    /// **On every specimen's real records, Resolve and Typecheck state a change against
+    /// the tree they were handed**, and Parse a class or a refusal.
+    #[test]
+    fn every_specimen_front_end_summary_reads_its_records() {
+        for kind in [StageKind::Parse, StageKind::Resolve, StageKind::Typecheck] {
+            for (name, v, input) in specimen_records(kind) {
+                let s = summarise(kind, Some(&v), input.as_ref())
+                    .unwrap_or_else(|| panic!("{name}: no {kind:?} summary"))
+                    .join("\n");
+                println!("{name} {kind:?}:\n{s}\n");
+                match kind {
+                    StageKind::Parse => assert!(
+                        s.contains("top-level class") || s.contains("refused"),
+                        "{name}: {s}"
+                    ),
+                    StageKind::Resolve => assert!(s.contains("Parse's tree"), "{name}: {s}"),
+                    _ => assert!(
+                        (s.contains("In Instantiate's tree")
+                            && s.contains("nothing else in the tree"))
+                            || s.contains("It produced no tree"),
+                        "{name}: {s}"
+                    ),
+                }
+            }
+        }
     }
 
     #[test]
     fn a_stage_without_a_summary_draws_none() {
-        assert!(for_stage(StageKind::Parse, Some(&json!({}))).is_none());
+        assert!(summarise(StageKind::Flatten, Some(&json!({})), None).is_none());
     }
 }

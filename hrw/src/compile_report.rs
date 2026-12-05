@@ -301,9 +301,7 @@ pub fn export_report_with_walk(
         .iter()
         .filter(|kind| **kind != crate::worker::StageKind::Simulation)
     {
-        if let Some(lines) =
-            crate::stage_summaries::for_stage(kind, stages.get(kind).value.as_ref())
-        {
+        if let Some(lines) = crate::stage_summaries::for_stage(kind, stages) {
             summaries.insert(kind.notebook_key(), serde_json::json!(lines));
         }
     }
