@@ -103,12 +103,14 @@ pub const GROUPS: &[(&str, &str)] = &[
     ("other", "Other"),
 ];
 
-/// The left column's tab headings.
-pub const SOURCE_TITLE: &str = "The model as written";
+/// The left column's heading: the tree Instantiate gives Flatten.
 pub const TREE_TITLE: &str = "The tree Flatten is given";
 
-/// Under the equations, when there is source to click.
-pub const CONNECT_HINT: &str = "Click a connect line to see the equations of its connection set.";
+/// Under the equations when the page has a source panel: where the `connect` lines are.
+/// Live HRW's readable view says the same (`flatten_readable` uses this), because both
+/// link the source pane's line numbers, not the statements.
+pub const CONNECT_HINT: &str = "Click a connect line\u{2019}s number in the source on the \
+     left to light the equations of its connection set.";
 
 /// Above the tree. **Says what a count counts**, or the root's 65 would read as
 /// Flatten's 94 (`docs/visualizing-rumoca.md`).
@@ -377,7 +379,6 @@ impl FlattenView {
             "hints": {
                 "connect": CONNECT_HINT,
                 "tree": TREE_HINT,
-                "source_title": SOURCE_TITLE,
                 "tree_title": TREE_TITLE,
             },
             "equations": self.equations.iter().map(|e| json!({
@@ -391,8 +392,6 @@ impl FlattenView {
             "connects": self.connects.iter().map(|c| json!({
                 "line": c.line, "a": c.a, "b": c.b, "sets": c.sets,
             })).collect::<Vec<_>>(),
-            "source": self.source,
-            "source_colours": self.source_colours.as_deref().map(crate::source_tokens::colours_json),
             "tree": self.tree.as_ref().map(crate::instance_tree::TreeNode::to_json),
         })
     }
@@ -450,41 +449,17 @@ pub const FLATTEN_VIEW_JS: &str = r#"
     return e;
   }
   // The groups, headings, hints and each tree node's sentence come from Rust
-  // (`flatten_view::GROUPS`, `TreeNode::facts`), which live HRW prints too.
-  // Paint text[from, to) into parent, colouring the runs Rust classified
-  // (`source_tokens::colour_lines`, as [start16, end16, class] per line), and
-  // wrapping *Find variable*'s matches (`marks`, as {s, e, cls, title}) in <mark>.
-  function paint(parent, text, spans, from, to, marks) {
-    marks = marks || [];
-    const cuts = new Set([from, to]);
-    for (const [s, e] of spans) { cuts.add(s); cuts.add(e); }
-    for (const m of marks) { cuts.add(m.s); cuts.add(m.e); }
-    const at = Array.from(cuts).filter((p) => p >= from && p <= to).sort((x, y) => x - y);
-    let open = null, openMark = null;
-    for (let i = 0; i + 1 < at.length; i++) {
-      const a = at[i], b = at[i + 1];
-      const span = spans.find(([s, e]) => s <= a && b <= e);
-      const mark = marks.find((m) => m.s <= a && b <= m.e) || null;
-      let into = parent;
-      if (mark) {
-        if (openMark !== mark) {
-          open = el('mark', mark.cls);
-          open.title = mark.title;
-          parent.append(open);
-          openMark = mark;
-        }
-        into = open;
-      } else {
-        openMark = null;
-      }
-      const piece = text.slice(a, b);
-      into.append(span ? el('span', span[2], piece) : piece);
-    }
-  }
+  // (`flatten_view::GROUPS`, `TreeNode::facts`), which live HRW prints too. The
+  // painter is the source panel's (`report_source`), so an equation is coloured
+  // exactly as a source line is.
   window.hrwDrawFlattenView = function (box, view, opts) {
     opts = opts || {};
+    const paint = window.hrwPaint;
+    // The page's source panel (`report_source`), when there is one: the one place the
+    // source is drawn. This view lights lines in it and offers it line links.
+    const source = opts.source || null;
     box.classList.add('flatten-view');
-    if (!view.source && !view.tree) box.classList.add('no-source');
+    if (!view.tree) box.classList.add('no-source');
     const lit = (selector) => {
       for (const e of box.querySelectorAll('.lit')) e.classList.remove('lit');
       const found = Array.from(box.querySelectorAll(selector));
@@ -500,109 +475,46 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       const offset = row.getBoundingClientRect().top - col.getBoundingClientRect().top;
       col.scrollTop += offset - (title ? title.offsetHeight : 0) - 24;
     };
-    // The left column: the model as written, and the tree Instantiate gives Flatten
-    // (`instance_tree`), as two tabs when both exist.
+    // The connect lines of each set, from the links Rust made.
+    const linesOf = (set) => view.connects.filter((c) => c.sets.includes(set)).map((c) => c.line);
+    // **The line numbers this view links in the source panel** (egui's `LineLinks`):
+    // a connect line's number lights its sets' equations here and its own line there.
+    box._lineLinks = function () {
+      const links = new Map();
+      for (const c of view.connects) {
+        if (!c.sets.length) continue;
+        links.set(c.line, {
+          title: 'Show the equations of the connection set(s) this connect belongs to',
+          click: () => {
+            const found = lit(c.sets.map((s) => `.fv-eq[data-set="${s}"]`).join(','));
+            if (source) source.light([c.line]);
+            show(found[0]);
+          },
+        });
+      }
+      return links;
+    };
+    // The left column: the tree Instantiate gives Flatten (`instance_tree`). The model
+    // as written is the page's source panel, not a copy here (Doug's "one source
+    // view", 2026-12-04).
     const panes = {};
-    if (view.source || view.tree) {
+    if (view.tree) {
       const left = el('div', 'fv-col');
       const title = el('div', 'fv-title fv-tabs');
       left.append(title);
-      const tabs = [];
-      if (view.source) tabs.push(['written', view.hints.source_title]);
-      if (view.tree) tabs.push(['tree', view.hints.tree_title]);
-      for (const [key, label] of tabs) {
-        const tab = el(tabs.length > 1 ? 'button' : 'span', 'fv-tab', label);
-        tab.dataset.pane = key;
-        title.append(tab);
-        const pane = el('div', 'fv-pane');
-        pane.dataset.pane = key;
-        panes[key] = pane;
-        left.append(pane);
-      }
-      const choose = (key) => {
-        for (const pane of Object.values(panes)) pane.hidden = pane.dataset.pane !== key;
-        for (const tab of title.querySelectorAll('.fv-tab')) tab.classList.toggle('on', tab.dataset.pane === key);
-      };
-      title.addEventListener('click', (e) => {
-        const tab = e.target.closest('button.fv-tab');
-        if (tab) choose(tab.dataset.pane);
-      });
-      choose(tabs[0][0]);
-      box._choosePane = choose;
+      const tab = el('span', 'fv-tab on', view.hints.tree_title);
+      tab.dataset.pane = 'tree';
+      title.append(tab);
+      const pane = el('div', 'fv-pane');
+      pane.dataset.pane = 'tree';
+      panes.tree = pane;
+      left.append(pane);
+      box._choosePane = () => { pane.hidden = false; };
       box.append(left);
-    }
-    if (view.source) {
-      const col = panes.written;
-      const src = el('div', 'fv-src');
-      const connectAt = new Map(view.connects.map((c) => [c.line, c]));
-      const rows = [];
-      view.source.forEach((text, i) => {
-        const row = el('div', 'fv-line');
-        row.dataset.line = String(i + 1);
-        const spans = (view.source_colours && view.source_colours[i]) || [];
-        const c = connectAt.get(i + 1);
-        if (c && c.sets.length) {
-          row.classList.add('connect');
-          row.dataset.sets = c.sets.join(' ');
-        }
-        // Drawn by a function, so *Find variable* can redraw a line with its marks.
-        row._draw = function (marks) {
-          row.textContent = '';
-          row.append(el('span', 'no', String(i + 1)));
-          if (c && c.sets.length) {
-            // Only the statement is the link, not its indentation or the line number;
-            // its text keeps its colouring inside the link.
-            const indent = text.match(/^\s*/)[0];
-            const link = el('a', 'fv-link');
-            paint(link, text, spans, indent.length, text.length, marks);
-            link.title = 'Show the equations of the connection set(s) this connect belongs to';
-            row.append(indent, link);
-            link.addEventListener('click', () => {
-              const sel = c.sets.map((s) => `.fv-eq[data-set="${s}"]`).join(',');
-              const found = lit(sel + `, .fv-line[data-sets~="${c.sets[0]}"]`);
-              show(found.find((r) => r.classList.contains('fv-eq')));
-            });
-          } else {
-            paint(row, text, spans, 0, text.length, marks);
-          }
-        };
-        row._draw([]);
-        rows.push(row);
-        src.append(row);
-      });
-      col.append(src);
-      // *Find variable* in the source (`source_mentions`, placed by Rust as
-      // [line, start16, end16, via]): mark every match, the current one strongest,
-      // and bring the current one into view inside the column.
-      let marked = new Set();
-      box._markSource = function (name, found, current) {
-        for (const n of marked) rows[n - 1]._draw([]);
-        marked = new Set();
-        const byLine = new Map();
-        (found || []).forEach(([line, s, e, via], k) => {
-          const cls = 'fv-found' + (via ? ' via' : '') + (k === current ? ' current' : '');
-          const title = via
-            ? `via component ${via}: Rumoca resolved this name to ${via}, and ${name} belongs to it`
-            : `${name}: Rumoca resolved this name to the variable itself`;
-          if (!byLine.has(line)) byLine.set(line, []);
-          byLine.get(line).push({ s, e, cls, title });
-        });
-        for (const [line, marks] of byLine) {
-          if (!rows[line - 1]) continue;
-          rows[line - 1]._draw(marks);
-          marked.add(line);
-        }
-        if (current !== null && current !== undefined && found && found[current]) {
-          const row = rows[found[current][0] - 1];
-          if (row) { box.scrollIntoView({ block: 'nearest' }); show(row); }
-          return row;
-        }
-        return null;
-      };
     }
     const col = el('div', 'fv-col');
     col.append(el('div', 'fv-title', view.title));
-    if (view.source) col.append(el('div', 'fv-hint', view.hints.connect));
+    if (source && view.connects.length) col.append(el('div', 'fv-hint', view.hints.connect));
     for (const [origin, title] of view.groups) {
       const rows = view.equations.filter((e) => e.origin === origin);
       if (!rows.length) continue;
@@ -617,8 +529,8 @@ pub const FLATTEN_VIEW_JS: &str = r#"
           row.dataset.set = String(e.set);
           row.addEventListener('click', (ev) => {
             if (ev.target.closest('button')) return;
-            const rows = lit(`.fv-eq[data-set="${e.set}"], .fv-line[data-sets~="${e.set}"]`);
-            show(rows.find((r) => r.classList.contains('fv-line')));
+            lit(`.fv-eq[data-set="${e.set}"]`);
+            if (source) source.light(linesOf(e.set));
           });
         }
         if (opts.paths) {
@@ -895,28 +807,37 @@ mod tests {
             Some(&resolve),
             Some("model M\n  // parts\n  connect(src.p, R.p);\nend M;"),
         );
+        let text = "model M\n  // parts\n  connect(src.p, R.p);\nend M;";
         let page = format!(
-            "<!doctype html><html><head><style>{FLATTEN_VIEW_CSS}</style></head><body><div id=\"v\"></div>\
-             <script type=\"application/json\" id=\"d\">{}</script><script>{FLATTEN_VIEW_JS}</script></body></html>",
-            view.to_json().to_string().replace('<', "\\u003c")
+            "<!doctype html><html><head><style>{FLATTEN_VIEW_CSS}</style></head><body><div id=\"s\"></div><div id=\"v\"></div>\
+             <script type=\"application/json\" id=\"d\">{}</script><script type=\"application/json\" id=\"p\">{}</script>\
+             <script>{}</script><script>{FLATTEN_VIEW_JS}</script></body></html>",
+            view.to_json().to_string().replace('<', "\\u003c"),
+            crate::compile_report::source_panel_json("M.mo", text),
+            crate::report_source::SOURCE_PANEL_JS,
         );
+        // The view and the page's source panel together, wired as the report wires them.
         let driver = r#"<script>
-          window.hrwDrawFlattenView(document.getElementById('v'),
-            JSON.parse(document.getElementById('d').textContent), { paths: true });
+          const panel = window.hrwSourcePanel(document.getElementById('s'),
+            JSON.parse(document.getElementById('p').textContent), {});
+          const box = document.getElementById('v');
+          window.hrwDrawFlattenView(box, JSON.parse(document.getElementById('d').textContent),
+            { paths: true, source: panel });
+          panel.setLinks(box._lineLinks());
           const out = {};
-          const lit = () => Array.from(document.querySelectorAll('.lit'))
-            .map((e) => e.classList.contains('fv-eq') ? 'eq ' + e.dataset.path : 'line ' + e.textContent.trim());
-          out.rows = document.querySelectorAll('.fv-eq').length;
-          out.connect_lines = document.querySelectorAll('.fv-line.connect').length;
-          const link = document.querySelector('.fv-line.connect .fv-link');
-          out.link_text = link.textContent;
-          out.link_has_href = link.hasAttribute('href');
-          out.link_classes = Array.from(link.querySelectorAll('span')).map((x) => x.className);
-          out.line1_classes = Array.from(document.querySelectorAll('.fv-line')[0].querySelectorAll('span'))
+          const lit = () => Array.from(document.querySelectorAll('.sp-line.lit'))
+            .map((e) => 'line ' + e.dataset.line)
+            .concat(Array.from(box.querySelectorAll('.fv-eq.lit')).map((e) => 'eq ' + e.dataset.path));
+          out.rows = box.querySelectorAll('.fv-eq').length;
+          const links = document.querySelectorAll('.sp-line a.no');
+          out.links = Array.from(links).map((a) => a.textContent);
+          out.link_has_href = links[0].hasAttribute('href');
+          out.line1_classes = Array.from(document.querySelectorAll('.sp-line')[0].querySelectorAll('span'))
             .map((x) => x.className);
-          link.click();
+          out.hint = !!box.querySelector('.fv-hint');
+          links[0].click();
           out.after_line = lit();
-          document.querySelector('.fv-eq[data-set="1"]').click();
+          box.querySelector('.fv-eq[data-set="1"]').click();
           out.after_eq = lit();
           document.getElementById('test-result').textContent = JSON.stringify(out);
         </script>"#;
@@ -924,21 +845,14 @@ mod tests {
         let out: Value =
             serde_json::from_str(&result).unwrap_or_else(|e| panic!("{result:?}: {e}"));
         assert_eq!(out["rows"], 3);
-        assert_eq!(out["connect_lines"], 1, "only the connect line is linked");
         assert_eq!(
-            out["link_text"], "connect(src.p, R.p);",
-            "the link is the statement, not its indentation or line number"
+            out["links"],
+            json!(["3"]),
+            "only the connect line's number links, as in live HRW's source pane"
         );
         assert_eq!(
             out["link_has_href"], false,
             "no href for VS Code's webview to scroll to"
-        );
-        assert!(
-            out["link_classes"]
-                .as_array()
-                .is_some_and(|c| !c.is_empty()),
-            "the linked statement keeps its colouring: {}",
-            out["link_classes"]
         );
         assert!(
             out["line1_classes"]
@@ -949,10 +863,11 @@ mod tests {
             "`model` is painted as a keyword: {}",
             out["line1_classes"]
         );
+        assert_eq!(out["hint"], true, "the view says where its links are");
         assert_eq!(
             out["after_line"],
             json!([
-                "line 3  connect(src.p, R.p);",
+                "line 3",
                 "eq [\"equations\",\"1\"]",
                 "eq [\"equations\",\"2\"]"
             ]),
@@ -960,14 +875,13 @@ mod tests {
         );
         assert_eq!(
             out["after_eq"],
-            json!(["line 3  connect(src.p, R.p);", "eq [\"equations\",\"2\"]"]),
-            "an equation lights its set's line"
+            json!(["line 3", "eq [\"equations\",\"2\"]"]),
+            "an equation lights its set's line in the source panel"
         );
     }
 
     /// **The tree tab draws Instantiate's tree, and a node's count lights exactly the
-    /// equations of its subtree**: with source and tree both present the left column
-    /// has two tabs, the tree's branches nest by owner links, and clicking `R`'s count
+    /// equations of its subtree**: the left column is the tree alone, the tree's branches nest by owner links, and clicking `R`'s count
     /// lights R's equation and not the connection equation.
     #[test]
     fn the_tree_tab_lights_a_subtrees_equations() {
@@ -979,10 +893,8 @@ mod tests {
           const box = document.getElementById('v');
           window.hrwDrawFlattenView(box, JSON.parse(document.getElementById('d').textContent), { paths: true });
           const out = {};
-          out.tabs = Array.from(box.querySelectorAll('button.fv-tab')).map((t) => t.textContent);
-          out.tree_hidden_first = box.querySelector('.fv-pane[data-pane="tree"]').hidden;
-          box.querySelector('button.fv-tab[data-pane="tree"]').click();
-          out.tree_hidden_after = box.querySelector('.fv-pane[data-pane="tree"]').hidden;
+          out.tabs = Array.from(box.querySelectorAll('.fv-tab')).map((t) => t.textContent);
+          out.tree_hidden = box.querySelector('.fv-pane[data-pane="tree"]').hidden;
           const r = Array.from(box.querySelectorAll('.fv-tree details'))
             .find((d) => d.querySelector('summary .fv-node-name').textContent === 'R');
           r.open = true;
@@ -1006,13 +918,10 @@ mod tests {
         );
         assert_eq!(
             out["tabs"],
-            json!(["The model as written", "The tree Flatten is given"])
+            json!(["The tree Flatten is given"]),
+            "the source is the page's panel, not a tab here"
         );
-        assert_eq!(
-            out["tree_hidden_first"], true,
-            "the source is the first tab"
-        );
-        assert_eq!(out["tree_hidden_after"], false);
+        assert_eq!(out["tree_hidden"], false);
         assert_eq!(out["members"], json!(["v", "heatPort"]));
         assert_eq!(
             out["disabled"],
@@ -1101,8 +1010,9 @@ mod tests {
         view.tree = crate::instance_tree::build(&instantiate, Some(&flatten), "M");
         format!(
             "<!doctype html><html><head><style>{FLATTEN_VIEW_CSS}</style></head><body><div id=\"v\"></div>\
-             <script type=\"application/json\" id=\"d\">{}</script><script>{FLATTEN_VIEW_JS}</script></body></html>",
-            view.to_json().to_string().replace('<', "\\u003c")
+             <script type=\"application/json\" id=\"d\">{}</script><script>{}</script><script>{FLATTEN_VIEW_JS}</script></body></html>",
+            view.to_json().to_string().replace('<', "\\u003c"),
+            crate::report_source::SOURCE_PANEL_JS,
         )
     }
 

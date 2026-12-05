@@ -456,11 +456,19 @@ pub(crate) fn report_sub_view_row_ui(
         // predicate the link guard uses — a tab that exists and a link that is
         // honoured must not be able to disagree.
         if available.summary {
-            ui.selectable_value(structural, StructuralView::Summary, "Summary");
+            ui.selectable_value(
+                structural,
+                StructuralView::Summary,
+                crate::stage_view::structural_view_label(StructuralView::Summary),
+            );
             ui.separator();
         }
         if available.animate {
-            ui.selectable_value(structural, StructuralView::Animate, "Reduction \u{25b6}");
+            ui.selectable_value(
+                structural,
+                StructuralView::Animate,
+                crate::stage_view::structural_view_label(StructuralView::Animate),
+            );
         }
         // **The `Aliases` tab was removed 2026-11-04.** Its gate read
         // `reduction.eliminations`, which v0.10.0 never publishes, so the tab had
@@ -471,10 +479,18 @@ pub(crate) fn report_sub_view_row_ui(
         // Spy-plot, Matching, BLT require a full matching —
         // hide them when the Structural stage is singular.
         if available.spy_plot {
-            ui.selectable_value(structural, StructuralView::SpyPlot, "Spy-plot");
+            ui.selectable_value(
+                structural,
+                StructuralView::SpyPlot,
+                crate::stage_view::structural_view_label(StructuralView::SpyPlot),
+            );
         }
         if available.incidence {
-            ui.selectable_value(structural, StructuralView::Incidence, "Incidence");
+            ui.selectable_value(
+                structural,
+                StructuralView::Incidence,
+                crate::stage_view::structural_view_label(StructuralView::Incidence),
+            );
         }
         // Matching is shown *even when singular* — that is the whole
         // point of it. The other three below need a complete matching
@@ -498,7 +514,7 @@ pub(crate) fn report_sub_view_row_ui(
             ui.selectable_value(
                 structural,
                 StructuralView::MatchingAnim,
-                "Matching \u{25b6}",
+                crate::stage_view::structural_view_label(StructuralView::MatchingAnim),
             )
             .on_hover_text(if is_singular {
                 "Watch the augmenting-path search run out. The equation it \
@@ -509,15 +525,27 @@ pub(crate) fn report_sub_view_row_ui(
             });
         }
         if available.tarjan_anim {
-            ui.selectable_value(structural, StructuralView::TarjanAnim, "BLT \u{25b6}");
+            ui.selectable_value(
+                structural,
+                StructuralView::TarjanAnim,
+                crate::stage_view::structural_view_label(StructuralView::TarjanAnim),
+            );
         }
         // Tearing operates on the coupled blocks BLT finds, so it needs the same full
         // matching those two do.
         if available.tearing_anim {
-            ui.selectable_value(structural, StructuralView::TearingAnim, "Tearing \u{25b6}");
+            ui.selectable_value(
+                structural,
+                StructuralView::TearingAnim,
+                crate::stage_view::structural_view_label(StructuralView::TearingAnim),
+            );
         }
         if available.tree {
-            ui.selectable_value(structural, StructuralView::Tree, "Tree");
+            ui.selectable_value(
+                structural,
+                StructuralView::Tree,
+                crate::stage_view::structural_view_label(StructuralView::Tree),
+            );
         }
     });
     ui.separator();

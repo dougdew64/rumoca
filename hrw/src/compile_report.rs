@@ -324,11 +324,30 @@ pub fn export_report_with_walk(
     {
         data["structural_view"] = view.to_json();
     }
-    // The readable Flatten view (`crate::flatten_view`): the model's source beside the
-    // equations, linked through Rumoca's own connection sets. `frames` are the ones
-    // captured during this compile, so the view describes the run on the page.
+    // The model's source, for the page's source panel (Doug, 2026-12-04: the report
+    // takes egui's left-hand source pane). A library model's page names no file, so it
+    // has none.
+    let text = std::fs::read_to_string(source).ok();
+    if let Some(text) = text.as_deref() {
+        data["source_panel"] = source_panel_json(source, text);
+        // *Find variable*'s first stop: each name's occurrences in that source, by
+        // name resolution (`crate::source_mentions`). Absent when the compile
+        // reported no resolution for the file, so the page does not claim "none".
+        if !references.is_empty() {
+            data["follow"]["source_note"] =
+                serde_json::json!(crate::source_mentions::SOURCE_COUNT_HOVER);
+            data["follow"]["source"] = serde_json::Value::Object(
+                crate::source_mentions::mentions_json(references, text, followable)
+                    .into_iter()
+                    .collect(),
+            );
+        }
+    }
+    // The readable Flatten view (`crate::flatten_view`): the equations, linked through
+    // Rumoca's own connection sets to the connect lines of the source panel. `frames`
+    // are the ones captured during this compile, so the view describes the run on the
+    // page.
     if let Some(flatten) = stages.flatten.value.as_ref() {
-        let text = std::fs::read_to_string(source).ok();
         let mut view = crate::flatten_view::build(
             flatten,
             frames,
@@ -343,20 +362,6 @@ pub fn export_report_with_walk(
             .as_ref()
             .and_then(|i| crate::instance_tree::build(i, Some(flatten), model));
         data["flatten_view"] = view.to_json();
-        // *Find variable*'s first stop: each name's occurrences in that source, by
-        // name resolution (`crate::source_mentions`). Absent when the compile
-        // reported no resolution for the file, so the page does not claim "none".
-        if let Some(text) = text.as_deref()
-            && !references.is_empty()
-        {
-            data["follow"]["source_note"] =
-                serde_json::json!(crate::source_mentions::SOURCE_COUNT_HOVER);
-            data["follow"]["source"] = serde_json::Value::Object(
-                crate::source_mentions::mentions_json(references, text, followable)
-                    .into_iter()
-                    .collect(),
-            );
-        }
     }
     // The readable Instantiate view (`crate::instance_view`): each part's component
     // instance, the class instance it owns, and that body's equations quoted from the
@@ -376,6 +381,9 @@ pub fn export_report_with_walk(
     if let Some(walk) = walk {
         attach_walk(&mut data, walk)?;
     }
+    // The sub-view tabs, in the JSON as on the page (`render_html` derives the same
+    // roster), so the JSON beside the page stays the page's own data.
+    data["tabs"] = sub_view_tabs(&data);
     // A fresh identity per write: the page and its JSON share it, and the hook
     // refuses to resolve an item whose report_id the JSON no longer carries.
     data["report_id"] = serde_json::Value::String(format!("{model}@{}", now_ms()));
@@ -393,6 +401,99 @@ pub fn export_report_with_walk(
     std::fs::write(&out, render_html(&data))
         .map_err(|e| format!("write {}: {e}", out.display()))?;
     Ok(out)
+}
+
+/// The source panel's data: the file's name, its lines, and their colouring
+/// (`source_tokens::colour_lines`, the colouring HRW's own source pane paints).
+pub fn source_panel_json(file: &str, text: &str) -> serde_json::Value {
+    serde_json::json!({
+        "file": Path::new(file).file_name().map_or_else(
+            || file.to_owned(),
+            |name| name.to_string_lossy().into_owned(),
+        ),
+        "lines": text.lines().collect::<Vec<_>>(),
+        "colours": crate::source_tokens::colours_json(&crate::source_tokens::colour_lines(text)),
+    })
+}
+
+/// **Each stage's sub-view tabs, as live HRW draws them** (Doug, 2026-12-04: the report
+/// takes egui's tabs). Each tab is `{view, label, hover}`: `view` is the sub-view's slug
+/// (`stage_view::*_view_name`, the name `hrw://` links and captures use), `label` and
+/// `hover` are what egui's tab says (`stage_view::*_view_label`). A stage with fewer than
+/// two tabs has no row, as in egui, where a lone tab would offer a choice that does not
+/// exist; such a stage shows its pane directly.
+///
+/// **Only the sub-views the page can draw are listed.** Egui's other tabs — Spy-plot,
+/// Incidence, the animations, Connections, pre() lowering — arrive in the order Doug set
+/// (static views, then Simulation, then animations), each added here when the page can
+/// draw it.
+pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
+    use crate::stage_view::*;
+    let has = |key: &str| !data[key].is_null();
+    let tab = |view: &str, label: &str, hover: Option<&str>| serde_json::json!({ "view": view, "label": label, "hover": hover });
+    let tree = || tab("Tree", "Tree", None);
+    let mut rows: Vec<(StageKind, Vec<serde_json::Value>)> = Vec::new();
+    let mut readable = |stage: StageKind, first: Option<serde_json::Value>| {
+        rows.push((stage, first.into_iter().chain([tree()]).collect()));
+    };
+    readable(
+        StageKind::Instantiate,
+        has("instance_view").then(|| {
+            let v = InstantiateView::Anatomy;
+            tab(
+                instantiate_view_name(v),
+                instantiate_view_label(v),
+                Some(INSTANCES_HOVER),
+            )
+        }),
+    );
+    readable(
+        StageKind::Flatten,
+        has("flatten_view").then(|| {
+            let v = FlattenView::FlatEquations;
+            tab(
+                flatten_view_name(v),
+                flatten_view_label(v),
+                Some(FLAT_EQUATIONS_HOVER),
+            )
+        }),
+    );
+    readable(
+        StageKind::Dae,
+        has("dae_construction").then(|| {
+            let v = DaeView::Equations;
+            tab(dae_view_name(v), dae_view_label(v), None)
+        }),
+    );
+    readable(
+        StageKind::Simplify,
+        has("simplify_view").then(|| {
+            let v = SimplifyView::Transforms;
+            tab(
+                simplify_view_name(v),
+                simplify_view_label(v),
+                Some(TRANSFORMS_HOVER),
+            )
+        }),
+    );
+    for (stage, key) in [
+        (StageKind::Structural, "structural_view"),
+        (StageKind::IndexReduction, "index_reduction_view"),
+    ] {
+        readable(
+            stage,
+            has(key).then(|| {
+                let v = StructuralView::Summary;
+                tab(structural_view_name(v), structural_view_label(v), None)
+            }),
+        );
+    }
+    serde_json::Value::Object(
+        rows.into_iter()
+            .filter(|(_, row)| row.len() > 1)
+            .map(|(stage, row)| (stage.notebook_key(), serde_json::Value::Array(row)))
+            .collect(),
+    )
 }
 
 fn now_ms() -> u128 {
@@ -833,17 +934,25 @@ pub(crate) fn escape_html(text: &str) -> String {
 }
 
 /// The whole page: styles, the embedded data, and the script that draws it.
+///
+/// The sub-view tabs (`sub_view_tabs`) are derived here from the views the data carries,
+/// so no page can be drawn without them or with a roster that disagrees with its views.
 pub fn render_html(data: &serde_json::Value) -> String {
+    let mut data = data.clone();
+    data["tabs"] = sub_view_tabs(&data);
+    let data = &data;
     let title = data["model"].as_str().unwrap_or("model");
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Compilation: {title}</title>\n<style>{CSS}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
+         <title>Compilation: {title}</title>\n<style>{CSS}{source_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
-         <script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
+         <script>{source_js}</script>\n<script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
         title = escape_html(title),
         data = embeddable_json(data),
+        source_css = crate::report_source::SOURCE_PANEL_CSS,
+        source_js = crate::report_source::SOURCE_PANEL_JS,
         view_css = crate::flatten_view::FLATTEN_VIEW_CSS,
         instance_css = crate::instance_view::INSTANCE_VIEW_CSS,
         token_css = crate::source_tokens::page_css(),
@@ -878,14 +987,31 @@ a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
 .sv-rewrite .sv-before { opacity: 0.65; }
 h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .meta { opacity: 0.75; font-size: 0.9em; margin-bottom: 1rem; }
-.stage { border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px; margin: 0.5rem 0; }
-.stage > summary { cursor: pointer; padding: 0.5rem 0.75rem; display: flex; gap: 0.75rem; align-items: baseline; }
-.stage > summary .name { font-weight: 600; min-width: 9rem; }
+/* The frame (Doug, 2026-12-04: egui's layout): the source panel on the left, the stage
+   tabs, sub-view tabs and pane on the right. */
+.frame { display: grid; grid-template-columns: minmax(16rem, 32%) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.frame.no-side { grid-template-columns: minmax(0, 1fr); }
+.frame.no-side > .source-panel { display: none; }
+.stage-tabs, .sub-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
+.stage-tabs { padding-bottom: 0.4rem; border-bottom: 1px solid var(--vscode-panel-border, #8884); }
+.sub-tabs { margin: 0.25rem 0 0.5rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--vscode-panel-border, #8884); }
+.stage-tabs button, .sub-tabs button { font: inherit; color: inherit; background: none; cursor: pointer;
+  border: 1px solid transparent; border-radius: 4px; padding: 0.15rem 0.55rem; display: inline-flex; gap: 0.35rem; align-items: center; }
+.stage-tabs button.on, .sub-tabs button.on { border-color: var(--vscode-focusBorder, #8888);
+  background: var(--vscode-list-activeSelectionBackground, #8882); font-weight: 600; }
+.stage-tabs button.side-toggle { margin-right: 0.5rem; opacity: 0.6; }
+.stage-tabs button.side-toggle.on { opacity: 1; }
+.stage-tab .dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: currentColor; }
+.stage-tab.ok .dot { color: #2e9d57; } .stage-tab.flagged .dot { color: #c98a00; } .stage-tab.failed .dot { color: #d14343; }
+.stage-tab .name { color: var(--vscode-foreground, CanvasText); }
+.stage { margin: 0.5rem 0; }
+.stage-head { display: flex; gap: 0.75rem; align-items: baseline; padding: 0.25rem 0; }
+.stage-head .name { font-weight: 600; }
 .badge { font-size: 0.8em; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid currentColor; }
 .ok { color: #2e9d57; } .flagged { color: #c98a00; } .failed { color: #d14343; }
 .provenance { font-size: 0.8em; opacity: 0.7; }
-.note { padding: 0 0.75rem 0.5rem; white-space: pre-wrap; }
-.body { padding: 0 0.75rem 0.75rem; }
+.note { padding: 0 0 0.5rem; white-space: pre-wrap; }
+.body { padding: 0 0 0.75rem; }
 .tree { font: 12.5px/1.45 var(--vscode-editor-font-family, ui-monospace, monospace); }
 .tree details { margin-left: 1rem; }
 .tree summary { cursor: pointer; }
@@ -1025,144 +1151,241 @@ const JS: &str = r#"
   root.append(bars);
   const followBar = el('div', 'follow');
   bars.append(followBar);
+  // The source panel sits below the bars, so it needs their height (the walk panel
+  // makes it vary).
+  const barsHeight = () => document.documentElement.style.setProperty('--bars-h', bars.offsetHeight + 'px');
+  if (window.ResizeObserver) new ResizeObserver(barsHeight).observe(bars);
+  barsHeight();
 
+  // ---- The frame: egui's layout (Doug, 2026-12-04) ----
+  //
+  // The source on the left (`report_source`, live HRW's left-hand pane), and on the
+  // right the stage tabs, the chosen stage's sub-view tabs (`data.tabs`, egui's own
+  // names and order, from `compile_report::sub_view_tabs`), and its pane. One stage
+  // and one sub-view at a time, as in egui.
+  const frame = el('div', 'frame');
+  root.append(frame);
+  const side = el('aside', 'source-panel');
+  const area = el('section', 'stage-area');
+  frame.append(side, area);
+  const panel = window.hrwSourcePanel(side, data.source_panel || null, data.follow || {});
+  const stageTabs = el('nav', 'stage-tabs');
+  // egui's View → Left panel.
+  const sideToggle = el('button', 'side-toggle', 'Source');
+  sideToggle.title = 'Show or hide the source panel (live HRW: View → Left panel)';
+  sideToggle.classList.add('on');
+  sideToggle.addEventListener('click', () => showSide(frame.classList.contains('no-side')));
+  function showSide(on) {
+    frame.classList.toggle('no-side', !on);
+    sideToggle.classList.toggle('on', on);
+  }
+  stageTabs.append(sideToggle);
+  area.append(stageTabs);
+
+  // A summary box: lines of prose Rust worded, then the note that the raw value
+  // follows.
+  function summaryBox(lines) {
+    const box = el('div', 'dc-summary');
+    for (const line of lines) box.append(el('p', null, line));
+    return box;
+  }
+
+  // Each sub-view's content, by its slug (`stage_view::*_view_name`). `Tree` is every
+  // stage's own: the summary of a stage without a readable view, then the raw tree.
+  const draws = {
+    Anatomy(body, stage, d) {
+      const view = el('div');
+      body.append(view);
+      window.hrwDrawInstanceView(view, data.instance_view, data.model);
+      d._instanceView = view;
+    },
+    FlatEquations(body, stage, d) {
+      const view = el('div');
+      body.append(view);
+      window.hrwDrawFlattenView(view, data.flatten_view, { paths: true, source: panel });
+      d._flattenView = view;
+    },
+    // DAE: what Flatten gave and what DAE construction made of it, from Rumoca's
+    // record (`dae_construction`).
+    EquationSheet(body) {
+      body.append(summaryBox(data.dae_construction.summary));
+    },
+    // Simplify: the four transforms, each rewritten equation before and after, and
+    // the alias classes (`simplify_view`).
+    Transforms(body) {
+      const sv = data.simplify_view;
+      const box = summaryBox(sv.summary);
+      for (const t of sv.transforms) {
+        if (!t.changed || !t.rewritten.length) continue;
+        const d = el('details');
+        d.append(el('summary', null, `${t.name}: the ${t.rewritten.length} equations it rewrote`));
+        for (const r of t.rewritten) {
+          const row = el('div', 'sv-rewrite');
+          row.append(el('div', 'sv-id', `f_x[${r.owner}]`));
+          row.append(el('code', 'sv-before', r.before));
+          row.append(el('code', 'sv-after', '→ ' + r.after));
+          d.append(row);
+        }
+        box.append(d);
+      }
+      if (sv.classes.length) {
+        box.append(el('p', null, `The alias classes quotient_aliases merged (${sv.classes.length}): each is a set of variables Rumoca found equal or opposite, through equations of the form a = b or a = −b; one representative stays and each other member is read through it.`));
+        for (const c of sv.classes) {
+          const d = el('details');
+          d.append(el('summary', null, `${c.representative} stands for ${c.equations.length} other variable${c.equations.length === 1 ? '' : 's'}`));
+          for (const eq of c.equations) {
+            const line = el('div');
+            line.append(el('code', null, eq));
+            d.append(line);
+          }
+          box.append(d);
+        }
+      }
+      body.append(box);
+    },
+    // Structural: what it found (`structural_view`); Index reduction: what it did
+    // (`index_reduction_view`). One slug, as in egui, where both stages share the row.
+    Summary(body, stage) {
+      if (stage.key === 'index_reduction') {
+        const iv = data.index_reduction_view;
+        const box = summaryBox(iv.summary);
+        if (iv.kept.length) {
+          box.append(el('p', null, 'The reductions it kept:'));
+          for (const k of iv.kept) {
+            const row = el('div', 'sv-rewrite');
+            row.append(el('code', null, k.excerpt));
+            row.append(el('div', 'sv-id', `${k.place} · ${k.lane} lane`));
+            box.append(row);
+          }
+        }
+        body.append(box);
+        return;
+      }
+      const sv = data.structural_view;
+      const box = summaryBox(sv.summary);
+      if (sv.unmatched_equations.length) {
+        box.append(el('p', null, 'The equations left over:'));
+        for (const u of sv.unmatched_equations) {
+          const row = el('div', 'sv-rewrite');
+          row.append(el('div', 'sv-id', u.id));
+          row.append(el('code', null, u.text));
+          box.append(row);
+        }
+        box.append(el('p', null, 'The unknowns left over: ' + sv.unmatched_unknowns.join(', ')));
+      }
+      body.append(box);
+    },
+    Tree(body, stage) {
+      if (stage.value === null || stage.value === undefined) {
+        body.append(el('div', 'empty', stage.not_reached ? 'not reached' : 'no value'));
+        return;
+      }
+      // A stage without a readable view: its transformation summary
+      // (`stage_summaries`) above its tree, as in egui.
+      const lines = data.stage_summaries && data.stage_summaries[stage.key];
+      if (lines) {
+        body.append(summaryBox(lines));
+        body.append(el('div', 'fv-raw', 'The stage’s full value, as Rumoca serializes it:'));
+      }
+      const tree = node(null, stage.value, []);
+      tree.classList.add('tree');
+      body.append(tree);
+      tree.open = true;
+      tree._fill();
+    },
+  };
+
+  const stageEls = {};
+  let shown = null;
   for (const stage of data.stages) {
-    const d = el('details', 'stage');
+    const tab = el('button', 'stage-tab ' + stage.outcome);
+    tab.dataset.stage = stage.key;
+    tab.dataset.stageName = stage.name;
+    tab.title = stage.outcome + (stage.note ? ` — ${stage.note}` : '');
+    const chip = el('span', 'follow-count');
+    tab.append(el('span', 'dot'), el('span', 'name', stage.name), chip, addButton());
+    stageTabs.append(tab);
+
+    const d = el('div', 'stage');
     d.id = 'stage-' + stage.key;
     d.dataset.stage = stage.key;
     d.dataset.stageName = stage.name;
-    const s = el('summary');
-    const chip = el('span', 'follow-count');
-    s.append(el('span', 'name', stage.name), el('span', 'badge ' + stage.outcome, stage.outcome),
-      el('span', 'provenance', stage.provenance), chip, addButton());
-    d.append(s);
+    d.hidden = true;
+    const head = el('div', 'stage-head');
+    head.append(el('span', 'name', stage.name), el('span', 'badge ' + stage.outcome, stage.outcome),
+      el('span', 'provenance', stage.provenance));
+    d.append(head);
     if (stage.note) d.append(el('div', 'note', stage.note));
-    const body = el('div', 'body tree');
-    d.append(body);
-    let filled = false;
-    d._fill = function () {
-      if (filled) return;
-      filled = true;
-      if (stage.value === null || stage.value === undefined) {
-        body.append(el('div', 'empty', stage.not_reached ? 'not reached' : 'no value'));
-      } else {
-        // Flatten, readable first: the model beside its equations (`flatten_view`),
-        // then the raw tree below for anything the view leaves out.
-        if (stage.key === 'flatten' && data.flatten_view && window.hrwDrawFlattenView) {
-          const view = el('div');
-          body.append(view);
-          window.hrwDrawFlattenView(view, data.flatten_view, { paths: true });
-          d._flattenView = view;
-          // A variable already being found is marked in the source as it appears.
-          if (followed && view._markSource) view._markSource(followed, sourceFound(), null);
-          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
+    // The sub-view row, only when egui would draw one (two or more tabs).
+    const row = (data.tabs && data.tabs[stage.key]) || [{ view: 'Tree', label: 'Tree' }];
+    const subTabs = el('div', 'sub-tabs');
+    if (row.length > 1) d.append(subTabs);
+    const bodies = {};
+    for (const t of row) {
+      const button = el('button', 'sub-tab', t.label);
+      button.dataset.view = t.view;
+      if (t.hover) button.title = t.hover;
+      subTabs.append(button);
+      const body = el('div', 'body sub');
+      body.dataset.view = t.view;
+      body.hidden = true;
+      d.append(body);
+      bodies[t.view] = { body, filled: false };
+    }
+    let view = row[0].view;
+    // Show one sub-view, drawing it the first time.
+    d._view = function (name) {
+      if (!bodies[name]) name = row[0].view;
+      view = name;
+      for (const [k, b] of Object.entries(bodies)) {
+        b.body.hidden = k !== name;
+        if (k === name && !b.filled) {
+          b.filled = true;
+          draws[k](b.body, stage, d);
+          markWithin(b.body);
         }
-        // DAE, the transformation first (charter Decision 22): what Flatten gave and what
-        // DAE construction made of it, from Rumoca's record (`dae_construction`).
-        if (stage.key === 'dae' && data.dae_construction) {
-          const box = el('div', 'dc-summary');
-          for (const line of data.dae_construction.summary) box.append(el('p', null, line));
-          body.append(box);
-          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
-        }
-        // A tree-only stage's transformation summary (`stage_summaries`), first.
-        if (data.stage_summaries && data.stage_summaries[stage.key]) {
-          const box = el('div', 'dc-summary');
-          for (const line of data.stage_summaries[stage.key]) box.append(el('p', null, line));
-          body.append(box);
-          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
-        }
-        // Index reduction, what it did first (charter Decision 22; `index_reduction_view`).
-        if (stage.key === 'index_reduction' && data.index_reduction_view) {
-          const iv = data.index_reduction_view;
-          const box = el('div', 'dc-summary');
-          for (const line of iv.summary) box.append(el('p', null, line));
-          if (iv.kept.length) {
-            box.append(el('p', null, 'The reductions it kept:'));
-            for (const k of iv.kept) {
-              const row = el('div', 'sv-rewrite');
-              row.append(el('code', null, k.excerpt));
-              row.append(el('div', 'sv-id', `${k.place} \u00b7 ${k.lane} lane`));
-              box.append(row);
-            }
-          }
-          body.append(box);
-          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
-        }
-        // Structural, what it found first (charter Decision 22; `structural_view`).
-        if (stage.key === 'structural' && data.structural_view) {
-          const sv = data.structural_view;
-          const box = el('div', 'dc-summary');
-          for (const line of sv.summary) box.append(el('p', null, line));
-          if (sv.unmatched_equations.length) {
-            box.append(el('p', null, 'The equations left over:'));
-            for (const u of sv.unmatched_equations) {
-              const row = el('div', 'sv-rewrite');
-              row.append(el('div', 'sv-id', u.id));
-              row.append(el('code', null, u.text));
-              box.append(row);
-            }
-            box.append(el('p', null, 'The unknowns left over: ' + sv.unmatched_unknowns.join(', ')));
-          }
-          body.append(box);
-          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
-        }
-        // Simplify, the transformation first (charter Decision 22): the four transforms,
-        // each rewritten equation before and after, and the alias classes
-        // (`simplify_view`).
-        if (stage.key === 'simplify' && data.simplify_view) {
-          const sv = data.simplify_view;
-          const box = el('div', 'dc-summary');
-          for (const line of sv.summary) box.append(el('p', null, line));
-          for (const t of sv.transforms) {
-            if (!t.changed || !t.rewritten.length) continue;
-            const d = el('details');
-            d.append(el('summary', null, `${t.name}: the ${t.rewritten.length} equations it rewrote`));
-            for (const r of t.rewritten) {
-              const row = el('div', 'sv-rewrite');
-              row.append(el('div', 'sv-id', `f_x[${r.owner}]`));
-              row.append(el('code', 'sv-before', r.before));
-              row.append(el('code', 'sv-after', '\u2192 ' + r.after));
-              d.append(row);
-            }
-            box.append(d);
-          }
-          if (sv.classes.length) {
-            box.append(el('p', null, `The alias classes quotient_aliases merged (${sv.classes.length}): each is a set of variables Rumoca found equal or opposite, through equations of the form a = b or a = \u2212b; one representative stays and each other member is read through it.`));
-            for (const c of sv.classes) {
-              const d = el('details');
-              d.append(el('summary', null, `${c.representative} stands for ${c.equations.length} other variable${c.equations.length === 1 ? '' : 's'}`));
-              for (const eq of c.equations) {
-                const line = el('div');
-                line.append(el('code', null, eq));
-                d.append(line);
-              }
-              box.append(d);
-            }
-          }
-          body.append(box);
-          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
-        }
-        // Instantiate, readable first: the instance tree beside the anatomy of the
-        // chosen part (`instance_view`), then the raw tree.
-        if (stage.key === 'instantiate' && data.instance_view && window.hrwDrawInstanceView) {
-          const view = el('div');
-          body.append(view);
-          window.hrwDrawInstanceView(view, data.instance_view, data.model);
-          d._instanceView = view;
-          body.append(el('div', 'fv-raw', 'The stage\u2019s full value, as Rumoca serializes it:'));
-        }
-        const tree = node(null, stage.value, []);
-        body.append(tree);
-        tree.open = true;
-        tree._fill();
       }
+      for (const b of subTabs.children) b.classList.toggle('on', b.dataset.view === name);
+      // The source panel's links belong to the view on screen (egui's `LineLinks`).
+      if (shown === stage.key) linkSource();
     };
-    d._tree = () => body.querySelector(':scope > details');
+    d._current = () => view;
+    d._fill = () => d._view(view);
+    d._tree = () => (bodies.Tree ? bodies.Tree.body.querySelector(':scope > details') : null);
     d._chip = chip;
-    d.addEventListener('toggle', () => { if (d.open) d._fill(); });
-    root.append(d);
+    subTabs.addEventListener('click', (e) => {
+      const b = e.target.closest('button.sub-tab');
+      if (b) d._view(b.dataset.view);
+    });
+    tab.addEventListener('click', (e) => {
+      if (e.target.closest('button.add, .follow-count')) return;
+      select(stage.key);
+    });
+    stageEls[stage.key] = { stage, d, tab };
+    area.append(d);
   }
+
+  // The source panel's line links and lit lines come from the view on screen:
+  // Flatten's flat equations link its connect lines; no other view does yet.
+  function linkSource() {
+    const at = stageEls[shown];
+    const flatten = at && at.d._current() === 'FlatEquations' && at.d._flattenView;
+    panel.setLinks(flatten ? flatten._lineLinks() : null);
+  }
+
+  // **Show one stage**, on its sub-view `view` if given, else the one it was on.
+  function select(key, view) {
+    const at = stageEls[key];
+    if (!at) return null;
+    shown = key;
+    for (const [k, other] of Object.entries(stageEls)) {
+      other.d.hidden = k !== key;
+      other.tab.classList.toggle('on', k === key);
+    }
+    at.d._view(view || at.d._current());
+    return at.d;
+  }
+
 
   // ---- Following a variable ----
   //
@@ -1184,10 +1407,6 @@ const JS: &str = r#"
   function sourceFound() {
     if (!followed || !follow.source) return null;
     return follow.source[followed] || [];
-  }
-  function flattenView() {
-    const d = document.getElementById('stage-flatten');
-    return d ? d._flattenView : null;
   }
 
   const input = el('input');
@@ -1234,8 +1453,7 @@ const JS: &str = r#"
     // or a component holding it, in the model as written.
     const inSource = sourceFound();
     (inSource || []).forEach((m, k) => hits.push({ source: true, k }));
-    const view = flattenView();
-    if (view && view._markSource) view._markSource(followed, inSource, null);
+    panel.mark(followed, inSource, null);
     for (const stage of data.stages) {
       const d = document.getElementById('stage-' + stage.key);
       const byName = follow.mentions[stage.key];
@@ -1272,11 +1490,11 @@ const JS: &str = r#"
     }
   }
 
-  // Open the tree along `path` in `stageKey`, building only what lies on the way.
+  // Show `stageKey`'s Tree sub-view and open it along `path`, building only what lies
+  // on the way.
   function reveal(stageKey, path) {
-    const stage = document.getElementById('stage-' + stageKey);
-    stage.open = true;
-    stage._fill();
+    const stage = select(stageKey, 'Tree');
+    if (!stage) return null;
     let at = stage._tree();
     if (!at) return null;
     for (let i = 0; i < path.length; i++) {
@@ -1296,15 +1514,11 @@ const JS: &str = r#"
     const h = hits[hitIndex];
     for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
     if (h.source) {
-      // Open Flatten, whose view holds the source column, and mark this one.
-      const stage = document.getElementById('stage-flatten');
-      stage.open = true;
-      stage._fill();
-      const view = flattenView();
-      if (view && view._markSource) view._markSource(followed, sourceFound(), h.k);
+      // The source panel, shown if it was hidden, with this match current.
+      showSide(true);
+      panel.mark(followed, sourceFound(), h.k);
     } else {
-      const view = flattenView();
-      if (view && view._markSource) view._markSource(followed, sourceFound(), null);
+      panel.mark(followed, sourceFound(), null);
       const row = reveal(h.stage, h.path);
       if (row) {
         row.classList.add('current');
@@ -1318,6 +1532,9 @@ const JS: &str = r#"
   next.addEventListener('click', () => jump(1));
   prev.addEventListener('click', () => jump(-1));
   stop.addEventListener('click', () => { input.value = ''; setFollow(null); });
+  // A name in the source panel finds that variable, as a click on a name in live
+  // HRW's source pane follows it.
+  panel.onName = (name) => { input.value = name; setFollow(name); };
   // A count on a stage jumps to that stage's first match.
   root.addEventListener('click', (e) => {
     const chip = e.target.closest('.follow-count');
@@ -1365,10 +1582,8 @@ const JS: &str = r#"
       if (tree) {
         // A node of the instance tree: open Flatten, bring its view under the bars,
         // and let the view expand the tree down to the node (`_revealTree`).
-        const stage = document.getElementById('stage-' + stop.stage);
-        stage.open = true;
-        stage._fill();
-        const view = flattenView();
+        const stage = select(stop.stage, 'FlatEquations');
+        const view = stage._flattenView;
         view.scrollIntoView({ block: 'start' });
         window.scrollBy(0, -bars.offsetHeight - 8);
         view._revealTree(stop.tree);
@@ -1377,9 +1592,7 @@ const JS: &str = r#"
       if (!stop.path.length) {
         // A whole stage: its top, where a stage's view (Flatten's source beside its
         // equations) sits above the raw tree, just below the sticky bars.
-        const stage = document.getElementById('stage-' + stop.stage);
-        stage.open = true;
-        stage._fill();
+        const stage = select(stop.stage);
         stage.scrollIntoView({ block: 'start' });
         window.scrollBy(0, -bars.offsetHeight - 8);
         return;
@@ -1412,6 +1625,11 @@ const JS: &str = r#"
       path: row ? JSON.parse(row.dataset.path) : [],
     };
   }
+
+  // The first stage shown: the first that failed, where the reader will look, else
+  // the first. Last, because drawing a pane marks *Find variable*'s state.
+  const failed = data.stages.find((s) => s.outcome === 'failed');
+  select((failed || data.stages[0]).key);
 
   window.hrwGather = {
     root,
@@ -1871,12 +2089,13 @@ pub(crate) mod tests {
           const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           const out = {};
           const stage = document.getElementById('stage-dae');
-          stage.open = true; await wait(50);
+          document.querySelector('.stage-tab[data-stage="dae"]').click(); await wait(50);
           stage.querySelector('details[data-path=\'["equations"]\']').open = true; await wait(50);
           const row = stage.querySelector('[data-path=\'["equations","1"]\']');
           row.querySelector('button.add').click();
-          stage.querySelector(':scope > summary > button.add').click();
-          out.stage_still_open = stage.open;
+          // The + on another stage's tab adds that whole stage, and does not switch to it.
+          document.querySelector('.stage-tab[data-stage="parse"] button.add').click();
+          out.stage_still_shown = !stage.hidden;
           out.first = window.__posted[window.__posted.length - 1];
           window.postMessage({ kind: 'items-saved' }, '*'); await wait(50);
           out.saved_status = document.querySelector('.tray .status').textContent;
@@ -1892,8 +2111,8 @@ pub(crate) mod tests {
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
 
         assert_eq!(
-            out["stage_still_open"], true,
-            "a + must not toggle its stage"
+            out["stage_still_shown"], true,
+            "a + on a stage tab must not switch to that stage"
         );
         let first = &out["first"];
         assert_eq!(first["kind"], "items");
@@ -1903,7 +2122,7 @@ pub(crate) mod tests {
             first["items"],
             serde_json::json!([
                 { "kind": "node", "stage_key": "dae", "stage_name": "DAE", "path": ["equations", "1"] },
-                { "kind": "node", "stage_key": "dae", "stage_name": "DAE", "path": [] },
+                { "kind": "node", "stage_key": "parse", "stage_name": "Parse", "path": [] },
             ])
         );
         assert!(
@@ -1935,7 +2154,7 @@ pub(crate) mod tests {
             "",
             r#"<script>
               document.getElementById('test-result').textContent = JSON.stringify({
-                stages: document.querySelectorAll('details.stage').length,
+                stages: document.querySelectorAll('.stage-tab').length,
                 gather: document.body.classList.contains('gather'),
                 add_shown: getComputedStyle(document.querySelector('button.add')).display !== 'none',
               });
@@ -2018,15 +2237,15 @@ pub(crate) mod tests {
           // Open Flatten first: rows already on screen must be marked when a
           // name is chosen, not only rows built afterwards.
           const flatten = document.getElementById('stage-flatten');
-          flatten.open = true; await wait(20);
+          document.querySelector('.stage-tab[data-stage="flatten"]').click(); await wait(20);
           const input = document.querySelector('.follow input');
           input.value = 'nope'; input.dispatchEvent(new Event('change')); await wait(20);
           out.unknown = document.querySelector('.follow-status').textContent;
           input.value = 'x'; input.dispatchEvent(new Event('change')); await wait(20);
           out.status = document.querySelector('.follow-status').textContent;
           out.chips = {};
-          for (const d of document.querySelectorAll('details.stage')) {
-            out.chips[d.dataset.stage] = d.querySelector('.follow-count').textContent;
+          for (const t of document.querySelectorAll('.stage-tab')) {
+            out.chips[t.dataset.stage] = t.querySelector('.follow-count').textContent;
           }
           const vars = flatten.querySelector('details[data-path=\'["variables"]\']');
           out.collapsed_marked = vars.classList.contains('holds-hit') && !vars.open;
@@ -2080,10 +2299,15 @@ pub(crate) mod tests {
     }
 
     /// **The source is Find variable's first stop on the page**: its matches are
-    /// marked in the Flatten view's source column (a component's lighter, with a
-    /// "via component" hover), counted apart from the stages', and visited first —
-    /// including a match inside a connect line's link.
+    /// marked in the source panel (a component's lighter, with a "via component"
+    /// hover), counted apart from the stages', and visited first — including a match on
+    /// a connect line whose number links into Flatten. A name the panel marks is also a
+    /// link that finds it, as a click on a name follows it in live HRW.
     #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
     fn the_page_finds_a_variable_in_the_source_first() {
         let mut data = follow_fixture();
         // From the Rust type, so the fixture carries every field `to_json` writes.
@@ -2091,8 +2315,7 @@ pub(crate) mod tests {
         data["flatten_view"]["sets"] =
             serde_json::json!([{ "kind": "potential", "scope": "", "variables": [] }]);
         data["flatten_view"]["connects"] = serde_json::json!([{ "line": 2, "sets": [0] }]);
-        data["flatten_view"]["source"] =
-            serde_json::json!(["Real x;", "  connect(a.p, R.p);", "end M;"]);
+        data["source_panel"] = source_panel_json("M.mo", "Real x;\n  connect(a.p, R.p);\nend M;");
         data["follow"]["source"] = serde_json::json!({ "x": [[1, 5, 6, null], [2, 15, 16, "R"]] });
         data["follow"]["source_note"] =
             serde_json::json!(crate::source_mentions::SOURCE_COUNT_HOVER);
@@ -2101,51 +2324,189 @@ pub(crate) mod tests {
         (async function () {
           const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           const out = {};
+          out.title = document.querySelector('.source-panel .sp-title').textContent;
+          // Hidden, so the first stop must bring the panel back.
+          document.querySelector('.side-toggle').click(); await wait(20);
           const input = document.querySelector('.follow input');
           input.value = 'x'; input.dispatchEvent(new Event('change')); await wait(20);
           out.status = document.querySelector('.follow-status').textContent;
           out.status_title = document.querySelector('.follow-status').title;
           const next = document.querySelector('.follow button[title="Next match"]');
           next.click(); await wait(20);
-          const cur = () => document.querySelector('mark.fv-found.current');
+          out.panel_shown = !document.querySelector('.frame').classList.contains('no-side');
+          const cur = () => document.querySelector('.source-panel mark.fv-found.current');
           out.first = cur() ? cur().textContent : null;
-          out.marks = Array.from(document.querySelectorAll('mark.fv-found'))
+          out.marks = Array.from(document.querySelectorAll('.source-panel mark.fv-found'))
             .map((m) => [m.textContent, m.classList.contains('via')]);
+          // Flatten's flat equations on screen: line 2's number links into them.
+          document.querySelector('.stage-tab[data-stage="flatten"]').click(); await wait(20);
+          out.linked = Array.from(document.querySelectorAll('.source-panel a.no')).map((a) => a.textContent);
           next.click(); await wait(20);
           out.second = cur() ? cur().textContent : null;
-          out.second_in_link = !!(cur() && cur().closest('a.fv-link'));
+          out.second_line = cur() ? cur().closest('.sp-line').dataset.line : null;
           out.second_title = cur() ? cur().title : null;
           next.click(); await wait(20);
           out.third_in_source = !!cur();
           out.third = document.querySelector('.follow-status').textContent;
+          // Clearing, then clicking the name in the source, finds it again.
+          document.querySelector('.follow button[title="Clear"]').click(); await wait(20);
+          const name = document.querySelector('.source-panel a.sp-name');
+          out.name_link = name ? name.textContent : null;
+          if (name) name.click();
+          await wait(20);
+          out.after_name = document.querySelector('.follow-status').textContent;
+          out.input = input.value;
+          // Leaving Flatten takes its links away.
+          document.querySelector('.stage-tab[data-stage="parse"]').click(); await wait(20);
+          out.linked_after = document.querySelectorAll('.source-panel a.no').length;
           document.getElementById('test-result').textContent = JSON.stringify(out);
         })();
         </script>"#;
         let result = drive_page(&page, "", driver);
         let out: serde_json::Value = serde_json::from_str(&result)
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["title"], "M.mo");
         assert_eq!(out["status"], "2 in the source, 2 in 1 stage(s)");
         assert_eq!(
             out["status_title"],
             crate::source_mentions::SOURCE_COUNT_HOVER,
             "the source count says what it leaves out"
         );
+        assert_eq!(out["panel_shown"], true, "a source stop shows the panel");
         assert_eq!(
             out["first"], "x",
             "the first stop is the source's first match"
         );
         assert_eq!(out["marks"], serde_json::json!([["x", false], ["R", true]]));
-        assert_eq!(out["second"], "R");
         assert_eq!(
-            out["second_in_link"], true,
-            "marked inside the connect's link"
+            out["linked"],
+            serde_json::json!(["2"]),
+            "the connect line's number links"
         );
+        assert_eq!(out["second"], "R");
+        assert_eq!(out["second_line"], "2", "marked on the linked connect line");
         assert_eq!(
             out["second_title"],
             "via component R: Rumoca resolved this name to R, and x belongs to it"
         );
         assert_eq!(out["third_in_source"], false, "then on to the stages");
         assert_eq!(out["third"], "match 3 of 4");
+        assert_eq!(
+            out["name_link"], "x",
+            "only the variable itself is a link, not R"
+        );
+        assert_eq!(out["input"], "x");
+        assert_eq!(out["after_name"], "2 in the source, 2 in 1 stage(s)");
+        assert_eq!(
+            out["linked_after"], 0,
+            "the links belong to the view on screen"
+        );
+    }
+
+    /// **The page takes egui's layout** (Doug, 2026-12-04): one stage at a time under
+    /// stage tabs, the first failed stage shown first; a sub-view row only where egui
+    /// draws one, with egui's labels in egui's order (`stage_view::*_view_label`, the
+    /// functions egui's rows call); each sub-view drawn when first chosen; and the
+    /// source panel hidden and shown by its toggle. Must-fire: a page still stacking its
+    /// stages would show more than one, and one without rows would find no sub-tabs.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_page_shows_one_stage_under_egui_tabs() {
+        let mut data = follow_fixture();
+        data["flatten_view"] = crate::flatten_view::FlattenView::default().to_json();
+        data["stages"][7]["outcome"] = serde_json::json!("failed");
+        let roster = sub_view_tabs(&data);
+        assert_eq!(
+            roster["flatten"],
+            serde_json::json!([
+                { "view": "FlatEquations", "label": crate::stage_view::flatten_view_label(crate::stage_view::FlattenView::FlatEquations),
+                  "hover": crate::stage_view::FLAT_EQUATIONS_HOVER },
+                { "view": "Tree", "label": "Tree", "hover": null },
+            ])
+        );
+        assert!(
+            roster.get("parse").is_none(),
+            "no row where egui draws none: a lone Tree tab offers no choice"
+        );
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const shown = () => Array.from(document.querySelectorAll('.stage')).filter((d) => !d.hidden)
+            .map((d) => d.dataset.stage);
+          out.first = shown();
+          out.on_tab = Array.from(document.querySelectorAll('.stage-tab.on')).map((t) => t.dataset.stage);
+          document.querySelector('.stage-tab[data-stage="parse"]').click(); await wait(20);
+          out.parse = shown();
+          out.parse_sub_tabs = document.querySelectorAll('#stage-parse .sub-tabs button').length;
+          const parseBody = document.querySelector('#stage-parse .sub[data-view="Tree"]');
+          out.parse_pane = !parseBody.hidden ? parseBody.textContent : null;
+          document.querySelector('.stage-tab[data-stage="flatten"]').click(); await wait(20);
+          const sub = Array.from(document.querySelectorAll('#stage-flatten .sub-tabs button'));
+          out.flatten_tabs = sub.map((b) => b.textContent);
+          out.flatten_on = sub.filter((b) => b.classList.contains('on')).map((b) => b.textContent);
+          out.view_drawn = !!document.querySelector('#stage-flatten .flatten-view');
+          out.tree_drawn_early = !!document.querySelector('#stage-flatten .tree');
+          sub[1].click(); await wait(20);
+          const body = (v) => document.querySelector(`#stage-flatten .sub[data-view="${v}"]`);
+          out.after_tree = { flat: body('FlatEquations').hidden, tree: body('Tree').hidden };
+          // Leaving and coming back finds the same sub-view, as egui's viewport keeps it.
+          document.querySelector('.stage-tab[data-stage="parse"]').click(); await wait(20);
+          document.querySelector('.stage-tab[data-stage="flatten"]').click(); await wait(20);
+          out.kept = document.querySelector('#stage-flatten .sub-tabs button.on').textContent;
+          const toggle = document.querySelector('.side-toggle');
+          toggle.click(); await wait(20);
+          out.side_hidden = getComputedStyle(document.querySelector('.source-panel')).display === 'none';
+          toggle.click(); await wait(20);
+          out.side_back = getComputedStyle(document.querySelector('.source-panel')).display !== 'none';
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        let failed = data["stages"][7]["key"].clone();
+        assert_eq!(
+            out["first"],
+            serde_json::json!([failed]),
+            "the failed stage first"
+        );
+        assert_eq!(out["on_tab"], serde_json::json!([failed]));
+        assert_eq!(
+            out["parse"],
+            serde_json::json!(["parse"]),
+            "one stage at a time"
+        );
+        assert_eq!(out["parse_sub_tabs"], 0);
+        assert_eq!(
+            out["parse_pane"], "no value",
+            "a stage without a row shows its pane (here, that it has no value)"
+        );
+        assert_eq!(
+            out["flatten_tabs"],
+            serde_json::json!(["Flat equations", "Tree"])
+        );
+        assert_eq!(
+            out["flatten_on"],
+            serde_json::json!(["Flat equations"]),
+            "the first tab, as in egui"
+        );
+        assert_eq!(out["view_drawn"], true);
+        assert_eq!(
+            out["tree_drawn_early"], false,
+            "a sub-view is drawn when chosen"
+        );
+        assert_eq!(
+            out["after_tree"],
+            serde_json::json!({ "flat": true, "tree": false })
+        );
+        assert_eq!(out["kept"], "Tree");
+        assert_eq!(out["side_hidden"], true);
+        assert_eq!(out["side_back"], true);
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.
@@ -2505,8 +2866,8 @@ pub(crate) mod tests {
         assert_eq!(out["tree_shown"], true);
     }
 
-    /// **A stop on a whole stage lands on the stage's top**, where Flatten's view sits
-    /// above the raw tree, just below the sticky bars; it marks no tree row. (The guide's
+    /// **A stop on a whole stage shows that stage and lands on its top**, just below
+    /// the sticky bars; it marks no tree row. (The guide's
     /// Flatten chapter opens Drivetrain's report this way.)
     #[test]
     #[cfg_attr(
@@ -2533,7 +2894,7 @@ pub(crate) mod tests {
           const stage = document.getElementById('stage-flatten');
           const bars = document.querySelector('.bars').getBoundingClientRect();
           const top = stage.getBoundingClientRect().top;
-          out.open = stage.open;
+          out.open = !stage.hidden;
           out.below_bars = top >= bars.bottom - 1;
           out.near_bars = top - bars.bottom < 40;
           out.where = document.querySelector('.walk-where').textContent;

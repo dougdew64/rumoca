@@ -29,10 +29,6 @@ use egui::text::{LayoutJob, TextFormat};
 use crate::flatten_view::{FlattenView, Lit};
 use crate::instance_tree::TreeNode;
 
-/// Under the equations when the model has source: where its `connect` lines are now.
-const CONNECT_HINT: &str = "Click a connect line\u{2019}s number in the source on the \
-     left to light the equations of its connection set.";
-
 /// What the reader has chosen in the view. Kept in the viewport, so returning to the
 /// stage finds the same rows lit.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -141,7 +137,7 @@ fn equations_ui(
     use crate::flatten_view::{GROUPS, equation_note};
     ui.strong(view.title());
     if view.source.is_some() {
-        ui.weak(CONNECT_HINT);
+        ui.weak(crate::flatten_view::CONNECT_HINT);
     }
     ui.separator();
     let mut scroll_pending = state.scroll_equations;

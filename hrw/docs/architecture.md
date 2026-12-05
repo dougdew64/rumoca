@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**92 modules, 108,098 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**93 modules, 108,669 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -124,20 +124,20 @@ showing 48 equations. They are derived now, and
 | `doc_citations.rs` | 6,452 |
 | `bridge.rs` | 5,431 |
 | `fidelity.rs` | 3,319 |
-| `compile_report.rs` | 2,556 |
+| `compile_report.rs` | 2,917 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,514 |
+| `lib.rs` | 1,515 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
-| `report_sub_view.rs` | 1,363 |
+| `report_sub_view.rs` | 1,391 |
 | `matching_anim.rs` | 1,292 |
 | `guide.rs` | 1,263 |
-| `flatten_view.rs` | 1,200 |
 | `incidence_view.rs` | 1,195 |
 | `playback.rs` | 1,135 |
 | `survey.rs` | 1,120 |
+| `flatten_view.rs` | 1,110 |
 | `stage_summaries.rs` | 1,110 |
 | `connection_anim.rs` | 1,106 |
 | `reduction_view.rs` | 1,056 |
@@ -150,7 +150,7 @@ showing 48 equations. They are derived now, and
 | `dae_expr_format.rs` | 922 |
 | `field_help.rs` | 912 |
 | `question_bar.rs` | 904 |
-| `sub_view_rows.rs` | 849 |
+| `sub_view_rows.rs` | 850 |
 | `screenshot.rs` | 837 |
 | `reduction_anim.rs` | 815 |
 | `canvas.rs` | 793 |
@@ -175,16 +175,16 @@ showing 48 equations. They are derived now, and
 | `artifact_pane.rs` | 514 |
 | `source_tokens.rs` | 504 |
 | `nav_view.rs` | 491 |
-| `flatten_readable.rs` | 487 |
+| `flatten_readable.rs` | 483 |
 | `instance_tree.rs` | 480 |
 | `promote.rs` | 452 |
+| `stage_view.rs` | 448 |
 | `sweep_watchdog.rs` | 430 |
 | `error_summary.rs` | 410 |
 | `gate_policy.rs` | 408 |
 | `model_list.rs` | 396 |
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
-| `stage_view.rs` | 367 |
 | `colors.rs` | 343 |
 | `simplify_view.rs` | 336 |
 | `pointing.rs` | 335 |
@@ -200,6 +200,7 @@ showing 48 equations. They are derived now, and
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
 | `main.rs` | 195 |
+| `report_source.rs` | 193 |
 | `simplify_readable.rs` | 181 |
 | `lab.rs` | 160 |
 | `json_read.rs` | 119 |
@@ -209,7 +210,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **108,098** |
+| **total** | **108,669** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1349,6 +1350,18 @@ component type names and gives iteration indices binders (references in equation
 no DefId); Typecheck builds the type tables and re-points every component's type id into
 them, and changes nothing else in the tree on any specimen. A refused Typecheck shows
 Instantiate's tree (`worker.rs`), so its summary states only the refusal.
+
+**The report takes egui's layout** (Doug, 2026-12-04; `compile_report.rs`,
+`report_source.rs`). The page is the source panel on the left — live HRW's left-hand pane,
+the only place the page draws the source — and, on the right, stage tabs, the chosen stage's
+sub-view tabs and its pane: one stage and one sub-view at a time. The tabs are
+`compile_report::sub_view_tabs`, derived in `render_html` from the views the data carries;
+labels and hovers come from `stage_view::*_view_label` and the `*_HOVER` constants, which
+egui's rows call too, and a stage with one tab has no row, as in egui. As in egui, the view
+on screen gives the panel its line links and lit lines (Flatten's flat equations link the
+connect lines' numbers), and clicking a name in the panel finds that variable. Egui's tabs
+the page cannot draw yet arrive in the order Doug set: static views, Simulation,
+animations.
 
 **The Index reduction stage's summary** (charter Decision 22, 2026-12-04;
 `index_reduction_view.rs`, drawn above the detailed search and in the report): what the
