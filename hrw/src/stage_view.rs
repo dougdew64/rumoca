@@ -365,3 +365,84 @@ impl Default for Viewport {
         }
     }
 }
+
+/// **The label each sub-view's tab carries, in live HRW and in the compilation report**
+/// (Doug, 2026-12-04: the report takes egui's tabs, with the same names in the same
+/// order). One function per stage beside its `*_view_name` slug, so a label cannot be
+/// spelled one way in egui's row and another on the page. A trailing ▶ means the view
+/// animates.
+pub(crate) fn structural_view_label(v: StructuralView) -> &'static str {
+    match v {
+        StructuralView::Summary => "Summary",
+        StructuralView::Animate => "Reduction \u{25b6}",
+        StructuralView::SpyPlot => "Spy-plot",
+        StructuralView::Incidence => "Incidence",
+        StructuralView::MatchingAnim => "Matching \u{25b6}",
+        StructuralView::TarjanAnim => "BLT \u{25b6}",
+        StructuralView::TearingAnim => "Tearing \u{25b6}",
+        StructuralView::Tree => "Tree",
+    }
+}
+
+/// See [`structural_view_label`].
+pub(crate) fn flatten_view_label(v: FlattenView) -> &'static str {
+    match v {
+        FlattenView::FlatEquations => "Flat equations",
+        FlattenView::Connections => "Connections \u{25b6}",
+        FlattenView::Tree => "Tree",
+    }
+}
+
+/// See [`structural_view_label`].
+pub(crate) fn dae_view_label(v: DaeView) -> &'static str {
+    match v {
+        DaeView::Equations => "Equations",
+        DaeView::Tree => "Tree",
+    }
+}
+
+/// See [`structural_view_label`].
+pub(crate) fn events_view_label(v: EventsView) -> &'static str {
+    match v {
+        EventsView::Tree => "Tree",
+        EventsView::PreLowering => "pre() lowering \u{25b6}",
+    }
+}
+
+/// See [`structural_view_label`].
+pub(crate) fn instantiate_view_label(v: InstantiateView) -> &'static str {
+    match v {
+        InstantiateView::Anatomy => "Instances",
+        InstantiateView::Tree => "Tree",
+    }
+}
+
+/// See [`structural_view_label`].
+pub(crate) fn simplify_view_label(v: SimplifyView) -> &'static str {
+    match v {
+        SimplifyView::Transforms => "Transforms",
+        SimplifyView::Tree => "Tree",
+    }
+}
+
+/// The hover a sub-view's tab carries, where it has one — shared by both surfaces like
+/// the labels. (Structural's Matching hover depends on singularity and stays in its row.)
+pub(crate) const FLAT_EQUATIONS_HOVER: &str = "The equations Flatten made, grouped by \
+     origin, beside the tree Flatten is given. A connect line's number in the source on the \
+     left lights its connection set.";
+/// See [`FLAT_EQUATIONS_HOVER`].
+pub(crate) const CONNECTIONS_HOVER: &str = "Watch connect() statements become equations. A \
+     potential set of n variables yields n-1 equalities; a flow set of the same n yields one \
+     sum-to-zero equation (Kirchhoff).";
+/// See [`FLAT_EQUATIONS_HOVER`].
+pub(crate) const INSTANCES_HOVER: &str = "The instance tree beside the anatomy of the chosen \
+     part: its component instance, the class instance it owns, that body's equations quoted \
+     from source, and why each value is what it is.";
+/// See [`FLAT_EQUATIONS_HOVER`].
+pub(crate) const TRANSFORMS_HOVER: &str = "What Simplify did to DAE construction's system: \
+     each of Rumoca's four source transforms, the equations it rewrote (before and after), \
+     and the alias classes it merged.";
+/// See [`FLAT_EQUATIONS_HOVER`].
+pub(crate) const PRE_LOWERING_HOVER: &str = "Replay where the __pre__ parameter slots are \
+     manufactured. They appear in no source file: a `when` equation needs a value to hold \
+     when no branch fires, and a DAE cannot say \u{201c}unchanged\u{201d}.";

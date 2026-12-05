@@ -205,32 +205,21 @@ pub(crate) fn flatten_row_ui(
     ui.horizontal(|ui| {
         // **Every tab is drawn iff the predicate approves it**, so a tab that exists and a
         // link that is honoured cannot disagree.
-        for (v, label, hover) in [
+        for (v, hover) in [
             (
                 FlattenView::FlatEquations,
-                "Flat equations",
-                Some(
-                    "The equations Flatten made, grouped by origin, beside the tree \
-                     Flatten is given. A connect line's number in the source on the left \
-                     lights its connection set. The compilation report draws the same \
-                     view, with the source as its own column.",
-                ),
+                Some(crate::stage_view::FLAT_EQUATIONS_HOVER),
             ),
             (
                 FlattenView::Connections,
-                "Connections \u{25b6}",
-                Some(
-                    "Watch connect() statements become equations. A potential set \
-                     of n variables yields n-1 equalities; a flow set of the same \
-                     n yields one sum-to-zero equation (Kirchhoff).",
-                ),
+                Some(crate::stage_view::CONNECTIONS_HOVER),
             ),
-            (FlattenView::Tree, "Tree", None),
+            (FlattenView::Tree, None),
         ] {
             if !flatten_view_available(v, have) {
                 continue;
             }
-            let r = ui.selectable_value(view, v, label);
+            let r = ui.selectable_value(view, v, crate::stage_view::flatten_view_label(v));
             if let Some(hover) = hover {
                 r.on_hover_text(hover);
             }
@@ -257,8 +246,9 @@ pub(crate) fn dae_row_ui(
         return false;
     }
     ui.horizontal(|ui| {
-        ui.selectable_value(view, DaeView::Equations, "Equations");
-        ui.selectable_value(view, DaeView::Tree, "Tree");
+        for v in [DaeView::Equations, DaeView::Tree] {
+            ui.selectable_value(view, v, crate::stage_view::dae_view_label(v));
+        }
     });
     ui.separator();
     true
@@ -281,13 +271,17 @@ pub(crate) fn events_row_ui(
         return false;
     }
     ui.horizontal(|ui| {
-        ui.selectable_value(view, EventsView::Tree, "Tree");
-        ui.selectable_value(view, EventsView::PreLowering, "pre() lowering \u{25b6}")
-            .on_hover_text(
-                "Replay where the __pre__ parameter slots are manufactured. They \
-                 appear in no source file: a `when` equation needs a value to hold \
-                 when no branch fires, and a DAE cannot say \u{201c}unchanged\u{201d}.",
-            );
+        ui.selectable_value(
+            view,
+            EventsView::Tree,
+            crate::stage_view::events_view_label(EventsView::Tree),
+        );
+        ui.selectable_value(
+            view,
+            EventsView::PreLowering,
+            crate::stage_view::events_view_label(EventsView::PreLowering),
+        )
+        .on_hover_text(crate::stage_view::PRE_LOWERING_HOVER);
     });
     ui.separator();
     true
@@ -308,14 +302,17 @@ pub(crate) fn instantiate_row_ui(
         return false;
     }
     ui.horizontal(|ui| {
-        ui.selectable_value(view, InstantiateView::Anatomy, "Instances")
-            .on_hover_text(
-                "The instance tree beside the anatomy of the chosen part: its component \
-                 instance, the class instance it owns, that body's equations quoted from \
-                 source, and why each value is what it is. The compilation report draws \
-                 the same view.",
-            );
-        ui.selectable_value(view, InstantiateView::Tree, "Tree");
+        ui.selectable_value(
+            view,
+            InstantiateView::Anatomy,
+            crate::stage_view::instantiate_view_label(InstantiateView::Anatomy),
+        )
+        .on_hover_text(crate::stage_view::INSTANCES_HOVER);
+        ui.selectable_value(
+            view,
+            InstantiateView::Tree,
+            crate::stage_view::instantiate_view_label(InstantiateView::Tree),
+        );
     });
     ui.separator();
     true
@@ -342,13 +339,17 @@ pub(crate) fn simplify_row_ui(
         return false;
     }
     ui.horizontal(|ui| {
-        ui.selectable_value(view, SimplifyView::Transforms, "Transforms")
-            .on_hover_text(
-                "What Simplify did to DAE construction's system: each of Rumoca's four \
-                 source transforms, the equations it rewrote (before and after), and the \
-                 alias classes it merged. The compilation report draws the same view.",
-            );
-        ui.selectable_value(view, SimplifyView::Tree, "Tree");
+        ui.selectable_value(
+            view,
+            SimplifyView::Transforms,
+            crate::stage_view::simplify_view_label(SimplifyView::Transforms),
+        )
+        .on_hover_text(crate::stage_view::TRANSFORMS_HOVER);
+        ui.selectable_value(
+            view,
+            SimplifyView::Tree,
+            crate::stage_view::simplify_view_label(SimplifyView::Tree),
+        );
     });
     ui.separator();
     true
