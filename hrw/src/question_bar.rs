@@ -53,7 +53,7 @@
 //!   this pane otherwise never touches, purely to phrase one sentence. Moving it
 //!   would have added three arguments that teach a reader nothing about what the
 //!   bar *reports*.
-//! - [`background_ui`] moves, because it is called from inside this body and draws
+//! - [`always_ui`] (then `background_ui`) moves, because it is called from inside this body and draws
 //!   rather than decides.
 //!
 //! So the empty-state branch stays in `App` — it is four lines of rendering around
@@ -70,7 +70,7 @@
 //!
 //! # Why the background is drawn by both branches
 //!
-//! [`background_ui`] is `pub(crate)` rather than private because `App`'s empty-state
+//! [`always_ui`] is `pub(crate)` rather than private because `App`'s empty-state
 //! branch calls it too. That sharing is deliberate and predates the split: the two
 //! branches drifted apart the moment there were two of them, and the empty one
 //! returned before ever reaching the background — so the bar showed *no* context in

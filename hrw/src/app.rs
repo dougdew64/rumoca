@@ -3,7 +3,7 @@
 //! ## Immediate-mode UI in a nutshell
 //!
 //! egui is an **immediate-mode** GUI: every frame, the framework calls our
-//! [`App::ui()`] method, and we rebuild the entire UI from scratch — buttons,
+//! `ui()` method (`eframe::App`, implemented for [`App`]), and we rebuild the entire UI from scratch — buttons,
 //! labels, panels, trees, plots, everything. There is no retained widget tree
 //! that persists between frames; instead, all durable state lives in the [`App`]
 //! struct itself (stage results, navigation stack, view flags, etc.), and the UI
@@ -773,8 +773,8 @@ impl egui::Plugin for CopyCatcher {
 /// paid for on 2026-08-30: the scratch-specimen marker was U+270E (LOWER RIGHT
 /// PENCIL), which is in none of them, so widening the fallbacks could never have helped
 /// and Doug saw a box for it. Extracted from `App::new` that day so a test can ask this
-/// exact font set whether a glyph exists — see
-/// [`crate::model_list::tests_absence::the_scratch_marker_glyph_actually_renders`].
+/// exact font set whether a glyph exists (the test that asked went with the model list
+/// on 2026-12-04).
 pub(crate) fn hrw_font_definitions() -> egui::FontDefinitions {
     let mut fonts = egui::FontDefinitions::default();
     let all: Vec<String> = fonts.font_data.keys().cloned().collect();
@@ -5747,7 +5747,7 @@ impl App {
     /// The central panel: stage tab bar, status banners, sub-tab bars, and the
     /// per-stage view dispatch. The bulk of the frame.
     ///
-    /// Extracted from [`Self::ui`] on 2026-07-29. This was the payoff of
+    /// Extracted from `ui` (now [`Self::frame_ui`]) on 2026-07-29. This was the payoff of
     /// `FrameIntent`: the body records what the user asked for into `intent`
     /// and the caller acts on it after the panel closures end, so the whole
     /// block moves with a single out-parameter.
@@ -8289,7 +8289,7 @@ fn section_header_toggle<T: PartialEq + Copy>(
 /// Everything the frame's panels want done, acted on after they close.
 ///
 /// egui panel bodies borrow `self`, so a click cannot mutate app state where it
-/// happens — it records what the user asked for and [`App::ui`] acts once the
+/// happens — it records what the user asked for and [`App::frame_ui`] acts once the
 /// borrows end. Before this struct existed those were seven separate locals,
 /// which is what blocked extracting any panel body into a method: each
 /// extraction would have needed all eight threaded through as transposable

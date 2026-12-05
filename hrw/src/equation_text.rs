@@ -30,8 +30,8 @@
 //! Three groups, and only the first is built:
 //!
 //! 1. **DAE and Events** hold `dae::Equation` and `rumoca_core::Expression` — exactly what
-//!    `expr_format` takes. Both are built: [`for_events`] and [`for_dae`], whose keys are
-//!    NOT the same shape, which is the trap that group carries.
+//!    `expr_format` takes. [`for_dae`] is built; `for_events` went with v0.10.0, whose
+//!    conditions are an algebra rather than expressions (see [`for_dae`]).
 //!
 //!    **Initialization was in this group by assumption and is not.** On 0.9.20 its tree
 //!    was an IC *plan*, which needed its own renderer (`for_ic_plan`, deleted with the

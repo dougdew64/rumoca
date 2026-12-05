@@ -30,7 +30,8 @@
 //! accuracy and we should make changes to improve consistency."*
 //!
 //! So each stage here has an availability predicate — [`flatten_view_available`],
-//! [`events_view_available`], [`init_view_available`] — and it is consulted by **all
+//! [`events_view_available`] (and `init_view_available`, until the Initialization row went on
+//! 2026-11-04) — and it is consulted by **all
 //! three** doors, exactly as `App::structural_view_available` is:
 //!
 //! | consumer | what it decides |
@@ -1028,5 +1029,80 @@ mod tests {
             DaeContent::default()
         ));
         assert!(!events_view_available(EventsView::PreLowering, false));
+    }
+
+    /// **A row with a Summary tab draws it first and selected, and the tabs trade the
+    /// selection** (Doug, 2026-12-04): choosing a view leaves Summary, choosing Summary
+    /// returns to it, and only one tab is ever lit. A stage without a summary is taken
+    /// off it, so it can never be "on" a tab it does not draw.
+    #[test]
+    fn a_row_with_a_summary_tab_trades_the_selection_with_its_views() {
+        struct State {
+            view: FlattenView,
+            on: bool,
+            has: bool,
+        }
+        let mut h = Harness::builder()
+            .with_size(egui::Vec2::new(1200.0, 900.0))
+            .build_ui_state(
+                |ui, st: &mut State| {
+                    flatten_row_ui(
+                        ui,
+                        StageKind::Flatten,
+                        FlattenContent {
+                            view: true,
+                            connections: true,
+                        },
+                        &mut st.view,
+                        SummaryTab {
+                            has: st.has,
+                            on: &mut st.on,
+                        },
+                    );
+                },
+                State {
+                    view: FlattenView::FlatEquations,
+                    on: true,
+                    has: true,
+                },
+            );
+        h.run_steps(2);
+        let lit = |h: &Harness<'_, State>| -> Vec<String> {
+            ["Summary", "Flat equations", "Connections \u{25b6}", "Tree"]
+                .into_iter()
+                .filter(|t| {
+                    h.query_by_label(t)
+                        .is_some_and(|n| n.accesskit_node().toggled() == Some(Toggled::True))
+                })
+                .map(str::to_owned)
+                .collect()
+        };
+        let summary_x = h.get_by_label("Summary").rect().min.x;
+        assert!(
+            summary_x < h.get_by_label("Flat equations").rect().min.x,
+            "Summary is first"
+        );
+        assert_eq!(lit(&h), ["Summary"]);
+
+        h.get_by_label("Tree").click();
+        h.run_steps(2);
+        assert_eq!(lit(&h), ["Tree"]);
+        assert!(!h.state().on);
+        assert_eq!(h.state().view, FlattenView::Tree);
+
+        h.get_by_label("Summary").click();
+        h.run_steps(2);
+        assert_eq!(lit(&h), ["Summary"]);
+        assert_eq!(
+            h.state().view,
+            FlattenView::Tree,
+            "the view underneath is kept"
+        );
+
+        h.state_mut().has = false;
+        h.run_steps(2);
+        assert!(h.query_by_label("Summary").is_none());
+        assert!(!h.state().on, "a stage with no summary is not left on one");
+        assert_eq!(lit(&h), ["Tree"]);
     }
 }
