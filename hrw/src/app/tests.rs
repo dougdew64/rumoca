@@ -8106,3 +8106,98 @@ fn a_stage_opens_on_its_summary_and_tree_is_one_tab_away() {
         "and Summary comes back"
     );
 }
+
+/// **Every way into a stage's own views takes it off Summary** (the 2026-12-04 sweep):
+/// every stage opens on Summary, so a link that lands on a tree node, the flat equation a
+/// DAE row came from, or the DAE row a Simplify rewrite descends from would otherwise
+/// leave its target under the Summary pane. And a new model drops the previous one's
+/// Summary sentences, which a cache had kept.
+#[test]
+fn links_into_a_stage_leave_its_summary_and_a_new_model_drops_old_summaries() {
+    let record: serde_json::Value = serde_json::from_str(include_str!(
+        "../../docs/specimen-notebook/Drivetrain/trace/parse.json"
+    ))
+    .unwrap();
+    let mut app = App::test_default();
+    app.selected = Some(PathBuf::from("/x/Drivetrain.mo"));
+    app.model = Some("Drivetrain".to_owned());
+    app.stages.parse = crate::worker::Stage::ok(record);
+    assert!(app.summary_lines(StageKind::Parse).is_some());
+    assert!(app.viewport.on_summary(StageKind::Parse));
+
+    // A node link into a tree-only stage (no `Tree` slug) lands on the tree.
+    app.dispatch_hrw_link(HrwLink::PointAtNode(
+        StageKind::Parse,
+        None,
+        bridge::parse_path("classes").expect("well-formed"),
+    ));
+    assert!(
+        !app.viewport.on_summary(StageKind::Parse),
+        "the node is in the tree"
+    );
+
+    // The DAE sheet's backward link lands on Flatten's flat equations, not its Summary.
+    app.apply_sheet_click(Some(SheetClick::ShowFlatEquation(0)));
+    assert_eq!(app.stage, StageKind::Flatten);
+    assert!(!app.viewport.on_summary(StageKind::Flatten));
+
+    // A Simplify or Structural link back to DAE lands on the sheet.
+    app.show_dae_owner(0);
+    assert_eq!(app.stage, StageKind::Dae);
+    assert!(!app.viewport.on_summary(StageKind::Dae));
+
+    // A new model: the previous model's Summary is gone with its stages.
+    app.open(PathBuf::from("/x/Other.mo"));
+    assert!(app.stages.parse.value.is_none());
+    assert!(
+        app.summary_lines(StageKind::Parse).is_none(),
+        "no stale Summary"
+    );
+    assert!(app.compile_views.summaries.is_empty());
+}
+
+/// **A `Simulation/Summary` link is refused** rather than left pending, where it would
+/// fire on the next stage visited (the Simulation pane applies no pending sub-view).
+#[test]
+fn a_simulation_summary_link_is_refused() {
+    assert!(SubView::from_slug(StageKind::Simulation, "Summary").is_none());
+    assert!(matches!(
+        SubView::from_slug(StageKind::Parse, "Summary"),
+        Some(SubView::Summary)
+    ));
+}
+
+/// **The left source links into the DAE sheet only when the sheet is on screen**: under
+/// DAE's Summary its line numbers are plain, and leaving Summary for Equations links them.
+#[test]
+fn source_line_links_follow_the_view_on_screen_not_one_under_summary() {
+    use crate::equation_sheet::{EquationCategory, EquationSheet, SourceLine};
+    let mut app = App::test_default();
+    app.stage = StageKind::Dae;
+    app.cached_equation_sheet = Some(EquationSheet {
+        source_lines: vec![SourceLine {
+            line_number: 3,
+            text: "  der(h) = v;".to_owned(),
+            equation_indices: vec![0],
+            category: Some(EquationCategory::Component),
+        }],
+        ..Default::default()
+    });
+    app.compile_views.summaries.push((
+        StageKind::Dae,
+        Some(vec!["Flatten gave DAE construction 1 equation.".to_owned()]),
+    ));
+    assert!(
+        app.source_line_links().links.is_empty(),
+        "Summary covers the sheet"
+    );
+    app.viewport.set_on_summary(StageKind::Dae, false);
+    assert_eq!(
+        app.source_line_links()
+            .links
+            .keys()
+            .copied()
+            .collect::<Vec<_>>(),
+        vec![3]
+    );
+}

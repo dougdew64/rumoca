@@ -314,7 +314,6 @@ pub(crate) struct Viewport {
     /// Pan/zoom camera for the "before" incidence matrix in the Index Reduction
     /// split.
     pub(crate) before_incidence: Canvas,
-    /// Equation-sheet row under the reader's attention, if any.
     /// **The stages the reader has left Summary on** (Doug, 2026-12-04: every stage opens
     /// on a Summary of its narrative and aggregates). Empty by default, so every stage
     /// starts on Summary; choosing another of a stage's tabs adds it, choosing Summary
@@ -323,6 +322,7 @@ pub(crate) struct Viewport {
     /// Whether the stage on screen is showing its Summary tab this frame (set by the
     /// central panel), so a capture names the sub-view the reader sees.
     pub(crate) showing_summary: bool,
+    /// Equation-sheet row under the reader's attention, if any.
     pub(crate) highlighted_eq_row: Option<usize>,
     /// Source line under the reader's attention, if any.
     pub(crate) highlighted_source_line: Option<u32>,
