@@ -594,13 +594,15 @@ the next phase touches — is procedure and lives there.
 > earliest, and Doug's *"fine for now"* on Stage A settled its *ordering within the programme*,
 > not its position in this queue.
 >
-> ### ⟶ IN FLIGHT: THE FIRST PASS OVER EVERY STAGE (Doug, 2026-12-04)
+> ### ⟶ NEXT: REPORT PARITY — THE FIRST PASS OVER EVERY STAGE IS DONE (Doug, 2026-12-04)
 >
-> **Each stage view is being rebuilt under charter Decisions 21 and 22**: the stage's
+> **Each stage view was rebuilt under charter Decisions 21 and 22**: the stage's
 > transformation, its aggregates, backward links to its input, and Rumoca instrumented
-> wherever the relation is not recorded. Done: Instantiate, Flatten, DAE, Simplify. Next,
-> the remaining stages, one at a time. **After the first pass, the reports are to behave
-> the same as the views, and that step starts with a discussion with Doug, not with code.**
+> wherever the relation is not recorded. Readable views: Instantiate, Flatten, DAE,
+> Simplify, Structural, Index reduction. Summaries above the tree (`stage_summaries.rs`):
+> Parse, Resolve, Typecheck, Initialization, Events, Solve lowering. **Next, the reports
+> are to behave the same as the views, and that step starts with a discussion with Doug,
+> not with code.**
 > The long-range goal stays: an animated Pantelides view a reader with basic calculus can
 > follow; aggregates serve understanding of a stage, visualizations will be needed for the
 > algorithms. Lessons so far: `docs/visualizing-rumoca.md`.
