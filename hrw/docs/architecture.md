@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**98 modules, 112,483 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**98 modules, 112,833 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -123,7 +123,7 @@ showing 48 equations. They are derived now, and
 | `worker.rs` | 7,308 |
 | `doc_citations.rs` | 6,497 |
 | `bridge.rs` | 5,431 |
-| `compile_report.rs` | 4,372 |
+| `compile_report.rs` | 4,514 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
@@ -136,14 +136,14 @@ showing 48 equations. They are derived now, and
 | `guide.rs` | 1,294 |
 | `incidence_view.rs` | 1,240 |
 | `reduction_view.rs` | 1,204 |
+| `connection_anim.rs` | 1,170 |
 | `playback.rs` | 1,135 |
 | `survey.rs` | 1,120 |
 | `flatten_view.rs` | 1,116 |
 | `stage_summaries.rs` | 1,110 |
-| `connection_anim.rs` | 1,106 |
 | `tarjan_anim.rs` | 1,064 |
 | `instance_view.rs` | 991 |
-| `tearing_anim.rs` | 983 |
+| `tearing_anim.rs` | 986 |
 | `matching_ledger.rs` | 954 |
 | `stage_tabs.rs` | 935 |
 | `worker/preparation.rs` | 934 |
@@ -166,11 +166,11 @@ showing 48 equations. They are derived now, and
 | `live_trace.rs` | 654 |
 | `instance_anatomy.rs` | 650 |
 | `plot_labels.rs` | 617 |
+| `pre_lowering_anim.rs` | 609 |
 | `modelica_lex.rs` | 595 |
 | `specimen_source.rs` | 594 |
 | `dae_construction.rs` | 576 |
 | `matrix_panes.rs` | 544 |
-| `pre_lowering_anim.rs` | 531 |
 | `node_link_check.rs` | 520 |
 | `artifact_pane.rs` | 514 |
 | `source_tokens.rs` | 504 |
@@ -185,6 +185,7 @@ showing 48 equations. They are derived now, and
 | `model_list.rs` | 396 |
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
+| `report_replay.rs` | 364 |
 | `report_matrix.rs` | 363 |
 | `colors.rs` | 362 |
 | `simplify_view.rs` | 336 |
@@ -193,7 +194,6 @@ showing 48 equations. They are derived now, and
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
 | `report_plot.rs` | 304 |
-| `report_replay.rs` | 301 |
 | `simulation_view.rs` | 294 |
 | `equation_text.rs` | 282 |
 | `structural_view.rs` | 274 |
@@ -215,7 +215,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **112,483** |
+| **total** | **112,833** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1376,8 +1376,13 @@ labels and sentences. `hrw --report` simulates on the compile's thread right aft
 compile (`compile_report::simulate_for_report`), so the run integrates the retained
 preparation the stage tabs show; live HRW's export carries the run on screen, or starts
 one exactly as ▶ does and writes the page when it lands (`App::export_after_sim`); a run's
-stop time and tolerance travel on `SimData`. Still to come: the replays (Connections ▶,
-pre() lowering ▶, Reduction ▶, Matching ▶, BLT ▶, Tearing ▶).
+stop time and tolerance travel on `SimData`. The replays are in (step 4;
+`report_replay.rs`): one player laid out as egui's control row, without the Debug button
+(live sessions stay egui-only), and a renderer per replay — Reduction ▶, Matching ▶, BLT ▶,
+Tearing ▶, Connections ▶ and pre() lowering ▶ — each fed by its animation's `to_json`, whose
+frame text (and, for the matrix replays, `matrix_marks::Mark`s) egui's pane now draws from
+too. The export takes `ReportCaptures`, so every replay plays the run the stages came from,
+and each is offered where egui offers its tab (`compile_report::replays_json`).
 
 **The Index reduction stage's summary** (charter Decision 22, 2026-12-04;
 `index_reduction_view.rs`, drawn above the detailed search and in the report): what the

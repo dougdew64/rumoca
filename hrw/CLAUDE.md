@@ -605,8 +605,8 @@ the next phase touches — is procedure and lives there.
 > tabs and sub-view tabs, same names and order, and an embedded source panel; only live
 > debugging stays egui-only.** Done: the frame and source panel (step 1); the static views —
 > DAE's equation sheet, the reducer's search, Spy-plot, Incidence (step 2); the Simulation
-> tab, with every report carrying a real run (step 3). Next: the replays (step 4: Connections
-> ▶, pre() lowering ▶, Reduction ▶, Matching ▶, BLT ▶, Tearing ▶), Pantelides first.
+> tab, with every report carrying a real run (step 3); the six replays (step 4). **Report
+> parity is done**: every egui tab and sub-view is in the report, except live debugging.
 > The long-range goal stays: an animated Pantelides view a reader with basic calculus can
 > follow; aggregates serve understanding of a stage, visualizations will be needed for the
 > algorithms. Lessons so far: `docs/visualizing-rumoca.md`.

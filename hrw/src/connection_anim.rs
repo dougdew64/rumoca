@@ -338,11 +338,8 @@ impl ConnectionAnimation {
         // arrive — so bailing out on `is_empty` alone would hide the controls exactly
         // when the reader needs to see the session is armed.
         if self.playback.is_empty() && !self.playback.is_live() && !arming {
-            ui.label("No connections in this model.");
-            ui.weak(
-                "Nothing to expand \u{2014} every equation in the flat model was written by hand, \
-                 not generated from a connect().",
-            );
+            ui.label(EMPTY);
+            ui.weak(EMPTY_NOTE);
             return false;
         }
 
@@ -362,42 +359,26 @@ impl ConnectionAnimation {
     }
 
     fn render_current(&self, ui: &mut egui::Ui) {
-        let Some(frame) = self.playback.current() else {
+        let Some(text) = self.frame_text(self.playback.cursor()) else {
             return;
         };
-        let (icon, color, summary) = step_style(frame);
         ui.horizontal_wrapped(|ui| {
-            ui.label(egui::RichText::new(icon).size(16.0));
-            ui.label(egui::RichText::new(summary).color(color).strong());
+            ui.label(egui::RichText::new(text.icon).size(16.0));
+            ui.label(
+                egui::RichText::new(&text.heading)
+                    .color(text.color)
+                    .strong(),
+            );
         });
-
-        // A set's membership is the evidence for the equation count on the next
-        // frame, so it is shown in full rather than summarised.
-        if let ConnectionStep::SetFormed { variables, .. } = &frame.step
-            && !variables.is_empty()
-        {
+        if !text.variables.is_empty() {
             ui.add_space(4.0);
-            // No nested scroll: the pane already scrolls. See `lanes_ui`.
-            for v in variables {
+            for v in &text.variables {
                 ui.label(egui::RichText::new(v).monospace());
             }
         }
-
-        // **The equations themselves, not just how many.** Doug, 2026-08-15, after
-        // stepping this replay: *"it is underwhelming… mostly a text-based log of
-        // results"* — and the sharpest instance was here, where the rule the whole
-        // view exists to teach was rendered as an integer. A flow set of three
-        // producing "1 equation" says nothing; producing
-        // `flow sum equation: C.n.i + src.n.i + gnd.p.i = 0` **is** Kirchhoff's law.
-        //
-        // These are Rumoca's rendered origins, read back from the model after the
-        // generating call — not text this view composed.
-        if let ConnectionStep::EquationsGenerated { equations, .. } = &frame.step
-            && !equations.is_empty()
-        {
+        if !text.equations.is_empty() {
             ui.add_space(4.0);
-            // No nested scroll: the pane already scrolls. See `lanes_ui`.
-            for e in equations {
+            for e in &text.equations {
                 ui.label(
                     egui::RichText::new(e)
                         .monospace()
@@ -409,26 +390,16 @@ impl ConnectionAnimation {
 
     /// Goal line plus the two running totals: sets closed, equations made.
     fn render_running_state(&self, ui: &mut egui::Ui) {
-        let Some(frame) = self.playback.current() else {
+        let Some(text) = self.frame_text(self.playback.cursor()) else {
             return;
         };
         ui.label(
-            egui::RichText::new(
-                "Goal: turn every connect() into equations \u{2014} equal potentials, and flows \
-                 that sum to zero. This is where a flat model gets most of its equations.",
-            )
-            .italics()
-            .color(crate::colors::ANIM_EXPLORE),
+            egui::RichText::new(GOAL)
+                .italics()
+                .color(crate::colors::ANIM_EXPLORE),
         );
         ui.add_space(4.0);
-        ui.label(format!(
-            "{} connection set{} closed \u{2014} {} equation{} generated so far",
-            frame.sets_so_far,
-            if frame.sets_so_far == 1 { "" } else { "s" },
-            frame.equations_so_far,
-            if frame.equations_so_far == 1 { "" } else { "s" },
-        ));
-
+        ui.label(text.progress);
         ui.add_space(8.0);
         self.render_lanes(ui);
     }
@@ -440,91 +411,170 @@ impl ConnectionAnimation {
     /// side, and a set's equations appear beneath it as it pays out. A thin renderer
     /// over [`Lanes`], which is where the only logic lives.
     fn render_lanes(&self, ui: &mut egui::Ui) {
-        let lanes = Lanes::upto(self.playback.frames(), self.playback.cursor());
-        if lanes.lanes.is_empty() {
+        let lanes = lanes_text(&Lanes::upto(self.playback.frames(), self.playback.cursor()));
+        if lanes.is_empty() {
             return;
         }
         ui.separator();
         ui.label(
-            egui::RichText::new(
-                "Connection sets so far \u{2014} one column per kind. A set of n \
-                 potentials pays out n-1 equations; a set of n flows pays out exactly one.",
-            )
-            .italics()
-            .color(crate::colors::ANIM_EXPLORE),
+            egui::RichText::new(LANES_INTRO)
+                .italics()
+                .color(crate::colors::ANIM_EXPLORE),
         );
         ui.add_space(4.0);
-
-        // `columns` rather than a manual split: egui divides the width evenly and
-        // the lane count is small and data-driven.
-        ui.columns(lanes.lanes.len(), |cols| {
-            for (col, lane) in cols.iter_mut().zip(&lanes.lanes) {
+        ui.columns(lanes.len(), |cols| {
+            for (col, lane) in cols.iter_mut().zip(&lanes) {
                 col.label(
-                    egui::RichText::new(format!(
-                        "{} \u{00b7} {} set(s)",
-                        lane.kind,
-                        lane.sets.len()
-                    ))
-                    .strong()
-                    .color(kind_color(&lane.kind)),
+                    egui::RichText::new(&lane.heading)
+                        .strong()
+                        .color(lane.color),
                 );
-                // **No inner ScrollArea, and no height cap.** `connection_anim_ui`
-                // already wraps this whole view in a vertical `ScrollArea`, so a
-                // second one nested inside it did two harmful things and no useful
-                // one: it capped each lane at 240pt — about three sets, since a set
-                // costs a header plus a line per variable plus a line per equation —
-                // and it captured the mouse wheel, so scrolling over a lane moved the
-                // lane instead of the pane.
-                //
-                // Doug, 2026-08-16: *"the connection sets lists are not using all
-                // available vertical space… showing only three connection sets per
-                // list."* `RcCircuit` has exactly three sets per lane, so nothing was
-                // hidden — the content simply overflowed a small box while the pane
-                // around it stayed empty.
-                //
-                // The parent scrolls; the lane just renders. A tall model makes a tall
-                // pane, which is the honest result.
-                {
-                    let col = &mut *col;
-                    {
-                        for (i, set) in lane.sets.iter().enumerate() {
-                            col.add_space(4.0);
+                for set in &lane.sets {
+                    col.add_space(4.0);
+                    col.label(egui::RichText::new(&set.heading).strong());
+                    for v in &set.variables {
+                        col.label(egui::RichText::new(v).monospace());
+                    }
+                    if set.equations.is_empty() {
+                        col.label(egui::RichText::new(NOT_YET).weak().italics());
+                    } else {
+                        for e in &set.equations {
                             col.label(
-                                egui::RichText::new(format!(
-                                    "set {} \u{2014} {} variable(s)",
-                                    i + 1,
-                                    set.variables.len()
-                                ))
-                                .strong(),
+                                egui::RichText::new(e)
+                                    .monospace()
+                                    .color(crate::colors::MATCHED_MARKER),
                             );
-                            for v in &set.variables {
-                                col.label(egui::RichText::new(format!("  {v}")).monospace());
-                            }
-                            // Absent until this set's equations frame is reached, and
-                            // said rather than left blank: an empty gap reads as "this
-                            // set produced nothing", which is a different claim.
-                            if set.equations.is_empty() {
-                                col.label(
-                                    egui::RichText::new("  (equations not generated yet)")
-                                        .weak()
-                                        .italics(),
-                                );
-                            } else {
-                                for e in &set.equations {
-                                    col.label(
-                                        egui::RichText::new(format!("  \u{2192} {e}"))
-                                            .monospace()
-                                            .color(crate::colors::MATCHED_MARKER),
-                                    );
-                                }
-                            }
                         }
                     }
                 }
             }
         });
     }
+
+    /// **One frame's text**, composed once for both surfaces (Decision 20): the step line,
+    /// the set's variables or the equations it generated, and the progress line.
+    fn frame_text(&self, cursor: usize) -> Option<FrameText> {
+        let frame = self.playback.frames().get(cursor)?;
+        let (icon, color, heading) = step_style(frame);
+        let variables = match &frame.step {
+            ConnectionStep::SetFormed { variables, .. } => variables.clone(),
+            _ => Vec::new(),
+        };
+        let equations = match &frame.step {
+            ConnectionStep::EquationsGenerated { equations, .. } => equations.clone(),
+            _ => Vec::new(),
+        };
+        Some(FrameText {
+            icon,
+            color,
+            heading,
+            variables,
+            equations,
+            progress: format!(
+                "{} connection set{} closed \u{2014} {} equation{} generated so far",
+                frame.sets_so_far,
+                if frame.sets_so_far == 1 { "" } else { "s" },
+                frame.equations_so_far,
+                if frame.equations_so_far == 1 { "" } else { "s" },
+            ),
+        })
+    }
+
+    /// **The report's form** (Decision 20): every frame's text and its lanes so far, from
+    /// the functions egui draws with.
+    pub fn to_json(&self) -> serde_json::Value {
+        use serde_json::json;
+        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        json!({
+            "interval": FRAME_INTERVAL,
+            "goal": GOAL,
+            "lanes_intro": LANES_INTRO,
+            "not_yet": NOT_YET,
+            "explore_color": hex(crate::colors::ANIM_EXPLORE),
+            "equation_color": hex(crate::colors::MATCHED_MARKER),
+            "empty": self.playback.is_empty().then_some(EMPTY),
+            "empty_note": self.playback.is_empty().then_some(EMPTY_NOTE),
+            "frames": (0..self.playback.frames().len()).filter_map(|i| {
+                let t = self.frame_text(i)?;
+                let lanes = lanes_text(&Lanes::upto(self.playback.frames(), i));
+                Some(json!({
+                    "icon": t.icon, "color": hex(t.color), "heading": t.heading,
+                    "variables": t.variables, "equations": t.equations, "progress": t.progress,
+                    "lanes": lanes.iter().map(|l| json!({
+                        "heading": l.heading, "color": hex(l.color),
+                        "sets": l.sets.iter().map(|s| json!({
+                            "heading": s.heading, "variables": s.variables, "equations": s.equations,
+                        })).collect::<Vec<_>>(),
+                    })).collect::<Vec<_>>(),
+                }))
+            }).collect::<Vec<_>>(),
+        })
+    }
 }
+
+/// One frame's text, as both surfaces show it (`ConnectionAnimation::frame_text`).
+struct FrameText {
+    icon: &'static str,
+    color: egui::Color32,
+    heading: String,
+    variables: Vec<String>,
+    equations: Vec<String>,
+    progress: String,
+}
+
+/// One lane (a kind of connection set) as both surfaces show it.
+struct LaneText {
+    heading: String,
+    color: egui::Color32,
+    sets: Vec<SetText>,
+}
+
+/// One set in a lane: its heading, its variables, and the equations it paid out.
+struct SetText {
+    heading: String,
+    variables: Vec<String>,
+    equations: Vec<String>,
+}
+
+/// The lanes so far, worded once for both surfaces.
+fn lanes_text(lanes: &Lanes) -> Vec<LaneText> {
+    lanes
+        .lanes
+        .iter()
+        .map(|lane| LaneText {
+            heading: format!("{} \u{00b7} {} set(s)", lane.kind, lane.sets.len()),
+            color: kind_color(&lane.kind),
+            sets: lane
+                .sets
+                .iter()
+                .enumerate()
+                .map(|(i, set)| SetText {
+                    heading: format!("set {} \u{2014} {} variable(s)", i + 1, set.variables.len()),
+                    variables: set.variables.iter().map(|v| format!("  {v}")).collect(),
+                    equations: set
+                        .equations
+                        .iter()
+                        .map(|e| format!("  \u{2192} {e}"))
+                        .collect(),
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+/// The goal sentence, on both surfaces.
+const GOAL: &str = "Goal: turn every connect() into equations \u{2014} equal potentials, and \
+     flows that sum to zero. This is where a flat model gets most of its equations.";
+/// The lanes' introduction, on both surfaces.
+const LANES_INTRO: &str = "Connection sets so far \u{2014} one column per kind. A set of n \
+     potentials pays out n-1 equations; a set of n flows pays out exactly one.";
+/// A set whose equations are still to come.
+const NOT_YET: &str = "  (equations not generated yet)";
+/// The pane's sentences when the model has no connections, shared with the report.
+const EMPTY: &str = "No connections in this model.";
+/// See [`EMPTY`].
+const EMPTY_NOTE: &str = "Nothing to expand \u{2014} every equation in the flat model was \
+     written by hand, not generated from a connect().";
 
 /// Colour per connection kind, so the two columns are distinguishable at a glance.
 fn kind_color(kind: &str) -> egui::Color32 {
@@ -695,6 +745,20 @@ fn step_style(frame: &ConnectionFrame) -> (&'static str, egui::Color32, String) 
 
 #[cfg(test)]
 mod tests {
+
+    /// **A model with no connections says so, on both surfaces**: the pane's two
+    /// sentences, as `to_json` hands them to the report and egui draws them.
+    #[test]
+    fn no_connections_is_stated() {
+        let j = ConnectionAnimation::from_frames(Vec::new()).to_json();
+        assert_eq!(j["empty"], "No connections in this model.");
+        assert!(
+            j["empty_note"].as_str().is_some_and(|t| t
+                .starts_with("Nothing to expand \u{2014} every equation in the flat model was")),
+            "{j}"
+        );
+        assert_eq!(j["frames"], serde_json::json!([]));
+    }
     use super::*;
 
     fn frame(step: ConnectionStep, sets: usize, eqs: usize) -> ConnectionFrame {

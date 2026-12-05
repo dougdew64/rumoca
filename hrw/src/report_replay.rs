@@ -32,6 +32,9 @@ pub const REPLAY_CSS: &str = r#"
 .rp-frame table.rp-sequence td { padding: 0.05rem 0.6rem 0.05rem 0; }
 .rp-frame table.rp-sequence tr:nth-child(even) { background: #8881; }
 .rp-frame .rp-mono { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); }
+.rp-frame .rp-lanes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1rem; }
+.rp-frame .rp-mono { white-space: pre; }
+.rp-frame .rp-lanes .rp-mono { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rp-graph { position: relative; height: 65vh; border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px;
   overflow: hidden; cursor: grab; user-select: none; }
 .rp-graph svg { width: 100%; height: 100%; display: block; }
@@ -266,6 +269,66 @@ pub const REPLAY_JS: &str = r#"
         into.append(table);
       }
       if (f.run_plan) into.append(el('p', 'rp-warn', f.run_plan));
+    },
+    // **Connections ▶** (`connection_anim`): the step, its set's variables or the
+    // equations it generated, the goal, the progress line, and the lanes so far.
+    Connections(r, i, into) {
+      const f = r.frames[i];
+      const head = el('p', 'rp-strong');
+      head.append(el('span', 'rp-icon', f.icon));
+      const text = el('span', null, f.heading);
+      text.style.color = f.color;
+      head.append(text);
+      into.append(head);
+      for (const v of f.variables) into.append(el('div', 'rp-mono', v));
+      for (const e of f.equations) { const d = el('div', 'rp-mono', e); d.style.color = r.equation_color; into.append(d); }
+      const goal = el('p', 'rp-goal', r.goal);
+      goal.style.color = r.explore_color;
+      into.append(goal, el('p', null, f.progress));
+      if (!f.lanes.length) return;
+      into.append(el('hr'));
+      const intro = el('p', 'rp-goal', r.lanes_intro);
+      intro.style.color = r.explore_color;
+      into.append(intro);
+      const lanes = el('div', 'rp-lanes');
+      for (const lane of f.lanes) {
+        const col = el('div');
+        const h = el('p', 'rp-strong', lane.heading);
+        h.style.color = lane.color;
+        col.append(h);
+        for (const set of lane.sets) {
+          col.append(el('p', 'rp-strong', set.heading));
+          for (const v of set.variables) col.append(el('div', 'rp-mono', v));
+          if (!set.equations.length) col.append(el('div', 'rp-weak rp-goal', r.not_yet));
+          for (const e of set.equations) { const d = el('div', 'rp-mono', e); d.style.color = r.equation_color; col.append(d); }
+        }
+        lanes.append(col);
+      }
+      into.append(lanes);
+    },
+    // **pre() lowering ▶** (`pre_lowering_anim`): the site and its terms, the current
+    // one marked, then every site with the current one coloured.
+    PreLowering(r, i, into) {
+      const f = r.frames[i];
+      if (f.heading !== null) {
+        const head = el('p');
+        const icon = el('span', 'rp-icon', f.icon);
+        icon.style.color = f.color;
+        head.append(icon, el('span', 'rp-strong', f.heading));
+        into.append(head);
+        for (const d of f.details) into.append(el('p', 'rp-weak', d));
+        for (const [term, current] of f.terms) {
+          const t = el('div', 'rp-mono' + (current ? '' : ' rp-weak'), term);
+          if (current) t.style.color = f.color;
+          into.append(t);
+        }
+      }
+      into.append(el('p', 'rp-strong', f.sites_heading));
+      for (const [line, current] of f.sites) {
+        const t = el('div', 'rp-mono' + (current ? '' : ' rp-weak'), line);
+        if (current) t.style.color = r.current_color;
+        into.append(t);
+      }
     },
     // **Matching ▶** (`matching_anim::frame_text`, `frame_marks`): the step, the goal,
     // how much is matched, and the matrix with the partial matching and the step marked.
