@@ -143,6 +143,7 @@ pub mod question_bar;
 pub mod reduction_anim;
 pub mod reduction_view;
 pub mod report;
+pub mod report_matrix;
 pub mod report_source;
 pub mod report_sub_view;
 pub mod screenshot;

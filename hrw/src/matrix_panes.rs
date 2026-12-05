@@ -62,6 +62,22 @@ pub(crate) struct MatrixPane<'a, T> {
     pub(crate) camera: &'a mut Canvas,
 }
 
+/// The texts these panes draw, shared with the compilation report's (Decision 20).
+pub(crate) const BEFORE_HEADING: &str = "Before (raw DAE)";
+/// See [`BEFORE_HEADING`].
+pub(crate) const AFTER_HEADING: &str = "After (reduced)";
+/// See [`BEFORE_HEADING`].
+pub(crate) const SPY_BEFORE_NOTE: &str =
+    "Spy-plot unavailable (structurally singular \u{2014} no BLT decomposition)";
+/// See [`BEFORE_HEADING`].
+pub(crate) const NO_SPY: &str = "(the structural report has no BLT blocks to plot)";
+/// See [`BEFORE_HEADING`].
+pub(crate) const NO_INCIDENCE: &str = "(no incidence data in this report)";
+/// See [`BEFORE_HEADING`].
+pub(crate) const NO_BEFORE_INCIDENCE: &str = "(no before incidence data)";
+/// See [`BEFORE_HEADING`].
+pub(crate) const NO_AFTER_INCIDENCE: &str = "(no after incidence data)";
+
 /// The Index Reduction split's left-hand heading — the system as the DAE stated it.
 ///
 /// Red, because Before is the pane whose defect Index Reduction exists to remove. The
@@ -69,7 +85,7 @@ pub(crate) struct MatrixPane<'a, T> {
 /// reads the same as every animation that shows a failure being resolved.
 fn before_heading(ui: &mut egui::Ui) {
     ui.label(
-        egui::RichText::new("Before (raw DAE)")
+        egui::RichText::new(BEFORE_HEADING)
             .strong()
             .color(crate::colors::ANIM_FAIL),
     );
@@ -78,7 +94,7 @@ fn before_heading(ui: &mut egui::Ui) {
 /// The Index Reduction split's right-hand heading — the system after differentiation.
 fn after_heading(ui: &mut egui::Ui) {
     ui.label(
-        egui::RichText::new("After (reduced)")
+        egui::RichText::new(AFTER_HEADING)
             .strong()
             .color(crate::colors::ANIM_PATH_FOUND),
     );
@@ -114,7 +130,7 @@ pub(crate) fn spy_plot_pane_ui(
         // No spy-plot for the Before pane (needs full matching), show only the
         // After pane.
         before_heading(ui);
-        ui.weak("Spy-plot unavailable (structurally singular \u{2014} no BLT decomposition)");
+        ui.weak(SPY_BEFORE_NOTE);
         ui.add_space(12.0);
         after_heading(ui);
     }
@@ -125,7 +141,7 @@ pub(crate) fn spy_plot_pane_ui(
         ui.weak(plot.caption());
         plot.ui(ui, pane.camera, capture, tracked);
     } else {
-        ui.weak("(the structural report has no BLT blocks to plot)");
+        ui.weak(NO_SPY);
     }
 }
 
@@ -178,7 +194,7 @@ pub(crate) fn incidence_pane_ui(
             let tracked_col = tracked.and_then(|name| mat.column_index(name));
             mat.ui(ui, after.camera, capture, highlighted_row, tracked_col);
         } else {
-            ui.weak("(no incidence data in this report)");
+            ui.weak(NO_INCIDENCE);
         }
         return;
     };
@@ -197,7 +213,7 @@ pub(crate) fn incidence_pane_ui(
             mat.caption_ui(&mut cols[0]);
             mat.ui(&mut cols[0], before.camera, capture, highlighted_row, None);
         } else {
-            cols[0].weak("(no before incidence data)");
+            cols[0].weak(NO_BEFORE_INCIDENCE);
         }
         // After pane
         after_heading(&mut cols[1]);
@@ -212,7 +228,7 @@ pub(crate) fn incidence_pane_ui(
                 tracked_col,
             );
         } else {
-            cols[1].weak("(no after incidence data)");
+            cols[1].weak(NO_AFTER_INCIDENCE);
         }
     });
 }

@@ -2606,6 +2606,44 @@ mod tests {
                     rendered.entry(msg).or_insert(rel.clone());
                 }
             }
+            // **A message held in a `const` is rendered too** (2026-12-04): the panes
+            // whose wording the compilation report shares name their messages once, so
+            // the literal sits on the `const` line (or the next) and the widget call
+            // names the const. Such a message counts when this file's non-test code
+            // hands that name to a widget.
+            let code: Vec<&str> = lines
+                .iter()
+                .take_while(|l| l.trim() != "#[cfg(test)]")
+                .copied()
+                .collect();
+            for (i, line) in code.iter().enumerate() {
+                let Some(name) = line
+                    .trim_start()
+                    .strip_prefix("pub(crate) const ")
+                    .or_else(|| line.trim_start().strip_prefix("const "))
+                    .and_then(|rest| rest.split_once(": &str"))
+                    .map(|(name, _)| name.trim())
+                else {
+                    continue;
+                };
+                let both = code[i..(i + 2).min(code.len())].join("\n");
+                let Some(at) = openers.iter().find_map(|o| both.find(o.as_str())) else {
+                    continue;
+                };
+                let handed = code.iter().any(|l| {
+                    widgets.iter().any(|w| l.contains(w))
+                        && (l.contains(&format!("({name})")) || l.contains(&format!("({name},")))
+                });
+                if !handed {
+                    continue;
+                }
+                let rest = &both[at + 1..];
+                let Some(end) = rest.find('"') else { continue };
+                let msg = rest[..end].to_owned();
+                if msg.len() >= 6 {
+                    rendered.entry(msg).or_insert(rel.clone());
+                }
+            }
         }
 
         assert!(

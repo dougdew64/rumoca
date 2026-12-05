@@ -273,6 +273,15 @@ impl Plot {
     /// `kind` used to understate, by silently reclassifying a coupled block as
     /// scalar.
     pub fn caption(&self) -> String {
+        format!(
+            "{} \u{2014} hover a block to inspect, click to capture",
+            self.caption_text()
+        )
+    }
+
+    /// The caption without egui's hover-and-click hint, which the report words for its
+    /// own click.
+    pub fn caption_text(&self) -> String {
         let caveat = if self.problems.is_empty() {
             String::new()
         } else {
@@ -284,7 +293,7 @@ impl Plot {
         };
         format!(
             "{} block(s) along the diagonal \u{00b7} {} coupled (algebraic loop{}) \u{00b7} \
-             {}\u{00d7}{} matched{} \u{2014} hover a block to inspect, click to capture",
+             {}\u{00d7}{} matched{}",
             self.blocks.len(),
             self.coupled_count,
             if self.coupled_count == 1 { "" } else { "s" },
@@ -464,63 +473,154 @@ impl Plot {
     }
 }
 
-// Render the tooltip content for a hovered block.
-// Shows: block type (scalar vs coupled), size, equation/unknown lists,
-// and tearing information for coupled blocks.
-fn block_tooltip(ui: &mut egui::Ui, block: &Block) {
-    if block.coupled {
-        ui.strong(format!(
-            "Coupled block · size {} (algebraic loop)",
-            block.size
-        ));
+/// One line of a block's hover text. The lines are composed once (`tooltip_lines`) and
+/// drawn by egui's tooltip and by the compilation report's (Decision 20).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TipLine {
+    Strong(String),
+    Weak(String),
+    Mono(String),
+    Separator,
+    Space,
+}
+
+impl TipLine {
+    fn to_json(&self) -> Value {
+        let (kind, text) = match self {
+            TipLine::Strong(t) => ("strong", t.as_str()),
+            TipLine::Weak(t) => ("weak", t.as_str()),
+            TipLine::Mono(t) => ("mono", t.as_str()),
+            TipLine::Separator => ("separator", ""),
+            TipLine::Space => ("space", ""),
+        };
+        serde_json::json!({ "kind": kind, "text": text })
+    }
+}
+
+/// A block's hover text: its kind and size, equations and unknowns, tearing, and what
+/// the run does with it. Without the click hint, which each surface words for its own
+/// click.
+fn tooltip_lines(block: &Block) -> Vec<TipLine> {
+    let mut out = Vec::new();
+    out.push(TipLine::Strong(if block.coupled {
+        format!("Coupled block · size {} (algebraic loop)", block.size)
     } else {
-        ui.strong("Scalar block · size 1");
-    }
-    ui.separator();
-    let list = |ui: &mut egui::Ui, title: &str, items: &[String]| {
-        ui.label(egui::RichText::new(title).weak());
-        for it in items {
-            ui.label(egui::RichText::new(it).monospace());
-        }
+        "Scalar block · size 1".to_owned()
+    }));
+    out.push(TipLine::Separator);
+    let list = |out: &mut Vec<TipLine>, title: &str, items: &[String]| {
+        out.push(TipLine::Weak(title.to_owned()));
+        out.extend(items.iter().map(|it| TipLine::Mono(it.clone())));
     };
-    list(ui, "equations", &block.equations);
-    ui.add_space(4.0);
-    list(ui, "unknowns", &block.unknowns);
+    list(&mut out, "equations", &block.equations);
+    out.push(TipLine::Space);
+    list(&mut out, "unknowns", &block.unknowns);
     if let Some((tear_vars, residuals)) = &block.tearing {
-        ui.add_space(4.0);
-        ui.separator();
-        list(ui, "tear (iteration) vars", tear_vars);
-        list(ui, "residual equations", residuals);
+        out.push(TipLine::Space);
+        out.push(TipLine::Separator);
+        list(&mut out, "tear (iteration) vars", tear_vars);
+        list(&mut out, "residual equations", residuals);
     }
-    // What the run does with the block (the tooltip `tearing.md` Station 2
-    // reads). Only labels are chosen here; the
-    // reading happened in `RunTearing::from_json`.
+    // What the run does with the block (the tooltip `tearing.md` Station 2 reads).
     match &block.run_tearing {
         RunTearing::NotReported => {}
         RunTearing::Same => {
-            ui.add_space(4.0);
-            ui.weak("the run iterates on this same plan");
+            out.push(TipLine::Space);
+            out.push(TipLine::Weak(
+                "the run iterates on this same plan".to_owned(),
+            ));
         }
         RunTearing::Differs {
             tear_vars,
             residuals,
             note,
         } => {
-            ui.add_space(4.0);
-            ui.separator();
-            ui.strong("the run iterates on a different plan");
-            list(ui, "run tear vars", tear_vars);
-            list(ui, "run residual equations", residuals);
-            ui.label(egui::RichText::new(note).weak());
+            out.push(TipLine::Space);
+            out.push(TipLine::Separator);
+            out.push(TipLine::Strong(
+                "the run iterates on a different plan".to_owned(),
+            ));
+            list(&mut out, "run tear vars", tear_vars);
+            list(&mut out, "run residual equations", residuals);
+            out.push(TipLine::Weak(note.clone()));
         }
         RunTearing::Untorn(text) => {
-            ui.add_space(4.0);
-            ui.separator();
-            ui.label(egui::RichText::new(text).weak());
+            out.push(TipLine::Space);
+            out.push(TipLine::Separator);
+            out.push(TipLine::Weak(text.clone()));
+        }
+    }
+    out
+}
+
+// Render the tooltip content for a hovered block, from `tooltip_lines`.
+fn block_tooltip(ui: &mut egui::Ui, block: &Block) {
+    for line in tooltip_lines(block) {
+        match line {
+            TipLine::Strong(t) => {
+                ui.strong(t);
+            }
+            TipLine::Weak(t) => {
+                ui.label(egui::RichText::new(t).weak());
+            }
+            TipLine::Mono(t) => {
+                ui.label(egui::RichText::new(t).monospace());
+            }
+            TipLine::Separator => {
+                ui.separator();
+            }
+            TipLine::Space => ui.add_space(4.0),
         }
     }
     ui.add_space(4.0);
     ui.weak("click to point at this block, then ask in the chat");
+}
+
+impl Plot {
+    /// **The report's form** (Decision 20): the diagonal blocks with their hover text,
+    /// the axis labels truncated as egui truncates them, the caption egui shows without
+    /// its click hint, and for each followable name the blocks egui outlines in gold
+    /// when that name is followed (`identifier_index::same_variable`, egui's rule).
+    pub fn to_json(&self, followable: &[String]) -> Value {
+        let mut cols = Vec::with_capacity(self.n);
+        let mut rows = Vec::with_capacity(self.n);
+        for block in &self.blocks {
+            cols.extend(block.unknowns.iter().map(|u| crate::truncate_label(u, 20)));
+            rows.extend(block.equations.iter().map(|e| crate::truncate_label(e, 20)));
+        }
+        let follow: serde_json::Map<String, Value> = followable
+            .iter()
+            .filter_map(|name| {
+                let hit: Vec<usize> = self
+                    .blocks
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, b)| {
+                        b.unknowns
+                            .iter()
+                            .any(|u| crate::identifier_index::same_variable(u, name))
+                    })
+                    .map(|(i, _)| i)
+                    .collect();
+                (!hit.is_empty()).then(|| (name.clone(), serde_json::json!(hit)))
+            })
+            .collect();
+        serde_json::json!({
+            "n": self.n,
+            "caption": self.caption_text(),
+            "problems": self.problems,
+            "cols": cols,
+            "rows": rows,
+            "blocks": self.blocks.iter().map(|b| serde_json::json!({
+                "report_index": b.report_index,
+                "start": b.start,
+                "size": b.size,
+                "coupled": b.coupled,
+                "tooltip": tooltip_lines(b).iter().map(TipLine::to_json).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+            "follow": follow,
+        })
+    }
 }
 
 #[cfg(test)]
