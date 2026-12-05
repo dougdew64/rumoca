@@ -98,6 +98,12 @@ pub struct IncidenceMatrix {
     blt_blocks: Vec<BltOverlay>,
 }
 
+/// The hover text's headings, shared by egui's tooltip and the report's.
+const TIP_FILLED: &str = "incidence entry (equation references this unknown)";
+const TIP_EMPTY: &str = "empty (no reference)";
+const TIP_ROW: &str = "equation (row)";
+const TIP_COL: &str = "unknown (col)";
+
 struct BltOverlay {
     // Block position in equation/unknown index space. These are indices into
     // the matched ordering — the block covers equations [eq_start..eq_start+size)
@@ -403,6 +409,41 @@ impl IncidenceMatrix {
         })
     }
 
+    /// **The report's form** (Decision 20): the matrix as [`Self::to_bridge_json`]
+    /// publishes it, plus what the page draws that the bridge does not need — the axis
+    /// labels truncated as egui truncates them, the caption without egui's click hint,
+    /// the hover text's headings (egui's own), and for each followable name the column
+    /// egui highlights when it is followed (`Self::column_index`, egui's rule).
+    pub fn to_report_json(&self, followable: &[String]) -> serde_json::Value {
+        let mut out = self.to_bridge_json();
+        out["caption"] = serde_json::json!(self.caption_text());
+        out["cols"] = serde_json::json!(
+            self.unknown_names
+                .iter()
+                .map(|u| crate::truncate_label(u, 20))
+                .collect::<Vec<_>>()
+        );
+        out["rows"] = serde_json::json!(
+            self.equation_texts
+                .iter()
+                .map(|e| crate::truncate_label(e, 30))
+                .collect::<Vec<_>>()
+        );
+        out["tip"] = serde_json::json!({
+            "filled": TIP_FILLED, "empty": TIP_EMPTY, "row": TIP_ROW, "col": TIP_COL,
+        });
+        out["follow"] = serde_json::Value::Object(
+            followable
+                .iter()
+                .filter_map(|name| {
+                    self.column_index(name)
+                        .map(|c| (name.clone(), serde_json::json!(c)))
+                })
+                .collect(),
+        );
+        out
+    }
+
     /// What the parser could not resolve — empty when the report read cleanly.
     ///
     /// **Rendered by the caller, above the matrix**, because every entry here means
@@ -441,6 +482,15 @@ impl IncidenceMatrix {
     /// HRW's and not the model's, and saying "rank deficient" without that caveat is
     /// the exact false conclusion the sweep was looking for.
     pub fn caption(&self) -> String {
+        format!(
+            "{} \u{2014} hover a cell to inspect, click to capture",
+            self.caption_text()
+        )
+    }
+
+    /// The caption without egui's hover-and-click hint, which the report words for its
+    /// own click.
+    pub fn caption_text(&self) -> String {
         let nnz: usize = self.rows.iter().map(|r| r.len()).sum();
         let total = self.n_eq * self.n_var;
         let density = if total > 0 {
@@ -474,8 +524,7 @@ impl IncidenceMatrix {
             )
         };
         format!(
-            "{}\u{00d7}{} incidence \u{00b7} {} non-zeros ({:.1}% dense){}{} \u{2014} \
-             hover a cell to inspect, click to capture",
+            "{}\u{00d7}{} incidence \u{00b7} {} non-zeros ({:.1}% dense){}{}",
             self.n_eq, self.n_var, nnz, density, rank_info, caveat,
         )
     }
@@ -745,13 +794,9 @@ impl IncidenceMatrix {
     }
 
     fn cell_tooltip(&self, ui: &mut egui::Ui, col: usize, row: usize, filled: bool) {
-        ui.strong(if filled {
-            "incidence entry (equation references this unknown)"
-        } else {
-            "empty (no reference)"
-        });
+        ui.strong(if filled { TIP_FILLED } else { TIP_EMPTY });
         ui.separator();
-        ui.label(egui::RichText::new("equation (row)").weak());
+        ui.label(egui::RichText::new(TIP_ROW).weak());
         let eq_text = self
             .equation_texts
             .get(row)
@@ -767,7 +812,7 @@ impl IncidenceMatrix {
             ui.label(egui::RichText::new(eq_name).weak().small());
         }
         ui.add_space(4.0);
-        ui.label(egui::RichText::new("unknown (col)").weak());
+        ui.label(egui::RichText::new(TIP_COL).weak());
         ui.label(
             egui::RichText::new(
                 self.unknown_names

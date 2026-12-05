@@ -979,6 +979,38 @@ mod tests {
         assert!(!view.changed_without_resizing());
     }
 
+    /// **The three absence sentences say what happened, on both surfaces**: read from
+    /// `to_json`, whose strings egui draws too. No round ran; a refused system has no
+    /// reduced side; a round that found no candidate attempted nothing — each a real
+    /// state, and none of them a failure the reader should infer from an empty table.
+    #[test]
+    fn the_absence_sentences_name_what_happened() {
+        let none = ReductionView::from_report(&report(json!([]), Value::Null)).unwrap();
+        let j = none.to_json();
+        assert!(
+            j["no_round"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("No reduction round ran. Either the system sorted")),
+            "{j}"
+        );
+        assert!(
+            j["sizes_note"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("No reduced system: preparation did not admit")),
+            "{j}"
+        );
+        assert_eq!(j["sizes_note_weak"], true);
+        let bare = ReductionView::from_report(&report(json!([round(1, 2)]), Value::Null)).unwrap();
+        let j = bare.to_json();
+        assert!(
+            j["rounds"][0]["nothing_tried"].as_str().is_some_and(
+                |t| t.starts_with("No attempt was made, because no candidate was found")
+            ),
+            "{j}"
+        );
+        assert!(j["no_round"].is_null(), "a round ran");
+    }
+
     /// The `before` side carries no manifold column, because the system the reducer was
     /// given has none.
     ///

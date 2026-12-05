@@ -334,6 +334,11 @@ pub fn export_report_with_walk(
     {
         data["structural_view"] = view.to_json();
     }
+    // Spy-plot and Incidence (`crate::report_matrix`), offered by the predicate live HRW's
+    // tab row uses (`App::structural_view_offered_by_record`), from the report each
+    // egui pane reads (`App::matrix_reports`: the reduced system on Index Reduction, with
+    // the raw one beside it when both exist).
+    data["matrices"] = matrices_json(stages, followable);
     // The model's source, for the page's source panel (Doug, 2026-12-04: the report
     // takes egui's left-hand source pane). A library model's page names no file, so it
     // has none.
@@ -413,6 +418,80 @@ pub fn export_report_with_walk(
     Ok(out)
 }
 
+/// **Spy-plot and Incidence for Structural and Index Reduction**, as each egui pane
+/// would draw them. A stage's entry has `spy` and `incidence` exactly when egui offers
+/// those tabs; each is the view's Rust form, or `{ "absent": <egui's sentence> }` when the
+/// tab is offered and its report has nothing to draw, as egui says then. On Index
+/// Reduction with both systems published, `split` holds the Before half egui draws beside
+/// the reduced one.
+pub fn matrices_json(stages: &StageBundle, followable: &[String]) -> serde_json::Value {
+    use crate::matrix_panes as panes;
+    use crate::stage_view::StructuralView;
+    let mut out = serde_json::Map::new();
+    for stage in [StageKind::Structural, StageKind::IndexReduction] {
+        if stages.get(stage).value.is_none() {
+            continue;
+        }
+        let (after, before) = crate::app::App::matrix_reports(stages, stage);
+        let offered =
+            |v| crate::app::App::structural_view_offered_by_record(stages, stage, v) == Some(true);
+        let reduced = stage == StageKind::IndexReduction;
+        let absent = |text: &str| serde_json::json!({ "absent": text });
+        let mut entry = serde_json::Map::new();
+        entry.insert(
+            "path".into(),
+            serde_json::json!(if reduced { vec!["after"] } else { Vec::new() }),
+        );
+        if offered(StructuralView::SpyPlot) {
+            entry.insert(
+                "spy".into(),
+                after
+                    .and_then(crate::spyplot::Plot::from_report)
+                    .map_or_else(|| absent(panes::NO_SPY), |p| p.to_json(followable)),
+            );
+        }
+        let split = reduced && after.is_some() && before.is_some();
+        if offered(StructuralView::Incidence) {
+            let incidence =
+                |report: Option<&serde_json::Value>, missing: &str, follow: &[String]| {
+                    report
+                        .and_then(crate::incidence_view::IncidenceMatrix::from_report)
+                        .map_or_else(|| absent(missing), |m| m.to_report_json(follow))
+                };
+            if split {
+                entry.insert(
+                    "incidence".into(),
+                    incidence(after, panes::NO_AFTER_INCIDENCE, followable),
+                );
+                // **No column follows in Before**, as in egui: a followed name is a
+                // name in the reduced model, and a column index belongs to one matrix.
+                entry.insert(
+                    "before_incidence".into(),
+                    incidence(before, panes::NO_BEFORE_INCIDENCE, &[]),
+                );
+            } else {
+                entry.insert(
+                    "incidence".into(),
+                    incidence(after, panes::NO_INCIDENCE, followable),
+                );
+            }
+        }
+        if split {
+            entry.insert(
+                "split".into(),
+                serde_json::json!({
+                    "before_heading": panes::BEFORE_HEADING,
+                    "after_heading": panes::AFTER_HEADING,
+                    "spy_before_note": panes::SPY_BEFORE_NOTE,
+                    "before_path": ["before"],
+                }),
+            );
+        }
+        out.insert(stage.notebook_key(), serde_json::Value::Object(entry));
+    }
+    serde_json::Value::Object(out)
+}
+
 /// The source panel's data: the file's name, its lines, and their colouring
 /// (`source_tokens::colour_lines`, the colouring HRW's own source pane paints).
 pub fn source_panel_json(file: &str, text: &str) -> serde_json::Value {
@@ -486,17 +565,25 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
             )
         }),
     );
+    // Structural and Index Reduction share egui's row: Summary, then the matrices in
+    // egui's order. (Reduction ▶, Matching ▶, BLT ▶ and Tearing ▶ are replays, step 4.)
     for (stage, key) in [
         (StageKind::Structural, "structural_view"),
         (StageKind::IndexReduction, "index_reduction_view"),
     ] {
-        readable(
-            stage,
-            has(key).then(|| {
-                let v = StructuralView::Summary;
-                tab(structural_view_name(v), structural_view_label(v), None)
-            }),
-        );
+        let mut row = Vec::new();
+        let matrices = &data["matrices"][stage.notebook_key()];
+        for (v, present) in [
+            (StructuralView::Summary, has(key)),
+            (StructuralView::SpyPlot, !matrices["spy"].is_null()),
+            (StructuralView::Incidence, !matrices["incidence"].is_null()),
+        ] {
+            if present {
+                row.push(tab(structural_view_name(v), structural_view_label(v), None));
+            }
+        }
+        row.push(tree());
+        rows.push((stage, row));
     }
     serde_json::Value::Object(
         rows.into_iter()
@@ -955,13 +1042,15 @@ pub fn render_html(data: &serde_json::Value) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Compilation: {title}</title>\n<style>{CSS}{source_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
+         <title>Compilation: {title}</title>\n<style>{CSS}{source_css}{matrix_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
-         <script>{source_js}</script>\n<script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
+         <script>{source_js}</script>\n<script>{matrix_js}</script>\n<script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
         title = escape_html(title),
         data = embeddable_json(data),
         source_css = crate::report_source::SOURCE_PANEL_CSS,
+        matrix_css = crate::report_matrix::matrix_css(),
+        matrix_js = crate::report_matrix::MATRIX_JS,
         source_js = crate::report_source::SOURCE_PANEL_JS,
         view_css = crate::flatten_view::FLATTEN_VIEW_CSS,
         instance_css = crate::instance_view::INSTANCE_VIEW_CSS,
@@ -992,6 +1081,9 @@ a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
 .dc-summary p { margin: 0.25rem 0; }
 .dc-summary details { margin: 0.3rem 0; }
 .sv-rewrite { margin: 0.3rem 0 0.3rem 1rem; }
+.mx-heading { font-weight: 600; margin: 0.4rem 0 0.2rem; }
+.mx-heading.before { color: #d14343; } .mx-heading.after { color: #2e9d57; }
+.mx-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
 /* The reducer's search (`reduction_view`), laid out as egui draws it. */
 .rv p { margin: 0.25rem 0; }
 .rv .rv-weak { opacity: 0.65; }
@@ -1294,6 +1386,35 @@ const JS: &str = r#"
     }
   }
 
+  // **Spy-plot and Incidence** (`report_matrix`), as egui's panes draw them: on Index
+  // Reduction with both systems, the raw system's half beside the reduced one.
+  function drawMatrices(body, stage, kind) {
+    const m = data.matrices[stage.key];
+    const one = (into, matrix, path) => {
+      if (matrix.absent) { into.append(el('p', 'rv-weak', matrix.absent)); return; }
+      const box = el('div');
+      into.append(box);
+      window.hrwDrawMatrix(box, kind, matrix, { path, stage: stage.key, stageName: stage.name });
+      if (box._follow) box._follow(followed);
+    };
+    const heading = (text, cls) => el('p', 'mx-heading ' + cls, text);
+    if (!m.split) { one(body, m[kind], m.path); return; }
+    if (kind === 'spy') {
+      body.append(heading(m.split.before_heading, 'before'), el('p', 'rv-weak', m.split.spy_before_note),
+        heading(m.split.after_heading, 'after'));
+      one(body, m.spy, m.path);
+      return;
+    }
+    const cols = el('div', 'mx-split');
+    const left = el('div'), right = el('div');
+    cols.append(left, right);
+    body.append(cols);
+    left.append(heading(m.split.before_heading, 'before'));
+    one(left, m.before_incidence, m.split.before_path);
+    right.append(heading(m.split.after_heading, 'after'));
+    one(right, m.incidence, m.path);
+  }
+
   // Each sub-view's content, by its slug (`stage_view::*_view_name`). `Tree` is every
   // stage's own: the summary of a stage without a readable view, then the raw tree.
   const draws = {
@@ -1380,6 +1501,8 @@ const JS: &str = r#"
       }
       body.append(box);
     },
+    SpyPlot(body, stage) { drawMatrices(body, stage, 'spy'); },
+    Incidence(body, stage) { drawMatrices(body, stage, 'incidence'); },
     Tree(body, stage) {
       if (stage.value === null || stage.value === undefined) {
         body.append(el('div', 'empty', stage.not_reached ? 'not reached' : 'no value'));
@@ -1582,6 +1705,7 @@ const JS: &str = r#"
     }
     root.classList.toggle('following', !!followed);
     markNames(root);
+    for (const box of root.querySelectorAll('.mx')) if (box._follow) box._follow(followed);
     if (followed) {
       const inStages = hits.filter((h) => !h.source);
       const stages = new Set(inStages.map((h) => h.stage)).size;
@@ -1833,6 +1957,9 @@ pub(crate) const GATHER_JS: &str = r#"
     if (!items.some(same)) items.push(item);
     save();
   }
+
+  // The matrices add a block or row by click rather than by a `+` (`report_matrix`).
+  window.hrwAddItem = add;
 
   clear.addEventListener('click', () => { items = []; save(); });
 
@@ -2678,6 +2805,127 @@ pub(crate) mod tests {
                     && f.iter().all(|n| n.as_str().unwrap().starts_with("load.a "))),
             "the followed name, by its leading token: {}",
             out["followed"]
+        );
+    }
+
+    /// **Spy-plot and Incidence draw as egui's panes do**, on Drivetrain's real Index
+    /// Reduction record: the tabs egui offers (`App::structural_view_offered_by_record`)
+    /// in egui's order; Incidence split into the raw and reduced systems; hovering a
+    /// block shows the Rust-composed tooltip egui shows; labels appear only once zoomed
+    /// to egui's threshold; a click adds the block's node to the question in VS Code;
+    /// and *Find variable* outlines the blocks egui outlines for the followed name.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_matrices_draw_as_egui_draws_them() {
+        let record: serde_json::Value = serde_json::from_str(include_str!(
+            "../docs/specimen-notebook/Drivetrain/trace/index_reduction.json"
+        ))
+        .unwrap();
+        let stages = StageBundle {
+            index_reduction: Stage::ok(record),
+            ..Default::default()
+        };
+        let names = ["load.a".to_owned()];
+        let mut data = report_data("M", "M.mo", &stages, &names);
+        data["matrices"] = matrices_json(&stages, &names);
+        let m = &data["matrices"]["index_reduction"];
+        assert!(
+            m["split"].is_object(),
+            "both systems published, so egui splits"
+        );
+        let followed_blocks = m["spy"]["follow"]["load.a"].clone();
+        assert!(followed_blocks.as_array().is_some_and(|b| !b.is_empty()));
+        // The block under the test's pointer: the first coupled one.
+        let coupled = m["spy"]["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["coupled"] == true)
+            .unwrap()
+            .clone();
+        let page = render_html(&data);
+        let stub = r#"<script>
+          window.__posted = [];
+          function acquireVsCodeApi() { return { postMessage: (m) => window.__posted.push(JSON.parse(JSON.stringify(m))), setState() {} }; }
+        </script>"#;
+        let driver = format!(
+            r#"<script>
+        (async function () {{
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {{}};
+          const block = {block};
+          document.querySelector('.stage-tab[data-stage="index_reduction"]').click(); await wait(20);
+          out.tabs = Array.from(document.querySelectorAll('#stage-index_reduction .sub-tab')).map((b) => b.textContent);
+          document.querySelector('#stage-index_reduction .sub-tab[data-view="Incidence"]').click(); await wait(50);
+          out.incidence_headings = Array.from(document.querySelectorAll('#stage-index_reduction .sub[data-view="Incidence"] .mx-heading')).map((h) => h.textContent);
+          out.incidence_frames = document.querySelectorAll('#stage-index_reduction .sub[data-view="Incidence"] .mx-frame').length;
+          document.querySelector('#stage-index_reduction .sub-tab[data-view="SpyPlot"]').click(); await wait(50);
+          const box = document.querySelector('#stage-index_reduction .sub[data-view="SpyPlot"] .mx');
+          const frame = box.querySelector('.mx-frame');
+          const labelsShown = () => box.querySelector('.mx-labels').style.display !== 'none';
+          out.labels_at_fit = labelsShown();
+          // Point at the coupled block's first diagonal cell, from the drawn transform.
+          const t = box.querySelector('svg > g').getAttribute('transform');
+          const [, tx, ty, s] = t.match(/translate\(([-\d.e]+),([-\d.e]+)\) scale\(([-\d.e]+)\)/).map(Number);
+          const r = frame.getBoundingClientRect();
+          const at = {{ clientX: r.left + tx + (block.start + 0.5) * s, clientY: r.top + ty + (block.start + 0.5) * s, bubbles: true }};
+          frame.dispatchEvent(new MouseEvent('mousemove', at)); await wait(20);
+          const tip = box.querySelector('.mx-tip');
+          out.tip_hidden = tip.hidden;
+          out.tip_first = tip.firstChild ? tip.firstChild.textContent : null;
+          out.tip_last = tip.lastChild ? tip.lastChild.textContent : null;
+          frame.dispatchEvent(new MouseEvent('click', at)); await wait(20);
+          out.posted = window.__posted.length ? window.__posted[window.__posted.length - 1].items : null;
+          for (let i = 0; i < 12; i++) frame.dispatchEvent(new WheelEvent('wheel', {{ deltaY: -120, clientX: r.left + 10, clientY: r.top + 10, bubbles: true, cancelable: true }}));
+          await wait(20);
+          out.labels_zoomed = labelsShown();
+          const input = document.querySelector('.follow input');
+          input.value = 'load.a'; input.dispatchEvent(new Event('change')); await wait(20);
+          out.tracked = box.querySelectorAll('rect.tracked').length;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        }})();
+        </script>"#,
+            block = coupled
+        );
+        let result = drive_page(&page, stub, &driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(
+            out["tabs"],
+            serde_json::json!(["Spy-plot", "Incidence", "Tree"]),
+            "egui's order, without Summary here (no index_reduction_view in this data)"
+        );
+        assert_eq!(
+            out["incidence_headings"],
+            serde_json::json!([
+                crate::matrix_panes::BEFORE_HEADING,
+                crate::matrix_panes::AFTER_HEADING
+            ])
+        );
+        assert_eq!(out["incidence_frames"], 2);
+        assert_eq!(
+            out["labels_at_fit"], false,
+            "122 rows fit below egui's label threshold"
+        );
+        assert_eq!(out["tip_hidden"], false);
+        assert_eq!(
+            out["tip_first"], coupled["tooltip"][0]["text"],
+            "the Rust-composed tooltip"
+        );
+        assert_eq!(out["tip_last"], "click to add this block to the question");
+        assert_eq!(
+            out["posted"],
+            serde_json::json!([{ "kind": "node", "stage_key": "index_reduction", "stage_name": "Index reduction",
+                "path": ["after", "blocks", coupled["report_index"].to_string()] }])
+        );
+        assert_eq!(out["labels_zoomed"], true);
+        assert_eq!(
+            out["tracked"],
+            followed_blocks.as_array().unwrap().len(),
+            "the blocks egui outlines for the followed name"
         );
     }
 

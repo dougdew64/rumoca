@@ -3020,7 +3020,7 @@ impl App {
             // would then vary between the reduced and the raw system with nothing saying
             // which, and the raw matrix is already one tab over on Structural.
             StructuralView::Incidence | StructuralView::SpyPlot if is_index_reduction => {
-                Self::matrix_reports(&self.stages, self.stage).0.is_some()
+                Self::structural_view_offered_by_record(&self.stages, self.stage, v) == Some(true)
             }
             // **The three replays need frames, and the stage rule cannot see frames.**
             //
@@ -3056,9 +3056,36 @@ impl App {
                 self.stage_offers(v, is_index_reduction, is_singular)
                     && !self.frames.structural.tearing.is_empty()
             }
+            other => Self::structural_view_offered_by_record(&self.stages, self.stage, other)
+                .expect("every frame-dependent view is handled above"),
+        }
+    }
+
+    /// **Availability from the compile's record alone** — everything
+    /// [`Self::structural_view_available`] decides without captured frames: the stage,
+    /// its note's singularity, and (for Index Reduction's matrices) whether the reduction
+    /// published an `after` system. `None` for the four views that also need frames.
+    ///
+    /// One function for both surfaces (Doug, 2026-12-04: the report takes egui's tabs):
+    /// the compilation report offers Spy-plot, Incidence and Summary by asking this, so a
+    /// model cannot have a tab in one and not the other.
+    pub(crate) fn structural_view_offered_by_record(
+        stages: &crate::worker::StageBundle,
+        stage: StageKind,
+        v: StructuralView,
+    ) -> Option<bool> {
+        let is_index_reduction = stage == StageKind::IndexReduction;
+        let is_singular = Self::note_says_singular(stages.get(stage).note.as_deref());
+        match v {
+            StructuralView::Incidence | StructuralView::SpyPlot if is_index_reduction => {
+                Some(Self::matrix_reports(stages, stage).0.is_some())
+            }
+            StructuralView::MatchingAnim
+            | StructuralView::TarjanAnim
+            | StructuralView::TearingAnim
+            | StructuralView::Animate => None,
             other => {
                 Self::structural_view_available_from_stage(other, is_index_reduction, is_singular)
-                    .expect("every frame-dependent view is handled above")
             }
         }
     }
@@ -5418,7 +5445,7 @@ impl App {
     ///
     /// Takes `&StageBundle` rather than `&self` so a caller can hold it alongside the
     /// `&mut self` the pane closure needs; see the `ir_split` block.
-    fn matrix_reports(
+    pub(crate) fn matrix_reports(
         stages: &crate::worker::StageBundle,
         stage: StageKind,
     ) -> (Option<&serde_json::Value>, Option<&serde_json::Value>) {
