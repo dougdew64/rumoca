@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**98 modules, 112,313 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**98 modules, 112,483 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -123,7 +123,7 @@ showing 48 equations. They are derived now, and
 | `worker.rs` | 7,308 |
 | `doc_citations.rs` | 6,497 |
 | `bridge.rs` | 5,431 |
-| `compile_report.rs` | 4,285 |
+| `compile_report.rs` | 4,372 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
@@ -143,10 +143,10 @@ showing 48 equations. They are derived now, and
 | `connection_anim.rs` | 1,106 |
 | `tarjan_anim.rs` | 1,064 |
 | `instance_view.rs` | 991 |
+| `tearing_anim.rs` | 983 |
 | `matching_ledger.rs` | 954 |
 | `stage_tabs.rs` | 935 |
 | `worker/preparation.rs` | 934 |
-| `tearing_anim.rs` | 931 |
 | `dae_expr_format.rs` | 922 |
 | `field_help.rs` | 912 |
 | `question_bar.rs` | 904 |
@@ -193,10 +193,10 @@ showing 48 equations. They are derived now, and
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
 | `report_plot.rs` | 304 |
+| `report_replay.rs` | 301 |
 | `simulation_view.rs` | 294 |
 | `equation_text.rs` | 282 |
 | `structural_view.rs` | 274 |
-| `report_replay.rs` | 270 |
 | `report.rs` | 265 |
 | `test_support.rs` | 234 |
 | `log_view.rs` | 229 |
@@ -215,7 +215,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **112,313** |
+| **total** | **112,483** |
 <!-- END GENERATED module-sizes -->
 
 

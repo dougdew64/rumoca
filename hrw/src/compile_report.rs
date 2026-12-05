@@ -569,6 +569,21 @@ pub fn replays_json(
             anim.to_json(followable),
         );
     }
+    if offered(StructuralView::TearingAnim)
+        && !captures.structural.tearing.is_empty()
+        && let Some(anim) = structural.and_then(|report| {
+            crate::tearing_anim::TearingAnimation::from_captured(
+                report,
+                &captures.structural.tearing,
+            )
+        })
+    {
+        put(
+            StageKind::Structural,
+            StructuralView::TearingAnim,
+            anim.to_json(),
+        );
+    }
     // Reduction ▶, on Index Reduction, where the stage published a search to step
     // (egui: `is_index_reduction && has_reduction_search`).
     if let Some(value) = stages.index_reduction.value.as_ref()
@@ -3875,6 +3890,78 @@ pub(crate) mod tests {
             out["coloured"], closed,
             "exactly the nodes of closed blocks"
         );
+    }
+
+    /// **Tearing ▶ replays the compile's own tearing as egui does**, on TwoLoops' real
+    /// compile (two coupled blocks): offered where egui offers it; one frame per captured
+    /// record across both blocks; each frame's step line and solve sequence as egui
+    /// composes them.
+    #[test]
+    #[ignore = "compiles TwoLoops (slow)"]
+    fn the_tearing_replay_plays_the_compiles_tearing() {
+        let FromWorker::Compiled {
+            stages,
+            tearing_frames,
+            ..
+        } = crate::worker::compile_specimen(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/TwoLoops.mo"),
+            crate::msl_roots(),
+        )
+        .unwrap()
+        else {
+            panic!("no compile")
+        };
+        let records: usize = tearing_frames.iter().map(Vec::len).sum();
+        let structural = crate::worker::StructuralFrames {
+            tearing: tearing_frames,
+            ..Default::default()
+        };
+        let mut data = report_data("TwoLoops", "TwoLoops.mo", &stages, &[]);
+        data["replays"] = replays_json(
+            &stages,
+            &ReportCaptures {
+                connection: &[],
+                structural: &structural,
+                pre_lowering: &[],
+            },
+            &[],
+        );
+        let replay = data["replays"]["structural"]["TearingAnim"].clone();
+        assert_eq!(
+            replay["frames"].as_array().unwrap().len(),
+            records,
+            "one frame per record"
+        );
+        let last = replay["frames"].as_array().unwrap().len() - 1;
+        let frame = replay["frames"][last].clone();
+        let page = render_html(&data);
+        let driver = format!(
+            r#"<script>
+        (async function () {{
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {{}};
+          document.querySelector('.stage-tab[data-stage="structural"]').click(); await wait(20);
+          document.querySelector('#stage-structural .sub-tab[data-view="TearingAnim"]').click(); await wait(30);
+          const sub = document.querySelector('#stage-structural .sub[data-view="TearingAnim"]');
+          sub.firstChild._seek({last}); await wait(20);
+          out.heading = sub.querySelector('.rp-frame p').textContent;
+          out.rows = sub.querySelectorAll('.rp-sequence tr').length;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        }})();
+        </script>"#
+        );
+        let result = drive_page(&page, "", &driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(
+            out["heading"],
+            format!(
+                "{}{}",
+                frame["icon"].as_str().unwrap(),
+                frame["heading"].as_str().unwrap()
+            )
+        );
+        assert_eq!(out["rows"], frame["sequence"].as_array().unwrap().len());
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.
