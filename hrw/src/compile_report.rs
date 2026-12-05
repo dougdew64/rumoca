@@ -357,6 +357,8 @@ pub fn export_report_with_walk(
     // egui pane reads (`App::matrix_reports`: the reduced system on Index Reduction, with
     // the raw one beside it when both exist).
     data["matrices"] = matrices_json(stages, followable);
+    // The replays (`crate::report_replay`), each offered where egui offers its ▶ tab.
+    data["replays"] = replays_json(stages);
     // The model's source, for the page's source panel (Doug, 2026-12-04: the report
     // takes egui's left-hand source pane). A library model's page names no file, so it
     // has none.
@@ -477,6 +479,31 @@ pub fn simulate_for_report(
         result,
         settings: Some((t_end, None)),
     })
+}
+
+/// **The replays egui offers, as the page plays them**: per stage, per sub-view slug, the
+/// animation's frames (its `to_json`) with egui's frame labels. A replay is present
+/// exactly when egui offers its tab.
+pub fn replays_json(stages: &StageBundle) -> serde_json::Value {
+    use crate::stage_view::{StructuralView, structural_view_name};
+    let with_labels = |mut replay: serde_json::Value| {
+        let n = replay["frames"].as_array().map_or(0, Vec::len);
+        replay["labels"] = serde_json::json!(crate::report_replay::frame_labels(n));
+        replay
+    };
+    let mut out = serde_json::Map::new();
+    // Reduction ▶, on Index Reduction, where the stage published a search to step
+    // (egui: `is_index_reduction && has_reduction_search`).
+    if let Some(value) = stages.index_reduction.value.as_ref()
+        && value["search"].as_array().is_some_and(|a| !a.is_empty())
+        && let Some(anim) = crate::reduction_anim::ReductionAnimation::from_report(value)
+    {
+        out.insert(
+            StageKind::IndexReduction.notebook_key(),
+            serde_json::json!({ structural_view_name(StructuralView::Animate): with_labels(anim.to_json()) }),
+        );
+    }
+    serde_json::Value::Object(out)
 }
 
 /// **Spy-plot and Incidence for Structural and Index Reduction**, as each egui pane
@@ -627,18 +654,32 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
             )
         }),
     );
-    // Structural and Index Reduction share egui's row: Summary, then the matrices in
-    // egui's order. (Reduction ▶, Matching ▶, BLT ▶ and Tearing ▶ are replays, step 4.)
+    // Structural and Index Reduction share egui's row, in egui's order.
     for (stage, key) in [
         (StageKind::Structural, "structural_view"),
         (StageKind::IndexReduction, "index_reduction_view"),
     ] {
         let mut row = Vec::new();
         let matrices = &data["matrices"][stage.notebook_key()];
+        let replays = &data["replays"][stage.notebook_key()];
+        let replay = |v: StructuralView| !replays[structural_view_name(v)].is_null();
         for (v, present) in [
             (StructuralView::Summary, has(key)),
+            (StructuralView::Animate, replay(StructuralView::Animate)),
             (StructuralView::SpyPlot, !matrices["spy"].is_null()),
             (StructuralView::Incidence, !matrices["incidence"].is_null()),
+            (
+                StructuralView::MatchingAnim,
+                replay(StructuralView::MatchingAnim),
+            ),
+            (
+                StructuralView::TarjanAnim,
+                replay(StructuralView::TarjanAnim),
+            ),
+            (
+                StructuralView::TearingAnim,
+                replay(StructuralView::TearingAnim),
+            ),
         ] {
             if present {
                 row.push(tab(structural_view_name(v), structural_view_label(v), None));
@@ -1104,10 +1145,10 @@ pub fn render_html(data: &serde_json::Value) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Compilation: {title}</title>\n<style>{CSS}{source_css}{matrix_css}{plot_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
+         <title>Compilation: {title}</title>\n<style>{CSS}{source_css}{matrix_css}{plot_css}{replay_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
-         <script>{source_js}</script>\n<script>{matrix_js}</script>\n<script>{plot_js}</script>\n<script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
+         <script>{source_js}</script>\n<script>{matrix_js}</script>\n<script>{plot_js}</script>\n<script>{replay_js}</script>\n<script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
         title = escape_html(title),
         data = embeddable_json(data),
         source_css = crate::report_source::SOURCE_PANEL_CSS,
@@ -1115,6 +1156,8 @@ pub fn render_html(data: &serde_json::Value) -> String {
         matrix_js = crate::report_matrix::MATRIX_JS,
         plot_css = crate::report_plot::PLOT_CSS,
         plot_js = crate::report_plot::PLOT_JS,
+        replay_css = crate::report_replay::REPLAY_CSS,
+        replay_js = crate::report_replay::REPLAY_JS,
         source_js = crate::report_source::SOURCE_PANEL_JS,
         view_css = crate::flatten_view::FLATTEN_VIEW_CSS,
         instance_css = crate::instance_view::INSTANCE_VIEW_CSS,
@@ -1618,6 +1661,20 @@ const JS: &str = r#"
     return box;
   }
 
+  // **A replay** (`report_replay`): the player over the frames Rust composed, and the
+  // view's renderer.
+  function drawReplay(body, stage, d, view) {
+    const replay = data.replays[stage.key][view];
+    const box = el('div');
+    body.append(box);
+    if (replay.empty) {
+      box.append(el('p', null, replay.empty));
+      if (replay.empty_note) box.append(el('p', 'rv-weak', replay.empty_note));
+      return;
+    }
+    window.hrwReplay(box, replay, (i, into) => window.hrwReplayRenderers[view](replay, i, into));
+  }
+
   // Each sub-view's content, by its slug (`stage_view::*_view_name`). `Tree` is every
   // stage's own: the summary of a stage without a readable view, then the raw tree.
   const draws = {
@@ -1794,7 +1851,7 @@ const JS: &str = r#"
         b.body.hidden = k !== name;
         if (k === name && !b.filled) {
           b.filled = true;
-          draws[k](b.body, stage, d);
+          (draws[k] || drawReplay)(b.body, stage, d, k);
           markWithin(b.body);
         }
       }
@@ -3435,6 +3492,96 @@ pub(crate) mod tests {
         let out: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(out["text"], NOT_SIMULATED_NO_LOWERING);
         assert!(out["dot"].as_str().unwrap().contains("none"));
+    }
+
+    /// **Reduction ▶ replays the reducer's search as egui does**, on Drivetrain's real
+    /// record: the tab sits after Summary, as in egui; the player opens on the frame
+    /// before the search; Step and Back move one record, each frame's text the one egui
+    /// shows (`ReductionAnimation::frame_text`); and Play runs to the last frame and stops.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_reduction_replay_plays_as_egui_does() {
+        let record: serde_json::Value = serde_json::from_str(include_str!(
+            "../docs/specimen-notebook/Drivetrain/trace/index_reduction.json"
+        ))
+        .unwrap();
+        let anim = crate::reduction_anim::ReductionAnimation::from_report(&record).unwrap();
+        let first = anim.frame_text(0).heading;
+        let second = anim.frame_text(1).heading;
+        let n = record["search"].as_array().unwrap().len() + 1;
+        let stages = StageBundle {
+            index_reduction: Stage::ok(record.clone()),
+            ..Default::default()
+        };
+        let mut data = report_data("M", "M.mo", &stages, &[]);
+        data["index_reduction_view"] =
+            crate::index_reduction_view::IndexReductionView::build(&record)
+                .unwrap()
+                .to_json();
+        data["replays"] = replays_json(&stages);
+        data["matrices"] = matrices_json(&stages, &[]);
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          document.querySelector('.stage-tab[data-stage="index_reduction"]').click(); await wait(20);
+          out.tabs = Array.from(document.querySelectorAll('#stage-index_reduction .sub-tab')).map((b) => b.textContent);
+          document.querySelector('#stage-index_reduction .sub-tab[data-view="Animate"]').click(); await wait(20);
+          const box = document.querySelector('#stage-index_reduction .sub[data-view="Animate"]');
+          const buttons = box.querySelectorAll('.rp-controls button');
+          const heading = () => box.querySelector('.rp-frame p').textContent;
+          out.first = heading();
+          out.label = box.querySelector('.rp-label').textContent;
+          out.back_disabled = buttons[2].disabled;
+          buttons[3].click(); await wait(10);
+          out.second = heading();
+          buttons[2].click(); await wait(10);
+          out.back_again = heading();
+          box.querySelector('input[type=range]').value = 50;
+          buttons[0].click();
+          await wait(4000);
+          out.end_label = box.querySelector('.rp-label').textContent;
+          out.playing = buttons[0].textContent;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(
+            out["tabs"],
+            serde_json::json!([
+                "Summary",
+                "Reduction \u{25b6}",
+                "Spy-plot",
+                "Incidence",
+                "Tree"
+            ]),
+            "egui's order"
+        );
+        assert_eq!(out["first"], first);
+        assert_eq!(out["label"], format!("Frame 1/{n}"));
+        assert_eq!(out["back_disabled"], true);
+        let icon_and = |h: &str| h.to_owned();
+        assert!(
+            out["second"]
+                .as_str()
+                .unwrap()
+                .ends_with(&icon_and(&second)),
+            "{}",
+            out["second"]
+        );
+        assert_eq!(out["back_again"], first);
+        assert_eq!(
+            out["end_label"],
+            format!("Frame {n}/{n}"),
+            "played to the end"
+        );
+        assert_eq!(out["playing"], "\u{25b6} Play", "and stopped there");
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.

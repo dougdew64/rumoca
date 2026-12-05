@@ -246,8 +246,15 @@ impl ReductionAnimation {
     /// **Read from the log, never derived.** Subtracting selections from an opening
     /// number would understate progress whenever a `Held` selection moved nothing, and
     /// a reader would have no way to tell.
+    /// The residue as of the cursor.
     fn residue_now(&self) -> Option<u64> {
-        let seen: Vec<&Value> = self.records_through(self.playback.cursor()).collect();
+        self.residue_through(self.playback.cursor())
+    }
+
+    /// The residue as of frame `cursor`: the latest record that measured one, or the
+    /// opening residue.
+    fn residue_through(&self, cursor: usize) -> Option<u64> {
+        let seen: Vec<&Value> = self.records_through(cursor).collect();
         seen.into_iter()
             .rev()
             .find_map(|r| match r["kind"].as_str() {
@@ -285,11 +292,8 @@ impl ReductionAnimation {
             // records at least one step (measured from the committed traces,
             // 2026-11-07). This said *"The stage was not reached"* until then, which is
             // the one case that cannot get here.
-            ui.label("No reduction search in this report.");
-            ui.weak(
-                "The search log is empty, so there is no step to show \u{2014} the stage \
-                 tab's note says what the stage reported.",
-            );
+            ui.label(EMPTY);
+            ui.weak(EMPTY_NOTE);
             return false;
         }
 
@@ -309,80 +313,147 @@ impl ReductionAnimation {
     }
 
     /// The frame under the cursor, in words.
-    fn render_current(&self, ui: &mut egui::Ui) {
-        let Some(record) = self.current_record() else {
-            ui.label(egui::RichText::new("Before the search").strong());
-            match (self.before, self.opening_residue) {
-                (Some((states, algebraics, equations)), Some(residue)) => ui.label(format!(
-                    "{states} state(s), {algebraics} algebraic(s), {equations} equation(s); \
-                     residue {residue}"
-                )),
-                (Some((states, algebraics, equations)), None) => ui.label(format!(
-                    "{states} state(s), {algebraics} algebraic(s), {equations} equation(s)"
-                )),
-                // Absent rather than zero: a size nobody published is not a size of 0.
-                _ => ui.weak("The payload carries no size for the raw system."),
-            };
-            return;
+    /// **One frame's text**, composed once (charter Decision 20): live HRW draws it, and
+    /// the compilation report receives it (`to_json`). `heading` is the record's line (or
+    /// the opening frame's), `strong` whether egui draws it bold, `details` the weak lines
+    /// under it, `running` the line under those.
+    pub(crate) fn frame_text(&self, cursor: usize) -> FrameText {
+        let record = match self.playback.frames().get(cursor) {
+            Some(ReductionStep::Record(record)) => Some(record),
+            _ => None,
         };
-
-        let (icon, strong, summary) = step_style(record);
-        ui.horizontal_wrapped(|ui| {
-            ui.label(egui::RichText::new(icon).size(16.0));
-            let text = egui::RichText::new(summary);
-            ui.label(if strong { text.strong() } else { text });
-        });
-
-        // The unmatched names are the evidence for a round's residue, so a round frame
-        // shows them in full rather than as a count.
-        if record["kind"] == "round" {
-            for (label, key) in [
-                ("equations", "unmatched_equations"),
-                ("unknowns", "unmatched_unknowns"),
-            ] {
-                let names: Vec<String> = record[key]
-                    .as_array()
-                    .map(|a| {
-                        a.iter()
-                            .map(|v| match v["name"].as_str() {
-                                Some(n) => n.to_owned(),
-                                None => v.as_str().unwrap_or("(unnamed)").to_owned(),
+        let mut text = FrameText::default();
+        match record {
+            None => {
+                text.heading = "Before the search".to_owned();
+                text.strong = true;
+                text.details.push(match (self.before, self.opening_residue) {
+                    (Some((states, algebraics, equations)), Some(residue)) => format!(
+                        "{states} state(s), {algebraics} algebraic(s), {equations} equation(s); \
+                         residue {residue}"
+                    ),
+                    (Some((states, algebraics, equations)), None) => format!(
+                        "{states} state(s), {algebraics} algebraic(s), {equations} equation(s)"
+                    ),
+                    _ => "The payload carries no size for the raw system.".to_owned(),
+                });
+                // The opening frame's size line is a plain label in egui, not weak.
+                text.details_weak = self.before.is_none();
+            }
+            Some(record) => {
+                let (icon, strong, summary) = step_style(record);
+                text.icon = icon.to_owned();
+                text.strong = strong;
+                text.heading = summary;
+                text.details_weak = true;
+                if record["kind"] == "round" {
+                    for (label, key) in [
+                        ("equations", "unmatched_equations"),
+                        ("unknowns", "unmatched_unknowns"),
+                    ] {
+                        let names: Vec<String> = record[key]
+                            .as_array()
+                            .map(|a| {
+                                a.iter()
+                                    .map(|v| match v["name"].as_str() {
+                                        Some(n) => n.to_owned(),
+                                        None => v.as_str().unwrap_or("(unnamed)").to_owned(),
+                                    })
+                                    .collect()
                             })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                if !names.is_empty() {
-                    ui.add_space(2.0);
-                    // No nested scroll area: the pane already scrolls.
-                    ui.weak(format!("unmatched {label}: {}", names.join(", ")));
+                            .unwrap_or_default();
+                        if !names.is_empty() {
+                            text.details
+                                .push(format!("unmatched {label}: {}", names.join(", ")));
+                        }
+                    }
+                }
+                if let Some(at) = record["identity"]["declared_at"]["file"].as_str() {
+                    let line = record["identity"]["declared_at"]["line"]
+                        .as_u64()
+                        .map(|l| format!(":{l}"))
+                        .unwrap_or_default();
+                    text.details.push(format!("at {at}{line}"));
                 }
             }
         }
+        let total = self.playback.frames().len();
+        text.running = format!(
+            "record {cursor} of {}  \u{2022}  {} round(s) begun{}",
+            total.saturating_sub(1),
+            self.records_through(cursor)
+                .filter(|r| r["kind"] == "round")
+                .count(),
+            match self.residue_through(cursor) {
+                Some(r) => format!("  \u{2022}  residue {r}"),
+                None => String::new(),
+            },
+        );
+        text
+    }
 
-        if let Some(at) = record["identity"]["declared_at"]["file"].as_str() {
-            let line = record["identity"]["declared_at"]["line"]
-                .as_u64()
-                .map(|l| format!(":{l}"))
-                .unwrap_or_default();
+    /// **The report's form** (Decision 20): every frame's text, from [`Self::frame_text`],
+    /// and the frame interval egui starts at.
+    pub fn to_json(&self) -> Value {
+        serde_json::json!({
+            "interval": FRAME_INTERVAL,
+            "empty": self.playback.is_empty().then_some(EMPTY),
+            "empty_note": self.playback.is_empty().then_some(EMPTY_NOTE),
+            "frames": (0..self.playback.frames().len()).map(|i| {
+                let t = self.frame_text(i);
+                serde_json::json!({
+                    "icon": t.icon, "strong": t.strong, "heading": t.heading,
+                    "details": t.details, "details_weak": t.details_weak, "running": t.running,
+                })
+            }).collect::<Vec<_>>(),
+        })
+    }
+
+    fn render_current(&self, ui: &mut egui::Ui) {
+        let text = self.frame_text(self.playback.cursor());
+        ui.horizontal_wrapped(|ui| {
+            if !text.icon.is_empty() {
+                ui.label(egui::RichText::new(&text.icon).size(16.0));
+            }
+            let heading = egui::RichText::new(&text.heading);
+            ui.label(if text.strong {
+                heading.strong()
+            } else {
+                heading
+            });
+        });
+        for line in &text.details {
             ui.add_space(2.0);
-            ui.weak(format!("at {at}{line}"));
+            if text.details_weak {
+                ui.weak(line);
+            } else {
+                ui.label(line);
+            }
         }
     }
 
     /// What has accumulated by this frame.
     fn render_running_state(&self, ui: &mut egui::Ui) {
-        let (cursor, total) = self.playback.position();
-        ui.weak(format!(
-            "record {cursor} of {}  \u{2022}  {} round(s) begun{}",
-            total.saturating_sub(1),
-            self.rounds_so_far(),
-            match self.residue_now() {
-                Some(r) => format!("  \u{2022}  residue {r}"),
-                None => String::new(),
-            },
-        ));
+        ui.weak(self.frame_text(self.playback.cursor()).running);
     }
 }
+
+/// One frame of the search as both surfaces show it ([`ReductionAnimation::frame_text`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct FrameText {
+    pub(crate) icon: String,
+    pub(crate) strong: bool,
+    pub(crate) heading: String,
+    pub(crate) details: Vec<String>,
+    pub(crate) details_weak: bool,
+    pub(crate) running: String,
+}
+
+/// The pane's sentences when the search log is empty, shared with the report.
+const EMPTY: &str = "No reduction search in this report.";
+/// See [`EMPTY`].
+const EMPTY_NOTE: &str = "The search log is empty, so there is no step to show \u{2014} the \
+     stage tab's note says what the stage reported.";
 
 /// An icon, whether the line is the frame's headline, and the line itself.
 ///

@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**96 modules, 111,188 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**97 modules, 111,507 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -123,11 +123,11 @@ showing 48 equations. They are derived now, and
 | `worker.rs` | 7,308 |
 | `doc_citations.rs` | 6,497 |
 | `bridge.rs` | 5,431 |
-| `compile_report.rs` | 3,845 |
+| `compile_report.rs` | 3,992 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,518 |
+| `lib.rs` | 1,519 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
@@ -150,10 +150,10 @@ showing 48 equations. They are derived now, and
 | `dae_expr_format.rs` | 922 |
 | `field_help.rs` | 912 |
 | `question_bar.rs` | 904 |
+| `reduction_anim.rs` | 881 |
 | `sub_view_rows.rs` | 850 |
 | `spyplot.rs` | 838 |
 | `screenshot.rs` | 837 |
-| `reduction_anim.rs` | 815 |
 | `canvas.rs` | 793 |
 | `capture_suite.rs` | 779 |
 | `arch_doc.rs` | 758 |
@@ -209,11 +209,12 @@ showing 48 equations. They are derived now, and
 | `json_read.rs` | 119 |
 | `stage_caches.rs` | 117 |
 | `compile_caches.rs` | 112 |
+| `report_replay.rs` | 105 |
 | `structural_readable.rs` | 84 |
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **111,188** |
+| **total** | **111,507** |
 <!-- END GENERATED module-sizes -->
 
 
