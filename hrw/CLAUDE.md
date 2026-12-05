@@ -600,9 +600,12 @@ the next phase touches — is procedure and lives there.
 > transformation, its aggregates, backward links to its input, and Rumoca instrumented
 > wherever the relation is not recorded. Readable views: Instantiate, Flatten, DAE,
 > Simplify, Structural, Index reduction. Summaries above the tree (`stage_summaries.rs`):
-> Parse, Resolve, Typecheck, Initialization, Events, Solve lowering. **Next, the reports
-> are to behave the same as the views, and that step starts with a discussion with Doug,
-> not with code.**
+> Parse, Resolve, Typecheck, Initialization, Events, Solve lowering. **Report parity was
+> decided the same night (`DECISIONS.md`, 2026-12-04 night): the report takes egui's stage
+> tabs and sub-view tabs, same names and order, and an embedded source panel; only live
+> debugging stays egui-only.** Order: frame and source panel; static sub-views (Incidence,
+> Spy plot, Connections, PreLowering, the reducer's search); Simulation plots; animations,
+> Pantelides first.
 > The long-range goal stays: an animated Pantelides view a reader with basic calculus can
 > follow; aggregates serve understanding of a stage, visualizations will be needed for the
 > algorithms. Lessons so far: `docs/visualizing-rumoca.md`.
