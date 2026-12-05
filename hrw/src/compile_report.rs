@@ -213,7 +213,7 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         &model,
         &source,
         &stages,
-        &followable_names(equation_sheet.as_ref()),
+        equation_sheet.as_ref(),
         &connection_frames,
         crate::dae_construction::DaeConstruction::from_compile(
             dae.as_deref(),
@@ -245,7 +245,7 @@ pub fn export_report(
     model: &str,
     source: &str,
     stages: &StageBundle,
-    followable: &[String],
+    sheet: Option<&crate::equation_sheet::EquationSheet>,
     frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
     construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
@@ -255,7 +255,7 @@ pub fn export_report(
         model,
         source,
         stages,
-        followable,
+        sheet,
         frames,
         construction,
         references,
@@ -270,13 +270,15 @@ pub fn export_report_with_walk(
     model: &str,
     source: &str,
     stages: &StageBundle,
-    followable: &[String],
+    sheet: Option<&crate::equation_sheet::EquationSheet>,
     frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
     construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
     walk: Option<&Walk>,
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
+    // The names offered for following: the sheet's variables, as live HRW offers.
+    let followable = &followable_names(sheet)[..];
     let mut data = report_data(model, source, stages, followable);
     // What DAE construction made each DAE equation from (`crate::dae_construction`),
     // from the trace this compile captured: drawn at the top of the DAE stage.
@@ -362,6 +364,7 @@ pub fn export_report_with_walk(
     // Rumoca's own connection sets to the connect lines of the source panel. `frames`
     // are the ones captured during this compile, so the view describes the run on the
     // page.
+    let mut flatten_view = None;
     if let Some(flatten) = stages.flatten.value.as_ref() {
         let mut view = crate::flatten_view::build(
             flatten,
@@ -377,6 +380,21 @@ pub fn export_report_with_walk(
             .as_ref()
             .and_then(|i| crate::instance_tree::build(i, Some(flatten), model));
         data["flatten_view"] = view.to_json();
+        flatten_view = Some(view);
+    }
+    // The DAE's equation sheet (`equation_sheet_view::sheet_json`), with what DAE
+    // construction made each equation from (`sheet_origins`, the builder live HRW uses),
+    // each flat equation's text from the Flatten view above.
+    if let Some(sheet) = sheet {
+        let origins = construction.map(|c| {
+            crate::equation_sheet_view::sheet_origins(c, |row| {
+                flatten_view
+                    .as_ref()
+                    .and_then(|v| v.equations.get(row))
+                    .map(|e| e.text.clone())
+            })
+        });
+        data["sheet"] = crate::equation_sheet_view::sheet_json(sheet, origins.as_ref(), followable);
     }
     // The readable Instantiate view (`crate::instance_view`): each part's component
     // instance, the class instance it owns, and that body's equations quoted from the
@@ -547,9 +565,10 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
             )
         }),
     );
+    // On the sheet's presence, as egui's row (`dae_row_ui`: `have.equation_sheet`).
     readable(
         StageKind::Dae,
-        has("dae_construction").then(|| {
+        has("sheet").then(|| {
             let v = DaeView::Equations;
             tab(dae_view_name(v), dae_view_label(v), None)
         }),
@@ -1082,6 +1101,25 @@ a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
 .dc-summary details { margin: 0.3rem 0; }
 .sv-rewrite { margin: 0.3rem 0 0.3rem 1rem; }
 .mx-heading { font-weight: 600; margin: 0.4rem 0 0.2rem; }
+/* The equation sheet (`equation_sheet_view`), laid out as egui draws it. */
+.sheet p { margin: 0.2rem 0; }
+.sheet .rv-weak { opacity: 0.65; }
+.sheet .sh-header { font-weight: 600; }
+.sheet .sh-family { font-weight: 600; font-size: 1.07em; margin-top: 0.6rem; }
+.sheet .sh-label { font-weight: 600; margin-top: 0.4rem; }
+.sheet .sh-in-family { margin-left: 1rem; }
+.sheet .sh-eq { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); padding: 0 0.4rem;
+  border-radius: 3px; cursor: pointer; }
+.sheet .sh-eq:hover { background: #8882; }
+.sheet .sh-eq.on { background: var(--vscode-list-activeSelectionBackground, #8884); }
+.sheet .sh-eq.lit { background: #c9644233; }
+.sheet .sh-origin { margin: 0.1rem 0 0.4rem 1.5rem; }
+.sheet .sh-flat { font: 12.5px/1.5 var(--vscode-editor-font-family, ui-monospace, monospace); }
+.sheet mark.sh-followed, .sheet a.sh-var.sh-followed { color: inherit; background: #ffd54f70; border-radius: 2px; font-weight: 600; }
+.sheet table.sh-vars { border-collapse: collapse; margin-top: 0.3rem; }
+.sheet table.sh-vars th, .sheet table.sh-vars td { padding: 0.05rem 0.75rem 0.05rem 0; text-align: left; }
+.sheet table.sh-vars tr:nth-child(even) { background: #8881; }
+.sheet .sh-why { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.65; }
 .mx-heading.before { color: #d14343; } .mx-heading.after { color: #2e9d57; }
 .mx-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
 /* The reducer's search (`reduction_view`), laid out as egui draws it. */
@@ -1415,6 +1453,125 @@ const JS: &str = r#"
     one(right, m.incidence, m.path);
   }
 
+  // **The DAE's equation sheet** (`equation_sheet_view::sheet_json`): every sentence is
+  // egui's, from the same Rust. A click on an equation selects it in place, shows what
+  // it was made from and lights the source lines it was written on; the flat equation's
+  // link goes back to Flatten (charter Decision 22: back, never forward). The source
+  // panel's linked line numbers light the equations written on that line.
+  function drawSheet(sh) {
+    const box = el('div', 'sheet');
+    box.append(el('p', 'sh-header', sh.header));
+    if (sh.extras) box.append(el('p', 'rv-weak', sh.extras));
+    if (sh.summary.length) box.append(summaryBox(sh.summary));
+    box.append(el('p', 'rv-weak', sh.hint));
+    const rows = new Map();
+    let selected = null;
+    let followSpans = {};
+    function drawText(into, text, colours, marks) {
+      into.textContent = '';
+      window.hrwPaint(into, text, colours || [], 0, text.length, marks || []);
+    }
+    function drawRow(eq) {
+      const row = rows.get(eq.index);
+      const marks = (followSpans[eq.index] || []).map(([s, e]) => ({ s, e, cls: 'sh-followed', title: '' }));
+      drawText(row._text, eq.text, eq.colours, marks);
+    }
+    for (const g of sh.groups) {
+      if (g.family) {
+        box.append(el('p', 'sh-family', g.family));
+        box.append(el('p', 'rv-weak', g.family_note));
+      }
+      const group = el('div', 'sh-group' + (g.in_family ? ' sh-in-family' : ''));
+      group.append(el('p', 'sh-label', g.label), el('p', 'rv-weak', g.description));
+      for (const eq of g.equations) {
+        const row = el('div', 'sh-eq');
+        row.dataset.index = String(eq.index);
+        row.title = eq.hover;
+        row._text = el('span', 'sh-text');
+        row.append(row._text);
+        const under = el('div', 'sh-origin');
+        under.hidden = true;
+        if (eq.origin) under.append(el('div', 'rv-weak', eq.origin));
+        if (eq.flat) {
+          const flat = el('div', 'sh-flat');
+          drawText(flat, eq.flat.text, eq.flat.colours);
+          const link = el('a', 'code', sh.flat_link);
+          link.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const stage = select('flatten', 'FlatEquations');
+            if (stage && stage._flattenView && stage._flattenView._lightEquation) {
+              stage._flattenView._lightEquation(eq.flat.row);
+            }
+          });
+          under.append(flat, link);
+        }
+        row._under = under;
+        row.addEventListener('click', () => choose(selected === eq.index ? null : eq.index));
+        rows.set(eq.index, row);
+        group.append(row, under);
+        row._eq = eq;
+        drawRow(eq);
+      }
+      box.append(group);
+    }
+    // Select one equation (or none): it and its origin show; its source lines light.
+    function choose(index) {
+      selected = index;
+      for (const [i, row] of rows) {
+        row.classList.toggle('on', i === index);
+        row._under.hidden = i !== index;
+        row.classList.remove('lit');
+      }
+      panel.light(index === null ? [] : rows.get(index)._eq.source_lines);
+    }
+    // The source panel's line numbers that link here (egui's `source_line_links`).
+    box._lineLinks = function () {
+      const links = new Map();
+      for (const l of sh.line_links) {
+        links.set(l.line, {
+          title: l.title,
+          click: () => {
+            choose(null);
+            for (const i of l.equations) if (rows.has(i)) rows.get(i).classList.add('lit');
+            panel.light([l.line]);
+            const first = l.equations.map((i) => rows.get(i)).find(Boolean);
+            if (first) first.scrollIntoView({ block: 'nearest' });
+          },
+        });
+      }
+      return links;
+    };
+    // *Find variable*: egui's tokens for the followed name, and its row in the table.
+    box._follow = function (name) {
+      followSpans = (name && sh.follow[name]) || {};
+      for (const row of rows.values()) drawRow(row._eq);
+      for (const n of box.querySelectorAll('.sh-var')) n.classList.toggle('sh-followed', n.dataset.name === name);
+    };
+    box.append(el('hr'));
+    box.append(el('p', 'sh-label', sh.variables_heading));
+    const table = el('table', 'sh-vars');
+    const head = el('tr');
+    sh.columns.forEach((c, i) => { const th = el('th', null, c); if (i === 2) th.title = sh.why_hover; head.append(th); });
+    table.append(head);
+    for (const v of sh.variables) {
+      const tr = el('tr');
+      const name = el('a', 'sh-var code', v.name);
+      name.dataset.name = v.name;
+      name.title = `Find ${v.name}`;
+      name.addEventListener('click', () => { input.value = v.name; setFollow(v.name); });
+      const nameCell = el('td');
+      nameCell.append(name);
+      const kind = el('td', null, v.kind);
+      const why = el('td', 'sh-why', v.why);
+      if (v.kind_hover) { kind.title = v.kind_hover; why.title = v.kind_hover; }
+      tr.append(nameCell, kind, why, el('td', null, v.start), el('td', null, v.unit));
+      table.append(tr);
+    }
+    box.append(table);
+    box._follow(followed);
+    return box;
+  }
+
   // Each sub-view's content, by its slug (`stage_view::*_view_name`). `Tree` is every
   // stage's own: the summary of a stage without a readable view, then the raw tree.
   const draws = {
@@ -1430,10 +1587,11 @@ const JS: &str = r#"
       window.hrwDrawFlattenView(view, data.flatten_view, { paths: true, source: panel });
       d._flattenView = view;
     },
-    // DAE: what Flatten gave and what DAE construction made of it, from Rumoca's
-    // record (`dae_construction`).
-    EquationSheet(body) {
-      body.append(summaryBox(data.dae_construction.summary));
+    // DAE: the equation sheet, as egui draws it (`equation_sheet_view::sheet_json`).
+    EquationSheet(body, stage, d) {
+      const box = drawSheet(data.sheet);
+      body.append(box);
+      d._sheet = box;
     },
     // Simplify: the four transforms, each rewritten equation before and after, and
     // the alias classes (`simplify_view`).
@@ -1597,8 +1755,10 @@ const JS: &str = r#"
   // Flatten's flat equations link its connect lines; no other view does yet.
   function linkSource() {
     const at = stageEls[shown];
-    const flatten = at && at.d._current() === 'FlatEquations' && at.d._flattenView;
-    panel.setLinks(flatten ? flatten._lineLinks() : null);
+    const view = at && at.d._current();
+    const flatten = view === 'FlatEquations' && at.d._flattenView;
+    const sheet = view === 'EquationSheet' && at.d._sheet;
+    panel.setLinks(flatten ? flatten._lineLinks() : sheet ? sheet._lineLinks() : null);
   }
 
   // **Show one stage**, on its sub-view `view` if given, else the one it was on.
@@ -1705,7 +1865,7 @@ const JS: &str = r#"
     }
     root.classList.toggle('following', !!followed);
     markNames(root);
-    for (const box of root.querySelectorAll('.mx')) if (box._follow) box._follow(followed);
+    for (const box of root.querySelectorAll('.mx, .sheet')) if (box._follow) box._follow(followed);
     if (followed) {
       const inStages = hits.filter((h) => !h.source);
       const stages = new Set(inStages.map((h) => h.stage)).size;
@@ -2927,6 +3087,141 @@ pub(crate) mod tests {
             followed_blocks.as_array().unwrap().len(),
             "the blocks egui outlines for the followed name"
         );
+    }
+
+    /// **The DAE's equation sheet behaves as egui's** (`equation_sheet_view`): the
+    /// Equations tab where egui offers it; a click selects an equation in place, shows
+    /// what it was made from and lights its source line; the flat equation's link goes
+    /// back to Flatten and lights that equation there; a source line's linked number
+    /// lights the equations written on it; *Find variable* marks the tokens egui marks;
+    /// and a variable's name finds it.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_equation_sheet_behaves_as_egui_does() {
+        use crate::equation_sheet::{
+            ClassifiedVariable, EquationCategory, EquationSheet, FormattedEquation, SourceLine,
+        };
+        let eq = |index: usize, text: &str, line: u32| FormattedEquation {
+            index,
+            text: text.to_owned(),
+            origin: "equation from M".to_owned(),
+            category: EquationCategory::Component,
+            source_lines: vec![line],
+        };
+        let sheet = EquationSheet {
+            groups: vec![(
+                EquationCategory::Component,
+                vec![eq(0, "der(h) = v", 3), eq(1, "der(v) = -g", 4)],
+            )],
+            n_equations: 2,
+            n_states: 2,
+            variables: vec![ClassifiedVariable {
+                name: "h".to_owned(),
+                kind: "state",
+                unit: Some("m".to_owned()),
+                description: None,
+                start: Some("1".to_owned()),
+                derivative_evidence: None,
+            }],
+            source_lines: vec![SourceLine {
+                line_number: 3,
+                text: "  der(h) = v;".to_owned(),
+                equation_indices: vec![0],
+                category: Some(EquationCategory::Component),
+            }],
+            ..Default::default()
+        };
+        let origins = crate::equation_sheet_view::SheetOrigins {
+            summary: vec!["Flatten gave DAE construction 2 equations.".to_owned()],
+            per_equation: vec![
+                (
+                    "Made from flat equation 1:".to_owned(),
+                    Some((1, "der(h) = v".to_owned())),
+                ),
+                (
+                    "Made from flat equation 0:".to_owned(),
+                    Some((0, "der(v) = -g".to_owned())),
+                ),
+            ],
+        };
+        let names = ["h".to_owned()];
+        let mut data = follow_fixture();
+        data["follow"]["names"] = serde_json::json!(names);
+        data["sheet"] = crate::equation_sheet_view::sheet_json(&sheet, Some(&origins), &names);
+        let mut flatten = crate::flatten_view::FlattenView::default().to_json();
+        flatten["equations"] = serde_json::json!([
+            { "index": 0, "text": "der(v) = -g", "origin": "component", "colours": [], "note": null, "set": null },
+            { "index": 1, "text": "der(h) = v", "origin": "component", "colours": [], "note": null, "set": null },
+        ]);
+        flatten["groups"] = serde_json::json!([["component", "Component equations"]]);
+        data["flatten_view"] = flatten;
+        data["source_panel"] = source_panel_json(
+            "M.mo",
+            "model M\n  Real h, v;\n  der(h) = v;\n  der(v) = -g;\nend M;",
+        );
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const lit = () => Array.from(document.querySelectorAll('.source-panel .sp-line.lit')).map((l) => l.dataset.line);
+          document.querySelector('.stage-tab[data-stage="dae"]').click(); await wait(20);
+          out.tabs = Array.from(document.querySelectorAll('#stage-dae .sub-tab')).map((b) => b.textContent);
+          out.header = document.querySelector('#stage-dae .sh-header').textContent;
+          out.links = Array.from(document.querySelectorAll('.source-panel a.no')).map((a) => a.textContent);
+          const rows = document.querySelectorAll('#stage-dae .sh-eq');
+          rows[0].click(); await wait(20);
+          out.selected = Array.from(document.querySelectorAll('#stage-dae .sh-eq.on')).map((r) => r.dataset.index);
+          out.origin_shown = !rows[0].nextElementSibling.hidden;
+          out.lit_after_eq = lit();
+          rows[0].click(); await wait(20);
+          out.deselected = document.querySelectorAll('#stage-dae .sh-eq.on').length;
+          document.querySelector('.source-panel a.no').click(); await wait(20);
+          out.lit_eqs = Array.from(document.querySelectorAll('#stage-dae .sh-eq.lit')).map((r) => r.dataset.index);
+          const input = document.querySelector('.follow input');
+          input.value = 'h'; input.dispatchEvent(new Event('change')); await wait(20);
+          out.marked = Array.from(document.querySelectorAll('#stage-dae mark.sh-followed')).map((m) => m.textContent);
+          out.var_marked = document.querySelector('#stage-dae a.sh-var').classList.contains('sh-followed');
+          document.querySelector('.follow button[title="Clear"]').click(); await wait(20);
+          document.querySelector('#stage-dae a.sh-var').click(); await wait(20);
+          out.found = input.value;
+          rows[0].click(); await wait(20);
+          rows[0].nextElementSibling.querySelector('a').click(); await wait(20);
+          out.after_link = Array.from(document.querySelectorAll('.stage')).filter((d) => !d.hidden).map((d) => d.dataset.stage);
+          out.flat_lit = Array.from(document.querySelectorAll('#stage-flatten .fv-eq.lit')).map((r) => r.dataset.index);
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["tabs"], serde_json::json!(["Equations", "Tree"]));
+        assert_eq!(
+            out["header"],
+            crate::equation_sheet_view::header_line(&sheet)
+        );
+        assert_eq!(out["links"], serde_json::json!(["3"]), "egui's line link");
+        assert_eq!(out["selected"], serde_json::json!(["0"]));
+        assert_eq!(out["origin_shown"], true);
+        assert_eq!(out["lit_after_eq"], serde_json::json!(["3"]));
+        assert_eq!(out["deselected"], 0, "a second click deselects, as in egui");
+        assert_eq!(out["lit_eqs"], serde_json::json!(["0"]));
+        assert_eq!(
+            out["marked"],
+            serde_json::json!(["h"]),
+            "egui's token, not the h in other names"
+        );
+        assert_eq!(out["var_marked"], true);
+        assert_eq!(out["found"], "h");
+        assert_eq!(
+            out["after_link"],
+            serde_json::json!(["flatten"]),
+            "the link goes back"
+        );
+        assert_eq!(out["flat_lit"], serde_json::json!(["1"]));
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.

@@ -395,7 +395,7 @@ fn build_example(
         &c.model,
         &c.source,
         &c.stages,
-        &c.names,
+        c.sheet.as_ref(),
         &c.frames,
         c.construction.as_ref(),
         &c.references,
@@ -410,7 +410,8 @@ struct CompiledSpecimen {
     model: String,
     source: String,
     stages: StageBundle,
-    names: Vec<String>,
+    /// The DAE's equation sheet from this compile.
+    sheet: Option<crate::equation_sheet::EquationSheet>,
     /// Connection expansion as Rumoca recorded it during this compile.
     frames: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
     /// What DAE construction made each DAE equation from, as recorded during this compile.
@@ -448,7 +449,7 @@ fn compile_cached<'c>(
             CompiledSpecimen {
                 model: model.unwrap_or_else(|| source.clone()),
                 source,
-                names: compile_report::followable_names(equation_sheet.as_ref()),
+                sheet: equation_sheet,
                 stages,
                 frames: connection_frames,
                 construction: crate::dae_construction::DaeConstruction::from_compile(
