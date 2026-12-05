@@ -6596,3 +6596,28 @@ the flat equations in order; ArrayFamily folds 8 flat equations into one structu
 (which is also why its DAE sheet is empty) and ThresholdCounter turns 3 into 2. An order-and-span
 mapping would be wrong exactly where DAE construction does something worth seeing, so the
 relation is to be instrumented in `rumoca-phase-dae`, the first application of Decision 22.
+
+## 2026-12-04 (night) — The report takes egui's layout: stage tabs, sub-view tabs, a source panel
+
+After the first pass gave every stage a transformation summary, Doug decided the report's
+layout. The report was one page of stacked, collapsible stages, each showing its readable
+view and then its raw tree, with no source pane; egui shows one stage at a time, with
+sub-view tabs and the source on the left.
+
+1. **Egui's tabs.** The report gets stage tabs and, within a stage, the same sub-view tabs as
+   egui, with the same names in the same order. *"I want as much as possible for the reports
+   to be similar to the egui tabs."* The only difference allowed is live debugging, which
+   egui has and the report will not; otherwise the functionality is the same.
+2. **An embedded source panel**, as in egui's left panel, rather than leaning on VS Code's
+   editor: an exported report must stand on its own, because it is what Doug asks questions
+   about.
+3. **What parity means:** the same stages, sub-views, names, order and numbers, computed once
+   in Rust and drawn by each surface (Decision 20). The drawing may differ where egui and
+   HTML differ.
+4. **Order of work:** the frame and the source panel; then the static sub-views the report
+   lacks (Incidence, Spy plot, Connections, PreLowering, the reducer's search); then the
+   Simulation plots; the animations last, Pantelides first among them.
+
+This supersedes the 2026-12-04 (later) entry's "the report keeps its source column (a page
+has no left-hand pane)": the report now has a left-hand pane. The report-only tools (find a
+variable, walks, the `+` that adds a row to a question) stay; they serve asking questions.
