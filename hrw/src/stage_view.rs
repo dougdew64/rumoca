@@ -249,6 +249,11 @@ pub(crate) fn flatten_view_name(v: FlattenView) -> &'static str {
 /// `None` for the stages that have only one view — a tree-only stage has no sub-tab,
 /// and reporting an invented name for it would be a claim about UI that does not exist.
 pub(crate) fn sub_view_name_for(stage: StageKind, viewport: &Viewport) -> Option<&'static str> {
+    if viewport.showing_summary
+        && !matches!(stage, StageKind::Structural | StageKind::IndexReduction)
+    {
+        return Some(SUMMARY_LABEL);
+    }
     match stage {
         StageKind::Flatten => Some(flatten_view_name(viewport.flatten)),
         StageKind::Dae => Some(dae_view_name(viewport.dae)),
@@ -310,6 +315,14 @@ pub(crate) struct Viewport {
     /// split.
     pub(crate) before_incidence: Canvas,
     /// Equation-sheet row under the reader's attention, if any.
+    /// **The stages the reader has left Summary on** (Doug, 2026-12-04: every stage opens
+    /// on a Summary of its narrative and aggregates). Empty by default, so every stage
+    /// starts on Summary; choosing another of a stage's tabs adds it, choosing Summary
+    /// removes it. Structural and Index Reduction keep theirs in `structural`.
+    pub(crate) left_summary: Vec<StageKind>,
+    /// Whether the stage on screen is showing its Summary tab this frame (set by the
+    /// central panel), so a capture names the sub-view the reader sees.
+    pub(crate) showing_summary: bool,
     pub(crate) highlighted_eq_row: Option<usize>,
     /// Source line under the reader's attention, if any.
     pub(crate) highlighted_source_line: Option<u32>,
@@ -358,10 +371,27 @@ impl Default for Viewport {
             matching_anim: Canvas::default().with_fit_vertical_bias(0.15),
             tarjan_anim: Canvas::default().with_fit_vertical_bias(0.15),
             before_incidence: Canvas::default().with_fit_vertical_bias(0.15),
+            left_summary: Vec::new(),
+            showing_summary: false,
             highlighted_eq_row: None,
             highlighted_source_line: None,
             last_published_view: None,
             view_file_written: false,
+        }
+    }
+}
+
+impl Viewport {
+    /// Whether `stage` is showing its Summary tab (see `left_summary`).
+    pub(crate) fn on_summary(&self, stage: StageKind) -> bool {
+        !self.left_summary.contains(&stage)
+    }
+
+    /// Put `stage` on its Summary tab, or take it off.
+    pub(crate) fn set_on_summary(&mut self, stage: StageKind, on: bool) {
+        self.left_summary.retain(|s| *s != stage);
+        if !on {
+            self.left_summary.push(stage);
         }
     }
 }
@@ -383,6 +413,9 @@ pub(crate) fn structural_view_label(v: StructuralView) -> &'static str {
         StructuralView::Tree => "Tree",
     }
 }
+
+/// The Summary tab's label, on every stage that has one, in both surfaces.
+pub(crate) const SUMMARY_LABEL: &str = "Summary";
 
 /// See [`structural_view_label`].
 pub(crate) fn flatten_view_label(v: FlattenView) -> &'static str {

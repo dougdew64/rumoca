@@ -34,6 +34,9 @@ pub(crate) const NO_DIAGNOSTICS: &str = "This run used a backend that reports no
      BDF/diffsol integrator drives and the rk45 path does not. The trajectory above is \
      unaffected.";
 
+/// The Simulation tab's plots tab, beside its Summary, on both surfaces.
+pub(crate) const PLOTS_LABEL: &str = "Plots";
+
 /// The diagnostics heading, on both surfaces.
 pub(crate) const DIAGNOSTICS_HEADING: &str = "Solver diagnostics";
 
@@ -84,6 +87,55 @@ pub(crate) fn settings_sentence(t_end: f64, tolerance: Option<f64>) -> String {
             Some(t) => format!("tolerance {t:e}, overriding the model's"),
         }
     )
+}
+
+/// **What the run did, in a few sentences** (the Simulation tab's Summary, on both
+/// surfaces): the samples and variables, the states Rumoca reports, and the solver's
+/// steps — their count, the range of step sizes and orders, and how often integration
+/// restarted (`plot_labels::step_runs`).
+pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
+    let states = data.is_state.iter().filter(|s| **s).count();
+    let t_last = data.times.last().copied().unwrap_or_default();
+    let mut out = vec![format!(
+        "The run integrated to t = {t_last} (stop time {}): {} samples of {} variables, {} of \
+         them states.",
+        data.t_end,
+        data.times.len(),
+        data.names.len(),
+        states,
+    )];
+    let steps = &data.solver_steps;
+    if steps.is_empty() {
+        out.push(NO_DIAGNOSTICS.to_owned());
+        return out;
+    }
+    let (h_lo, h_hi) = steps
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), s| {
+            (lo.min(s.h), hi.max(s.h))
+        });
+    let (k_lo, k_hi) = steps.iter().fold((usize::MAX, 0), |(lo, hi), s| {
+        (lo.min(s.order), hi.max(s.order))
+    });
+    let restarts = crate::plot_labels::step_runs(steps).len().saturating_sub(1);
+    out.push(format!(
+        "The solver took {} steps, of size {h_lo:.3e} to {h_hi:.3e}, at BDF order {k_lo} to \
+         {k_hi}.",
+        steps.len()
+    ));
+    out.push(if restarts == 0 {
+        "Integration ran without a restart.".to_owned()
+    } else {
+        format!(
+            "Integration restarted {restarts} time{}: each time, a step began inside a step \
+             already taken.",
+            if restarts == 1 { "" } else { "s" }
+        )
+    });
+    if let Some(warning) = non_finite_sentence(data) {
+        out.push(warning);
+    }
+    out
 }
 
 fn hex(c: eframe::egui::Color32) -> String {
@@ -172,6 +224,7 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
     json!({
         "simulated": true,
         "settings": settings,
+        "summary": summary_lines(data),
         "non_finite": non_finite_sentence(data),
         "times": data.times,
         "series": series,

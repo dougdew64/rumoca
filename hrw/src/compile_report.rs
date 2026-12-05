@@ -323,15 +323,21 @@ pub fn export_report_with_walk(
     if let Some(view) = &simplify {
         data["simplify_view"] = view.to_json();
     }
-    // The transformation summaries of the tree-only stages (`crate::stage_summaries`),
-    // drawn at the top of each.
+    // **Every stage's Summary** (Doug, 2026-12-04), from the builders live HRW's Summary
+    // tab uses (`App::summary_lines`): DAE construction's for DAE, Simplify's view for
+    // Simplify, `crate::stage_summaries` for the rest. Structural and Index Reduction
+    // draw their own (`structural_view`, `index_reduction_view`).
     let mut summaries = serde_json::Map::new();
-    // Every compilation stage; Simulation is not one, and `StageBundle` holds none.
-    for &kind in crate::worker::StageKind::ALL
-        .iter()
-        .filter(|kind| **kind != crate::worker::StageKind::Simulation)
-    {
-        if let Some(lines) = crate::stage_summaries::for_stage(kind, stages) {
+    for &kind in StageKind::COMPILATION {
+        let lines = match kind {
+            StageKind::Structural | StageKind::IndexReduction => None,
+            StageKind::Dae => construction.map(crate::dae_construction::DaeConstruction::summary),
+            StageKind::Simplify => simplify
+                .as_ref()
+                .map(crate::simplify_view::SimplifyView::summary),
+            other => crate::stage_summaries::for_stage(other, stages),
+        };
+        if let Some(lines) = lines {
             summaries.insert(kind.notebook_key(), serde_json::json!(lines));
         }
     }
@@ -457,6 +463,8 @@ pub fn export_report_with_walk(
     // The sub-view tabs, in the JSON as on the page (`render_html` derives the same
     // roster), so the JSON beside the page stays the page's own data.
     data["tabs"] = sub_view_tabs(&data);
+    data["summary_label"] = serde_json::json!(crate::stage_view::SUMMARY_LABEL);
+    data["plots_label"] = serde_json::json!(crate::simulation_view::PLOTS_LABEL);
     // A fresh identity per write: the page and its JSON share it, and the hook
     // refuses to resolve an item whose report_id the JSON no longer carries.
     data["report_id"] = serde_json::Value::String(format!("{model}@{}", now_ms()));
@@ -831,6 +839,21 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
         }
         row.push(tree());
         rows.push((stage, row));
+    }
+    // **Summary first, on every stage that has one** (Doug, 2026-12-04), as egui's rows
+    // draw it; a stage with no row of its own gets `Summary | Tree`. Structural and Index
+    // Reduction carry theirs in the row above.
+    for &stage in StageKind::COMPILATION {
+        if matches!(stage, StageKind::Structural | StageKind::IndexReduction)
+            || data["stage_summaries"][stage.notebook_key()].is_null()
+        {
+            continue;
+        }
+        let summary = tab("Summary", SUMMARY_LABEL, None);
+        match rows.iter_mut().find(|(s, _)| *s == stage) {
+            Some((_, row)) => row.insert(0, summary),
+            None => rows.push((stage, vec![summary, tree()])),
+        }
     }
     serde_json::Value::Object(
         rows.into_iter()
@@ -1284,6 +1307,8 @@ pub(crate) fn escape_html(text: &str) -> String {
 pub fn render_html(data: &serde_json::Value) -> String {
     let mut data = data.clone();
     data["tabs"] = sub_view_tabs(&data);
+    data["summary_label"] = serde_json::json!(crate::stage_view::SUMMARY_LABEL);
+    data["plots_label"] = serde_json::json!(crate::simulation_view::PLOTS_LABEL);
     let data = &data;
     let title = data["model"].as_str().unwrap_or("model");
     format!(
@@ -1739,7 +1764,6 @@ const JS: &str = r#"
     const box = el('div', 'sheet');
     box.append(el('p', 'sh-header', sh.header));
     if (sh.extras) box.append(el('p', 'rv-weak', sh.extras));
-    if (sh.summary.length) box.append(summaryBox(sh.summary));
     box.append(el('p', 'rv-weak', sh.hint));
     const rows = new Map();
     let selected = null;
@@ -1888,7 +1912,8 @@ const JS: &str = r#"
     // the alias classes (`simplify_view`).
     Transforms(body) {
       const sv = data.simplify_view;
-      const box = summaryBox(sv.summary);
+      // The narrative is Simplify's Summary tab; this is the evidence under it.
+      const box = el('div', 'dc-summary');
       for (const t of sv.transforms) {
         if (!t.changed || !t.rewritten.length) continue;
         const d = el('details');
@@ -1920,6 +1945,13 @@ const JS: &str = r#"
     // Structural: what it found (`structural_view`); Index reduction: what it did
     // (`index_reduction_view`). One slug, as in egui, where both stages share the row.
     Summary(body, stage) {
+      // **Every stage's Summary** (Doug, 2026-12-04): Structural and Index Reduction
+      // draw their own below; Simulation's is its run's; the rest are `stage_summaries`.
+      if (stage.simulation) { body.append(summaryBox(sim.summary)); return; }
+      if (stage.key !== 'index_reduction' && stage.key !== 'structural') {
+        body.append(summaryBox(data.stage_summaries[stage.key]));
+        return;
+      }
       if (stage.key === 'index_reduction') {
         const iv = data.index_reduction_view;
         const box = summaryBox(iv.summary);
@@ -1964,13 +1996,7 @@ const JS: &str = r#"
         body.append(el('div', 'empty', stage.not_reached ? 'not reached' : 'no value'));
         return;
       }
-      // A stage without a readable view: its transformation summary
-      // (`stage_summaries`) above its tree, as in egui.
-      const lines = data.stage_summaries && data.stage_summaries[stage.key];
-      if (lines) {
-        body.append(summaryBox(lines));
-        body.append(el('div', 'fv-raw', 'The stage’s full value, as Rumoca serializes it:'));
-      }
+      // The stage's narrative is its Summary tab, as in egui.
       const tree = node(null, stage.value, []);
       tree.classList.add('tree');
       body.append(tree);
@@ -2014,7 +2040,8 @@ const JS: &str = r#"
     if (stage.note) d.append(el('div', 'note', stage.note));
     // The sub-view row, only when egui would draw one (two or more tabs).
     const row = stage.simulation
-      ? [{ view: 'Plots', label: 'Plots' }]
+      ? (sim.summary ? [{ view: 'Summary', label: data.summary_label }, { view: 'Plots', label: data.plots_label }]
+        : [{ view: 'Plots', label: data.plots_label }])
       : (data.tabs && data.tabs[stage.key]) || [{ view: 'Tree', label: 'Tree' }];
     const subTabs = el('div', 'sub-tabs');
     if (row.length > 1) d.append(subTabs);
@@ -2656,6 +2683,19 @@ pub(crate) mod tests {
             "{}",
             sim["settings"]
         );
+
+        // **Every stage opens on its Summary** (Doug, 2026-12-04), in the report as in
+        // egui: on a compile that reached every stage, each row starts with Summary, and
+        // the Simulation tab carries its run's.
+        for &kind in StageKind::COMPILATION {
+            assert_eq!(
+                data["tabs"][kind.notebook_key()][0]["label"],
+                crate::stage_view::SUMMARY_LABEL,
+                "{kind:?}: {}",
+                data["tabs"][kind.notebook_key()]
+            );
+        }
+        assert!(sim["summary"].as_array().is_some_and(|l| !l.is_empty()));
 
         // The JSON beside the page is the page's own data, so the hook resolves
         // an item against exactly what Doug was looking at.
@@ -3609,6 +3649,10 @@ pub(crate) mod tests {
           const tabs = Array.from(document.querySelectorAll('.stage-tab'));
           out.last_tab = tabs[tabs.length - 1].textContent;
           tabs[tabs.length - 1].click(); await wait(50);
+          // The tab opens on its Summary (Doug, 2026-12-04); the plots are the next tab.
+          out.summary_first = document.querySelector('#stage-simulation .sub-tab.on').textContent;
+          out.summary = document.querySelector('#stage-simulation .sub[data-view="Summary"]').textContent;
+          document.querySelector('#stage-simulation .sub-tab[data-view="Plots"]').click(); await wait(50);
           const box = document.querySelector('#stage-simulation .sim');
           out.settings = box.querySelector('p').textContent;
           out.plots = box.querySelectorAll('.sim-plot').length;
@@ -3641,6 +3685,16 @@ pub(crate) mod tests {
         let out: serde_json::Value = serde_json::from_str(&result)
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(out["last_tab"], "Simulation");
+        assert_eq!(out["summary_first"], "Summary");
+        let summary = crate::simulation_view::summary_lines(match &sim.result {
+            Ok(d) => d,
+            Err(_) => unreachable!(),
+        });
+        assert!(
+            out["summary"].as_str().unwrap().starts_with(&summary[0]),
+            "{}",
+            out["summary"]
+        );
         assert_eq!(
             out["settings"],
             crate::simulation_view::settings_sentence(1.0, None)
