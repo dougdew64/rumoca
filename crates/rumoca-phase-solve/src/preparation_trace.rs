@@ -192,7 +192,13 @@ pub fn start_capture() {
 }
 
 /// Take the captured events and close the scope. Empty if none was open.
+///
+/// Also closes the owner-map scope a transform opens (`begin_transform`): a transform
+/// that returns an error skips its `transform` record, which is where that scope is
+/// normally taken, and an open scope would keep recording owner maps on this thread
+/// into every later, uncaptured run.
 pub fn take_capture() -> Vec<SolvePreparationEvent> {
+    let _ = rumoca_phase_structural::preparation_trace::take_owner_maps();
     CAPTURE
         .with(|capture| capture.borrow_mut().take())
         .unwrap_or_default()
@@ -321,6 +327,22 @@ pub(crate) fn selected(integrated: impl FnOnce() -> Option<Vec<String>>, alterna
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A transform that fails between `begin_transform` and its `transform` record
+    /// leaves the owner-map scope open; closing the capture closes it too, so later
+    /// uncaptured runs on this thread record nothing.
+    #[test]
+    fn closing_the_capture_closes_a_transforms_owner_maps() {
+        start_capture();
+        begin_transform();
+        // The transform returned an error here, so `transform` never ran.
+        let _ = take_capture();
+        assert_eq!(
+            rumoca_phase_structural::preparation_trace::take_owner_maps(),
+            None,
+            "no owner-map scope outlives the capture"
+        );
+    }
 
     #[test]
     fn a_closed_scope_records_nothing() {
