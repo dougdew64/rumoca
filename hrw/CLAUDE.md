@@ -626,9 +626,8 @@ the next phase touches — is procedure and lives there.
 > the bridge extension's *HRW: Open Compilation Report* runs it and shows it, and
 > the page's `+` and *Add to question* gather items into a tray that reaches the next prompt
 > through the hook, once (`report-items.json`; values looked up in Rust from the JSON beside
-> the page). Today it shows
-> each stage's outcome, note, provenance and value tree, and *Find variable*; stage-specific
-> views come next, one at a time. **A report can carry a walk-through** (`--walk <file.json>`,
+> the page). Since report parity (box above) it has egui's stage and sub-view tabs and an
+> embedded source panel. **A report can carry a walk-through** (`--walk <file.json>`,
 > `compile_report::Walk`): stops Claude writes in answer to a question, each a stage and path
 > checked to resolve before the page is written, stepped with ◀ ▶; `--open` shows it in a
 > VS Code tab. **The guide** (`docs/ideas.md` #94) has begun: chapters in `docs/guide/*.md`, their
@@ -734,8 +733,8 @@ the next phase touches — is procedure and lives there.
 > line**, which may have moved since. The hook labels the two; do not mix them.
 >
 > **Used, and Doug's verdict was "much better"; the HRW Answer feature is REMOVED** (same day,
-> after charter Decision 19 was ratified). Lab mode now shows fixture labs only, and nothing
-> reads `.hrw-bridge/answer.md`. What went and what stayed is in `DECISIONS.md`, *2026-11-07
+> after charter Decision 19 was ratified). Lab mode then showed fixture labs only (it went
+> on 2026-12-04), and nothing reads `.hrw-bridge/answer.md`. What went and what stayed is in `DECISIONS.md`, *2026-11-07
 > (later still)*. The account and the superseded referent-naming candidate are in
 > [`docs/ideas.md`](docs/ideas.md) #92.
 >

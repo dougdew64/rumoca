@@ -1,9 +1,9 @@
 //! **The stage-owned sub-view rows** — Flatten, DAE, Events, Instantiate.
 //!
 //! *(The DAE row is the old Flatten row's sheet half, moved 2026-12-04: the equation
-//! sheet and source map are built from the typed DAE, so they belong to that stage. The
-//! history below names Flatten where the defects happened; the conditional tabs it
-//! describes are DAE's Source Map now, and Flatten's Connections.)*
+//! sheet is built from the typed DAE, so it belongs to that stage. The history below
+//! names Flatten where the defects happened; of the two conditional tabs it describes,
+//! Source Map was deleted on 2026-12-04 and Flatten's Connections remains.)*
 //!
 //! Lifted out of `central_panel_ui` on 2026-08-21, the third cut into that router. See
 //! [`docs/app-split-plan.md`](../docs/app-split-plan.md).
@@ -18,7 +18,7 @@
 //! **The odd member of the three is Flatten, and the asymmetry was a defect.** Events and
 //! Initialization each show *both* their tabs whenever the row shows at all, so their
 //! selection can never name a tab that is not on screen. Flatten has **two conditional
-//! tabs** — Source Map exists only when the sheet carries source spans, Connections only
+//! tabs** — Source Map existed only when the sheet carried source spans, Connections only
 //! when the model has `connect()` statements — and until 2026-08-21 nothing clamped
 //! `FlattenView` when they vanished. See [`flatten_row_ui`] for the stranding that
 //! followed and why the clamp is silent.
@@ -65,10 +65,11 @@
 //!
 //! # The default sub-view is the leftmost tab
 //!
-//! Flatten reads `Source & equations | Connections ▶ | Tree`, DAE `Equations | Source Map |
-//! Tree`, and Events `Tree | …`, which looks like two different conventions until you
-//! check [`Viewport::default`](crate::stage_view::Viewport): Flatten opens on its readable
-//! view, DAE on `Equations`, Events on `Tree`. **The rule is "the default is leftmost",
+//! Under the Summary tab every stage now opens on, Flatten's row reads `Flat equations |
+//! Connections ▶ | Tree`, DAE's `Equations | Tree`, and Events' `Tree | pre() lowering ▶`,
+//! which looks like two different conventions until you check
+//! [`Viewport::default`](crate::stage_view::Viewport): off Summary, Flatten opens on its
+//! readable view, DAE on `Equations`, Events on `Tree`. **The rule is "the default is leftmost",
 //! and Tree's position is a consequence of it** — generic where it is the fallback, first
 //! where it is the landing place. Asserted by
 //! `the_default_sub_view_is_the_leftmost_tab_of_its_row`, because the rule is invisible in

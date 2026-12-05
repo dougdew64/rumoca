@@ -113,23 +113,23 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**98 modules, 114,669 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**98 modules, 114,780 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,605 |
-| `app.rs` | 9,259 |
-| `app/tests.rs` | 8,203 |
+| `app.rs` | 9,258 |
+| `app/tests.rs` | 8,204 |
 | `worker.rs` | 7,308 |
-| `doc_citations.rs` | 6,497 |
-| `bridge.rs` | 5,431 |
+| `doc_citations.rs` | 6,499 |
+| `bridge.rs` | 5,433 |
 | `compile_report.rs` | 4,793 |
 | `fidelity.rs` | 3,319 |
-| `ui_tests.rs` | 2,122 |
+| `ui_tests.rs` | 2,067 |
 | `equation_sheet.rs` | 1,565 |
+| `stage_summaries.rs` | 1,546 |
 | `lib.rs` | 1,520 |
 | `diagnostics.rs` | 1,502 |
-| `stage_summaries.rs` | 1,481 |
 | `matching_anim.rs` | 1,476 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
@@ -142,7 +142,7 @@ showing 48 equations. They are derived now, and
 | `survey.rs` | 1,120 |
 | `flatten_view.rs` | 1,116 |
 | `tarjan_anim.rs` | 1,066 |
-| `sub_view_rows.rs` | 1,031 |
+| `sub_view_rows.rs` | 1,032 |
 | `instance_view.rs` | 991 |
 | `tearing_anim.rs` | 984 |
 | `matching_ledger.rs` | 954 |
@@ -159,7 +159,7 @@ showing 48 equations. They are derived now, and
 | `arch_doc.rs` | 758 |
 | `find_bar.rs` | 742 |
 | `pantelides_ladder.rs` | 740 |
-| `equation_sheet_view.rs` | 703 |
+| `equation_sheet_view.rs` | 734 |
 | `identifier_index.rs` | 688 |
 | `source_view.rs` | 681 |
 | `expr_format.rs` | 672 |
@@ -176,9 +176,10 @@ showing 48 equations. They are derived now, and
 | `source_tokens.rs` | 504 |
 | `nav_view.rs` | 491 |
 | `flatten_readable.rs` | 483 |
-| `stage_view.rs` | 481 |
+| `stage_view.rs` | 482 |
 | `instance_tree.rs` | 480 |
 | `promote.rs` | 452 |
+| `index_reduction_view.rs` | 435 |
 | `simplify_view.rs` | 434 |
 | `sweep_watchdog.rs` | 430 |
 | `error_summary.rs` | 410 |
@@ -186,7 +187,6 @@ showing 48 equations. They are derived now, and
 | `model_list.rs` | 402 |
 | `simulation_view.rs` | 382 |
 | `source_mentions.rs` | 375 |
-| `index_reduction_view.rs` | 371 |
 | `report_replay.rs` | 371 |
 | `dae_counts.rs` | 367 |
 | `report_matrix.rs` | 366 |
@@ -215,7 +215,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **114,669** |
+| **total** | **114,780** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1567,8 +1567,8 @@ The bridge supports two bare-keyword shortcuts in the Claude Code chat:
   `.hrw-bridge/breakpoint-request.json` with a **conditional** breakpoint keyed on
   the captured item's identity (e.g. `def_id.0 == 85`). The HRW Debugger Bridge
   extension (see below) picks up the request and arms it on the running debug
-  session. The user then right-clicks the specimen → **Recompile** to trigger the
-  compiler and hit the breakpoint.
+  session. The user then chooses **File → Reload** to run the compiler again and
+  hit the breakpoint.
 
 ### The HRW Debugger Bridge VS Code extension
 
@@ -1608,11 +1608,11 @@ branch would create rebase conflicts on every upstream sync. A separate extensio
 keeps HRW-specific features isolated, preserves the upstream contribution path,
 and has its own release cycle.
 
-### Recompile
+### Reload
 
-The specimen list's right-click context menu offers a **Recompile** action (in
-addition to the existing **Capture**). It re-runs the full compilation pipeline on
-the currently selected specimen, which is necessary after arming a breakpoint —
+**File → Reload** (`App::reload_model`; the model list's right-click **Recompile**
+until the list went on 2026-12-04) re-runs the full compilation pipeline on the
+loaded model, which is necessary after arming a breakpoint —
 the first compilation already completed before the breakpoint was set.
 
 **Session cache bypass:** Rumoca's `Session::update_document()` compares the

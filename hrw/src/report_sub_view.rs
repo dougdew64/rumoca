@@ -295,9 +295,9 @@ fn selection_note(value: &serde_json::Value) -> Option<String> {
 ///
 /// A view the reader chose is kept across the stage change, so switching stages leaves you
 /// looking at the same *kind* of thing. That is only sound for the views both report stages
-/// have — Incidence, Matching, BLT, Tearing, Tree — so the three that are **Index-Reduction
-/// only** are redirected to the spy plot instead: Summary (the reduction report), Animate
-/// (the reduction replay) and AliasAnim (the alias replay).
+/// have — Summary, Incidence, Matching, BLT, Tearing, Tree — so the one that is
+/// **Index-Reduction only**, Animate (the reduction replay), is redirected to the spy plot
+/// instead. (Three until 2026-11-04, one since 2026-12-04; the body says which went.)
 ///
 /// # AliasAnim was missing from that list until 2026-08-19, and it stranded the pane
 ///

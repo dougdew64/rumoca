@@ -1824,10 +1824,10 @@ fn a_dae_equation_click_stays_in_the_sheet() {
     assert_eq!(app.viewport.flatten_state.lit.equations, vec![3]);
 }
 
-/// **A tree-only stage's transformation summary is drawn above its tree**
-/// (`stage_summaries`, charter Decision 22): on Initialization, the plan's own words.
+/// **A tree-only stage opens on its Summary tab** (`stage_summaries`, charter Decision
+/// 22; Doug, 2026-12-04): on Initialization, the plan's own words.
 #[test]
-fn a_tree_only_stage_shows_its_summary_above_the_tree() {
+fn a_tree_only_stage_opens_on_its_summary() {
     use egui_kittest::kittest::Queryable;
     let mut app = App::test_default();
     app.test_set_session_state("RcCircuit.mo", "RcCircuit", StageKind::Initialization);
@@ -1840,7 +1840,7 @@ fn a_tree_only_stage_shows_its_summary_above_the_tree() {
     assert!(
         h.query_by_label_contains("solves nothing at the initial instant")
             .is_some(),
-        "the summary must be on screen above the tree"
+        "the summary must be on screen"
     );
 }
 
@@ -4548,8 +4548,8 @@ fn every_lab_sub_view_link_is_available_for_its_specimen() {
             };
             let SubView::Structural(view) = sub else {
                 // **NOT "always present" — that is what this comment used to say, and it
-                // was false.** Source Map exists only when the equation sheet carries
-                // source spans, Connections only when the model has `connect()`
+                // was false.** Source Map existed only when the equation sheet carried
+                // source spans (it went on 2026-12-04), Connections only when the model has `connect()`
                 // statements, `pre() lowering` only when a trace was captured, IC plan
                 // only when initialization produced one. `sub_view_rows`' three
                 // predicates answer all four — but from *live compile state*, and the
@@ -5255,8 +5255,8 @@ fn give_flatten_every_tab(app: &mut App) {
 /// Structural → Summary, and that link actually navigates to RcCircuit → Structural →
 /// Incidence."* `App::structural_view_available` was built to close that, and the guard
 /// that consults it read `SubView::Structural(v) => …, _ => true` — so **the same defect
-/// stayed open for Flatten, Events and Initialization for nine days.** Source Map exists
-/// only when the sheet carries source spans; Connections only when the model has
+/// stayed open for Flatten, Events and Initialization for nine days.** Source Map existed
+/// only when the sheet carried source spans; Connections only when the model has
 /// `connect()` statements.
 ///
 /// The symptom is the one Doug described: the stage changes, the sub-view does not, and
@@ -6430,8 +6430,9 @@ mod tests_incidence_row_link {
 /// specimens are already loaded and compiled."* Walking one lab paid a full compile
 /// per stop, because every stop's Look link names the same specimen.
 ///
-/// The rule is not new — the left panel's `ModelListNav::Select` arm has always
-/// skipped the recompile, and `ModelListNav::Reload` exists for when you *want* one.
+/// The rule was not new — the model list's `ModelListNav::Select` arm always skipped
+/// the recompile (the list went on 2026-12-04), and File → Reload exists for when you
+/// *want* one.
 /// `LoadAndSwitch` was simply the arm that never got the guard.
 #[cfg(test)]
 mod tests_look_link_reuses_the_loaded_compile {

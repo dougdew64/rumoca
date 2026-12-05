@@ -3523,9 +3523,11 @@ mod tests {
         }
 
         // Non-vacuity: an extractor that matched nothing would pass forever, which is
-        // the wrong-negative this repository treats as the error nobody catches.
+        // the wrong-negative this repository treats as the error nobody catches. (Three
+        // since the 2026-12-05 sweep deleted `ui_tests`' Source Map note, which cited
+        // finding C1 about a pane that no longer exists.)
         assert!(
-            cited.len() >= 4,
+            cited.len() >= 3,
             "only {} `finding <ID>` citations found \u{2014} the extractor is broken, \
              not the sources",
             cited.len(),

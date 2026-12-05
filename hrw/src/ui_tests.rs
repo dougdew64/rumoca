@@ -320,9 +320,8 @@ fn the_question_bar_is_present_in_every_state() {
             );
             app
         }),
-        // `UiMode` defaults to Lab, which is why this one sets no mode: it is the
-        // state HRW actually launches in, and the one Doug runs labs in.
-        ("lab mode, nothing loaded", App::test_default),
+        // The state HRW launches in.
+        ("nothing loaded", App::test_default),
         ("the navigation view", || {
             let mut app = App::test_default();
             app.test_set_session_state(
@@ -1322,19 +1321,6 @@ fn the_purpose_tab_says_when_nothing_is_selected() {
     );
 }
 
-// **The source map is deferred, for a reason worth recording.**
-//
-// `source_map_ui` opens with two empty states — `"(no equation sheet)"` and
-// `"(no source mapping available)"`. The first is unreachable for the same
-// reason as the equation sheet's (finding C1): its only call site is gated on
-// `flatten_ready`, which *is* `cached_equation_sheet.is_some()`.
-//
-// The second **is** reachable, and by a route worth knowing: the SourceMap tab is
-// only *offered* when `has_source_map`, but `flatten_view` persists across
-// specimens. Sit on SourceMap for a model that has one, load a model that does
-// not, and the message appears. Reaching it needs a populated `EquationSheet`,
-// so it belongs with the `slow-tests`.
-
 // ===========================================================================
 // Baseline suite, chunk 4 — LAYOUT invariants
 // ===========================================================================
@@ -1415,17 +1401,6 @@ fn the_split_opens_at_the_default_fraction() {
         "the left panel should open at 40% of the window; drew {f}",
     );
 }
-
-// **Debug mode's duplicate specimen selector is NOT covered by a test**, and the
-// reason is a harness limit rather than an oversight (H16): a closed `ComboBox`
-// puts its selected text nowhere the accessibility tree can see it, so "one
-// selector or two" is not a question this harness can be asked. `"Parse"` from
-// the tab row is visible in the same frame; `"(none)"` from the combo beside it
-// is not.
-//
-// Doug reported it on 2026-08-02 and Doug is the detector for it. Recorded here
-// rather than replaced with a test of something adjacent, which would assert a
-// fact nobody doubted and imply cover that does not exist.
 
 /// The split **survives the window changing size**, which is the real bug.
 ///
@@ -1537,36 +1512,6 @@ fn the_stored_panel_width_matches_what_was_drawn() {
         (stored_fraction - drawn).abs() < 0.01,
         "egui stored {stored_fraction} while the app recorded {drawn}; when these \
          disagree the app is reporting a width the reader is not looking at",
-    );
-}
-
-/// **Lab mode opens at the same fraction as Specimen mode.**
-///
-/// Doug, 2026-08-02: *"The LHS width for specimen mode is fixed. But, not for
-/// lab mode."*
-///
-/// The two panels used different egui ids, and egui stores a resizable panel's
-/// width **per id** — so they had two independent widths, and the same code
-/// produced different results depending on which mode a session started in.
-///
-/// **This test did not catch it and could not have**: the divergence lives in
-/// *stored* width, which a headless run never has. What it does is pin the two
-/// modes together from now on, so a future change cannot separate them silently.
-#[test]
-fn both_modes_open_at_the_same_split() {
-    let lab = harness(App::test_default());
-    let lab_f = lab.state().test_split_fraction().expect("lab panel drew");
-
-    let app = App::test_default();
-    let specimen = harness(app);
-    let specimen_f = specimen
-        .state()
-        .test_split_fraction()
-        .expect("specimen panel drew");
-
-    assert!(
-        (lab_f - specimen_f).abs() < 0.001,
-        "the two modes must open identically; lab drew {lab_f}, specimen {specimen_f}",
     );
 }
 

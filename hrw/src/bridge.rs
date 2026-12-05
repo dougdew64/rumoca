@@ -1220,7 +1220,9 @@ pub enum Focus<'a> {
     ///   omitted field reads as "unknown"; `kind: "none"` reads as "deliberately
     ///   empty".
     Nothing,
-    /// **A passage of lab prose**, selected in the lab panel and captured with 🎯.
+    /// **A selected passage of text**, captured with 🎯 — lab prose in the lab panel when
+    /// this was written (the panel went on 2026-12-04); any region that declares a
+    /// [`crate::pointing::PointOrigin`] now.
     ///
     /// The first focus that is not part of a compile: there is no stage, no IR and no
     /// key path, which is why [`Ask::stage`] is `None` for one of these and why

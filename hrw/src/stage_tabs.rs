@@ -21,8 +21,8 @@
 //! So the region rule applied instead (`app-split-plan.md`): **which contiguous span of the
 //! body calls no `App` method?** Everything after the ▶ button — the tab row proper — and
 //! that span is 163 of the 280 lines. What stays behind in `App::stage_tab_bar_ui` is the
-//! chrome that genuinely needs the application: the specimen switcher, the Log button, and
-//! the compile/nav spinners.
+//! chrome that genuinely needs the application: the Log button and the compile/nav
+//! spinners (and the Debug-mode specimen switcher, until the modes went on 2026-12-04).
 //!
 //! # The ▶ button moved in on 2026-08-29, and the second bullet above is why it cost a frame
 //!
