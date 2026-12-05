@@ -257,6 +257,10 @@ struct PendingReportOpen {
 // would put the two spellings one assertion apart. A `cfg`-selected literal makes the
 // mixed form unconstructible instead, and costs nothing at runtime.
 
+/// What the stage area says while no model is open: where models are opened.
+pub(crate) const NOTHING_OPEN_HINT: &str =
+    "Open a model: File \u{2192} Open\u{2026} or File \u{2192} Open library model\u{2026}";
+
 /// Default specimen directory: `specimens/` next to this crate's manifest.
 pub(crate) const DEFAULT_SPECIMEN_DIR: &str = crate::manifest_path!("specimens");
 
@@ -857,7 +861,7 @@ use crate::ui_state::{NavEntry, SpecimenDetail};
 ///
 /// 1. **Worker** — the background thread that runs the compiler and simulator.
 /// 2. **Library config** — MSL source roots the compiler needs for `import`.
-/// 3. **Specimen list** — the directory of `.mo` files the user picks from.
+/// 3. **Models to open** — the specimens found on disk, the file dialog, the library window.
 /// 4. **Compilation results** — one `Stage` per pipeline phase, plus selection state.
 /// 5. **Navigation** — the **↪ Go to *Class*** stack for drilling into classes.
 /// 6. **Bridge** — communication with Claude Code (the AI assistant in the terminal).
@@ -881,8 +885,9 @@ pub struct App {
     library_status: String,
     libraries_busy: bool,
 
-    // ---- 3. The model list ----
-    /// Everything the left panel's model list owns. See [`ModelListState`].
+    // ---- 3. The models that can be opened ----
+    /// The specimens found, File → Open…'s dialog and the library window (the left
+    /// panel's model list until 2026-12-04). See [`ModelListState`].
     model_list: ModelListState,
     /// True when [`Self::selected`] names a **library model** rather than a file
     /// on disk. See [`Self::open_library_model`] for why the two share a field.
@@ -939,7 +944,7 @@ pub struct App {
     notice: Option<String>,
 
     // ---- 7. Panels and windows toggled from the menu bar ----
-    /// Whether the left panel (the model list and the source) is shown. **There are no
+    /// Whether the left panel (the model's source or purpose note) is shown. **There are no
     /// UI modes since 2026-12-04** (Doug's decision): Lab mode went with the labs, and
     /// Debug mode was only this panel hidden plus a model dropdown. Hiding the panel to
     /// give the stage view the width is what remains of it (View → Left panel).
@@ -3327,6 +3332,14 @@ impl App {
         let page = match crate::compile_report::export_report(
             &model,
             &source,
+            // The text the source pane shows, so the page's panel is what this window
+            // showed. A library model's pane holds its declaring file, which the page
+            // does not name, so it reads none (as before).
+            self.source
+                .library_uri
+                .is_none()
+                .then_some(self.source.text.as_deref())
+                .flatten(),
             &self.stages,
             // The sheet on screen: the report's DAE Equations, and the names this window
             // offers for following, so the report offers the same.
@@ -4621,7 +4634,7 @@ impl App {
                         .link_cursor(link_group, [true, false])
                         .height(140.0)
                         .x_axis_label("time")
-                        .y_axis_label("step size h  (log)")
+                        .y_axis_label(crate::simulation_view::STEP_AXIS)
                         .y_axis_min_width(SIM_Y_AXIS_WIDTH)
                         .y_grid_spacer(egui_plot::log_grid_spacer(10))
                         .y_axis_formatter(|mark, _| crate::plot_labels::log_step_tick(mark.value))
@@ -4645,7 +4658,7 @@ impl App {
                             // the previous staircase had.
                             draw_runs(
                                 plot_ui,
-                                "step size h",
+                                crate::simulation_view::STEP_SERIES,
                                 crate::colors::SOLVER_STEP_SIZE,
                                 &|r| crate::plot_labels::log_step(r.h),
                             );
@@ -4658,7 +4671,7 @@ impl App {
                         .link_cursor(link_group, [true, false])
                         .height(110.0)
                         .x_axis_label("time")
-                        .y_axis_label("BDF order k")
+                        .y_axis_label(crate::simulation_view::ORDER_AXIS)
                         .y_axis_min_width(SIM_Y_AXIS_WIDTH)
                         .label_formatter({
                             let label_rows = label_rows.clone();
@@ -4682,7 +4695,7 @@ impl App {
                             // 1.6, 1.8 — orders no solver ever ran.
                             draw_runs(
                                 plot_ui,
-                                "BDF order k",
+                                crate::simulation_view::ORDER_AXIS,
                                 crate::colors::SOLVER_BDF_ORDER,
                                 &|r| r.order as f64,
                             );
@@ -5746,10 +5759,7 @@ impl App {
     fn central_panel_ui(&mut self, ui: &mut egui::Ui, intent: &mut FrameIntent) {
         if self.nav.is_empty() {
             // ---- Specimen stage view ----
-            // No specimen yet → no stages to show, so don't render the tab
-            // row (a highlighted tab before any compile is misleading).
-            // In Debug mode the specimen list is hidden, so show the
-            // dropdown here so the user can pick their first specimen.
+            // No specimen yet → no stages to show.
             // **The tab row is always on screen, disabled until there is
             // something to show.** Doug, 2026-08-02: *"Before, the tab bar was
             // always visible. Now, when I start HRW, the tab bar is not visible
@@ -5769,10 +5779,9 @@ impl App {
             // the state, and is the same rule every other pane here follows:
             // report the empty state, never vanish.
             if self.selected.is_none() {
-                // **Not disabled from out here.** The row carries Debug mode's
-                // specimen switcher, which is the one control that *must* work
-                // when nothing is selected — it is how a specimen gets chosen.
-                // `stage_tab_bar_ui` disables the tabs itself, after the switcher.
+                // **Not disabled from out here**: `stage_tab_bar_ui` disables its own
+                // tabs. (It did so after Debug mode's model switcher, which had to work
+                // with nothing selected, until the modes went on 2026-12-04.)
                 ui.horizontal_wrapped(|ui| self.stage_tab_bar_ui(ui, intent));
                 // **The Question Bar is not drawn here any more.** It was, in all three
                 // branches of this function, until 2026-11-07, when it moved to a
@@ -5782,13 +5791,10 @@ impl App {
                 // because the panel does not depend on which branch runs.
                 ui.separator();
 
-                // **Advice the reader can take**: with the left panel hidden there is
-                // no list to pick from, so say how to get it back.
-                if self.left_panel_open {
-                    ui.weak("Select a specimen to compile.");
-                } else {
-                    ui.weak("Open the left panel (View \u{2192} Left panel) to pick a model.");
-                }
+                // **Advice the reader can take.** Models are opened from the File menu
+                // since the model list went on 2026-12-04; this said "Select a specimen"
+                // and pointed at a left panel that no longer lists any.
+                ui.weak(NOTHING_OPEN_HINT);
                 return;
             }
             // *Find variable*, above the tabs whose counts it sets (2026-12-03;
@@ -7062,8 +7068,9 @@ impl App {
     /// and the largest thing left in the file.
     ///
     /// **What is left here is the chrome that genuinely needs the application**, after
-    /// the tabs left for [`crate::stage_tabs`] on 2026-08-19: the Debug-mode specimen
-    /// switcher, the Log button, the inline ▶ button, and the two status spinners.
+    /// the tabs left for [`crate::stage_tabs`] on 2026-08-19: the Log button and the
+    /// inputs the row needs from `App` (the ▶ button moved into the row on 2026-08-29,
+    /// and the Debug-mode model switcher went with the modes on 2026-12-04).
     ///
     /// **Still `&mut self`, and that is now a finding rather than an admission.** The
     /// two `App` methods this row calls — `open` and `start_simulation` — are the reason
@@ -7998,7 +8005,7 @@ impl App {
         // the LHS of HRW"*); see `question_bar_ui` for why it is not under the tabs.
         egui::Panel::bottom("question_bar").show(ui, |ui| self.question_bar_ui(ui));
 
-        // ---- Left panel: the model list and the source, unless hidden ----
+        // ---- Left panel: the model's source, unless hidden ----
         let mut hrw_link_action: Option<HrwLink> = None;
         if self.left_panel_open {
             hrw_link_action = self.specimen_panel_ui(ui);

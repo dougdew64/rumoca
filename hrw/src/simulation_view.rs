@@ -40,6 +40,21 @@ pub(crate) const PLOTS_LABEL: &str = "Plots";
 /// The diagnostics heading, on both surfaces.
 pub(crate) const DIAGNOSTICS_HEADING: &str = "Solver diagnostics";
 
+/// The step-size plot's y-axis label, and its series name, on both surfaces.
+pub(crate) const STEP_AXIS: &str = "step size h  (log)";
+pub(crate) const STEP_SERIES: &str = "step size h";
+/// The BDF-order plot's y-axis label and series name, on both surfaces.
+pub(crate) const ORDER_AXIS: &str = "BDF order k";
+
+/// The report's legend heading over `n` trajectories. (egui's legend is its plot
+/// library's, which needs no heading.)
+pub(crate) fn legend_heading(n: usize) -> String {
+    format!(
+        "{n} variable{} \u{2014} click a name to hide or show its curve",
+        if n == 1 { "" } else { "s" }
+    )
+}
+
 /// **A trajectory HRW cannot faithfully draw is reported, not quietly rendered**: the
 /// series holding non-finite values, and how many each, in the sentence both surfaces
 /// show above the plot. `None` when every value is finite.
@@ -230,6 +245,8 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
             })).collect::<Vec<_>>(),
             "step_size": runs(&|r| crate::plot_labels::log_step(r.h)),
             "order": runs(&|r| r.order as f64),
+            "step_axis": STEP_AXIS,
+            "order_axis": ORDER_AXIS,
             "step_color": hex(crate::colors::SOLVER_STEP_SIZE),
             "order_color": hex(crate::colors::SOLVER_BDF_ORDER),
         })
@@ -240,6 +257,7 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
         "summary": summary_lines(data),
         "non_finite": non_finite_sentence(data),
         "times": data.times,
+        "legend": legend_heading(series.len()),
         "series": series,
         "x_span": x_span(data),
         "diagnostics_heading": DIAGNOSTICS_HEADING,
@@ -312,6 +330,10 @@ mod tests {
             serde_json::json!([1.0, null, 3.0])
         );
         assert_eq!(j["series"][0]["color"], hex(crate::colors::series_color(0)));
+        // The page's words are egui's: the axes, and a legend sentence counting what it draws.
+        assert_eq!(j["legend"], legend_heading(2));
+        assert_eq!(j["diagnostics"]["step_axis"], STEP_AXIS);
+        assert_eq!(j["diagnostics"]["order_axis"], ORDER_AXIS);
         assert_eq!(
             j["x_span"],
             serde_json::json!([0.0, 1.1]),

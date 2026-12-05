@@ -54,7 +54,39 @@ pub struct AliasClass {
     pub retained_states: Vec<String>,
 }
 
+impl Transform {
+    /// Its section heading in the Transforms view, on both surfaces.
+    pub fn heading(&self) -> String {
+        format!(
+            "{}: the {} equations it rewrote",
+            self.name,
+            self.rewritten.len()
+        )
+    }
+}
+
 impl AliasClass {
+    /// Its section heading in the Transforms view, on both surfaces.
+    pub fn heading(&self) -> String {
+        format!(
+            "{} stands for {} other variable{}",
+            self.representative,
+            self.members.len(),
+            if self.members.len() == 1 { "" } else { "s" }
+        )
+    }
+
+    /// The states that keep their role, as the Transforms view words them; `None` when
+    /// the class has none.
+    pub fn retained_line(&self) -> Option<String> {
+        (!self.retained_states.is_empty()).then(|| {
+            format!(
+                "States that keep their role and their defining equation: {}",
+                self.retained_states.join(", ")
+            )
+        })
+    }
+
     /// Each member as the equation that makes it an alias: `src.i = −L.i`.
     pub fn member_equations(&self) -> Vec<String> {
         self.members
@@ -87,7 +119,44 @@ fn str_of(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_owned()
 }
 
+/// What an alias class is, under the merged classes' heading, on both surfaces.
+pub const CLASSES_NOTE: &str = "Each class is a set of variables Rumoca found equal or opposite, \
+     through equations of the form a = b or a = \u{2212}b. One representative stays; each other \
+     member is read through it.";
+
+/// The Transforms view when Simplify recorded its transforms and none of them rewrote an
+/// equation or merged a class: said, so the view is never blank.
+pub const NOTHING_REWRITTEN: &str = "No transform rewrote an equation, and quotient_aliases \
+     merged no alias class: Simplify handed on the system DAE construction made.";
+
 impl SimplifyView {
+    /// Whether the Transforms view has anything to list.
+    pub fn has_rewrites(&self) -> bool {
+        self.transforms
+            .iter()
+            .any(|t| t.changed && !t.rewritten.is_empty())
+            || !self.classes.is_empty()
+            || !self.unchanged.is_empty()
+    }
+
+    /// The merged classes' heading.
+    pub fn classes_heading(&self) -> String {
+        format!(
+            "The alias classes quotient_aliases merged ({})",
+            self.classes.len()
+        )
+    }
+
+    /// The unchanged classes' heading.
+    pub fn unchanged_heading(&self) -> String {
+        format!("Alias classes left unchanged ({})", self.unchanged.len())
+    }
+
+    /// One unchanged class, with Rumoca's reason.
+    pub fn unchanged_line(members: &[String], reason: &str) -> String {
+        format!("{} \u{2014} {reason}", members.join(", "))
+    }
+
     /// Build from the Simplify stage's value. `None` when it records no transform (the
     /// preparation did not reach them).
     pub fn build(simplify: &Value) -> Option<Self> {
@@ -269,10 +338,15 @@ impl SimplifyView {
 
     /// The report's form.
     pub fn to_json(&self) -> Value {
+        // Every heading and sentence is composed here, so the page draws egui's words.
         json!({
-            "summary": self.summary(),
+            "nothing": (!self.has_rewrites()).then_some(NOTHING_REWRITTEN),
+            "classes_heading": self.classes_heading(),
+            "classes_note": CLASSES_NOTE,
+            "unchanged_heading": self.unchanged_heading(),
             "transforms": self.transforms.iter().map(|t| json!({
                 "name": t.name,
+                "heading": t.heading(),
                 "changed": t.changed,
                 "rewritten": t.rewritten.iter().map(|r| json!({
                     "owner": r.owner, "dae_owner": r.dae_owner,
@@ -281,12 +355,13 @@ impl SimplifyView {
             })).collect::<Vec<_>>(),
             "classes": self.classes.iter().map(|c| json!({
                 "representative": c.representative,
+                "heading": c.heading(),
                 "equations": c.member_equations(),
-                "retained_states": c.retained_states,
+                "retained": c.retained_line(),
             })).collect::<Vec<_>>(),
-            "unchanged": self.unchanged.iter().map(|(members, reason)| json!({
-                "members": members, "reason": reason,
-            })).collect::<Vec<_>>(),
+            "unchanged": self.unchanged.iter()
+                .map(|(members, reason)| Self::unchanged_line(members, reason))
+                .collect::<Vec<_>>(),
         })
     }
 }

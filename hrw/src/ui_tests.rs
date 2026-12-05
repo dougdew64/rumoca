@@ -476,8 +476,8 @@ fn the_bar_shows_context_not_advice() {
 /// anything else about how it looks — Doug's eye is the only instrument for that.
 ///
 /// What it *can* prevent is the failure this palette has already had once — the scratch
-/// marker borrowed `ANIM_EXPLORE`, and `TRACKED_GOLD`, `ANIM_EXPLORE` and
-/// `SCRATCH_SPECIMEN` are still byte-identical under three names. If two of these three
+/// marker borrowed `ANIM_EXPLORE`, and `TRACKED_GOLD` and `ANIM_EXPLORE` are still
+/// byte-identical under two names. If two of these three
 /// ever converge the categories stop being distinguishable, and every claim above about
 /// reading the bar at a glance quietly stops being true.
 #[test]
@@ -1390,8 +1390,7 @@ fn the_stage_tabs_are_visible_before_a_specimen_is_chosen() {
     // The guidance still has to be there; showing tabs is not a reason to stop
     // saying what to do next.
     assert!(
-        h.query_by_label_contains("Select a specimen to compile")
-            .is_some(),
+        h.query_by_label(crate::app::NOTHING_OPEN_HINT).is_some(),
         "and the row must not replace the instruction that tells the reader what to do",
     );
 }

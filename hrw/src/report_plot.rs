@@ -7,9 +7,11 @@
 //! and an overshoot's discarded tail dashed (`plot_labels::run_drawings`) — or the note
 //! that the backend reports no steps. The three plots share one x span and one y-axis
 //! width, so a time sits at the same x in each, and their x axes move together: scroll to
-//! zoom, drag to pan, double-click to reset. Every label is Rust's: the solver steps'
-//! hover text is `plot_labels::solver_step_label` per step, and the trajectory's follows
-//! `plot_labels::trajectory_label`'s format, published as decimal places.
+//! zoom, drag to pan, double-click to reset. Every label is Rust's: the axes and the
+//! legend sentence (`simulation_view`), the solver steps' hover text
+//! (`plot_labels::solver_step_label` per step, its off-step format repeated here), and the
+//! trajectory's, which follows `plot_labels::trajectory_label`'s format, published as
+//! decimal places.
 //!
 //! What egui has that the page does not is live: the stop-time slider and tolerance menu
 //! start runs; the page states what its run used.
@@ -25,7 +27,7 @@ pub const PLOT_CSS: &str = r#"
 .sim .sim-plot svg { display: block; width: 100%; height: 100%; }
 .sim .sim-plot .axis text { fill: currentColor; fill-opacity: 0.7; font: 11px system-ui, sans-serif; }
 .sim .sim-plot .axis line { stroke: currentColor; stroke-opacity: 0.15; }
-.sim .sim-plot .frame { fill: none; stroke: currentColor; stroke-opacity: 0.3; }
+.sim .sim-plot .plot-frame { fill: none; stroke: currentColor; stroke-opacity: 0.3; }
 .sim .sim-plot .cursor { stroke: currentColor; stroke-opacity: 0.4; stroke-dasharray: 3 3; }
 .sim .sim-plot path.curve { fill: none; }
 .sim .sim-plot path.dashed { stroke-dasharray: 3 2; }
@@ -102,7 +104,7 @@ pub const PLOT_JS: &str = r#"
       const clip = 'c' + Math.random().toString(36).slice(2);
       const clipRect = svg('rect', {}, svg('clipPath', { id: clip }, svg('defs', {}, root)));
       const data = svg('g', { 'clip-path': `url(#${clip})` }, root);
-      const frame = svg('rect', { class: 'frame' }, root);
+      const frame = svg('rect', { class: 'plot-frame' }, root);
       const cursor = svg('line', { class: 'cursor' }, root);
       cursor.style.display = 'none';
       const tip = el('div', 'sim-tip');
@@ -202,7 +204,7 @@ pub const PLOT_JS: &str = r#"
     const yRange = [lo - pad, hi + pad];
     const legend = el('details', 'sim-legend');
     legend.open = true;
-    legend.append(el('summary', null, `${sim.series.length} variables — click a name to hide or show its curve`));
+    legend.append(el('summary', null, sim.legend));
     const items = el('div', 'sim-legend-items');
     legend.append(items);
     for (const s of sim.series) {
@@ -283,15 +285,17 @@ pub const PLOT_JS: &str = r#"
         const i = stepAt(x);
         if (i !== null) return dg.steps[i].label;
         const shown = log ? Math.pow(10, y) : y;
-        return `t = ${x.toFixed(6)}\ny = ${shown.toExponential(3)}`;
+        // `plot_labels::solver_step_label`'s off-step format; Rust writes no `+` in an
+        // exponent, so neither does this.
+        return `t = ${x.toFixed(6)}\ny = ${shown.toExponential(3).replace('e+', 'e')}`;
       };
-      box.append(plot(140, hRange, decades, 'step size h  (log)',
+      box.append(plot(140, hRange, decades, dg.step_axis,
         (g, p) => runs(g, p, dg.step_size, dg.step_color), stepHover(true)));
       const [olo, ohi] = range(dg.order);
       const oRange = [Math.min(0, olo) - 0.3, ohi + 0.3];
       const orders = [];
       for (let k = Math.ceil(oRange[0]); k <= oRange[1]; k++) orders.push([k, String(k)]);
-      box.append(plot(110, oRange, orders, 'BDF order k',
+      box.append(plot(110, oRange, orders, dg.order_axis,
         (g, p) => runs(g, p, dg.order, dg.order_color), stepHover(false)));
     }
     box._follow = function (name) { followed = name; redraw(); };

@@ -105,19 +105,8 @@ pub const CONTEXT_ALWAYS: Color32 = Color32::from_rgb(0x8A, 0x9E, 0xA8);
 /// the bar says it in the colour the panes already say it in.
 pub const CONTEXT_POINT: Color32 = Color32::from_rgb(0x42, 0xC5, 0xF5);
 
-/// A **scratch specimen** in the model list — a probe Claude wrote to answer one
-/// question, living in the gitignored bridge directory rather than the curated corpus.
-///
-/// **Its own constant since 2026-08-30, on Doug's instruction.** The row had borrowed
-/// [`ANIM_EXPLORE`], whose documented meaning is *"currently-explored edge in the
-/// augmenting-path animation"* — a scratch file is not an explored edge, and a palette
-/// entry read by two unrelated features cannot be retuned for either.
-///
-/// **The value deliberately matches what was on screen before**, so this is a naming
-/// change and not a visual one. That it coincides with [`ANIM_EXPLORE`] and
-/// [`TRACKED_GOLD`] is now a coincidence the three are free to break independently,
-/// which is the whole point of separating them.
-pub const SCRATCH_SPECIMEN: Color32 = Color32::from_rgb(0xFF, 0xD5, 0x4F);
+// **`SCRATCH_SPECIMEN` was here**: the model list's colour for a scratch specimen,
+// removed with the list on 2026-12-04 (the library window marks no scratch rows).
 
 /// A translucent tint: a normal RGB colour at `alpha`, premultiplied correctly.
 ///

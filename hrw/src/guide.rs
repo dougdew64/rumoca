@@ -394,6 +394,7 @@ fn build_example(
     compile_report::export_report_with_walk(
         &c.model,
         &c.source,
+        None,
         &c.stages,
         c.sheet.as_ref(),
         &compile_report::ReportCaptures {
@@ -948,10 +949,9 @@ mod tests {
         // Decision 22; `rumoca_phase_dae::trace`): on Drivetrain, Flatten's 94 equations
         // become 97 DAE equations — 94 one-to-one, and 3 written out from bindings — and
         // every DAE equation has a recorded input.
-        let construction = &report["dae_construction"];
-        let summary: Vec<&str> = construction["summary"]
+        let summary: Vec<&str> = report["stage_summaries"]["dae"]
             .as_array()
-            .expect("the report carries the DAE construction view")
+            .expect("the report carries the DAE stage's summary")
             .iter()
             .filter_map(|line| line.as_str())
             .collect();
@@ -996,9 +996,9 @@ mod tests {
         // variables onto 19 representatives, constant folding rewrites 6, and every
         // rewritten equation leads back to the DAE equation it descends from.
         let simplify = &report["simplify_view"];
-        let lines: Vec<&str> = simplify["summary"]
+        let lines: Vec<&str> = report["stage_summaries"]["simplify"]
             .as_array()
-            .expect("the report carries the Simplify view")
+            .expect("the report carries Simplify's summary")
             .iter()
             .filter_map(|line| line.as_str())
             .collect();
@@ -1062,8 +1062,8 @@ mod tests {
              the start of each round went 8 \u{2192} 6 \u{2192} 4 \u{2192} 4 \u{2192} 2 \
              \u{2192} 2, and the search stopped: sorted.",
             "It tried 16 reductions and kept 5.",
-            "It integrates 3 coordinates (mount.s_rel, L.i, mount.v_rel), where the DAE \
-             declared 9 states.",
+            "It integrates 3 coordinates (mount.s_rel, L.i, mount.v_rel), where the system \
+             it was given had 9 state derivatives among its unknowns.",
             "merged 23 variables onto 6 representatives",
             "It hands on 122 equations in 122 unknowns, sorted into 116 blocks (1 coupled).",
         ] {

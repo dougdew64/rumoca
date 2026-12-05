@@ -48,6 +48,11 @@ fn usize_of(v: &Value) -> usize {
     v.as_u64().unwrap_or_default() as usize
 }
 
+/// The heading over a singular system's unmatched equations, on both surfaces.
+pub const EQUATIONS_LEFT_OVER: &str = "The equations left over";
+/// The heading over a singular system's unmatched unknowns, on both surfaces.
+pub const UNKNOWNS_LEFT_OVER: &str = "The unknowns left over";
+
 impl StructuralView {
     /// Build from the Structural stage's value; `simplify` supplies the maps back to the
     /// DAE. `None` when the stage carries no incidence (it did not run).
@@ -269,6 +274,8 @@ impl StructuralView {
     pub fn to_json(&self) -> Value {
         json!({
             "summary": self.summary(),
+            "equations_heading": EQUATIONS_LEFT_OVER,
+            "unknowns_heading": UNKNOWNS_LEFT_OVER,
             "unmatched_equations": self.unmatched_equations.iter().map(|u| json!({
                 "id": u.id, "text": u.text, "dae_owner": u.dae_owner,
             })).collect::<Vec<_>>(),
