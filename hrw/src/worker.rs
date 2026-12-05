@@ -244,6 +244,12 @@ pub struct SimData {
     /// solver claims because egui_plot's three-place default rendered a 1e-4 step as
     /// `0.000`.
     pub solver_steps: Vec<crate::plot_labels::StepRow>,
+    /// The stop time this run integrated to — **what the run used**, which live HRW's
+    /// slider may since have left. The report states it.
+    pub t_end: f64,
+    /// The tolerance override this run used; `None` when the model's own (or the solver
+    /// default) applied.
+    pub tolerance: Option<f64>,
 }
 
 impl SimData {
@@ -2554,6 +2560,8 @@ impl WorkerState {
             state_coordinate,
             has_discontinuities,
             solver_steps: solver_steps_from_integrator(solver_steps.as_deref()),
+            t_end,
+            tolerance: tolerance_override,
         })
     }
 
@@ -4222,6 +4230,10 @@ pub fn resolve_tolerance(
         (solver_default, ToleranceSource::SolverDefault)
     }
 }
+
+/// The stop time a simulation runs to unless the reader chose another: live HRW's
+/// slider starts here, and the compilation report's headless run uses it.
+pub const DEFAULT_SIM_T_END: f64 = 2.0;
 
 /// Simulate a specimen headlessly, returning the trajectory data.
 /// Used by `examples/gen_trace` for writing simulation traces.

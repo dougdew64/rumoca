@@ -604,9 +604,9 @@ the next phase touches — is procedure and lives there.
 > decided the same night (`DECISIONS.md`, 2026-12-04 night): the report takes egui's stage
 > tabs and sub-view tabs, same names and order, and an embedded source panel; only live
 > debugging stays egui-only.** Done: the frame and source panel (step 1); the static views —
-> DAE's equation sheet, the reducer's search, Spy-plot, Incidence (step 2). Next: Simulation
-> plots (step 3); then the replays (step 4: Connections ▶, pre() lowering ▶, Reduction ▶,
-> Matching ▶, BLT ▶, Tearing ▶), Pantelides first.
+> DAE's equation sheet, the reducer's search, Spy-plot, Incidence (step 2); the Simulation
+> tab, with every report carrying a real run (step 3). Next: the replays (step 4: Connections
+> ▶, pre() lowering ▶, Reduction ▶, Matching ▶, BLT ▶, Tearing ▶), Pantelides first.
 > The long-range goal stays: an animated Pantelides view a reader with basic calculus can
 > follow; aggregates serve understanding of a stage, visualizations will be needed for the
 > algorithms. Lessons so far: `docs/visualizing-rumoca.md`.

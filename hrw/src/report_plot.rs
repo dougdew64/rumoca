@@ -1,0 +1,304 @@
+//! **The compilation report's Simulation tab** — the page's counterpart of live HRW's
+//! `App::simulation_pane`, from `simulation_view::to_json` (Doug, 2026-12-04: the report
+//! takes egui's tabs, Simulation included).
+//!
+//! Laid out as egui lays it out: the trajectory plot, then *Solver diagnostics* — the step
+//! size on a log axis and the BDF order, each step held flat over the interval it covered
+//! and an overshoot's discarded tail dashed (`plot_labels::run_drawings`) — or the note
+//! that the backend reports no steps. The three plots share one x span and one y-axis
+//! width, so a time sits at the same x in each, and their x axes move together: scroll to
+//! zoom, drag to pan, double-click to reset. Every label is Rust's: the solver steps'
+//! hover text is `plot_labels::solver_step_label` per step, and the trajectory's follows
+//! `plot_labels::trajectory_label`'s format, published as decimal places.
+//!
+//! What egui has that the page does not is live: the stop-time slider and tolerance menu
+//! start runs; the page states what its run used.
+
+/// Styles for the tab.
+pub const PLOT_CSS: &str = r#"
+.sim p { margin: 0.25rem 0; }
+.sim .sim-error { color: #d14343; font-family: var(--vscode-editor-font-family, ui-monospace, monospace); white-space: pre-wrap; }
+.sim .sim-warn { color: #d14343; }
+.sim .sim-heading { font-weight: 600; margin-top: 0.75rem; }
+.sim .sim-plot { position: relative; border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px;
+  margin: 0.25rem 0 0.5rem; cursor: crosshair; user-select: none; }
+.sim .sim-plot svg { display: block; width: 100%; height: 100%; }
+.sim .sim-plot .axis text { fill: currentColor; fill-opacity: 0.7; font: 11px system-ui, sans-serif; }
+.sim .sim-plot .axis line { stroke: currentColor; stroke-opacity: 0.15; }
+.sim .sim-plot .frame { fill: none; stroke: currentColor; stroke-opacity: 0.3; }
+.sim .sim-plot .cursor { stroke: currentColor; stroke-opacity: 0.4; stroke-dasharray: 3 3; }
+.sim .sim-plot path.curve { fill: none; }
+.sim .sim-plot path.dashed { stroke-dasharray: 3 2; }
+.sim .sim-tip { position: absolute; z-index: 3; padding: 4px 8px; border-radius: 4px; pointer-events: none; white-space: pre;
+  font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace);
+  background: var(--vscode-editorHoverWidget-background, Canvas); border: 1px solid var(--vscode-editorHoverWidget-border, #8886); }
+.sim details.sim-legend { margin: 0.25rem 0; }
+.sim .sim-legend-items { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; max-height: 9rem; overflow: auto;
+  font: 12px var(--vscode-editor-font-family, ui-monospace, monospace); }
+.sim .sim-legend-items span { cursor: pointer; display: inline-flex; gap: 0.3rem; align-items: center; }
+.sim .sim-legend-items span.off { opacity: 0.35; }
+.sim .sim-legend-items i { display: inline-block; width: 14px; height: 3px; }
+"#;
+
+/// The drawing script: `window.hrwDrawSimulation(box, sim)`; `box._follow(name)` draws the
+/// followed series as egui does (gold, three pixels wide).
+pub const PLOT_JS: &str = r#"
+(function () {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  function svg(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.append(e);
+    return e;
+  }
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  // Tick positions at a "nice" step covering [lo, hi].
+  function ticks(lo, hi, want) {
+    const span = hi - lo;
+    if (!(span > 0)) return [lo];
+    const raw = span / want;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) || 10 * mag;
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+    return out;
+  }
+  const fmt = (v) => {
+    const a = Math.abs(v);
+    return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(1) : String(+v.toPrecision(6));
+  };
+  // egui's shared y-axis width (`SIM_Y_AXIS_WIDTH`), so the plots' x axes line up.
+  const LEFT = 64, RIGHT = 12, TOP = 8, BOTTOM = 26;
+
+  window.hrwDrawSimulation = function (box, sim) {
+    box.classList.add('sim');
+    if (!sim.simulated) {
+      if (sim.settings) box.append(el('p', 'rv-weak', sim.settings));
+      if (sim.error) box.append(el('p', 'sim-error', sim.error));
+      if (sim.not_run) box.append(el('p', 'rv-weak', sim.not_run));
+      return;
+    }
+    box.append(el('p', 'rv-weak', sim.settings));
+    if (sim.non_finite) box.append(el('p', 'sim-warn', sim.non_finite));
+    const times = sim.times;
+    const span = sim.x_span || [times[0], times[times.length - 1]];
+    const view = { x0: span[0], x1: span[1] };
+    const plots = [];
+    let followed = null;
+    const hidden = new Set();
+
+    // One plot: a frame with axes, whose `draw` maps data to the current x view.
+    function plot(height, yRange, yTicks, yLabel, drawData, hoverLabel) {
+      const holder = el('div', 'sim-plot');
+      holder.style.height = height + 'px';
+      const root = svg('svg', {}, holder);
+      const axis = svg('g', { class: 'axis' }, root);
+      const clip = 'c' + Math.random().toString(36).slice(2);
+      const clipRect = svg('rect', {}, svg('clipPath', { id: clip }, svg('defs', {}, root)));
+      const data = svg('g', { 'clip-path': `url(#${clip})` }, root);
+      const frame = svg('rect', { class: 'frame' }, root);
+      const cursor = svg('line', { class: 'cursor' }, root);
+      cursor.style.display = 'none';
+      const tip = el('div', 'sim-tip');
+      tip.hidden = true;
+      holder.append(tip);
+      const p = { holder, height };
+      const size = () => [holder.clientWidth || 800, height];
+      p.sx = (x) => { const [w] = size(); return LEFT + ((x - view.x0) / (view.x1 - view.x0)) * (w - LEFT - RIGHT); };
+      p.sy = (y) => TOP + (1 - (y - yRange[0]) / (yRange[1] - yRange[0])) * (height - TOP - BOTTOM);
+      p.xAt = (px) => { const [w] = size(); return view.x0 + ((px - LEFT) / (w - LEFT - RIGHT)) * (view.x1 - view.x0); };
+      p.yAt = (py) => yRange[0] + (1 - (py - TOP) / (height - TOP - BOTTOM)) * (yRange[1] - yRange[0]);
+      p.draw = function () {
+        const [w, h] = size();
+        for (const r of [clipRect, frame]) {
+          r.setAttribute('x', LEFT); r.setAttribute('y', TOP);
+          r.setAttribute('width', Math.max(0, w - LEFT - RIGHT)); r.setAttribute('height', Math.max(0, h - TOP - BOTTOM));
+        }
+        axis.replaceChildren();
+        for (const x of ticks(view.x0, view.x1, 8)) {
+          const px = p.sx(x);
+          svg('line', { x1: px, x2: px, y1: TOP, y2: h - BOTTOM }, axis);
+          svg('text', { x: px, y: h - BOTTOM + 14, 'text-anchor': 'middle' }, axis).textContent = fmt(x);
+        }
+        for (const [y, text] of yTicks) {
+          const py = p.sy(y);
+          svg('line', { x1: LEFT, x2: w - RIGHT, y1: py, y2: py }, axis);
+          svg('text', { x: LEFT - 6, y: py + 4, 'text-anchor': 'end' }, axis).textContent = text;
+        }
+        svg('text', { x: 12, y: TOP + (h - TOP - BOTTOM) / 2, 'text-anchor': 'middle',
+          transform: `rotate(-90 12 ${TOP + (h - TOP - BOTTOM) / 2})` }, axis).textContent = yLabel;
+        svg('text', { x: w - RIGHT, y: h - 3, 'text-anchor': 'end' }, axis).textContent = 'time';
+        data.replaceChildren();
+        drawData(data, p);
+      };
+      p.cursorAt = function (x) {
+        if (x === null) { cursor.style.display = 'none'; return; }
+        const px = p.sx(x);
+        cursor.setAttribute('x1', px); cursor.setAttribute('x2', px);
+        cursor.setAttribute('y1', TOP); cursor.setAttribute('y2', height - BOTTOM);
+        cursor.style.display = '';
+      };
+      holder.addEventListener('mousemove', (ev) => {
+        const b = holder.getBoundingClientRect();
+        const px = ev.clientX - b.left, py = ev.clientY - b.top;
+        if (drag && ev.buttons) return;
+        const x = p.xAt(px);
+        for (const q of plots) q.cursorAt(x);
+        const text = hoverLabel(x, p.yAt(py), px, py);
+        if (!text) { tip.hidden = true; return; }
+        tip.textContent = text;
+        tip.hidden = false;
+        tip.style.left = Math.min(px + 14, b.width - tip.offsetWidth - 4) + 'px';
+        tip.style.top = Math.min(py + 14, b.height - tip.offsetHeight - 4) + 'px';
+      });
+      holder.addEventListener('mouseleave', () => { tip.hidden = true; for (const q of plots) q.cursorAt(null); });
+      // The x axes move together, as egui's linked axes do.
+      holder.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const b = holder.getBoundingClientRect();
+        const x = p.xAt(ev.clientX - b.left);
+        const k = Math.exp(ev.deltaY * 0.0015);
+        view.x0 = x - (x - view.x0) * k;
+        view.x1 = x + (view.x1 - x) * k;
+        redraw();
+      }, { passive: false });
+      let drag = null;
+      holder.addEventListener('mousedown', (ev) => { drag = { x: ev.clientX, x0: view.x0, x1: view.x1 }; });
+      window.addEventListener('mouseup', () => { drag = null; });
+      holder.addEventListener('mousemove', (ev) => {
+        if (!drag || !ev.buttons) return;
+        const [w] = size();
+        const dx = ((ev.clientX - drag.x) / (w - LEFT - RIGHT)) * (drag.x1 - drag.x0);
+        view.x0 = drag.x0 - dx; view.x1 = drag.x1 - dx;
+        redraw();
+      });
+      holder.addEventListener('dblclick', () => { view.x0 = span[0]; view.x1 = span[1]; redraw(); });
+      plots.push(p);
+      return holder;
+    }
+    function redraw() { for (const p of plots) p.draw(); }
+    // A polyline through [x, y] points (null y breaks it), in screen space.
+    function path(points, p) {
+      let d = '', pen = false;
+      for (const [x, y] of points) {
+        if (y === null || y === undefined) { pen = false; continue; }
+        d += (pen ? 'L' : 'M') + p.sx(x).toFixed(1) + ' ' + p.sy(y).toFixed(1);
+        pen = true;
+      }
+      return d;
+    }
+
+    // ---- The trajectories ----
+    let lo = Infinity, hi = -Infinity;
+    for (const s of sim.series) for (const v of s.values) if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    if (!(lo < hi)) { lo = (isFinite(lo) ? lo : 0) - 1; hi = (isFinite(hi) ? hi : 0) + 1; }
+    const pad = (hi - lo) * 0.05;
+    const yRange = [lo - pad, hi + pad];
+    const legend = el('details', 'sim-legend');
+    legend.open = true;
+    legend.append(el('summary', null, `${sim.series.length} variables — click a name to hide or show its curve`));
+    const items = el('div', 'sim-legend-items');
+    legend.append(items);
+    for (const s of sim.series) {
+      const item = el('span');
+      const swatch = el('i');
+      swatch.style.background = s.color;
+      item.append(swatch, s.name);
+      item.addEventListener('click', () => {
+        if (hidden.has(s.name)) hidden.delete(s.name); else hidden.add(s.name);
+        item.classList.toggle('off', hidden.has(s.name));
+        redraw();
+      });
+      items.append(item);
+    }
+    box.append(legend);
+    const label = sim.label;
+    box.append(plot(sim.diagnostics ? 360 : 520, yRange, ticks(yRange[0], yRange[1], 6).map((y) => [y, fmt(y)]), 'value',
+      (g, p) => {
+        for (const s of sim.series) {
+          if (hidden.has(s.name)) continue;
+          const on = s.name === followed;
+          for (const [a, b] of s.segments) {
+            const pts = [];
+            for (let i = a; i < b; i++) pts.push([times[i], s.values[i]]);
+            svg('path', { class: 'curve', d: path(pts, p), stroke: on ? sim.tracked_color : s.color,
+              'stroke-width': on ? 3 : 1 }, g);
+          }
+        }
+      },
+      (x, y, px, py) => {
+        // The nearest sample in time, then the visible series nearest the pointer there.
+        let i = 0, j = times.length - 1;
+        while (j - i > 1) { const m = (i + j) >> 1; if (times[m] < x) i = m; else j = m; }
+        const k = Math.abs(times[i] - x) <= Math.abs(times[j] - x) ? i : j;
+        let best = null, dist = 12;
+        const p = plots[0];
+        for (const s of sim.series) {
+          const v = s.values[k];
+          if (hidden.has(s.name) || v === null) continue;
+          const d = Math.abs(p.sy(v) - py);
+          if (d < dist && Math.abs(p.sx(times[k]) - px) < 12) { dist = d; best = [s, v]; }
+        }
+        // `plot_labels::trajectory_label`: the series, its time and value, or the cursor.
+        return best
+          ? `${best[0].name}\nt = ${times[k].toFixed(label.t_decimals)}\nvalue = ${best[1].toFixed(label.value_decimals)}`
+          : `t = ${x.toFixed(label.t_decimals)}\nvalue = ${y.toFixed(label.value_decimals)}`;
+      }));
+
+    // ---- Solver diagnostics ----
+    box.append(el('p', 'sim-heading', sim.diagnostics_heading));
+    const dg = sim.diagnostics;
+    if (!dg) {
+      box.append(el('p', null, sim.no_diagnostics));
+    } else {
+      // `plot_labels::step_at`: the latest step covering the time.
+      const stepAt = (x) => {
+        for (let i = dg.steps.length - 1; i >= 0; i--) if (dg.steps[i].start <= x && x <= dg.steps[i].t) return i;
+        return null;
+      };
+      const runs = (g, p, list, color, name) => {
+        for (const run of list) {
+          svg('path', { class: 'curve', d: path(run.kept, p), stroke: color, 'stroke-width': 1.5 }, g);
+          if (run.discarded) svg('path', { class: 'curve dashed', d: path(run.discarded, p), stroke: color, 'stroke-width': 1.5 }, g);
+        }
+      };
+      const range = (list) => {
+        let a = Infinity, b = -Infinity;
+        for (const run of list) for (const pts of [run.kept, run.discarded || []]) for (const [, y] of pts) { a = Math.min(a, y); b = Math.max(b, y); }
+        return a < b ? [a, b] : [a - 1, b + 1];
+      };
+      // Step size on a log axis: ticks at whole decades, labelled as the step size they
+      // stand for (`plot_labels::log_step_tick`'s clean-decade form).
+      const [hlo, hhi] = range(dg.step_size);
+      const hRange = [Math.floor(hlo), Math.ceil(hhi)];
+      const decades = [];
+      for (let k = hRange[0]; k <= hRange[1]; k++) decades.push([k, `1e${k}`]);
+      const stepHover = (log) => (x, y) => {
+        const i = stepAt(x);
+        if (i !== null) return dg.steps[i].label;
+        const shown = log ? Math.pow(10, y) : y;
+        return `t = ${x.toFixed(6)}\ny = ${shown.toExponential(3)}`;
+      };
+      box.append(plot(140, hRange, decades, 'step size h  (log)',
+        (g, p) => runs(g, p, dg.step_size, dg.step_color), stepHover(true)));
+      const [olo, ohi] = range(dg.order);
+      const oRange = [Math.min(0, olo) - 0.3, ohi + 0.3];
+      const orders = [];
+      for (let k = Math.ceil(oRange[0]); k <= oRange[1]; k++) orders.push([k, String(k)]);
+      box.append(plot(110, oRange, orders, 'BDF order k',
+        (g, p) => runs(g, p, dg.order, dg.order_color), stepHover(false)));
+    }
+    box._follow = function (name) { followed = name; redraw(); };
+    box._redraw = redraw;
+    redraw();
+    // Drawn while hidden, the plots had no width: draw again when they get one.
+    if (window.ResizeObserver) new ResizeObserver(redraw).observe(box);
+  };
+})();
+"#;

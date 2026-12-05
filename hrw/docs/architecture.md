@@ -113,27 +113,27 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**94 modules, 110,245 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**96 modules, 111,188 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 10,599 |
-| `app.rs` | 9,021 |
-| `app/tests.rs` | 7,995 |
-| `worker.rs` | 7,296 |
-| `doc_citations.rs` | 6,490 |
+| `worker/tests.rs` | 10,605 |
+| `app.rs` | 9,011 |
+| `app/tests.rs` | 8,062 |
+| `worker.rs` | 7,308 |
+| `doc_citations.rs` | 6,497 |
 | `bridge.rs` | 5,431 |
-| `compile_report.rs` | 3,632 |
+| `compile_report.rs` | 3,845 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
-| `lib.rs` | 1,516 |
+| `lib.rs` | 1,518 |
 | `diagnostics.rs` | 1,502 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
 | `report_sub_view.rs` | 1,391 |
 | `matching_anim.rs` | 1,292 |
-| `guide.rs` | 1,264 |
+| `guide.rs` | 1,276 |
 | `incidence_view.rs` | 1,240 |
 | `reduction_view.rs` | 1,204 |
 | `playback.rs` | 1,135 |
@@ -165,7 +165,7 @@ showing 48 equations. They are derived now, and
 | `expr_format.rs` | 672 |
 | `live_trace.rs` | 654 |
 | `instance_anatomy.rs` | 650 |
-| `plot_labels.rs` | 600 |
+| `plot_labels.rs` | 617 |
 | `modelica_lex.rs` | 595 |
 | `specimen_source.rs` | 594 |
 | `dae_construction.rs` | 576 |
@@ -185,13 +185,15 @@ showing 48 equations. They are derived now, and
 | `model_list.rs` | 396 |
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
-| `colors.rs` | 343 |
+| `colors.rs` | 362 |
 | `simplify_view.rs` | 336 |
 | `pointing.rs` | 335 |
 | `report_matrix.rs` | 331 |
 | `index_reduction_view.rs` | 326 |
 | `specimen_purpose.rs` | 315 |
 | `machine_policy.rs` | 311 |
+| `report_plot.rs` | 304 |
+| `simulation_view.rs` | 294 |
 | `equation_text.rs` | 282 |
 | `structural_view.rs` | 274 |
 | `report.rs` | 265 |
@@ -211,7 +213,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **110,245** |
+| **total** | **111,188** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1366,8 +1368,14 @@ equation sheet (`equation_sheet_view::sheet_json`, with `sheet_origins` the one 
 builder), Index reduction's search (`reduction_view::to_json`), and Spy-plot and Incidence
 (`report_matrix.rs`, offered by `App::structural_view_offered_by_record`, the frame-free half
 of egui's availability rule). Each egui pane's sentences moved into functions or constants
-both surfaces call. Still to come, in the order Doug set: Simulation, then the replays
-(Connections ▶, pre() lowering ▶, Reduction ▶, Matching ▶, BLT ▶, Tearing ▶).
+both surfaces call. The Simulation tab is in (step 3; `simulation_view.rs` computes it,
+`report_plot.rs` draws it): the trajectories and solver diagnostics, with egui's colours,
+labels and sentences. `hrw --report` simulates on the compile's thread right after the
+compile (`compile_report::simulate_for_report`), so the run integrates the retained
+preparation the stage tabs show; live HRW's export carries the run on screen, or starts
+one exactly as ▶ does and writes the page when it lands (`App::export_after_sim`); a run's
+stop time and tolerance travel on `SimData`. Still to come: the replays (Connections ▶,
+pre() lowering ▶, Reduction ▶, Matching ▶, BLT ▶, Tearing ▶).
 
 **The Index reduction stage's summary** (charter Decision 22, 2026-12-04;
 `index_reduction_view.rs`, drawn above the detailed search and in the report): what the

@@ -399,6 +399,7 @@ fn build_example(
         &c.frames,
         c.construction.as_ref(),
         &c.references,
+        c.simulation.as_ref(),
         Some(walk),
         Some(out.join("examples").join(format!("{name}.html"))),
     )
@@ -418,6 +419,8 @@ struct CompiledSpecimen {
     construction: Option<crate::dae_construction::DaeConstruction>,
     /// Name resolution's records for the specimen's file, from this compile.
     references: crate::source_mentions::SourceReferences,
+    /// The run of this compile's preparation, simulated right after it.
+    simulation: Option<crate::simulation_view::ReportSimulation>,
 }
 
 /// Compile a specimen (relative to `hrw/`) once per build.
@@ -444,10 +447,19 @@ fn compile_cached<'c>(
             ));
         };
         let source = file.display().to_string();
+        let model = model.unwrap_or_else(|| source.clone());
+        // Simulated here, straight after its compile and on its thread, so the run
+        // integrates the preparation this compile's stage tabs show.
+        let simulation = compile_report::simulate_for_report(
+            &compile_report::Target::File(file.clone()),
+            &model,
+            &stages,
+        );
         compiled.insert(
             file.clone(),
             CompiledSpecimen {
-                model: model.unwrap_or_else(|| source.clone()),
+                model,
+                simulation,
                 source,
                 sheet: equation_sheet,
                 stages,
