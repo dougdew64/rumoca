@@ -5961,7 +5961,7 @@ impl App {
                             // **The stage's transformation, above its tree** (charter
                             // Decision 22), for the stages `stage_summaries` covers.
                             if let Some(lines) =
-                                crate::stage_summaries::for_stage(self.stage, stage.value.as_ref())
+                                crate::stage_summaries::for_stage(self.stage, &self.stages)
                             {
                                 for line in lines {
                                     ui.label(line);
