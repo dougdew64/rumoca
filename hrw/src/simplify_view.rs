@@ -213,8 +213,17 @@ impl SimplifyView {
                 if t.name == "quotient_aliases" && !self.classes.is_empty() {
                     let merged: usize = self.classes.iter().map(|c| c.members.len()).sum();
                     what.push_str(&format!(
-                        ", after merging {merged} variables onto {} representatives",
-                        self.classes.len()
+                        ", after merging {} onto {}",
+                        if merged == 1 {
+                            "1 variable".to_owned()
+                        } else {
+                            format!("{merged} variables")
+                        },
+                        if self.classes.len() == 1 {
+                            "1 representative".to_owned()
+                        } else {
+                            format!("{} representatives", self.classes.len())
+                        }
                     ));
                 }
                 what
@@ -229,12 +238,26 @@ impl SimplifyView {
             .find_map(|t| t.equations.1)
             .or(first);
         if changed > 0 && first == last {
-            out.push(format!(
-                "The system kept its {} equations: a merged variable stays a computed variable, \
-                 read through \u{00b1} its representative, so what changed is the equations' \
-                 text.",
-                first.unwrap_or_default()
-            ));
+            // The alias reason only where aliases were merged: another transform keeping the
+            // count is a different fact.
+            let merged_aliases = !self.classes.is_empty()
+                && self
+                    .transforms
+                    .iter()
+                    .any(|t| t.name == "quotient_aliases" && t.changed);
+            out.push(if merged_aliases {
+                format!(
+                    "The system kept its {} equations: a merged variable stays a computed \
+                     variable, read through \u{00b1} its representative, so what changed is the \
+                     equations' text.",
+                    first.unwrap_or_default()
+                )
+            } else {
+                format!(
+                    "The system kept its {} equations; what changed is their text.",
+                    first.unwrap_or_default()
+                )
+            });
         }
         out
     }
@@ -317,7 +340,7 @@ mod tests {
         let summary = view.summary().join("\n");
         assert!(summary.contains("2 of them changed it"), "{summary}");
         assert!(
-            summary.contains("merging 2 variables onto 1 representatives"),
+            summary.contains("merging 2 variables onto 1 representative"),
             "{summary}"
         );
         assert!(summary.contains("kept its 3 equations"), "{summary}");

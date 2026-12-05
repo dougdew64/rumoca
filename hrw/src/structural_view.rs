@@ -35,7 +35,13 @@ pub struct StructuralView {
     pub unmatched_unknowns: Vec<String>,
     /// When it did not: the size of each block of the block-lower-triangular sort.
     pub block_sizes: Vec<usize>,
+    /// Each block's kind, in Rumoca's word (`scalar`, `coupled`, `structured_scalar`),
+    /// aligned with `block_sizes`.
+    pub block_kinds: Vec<String>,
     pub coupled_blocks: usize,
+    /// The kind and message of an error other than a singular system, if Structural
+    /// reported one: the matching sentences do not apply then.
+    pub other_error: Option<(String, String)>,
 }
 
 fn usize_of(v: &Value) -> usize {
@@ -102,8 +108,19 @@ impl StructuralView {
                 .flatten()
                 .filter_map(|n| n.as_str().map(str::to_owned))
                 .collect();
+        } else if let Some(error) = structural.get("error").filter(|e| !e.is_null()) {
+            view.other_error = Some((
+                error["kind"].as_str().unwrap_or("?").to_owned(),
+                error["message"].as_str().unwrap_or_default().to_owned(),
+            ));
         } else {
             view.matched = structural["matching"].as_array().map_or(0, Vec::len);
+            view.block_kinds = structural["blocks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|b| b["kind"].as_str().unwrap_or("?").to_owned())
+                .collect();
             view.block_sizes = structural["blocks"]
                 .as_array()
                 .into_iter()
@@ -113,6 +130,65 @@ impl StructuralView {
             view.coupled_blocks = usize_of(&structural["coupled_block_count"]);
         }
         Some(view)
+    }
+
+    /// The block-lower-triangular order, by block kind: single equations solved one after
+    /// another, coupled blocks (algebraic loops), and structured families Rumoca keeps
+    /// compact.
+    fn blocks_sentence(&self, plural: impl Fn(usize, &str, &str) -> String) -> String {
+        let of_kind = |kind: &str| -> Vec<usize> {
+            self.block_kinds
+                .iter()
+                .zip(&self.block_sizes)
+                .filter(|(k, _)| k.as_str() == kind)
+                .map(|(_, n)| *n)
+                .collect()
+        };
+        let scalar = of_kind("scalar");
+        let coupled = of_kind("coupled");
+        let structured = of_kind("structured_scalar");
+        let known = scalar.len() + coupled.len() + structured.len();
+        let mut parts = Vec::new();
+        if !scalar.is_empty() {
+            parts.push(format!(
+                "{} solved for its own unknown, one after another",
+                plural(scalar.len(), "single equation", "single equations")
+            ));
+        }
+        if !coupled.is_empty() {
+            parts.push(format!(
+                "{} (equations that must be solved together, an algebraic loop), the largest \
+                 of {}",
+                plural(coupled.len(), "coupled block", "coupled blocks"),
+                plural(
+                    coupled.iter().copied().max().unwrap_or(0),
+                    "equation",
+                    "equations"
+                ),
+            ));
+        }
+        if !structured.is_empty() {
+            parts.push(format!(
+                "{} that Rumoca keeps compact as one family ({})",
+                plural(structured.len(), "structured block", "structured blocks"),
+                structured
+                    .iter()
+                    .map(|n| plural(*n, "equation", "equations"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            ));
+        }
+        if known < self.block_sizes.len() {
+            parts.push(format!(
+                "{} of a kind this summary does not know",
+                plural(self.block_sizes.len() - known, "block", "blocks")
+            ));
+        }
+        format!(
+            "Sorting it into block-lower-triangular order gave {}: {}.",
+            plural(self.block_sizes.len(), "block", "blocks"),
+            parts.join("; ")
+        )
     }
 
     /// **What Structural found, in a few sentences**, every count read from the record.
@@ -127,43 +203,48 @@ impl StructuralView {
             plural(self.unknowns, "unknown", "unknowns"),
         );
         if k > 0 {
+            let others = self.unknowns.saturating_sub(k);
             first.push_str(&format!(
-                " The unknowns are {} and the derivatives of {} ({}): during integration a \
+                " The unknowns are {}the derivatives of {} ({}): during integration a \
                  state's value is known at each instant, and the equations must determine \
                  its derivative.",
-                plural(self.unknowns - k, "other variable", "other variables"),
+                if others == 0 {
+                    String::new()
+                } else {
+                    format!(
+                        "{} and ",
+                        plural(others, "other variable", "other variables")
+                    )
+                },
                 plural(k, "state", "states"),
                 self.derivatives.join(", "),
             ));
         }
         out.push(first);
-        if self.unmatched_equations.is_empty() {
+        if let Some((kind, message)) = &self.other_error {
+            out.push(format!(
+                "Structural stopped with an error ({kind}){}: no matching or block order is \
+                 recorded.",
+                if message.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {message}")
+                }
+            ));
+        } else if self.unmatched_equations.is_empty() && self.matched == self.equations {
             out.push(format!(
                 "A maximum matching paired every equation with an unknown of its own ({} of \
                  {}), so the system can be sorted.",
                 self.matched, self.equations
             ));
             if !self.block_sizes.is_empty() {
-                let largest = self.block_sizes.iter().copied().max().unwrap_or(0);
-                let mut sorted = format!(
-                    "Sorting it into block-lower-triangular order gave {}",
-                    plural(self.block_sizes.len(), "block", "blocks"),
-                );
-                if self.coupled_blocks == 0 {
-                    sorted.push_str(
-                        ", each a single equation solved for its own unknown, one after \
-                         another.",
-                    );
-                } else {
-                    sorted.push_str(&format!(
-                        "; {} coupled (their equations must be solved together, an \
-                         algebraic loop), the largest of {}.",
-                        plural(self.coupled_blocks, "is", "are"),
-                        plural(largest, "equation", "equations"),
-                    ));
-                }
-                out.push(sorted);
+                out.push(self.blocks_sentence(plural));
             }
+        } else if self.unmatched_equations.is_empty() {
+            out.push(format!(
+                "A maximum matching paired {} of the {} equations with an unknown of its own.",
+                self.matched, self.equations
+            ));
         } else {
             let d = self.unmatched_equations.len();
             out.push(format!(
@@ -257,7 +338,7 @@ mod tests {
         let value = json!({
             "incidence": { "unknown_names": ["a", "b", "c"], "rows": [{"id": "f_x[0]"}, {"id": "f_x[1]"}, {"id": "f_x[2]"}] },
             "matching": [{}, {}, {}],
-            "blocks": [{ "size": 1 }, { "size": 2 }],
+            "blocks": [{ "kind": "scalar", "size": 1 }, { "kind": "coupled", "size": 2 }],
             "coupled_block_count": 1,
         });
         let summary = StructuralView::build(&value, None)
@@ -268,7 +349,10 @@ mod tests {
             summary.contains("every equation with an unknown of its own (3 of 3)"),
             "{summary}"
         );
-        assert!(summary.contains("gave 2 blocks; 1 is coupled"), "{summary}");
+        assert!(
+            summary.contains("gave 2 blocks: 1 single equation solved for its own unknown, one after another; 1 coupled block"),
+            "{summary}"
+        );
         assert!(summary.contains("the largest of 2 equations"), "{summary}");
     }
 }
