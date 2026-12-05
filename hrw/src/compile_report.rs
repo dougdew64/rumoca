@@ -553,6 +553,22 @@ pub fn replays_json(
             anim.to_json(followable),
         );
     }
+    if offered(StructuralView::TarjanAnim)
+        && !captures.structural.tarjan.is_empty()
+        && let Some(anim) = incidence.as_ref().and_then(|m| {
+            crate::tarjan_anim::TarjanAnimation::from_captured_frames(
+                m,
+                &captures.structural.matching,
+                &captures.structural.tarjan,
+            )
+        })
+    {
+        put(
+            StageKind::Structural,
+            StructuralView::TarjanAnim,
+            anim.to_json(followable),
+        );
+    }
     // Reduction ▶, on Index Reduction, where the stage published a search to step
     // (egui: `is_index_reduction && has_reduction_search`).
     if let Some(value) = stages.index_reduction.value.as_ref()
@@ -3759,6 +3775,105 @@ pub(crate) mod tests {
             out["markers"],
             pairs + step_markers,
             "each pair marked, then the step"
+        );
+    }
+
+    /// **BLT ▶ replays the compile's own SCC search as egui does**, on RcCircuit's real
+    /// compile (a system with a full matching, where egui offers the tab): the tab in
+    /// egui's order; each frame's text egui shows; every node of a closed block coloured,
+    /// and only those, as `scc_membership` assigns them.
+    #[test]
+    #[ignore = "compiles RcCircuit against the MSL (slow)"]
+    fn the_blt_replay_plays_the_compiles_search() {
+        let FromWorker::Compiled {
+            stages,
+            matching_frames,
+            tarjan_frames,
+            ..
+        } = crate::worker::compile_specimen(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/RcCircuit.mo"),
+            crate::msl_roots(),
+        )
+        .unwrap()
+        else {
+            panic!("no compile")
+        };
+        let structural = crate::worker::StructuralFrames {
+            matching: matching_frames,
+            tarjan: tarjan_frames,
+            ..Default::default()
+        };
+        let mut data = report_data("RcCircuit", "RcCircuit.mo", &stages, &[]);
+        data["matrices"] = matrices_json(&stages, &[]);
+        data["replays"] = replays_json(
+            &stages,
+            &ReportCaptures {
+                connection: &[],
+                structural: &structural,
+                pre_lowering: &[],
+            },
+            &[],
+        );
+        let replay = data["replays"]["structural"]["TarjanAnim"].clone();
+        let n = replay["frames"].as_array().unwrap().len();
+        let at = n / 2;
+        let frame = replay["frames"][at].clone();
+        let closed = frame["state"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| s.as_i64().is_some_and(|k| k >= 0))
+            .count();
+        let page = render_html(&data);
+        let driver = format!(
+            r#"<script>
+        (async function () {{
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {{}};
+          document.querySelector('.stage-tab[data-stage="structural"]').click(); await wait(20);
+          out.tabs = Array.from(document.querySelectorAll('#stage-structural .sub-tab')).map((b) => b.textContent);
+          document.querySelector('#stage-structural .sub-tab[data-view="TarjanAnim"]').click(); await wait(30);
+          const sub = document.querySelector('#stage-structural .sub[data-view="TarjanAnim"]');
+          sub.firstChild._seek({at}); await wait(20);
+          out.heading = sub.querySelector('.rp-frame p').textContent;
+          out.closed = sub.querySelector('.rp-frame .rp-strong').textContent;
+          const palette = {palette};
+          out.coloured = Array.from(sub.querySelectorAll('circle.rp-node'))
+            .filter((c) => c.style.fill && c.style.fill !== '{stack}' && !c.style.fill.startsWith('rgba')).length;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        }})();
+        </script>"#,
+            at = at,
+            palette = replay["palette"],
+            stack = replay["stack_fill"].as_str().unwrap()
+        );
+        let result = drive_page(&page, "", &driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(
+            out["tabs"],
+            serde_json::json!([
+                "Spy-plot",
+                "Incidence",
+                "Matching \u{25b6}",
+                "BLT \u{25b6}",
+                "Tree"
+            ]),
+            "egui's order (no Summary: this data carries no structural_view; Tearing ▶ \
+             only where a block was torn)"
+        );
+        assert_eq!(
+            out["heading"],
+            format!(
+                "{}{}",
+                frame["icon"].as_str().unwrap(),
+                frame["heading"].as_str().unwrap()
+            )
+        );
+        assert_eq!(out["closed"], frame["closed"]);
+        assert_eq!(
+            out["coloured"], closed,
+            "exactly the nodes of closed blocks"
         );
     }
 

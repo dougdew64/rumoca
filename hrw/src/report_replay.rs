@@ -26,6 +26,13 @@ pub const REPLAY_CSS: &str = r#"
 .rp-frame .rp-weak { opacity: 0.65; }
 .rp-frame .rp-strong { font-weight: 600; }
 .rp-frame .rp-icon { font-size: 16px; margin-right: 0.4rem; }
+.rp-graph { position: relative; height: 65vh; border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px;
+  overflow: hidden; cursor: grab; user-select: none; }
+.rp-graph svg { width: 100%; height: 100%; display: block; }
+.rp-graph .rp-bg { fill: var(--vscode-input-background, #8881); }
+.rp-graph .rp-edges line { stroke: currentColor; stroke-opacity: 0.25; }
+.rp-graph .rp-node { fill: var(--vscode-button-secondaryBackground, #8884); stroke: currentColor; stroke-opacity: 0.6; }
+.rp-graph .rp-labels text { fill: currentColor; fill-opacity: 0.8; font-family: system-ui, sans-serif; }
 "#;
 
 /// The player and the renderers: `window.hrwReplay(box, replay, render)` draws the
@@ -112,7 +119,123 @@ pub const REPLAY_JS: &str = r#"
     keep._matrix._marks(pairs.concat(f.marks));
   }
 
+  const NS = 'http://www.w3.org/2000/svg';
+  function svg(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.append(e);
+    return e;
+  }
+
+  // **BLT ▶'s graph** (`tarjan_anim::to_json`), drawn once in `keep` as egui lays it out —
+  // nodes on egui's grid, the dependency edges faint — with pan and zoom as on egui's
+  // canvas (drag, scroll, double-click to fit). `_frame(f)` colours it for one frame.
+  function graph(r, keep) {
+    const frame = el('div', 'rp-graph');
+    keep.append(frame);
+    const root = svg('svg', {}, frame);
+    const world = svg('g', {}, root);
+    const [cols, rows] = r.grid;
+    svg('rect', { class: 'rp-bg', x: -1, y: -1, width: cols + 2, height: rows + 2 }, world);
+    const edges = svg('g', { class: 'rp-edges' }, world);
+    for (const [a, b] of r.edges) {
+      svg('line', { x1: r.nodes[a].x, y1: r.nodes[a].y, x2: r.nodes[b].x, y2: r.nodes[b].y, 'vector-effect': 'non-scaling-stroke' }, edges);
+    }
+    const active = svg('line', { 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke' }, world);
+    const nodes = r.nodes.map((n) => {
+      const c = svg('circle', { class: 'rp-node', cx: n.x, cy: n.y, r: 0.3, 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }, world);
+      const t = svg('title', {}, c);
+      t.textContent = n.name || '';
+      return c;
+    });
+    const rings = svg('g', {}, world);
+    const labels = svg('g', { class: 'rp-labels' }, world);
+    r.nodes.forEach((n) => {
+      const t = svg('text', { x: n.x, y: n.y + 0.42, 'text-anchor': 'middle', 'dominant-baseline': 'hanging' }, labels);
+      t.textContent = n.label;
+    });
+    let scale = 1, tx = 0, ty = 0;
+    function apply() {
+      world.setAttribute('transform', `translate(${tx},${ty}) scale(${scale})`);
+      const show = scale >= r.label_zoom;
+      labels.style.display = show ? '' : 'none';
+      labels.setAttribute('font-size', Math.min(scale * 0.2, 14) / scale);
+    }
+    function fit() {
+      const w = frame.clientWidth || 800, h = frame.clientHeight || 500;
+      scale = Math.max(1, Math.min(w / (cols + 2), h / (rows + 2)));
+      tx = (w - (cols + 2) * scale) / 2 + scale; ty = (h - (rows + 2) * scale) / 2 + scale;
+      apply();
+    }
+    frame.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      const b = frame.getBoundingClientRect();
+      const sx = ev.clientX - b.left, sy = ev.clientY - b.top;
+      const next = Math.max(0.5, Math.min(400, scale * Math.exp(-ev.deltaY * 0.0015)));
+      tx = sx - (sx - tx) * (next / scale); ty = sy - (sy - ty) * (next / scale); scale = next; apply();
+    }, { passive: false });
+    let drag = null;
+    frame.addEventListener('mousedown', (ev) => { drag = { x: ev.clientX, y: ev.clientY, tx, ty }; });
+    window.addEventListener('mouseup', () => { drag = null; });
+    frame.addEventListener('mousemove', (ev) => {
+      if (!drag || !ev.buttons) return;
+      tx = drag.tx + ev.clientX - drag.x; ty = drag.ty + ev.clientY - drag.y; apply();
+    });
+    frame.addEventListener('dblclick', fit);
+    fit();
+    if (window.ResizeObserver) {
+      let sized = frame.clientWidth > 0;
+      new ResizeObserver(() => { if (!sized && frame.clientWidth > 0) { sized = true; fit(); } }).observe(frame);
+    }
+    let followed = window.hrwFollowed || null;
+    let current = null;
+    frame._frame = function (f) {
+      current = f;
+      f.state.forEach((k, i) => {
+        const c = nodes[i];
+        c.style.fill = k === null || k === undefined ? '' : k === -1 ? r.stack_fill : r.palette[k % r.palette.length];
+        c.style.stroke = f.visit === i ? r.visit_stroke : '';
+      });
+      if (f.edge) {
+        const a = r.nodes[f.edge.from], b = r.nodes[f.edge.to];
+        active.setAttribute('x1', a.x); active.setAttribute('y1', a.y);
+        active.setAttribute('x2', b.x); active.setAttribute('y2', b.y);
+        active.style.stroke = f.edge.color; active.style.display = '';
+      } else {
+        active.style.display = 'none';
+      }
+      rings.replaceChildren();
+      const hit = new Set((followed && r.follow[followed]) || []);
+      for (const i of hit) {
+        svg('circle', { cx: r.nodes[i].x, cy: r.nodes[i].y, r: 0.36, fill: 'none', stroke: r.tracked_color, 'stroke-width': 2.5, 'vector-effect': 'non-scaling-stroke' }, rings);
+      }
+      Array.from(labels.children).forEach((t, i) => { t.style.fill = hit.has(i) ? r.tracked_color : ''; });
+    };
+    // *Find variable*: egui's gold ring on each node whose equation mentions the name.
+    frame._follow = function (name) { followed = name; if (current) frame._frame(current); };
+    frame.classList.add('mx');
+    return frame;
+  }
+
   window.hrwReplayRenderers = {
+    // **BLT ▶** (`tarjan_anim`): the step, the goal, the blocks closed, and the graph.
+    TarjanAnim(r, i, into, keep) {
+      const f = r.frames[i];
+      const head = el('p');
+      head.append(el('span', 'rp-icon', f.icon), f.heading);
+      into.append(head);
+      const goal = el('p', 'rp-weak');
+      goal.append('Goal: ', r.goal);
+      into.append(goal);
+      const progress = el('p');
+      const closed = el('span', 'rp-strong', f.closed);
+      closed.style.color = r.closed_color;
+      progress.append(closed);
+      for (const note of f.notes) progress.append(' ', el('span', 'rp-weak', note));
+      into.append(progress);
+      if (!keep._graph) keep._graph = graph(r, keep);
+      keep._graph._frame(f);
+    },
     // **Matching ▶** (`matching_anim::frame_text`, `frame_marks`): the step, the goal,
     // how much is matched, and the matrix with the partial matching and the step marked.
     MatchingAnim(r, i, into, keep) {
