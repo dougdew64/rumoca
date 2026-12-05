@@ -38,6 +38,13 @@ pub struct IndexReductionView {
     /// How many equations the given system's matching left over (0 when it sorted).
     pub given_left_over: usize,
     pub given_states: usize,
+    /// The state derivatives among the unknowns of the system it was given (`der(…)` in
+    /// its incidence), when published: the count of state *scalars*, which is what the
+    /// integrated coordinates are compared with.
+    pub given_state_scalars: Option<usize>,
+    /// Whether the stage published its integrated coordinates at all (an empty list is a
+    /// fact; a missing one is not).
+    pub integrated_published: bool,
     /// The residue at the start of each round, with its lane.
     pub rounds: Vec<(String, usize)>,
     /// How the search stopped, in Rumoca's word (`sorted`), if it said.
@@ -70,6 +77,15 @@ impl IndexReductionView {
             given_equations,
             given_left_over,
             given_states: usize_of(&before["n_states"]),
+            given_state_scalars: before["incidence"]["unknown_names"]
+                .as_array()
+                .map(|names| {
+                    names
+                        .iter()
+                        .filter(|n| n.as_str().is_some_and(|n| n.starts_with("der(")))
+                        .count()
+                }),
+            integrated_published: stage["integrated"].is_array(),
             route: stage["route"]
                 .as_array()
                 .into_iter()
@@ -183,19 +199,29 @@ impl IndexReductionView {
         }
         if !self.route.is_empty() {
             let mut chose = format!("Solve lowering's route: {}.", self.route.join(", then "));
-            if !self.integrated.is_empty() {
+            if self.integrated_published {
+                // Scalars against scalars: the coordinates are scalars, and so are the
+                // state derivatives among the given system's unknowns. (`n_states` counts
+                // declared variables: one array state is one variable of many scalars.)
+                let given = match self.given_state_scalars {
+                    Some(n) => format!(
+                        ", where the system it was given had {} among its unknowns",
+                        plural(n, "state derivative", "state derivatives")
+                    ),
+                    None if self.given_states > 0 => format!(
+                        ", where the DAE declared {}",
+                        plural(self.given_states, "state variable", "state variables")
+                    ),
+                    None => String::new(),
+                };
                 chose.push_str(&format!(
-                    " It integrates {} ({}){}.",
+                    " It integrates {}{}{given}.",
                     plural(self.integrated.len(), "coordinate", "coordinates"),
-                    self.integrated.join(", "),
-                    if self.given_states > 0 {
-                        format!(
-                            ", where the DAE declared {}",
-                            plural(self.given_states, "state", "states")
-                        )
-                    } else {
+                    if self.integrated.is_empty() {
                         String::new()
-                    }
+                    } else {
+                        format!(" ({})", self.integrated.join(", "))
+                    },
                 ));
             }
             out.push(chose);
@@ -209,6 +235,13 @@ impl IndexReductionView {
                 plural(merged, "variable", "variables"),
                 plural(classes, "representative", "representatives"),
             ));
+        }
+        if self.handed_on.is_none() {
+            out.push(
+                "It handed no prepared system on: the reduction was not admitted, so the \
+                 compile stops here."
+                    .to_owned(),
+            );
         }
         if let Some((equations, unknowns, blocks, coupled)) = self.handed_on {
             out.push(format!(
@@ -288,7 +321,7 @@ mod tests {
         assert!(s.contains("the search stopped: sorted"), "{s}");
         assert!(s.contains("It tried 2 reductions and kept 1."), "{s}");
         assert!(
-            s.contains("integrates 1 coordinate (x), where the DAE declared 2 states"),
+            s.contains("integrates 1 coordinate (x), where the DAE declared 2 state variables"),
             "{s}"
         );
         assert!(

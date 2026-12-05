@@ -263,8 +263,10 @@ impl DaeConstruction {
                 "continuous equations",
             )
         } else {
+            // A family is one owner standing for many scalar rows: give the rows too, so
+            // "0 continuous equations" does not read as an empty system.
             format!(
-                "{} and {}",
+                "{} and {} ({} in all)",
                 plural(
                     self.sources.len(),
                     "continuous equation",
@@ -275,6 +277,7 @@ impl DaeConstruction {
                     "structured family",
                     "structured families"
                 ),
+                plural(self.dae.continuous_scalar_rows, "scalar row", "scalar rows"),
             )
         };
         let mut out = vec![format!(
@@ -283,10 +286,28 @@ impl DaeConstruction {
         )];
         let from_flat = self.made_from_flat_equations();
         if from_flat > 0 {
-            out.push(format!(
-                "{} came from flat equations, one each.",
-                plural(from_flat, "equation", "equations")
-            ));
+            // Both counts, rather than "one each": a flat row that lowered to several
+            // equations would make that false.
+            let rows: std::collections::BTreeSet<usize> = self
+                .sources
+                .iter()
+                .filter_map(|s| match s {
+                    EquationSource::FlatEquation { row } => Some(*row),
+                    _ => None,
+                })
+                .collect();
+            out.push(if rows.len() == from_flat {
+                format!(
+                    "{} came from flat equations, one each.",
+                    plural(from_flat, "equation", "equations")
+                )
+            } else {
+                format!(
+                    "{} came from {}.",
+                    plural(from_flat, "equation", "equations"),
+                    plural(rows.len(), "flat equation", "flat equations")
+                )
+            });
         }
         let bindings = self.bindings();
         let from_bindings = self
@@ -305,18 +326,18 @@ impl DaeConstruction {
             ));
         }
         for (rows, owners) in &self.families {
+            // One place for the wording, and an empty range treated as uncounted rather
+            // than underflowing `end - 1`.
             let stands_for = match rows {
-                Some(r) => format!("flat equations {}\u{2013}{}", r.start, r.end - 1),
-                None => "flat equations Rumoca could not count".to_owned(),
+                Some(r) if r.len() == 1 => format!("Flat equation {}", r.start),
+                Some(r) if !r.is_empty() => {
+                    format!("Flat equations {}\u{2013}{}", r.start, r.end - 1)
+                }
+                _ => "Flat equations Rumoca could not count".to_owned(),
             };
             out.push(format!(
-                "{} {stands_for} became one structured family ({}), kept compact rather \
-                 than as one equation per element.",
-                if rows.as_ref().is_some_and(|r| r.len() == 1) {
-                    "The flat equation"
-                } else {
-                    "The"
-                },
+                "{stands_for} became one structured family ({}), kept compact rather than as \
+                 one equation per element.",
                 plural(*owners, "continuous owner", "continuous owners"),
             ));
         }
@@ -435,7 +456,9 @@ impl DaeConstruction {
             }
         }
         if parts.is_empty() {
-            "It built no event structure: nothing in this model can trigger an event.".to_owned()
+            // Only what was counted: relations, conditions, roots, time events and event
+            // actions. (Clocks and the rest are the Events tab's, which counts them.)
+            "It built no relation, condition, root surface, time event or event action.".to_owned()
         } else {
             let reinit = if d.reinitializations > 0 {
                 format!(

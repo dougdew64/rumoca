@@ -3,10 +3,11 @@
 //! 21). Computed once here and drawn by live HRW above the tree and by the report at the
 //! top of the stage (Decision 20).
 //!
-//! The stages with readable views of their own (Instantiate, Flatten, DAE, Simplify,
-//! Structural, Index reduction) state their transformation there; this module serves the
-//! rest, one function per stage, each reading only what the stage publishes. A stage with
-//! no function here draws its tree as before.
+//! Every stage's Summary tab draws these (Doug, 2026-12-04), except DAE (DAE
+//! construction's summary), Simplify (its view's), and Structural and Index reduction
+//! (their views'): one function per stage, each reading only what the stage publishes
+//! and, where the transformation is best stated as a change, the record of the stage it
+//! was handed (`input_of`). A stage with no function here has no Summary tab.
 
 use serde_json::Value;
 
@@ -190,9 +191,23 @@ fn resolve(v: &Value, parse: Option<&Value>) -> Option<Vec<String>> {
         before.binders = binders(class);
         before
     });
-    let mut out = vec![format!(
-        "Resolve resolved {name}: it gave {} of {} a DefId and {} of {} a DefId, and bound \
-         {} of their {} to definitions{}.",
+    let refused_here = refused(v);
+    let mut out = Vec::new();
+    if refused_here {
+        out.push(
+            "Resolve refused, so the compile stops here; its diagnostics are shown with the \
+             stage. What follows is what the tree it recovered carries."
+                .to_owned(),
+        );
+    }
+    out.push(format!(
+        "{} {name}: it gave {} of {} a DefId and {} of {} a DefId, and bound {} of their {} to \
+         definitions{}.",
+        if refused_here {
+            "In"
+        } else {
+            "Resolve resolved"
+        },
         after.classes_with_def,
         plural(after.classes, "class", "classes"),
         after.components_with_def,
@@ -207,7 +222,7 @@ fn resolve(v: &Value, parse: Option<&Value>) -> Option<Vec<String>> {
         } else {
             String::new()
         },
-    )];
+    ));
     if let Some(before) = before {
         let carried = before.classes_with_def
             + before.components_with_def
@@ -231,13 +246,6 @@ fn resolve(v: &Value, parse: Option<&Value>) -> Option<Vec<String>> {
          reference Resolve cannot resolve is reported as an error."
             .to_owned(),
     );
-    if refused(v) {
-        out.push(
-            "Resolve refused, so the compile stops here; its diagnostics are shown with the \
-             stage."
-                .to_owned(),
-        );
-    }
     Some(out)
 }
 
@@ -308,7 +316,7 @@ fn typecheck(v: &Value, instantiate: Option<&Value>) -> Option<Vec<String>> {
         ),
         format!(
             "{} of {} component type ids now name an entry in those tables; the components \
-             declare {} ({} primitive components).",
+             declare {} ({} of a primitive type).",
             typed_components(v),
             components.len(),
             plural(type_names.len(), "distinct type", "distinct types"),
@@ -424,7 +432,35 @@ fn and_list(items: &[String]) -> String {
     }
 }
 
-/// Counts by key, in first-seen order, worded as "N key".
+/// Counts of variability keywords, worded "1 parameter", "27 parameters" (`discrete` has
+/// no plural).
+fn tally_variability(keys: impl Iterator<Item = String>) -> Vec<String> {
+    counts(keys)
+        .into_iter()
+        .map(|(k, n)| {
+            if n == 1 || k == "discrete" {
+                format!("{n} {k}")
+            } else {
+                format!("{n} {k}s")
+            }
+        })
+        .collect()
+}
+
+/// Counts by key, in first-seen order.
+fn counts(keys: impl Iterator<Item = String>) -> Vec<(String, usize)> {
+    let mut counts: Vec<(String, usize)> = Vec::new();
+    for key in keys {
+        match counts.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((key, 1)),
+        }
+    }
+    counts
+}
+
+/// Counts by key, in first-seen order, worded as "N key" — for Rumoca's own names (such
+/// as an equation origin), which are not pluralised.
 fn tally(keys: impl Iterator<Item = String>) -> Vec<String> {
     let mut counts: Vec<(String, usize)> = Vec::new();
     for key in keys {
@@ -460,7 +496,7 @@ fn instantiate(v: &Value) -> Option<Vec<String>> {
         components.len() - primitive,
         plural(classes.len(), "class instance", "class instances"),
     )];
-    let prefixed = tally(
+    let prefixed = tally_variability(
         components
             .values()
             .filter_map(|c| variability(&c["variability"])),
@@ -478,8 +514,12 @@ fn instantiate(v: &Value) -> Option<Vec<String>> {
     let disabled = names(&v["disabled_components"]);
     if !disabled.is_empty() {
         out.push(format!(
-            "{} disabled, their condition false: {}.",
-            plural(disabled.len(), "component is", "components are"),
+            "{}: {}.",
+            plural(
+                disabled.len(),
+                "component is disabled, its condition false",
+                "components are disabled, their condition false"
+            ),
             disabled.join(", ")
         ));
     }
@@ -543,7 +583,7 @@ fn flatten(v: &Value, typecheck: Option<&Value>) -> Option<Vec<String>> {
             ),
         ));
     }
-    let prefixed = tally(
+    let prefixed = tally_variability(
         variables
             .values()
             .filter_map(|x| variability(&x["variability"])),
@@ -701,9 +741,12 @@ fn initialization(v: &Value) -> Option<Vec<String>> {
     }
     if manifold > 0 {
         out.push(format!(
-            "{} at the end of the residual {} retained manifold rows.",
-            plural(manifold, "row", "rows"),
-            if manifold == 1 { "is a" } else { "are" }
+            "{}.",
+            plural(
+                manifold,
+                "row at the end of the residual is a retained manifold row",
+                "rows at the end of the residual are retained manifold rows"
+            )
         ));
     }
     out.push(
@@ -1339,8 +1382,100 @@ mod tests {
         }
     }
 
+    /// A count of one with a plural noun ("1 variables"): the shape tonight's sweep
+    /// found on real specimens. Nouns these summaries use.
+    fn plural_after_one(s: &str) -> Option<String> {
+        const NOUNS: &[&str] = &[
+            "equations",
+            "variables",
+            "representatives",
+            "components",
+            "states",
+            "blocks",
+            "rows",
+            "coordinates",
+            "rounds",
+            "reductions",
+            "unknowns",
+            "parameters",
+            "derivatives",
+            "classes",
+            "instances",
+            "relations",
+            "conditions",
+            "actions",
+        ];
+        let words: Vec<&str> = s
+            .split(|c: char| !c.is_alphanumeric() && c != '_')
+            .collect();
+        words
+            .windows(2)
+            .find_map(|w| (w[0] == "1" && NOUNS.contains(&w[1])).then(|| format!("1 {}", w[1])))
+    }
+
+    /// **Every summary builder, on every specimen's real records** — Initialization and
+    /// Events here, and Simplify's, Structural's and Index reduction's views — reads its
+    /// record without a plural error, and without the false sentences the 2026-12-04 sweep
+    /// found: Structural calling a structured block "a single equation", Simplify giving
+    /// the alias reason when no alias was merged, Index reduction comparing coordinates
+    /// with declared state variables.
+    #[test]
+    fn every_specimen_summary_reads_its_records_accurately() {
+        let mut lines: Vec<(String, String)> = Vec::new();
+        for kind in [StageKind::Initialization, StageKind::Events] {
+            for (name, v, input) in specimen_records(kind) {
+                if let Some(l) = summarise(kind, Some(&v), input.as_ref()) {
+                    lines.push((format!("{name} {kind:?}"), l.join("\n")));
+                }
+            }
+        }
+        for (name, v, _) in specimen_records(StageKind::Simplify) {
+            if let Some(view) = crate::simplify_view::SimplifyView::build(&v) {
+                let s = view.summary().join("\n");
+                if s.contains("a merged variable stays") {
+                    assert!(
+                        !view.classes.is_empty(),
+                        "{name}: the alias reason with no alias merged: {s}"
+                    );
+                }
+                lines.push((format!("{name} Simplify"), s));
+            }
+        }
+        for (name, v, _) in specimen_records(StageKind::Structural) {
+            if let Some(view) = crate::structural_view::StructuralView::build(&v, None) {
+                let s = view.summary().join("\n");
+                if view.block_kinds.iter().any(|k| k != "scalar") {
+                    assert!(!s.contains("each a single equation"), "{name}: {s}");
+                }
+                lines.push((format!("{name} Structural"), s));
+            }
+        }
+        for (name, v, _) in specimen_records(StageKind::IndexReduction) {
+            if let Some(view) = crate::index_reduction_view::IndexReductionView::build(&v) {
+                let s = view.summary().join("\n");
+                assert!(
+                    !s.contains("where the DAE declared") || view.given_state_scalars.is_none(),
+                    "{name}: {s}"
+                );
+                lines.push((format!("{name} Index reduction"), s));
+            }
+        }
+        assert!(lines.len() > 80, "only {} summaries read", lines.len());
+        for (name, s) in &lines {
+            println!("{name}:\n{s}\n");
+            assert!(
+                plural_after_one(s).is_none(),
+                "{name}: {:?} in {s}",
+                plural_after_one(s)
+            );
+        }
+    }
+
     #[test]
     fn a_stage_without_a_summary_draws_none() {
+        // DAE's Summary is DAE construction's, not this module's.
+        assert!(summarise(StageKind::Dae, Some(&json!({})), None).is_none());
+        // A record without the fields a summary reads gives none, rather than zeros.
         assert!(summarise(StageKind::Flatten, Some(&json!({})), None).is_none());
     }
 }

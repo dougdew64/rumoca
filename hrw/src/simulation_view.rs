@@ -80,13 +80,25 @@ pub(crate) fn x_span(data: &SimData) -> Option<(f64, f64)> {
 pub(crate) fn settings_sentence(t_end: f64, tolerance: Option<f64>) -> String {
     format!(
         "Simulated to t = {t_end}, with {}.",
-        match tolerance {
-            None => "the model's tolerance (its experiment annotation, or the solver default \
-                     when it declares none)"
-                .to_owned(),
-            Some(t) => format!("tolerance {t:e}, overriding the model's"),
-        }
+        tolerance_phrase(tolerance)
     )
+}
+
+/// What a run that failed was asked to do: its settings, without claiming it simulated.
+pub(crate) fn failed_settings_sentence(t_end: f64, tolerance: Option<f64>) -> String {
+    format!(
+        "Asked to simulate to t = {t_end}, with {}.",
+        tolerance_phrase(tolerance)
+    )
+}
+
+fn tolerance_phrase(tolerance: Option<f64>) -> String {
+    match tolerance {
+        None => "the model's tolerance (its experiment annotation, or the solver default when \
+                 it declares none)"
+            .to_owned(),
+        Some(t) => format!("tolerance {t:e}, overriding the model's"),
+    }
 }
 
 /// **What the run did, in a few sentences** (the Simulation tab's Summary, on both
@@ -124,7 +136,7 @@ pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
         steps.len()
     ));
     out.push(if restarts == 0 {
-        "Integration ran without a restart.".to_owned()
+        "No step began inside a step already taken: integration never went back.".to_owned()
     } else {
         format!(
             "Integration restarted {restarts} time{}: each time, a step began inside a step \
@@ -169,10 +181,11 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
         });
     };
     let settings = match &sim.result {
-        Ok(data) => Some((data.t_end, data.tolerance)),
-        Err(_) => sim.settings,
-    }
-    .map(|(t_end, tolerance)| settings_sentence(t_end, tolerance));
+        Ok(data) => Some(settings_sentence(data.t_end, data.tolerance)),
+        Err(_) => sim
+            .settings
+            .map(|(t_end, tolerance)| failed_settings_sentence(t_end, tolerance)),
+    };
     let data = match &sim.result {
         Err(e) => {
             return json!({ "simulated": false, "settings": settings, "error": e });
@@ -333,7 +346,7 @@ mod tests {
             j["settings"]
                 .as_str()
                 .unwrap()
-                .starts_with("Simulated to t = 2, with the model's tolerance")
+                .starts_with("Asked to simulate to t = 2, with the model's tolerance")
         );
         let unknown = ReportSimulation {
             result: Err("diverged".to_owned()),
