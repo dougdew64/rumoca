@@ -1503,7 +1503,14 @@ mod tests {
         /// frame loop must poll it, as it polls the live-debug handshake
         /// (`pending_live_debug`, already here). It is one `Option` of a grouping
         /// struct, `PendingReportOpen`, rather than loose fields.
-        const MAX_APP_FIELDS: usize = 61;
+        ///
+        /// **Raised to 62 on 2026-12-04 for `export_after_sim`**: an export waiting for a
+        /// simulation to land, so the report carries the Simulation tab's run (Doug: the
+        /// report includes simulation). Like `report_open` it belongs to the export, not
+        /// to a pane, and the worker-message loop must act on it when `Simulated`
+        /// arrives. The run's settings, which first came with it as a second field, went
+        /// onto `SimData` instead: what a run used belongs to the run.
+        const MAX_APP_FIELDS: usize = 62;
 
         let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
             .expect("app.rs must be readable");

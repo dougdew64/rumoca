@@ -241,6 +241,12 @@ pub(crate) fn restarted_inside(rows: &[StepRow], i: usize) -> Option<f64> {
         .map(|r| r.start)
 }
 
+/// The trajectory label's decimal places for time and value, published so the compilation
+/// report prints exactly what this label prints (`simulation_view::to_json`).
+pub(crate) const TRAJECTORY_T_DECIMALS: usize = 6;
+/// See [`TRAJECTORY_T_DECIMALS`].
+pub(crate) const TRAJECTORY_VALUE_DECIMALS: usize = 12;
+
 /// The hover label for a **trajectory** series.
 ///
 /// Twelve decimal places because the question this is built for is *"is this value exactly
@@ -253,8 +259,19 @@ pub(crate) fn trajectory_label(
     cursor: (f64, f64),
 ) -> String {
     match index.and_then(|i| times.get(i).map(|t| (i, *t))) {
-        Some((_, t)) => format!("{series}\nt = {t:.6}\nvalue = {:.12}", cursor.1),
-        None => format!("t = {:.6}\nvalue = {:.12}", cursor.0, cursor.1),
+        Some((_, t)) => format!(
+            "{series}\nt = {t:.tp$}\nvalue = {:.vp$}",
+            cursor.1,
+            tp = TRAJECTORY_T_DECIMALS,
+            vp = TRAJECTORY_VALUE_DECIMALS
+        ),
+        None => format!(
+            "t = {:.tp$}\nvalue = {:.vp$}",
+            cursor.0,
+            cursor.1,
+            tp = TRAJECTORY_T_DECIMALS,
+            vp = TRAJECTORY_VALUE_DECIMALS
+        ),
     }
 }
 

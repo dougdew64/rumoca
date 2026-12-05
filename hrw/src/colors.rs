@@ -272,6 +272,25 @@ pub fn semantic_color(
 /// Grid line alpha multiplier for canvas matrix views.
 pub const GRID_ALPHA: f32 = 0.3;
 
+const GOLDEN_RATIO: f32 = 0.618_034;
+
+/// The colour for simulation series `i` — egui_plot's own auto-colour palette
+/// (golden-ratio hue, `Hsva`), replicated so we can pin it explicitly. We must:
+/// a variable plotted as several segments (broken at discontinuities) would else
+/// take a different auto-colour per segment. Keyed on the variable index, this
+/// equals the colour egui_plot picked when each variable was a single line.
+///
+/// The **golden-ratio hue trick**: multiplying the series index by the golden
+/// ratio (0.618...) and using the fractional part as a hue angle produces
+/// colors that are maximally spread around the color wheel. Each new series
+/// lands as far as possible from all previous ones in hue space, giving
+/// visually distinct colors without a hand-picked palette. `Hsva` constructs
+/// a color from Hue/Saturation/Value/Alpha; egui wraps hue mod 1.0
+/// automatically.
+pub fn series_color(i: usize) -> Color32 {
+    eframe::egui::ecolor::Hsva::new(i as f32 * GOLDEN_RATIO, 0.85, 0.5, 1.0).into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

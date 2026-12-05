@@ -378,6 +378,7 @@ impl App {
             copy_sink: Default::default(),
             // `None` is the shipped default: HRW overrides no model's tolerance.
             sim_tolerance: None,
+            export_after_sim: None,
             last_selection: None,
             worker: Worker {
                 tx,
@@ -3067,6 +3068,8 @@ fn the_simulation_bridge_file_follows_the_data() {
             state_coordinate: Vec::new(),
             has_discontinuities: false,
             solver_steps: vec![],
+            t_end: 1.0,
+            tolerance: None,
         }),
     })
     .unwrap();
@@ -3103,6 +3106,8 @@ fn the_simulation_bridge_file_follows_the_data() {
         state_coordinate: Vec::new(),
         has_discontinuities: false,
         solver_steps: vec![],
+        t_end: 1.0,
+        tolerance: None,
     }));
     assert!(sim_file.exists(), "fixture for the next transition");
     app.start_simulation();
@@ -3119,6 +3124,8 @@ fn the_simulation_bridge_file_follows_the_data() {
         state_coordinate: Vec::new(),
         has_discontinuities: false,
         solver_steps: vec![],
+        t_end: 1.0,
+        tolerance: None,
     }));
     assert!(sim_file.exists(), "fixture for the last transition");
     app.clear_specimen_state(false);
@@ -3147,6 +3154,8 @@ fn drain_worker_simulated_ok_stores_data() {
             state_coordinate: Vec::new(),
             has_discontinuities: false,
             solver_steps: vec![],
+            t_end: 1.0,
+            tolerance: None,
         }),
     })
     .unwrap();
@@ -6152,6 +6161,8 @@ fn open_resets_all_specimen_state() {
         state_coordinate: Vec::new(),
         has_discontinuities: false,
         solver_steps: vec![],
+        t_end: 1.0,
+        tolerance: None,
     });
     app.sim_error = Some("stale error".into());
     app.sim_running = true;
@@ -7992,4 +8003,60 @@ fn the_def_index_labels_only_the_stage_that_issued_it() {
         assert!(app.def_index_for(Some(stage)).is_empty(), "{stage:?}");
     }
     assert!(app.def_index_for(None).is_empty());
+}
+
+/// **An export carries the Simulation tab's run, and starts none of its own** (Doug,
+/// 2026-12-04): with no run on screen it starts one exactly as ▶ does and writes nothing
+/// yet; when the run lands, the page is written with it, stating the settings the run
+/// used. Must-fire: a report written before the run would say "not simulated".
+#[test]
+fn an_export_waits_for_the_simulation_and_carries_it() {
+    use crate::compile_report::data_path;
+    let _stages = crate::ui_tests::StageFiles::preserved();
+    let bridge = std::env::temp_dir().join(format!("hrw-export-sim-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&bridge);
+    let (mut app, tx) = App::test_with_sender();
+    let path = PathBuf::from("/m/Rover.mo");
+    app.selected = Some(path.clone());
+    app.model = Some("Rover".to_owned());
+    app.stages.solve_lowering = Stage::ok(serde_json::json!({ "lowered": true }));
+    app.sim_t_end = 3.0;
+
+    app.export_compilation_report(&bridge);
+    let page = bridge.join("reports").join("Rover.html");
+    assert!(app.sim_running, "the export started the run ▶ would start");
+    assert!(app.export_after_sim.is_some());
+    assert!(!page.exists(), "nothing is written before the run lands");
+
+    // The slider moves while the run is in flight; the report states what the run used.
+    app.sim_t_end = 9.0;
+    tx.send(FromWorker::Simulated {
+        path,
+        result: Ok(SimData {
+            times: vec![0.0, 3.0],
+            names: vec!["x".into()],
+            data: vec![vec![0.0, 1.0]],
+            n_states: 1,
+            is_state: Vec::new(),
+            state_coordinate: Vec::new(),
+            has_discontinuities: false,
+            solver_steps: vec![],
+            t_end: 3.0,
+            tolerance: None,
+        }),
+    })
+    .unwrap();
+    app.drain_worker();
+    assert!(app.export_after_sim.is_none());
+    let data: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(data_path(&page)).unwrap()).unwrap();
+    assert_eq!(data["simulation"]["simulated"], true);
+    assert!(
+        data["simulation"]["settings"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("Simulated to t = 3,")),
+        "{}",
+        data["simulation"]
+    );
+    let _ = std::fs::remove_dir_all(&bridge);
 }

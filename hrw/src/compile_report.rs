@@ -192,6 +192,8 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         rumoca_core::source_id_for_name(&source),
     );
     let model = model.unwrap_or_else(|| source.clone());
+    // The Simulation tab's run, on this thread right after the compile.
+    let simulation = simulate_for_report(&args.target, &model, &stages);
     let walk = match &args.walk {
         Some(file) => Some(read_walk(file)?),
         None => None,
@@ -222,6 +224,7 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         )
         .as_ref(),
         &references,
+        simulation.as_ref(),
         walk.as_ref(),
         out,
     )
@@ -249,6 +252,7 @@ pub fn export_report(
     frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
     construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
+    simulation: Option<&crate::simulation_view::ReportSimulation>,
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
     export_report_with_walk(
@@ -259,6 +263,7 @@ pub fn export_report(
         frames,
         construction,
         references,
+        simulation,
         None,
         out,
     )
@@ -274,6 +279,7 @@ pub fn export_report_with_walk(
     frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
     construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
+    simulation: Option<&crate::simulation_view::ReportSimulation>,
     walk: Option<&Walk>,
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
@@ -336,6 +342,16 @@ pub fn export_report_with_walk(
     {
         data["structural_view"] = view.to_json();
     }
+    // The Simulation tab (`crate::simulation_view`): the run this report carries, or why
+    // there is none.
+    data["simulation"] = crate::simulation_view::to_json(
+        simulation,
+        stages
+            .solve_lowering
+            .value
+            .is_none()
+            .then_some(NOT_SIMULATED_NO_LOWERING),
+    );
     // Spy-plot and Incidence (`crate::report_matrix`), offered by the predicate live HRW's
     // tab row uses (`App::structural_view_offered_by_record`), from the report each
     // egui pane reads (`App::matrix_reports`: the reduced system on Index Reduction, with
@@ -434,6 +450,33 @@ pub fn export_report_with_walk(
     std::fs::write(&out, render_html(&data))
         .map_err(|e| format!("write {}: {e}", out.display()))?;
     Ok(out)
+}
+
+/// Why a report carries no simulation when the compile stopped short of one.
+pub const NOT_SIMULATED_NO_LOWERING: &str =
+    "Not simulated: the compile did not reach solve lowering, so there is nothing to integrate.";
+
+/// **Simulate what a report compiled**, headlessly, to the default stop time with the
+/// model's own tolerance. Called on the compile's thread right after the compile, so the run
+/// integrates the preparation the stage tabs show (the retained runtime,
+/// `worker::simulate`). `None` when the compile did not reach solve lowering.
+pub fn simulate_for_report(
+    target: &Target,
+    model: &str,
+    stages: &StageBundle,
+) -> Option<crate::simulation_view::ReportSimulation> {
+    stages.solve_lowering.value.as_ref()?;
+    let t_end = crate::worker::DEFAULT_SIM_T_END;
+    let result = match target {
+        Target::File(file) => {
+            crate::worker::simulate_specimen(file, model, t_end, crate::msl_roots())
+        }
+        Target::Msl(name) => crate::worker::simulate_library_model(name, t_end, crate::msl_roots()),
+    };
+    Some(crate::simulation_view::ReportSimulation {
+        result,
+        settings: Some((t_end, None)),
+    })
 }
 
 /// **Spy-plot and Incidence for Structural and Index Reduction**, as each egui pane
@@ -1061,15 +1104,17 @@ pub fn render_html(data: &serde_json::Value) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Compilation: {title}</title>\n<style>{CSS}{source_css}{matrix_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
+         <title>Compilation: {title}</title>\n<style>{CSS}{source_css}{matrix_css}{plot_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
-         <script>{source_js}</script>\n<script>{matrix_js}</script>\n<script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
+         <script>{source_js}</script>\n<script>{matrix_js}</script>\n<script>{plot_js}</script>\n<script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
         title = escape_html(title),
         data = embeddable_json(data),
         source_css = crate::report_source::SOURCE_PANEL_CSS,
         matrix_css = crate::report_matrix::matrix_css(),
         matrix_js = crate::report_matrix::MATRIX_JS,
+        plot_css = crate::report_plot::PLOT_CSS,
+        plot_js = crate::report_plot::PLOT_JS,
         source_js = crate::report_source::SOURCE_PANEL_JS,
         view_css = crate::flatten_view::FLATTEN_VIEW_CSS,
         instance_css = crate::instance_view::INSTANCE_VIEW_CSS,
@@ -1160,6 +1205,7 @@ h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .stage-tabs button.side-toggle { margin-right: 0.5rem; opacity: 0.6; }
 .stage-tabs button.side-toggle.on { opacity: 1; }
 .stage-tab .dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: currentColor; }
+.stage-tab.none .dot { color: #8888; }
 .stage-tab.ok .dot { color: #2e9d57; } .stage-tab.flagged .dot { color: #c98a00; } .stage-tab.failed .dot { color: #d14343; }
 .stage-tab .name { color: var(--vscode-foreground, CanvasText); }
 .stage { margin: 0.5rem 0; }
@@ -1659,6 +1705,13 @@ const JS: &str = r#"
       }
       body.append(box);
     },
+    // The Simulation tab (`report_plot`).
+    Plots(body) {
+      const box = el('div');
+      body.append(box);
+      window.hrwDrawSimulation(box, sim);
+      if (box._follow) box._follow(followed);
+    },
     SpyPlot(body, stage) { drawMatrices(body, stage, 'spy'); },
     Incidence(body, stage) { drawMatrices(body, stage, 'incidence'); },
     Tree(body, stage) {
@@ -1683,13 +1736,25 @@ const JS: &str = r#"
 
   const stageEls = {};
   let shown = null;
-  for (const stage of data.stages) {
+  // **The Simulation tab**, after the compilation stages as in egui: the run this report
+  // carries (`simulation_view::to_json`). Its dot says whether it ran, failed or was not
+  // run.
+  const sim = data.simulation || { simulated: false, not_run: 'This report was written without a simulation run.' };
+  const simulationTab = {
+    key: 'simulation', name: 'Simulation', simulation: true,
+    outcome: sim.simulated ? 'ok' : sim.error ? 'failed' : 'none',
+    provenance: sim.simulated || sim.error ? 'solver' : '', note: null, value: null,
+  };
+  for (const stage of data.stages.concat([simulationTab])) {
     const tab = el('button', 'stage-tab ' + stage.outcome);
     tab.dataset.stage = stage.key;
     tab.dataset.stageName = stage.name;
     tab.title = stage.outcome + (stage.note ? ` — ${stage.note}` : '');
     const chip = el('span', 'follow-count');
-    tab.append(el('span', 'dot'), el('span', 'name', stage.name), chip, addButton());
+    // No `+` on Simulation yet: an item names a node of a stage's value, which the run
+    // is not.
+    tab.append(el('span', 'dot'), el('span', 'name', stage.name), chip);
+    if (!stage.simulation) tab.append(addButton());
     stageTabs.append(tab);
 
     const d = el('div', 'stage');
@@ -1703,7 +1768,9 @@ const JS: &str = r#"
     d.append(head);
     if (stage.note) d.append(el('div', 'note', stage.note));
     // The sub-view row, only when egui would draw one (two or more tabs).
-    const row = (data.tabs && data.tabs[stage.key]) || [{ view: 'Tree', label: 'Tree' }];
+    const row = stage.simulation
+      ? [{ view: 'Plots', label: 'Plots' }]
+      : (data.tabs && data.tabs[stage.key]) || [{ view: 'Tree', label: 'Tree' }];
     const subTabs = el('div', 'sub-tabs');
     if (row.length > 1) d.append(subTabs);
     const bodies = {};
@@ -1865,7 +1932,7 @@ const JS: &str = r#"
     }
     root.classList.toggle('following', !!followed);
     markNames(root);
-    for (const box of root.querySelectorAll('.mx, .sheet')) if (box._follow) box._follow(followed);
+    for (const box of root.querySelectorAll('.mx, .sheet, .sim')) if (box._follow) box._follow(followed);
     if (followed) {
       const inStages = hits.filter((h) => !h.source);
       const stages = new Set(inStages.map((h) => h.stage)).size;
@@ -2327,6 +2394,21 @@ pub(crate) mod tests {
             "RcCircuit compiles through DAE construction"
         );
         assert!(dae["value"].is_object());
+        // **The report simulates what it compiled**, on the compile's thread, to the
+        // default stop time: a real run, with real samples and the settings it used.
+        let sim = &data["simulation"];
+        assert_eq!(sim["simulated"], true, "{sim}");
+        assert!(sim["times"].as_array().is_some_and(|t| t.len() > 2));
+        assert!(
+            sim["settings"]
+                .as_str()
+                .is_some_and(|s| s.starts_with(&format!(
+                    "Simulated to t = {},",
+                    crate::worker::DEFAULT_SIM_T_END
+                ))),
+            "{}",
+            sim["settings"]
+        );
 
         // The JSON beside the page is the page's own data, so the hook resolves
         // an item against exactly what Doug was looking at.
@@ -2554,7 +2636,11 @@ pub(crate) mod tests {
             </script>"#,
         );
         let plain: serde_json::Value = serde_json::from_str(&plain).unwrap();
-        assert_eq!(plain["stages"], StageKind::COMPILATION.len());
+        assert_eq!(
+            plain["stages"],
+            StageKind::COMPILATION.len() + 1,
+            "the compilation stages and Simulation"
+        );
         assert_eq!(plain["gather"], false);
         assert_eq!(plain["add_shown"], false);
     }
@@ -3222,6 +3308,133 @@ pub(crate) mod tests {
             "the link goes back"
         );
         assert_eq!(out["flat_lit"], serde_json::json!(["1"]));
+    }
+
+    /// **The Simulation tab draws as egui's pane does**: the tab after the compilation
+    /// stages; the settings the run used; the trajectory plot and, below *Solver
+    /// diagnostics*, the step-size and order plots; a step's hover is its Rust label; the
+    /// legend hides a curve; *Find variable* draws the followed series gold and three wide;
+    /// and the three x axes move together. A report with no run says why.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_simulation_tab_draws_as_egui_does() {
+        use crate::plot_labels::StepRow;
+        let steps = vec![
+            StepRow {
+                start: 0.0,
+                t: 0.4,
+                h: 0.4,
+                order: 1,
+            },
+            StepRow {
+                start: 0.4,
+                t: 1.0,
+                h: 0.6,
+                order: 2,
+            },
+        ];
+        let sim = crate::simulation_view::ReportSimulation {
+            result: Ok(crate::worker::SimData {
+                times: vec![0.0, 0.5, 1.0],
+                names: vec!["x".to_owned(), "y".to_owned()],
+                data: vec![vec![0.0, 1.0, 2.0], vec![2.0, 1.0, 0.0]],
+                n_states: 1,
+                is_state: vec![true, false],
+                state_coordinate: vec![None, None],
+                has_discontinuities: false,
+                solver_steps: steps.clone(),
+                t_end: 1.0,
+                tolerance: None,
+            }),
+            settings: None,
+        };
+        let mut data = follow_fixture();
+        data["simulation"] = crate::simulation_view::to_json(Some(&sim), None);
+        let label = crate::plot_labels::solver_step_label(&steps, Some(1), (1.0, 0.6));
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const tabs = Array.from(document.querySelectorAll('.stage-tab'));
+          out.last_tab = tabs[tabs.length - 1].textContent;
+          tabs[tabs.length - 1].click(); await wait(50);
+          const box = document.querySelector('#stage-simulation .sim');
+          out.settings = box.querySelector('p').textContent;
+          out.plots = box.querySelectorAll('.sim-plot').length;
+          out.heading = box.querySelector('.sim-heading').textContent;
+          const curves = () => box.querySelectorAll('.sim-plot')[0].querySelectorAll('path.curve').length;
+          out.curves = curves();
+          box.querySelector('.sim-legend-items span').click(); await wait(20);
+          out.curves_hidden = curves();
+          box.querySelector('.sim-legend-items span').click(); await wait(20);
+          const input = document.querySelector('.follow input');
+          input.value = 'x'; input.dispatchEvent(new Event('change')); await wait(20);
+          out.gold = Array.from(box.querySelectorAll('.sim-plot')[0].querySelectorAll('path.curve'))
+            .filter((p) => p.getAttribute('stroke-width') === '3').length;
+          // Hover the step-size plot at t = 0.7, inside step 1.
+          const h = box.querySelectorAll('.sim-plot')[1];
+          const r = h.getBoundingClientRect();
+          const px = 64 + 0.7 * (r.width - 64 - 12);
+          h.dispatchEvent(new MouseEvent('mousemove', { clientX: r.left + px, clientY: r.top + 40, bubbles: true }));
+          await wait(20);
+          out.tip = h.querySelector('.sim-tip').textContent;
+          // Zoom one plot; all three x axes follow.
+          const firstTick = (i) => box.querySelectorAll('.sim-plot')[i].querySelector('.axis text').textContent;
+          h.dispatchEvent(new WheelEvent('wheel', { deltaY: -600, clientX: r.left + px, clientY: r.top + 40, bubbles: true, cancelable: true }));
+          await wait(20);
+          out.ticks = [0, 1, 2].map(firstTick);
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["last_tab"], "Simulation");
+        assert_eq!(
+            out["settings"],
+            crate::simulation_view::settings_sentence(1.0, None)
+        );
+        assert_eq!(out["plots"], 3);
+        assert_eq!(out["heading"], crate::simulation_view::DIAGNOSTICS_HEADING);
+        assert_eq!(out["curves"], 2);
+        assert_eq!(
+            out["curves_hidden"], 1,
+            "the legend hides a curve, as egui's does"
+        );
+        assert_eq!(out["gold"], 1, "the followed series, three wide");
+        assert_eq!(out["tip"], label, "the step's Rust label");
+        assert!(
+            out["ticks"][0] == out["ticks"][1] && out["ticks"][1] == out["ticks"][2],
+            "linked x axes: {}",
+            out["ticks"]
+        );
+        assert_ne!(out["ticks"][0], "0", "the zoom moved them");
+
+        // No run: the tab says why.
+        let mut data = follow_fixture();
+        data["simulation"] = crate::simulation_view::to_json(None, Some(NOT_SIMULATED_NO_LOWERING));
+        let page = render_html(&data);
+        let result = drive_page(
+            &page,
+            "",
+            r#"<script>
+              (async function () {
+                document.querySelector('.stage-tab[data-stage="simulation"]').click();
+                await new Promise((r) => setTimeout(r, 30));
+                document.getElementById('test-result').textContent = JSON.stringify({
+                  text: document.querySelector('#stage-simulation .sim').textContent,
+                  dot: document.querySelector('.stage-tab[data-stage="simulation"]').className,
+                });
+              })();
+            </script>"#,
+        );
+        let out: serde_json::Value = serde_json::from_str(&result).unwrap();
+        assert_eq!(out["text"], NOT_SIMULATED_NO_LOWERING);
+        assert!(out["dot"].as_str().unwrap().contains("none"));
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.

@@ -996,6 +996,9 @@ pub struct App {
     /// overrides nothing: the model's `experiment(Tolerance)` decides, else the solver default.
     /// Precedence and its justification live on `worker::resolve_tolerance`.
     sim_tolerance: Option<f64>,
+    /// An export waiting for a simulation to land (the bridge directory to write under):
+    /// the report includes the Simulation tab's run, and starts nothing of its own.
+    export_after_sim: Option<std::path::PathBuf>,
 
     // ---- 12. Cached structural views ----
     // Avoids re-parsing `from_report` JSON every frame. Invalidated when
@@ -1864,8 +1867,9 @@ impl App {
             sim_data: None,
             sim_running: false,
             sim_error: None,
-            sim_t_end: 2.0,
+            sim_t_end: crate::worker::DEFAULT_SIM_T_END,
             sim_tolerance: None,
+            export_after_sim: None,
             stage_views: StageViewCaches::default(),
             cached_equation_sheet: None,
             identifier_index: None,
@@ -2090,6 +2094,7 @@ impl App {
         self.set_sim_data(None);
         self.sim_error = None;
         self.sim_running = false;
+        self.export_after_sim = None;
         self.def_index = BTreeMap::new();
         self.cached_equation_sheet = None;
         self.known_variables = None;
@@ -2439,6 +2444,10 @@ impl App {
                             self.set_sim_data(None);
                             self.sim_error = Some(e);
                         }
+                    }
+                    // An export was waiting for this run: write it now, with the run.
+                    if let Some(bridge) = self.export_after_sim.take() {
+                        self.export_compilation_report(&bridge);
                     }
                 }
                 FromWorker::DefTree { name, result } => {
@@ -3253,6 +3262,32 @@ impl App {
         let (Some(model), Some(selected)) = (self.model.clone(), self.selected.clone()) else {
             return;
         };
+        // **The report carries the Simulation tab's run** (Doug, 2026-12-04). One in
+        // flight is waited for; with none, one is started exactly as ▶ starts it, and the
+        // page is written when it lands (the `Simulated` arm). The report starts no run of
+        // its own, so its Simulation tab is always a run this window made.
+        let simulated = self.sim_data.is_some() || self.sim_error.is_some();
+        if self.sim_running || (!simulated && self.stages.solve_lowering.value.is_some()) {
+            if !self.sim_running {
+                self.start_simulation();
+            }
+            self.export_after_sim = Some(bridge.to_path_buf());
+            self.notify(format!(
+                "Simulating {model} for its report; the report is written when the run ends"
+            ));
+            return;
+        }
+        // A failed run's settings are not recorded (the slider may have moved since),
+        // so the report states only its error.
+        let simulation = match (&self.sim_data, &self.sim_error) {
+            (Some(data), _) => Some(Ok(data.clone())),
+            (None, Some(e)) => Some(Err(e.clone())),
+            (None, None) => None,
+        }
+        .map(|result| crate::simulation_view::ReportSimulation {
+            result,
+            settings: None,
+        });
         let source = selected.display().to_string();
         let out = bridge.join("reports").join(format!("{model}.html"));
         let page = match crate::compile_report::export_report(
@@ -3275,6 +3310,8 @@ impl App {
             .as_ref(),
             // And the source's name resolution, for *Find variable*'s first stop.
             &self.find.references,
+            // And the Simulation tab's run, with the settings it used.
+            simulation.as_ref(),
             Some(out),
         ) {
             Ok(page) => page,
@@ -4249,20 +4286,8 @@ impl App {
                 // projection path, and an algebraic output that goes singular mid-run
                 // is neither. Measured with a three-equation model, and until this
                 // line existed the pane drew it in silence.
-                let non_finite = data.non_finite_series();
-                if !non_finite.is_empty() {
-                    let listed: Vec<String> = non_finite
-                        .iter()
-                        .map(|(name, n)| format!("{name} ({n})"))
-                        .collect();
-                    ui.colored_label(
-                        ui.visuals().error_fg_color,
-                        format!(
-                            "\u{26a0} non-finite values in: {} \u{2014} the solver returned \
-                             these, so the curve below is not the whole trajectory",
-                            listed.join(", "),
-                        ),
-                    );
+                if let Some(warning) = crate::simulation_view::non_finite_sentence(data) {
+                    ui.colored_label(ui.visuals().error_fg_color, warning);
                 }
                 let has_diagnostics = !data.solver_steps.is_empty();
                 let link_group = ui.id().with("sim_time_axis");
@@ -4318,26 +4343,10 @@ impl App {
                 // did — which Decision 7 does not permit. The overshoot is now visible on the
                 // diagnostics plots as trailing steps beyond the trajectory's end, which is the
                 // truth.
-                let (x_lo, x_hi) = {
-                    let mut lo = f64::INFINITY;
-                    let mut hi = f64::NEG_INFINITY;
-                    for t in data.times.iter().copied() {
-                        lo = lo.min(t);
-                        hi = hi.max(t);
-                    }
-                    for s in &data.solver_steps {
-                        lo = lo.min(s.t);
-                        hi = hi.max(s.t);
-                    }
-                    // A model with neither samples nor steps leaves these non-finite; egui_plot
-                    // would take that into its bounds arithmetic, so fall back to letting each
-                    // plot auto-fit rather than handing it an infinity.
-                    if lo.is_finite() && hi.is_finite() && lo < hi {
-                        (Some(lo), Some(hi))
-                    } else {
-                        (None, None)
-                    }
-                };
+                // A model with neither samples nor steps has no finite span; each plot then
+                // auto-fits rather than being handed an infinity.
+                let (x_lo, x_hi) = crate::simulation_view::x_span(data)
+                    .map_or((None, None), |(lo, hi)| (Some(lo), Some(hi)));
 
                 let label_times: Vec<f64> = data.times.clone();
                 let mut trajectory_plot = with_shared_x_span(Plot::new("sim_plot"), (x_lo, x_hi))
@@ -4413,18 +4422,13 @@ impl App {
                 // that integrated normally. Only the reason changed.
                 if !has_diagnostics {
                     ui.separator();
-                    ui.strong("Solver diagnostics");
-                    ui.label(
-                        "This run used a backend that reports no per-step record. Step size \
-                         and BDF order come from the Model Exchange session, which the \
-                         BDF/diffsol integrator drives and the rk45 path does not. The \
-                         trajectory above is unaffected.",
-                    );
+                    ui.strong(crate::simulation_view::DIAGNOSTICS_HEADING);
+                    ui.label(crate::simulation_view::NO_DIAGNOSTICS);
                 }
 
                 if has_diagnostics {
                     ui.separator();
-                    ui.strong("Solver diagnostics");
+                    ui.strong(crate::simulation_view::DIAGNOSTICS_HEADING);
 
                     // **The hover label is the reason this plot is checkable** — see
                     // `plot_labels`. egui_plot's default formats with `{:.3}`, which reports a
@@ -8998,23 +9002,9 @@ pub(crate) fn set_markdown_text_sizes(ui: &mut egui::Ui) {
     ui.style_mut().visuals.code_bg_color = egui::Color32::from_rgb(0x1C, 0x2E, 0x24);
 }
 
-const GOLDEN_RATIO: f32 = 0.618_034;
-
-/// The colour for simulation series `i` — egui_plot's own auto-colour palette
-/// (golden-ratio hue, `Hsva`), replicated so we can pin it explicitly. We must:
-/// a variable plotted as several segments (broken at discontinuities) would else
-/// take a different auto-colour per segment. Keyed on the variable index, this
-/// equals the colour egui_plot picked when each variable was a single line.
-///
-/// The **golden-ratio hue trick**: multiplying the series index by the golden
-/// ratio (0.618...) and using the fractional part as a hue angle produces
-/// colors that are maximally spread around the color wheel. Each new series
-/// lands as far as possible from all previous ones in hue space, giving
-/// visually distinct colors without a hand-picked palette. `Hsva` constructs
-/// a color from Hue/Saturation/Value/Alpha; egui wraps hue mod 1.0
-/// automatically.
+/// Simulation series `i`'s colour: `colors::series_color`, shared with the report.
 fn series_color(i: usize) -> egui::Color32 {
-    egui::ecolor::Hsva::new(i as f32 * GOLDEN_RATIO, 0.85, 0.5, 1.0).into()
+    crate::colors::series_color(i)
 }
 
 #[cfg(test)]

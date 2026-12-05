@@ -1,0 +1,294 @@
+//! **The Simulation tab's content, computed once for live HRW and the compilation report**
+//! (charter Decision 20; Doug, 2026-12-04: the report takes egui's tabs, Simulation
+//! included).
+//!
+//! Live HRW draws the trajectories and solver diagnostics with `egui_plot`
+//! (`App::simulation_pane`); the report draws them from [`to_json`]. The sentences either
+//! surface shows — the non-finite warning, the no-diagnostics note, the hover labels — are
+//! here or in `crate::plot_labels`, and both surfaces call them. What differs is what is
+//! live: egui's stop-time slider and tolerance menu start runs, and the report, which
+//! starts nothing, states the settings its run used.
+//!
+//! **The report's run is a real one.** `hrw --report` compiles and then simulates on the
+//! same thread, so the run integrates the preparation the stage tabs show (the retained
+//! runtime, `worker::simulate`); live HRW's export uses the run on screen, or starts one
+//! exactly as ▶ does and writes the page when it lands.
+
+use serde_json::{Value, json};
+
+use crate::worker::SimData;
+
+/// A simulation as a report carries it: the run's result and the settings it ran with.
+#[derive(Clone)]
+pub struct ReportSimulation {
+    pub result: Result<SimData, String>,
+    /// The stop time and tolerance override the run used, when known. A successful run
+    /// carries its own (`SimData::t_end`, `SimData::tolerance`); a failed one carries them
+    /// only where the caller knew what it asked for.
+    pub settings: Option<(f64, Option<f64>)>,
+}
+
+/// The note shown where solver diagnostics would be, when the backend reports no steps.
+pub(crate) const NO_DIAGNOSTICS: &str = "This run used a backend that reports no per-step \
+     record. Step size and BDF order come from the Model Exchange session, which the \
+     BDF/diffsol integrator drives and the rk45 path does not. The trajectory above is \
+     unaffected.";
+
+/// The diagnostics heading, on both surfaces.
+pub(crate) const DIAGNOSTICS_HEADING: &str = "Solver diagnostics";
+
+/// **A trajectory HRW cannot faithfully draw is reported, not quietly rendered**: the
+/// series holding non-finite values, and how many each, in the sentence both surfaces
+/// show above the plot. `None` when every value is finite.
+pub(crate) fn non_finite_sentence(data: &SimData) -> Option<String> {
+    let non_finite = data.non_finite_series();
+    if non_finite.is_empty() {
+        return None;
+    }
+    let listed: Vec<String> = non_finite
+        .iter()
+        .map(|(name, n)| format!("{name} ({n})"))
+        .collect();
+    Some(format!(
+        "\u{26a0} non-finite values in: {} \u{2014} the solver returned these, so the curve \
+         below is not the whole trajectory",
+        listed.join(", "),
+    ))
+}
+
+/// **One x span for every plot**: the trajectory's samples and the solver's steps
+/// together, because BDF steps past the end and interpolates back, so the two disagree
+/// (see `App::simulation_pane`). `None` when there is nothing finite to span.
+pub(crate) fn x_span(data: &SimData) -> Option<(f64, f64)> {
+    let mut lo = f64::INFINITY;
+    let mut hi = f64::NEG_INFINITY;
+    for t in data.times.iter().copied() {
+        lo = lo.min(t);
+        hi = hi.max(t);
+    }
+    for s in &data.solver_steps {
+        lo = lo.min(s.t);
+        hi = hi.max(s.t);
+    }
+    (lo.is_finite() && hi.is_finite() && lo < hi).then_some((lo, hi))
+}
+
+/// What the report's run used, in place of egui's controls.
+pub(crate) fn settings_sentence(t_end: f64, tolerance: Option<f64>) -> String {
+    format!(
+        "Simulated to t = {t_end}, with {}.",
+        match tolerance {
+            None => "the model's tolerance (its experiment annotation, or the solver default \
+                     when it declares none)"
+                .to_owned(),
+            Some(t) => format!("tolerance {t:e}, overriding the model's"),
+        }
+    )
+}
+
+fn hex(c: eframe::egui::Color32) -> String {
+    format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
+}
+
+/// A value for the page: finite as a number, otherwise `null` (JSON has no infinity),
+/// which the page leaves out of the curve, as egui_plot does.
+fn finite(v: f64) -> Value {
+    if v.is_finite() { json!(v) } else { Value::Null }
+}
+
+/// **The Simulation tab's data for the report.** `not_run` is why there is no run, when
+/// there is none (the compile stopped before solve lowering, say).
+///
+/// - `settings`, `error`, `non_finite`: sentences, as above.
+/// - `times`, and per series its `name`, egui's `color` (`colors::series_color`), its
+///   `values`, and the `segments` it is drawn in (broken at discontinuities when the model
+///   has them, `worker::discontinuity_segments`, as egui does).
+/// - `x_span`, and `diagnostics`: per step its interval and hover label
+///   (`plot_labels::solver_step_label`), and the drawn runs of step size (on a log axis,
+///   `plot_labels::log_step`) and BDF order (`plot_labels::run_drawings`); or `null` and
+///   the note, when the backend reported no steps.
+/// - `label`: the trajectory hover's format (`plot_labels::trajectory_label`), as decimal
+///   places, so the page prints exactly what egui prints.
+pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
+    let Some(sim) = sim else {
+        return json!({
+            "simulated": false,
+            "not_run": not_run.unwrap_or("This report was written without a simulation run."),
+        });
+    };
+    let settings = match &sim.result {
+        Ok(data) => Some((data.t_end, data.tolerance)),
+        Err(_) => sim.settings,
+    }
+    .map(|(t_end, tolerance)| settings_sentence(t_end, tolerance));
+    let data = match &sim.result {
+        Err(e) => {
+            return json!({ "simulated": false, "settings": settings, "error": e });
+        }
+        Ok(data) => data,
+    };
+    let series: Vec<Value> = data
+        .names
+        .iter()
+        .zip(&data.data)
+        .enumerate()
+        .map(|(i, (name, values))| {
+            let segments: Vec<[usize; 2]> = if data.has_discontinuities {
+                crate::worker::discontinuity_segments(values)
+                    .into_iter()
+                    .map(|r| [r.start, r.end])
+                    .collect()
+            } else {
+                vec![[0, values.len()]]
+            };
+            json!({
+                "name": name,
+                "color": hex(crate::colors::series_color(i)),
+                "values": values.iter().copied().map(finite).collect::<Vec<_>>(),
+                "segments": segments,
+            })
+        })
+        .collect();
+    let rows = &data.solver_steps;
+    let diagnostics = (!rows.is_empty()).then(|| {
+        let runs = |value: &dyn Fn(&crate::plot_labels::StepRow) -> f64| {
+            crate::plot_labels::run_drawings(rows, value)
+                .into_iter()
+                .map(|run| json!({ "kept": run.kept, "discarded": run.discarded }))
+                .collect::<Vec<_>>()
+        };
+        json!({
+            "steps": rows.iter().enumerate().map(|(i, r)| json!({
+                "start": r.start,
+                "t": r.t,
+                "label": crate::plot_labels::solver_step_label(rows, Some(i), (r.t, r.h)),
+            })).collect::<Vec<_>>(),
+            "step_size": runs(&|r| crate::plot_labels::log_step(r.h)),
+            "order": runs(&|r| r.order as f64),
+            "step_color": hex(crate::colors::SOLVER_STEP_SIZE),
+            "order_color": hex(crate::colors::SOLVER_BDF_ORDER),
+        })
+    });
+    json!({
+        "simulated": true,
+        "settings": settings,
+        "non_finite": non_finite_sentence(data),
+        "times": data.times,
+        "series": series,
+        "x_span": x_span(data),
+        "diagnostics_heading": DIAGNOSTICS_HEADING,
+        "diagnostics": diagnostics,
+        "no_diagnostics": NO_DIAGNOSTICS,
+        "label": {
+            "t_decimals": crate::plot_labels::TRAJECTORY_T_DECIMALS,
+            "value_decimals": crate::plot_labels::TRAJECTORY_VALUE_DECIMALS,
+        },
+        "tracked_color": hex(crate::colors::TRACKED_GOLD),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plot_labels::StepRow;
+
+    fn data(steps: Vec<StepRow>) -> SimData {
+        SimData {
+            times: vec![0.0, 0.5, 1.0],
+            names: vec!["x".to_owned(), "y".to_owned()],
+            data: vec![vec![0.0, 1.0, 2.0], vec![1.0, f64::INFINITY, 3.0]],
+            n_states: 1,
+            is_state: vec![true, false],
+            state_coordinate: vec![None, None],
+            has_discontinuities: false,
+            solver_steps: steps,
+            t_end: 1.0,
+            tolerance: Some(1e-6),
+        }
+    }
+
+    /// **The run's data, with egui's sentences**: the settings the run used, the
+    /// non-finite warning egui shows (and the value itself left out of the curve), egui's
+    /// series colours, and each step's hover label from `plot_labels`.
+    #[test]
+    fn a_run_carries_its_settings_sentences_and_labels() {
+        let steps = vec![
+            StepRow {
+                start: 0.0,
+                t: 0.4,
+                h: 0.4,
+                order: 1,
+            },
+            StepRow {
+                start: 0.4,
+                t: 1.1,
+                h: 0.7,
+                order: 2,
+            },
+        ];
+        let sim = ReportSimulation {
+            result: Ok(data(steps.clone())),
+            settings: None,
+        };
+        let j = to_json(Some(&sim), None);
+        assert_eq!(j["simulated"], true);
+        assert_eq!(
+            j["settings"],
+            "Simulated to t = 1, with tolerance 1e-6, overriding the model's."
+        );
+        assert_eq!(
+            j["non_finite"],
+            non_finite_sentence(&data(Vec::new())).unwrap()
+        );
+        assert!(j["non_finite"].as_str().unwrap().contains("y (1)"));
+        assert_eq!(
+            j["series"][1]["values"],
+            serde_json::json!([1.0, null, 3.0])
+        );
+        assert_eq!(j["series"][0]["color"], hex(crate::colors::series_color(0)));
+        assert_eq!(
+            j["x_span"],
+            serde_json::json!([0.0, 1.1]),
+            "the steps past the end widen it"
+        );
+        assert_eq!(
+            j["diagnostics"]["steps"][1]["label"],
+            crate::plot_labels::solver_step_label(&steps, Some(1), (1.1, 0.7))
+        );
+        let none = ReportSimulation {
+            result: Ok(data(Vec::new())),
+            settings: None,
+        };
+        let j = to_json(Some(&none), None);
+        assert!(j["diagnostics"].is_null());
+        assert_eq!(j["no_diagnostics"], NO_DIAGNOSTICS);
+    }
+
+    /// **No run, or a failed one, is said so**, with the reason or the error.
+    #[test]
+    fn no_run_and_a_failed_run_are_stated() {
+        let j = to_json(None, Some("Not simulated: x."));
+        assert_eq!(j["simulated"], false);
+        assert_eq!(j["not_run"], "Not simulated: x.");
+        let failed = ReportSimulation {
+            result: Err("diverged".to_owned()),
+            settings: Some((2.0, None)),
+        };
+        let j = to_json(Some(&failed), None);
+        assert_eq!(j["error"], "diverged");
+        assert!(
+            j["settings"]
+                .as_str()
+                .unwrap()
+                .starts_with("Simulated to t = 2, with the model's tolerance")
+        );
+        let unknown = ReportSimulation {
+            result: Err("diverged".to_owned()),
+            settings: None,
+        };
+        assert!(
+            to_json(Some(&unknown), None)["settings"].is_null(),
+            "unknown settings are not invented"
+        );
+    }
+}

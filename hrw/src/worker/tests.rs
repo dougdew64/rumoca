@@ -9016,6 +9016,8 @@ fn a_simulation_that_succeeded_still_reports_its_non_finite_values() {
         state_coordinate: Vec::new(),
         has_discontinuities: false,
         solver_steps: Vec::new(),
+        t_end: 1.0,
+        tolerance: None,
     };
     assert!(
         finite.non_finite_series().is_empty(),
@@ -9069,6 +9071,8 @@ fn a_reconstructed_algebraic_is_not_reported_as_a_state() {
         state_coordinate: vec![None, None, Some("y".into())],
         has_discontinuities: false,
         solver_steps: Vec::new(),
+        t_end: 1.0,
+        tolerance: None,
     };
     let json = chart.to_bridge_json(1.0);
     let vars = json["variables"].as_array().expect("variables");
@@ -9147,6 +9151,8 @@ fn the_simulation_summary_distinguishes_a_flat_trajectory_from_a_moving_one() {
         state_coordinate: Vec::new(),
         has_discontinuities: false,
         solver_steps: Vec::new(),
+        t_end: 1.0,
+        tolerance: None,
     };
 
     let json = data.to_bridge_json(1.0);
