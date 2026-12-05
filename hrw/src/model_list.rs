@@ -47,6 +47,9 @@ pub(crate) struct ModelListState {
     /// the name says would have Claude reason confidently about source Doug is
     /// not looking at.
     pub(crate) shadowed: Vec<String>,
+    /// The scratch files the last poll found, accepted or shadowed: a poll rescans only
+    /// when this set changes.
+    pub(crate) scratch_seen: HashSet<PathBuf>,
     /// Why the scan failed, if it did.
     pub(crate) scan_error: Option<String>,
     /// The MSL corpus, read from the survey on first use.
@@ -144,11 +147,13 @@ impl ModelListState {
         self.polled_at = Some(std::time::Instant::now());
 
         let found: HashSet<PathBuf> = bridge::scratch_specimens().into_iter().collect();
-        // Compare against what was *accepted* plus what was shadowed, so a scratch
-        // file appearing under a curated name still triggers a rescan and gets
-        // reported rather than being invisible until the next restart.
-        let known = self.scratch.len() + self.shadowed.len();
-        if found.len() != known || !found.iter().all(|p| self.scratch.contains(p)) {
+        // Compare against the set the last poll found, accepted or shadowed, so a scratch
+        // file appearing under a curated name triggers one rescan (and is reported)
+        // rather than none — or one per poll, which comparing against the accepted set
+        // alone did: a shadowed file is never accepted, so every poll rescanned and,
+        // since the list went, posted its notice again.
+        if found != self.scratch_seen {
+            self.scratch_seen = found;
             self.rescan();
             return true;
         }
@@ -306,6 +311,7 @@ impl Default for ModelListState {
             files: Vec::new(),
             scratch: HashSet::new(),
             shadowed: Vec::new(),
+            scratch_seen: HashSet::new(),
             scan_error: None,
             corpus: None,
             filter: String::new(),

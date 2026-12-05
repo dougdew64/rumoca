@@ -2133,6 +2133,12 @@ impl App {
         self.source.jump_line = None;
         self.viewport.highlighted_eq_row = None;
         self.viewport.highlighted_source_line = None;
+        // Flatten's lit rows and lines, and the chosen instance, index the old model too.
+        self.viewport.flatten_state = Default::default();
+        self.viewport.instance_chosen = None;
+        // Everything built for the previous compile — replays, readable views, Summary
+        // sentences — describes another model now.
+        self.compile_views.invalidate_all();
         self.nav.clear();
         self.nav_loading = None;
         self.nav_error = None;
@@ -2257,6 +2263,11 @@ impl App {
                     // claiming it holds nothing. Doug ruled it 2026-08-24 on the
                     // principles — accuracy first, and inconsistency costs learning.
                     self.stage_views.invalidate_all();
+                    // The compile-scoped caches built from stage reports alone follow
+                    // their input the same way (the frame-built ones wait for `Compiled`).
+                    self.compile_views.summaries.clear();
+                    self.compile_views.simplify_view = None;
+                    self.compile_views.instance_view = None;
                 }
                 FromWorker::Compiled {
                     path,
@@ -2895,16 +2906,23 @@ impl App {
     /// and merging them would tie the capture's shape to the crash log's.
     fn view_context(&self) -> bridge::View<'_> {
         bridge::View {
-            stage_view: match self.stage {
-                StageKind::Structural | StageKind::IndexReduction => {
-                    Some(structural_view_name(self.viewport.structural))
+            // The Summary tab, when it covers the stage's own views.
+            stage_view: if self.summary_covers(self.stage) {
+                Some(crate::stage_view::SUMMARY_LABEL)
+            } else {
+                match self.stage {
+                    StageKind::Structural | StageKind::IndexReduction => {
+                        Some(structural_view_name(self.viewport.structural))
+                    }
+                    StageKind::Flatten => Some(flatten_view_name(self.viewport.flatten)),
+                    StageKind::Dae => Some(dae_view_name(self.viewport.dae)),
+                    StageKind::Events => Some(events_view_name(self.viewport.events)),
+                    StageKind::Instantiate => {
+                        Some(instantiate_view_name(self.viewport.instantiate))
+                    }
+                    StageKind::Simplify => Some(simplify_view_name(self.viewport.simplify)),
+                    _ => None,
                 }
-                StageKind::Flatten => Some(flatten_view_name(self.viewport.flatten)),
-                StageKind::Dae => Some(dae_view_name(self.viewport.dae)),
-                StageKind::Events => Some(events_view_name(self.viewport.events)),
-                StageKind::Instantiate => Some(instantiate_view_name(self.viewport.instantiate)),
-                StageKind::Simplify => Some(simplify_view_name(self.viewport.simplify)),
-                _ => None,
             },
             specimen_detail: self.left_panel_open.then_some({
                 match self.specimen_detail {
@@ -2941,13 +2959,19 @@ impl App {
                 }
                 _ => None,
             },
-            StageKind::IndexReduction => {
+            StageKind::IndexReduction if self.viewport.structural == StructuralView::Animate => {
                 Some(self.compile_views.reduction_anim.as_ref()?.as_ref()?)
             }
-            StageKind::Events if self.viewport.events == EventsView::PreLowering => {
+            StageKind::Events
+                if self.viewport.events == EventsView::PreLowering
+                    && !self.summary_covers(StageKind::Events) =>
+            {
                 Some(self.compile_views.pre_lowering_anim.as_ref()?.as_ref()?)
             }
-            StageKind::Flatten if self.viewport.flatten == FlattenView::Connections => {
+            StageKind::Flatten
+                if self.viewport.flatten == FlattenView::Connections
+                    && !self.summary_covers(StageKind::Flatten) =>
+            {
                 Some(self.compile_views.connection_anim.as_ref()?.as_ref()?)
             }
             _ => None,
@@ -3471,8 +3495,8 @@ impl App {
             // nothing happened — the third time a correctly-refused link has been read as
             // a dead one, which is why the labs require an expectation to say where to look.
             self.notify(
-                "no specimen loaded \u{2014} this link needs one. Load a specimen first: a \
-                 lab's first station does it, or pick one in Specimen mode.",
+                "no specimen loaded \u{2014} this link needs one. Load one first: File \u{2192} \
+                 Open\u{2026} or File \u{2192} Open library model\u{2026}.",
             );
             return;
         }
@@ -3600,6 +3624,11 @@ impl App {
                 // (Instantiate gained them 2026-12-04, with its readable view as the
                 // default, so "leave the current view" would hide the node).
                 self.pending_sub_view = sub.or_else(|| SubView::from_slug(kind, "Tree"));
+                // The node is in the tree, not the Summary every stage opens on; a stage
+                // with only a tree has no `Tree` slug, so this is said directly.
+                if !matches!(self.pending_sub_view, Some(SubView::Summary)) {
+                    self.viewport.set_on_summary(kind, false);
+                }
                 // `jump_target` already forces ancestors open and scrolls, and is
                 // consumed on the frame it is honoured — the same one-shot discipline
                 // as the camera aim and the frame seek.
@@ -4134,8 +4163,8 @@ impl App {
             return Some(msg);
         }
         if self.selected.is_none() || self.model.is_none() {
-            let msg = "no specimen loaded \u{2014} this link needs one. Load a specimen \
-                       first: a lab's first station does it, or pick one in Specimen mode."
+            let msg = "no specimen loaded \u{2014} this link needs one. Load one first: File \
+                       \u{2192} Open\u{2026} or File \u{2192} Open library model\u{2026}."
                 .to_owned();
             self.notify(msg.clone());
             return Some(msg);
@@ -4220,7 +4249,14 @@ impl App {
         {
             return lines.clone();
         }
+        // No value, no Summary: a stage the pipeline has not reached says nothing here.
+        if stage != StageKind::Simulation && self.stages.get(stage).value.is_none() {
+            return None;
+        }
         let lines = match stage {
+            // DAE construction's frames arrive with `Compiled`; until then the cache would
+            // hold the previous compile's, so DAE waits.
+            StageKind::Dae if self.compiling => return None,
             StageKind::Dae => {
                 if self.compile_views.dae_origins.is_none() {
                     self.compile_views.dae_origins = Some(self.build_dae_origins());
@@ -4740,7 +4776,7 @@ impl App {
             .default_width(440.0)
             .show(ui.ctx(), |ui| {
                 ui.strong("Inspect");
-                ui.label("Open a model (File \u{2192} Open\u{2026}), choose a stage tab, and expand the IR tree.");
+                ui.label("Open a model (File \u{2192} Open\u{2026}), choose a stage tab: each opens on its Summary, and its Tree tab holds the IR tree.");
                 ui.add_space(6.0);
                 ui.strong("Assemble context");
                 ui.label(
@@ -4792,7 +4828,7 @@ impl App {
                 ui.label(
                     "Right-click a field and choose 🐞 \u{201c}Show this being set\u{201d}, then tell Claude \
                      \u{201c}debug\u{201d} in the chat. Claude sets a breakpoint on the running debug session; \
-                     right-click the specimen and choose Recompile to hit it.",
+                     choose File \u{2192} Reload to hit it.",
                 );
             });
         egui::Window::new(FloatingWindow::About.title())
@@ -5027,6 +5063,8 @@ impl App {
             Some(SheetClick::ShowFlatEquation(row)) => {
                 self.stage = StageKind::Flatten;
                 self.viewport.flatten = FlattenView::FlatEquations;
+                // Off Summary, or the lit row would be under it.
+                self.viewport.set_on_summary(StageKind::Flatten, false);
                 self.viewport.flatten_state.light_equation(row);
             }
             Some(SheetClick::Variable(name)) => {
@@ -6450,21 +6488,44 @@ impl App {
         }
     }
 
+    /// Whether `stage`'s own views are covered: by its Summary tab (when it has a summary
+    /// this compile, as `summary_lines` cached it), the log, or a navigated class. Read
+    /// from state rather than from the frame's drawing, so a pane drawn before the
+    /// central panel gets the same answer.
+    fn stage_views_hidden(&self, stage: StageKind) -> bool {
+        self.summary_covers(stage) || self.viewing_log || !self.nav.is_empty()
+    }
+
+    /// Whether `stage` is on its Summary tab and has one this compile (Structural and
+    /// Index Reduction carry theirs in `viewport.structural`).
+    fn summary_covers(&self, stage: StageKind) -> bool {
+        !matches!(stage, StageKind::Structural | StageKind::IndexReduction)
+            && self.viewport.on_summary(stage)
+            && self
+                .compile_views
+                .summaries
+                .iter()
+                .any(|(s, lines)| *s == stage && lines.is_some())
+    }
+
     /// The equation sheet, when it is the stage view on screen.
     fn dae_sheet_showing(&self) -> Option<&equation_sheet::EquationSheet> {
-        (self.stage == StageKind::Dae && self.viewport.dae == DaeView::Equations)
-            .then_some(self.cached_equation_sheet.as_ref())
-            .flatten()
+        (self.stage == StageKind::Dae
+            && self.viewport.dae == DaeView::Equations
+            && !self.stage_views_hidden(StageKind::Dae))
+        .then_some(self.cached_equation_sheet.as_ref())
+        .flatten()
     }
 
     /// Flatten's readable view, when it is the stage view on screen and built.
     fn flatten_view_showing(&self) -> Option<&crate::flatten_view::FlattenView> {
         (self.stage == StageKind::Flatten
             && self.viewport.flatten == FlattenView::FlatEquations
-            && self.flatten_content().view)
-            .then_some(self.compile_views.flatten_view.as_ref())
-            .flatten()
-            .and_then(Option::as_ref)
+            && self.flatten_content().view
+            && !self.stage_views_hidden(StageKind::Flatten))
+        .then_some(self.compile_views.flatten_view.as_ref())
+        .flatten()
+        .and_then(Option::as_ref)
     }
 
     /// **How the stage view on screen reaches into the left-hand source** (Doug's "one
@@ -6889,6 +6950,8 @@ impl App {
         // A stage with sub-views must show its tree, or the jump has nowhere to land.
         // Through `pending_sub_view`, which survives the stage-entry reset.
         self.pending_sub_view = SubView::from_slug(kind, "Tree");
+        // Off Summary, which every stage opens on: the match is in the tree.
+        self.viewport.set_on_summary(kind, false);
         self.context.jump_target = Some(path.clone());
         self.context.jump_highlight = Some(path);
         diagnostics::record_action(
@@ -7656,6 +7719,8 @@ impl App {
         self.stage = StageKind::Dae;
         self.viewing_log = false;
         self.viewport.dae = DaeView::Equations;
+        // Off Summary, or the selected row would be under it.
+        self.viewport.set_on_summary(StageKind::Dae, false);
         self.viewport.highlighted_eq_row = residual;
         self.viewport.highlighted_source_line = None;
     }
@@ -8304,8 +8369,13 @@ impl SubView {
     /// navigate somewhere surprising.
     pub(crate) fn from_slug(stage: StageKind, slug: &str) -> Option<Self> {
         // Every stage's Summary tab (Doug, 2026-12-04); Structural's is its own variant.
+        // Not Simulation: its Summary is drawn by the Simulation pane, which applies no
+        // pending sub-view, so a link there would wait and fire on a later stage.
         if slug == crate::stage_view::SUMMARY_LABEL
-            && !matches!(stage, StageKind::Structural | StageKind::IndexReduction)
+            && !matches!(
+                stage,
+                StageKind::Structural | StageKind::IndexReduction | StageKind::Simulation
+            )
         {
             return Some(Self::Summary);
         }
