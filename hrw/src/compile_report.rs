@@ -1379,9 +1379,17 @@ h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .meta { opacity: 0.75; font-size: 0.9em; margin-bottom: 1rem; }
 /* The frame (Doug, 2026-12-04: egui's layout): the source panel on the left, the stage
    tabs, sub-view tabs and pane on the right. */
-.frame { display: grid; grid-template-columns: minmax(16rem, 32%) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.frame { display: grid; grid-template-columns: var(--side-w, 32%) 0.9rem minmax(0, 1fr); align-items: stretch; }
 .frame.no-side { grid-template-columns: minmax(0, 1fr); }
-.frame.no-side > .source-panel { display: none; }
+.frame.no-side > .source-panel, .frame.no-side > .splitter { display: none; }
+.frame > .source-panel { align-self: start; min-width: 0; }
+/* The divider between the source panel and the stage panes: drag to resize, double-click to
+   restore the default width. */
+.splitter { cursor: col-resize; position: relative; }
+.splitter::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); width: 2px;
+  border-radius: 1px; background: var(--vscode-panel-border, #8884); }
+.splitter:hover::before, .splitter.dragging::before { background: var(--vscode-focusBorder, #c96442); }
+body.resizing { cursor: col-resize; user-select: none; }
 .stage-tabs, .sub-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
 .stage-tabs { padding-bottom: 0.4rem; border-bottom: 1px solid var(--vscode-panel-border, #8884); }
 .sub-tabs { margin: 0.25rem 0 0.5rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--vscode-panel-border, #8884); }
@@ -1558,7 +1566,43 @@ const JS: &str = r#"
   root.append(frame);
   const side = el('aside', 'source-panel');
   const area = el('section', 'stage-area');
-  frame.append(side, area);
+  // **The divider** (Doug, 2026-12-04): drag to share the width between the source and
+  // the stage panes; double-click for the default. The width is remembered in this tab
+  // (and across reports, where the page may keep local storage).
+  const splitter = el('div', 'splitter');
+  splitter.title = 'Drag to resize the source panel; double-click to restore its width';
+  frame.append(side, splitter, area);
+  const SIDE_KEY = 'hrw-report-side-width';
+  const SIDE_MIN = 160, AREA_MIN = 320;
+  function setSideWidth(px) {
+    if (px === null) {
+      frame.style.removeProperty('--side-w');
+      return;
+    }
+    const max = frame.clientWidth - AREA_MIN;
+    frame.style.setProperty('--side-w', Math.round(Math.max(SIDE_MIN, Math.min(max, px))) + 'px');
+  }
+  const remember = (px) => { try { if (px === null) localStorage.removeItem(SIDE_KEY); else localStorage.setItem(SIDE_KEY, String(px)); } catch (e) { /* no storage */ } };
+  try { const saved = Number(localStorage.getItem(SIDE_KEY)); if (saved > 0) setSideWidth(saved); } catch (e) { /* no storage */ }
+  splitter.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    try { splitter.setPointerCapture(ev.pointerId); } catch (e) { /* a synthetic pointer */ }
+    splitter.classList.add('dragging');
+    document.body.classList.add('resizing');
+    const left = frame.getBoundingClientRect().left;
+    const move = (e) => setSideWidth(e.clientX - left);
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      splitter.classList.remove('dragging');
+      document.body.classList.remove('resizing');
+      remember(side.getBoundingClientRect().width);
+    };
+    // On the window, so a fast drag that leaves the divider keeps resizing.
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+  splitter.addEventListener('dblclick', () => { setSideWidth(null); remember(null); });
   const panel = window.hrwSourcePanel(side, data.source_panel || null, data.follow || {});
   const stageTabs = el('nav', 'stage-tabs');
   // egui's View → Left panel.
@@ -4104,6 +4148,69 @@ pub(crate) mod tests {
                 first["heading"].as_str().unwrap()
             )
         );
+    }
+
+    /// **The divider resizes the source panel** (Doug, 2026-12-04): dragging it moves the
+    /// boundary to the pointer, within limits that keep both sides usable; the width
+    /// survives a reload of the page; double-click restores the default; hiding the source
+    /// hides the divider too.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_divider_resizes_the_source_panel() {
+        let mut data = follow_fixture();
+        data["source_panel"] = source_panel_json("M.mo", "model M\nend M;");
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          try { localStorage.clear(); } catch (e) {}
+          const out = {};
+          const side = document.querySelector('.source-panel');
+          const splitter = document.querySelector('.splitter');
+          const frame = document.querySelector('.frame');
+          const left = frame.getBoundingClientRect().left;
+          out.before = Math.round(side.getBoundingClientRect().width);
+          const drag = (x) => {
+            splitter.dispatchEvent(new PointerEvent('pointerdown', { clientX: left + 300, pointerId: 1, bubbles: true }));
+            window.dispatchEvent(new PointerEvent('pointermove', { clientX: left + x, pointerId: 1, bubbles: true }));
+            window.dispatchEvent(new PointerEvent('pointerup', { clientX: left + x, pointerId: 1, bubbles: true }));
+          };
+          drag(300); await wait(20);
+          out.dragged = Math.round(side.getBoundingClientRect().width);
+          drag(20); await wait(20);
+          out.clamped_small = Math.round(side.getBoundingClientRect().width);
+          drag(frame.clientWidth); await wait(20);
+          out.clamped_large = frame.clientWidth - Math.round(side.getBoundingClientRect().width);
+          drag(250); await wait(20);
+          try { out.saved = localStorage.getItem('hrw-report-side-width'); } catch (e) { out.saved = 'no storage'; }
+          splitter.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await wait(20);
+          out.reset = Math.round(side.getBoundingClientRect().width) === out.before;
+          document.querySelector('.side-toggle').click(); await wait(20);
+          out.hidden = getComputedStyle(splitter).display === 'none';
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(
+            out["dragged"], 300,
+            "the boundary follows the pointer: {out}"
+        );
+        assert_eq!(out["clamped_small"], 160, "the source keeps a usable width");
+        assert!(
+            out["clamped_large"].as_i64().unwrap() >= 320,
+            "the stage panes keep theirs: {out}"
+        );
+        assert!(
+            out["saved"] == "250" || out["saved"] == "no storage",
+            "remembered: {out}"
+        );
+        assert_eq!(out["reset"], true, "double-click restores the default");
+        assert_eq!(out["hidden"], true, "no divider without the source");
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.
