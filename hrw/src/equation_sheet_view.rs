@@ -39,6 +39,201 @@ pub(crate) struct SheetOrigins {
     pub(crate) per_equation: Vec<(String, Option<(usize, String)>)>,
 }
 
+/// The sheet's fixed sentences, shared with the compilation report's (Decision 20).
+pub(crate) const NO_SHEET: &str = "(no equation sheet)";
+/// See [`NO_SHEET`].
+pub(crate) const SHEET_HINT: &str = "Click an equation to see what it was made from and light \
+     the source line it was written on.";
+/// See [`NO_SHEET`].
+pub(crate) const CONNECTOR_NOTE: &str =
+    "Every one of these exists because two connectors were joined.";
+/// See [`NO_SHEET`].
+pub(crate) const VARIABLES_HEADING: &str = "Variable classification";
+/// See [`NO_SHEET`].
+pub(crate) const WHY_HOVER: &str = "Why the Kind column says what it says. A variable is a \
+     state exactly when some equation differentiates it \u{2014} hover a cell for the equation \
+     itself.";
+
+/// The sheet's first line: equations and the variable counts.
+pub(crate) fn header_line(sheet: &EquationSheet) -> String {
+    format!(
+        "{} continuous equations   |   {} states, {} algebraics, {} parameters",
+        sheet.n_equations, sheet.n_states, sheet.n_algebraics, sheet.n_parameters,
+    )
+}
+
+/// The other variable counts, when there are any.
+pub(crate) fn extras_line(sheet: &EquationSheet) -> Option<String> {
+    let extras: Vec<String> = [
+        (sheet.n_constants, "constants"),
+        (sheet.n_discrete, "discrete"),
+        (sheet.n_inputs, "inputs"),
+        (sheet.n_outputs, "outputs"),
+    ]
+    .into_iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, what)| format!("{n} {what}"))
+    .collect();
+    (!extras.is_empty()).then(|| extras.join(", "))
+}
+
+/// An equation row's hover: its id and origin.
+pub(crate) fn equation_hover(eq: &crate::equation_sheet::FormattedEquation) -> String {
+    format!("f_x[{}] \u{2014} {}", eq.index, &eq.origin)
+}
+
+/// The hover on a source line number that links into the sheet.
+pub(crate) fn line_link_title(n: usize) -> String {
+    format!(
+        "Light the {n} DAE equation{} written on this line",
+        if n == 1 { "" } else { "s" }
+    )
+}
+
+/// **What DAE construction made each equation from**, for the sheet: one builder for live
+/// HRW and the compilation report. `flat_text` gives a flat equation's printed text by row
+/// (Flatten's readable view).
+pub(crate) fn sheet_origins(
+    construction: &crate::dae_construction::DaeConstruction,
+    flat_text: impl Fn(usize) -> Option<String>,
+) -> SheetOrigins {
+    use crate::dae_construction::EquationSource;
+    let per_equation = construction
+        .sources
+        .iter()
+        .enumerate()
+        .map(|(index, source)| {
+            let flat = match source {
+                EquationSource::FlatEquation { row } => flat_text(*row).map(|text| (*row, text)),
+                _ => None,
+            };
+            (construction.origin_sentence(index), flat)
+        })
+        .collect();
+    SheetOrigins {
+        summary: construction.summary(),
+        per_equation,
+    }
+}
+
+/// UTF-16 offset of a byte offset, for the page's painter.
+fn utf16(text: &str, byte: usize) -> usize {
+    text[..byte].encode_utf16().count()
+}
+
+/// **The report's form of the sheet** (Decision 20): every sentence the egui pane draws,
+/// from the same functions; each equation's lexical colouring
+/// (`source_tokens::colour_lines`); and, for each followable name, the identifier tokens
+/// egui highlights when it is followed (`source_view::identifier_is`, egui's rule), by
+/// equation, as UTF-16 spans.
+pub(crate) fn sheet_json(
+    sheet: &EquationSheet,
+    origins: Option<&SheetOrigins>,
+    followable: &[String],
+) -> serde_json::Value {
+    use serde_json::json;
+    let mut follow: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+    let mut family_shown: Option<&'static str> = None;
+    let groups: Vec<serde_json::Value> = sheet
+        .groups
+        .iter()
+        .map(|(cat, eqs)| {
+            let family = cat
+                .family()
+                .filter(|f| family_shown != Some(*f))
+                .map(|family| {
+                    let total: usize = sheet
+                        .groups
+                        .iter()
+                        .filter(|(c, _)| c.family() == Some(family))
+                        .map(|(_, e)| e.len())
+                        .sum();
+                    format!("{family} ({total})")
+                });
+            family_shown = cat.family();
+            let equations: Vec<serde_json::Value> = eqs
+                .iter()
+                .map(|eq| {
+                    for token in crate::modelica_lex::tokenize(&eq.text) {
+                        if token.kind != crate::modelica_lex::TokenKind::Identifier {
+                            continue;
+                        }
+                        let slice = &eq.text[token.start..token.end];
+                        for name in followable {
+                            if crate::source_view::identifier_is(slice, name) {
+                                let spans = follow.entry(name.clone()).or_insert_with(|| json!({}));
+                                let at = spans
+                                    .as_object_mut()
+                                    .unwrap()
+                                    .entry(eq.index.to_string())
+                                    .or_insert_with(|| json!([]));
+                                at.as_array_mut().unwrap().push(json!([
+                                    utf16(&eq.text, token.start),
+                                    utf16(&eq.text, token.end)
+                                ]));
+                            }
+                        }
+                    }
+                    let origin = origins.and_then(|o| o.per_equation.get(eq.index));
+                    json!({
+                        "index": eq.index,
+                        "text": eq.text,
+                        "colours": crate::source_tokens::colours_json(
+                            &crate::source_tokens::colour_lines(&eq.text)
+                        )[0].clone(),
+                        "hover": equation_hover(eq),
+                        "source_lines": eq.source_lines,
+                        "origin": origin.map(|(sentence, _)| sentence),
+                        "flat": origin.and_then(|(_, flat)| flat.as_ref()).map(|(row, text)| json!({
+                            "row": row,
+                            "text": text,
+                            "colours": crate::source_tokens::colours_json(
+                                &crate::source_tokens::colour_lines(text)
+                            )[0].clone(),
+                        })),
+                    })
+                })
+                .collect();
+            json!({
+                "family": family,
+                "family_note": family.as_ref().map(|_| CONNECTOR_NOTE),
+                "in_family": cat.family().is_some(),
+                "label": format!("{} ({})", cat.label(), eqs.len()),
+                "description": cat.description(),
+                "equations": equations,
+            })
+        })
+        .collect();
+    json!({
+        "header": header_line(sheet),
+        "extras": extras_line(sheet),
+        "summary": origins.map(|o| o.summary.clone()).unwrap_or_default(),
+        "hint": SHEET_HINT,
+        "groups": groups,
+        "flat_link": FLAT_EQUATION_LINK,
+        "variables_heading": VARIABLES_HEADING,
+        "columns": ["Name", "Kind", "Why", "Start", "Unit"],
+        "why_hover": WHY_HOVER,
+        "variables": sheet.variables.iter().map(|v| json!({
+            "name": v.name,
+            "kind": v.kind,
+            "kind_hover": v.kind_explanation(),
+            "why": v.why_short(),
+            "start": v.start.as_deref().unwrap_or("\u{2014}"),
+            "unit": v.unit.as_deref().unwrap_or(""),
+        })).collect::<Vec<_>>(),
+        "line_links": sheet.source_lines.iter()
+            .filter(|l| !l.equation_indices.is_empty())
+            .map(|l| json!({
+                "line": l.line_number,
+                "title": line_link_title(l.equation_indices.len()),
+                "equations": l.equation_indices,
+            }))
+            .collect::<Vec<_>>(),
+        "follow": follow,
+    })
+}
+
 /// The selected equation's link back to its input, in Flatten.
 pub(crate) const FLAT_EQUATION_LINK: &str = "\u{2190} this flat equation in Flatten";
 
@@ -61,7 +256,7 @@ pub(crate) fn equation_sheet_ui(
     origins: Option<&SheetOrigins>,
 ) -> Option<SheetClick> {
     let Some(sheet) = sheet else {
-        ui.weak("(no equation sheet)");
+        ui.weak(NO_SHEET);
         return None;
     };
 
@@ -72,32 +267,9 @@ pub(crate) fn equation_sheet_ui(
         .auto_shrink(false)
         .show(ui, |ui| {
             ui.add_space(4.0);
-            ui.label(
-                egui::RichText::new(format!(
-                    "{} continuous equations   |   {} states, {} algebraics, {} parameters",
-                    sheet.n_equations, sheet.n_states, sheet.n_algebraics, sheet.n_parameters,
-                ))
-                .strong(),
-            );
-            if sheet.n_constants > 0
-                || sheet.n_discrete > 0
-                || sheet.n_inputs > 0
-                || sheet.n_outputs > 0
-            {
-                let mut extras = Vec::new();
-                if sheet.n_constants > 0 {
-                    extras.push(format!("{} constants", sheet.n_constants));
-                }
-                if sheet.n_discrete > 0 {
-                    extras.push(format!("{} discrete", sheet.n_discrete));
-                }
-                if sheet.n_inputs > 0 {
-                    extras.push(format!("{} inputs", sheet.n_inputs));
-                }
-                if sheet.n_outputs > 0 {
-                    extras.push(format!("{} outputs", sheet.n_outputs));
-                }
-                ui.weak(extras.join(", "));
+            ui.label(egui::RichText::new(header_line(sheet)).strong());
+            if let Some(extras) = extras_line(sheet) {
+                ui.weak(extras);
             }
 
             // **The transformation, first** (charter Decision 22): what Flatten gave and
@@ -109,10 +281,7 @@ pub(crate) fn equation_sheet_ui(
                 }
                 ui.add_space(4.0);
             }
-            ui.weak(
-                "Click an equation to see what it was made from and light the source line \
-                 it was written on.",
-            );
+            ui.weak(SHEET_HINT);
 
             ui.add_space(8.0);
 
@@ -140,7 +309,7 @@ pub(crate) fn equation_sheet_ui(
                             .strong()
                             .size(15.0),
                     );
-                    ui.weak("Every one of these exists because two connectors were joined.");
+                    ui.weak(CONNECTOR_NOTE);
                     ui.add_space(2.0);
                 }
                 family_shown = cat.family();
@@ -183,7 +352,7 @@ pub(crate) fn equation_sheet_ui(
                                 Some(eq.index)
                             }));
                         }
-                        resp.on_hover_text(format!("f_x[{}] — {}", eq.index, &eq.origin));
+                        resp.on_hover_text(equation_hover(eq));
                     });
                     // Under the selected equation, its input: what DAE construction made
                     // it from, and the way back to it.
@@ -207,7 +376,7 @@ pub(crate) fn equation_sheet_ui(
             ui.add_space(12.0);
             ui.separator();
             ui.add_space(4.0);
-            ui.label(egui::RichText::new("Variable classification").strong());
+            ui.label(egui::RichText::new(VARIABLES_HEADING).strong());
             ui.add_space(2.0);
 
             egui::Grid::new("var_grid")
@@ -223,11 +392,8 @@ pub(crate) fn equation_sheet_ui(
                     // you've added to enable me to understand why h is a state."
                     // Nothing on screen suggested there was anything to hover.
                     // The column is the hint; the tooltip is the detail.
-                    ui.label(egui::RichText::new("Why").strong()).on_hover_text(
-                        "Why the Kind column says what it says. A variable is a \
-                                 state exactly when some equation differentiates it \u{2014} \
-                                 hover a cell for the equation itself.",
-                    );
+                    ui.label(egui::RichText::new("Why").strong())
+                        .on_hover_text(WHY_HOVER);
                     ui.label(egui::RichText::new("Start").strong());
                     ui.label(egui::RichText::new("Unit").strong());
                     ui.end_row();

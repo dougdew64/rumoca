@@ -3255,14 +3255,13 @@ impl App {
         };
         let source = selected.display().to_string();
         let out = bridge.join("reports").join(format!("{model}.html"));
-        // The names this window offers for following, so the report offers the same.
-        let followable =
-            crate::compile_report::followable_names(self.cached_equation_sheet.as_ref());
         let page = match crate::compile_report::export_report(
             &model,
             &source,
             &self.stages,
-            &followable,
+            // The sheet on screen: the report's DAE Equations, and the names this window
+            // offers for following, so the report offers the same.
+            self.cached_equation_sheet.as_ref(),
             // The frames this compile captured, so the report's Flatten view links
             // the same connection sets as the run on screen.
             &self.frames.connection,
@@ -4868,7 +4867,7 @@ impl App {
     /// with each flat equation's printed text from Flatten's readable view. `None` when
     /// construction left no trace (a compile that stopped before it).
     fn build_dae_origins(&mut self) -> Option<crate::equation_sheet_view::SheetOrigins> {
-        use crate::dae_construction::{DaeConstruction, EquationSource};
+        use crate::dae_construction::DaeConstruction;
         let construction = DaeConstruction::from_compile(
             self.cached_dae.as_deref(),
             self.cached_flat.as_ref(),
@@ -4877,32 +4876,18 @@ impl App {
         if self.compile_views.flatten_view.is_none() {
             self.compile_views.flatten_view = Some(self.build_flatten_view());
         }
-        let flat_text = |row: usize| {
-            self.compile_views
-                .flatten_view
-                .as_ref()
-                .and_then(Option::as_ref)
-                .and_then(|view| view.equations.get(row))
-                .map(|e| e.text.clone())
-        };
-        let per_equation = construction
-            .sources
-            .iter()
-            .enumerate()
-            .map(|(index, source)| {
-                let flat = match source {
-                    EquationSource::FlatEquation { row } => {
-                        flat_text(*row).map(|text| (*row, text))
-                    }
-                    _ => None,
-                };
-                (construction.origin_sentence(index), flat)
-            })
-            .collect();
-        Some(crate::equation_sheet_view::SheetOrigins {
-            summary: construction.summary(),
-            per_equation,
-        })
+        let view = self
+            .compile_views
+            .flatten_view
+            .as_ref()
+            .and_then(Option::as_ref);
+        Some(crate::equation_sheet_view::sheet_origins(
+            &construction,
+            |row| {
+                view.and_then(|view| view.equations.get(row))
+                    .map(|e| e.text.clone())
+            },
+        ))
     }
 
     /// What a click in the equation sheet does. Split from the drawing so a test can
@@ -6335,10 +6320,7 @@ impl App {
                 if n > 0 {
                     links.links.insert(
                         sl.line_number,
-                        format!(
-                            "Light the {n} DAE equation{} written on this line",
-                            if n == 1 { "" } else { "s" }
-                        ),
+                        crate::equation_sheet_view::line_link_title(n),
                     );
                 }
             }

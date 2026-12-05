@@ -494,7 +494,13 @@ pub const FLATTEN_VIEW_JS: &str = r#"
       }
       return links;
     };
-    // The left column: the tree Instantiate gives Flatten (`instance_tree`). The model
+    // **Light one flat equation by row**: where the DAE sheet's backward link lands.
+    box._lightEquation = function (row) {
+      const found = lit(`.fv-eq[data-index="${row}"]`);
+      show(found[0]);
+      if (found[0]) found[0].scrollIntoView({ block: 'nearest' });
+    };
+        // The left column: the tree Instantiate gives Flatten (`instance_tree`). The model
     // as written is the page's source panel, not a copy here (Doug's "one source
     // view", 2026-12-04).
     const panes = {};

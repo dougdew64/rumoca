@@ -113,17 +113,17 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**94 modules, 109,795 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**94 modules, 110,245 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,599 |
-| `app.rs` | 9,039 |
+| `app.rs` | 9,021 |
 | `app/tests.rs` | 7,995 |
 | `worker.rs` | 7,296 |
 | `doc_citations.rs` | 6,490 |
 | `bridge.rs` | 5,431 |
-| `compile_report.rs` | 3,337 |
+| `compile_report.rs` | 3,632 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,118 |
 | `equation_sheet.rs` | 1,565 |
@@ -133,12 +133,12 @@ showing 48 equations. They are derived now, and
 | `context_hook.rs` | 1,405 |
 | `report_sub_view.rs` | 1,391 |
 | `matching_anim.rs` | 1,292 |
-| `guide.rs` | 1,263 |
+| `guide.rs` | 1,264 |
 | `incidence_view.rs` | 1,240 |
 | `reduction_view.rs` | 1,204 |
 | `playback.rs` | 1,135 |
 | `survey.rs` | 1,120 |
-| `flatten_view.rs` | 1,110 |
+| `flatten_view.rs` | 1,116 |
 | `stage_summaries.rs` | 1,110 |
 | `connection_anim.rs` | 1,106 |
 | `instance_view.rs` | 991 |
@@ -159,6 +159,7 @@ showing 48 equations. They are derived now, and
 | `arch_doc.rs` | 758 |
 | `find_bar.rs` | 742 |
 | `pantelides_ladder.rs` | 740 |
+| `equation_sheet_view.rs` | 710 |
 | `identifier_index.rs` | 688 |
 | `source_view.rs` | 681 |
 | `expr_format.rs` | 672 |
@@ -168,7 +169,6 @@ showing 48 equations. They are derived now, and
 | `modelica_lex.rs` | 595 |
 | `specimen_source.rs` | 594 |
 | `dae_construction.rs` | 576 |
-| `equation_sheet_view.rs` | 544 |
 | `matrix_panes.rs` | 544 |
 | `pre_lowering_anim.rs` | 531 |
 | `node_link_check.rs` | 520 |
@@ -211,7 +211,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **109,795** |
+| **total** | **110,245** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1360,9 +1360,14 @@ sub-view tabs and its pane: one stage and one sub-view at a time. The tabs are
 labels and hovers come from `stage_view::*_view_label` and the `*_HOVER` constants, which
 egui's rows call too, and a stage with one tab has no row, as in egui. As in egui, the view
 on screen gives the panel its line links and lit lines (Flatten's flat equations link the
-connect lines' numbers), and clicking a name in the panel finds that variable. Egui's tabs
-the page cannot draw yet arrive in the order Doug set: static views, Simulation,
-animations.
+connect lines' numbers; the DAE sheet links the lines its equations were written on), and
+clicking a name in the panel finds that variable. The static views are in (step 2): DAE's
+equation sheet (`equation_sheet_view::sheet_json`, with `sheet_origins` the one origins
+builder), Index reduction's search (`reduction_view::to_json`), and Spy-plot and Incidence
+(`report_matrix.rs`, offered by `App::structural_view_offered_by_record`, the frame-free half
+of egui's availability rule). Each egui pane's sentences moved into functions or constants
+both surfaces call. Still to come, in the order Doug set: Simulation, then the replays
+(Connections ▶, pre() lowering ▶, Reduction ▶, Matching ▶, BLT ▶, Tearing ▶).
 
 **The Index reduction stage's summary** (charter Decision 22, 2026-12-04;
 `index_reduction_view.rs`, drawn above the detailed search and in the report): what the
