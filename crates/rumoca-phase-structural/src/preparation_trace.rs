@@ -255,7 +255,9 @@ thread_local! {
 /// its expressions rewritten. While this scope is open, each rebuild records, for every
 /// owner it emits in order, the ordinal of the source owner it was copied from — so an
 /// observer can pair a rewritten equation with the one it rewrote without assuming the
-/// order is kept. One map per rebuild, in order; [`take_owner_maps`] drains and closes.
+/// order is kept. Today's rebuilds emit one owner per source owner, in order, so each map
+/// is the identity; it is recorded so the pairing stays correct if a rebuild ever drops or
+/// reorders owners. One map per rebuild, in order; [`take_owner_maps`] drains and closes.
 pub fn start_owner_maps() {
     OWNER_MAPS.with(|maps| *maps.borrow_mut() = Some(Vec::new()));
 }
