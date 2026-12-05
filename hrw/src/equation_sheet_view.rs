@@ -207,7 +207,6 @@ pub(crate) fn sheet_json(
     json!({
         "header": header_line(sheet),
         "extras": extras_line(sheet),
-        "summary": origins.map(|o| o.summary.clone()).unwrap_or_default(),
         "hint": SHEET_HINT,
         "groups": groups,
         "flat_link": FLAT_EQUATION_LINK,
@@ -272,15 +271,8 @@ pub(crate) fn equation_sheet_ui(
                 ui.weak(extras);
             }
 
-            // **The transformation, first** (charter Decision 22): what Flatten gave and
-            // what DAE construction made of it, from Rumoca's own record.
-            if let Some(origins) = origins {
-                ui.add_space(4.0);
-                for line in &origins.summary {
-                    ui.label(line);
-                }
-                ui.add_space(4.0);
-            }
+            // What DAE construction made of Flatten's equations is the stage's Summary tab
+            // (Doug, 2026-12-04); the sheet is the evidence under it.
             ui.weak(SHEET_HINT);
 
             ui.add_space(8.0);
@@ -696,7 +688,8 @@ mod tests {
         h.run_steps(2);
         assert!(
             h.query_by_label("Flatten gave DAE construction 3 equations.")
-                .is_some()
+                .is_none(),
+            "the narrative is DAE's Summary tab, not the sheet's header (Doug, 2026-12-04)"
         );
         assert!(h.query_by_label("Made from flat equation 2:").is_some());
         assert!(

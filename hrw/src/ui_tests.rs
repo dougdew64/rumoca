@@ -1148,6 +1148,11 @@ fn a_flagged_stage_shows_its_artifact_beside_its_error() {
             .is_some(),
         "the diagnostic must still be shown \u{2014} it is the more urgent half",
     );
+    // The stage opens on its Summary (Doug, 2026-12-04), which shows the diagnostic; the
+    // artifact is the Tree tab, one click away.
+    let mut h = h;
+    h.get_by_label("Tree").click();
+    h.run_steps(2);
     assert!(
         h.query_by_label_contains("components").is_some(),
         "and the artifact beside it must be reachable. Showing only the error \

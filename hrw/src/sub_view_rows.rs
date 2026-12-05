@@ -188,6 +188,7 @@ pub(crate) fn flatten_row_ui(
     stage: StageKind,
     have: FlattenContent,
     view: &mut FlattenView,
+    summary: SummaryTab<'_>,
 ) -> bool {
     if stage != StageKind::Flatten {
         return false;
@@ -199,10 +200,17 @@ pub(crate) fn flatten_row_ui(
             FlattenView::Tree
         };
     }
-    if !have.view && !have.connections {
+    let SummaryTab { has, on } = summary;
+    if !has {
+        *on = false;
+    }
+    if !have.view && !have.connections && !has {
         return false;
     }
     ui.horizontal(|ui| {
+        if has {
+            summary_tab(ui, on);
+        }
         // **Every tab is drawn iff the predicate approves it**, so a tab that exists and a
         // link that is honoured cannot disagree.
         for (v, hover) in [
@@ -219,7 +227,7 @@ pub(crate) fn flatten_row_ui(
             if !flatten_view_available(v, have) {
                 continue;
             }
-            let r = ui.selectable_value(view, v, crate::stage_view::flatten_view_label(v));
+            let r = view_tab(ui, view, v, crate::stage_view::flatten_view_label(v), on);
             if let Some(hover) = hover {
                 r.on_hover_text(hover);
             }
@@ -240,18 +248,32 @@ pub(crate) fn dae_row_ui(
     stage: StageKind,
     have: DaeContent,
     view: &mut DaeView,
+    summary: SummaryTab<'_>,
 ) -> bool {
     // The DAE stage offers the equation sheet alongside the tree.
-    if stage != StageKind::Dae || !have.equation_sheet {
+    let SummaryTab { has, on } = summary;
+    if stage != StageKind::Dae || (!have.equation_sheet && !has) {
         return false;
     }
+    if !has {
+        *on = false;
+    }
+    if !have.equation_sheet {
+        *view = DaeView::Tree;
+    }
     ui.horizontal(|ui| {
+        if has {
+            summary_tab(ui, on);
+        }
         for v in [DaeView::Equations, DaeView::Tree] {
-            ui.selectable_value(view, v, crate::stage_view::dae_view_label(v));
+            if v == DaeView::Equations && !have.equation_sheet {
+                continue;
+            }
+            view_tab(ui, view, v, crate::stage_view::dae_view_label(v), on);
         }
     });
     ui.separator();
-    true
+    have.equation_sheet
 }
 
 /// The Events stage's sub-view row: the tree, or the `pre()`-lowering replay.
@@ -263,28 +285,45 @@ pub(crate) fn events_row_ui(
     stage: StageKind,
     have_pre_lowering: bool,
     view: &mut EventsView,
+    summary: SummaryTab<'_>,
 ) -> bool {
     // The Events stage offers a replay of `pre()` lowering beside the
     // tree — only when there is a trace to replay, so smooth models
     // never show an empty tab.
-    if stage != StageKind::Events || !have_pre_lowering {
+    let SummaryTab { has, on } = summary;
+    if stage != StageKind::Events || (!have_pre_lowering && !has) {
         return false;
     }
+    if !has {
+        *on = false;
+    }
+    if !have_pre_lowering {
+        *view = EventsView::Tree;
+    }
     ui.horizontal(|ui| {
-        ui.selectable_value(
+        if has {
+            summary_tab(ui, on);
+        }
+        view_tab(
+            ui,
             view,
             EventsView::Tree,
             crate::stage_view::events_view_label(EventsView::Tree),
+            on,
         );
-        ui.selectable_value(
-            view,
-            EventsView::PreLowering,
-            crate::stage_view::events_view_label(EventsView::PreLowering),
-        )
-        .on_hover_text(crate::stage_view::PRE_LOWERING_HOVER);
+        if have_pre_lowering {
+            view_tab(
+                ui,
+                view,
+                EventsView::PreLowering,
+                crate::stage_view::events_view_label(EventsView::PreLowering),
+                on,
+            )
+            .on_hover_text(crate::stage_view::PRE_LOWERING_HOVER);
+        }
     });
     ui.separator();
-    true
+    have_pre_lowering
 }
 
 /// The Instantiate stage's sub-view row: the readable view, or the raw tree.
@@ -297,25 +336,42 @@ pub(crate) fn instantiate_row_ui(
     stage: StageKind,
     have_view: bool,
     view: &mut InstantiateView,
+    summary: SummaryTab<'_>,
 ) -> bool {
-    if stage != StageKind::Instantiate || !have_view {
+    let SummaryTab { has, on } = summary;
+    if stage != StageKind::Instantiate || (!have_view && !has) {
         return false;
     }
+    if !has {
+        *on = false;
+    }
+    if !have_view {
+        *view = InstantiateView::Tree;
+    }
     ui.horizontal(|ui| {
-        ui.selectable_value(
-            view,
-            InstantiateView::Anatomy,
-            crate::stage_view::instantiate_view_label(InstantiateView::Anatomy),
-        )
-        .on_hover_text(crate::stage_view::INSTANCES_HOVER);
-        ui.selectable_value(
+        if has {
+            summary_tab(ui, on);
+        }
+        if have_view {
+            view_tab(
+                ui,
+                view,
+                InstantiateView::Anatomy,
+                crate::stage_view::instantiate_view_label(InstantiateView::Anatomy),
+                on,
+            )
+            .on_hover_text(crate::stage_view::INSTANCES_HOVER);
+        }
+        view_tab(
+            ui,
             view,
             InstantiateView::Tree,
             crate::stage_view::instantiate_view_label(InstantiateView::Tree),
+            on,
         );
     });
     ui.separator();
-    true
+    have_view
 }
 
 /// Whether a Simplify sub-view will show what it names. `have_view` is whether the
@@ -334,29 +390,100 @@ pub(crate) fn simplify_row_ui(
     stage: StageKind,
     have_view: bool,
     view: &mut SimplifyView,
+    summary: SummaryTab<'_>,
 ) -> bool {
-    if stage != StageKind::Simplify || !have_view {
+    let SummaryTab { has, on } = summary;
+    if stage != StageKind::Simplify || (!have_view && !has) {
         return false;
     }
+    if !has {
+        *on = false;
+    }
+    if !have_view {
+        *view = SimplifyView::Tree;
+    }
     ui.horizontal(|ui| {
-        ui.selectable_value(
-            view,
-            SimplifyView::Transforms,
-            crate::stage_view::simplify_view_label(SimplifyView::Transforms),
-        )
-        .on_hover_text(crate::stage_view::TRANSFORMS_HOVER);
-        ui.selectable_value(
+        if has {
+            summary_tab(ui, on);
+        }
+        if have_view {
+            view_tab(
+                ui,
+                view,
+                SimplifyView::Transforms,
+                crate::stage_view::simplify_view_label(SimplifyView::Transforms),
+                on,
+            )
+            .on_hover_text(crate::stage_view::TRANSFORMS_HOVER);
+        }
+        view_tab(
+            ui,
             view,
             SimplifyView::Tree,
             crate::stage_view::simplify_view_label(SimplifyView::Tree),
+            on,
         );
     });
     ui.separator();
-    true
+    have_view
 }
 
 // `init_row_ui` was deleted here 2026-11-04 — see the note where
 // `init_view_available` stood, above.
+
+/// **A stage's Summary tab**, for the row that draws it (Doug, 2026-12-04): whether the
+/// stage has a Summary, and whether it is showing it (`Viewport::on_summary`).
+pub(crate) struct SummaryTab<'a> {
+    pub(crate) has: bool,
+    pub(crate) on: &'a mut bool,
+}
+
+/// The Summary tab, first in its row.
+fn summary_tab(ui: &mut egui::Ui, on: &mut bool) {
+    if ui
+        .selectable_label(*on, crate::stage_view::SUMMARY_LABEL)
+        .clicked()
+    {
+        *on = true;
+    }
+}
+
+/// One of a stage's own tabs beside Summary: selected when Summary is not and `view` is
+/// `v`; choosing it leaves Summary.
+fn view_tab<V: PartialEq + Copy>(
+    ui: &mut egui::Ui,
+    view: &mut V,
+    v: V,
+    label: &str,
+    on: &mut bool,
+) -> egui::Response {
+    let response = ui.selectable_label(!*on && *view == v, label);
+    if response.clicked() {
+        *view = v;
+        *on = false;
+    }
+    response
+}
+
+/// **The row of a stage that has only a tree besides its Summary**: Parse, Resolve,
+/// Typecheck, Initialization, Solve lowering. `Summary | Tree`, as the report draws it.
+/// Returns whether the stage is on Summary.
+pub(crate) fn summary_tree_row_ui(ui: &mut egui::Ui, on: &mut bool) -> bool {
+    summary_and_row_ui(ui, on, "Tree")
+}
+
+/// `Summary | <other>`: the row of a view with one tab besides its Summary — a stage's
+/// tree, or the Simulation tab's plots.
+pub(crate) fn summary_and_row_ui(ui: &mut egui::Ui, on: &mut bool, other: &str) -> bool {
+    ui.horizontal(|ui| {
+        summary_tab(ui, on);
+        if ui.selectable_label(!*on, other).clicked() {
+            *on = false;
+        }
+    });
+    ui.separator();
+    *on
+}
 
 #[cfg(test)]
 mod tests {
@@ -438,9 +565,36 @@ mod tests {
             .build_ui_state(
                 |ui, r: &mut Rows| {
                     r.gates = Gates {
-                        flatten: flatten_row_ui(ui, r.stage, r.have, &mut r.flatten),
-                        dae: dae_row_ui(ui, r.stage, r.dae_have, &mut r.dae),
-                        events: events_row_ui(ui, r.stage, r.pre_lowering, &mut r.events),
+                        flatten: flatten_row_ui(
+                            ui,
+                            r.stage,
+                            r.have,
+                            &mut r.flatten,
+                            SummaryTab {
+                                has: false,
+                                on: &mut false,
+                            },
+                        ),
+                        dae: dae_row_ui(
+                            ui,
+                            r.stage,
+                            r.dae_have,
+                            &mut r.dae,
+                            SummaryTab {
+                                has: false,
+                                on: &mut false,
+                            },
+                        ),
+                        events: events_row_ui(
+                            ui,
+                            r.stage,
+                            r.pre_lowering,
+                            &mut r.events,
+                            SummaryTab {
+                                has: false,
+                                on: &mut false,
+                            },
+                        ),
                     };
                 },
                 rows,
@@ -755,7 +909,16 @@ mod tests {
             .with_size(egui::Vec2::new(1200.0, 900.0))
             .build_ui_state(
                 |ui, (stage, have, view, ready): &mut (StageKind, bool, InstantiateView, bool)| {
-                    *ready = instantiate_row_ui(ui, *stage, *have, view);
+                    *ready = instantiate_row_ui(
+                        ui,
+                        *stage,
+                        *have,
+                        view,
+                        SummaryTab {
+                            has: false,
+                            on: &mut false,
+                        },
+                    );
                 },
                 (StageKind::Instantiate, true, view, false),
             );
@@ -779,7 +942,16 @@ mod tests {
                             InstantiateView,
                             bool,
                         )| {
-                            *ready = instantiate_row_ui(ui, *stage, *have, view);
+                            *ready = instantiate_row_ui(
+                                ui,
+                                *stage,
+                                *have,
+                                view,
+                                SummaryTab {
+                                    has: false,
+                                    on: &mut false,
+                                },
+                            );
                         },
                         (stage, have, view, true),
                     );
@@ -807,7 +979,16 @@ mod tests {
                 .with_size(egui::Vec2::new(1200.0, 900.0))
                 .build_ui_state(
                     |ui, (stage, have, view, ready): &mut (StageKind, bool, SimplifyView, bool)| {
-                        *ready = simplify_row_ui(ui, *stage, *have, view);
+                        *ready = simplify_row_ui(
+                            ui,
+                            *stage,
+                            *have,
+                            view,
+                            SummaryTab {
+                                has: false,
+                                on: &mut false,
+                            },
+                        );
                     },
                     (stage, have, SimplifyView::default(), false),
                 );

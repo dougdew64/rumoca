@@ -4206,6 +4206,78 @@ impl App {
         }
     }
 
+    /// **A stage's Summary sentences** (Doug, 2026-12-04): what the stage did, as its
+    /// narrative and aggregates, from the shared builders the report uses too — DAE
+    /// construction's for DAE, Simplify's view for Simplify, `stage_summaries` for the rest.
+    /// Built once per compile (`compile_views.summaries`). `None` where the stage has none
+    /// (it did not run, say).
+    fn summary_lines(&mut self, stage: StageKind) -> Option<Vec<String>> {
+        if let Some((_, lines)) = self
+            .compile_views
+            .summaries
+            .iter()
+            .find(|(s, _)| *s == stage)
+        {
+            return lines.clone();
+        }
+        let lines = match stage {
+            StageKind::Dae => {
+                if self.compile_views.dae_origins.is_none() {
+                    self.compile_views.dae_origins = Some(self.build_dae_origins());
+                }
+                self.compile_views
+                    .dae_origins
+                    .as_ref()
+                    .and_then(Option::as_ref)
+                    .map(|o| o.summary.clone())
+            }
+            StageKind::Simplify => self
+                .stages
+                .simplify
+                .value
+                .as_ref()
+                .and_then(crate::simplify_view::SimplifyView::build)
+                .map(|v| v.summary()),
+            StageKind::Simulation => None,
+            other => crate::stage_summaries::for_stage(other, &self.stages),
+        };
+        self.compile_views.summaries.push((stage, lines.clone()));
+        lines
+    }
+
+    /// **The Summary pane**: the stage's sentences, then — for a stage that failed or was
+    /// flagged — its error summary, open, as the Tree pane shows it beside the tree. The
+    /// diagnostic is the more urgent half, and the stage opening on Summary must not hide
+    /// it. (Not named `*_ui`: it owns its scroll area rather than wrapping a view module,
+    /// which is what `playback::tests_layout` reads that suffix as.)
+    fn stage_summary_pane(&mut self, ui: &mut egui::Ui) {
+        let lines = self.summary_lines(self.stage).unwrap_or_default();
+        let stage = self.current_stage();
+        let error = stage
+            .note_is_error()
+            .then(|| stage.value.as_ref().and_then(|v| v.get("error")).cloned())
+            .flatten();
+        let kind = self.stage;
+        egui::ScrollArea::vertical()
+            .id_salt("stage_summary")
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                for line in lines {
+                    ui.label(line);
+                    ui.add_space(2.0);
+                }
+                if let Some(error) = error {
+                    ui.add_space(6.0);
+                    egui::CollapsingHeader::new("\u{26a0} What went wrong")
+                        .id_salt("error_summary_beside_summary")
+                        .default_open(true)
+                        .show(ui, |ui| {
+                            crate::error_summary::generic_error_summary(ui, &error, kind);
+                        });
+                }
+            });
+    }
+
     /// The Simulation view — a stop-time slider and an `egui_plot` pane of the state
     /// trajectories. **It starts nothing.** Running the model is on-demand rather than
     /// a compile stage, and the one control that starts it is the tab row's ▶
@@ -4292,6 +4364,22 @@ impl App {
                 });
         }
         ui.separator();
+        // **Summary | Plots** (Doug, 2026-12-04): what the run did, in sentences
+        // (`simulation_view::summary_lines`, the report's too), beside the plots.
+        self.viewport.showing_summary = false;
+        if let Some(data) = &self.sim_data {
+            let mut on = self.viewport.on_summary(StageKind::Simulation);
+            sub_view_rows::summary_and_row_ui(ui, &mut on, crate::simulation_view::PLOTS_LABEL);
+            self.viewport.set_on_summary(StageKind::Simulation, on);
+            self.viewport.showing_summary = on;
+            if on {
+                for line in crate::simulation_view::summary_lines(data) {
+                    ui.label(line);
+                    ui.add_space(2.0);
+                }
+                return;
+            }
+        }
         match &self.sim_data {
             Some(data) => {
                 // **A trajectory HRW cannot faithfully draw is reported, not quietly
@@ -5743,36 +5831,83 @@ impl App {
                 // **It was three until 2026-11-04.** `init_row_ui` went with
                 // `InitView`: the Initialization stage's only non-tree sub-view read
                 // the `ic_plan` solve sequence, which v0.10.0 does not publish.
+                // **Every stage's Summary tab** (Doug, 2026-12-04), first in its row:
+                // offered where the stage has a summary (`summary_lines`), and open
+                // until the reader chooses another tab. Structural and Index Reduction
+                // carry theirs in their own row.
+                let has_summary = !matches!(
+                    self.stage,
+                    StageKind::Structural | StageKind::IndexReduction
+                ) && self.summary_lines(self.stage).is_some();
+                let mut on_summary = has_summary && self.viewport.on_summary(self.stage);
                 let flatten_ready = sub_view_rows::flatten_row_ui(
                     ui,
                     self.stage,
                     self.flatten_content(),
                     &mut self.viewport.flatten,
+                    sub_view_rows::SummaryTab {
+                        has: has_summary,
+                        on: &mut on_summary,
+                    },
                 );
                 let dae_ready = sub_view_rows::dae_row_ui(
                     ui,
                     self.stage,
                     self.dae_content(),
                     &mut self.viewport.dae,
+                    sub_view_rows::SummaryTab {
+                        has: has_summary,
+                        on: &mut on_summary,
+                    },
                 );
                 let events_ready = sub_view_rows::events_row_ui(
                     ui,
                     self.stage,
                     self.has_pre_lowering_trace(),
                     &mut self.viewport.events,
+                    sub_view_rows::SummaryTab {
+                        has: has_summary,
+                        on: &mut on_summary,
+                    },
                 );
                 let instantiate_ready = sub_view_rows::instantiate_row_ui(
                     ui,
                     self.stage,
                     self.has_instance_view(),
                     &mut self.viewport.instantiate,
+                    sub_view_rows::SummaryTab {
+                        has: has_summary,
+                        on: &mut on_summary,
+                    },
                 );
                 let simplify_ready = sub_view_rows::simplify_row_ui(
                     ui,
                     self.stage,
                     self.has_simplify_view(),
                     &mut self.viewport.simplify,
+                    sub_view_rows::SummaryTab {
+                        has: has_summary,
+                        on: &mut on_summary,
+                    },
                 );
+                // The stages with only a tree besides their Summary.
+                if has_summary
+                    && matches!(
+                        self.stage,
+                        StageKind::Parse
+                            | StageKind::Resolve
+                            | StageKind::Typecheck
+                            | StageKind::Initialization
+                            | StageKind::SolveLowering
+                    )
+                {
+                    sub_view_rows::summary_tree_row_ui(ui, &mut on_summary);
+                }
+                if has_summary {
+                    self.viewport.set_on_summary(self.stage, on_summary);
+                }
+                let summary_showing = has_summary && on_summary;
+                self.viewport.showing_summary = summary_showing;
 
                 // The report stages (Structural + Index reduction) offer a custom
                 // BLT spy-plot alongside the generic tree; every other stage is
@@ -5851,7 +5986,11 @@ impl App {
                 let pointing_ctx = ui.ctx().clone();
                 let (_, stage_pointing) =
                     crate::pointing::region(ui, pointing_origin, can_point, |ui| {
-                        if report_ready && self.viewport.structural == StructuralView::SpyPlot {
+                        if summary_showing {
+                            self.stage_summary_pane(ui);
+                        } else if report_ready
+                            && self.viewport.structural == StructuralView::SpyPlot
+                        {
                             matrix_panes::spy_plot_pane_ui(
                                 ui,
                                 // The reduced system on Index Reduction, this stage's own
@@ -5988,16 +6127,8 @@ impl App {
                             // updates either way. The selection item lives in `tree::row_menu`, which
                             // is the only menu a right-click here can reach.
                             let stage = self.current_stage();
-                            // **The stage's transformation, above its tree** (charter
-                            // Decision 22), for the stages `stage_summaries` covers.
-                            if let Some(lines) =
-                                crate::stage_summaries::for_stage(self.stage, &self.stages)
-                            {
-                                for line in lines {
-                                    ui.label(line);
-                                }
-                                ui.separator();
-                            }
+                            // The stage's narrative is its Summary tab now, not a header
+                            // above the tree (Doug, 2026-12-04).
                             let notice = artifact_pane::artifact_pane_ui(
                                 ui,
                                 stage,
@@ -6133,6 +6264,17 @@ impl App {
     /// mid-compile. Ignoring it is right: better to leave the view where the user put
     /// it than to yank it somewhere the link no longer describes.
     fn apply_sub_view(&mut self, sub: Option<SubView>) {
+        // A link to one of a stage's own tabs takes it off Summary, so the tab shows; a
+        // link to Summary puts it back on.
+        if let Some(sub) = &sub
+            && !matches!(
+                self.stage,
+                StageKind::Structural | StageKind::IndexReduction
+            )
+        {
+            self.viewport
+                .set_on_summary(self.stage, matches!(sub, SubView::Summary));
+        }
         match (sub, self.stage) {
             (Some(SubView::Structural(v)), StageKind::Structural | StageKind::IndexReduction) => {
                 self.viewport.structural = v;
@@ -7031,6 +7173,11 @@ impl App {
                 }
                 (SubView::Simplify(v), StageKind::Simplify) => {
                     sub_view_rows::simplify_view_available(v, self.has_simplify_view())
+                }
+                (SubView::Summary, stage)
+                    if !matches!(stage, StageKind::Structural | StageKind::IndexReduction) =>
+                {
+                    self.summary_lines(stage).is_some()
                 }
                 // Stage mismatch — see above. `apply_sub_view` matches the same pairs and
                 // ignores it, so this changes nothing except which message is *not* shown.
@@ -8121,6 +8268,9 @@ pub(crate) enum SubView {
     Events(EventsView),
     Instantiate(InstantiateView),
     Simplify(SimplifyView),
+    /// A stage's Summary tab, on every stage but Structural and Index Reduction (whose
+    /// Summary is `StructuralView::Summary`).
+    Summary,
 }
 
 impl SubView {
@@ -8142,6 +8292,7 @@ impl SubView {
             Self::Events(v) => events_view_name(*v),
             Self::Instantiate(v) => instantiate_view_name(*v),
             Self::Simplify(v) => simplify_view_name(*v),
+            Self::Summary => crate::stage_view::SUMMARY_LABEL,
         }
     }
 
@@ -8152,6 +8303,12 @@ impl SubView {
     /// naming a sub-view the stage does not have should fail to parse rather than
     /// navigate somewhere surprising.
     pub(crate) fn from_slug(stage: StageKind, slug: &str) -> Option<Self> {
+        // Every stage's Summary tab (Doug, 2026-12-04); Structural's is its own variant.
+        if slug == crate::stage_view::SUMMARY_LABEL
+            && !matches!(stage, StageKind::Structural | StageKind::IndexReduction)
+        {
+            return Some(Self::Summary);
+        }
         Some(match stage {
             StageKind::Structural | StageKind::IndexReduction => Self::Structural(match slug {
                 "Summary" => StructuralView::Summary,

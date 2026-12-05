@@ -8060,3 +8060,49 @@ fn an_export_waits_for_the_simulation_and_carries_it() {
     );
     let _ = std::fs::remove_dir_all(&bridge);
 }
+
+/// **Every stage opens on a Summary of what it did** (Doug, 2026-12-04): on Parse's real
+/// record, the row is `Summary | Tree`, the Summary pane holds `stage_summaries`'
+/// sentences (the report's too), choosing Tree leaves Summary for the tree and choosing
+/// Summary returns, and a capture names the tab on screen.
+#[test]
+fn a_stage_opens_on_its_summary_and_tree_is_one_tab_away() {
+    use egui_kittest::kittest::Queryable;
+    let record: serde_json::Value = serde_json::from_str(include_str!(
+        "../../docs/specimen-notebook/Drivetrain/trace/parse.json"
+    ))
+    .unwrap();
+    let mut app = App::test_default();
+    app.stages.parse = crate::worker::Stage::ok(record);
+    app.stage = crate::worker::StageKind::Parse;
+    app.model = Some("Drivetrain".to_owned());
+    app.selected = Some(PathBuf::from("Drivetrain.mo"));
+    let expected =
+        crate::stage_summaries::for_stage(crate::worker::StageKind::Parse, &app.stages).unwrap();
+    let mut h = crate::ui_tests::harness(app);
+    assert!(
+        h.query_by_label(&expected[0]).is_some(),
+        "Summary is open first"
+    );
+    assert_eq!(
+        crate::stage_view::sub_view_name_for(crate::worker::StageKind::Parse, &h.state().viewport),
+        Some("Summary")
+    );
+    h.get_by_label("Tree").click();
+    h.run_steps(2);
+    assert!(
+        h.query_by_label(&expected[0]).is_none(),
+        "Tree replaces the Summary"
+    );
+    assert!(
+        !h.state()
+            .viewport
+            .on_summary(crate::worker::StageKind::Parse)
+    );
+    h.get_by_label("Summary").click();
+    h.run_steps(2);
+    assert!(
+        h.query_by_label(&expected[0]).is_some(),
+        "and Summary comes back"
+    );
+}

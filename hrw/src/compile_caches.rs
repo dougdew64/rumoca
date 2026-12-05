@@ -99,6 +99,9 @@ pub(crate) struct CompileViewCaches {
     pub(crate) dae_origins: Option<Option<crate::equation_sheet_view::SheetOrigins>>,
     /// What Simplify did (`crate::simplify_view`), from this compile's Simplify stage.
     pub(crate) simplify_view: Option<Option<crate::simplify_view::SimplifyView>>,
+    /// Each stage's Summary sentences, as built once for this compile
+    /// (`App::summary_lines`), by stage.
+    pub(crate) summaries: Vec<(crate::worker::StageKind, Option<Vec<String>>)>,
 }
 
 impl CompileViewCaches {

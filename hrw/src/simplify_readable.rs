@@ -4,8 +4,8 @@
 //!
 //! # Reading this file (written for Doug's Scenario 2: he may edit it)
 //!
-//! A straight sequence of egui calls, top to bottom: the summary sentences, then one
-//! collapsing section per transform that changed the system (its rewritten equations,
+//! A straight sequence of egui calls, top to bottom (the summary sentences are the
+//! stage's Summary tab): one collapsing section per transform that changed the system (its rewritten equations,
 //! before and after), then one per alias class. A rewritten equation's link back to the
 //! DAE equation it descends from is reported to the caller, which performs the jump.
 
@@ -23,10 +23,8 @@ pub(crate) fn simplify_view_ui(ui: &mut egui::Ui, view: &SimplifyView) -> Option
         .id_salt("simplify_view")
         .auto_shrink(false)
         .show(ui, |ui| {
-            for line in view.summary() {
-                ui.label(line);
-            }
-            ui.add_space(8.0);
+            // The narrative is the stage's Summary tab (Doug, 2026-12-04); this view is
+            // the evidence under it.
             for (ordinal, t) in view.transforms.iter().enumerate() {
                 if t.changed && !t.rewritten.is_empty() {
                     transform_ui(ui, ordinal, t, &mut clicked);
@@ -164,7 +162,10 @@ mod tests {
                 (view(), None),
             );
         h.run_steps(2);
-        assert!(h.query_by_label_contains("1 of them changed it").is_some());
+        assert!(
+            h.query_by_label_contains("1 of them changed it").is_none(),
+            "the narrative is Simplify's Summary tab, not this view's header (Doug, 2026-12-04)"
+        );
         h.get_by_label("quotient_aliases: the 1 equations it rewrote")
             .click();
         h.run_steps(2);

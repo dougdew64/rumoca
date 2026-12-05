@@ -29,6 +29,7 @@ fn names(v: &Value) -> Vec<String> {
 fn input_of(kind: StageKind) -> Option<StageKind> {
     match kind {
         StageKind::Resolve => Some(StageKind::Parse),
+        StageKind::Flatten => Some(StageKind::Typecheck),
         StageKind::Typecheck => Some(StageKind::Instantiate),
         _ => None,
     }
@@ -49,6 +50,8 @@ fn summarise(kind: StageKind, value: Option<&Value>, input: Option<&Value>) -> O
     let value = value?;
     match kind {
         StageKind::Parse => parse(value),
+        StageKind::Instantiate => instantiate(value),
+        StageKind::Flatten => flatten(value, input),
         StageKind::Resolve => resolve(value, input),
         StageKind::Typecheck => typecheck(value, input),
         StageKind::Initialization => initialization(value),
@@ -397,6 +400,211 @@ fn typecheck(v: &Value, instantiate: Option<&Value>) -> Option<Vec<String>> {
                 others.join(", ")
             )
         });
+    }
+    Some(out)
+}
+
+/// A variability as Rumoca serializes it: `"Empty"`, or a one-key object such as
+/// `{"Parameter": token}`. Its keyword in lower case, or `None` for none.
+fn variability(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) if s == "Empty" => None,
+        Value::String(s) => Some(s.to_lowercase()),
+        Value::Object(map) => map.keys().next().map(|k| k.to_lowercase()),
+        _ => None,
+    }
+}
+
+/// `a`, `a and b`, `a, b and c`.
+fn and_list(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// Counts by key, in first-seen order, worded as "N key".
+fn tally(keys: impl Iterator<Item = String>) -> Vec<String> {
+    let mut counts: Vec<(String, usize)> = Vec::new();
+    for key in keys {
+        match counts.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((key, 1)),
+        }
+    }
+    counts
+        .into_iter()
+        .map(|(k, n)| format!("{n} {k}"))
+        .collect()
+}
+
+/// **Instantiate: the instance tree it built**, as aggregates over its record: component
+/// and class instances, the components a false condition disabled, and what the class
+/// instances' equation sections carry.
+fn instantiate(v: &Value) -> Option<Vec<String>> {
+    let components = v["components"].as_object()?;
+    let classes = v["classes"].as_object()?;
+    let primitive = components
+        .values()
+        .filter(|c| c["is_primitive"].as_bool() == Some(true))
+        .count();
+    let mut out = vec![format!(
+        "Instantiate built the instance tree: {} ({primitive} of a primitive type, {} of a \
+         class type) in {}.",
+        plural(
+            components.len(),
+            "component instance",
+            "component instances"
+        ),
+        components.len() - primitive,
+        plural(classes.len(), "class instance", "class instances"),
+    )];
+    let prefixed = tally(
+        components
+            .values()
+            .filter_map(|c| variability(&c["variability"])),
+    );
+    if !prefixed.is_empty() {
+        out.push(format!(
+            "By variability: {}; the other {} carry no variability prefix.",
+            prefixed.join(", "),
+            components
+                .values()
+                .filter(|c| variability(&c["variability"]).is_none())
+                .count()
+        ));
+    }
+    let disabled = names(&v["disabled_components"]);
+    if !disabled.is_empty() {
+        out.push(format!(
+            "{} disabled, their condition false: {}.",
+            plural(disabled.len(), "component is", "components are"),
+            disabled.join(", ")
+        ));
+    }
+    let sum = |key: &str| classes.values().map(|c| len_of(&c[key])).sum::<usize>();
+    let mut sections = vec![
+        plural(sum("equations"), "equation", "equations"),
+        plural(
+            sum("connections"),
+            "connect statement",
+            "connect statements",
+        ),
+    ];
+    for (key, one, many) in [
+        ("initial_equations", "initial equation", "initial equations"),
+        ("algorithms", "algorithm section", "algorithm sections"),
+        (
+            "initial_algorithms",
+            "initial algorithm section",
+            "initial algorithm sections",
+        ),
+    ] {
+        let n = sum(key);
+        if n > 0 {
+            sections.push(plural(n, one, many));
+        }
+    }
+    out.push(format!(
+        "The class instances' equation sections carry {}, for Flatten to turn into the flat \
+         model.",
+        and_list(&sections)
+    ));
+    Some(out)
+}
+
+/// **Flatten: the flat model it made from the tree it was given** — Typecheck's tree,
+/// whose record is `input` — as aggregates over its record: variables by variability,
+/// equations by Rumoca's origin, and the other sections.
+fn flatten(v: &Value, typecheck: Option<&Value>) -> Option<Vec<String>> {
+    let variables = v["variables"].as_object()?;
+    let equations = v["equations"].as_array()?;
+    let mut out = Vec::new();
+    if let Some(tree) = typecheck
+        && let (Some(components), Some(classes)) =
+            (tree["components"].as_object(), tree["classes"].as_object())
+    {
+        let sum = |key: &str| classes.values().map(|c| len_of(&c[key])).sum::<usize>();
+        out.push(format!(
+            "Flatten was given the instance tree Typecheck checked: {} in {}, whose equation \
+             sections carry {} and {}.",
+            plural(
+                components.len(),
+                "component instance",
+                "component instances"
+            ),
+            plural(classes.len(), "class instance", "class instances"),
+            plural(sum("equations"), "equation", "equations"),
+            plural(
+                sum("connections"),
+                "connect statement",
+                "connect statements"
+            ),
+        ));
+    }
+    let prefixed = tally(
+        variables
+            .values()
+            .filter_map(|x| variability(&x["variability"])),
+    );
+    let unprefixed = variables
+        .values()
+        .filter(|x| variability(&x["variability"]).is_none())
+        .count();
+    out.push(format!(
+        "It made a flat model of {} ({unprefixed} with no variability prefix{}).",
+        plural(variables.len(), "variable", "variables"),
+        if prefixed.is_empty() {
+            String::new()
+        } else {
+            format!(", {}", prefixed.join(", "))
+        }
+    ));
+    let origins = tally(equations.iter().map(|e| match &e["origin"] {
+        Value::Object(map) => map.keys().next().cloned().unwrap_or_else(|| "?".to_owned()),
+        Value::String(s) => s.clone(),
+        _ => "?".to_owned(),
+    }));
+    out.push(format!(
+        "{}, by Rumoca's origin: {}.",
+        plural(equations.len(), "equation", "equations"),
+        origins.join(", ")
+    ));
+    let others: Vec<String> = [
+        (
+            "structured_equations",
+            "structured equation family",
+            "structured equation families",
+        ),
+        ("assert_equations", "assert", "asserts"),
+        ("initial_equations", "initial equation", "initial equations"),
+        (
+            "initial_structured_equations",
+            "initial structured family",
+            "initial structured families",
+        ),
+        (
+            "initial_assert_equations",
+            "initial assert",
+            "initial asserts",
+        ),
+        ("algorithms", "algorithm section", "algorithm sections"),
+        (
+            "initial_algorithms",
+            "initial algorithm section",
+            "initial algorithm sections",
+        ),
+        ("when_chains", "when-chain", "when-chains"),
+    ]
+    .into_iter()
+    .filter_map(|(key, one, many)| {
+        let n = len_of(&v[key]);
+        (n > 0).then(|| plural(n, one, many))
+    })
+    .collect();
+    if !others.is_empty() {
+        out.push(format!("Besides those: {}.", others.join(", ")));
     }
     Some(out)
 }
@@ -1073,6 +1281,34 @@ mod tests {
             println!("{name}:\n{s}\n");
             assert!(!s.contains("unattributed"), "{name}: {s}");
             assert!(!s.contains("y["), "{name}: {s}");
+        }
+    }
+
+    /// **On every specimen's real records, Instantiate and Flatten state their aggregates**,
+    /// Flatten's against the tree it was given (Typecheck's record).
+    #[test]
+    fn every_specimen_instantiate_and_flatten_summary_reads_its_records() {
+        for kind in [StageKind::Instantiate, StageKind::Flatten] {
+            for (name, v, input) in specimen_records(kind) {
+                let Some(lines) = summarise(kind, Some(&v), input.as_ref()) else {
+                    assert!(
+                        v.get("error").is_some() || v.is_null(),
+                        "{name}: no {kind:?} summary"
+                    );
+                    continue;
+                };
+                let s = lines.join("\n");
+                println!("{name} {kind:?}:\n{s}\n");
+                match kind {
+                    StageKind::Instantiate => {
+                        assert!(s.contains("component instance"), "{name}: {s}")
+                    }
+                    _ => assert!(
+                        s.contains("by Rumoca's origin") && s.contains("flat model of"),
+                        "{name}: {s}"
+                    ),
+                }
+            }
         }
     }
 
