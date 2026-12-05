@@ -378,40 +378,123 @@ impl TarjanAnimation {
     /// unwinds back to a node whose lowlink never fell below its own index, so
     /// a deep stack means "still inside something that might be one big block".
     fn render_running_state(&self, ui: &mut egui::Ui, frame: &TarjanRecord) {
+        let (closed, notes) = self.progress(frame);
         ui.add_space(2.0);
         ui.horizontal_wrapped(|ui| {
             ui.weak("Goal:");
-            ui.weak(
-                "find groups of equations that must be solved together. A group \u{2014} a \
-                 strongly connected component \u{2014} is a set of equations each of which \
-                 depends on the others, so none can be solved first. Everything else can be \
-                 ordered and solved one at a time.",
-            );
+            ui.weak(GOAL);
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(
-                egui::RichText::new(format!(
-                    "{} block{} closed of {} equations",
-                    frame.sccs_so_far.len(),
-                    if frame.sccs_so_far.len() == 1 {
-                        ""
-                    } else {
-                        "s"
-                    },
-                    self.n_nodes,
-                ))
-                .strong()
-                .color(crate::colors::ANIM_PATH_FOUND),
+                egui::RichText::new(closed)
+                    .strong()
+                    .color(crate::colors::ANIM_PATH_FOUND),
             );
-            ui.weak(format!("\u{2014} {} on the stack", frame.stack.len()));
-            // A block with more than one member is the interesting outcome: it
-            // is a simultaneous system the solver cannot decompose further.
-            if let Some(largest) = frame.sccs_so_far.iter().map(Vec::len).max()
-                && largest > 1
-            {
-                ui.weak(format!("\u{00b7} largest block: {largest} equations"));
+            for note in notes {
+                ui.weak(note);
             }
         });
+    }
+
+    /// The progress line, composed once for both surfaces: the blocks closed, then the
+    /// weak notes beside it (the stack, the largest block so far).
+    fn progress(&self, frame: &TarjanRecord) -> (String, Vec<String>) {
+        let closed = format!(
+            "{} block{} closed of {} equations",
+            frame.sccs_so_far.len(),
+            if frame.sccs_so_far.len() == 1 {
+                ""
+            } else {
+                "s"
+            },
+            self.n_nodes,
+        );
+        let mut notes = vec![format!("\u{2014} {} on the stack", frame.stack.len())];
+        if let Some(largest) = frame.sccs_so_far.iter().map(Vec::len).max()
+            && largest > 1
+        {
+            notes.push(format!("\u{00b7} largest block: {largest} equations"));
+        }
+        (closed, notes)
+    }
+
+    /// **The report's form** (Decision 20): the graph as egui lays it out
+    /// (`equation_world_pos`, the dependency edges, labels truncated as egui truncates
+    /// them), and per frame its text and its state — each node's closed block
+    /// (`scc_membership`) or whether it is on the stack, the node being visited, and the
+    /// edge the step is on, in egui's colour for it. For each followable name, the nodes
+    /// egui rings in gold (`equation_mentions`, egui's rule).
+    pub fn to_json(&self, followable: &[String]) -> serde_json::Value {
+        use serde_json::json;
+        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        let frames: Vec<serde_json::Value> = self
+            .playback
+            .frames()
+            .iter()
+            .map(|frame| {
+                let (icon, heading) = step_description(&frame.step, &self.node_names);
+                let (closed, notes) = self.progress(frame);
+                let on_stack: HashSet<usize> = frame.stack.iter().copied().collect();
+                let state: Vec<serde_json::Value> =
+                    scc_membership(self.n_nodes, &frame.sccs_so_far)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, scc)| match scc {
+                            Some(k) => json!(k),
+                            None if on_stack.contains(&i) => json!(-1),
+                            None => serde_json::Value::Null,
+                        })
+                        .collect();
+                let edge = match &frame.step {
+                    TarjanStep::ExploreEdge { from, to }
+                    | TarjanStep::TreeEdge { from, to }
+                    | TarjanStep::BackEdge { from, to }
+                    | TarjanStep::Return { from, to } => Some(json!({
+                        "from": from, "to": to,
+                        "color": hex(match &frame.step {
+                            TarjanStep::BackEdge { .. } => crate::colors::ANIM_FAIL,
+                            TarjanStep::TreeEdge { .. } => crate::colors::ANIM_PATH_FOUND,
+                            _ => crate::colors::ANIM_EXPLORE,
+                        }),
+                    })),
+                    _ => None,
+                };
+                let visit = match &frame.step {
+                    TarjanStep::Visit(v) => Some(*v),
+                    _ => None,
+                };
+                json!({
+                    "icon": icon, "heading": heading, "closed": closed, "notes": notes,
+                    "state": state, "edge": edge, "visit": visit,
+                })
+            })
+            .collect();
+        let [r, g, b, _] = crate::colors::ANIM_EXPLORE.to_srgba_unmultiplied();
+        json!({
+            "interval": FRAME_INTERVAL,
+            "goal": GOAL,
+            "nodes": (0..self.n_nodes).map(|i| {
+                let p = equation_world_pos(i, self.n_nodes);
+                json!({
+                    "x": p.x, "y": p.y,
+                    "label": self.node_names.get(i).map_or_else(|| "?".to_owned(), |n| truncate_label(n, NODE_LABEL_MAX_CHARS)),
+                    "name": self.node_names.get(i),
+                })
+            }).collect::<Vec<_>>(),
+            "grid": [grid_cols(self.n_nodes), self.n_nodes.div_ceil(grid_cols(self.n_nodes))],
+            "edges": self.adj.iter().enumerate().flat_map(|(from, deps)| deps.iter().map(move |&to| [from, to])).collect::<Vec<_>>(),
+            "palette": crate::colors::SCC_PALETTE.iter().map(|&c| hex(c)).collect::<Vec<_>>(),
+            "stack_fill": format!("rgba({r},{g},{b},0.7)"),
+            "visit_stroke": hex(crate::colors::ANIM_PATH_FOUND),
+            "closed_color": hex(crate::colors::ANIM_PATH_FOUND),
+            "tracked_color": hex(crate::colors::TRACKED_GOLD),
+            "label_zoom": crate::NODE_LABEL_ZOOM_THRESHOLD,
+            "follow": followable.iter().filter_map(|name| {
+                let nodes: Vec<usize> = (0..self.n_nodes).filter(|&i| self.equation_mentions(i, Some(name))).collect();
+                (!nodes.is_empty()).then(|| (name.clone(), json!(nodes)))
+            }).collect::<serde_json::Map<_, _>>(),
+            "frames": frames,
+        })
     }
 
     /// Whether equation `eq` references the tracked variable.
@@ -599,6 +682,12 @@ impl TarjanAnimation {
         }
     }
 }
+
+/// The goal sentence under the step, on both surfaces.
+const GOAL: &str = "find groups of equations that must be solved together. A group \u{2014} a \
+     strongly connected component \u{2014} is a set of equations each of which depends on the \
+     others, so none can be solved first. Everything else can be ordered and solved one at a \
+     time.";
 
 fn step_description(step: &TarjanStep, names: &[String]) -> (&'static str, String) {
     let name = |i: usize| names.get(i).map(String::as_str).unwrap_or("?");
