@@ -13,7 +13,9 @@ use serde_json::Value;
 
 use crate::worker::{StageBundle, StageKind};
 
-fn plural(n: usize, one: &str, many: &str) -> String {
+/// `n` and its noun, singular for one: `plural(1, "block", "blocks")` is "1 block". The
+/// summaries' one counting helper (`index_reduction_view` uses it too).
+pub(crate) fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
@@ -241,13 +243,20 @@ fn resolve(v: &Value, parse: Option<&Value>) -> Option<Vec<String>> {
             )
         });
     }
-    out.push(
-        "The component references in its equations carry no DefId in the resolved tree; a \
-         reference Resolve cannot resolve is reported as an error."
-            .to_owned(),
-    );
+    // **Not "references carry no DefId"**, which this said until the 2026-12-05 sweep:
+    // Resolve does record a reference's target, on each part it can reach statically
+    // (`rumoca_ir_ast::ComponentRefPart::def_id`), but that field is `#[serde(skip)]`, so
+    // the tree cannot show it. The tree's silence is a fact about serialization.
+    out.push(RESOLVE_REFERENCES_NOTE.to_owned());
     Some(out)
 }
+
+/// What Resolve's tree cannot show about the references in equations, stated so its
+/// absence there is not read as Resolve leaving them unresolved.
+pub(crate) const RESOLVE_REFERENCES_NOTE: &str = "Resolve also records, on each part of a \
+     component reference whose declaration it can reach statically, that declaration's \
+     DefId; Rumoca does not serialize that field (ComponentRefPart::def_id), so the tree \
+     does not show it.";
 
 /// `TypeId::UNKNOWN` (`u32::MAX`), the sentinel for an unresolved type.
 const UNKNOWN_TYPE: u64 = u32::MAX as u64;
@@ -362,25 +371,34 @@ fn typecheck(v: &Value, instantiate: Option<&Value>) -> Option<Vec<String>> {
             Some((_, n)) => *n += 1,
             None => changed.push((field, 1)),
         };
+        // Keys are taken from both trees, so a field or node Typecheck removed is a
+        // change too, not only one it wrote.
+        let keys = |a: &Value, b: &Value| -> std::collections::BTreeSet<String> {
+            a.as_object()
+                .into_iter()
+                .chain(b.as_object())
+                .flat_map(|m| m.keys().cloned())
+                .collect()
+        };
         for section in ["components", "classes"] {
-            let old = &before[section];
-            for (id, node) in v[section].as_object().into_iter().flatten() {
-                for (field, value) in node.as_object().into_iter().flatten() {
-                    if old[id].get(field) != Some(value) {
+            let (old, new) = (&before[section], &v[section]);
+            for id in keys(old, new) {
+                for field in keys(&old[&id], &new[&id]) {
+                    if old[&id].get(&field) != new[&id].get(&field) {
                         note(format!("{section}.{field}"));
                     }
                 }
             }
-            if object_len(old) != object_len(&v[section]) {
+            if object_len(old) != object_len(new) {
                 note(format!("{section} (count)"));
             }
         }
-        for (field, value) in v.as_object().into_iter().flatten() {
+        for field in keys(before, v) {
             if !["components", "classes"].contains(&field.as_str())
                 && !type_tables.contains(&field.as_str())
-                && before.get(field) != Some(value)
+                && before.get(&field) != v.get(&field)
             {
-                note(field.clone());
+                note(field);
             }
         }
         let others: Vec<String> = changed
@@ -1370,7 +1388,18 @@ mod tests {
                         s.contains("top-level class") || s.contains("refused"),
                         "{name}: {s}"
                     ),
-                    StageKind::Resolve => assert!(s.contains("Parse's tree"), "{name}: {s}"),
+                    StageKind::Resolve => {
+                        assert!(s.contains("Parse's tree"), "{name}: {s}");
+                        assert!(s.contains(RESOLVE_REFERENCES_NOTE), "{name}: {s}");
+                        // The note's claim, held to the record: no reference part in the
+                        // serialized tree carries a `def_id`. If Rumoca starts serializing
+                        // it, the note is false and this says so.
+                        assert!(
+                            !reference_part_has_def_id(&v),
+                            "{name}: a reference part now serializes its def_id; \
+                             RESOLVE_REFERENCES_NOTE no longer holds"
+                        );
+                    }
                     _ => assert!(
                         (s.contains("In Instantiate's tree")
                             && s.contains("nothing else in the tree"))
@@ -1379,6 +1408,42 @@ mod tests {
                     ),
                 }
             }
+        }
+    }
+
+    /// **A field Typecheck removed is a change too.** The comparison read only the new
+    /// tree's fields until the 2026-12-05 sweep, so a field present in Instantiate's tree
+    /// and gone from Typecheck's left "nothing else in the tree" standing.
+    #[test]
+    fn typecheck_reports_a_field_it_removed() {
+        let before = serde_json::json!({
+            "components": { "1": { "type_id": 0, "binding": "x" } },
+            "classes": {},
+            "type_roots": {},
+        });
+        let after = serde_json::json!({
+            "components": { "1": { "type_id": 0 } },
+            "classes": {},
+            "type_roots": {},
+        });
+        let s = typecheck(&after, Some(&before)).unwrap().join("\n");
+        assert!(s.contains("components.binding (1)"), "{s}");
+        assert!(!s.contains("nothing else in the tree"), "{s}");
+    }
+
+    /// Whether any component reference's part (an element of a `parts` array) carries a
+    /// `def_id` key.
+    fn reference_part_has_def_id(v: &Value) -> bool {
+        match v {
+            Value::Object(map) => map.iter().any(|(k, child)| {
+                (k == "parts"
+                    && child
+                        .as_array()
+                        .is_some_and(|parts| parts.iter().any(|p| p.get("def_id").is_some())))
+                    || reference_part_has_def_id(child)
+            }),
+            Value::Array(items) => items.iter().any(reference_part_has_def_id),
+            _ => false,
         }
     }
 

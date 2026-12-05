@@ -13,9 +13,7 @@
 
 use serde_json::{Value, json};
 
-fn plural(n: usize, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
-}
+use crate::stage_summaries::plural;
 
 fn usize_of(v: &Value) -> usize {
     v.as_u64().unwrap_or_default() as usize
@@ -63,8 +61,11 @@ pub struct IndexReductionView {
     pub kept: Vec<KeptReduction>,
     pub route: Vec<String>,
     pub integrated: Vec<String>,
-    /// The `FormalDerivatives` quotient: variables merged and representatives.
-    pub formal_quotient: Option<(usize, usize)>,
+    /// Each `FormalDerivatives` quotient state selection ran, in order: variables merged
+    /// and representatives. More than one when state selection prepared more than one
+    /// candidate (`rumoca_phase_solve::state_selection` reaches `quotient_formal_candidate`
+    /// from two paths); the record does not say which candidate was handed on.
+    pub formal_quotients: Vec<(usize, usize)>,
     /// The prepared system: equations, unknowns, blocks, coupled blocks.
     pub handed_on: Option<(usize, usize, usize, usize)>,
 }
@@ -135,15 +136,17 @@ impl IndexReductionView {
                 _ => {}
             }
         }
-        view.formal_quotient = stage["alias_quotients"]
+        view.formal_quotients = stage["alias_quotients"]
             .as_array()
-            .and_then(|q| q.first())
+            .into_iter()
+            .flatten()
             .map(|q| {
                 let classes = q["classes"].as_array().map_or(0, |c| {
                     c.iter().filter(|c| c.get("quotiented").is_some()).count()
                 });
                 (usize_of(&q["eliminated"]), classes)
-            });
+            })
+            .collect();
         let after = &stage["after"];
         if after.is_object() {
             view.handed_on = Some((
@@ -236,15 +239,46 @@ impl IndexReductionView {
             }
             out.push(chose);
         }
-        if let Some((merged, classes)) = self.formal_quotient
-            && merged > 0
-        {
-            out.push(format!(
-                "After constructing formal derivatives, state selection's alias quotient \
-                 merged {} onto {}.",
+        // Every run is stated: until the 2026-12-05 sweep only the first was read, and
+        // CartesianPendulum records two.
+        let merges = |(merged, classes): (usize, usize)| {
+            format!(
+                "merged {} onto {}",
                 plural(merged, "variable", "variables"),
                 plural(classes, "representative", "representatives"),
-            ));
+            )
+        };
+        match self.formal_quotients.as_slice() {
+            [] => {}
+            [only] => {
+                if only.0 > 0 {
+                    out.push(format!(
+                        "After constructing formal derivatives, state selection's alias \
+                         quotient {}.",
+                        merges(*only)
+                    ));
+                }
+            }
+            [first, rest @ ..] if rest.iter().all(|q| q == first) => {
+                if first.0 > 0 {
+                    out.push(format!(
+                        "After constructing formal derivatives, state selection's alias \
+                         quotient ran {} times, on each candidate it prepared, and each time {}.",
+                        self.formal_quotients.len(),
+                        merges(*first)
+                    ));
+                }
+            }
+            all => out.push(format!(
+                "After constructing formal derivatives, state selection's alias quotient ran \
+                 {} times, on each candidate it prepared: {}.",
+                all.len(),
+                all.iter()
+                    .enumerate()
+                    .map(|(i, q)| format!("run {} {}", i + 1, merges(*q)))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            )),
         }
         if self.handed_on.is_none() {
             out.push(
@@ -343,6 +377,36 @@ mod tests {
         assert!(
             s.contains("hands on 6 equations in 6 unknowns, sorted into 2 blocks (1 coupled)"),
             "{s}"
+        );
+    }
+
+    /// **Every formal-derivative quotient run is stated** (CartesianPendulum records two,
+    /// identical): repeated runs say how many and what each merged, rather than the first
+    /// reading as the only one; differing runs are listed.
+    #[test]
+    fn every_formal_quotient_run_is_stated() {
+        let run = |n: usize| json!({ "eliminated": n, "classes": [{ "quotiented": {} }] });
+        let summary = |quotients: Value| {
+            IndexReductionView::build(&json!({ "search": [], "alias_quotients": quotients }))
+                .unwrap()
+                .summary()
+                .join("\n")
+        };
+        let twice = summary(json!([run(4), run(4)]));
+        assert!(
+            twice.contains(
+                "ran 2 times, on each candidate it prepared, and each time merged 4 \
+                            variables onto 1 representative"
+            ),
+            "{twice}"
+        );
+        let differing = summary(json!([run(4), run(2)]));
+        assert!(
+            differing.contains(
+                "run 1 merged 4 variables onto 1 representative; run 2 merged \
+                                2 variables onto 1 representative"
+            ),
+            "{differing}"
         );
     }
 
