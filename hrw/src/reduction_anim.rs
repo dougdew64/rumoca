@@ -242,17 +242,16 @@ impl ReductionAnimation {
     }
 
     /// The residue most recently reported at or before the cursor.
-    ///
-    /// **Read from the log, never derived.** Subtracting selections from an opening
-    /// number would understate progress whenever a `Held` selection moved nothing, and
-    /// a reader would have no way to tell.
-    /// The residue as of the cursor.
     fn residue_now(&self) -> Option<u64> {
         self.residue_through(self.playback.cursor())
     }
 
-    /// The residue as of frame `cursor`: the latest record that measured one, or the
-    /// opening residue.
+    /// The residue most recently reported at or before frame `cursor`, or the opening
+    /// residue.
+    ///
+    /// **Read from the log, never derived.** Subtracting selections from an opening
+    /// number would understate progress whenever a `Held` selection moved nothing, and
+    /// a reader would have no way to tell.
     fn residue_through(&self, cursor: usize) -> Option<u64> {
         let seen: Vec<&Value> = self.records_through(cursor).collect();
         seen.into_iter()
@@ -312,7 +311,6 @@ impl ReductionAnimation {
         debug_clicked
     }
 
-    /// The frame under the cursor, in words.
     /// **One frame's text**, composed once (charter Decision 20): live HRW draws it, and
     /// the compilation report receives it (`to_json`). `heading` is the record's line (or
     /// the opening frame's), `strong` whether egui draws it bold, `details` the weak lines
@@ -335,6 +333,7 @@ impl ReductionAnimation {
                     (Some((states, algebraics, equations)), None) => format!(
                         "{states} state(s), {algebraics} algebraic(s), {equations} equation(s)"
                     ),
+                    // Absent rather than zero: a size nobody published is not a size of 0.
                     _ => "The payload carries no size for the raw system.".to_owned(),
                 });
                 // The opening frame's size line is a plain label in egui, not weak.
@@ -346,6 +345,8 @@ impl ReductionAnimation {
                 text.strong = strong;
                 text.heading = summary;
                 text.details_weak = true;
+                // The unmatched names are the evidence for a round's residue, so a round
+                // frame shows them in full rather than as a count.
                 if record["kind"] == "round" {
                     for (label, key) in [
                         ("equations", "unmatched_equations"),
@@ -397,8 +398,6 @@ impl ReductionAnimation {
     pub fn to_json(&self) -> Value {
         serde_json::json!({
             "interval": FRAME_INTERVAL,
-            "empty": self.playback.is_empty().then_some(EMPTY),
-            "empty_note": self.playback.is_empty().then_some(EMPTY_NOTE),
             "frames": (0..self.playback.frames().len()).map(|i| {
                 let t = self.frame_text(i);
                 serde_json::json!({
@@ -409,12 +408,23 @@ impl ReductionAnimation {
         })
     }
 
+    /// The frame under the cursor, in words (`frame_text`).
     fn render_current(&self, ui: &mut egui::Ui) {
         let text = self.frame_text(self.playback.cursor());
-        ui.horizontal_wrapped(|ui| {
-            if !text.icon.is_empty() {
-                ui.label(egui::RichText::new(&text.icon).size(16.0));
+        // The opening frame (no icon): a bold heading and its size line, unspaced.
+        if text.icon.is_empty() {
+            ui.label(egui::RichText::new(&text.heading).strong());
+            for line in &text.details {
+                if text.details_weak {
+                    ui.weak(line);
+                } else {
+                    ui.label(line);
+                }
             }
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new(&text.icon).size(16.0));
             let heading = egui::RichText::new(&text.heading);
             ui.label(if text.strong {
                 heading.strong()
@@ -424,11 +434,8 @@ impl ReductionAnimation {
         });
         for line in &text.details {
             ui.add_space(2.0);
-            if text.details_weak {
-                ui.weak(line);
-            } else {
-                ui.label(line);
-            }
+            // No nested scroll area: the pane already scrolls.
+            ui.weak(line);
         }
     }
 

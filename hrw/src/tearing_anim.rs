@@ -639,8 +639,6 @@ impl TearingAnimation {
             "goal": GOAL,
             "goal_color": hex(crate::colors::ANIM_EXPLORE),
             "sequence_heading": SEQUENCE_HEADING,
-            "empty": self.playback.is_empty().then_some(EMPTY),
-            "empty_note": self.playback.is_empty().then_some(EMPTY_NOTE),
             "frames": self.playback.frames().iter().map(|bf| {
                 let names = self.blocks.get(bf.block).cloned().unwrap_or_default();
                 let (icon, color, summary) = step_style(bf, &names);

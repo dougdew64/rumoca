@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**98 modules, 113,702 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**98 modules, 113,930 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -123,35 +123,35 @@ showing 48 equations. They are derived now, and
 | `worker.rs` | 7,308 |
 | `doc_citations.rs` | 6,497 |
 | `bridge.rs` | 5,431 |
-| `compile_report.rs` | 4,675 |
+| `compile_report.rs` | 4,673 |
 | `fidelity.rs` | 3,319 |
 | `ui_tests.rs` | 2,123 |
 | `equation_sheet.rs` | 1,565 |
 | `lib.rs` | 1,520 |
 | `diagnostics.rs` | 1,502 |
+| `matching_anim.rs` | 1,476 |
 | `tree.rs` | 1,426 |
 | `context_hook.rs` | 1,405 |
 | `report_sub_view.rs` | 1,391 |
 | `stage_summaries.rs` | 1,346 |
-| `matching_anim.rs` | 1,320 |
 | `guide.rs` | 1,294 |
 | `incidence_view.rs` | 1,240 |
 | `reduction_view.rs` | 1,204 |
-| `connection_anim.rs` | 1,170 |
+| `connection_anim.rs` | 1,196 |
 | `playback.rs` | 1,135 |
 | `survey.rs` | 1,120 |
 | `flatten_view.rs` | 1,116 |
-| `tarjan_anim.rs` | 1,064 |
+| `tarjan_anim.rs` | 1,066 |
 | `sub_view_rows.rs` | 1,031 |
 | `instance_view.rs` | 991 |
-| `tearing_anim.rs` | 986 |
+| `tearing_anim.rs` | 984 |
 | `matching_ledger.rs` | 954 |
-| `stage_tabs.rs` | 935 |
+| `stage_tabs.rs` | 936 |
 | `worker/preparation.rs` | 934 |
 | `dae_expr_format.rs` | 922 |
 | `field_help.rs` | 912 |
 | `question_bar.rs` | 904 |
-| `reduction_anim.rs` | 886 |
+| `reduction_anim.rs` | 893 |
 | `spyplot.rs` | 838 |
 | `screenshot.rs` | 837 |
 | `canvas.rs` | 793 |
@@ -166,7 +166,7 @@ showing 48 equations. They are derived now, and
 | `live_trace.rs` | 654 |
 | `instance_anatomy.rs` | 650 |
 | `plot_labels.rs` | 617 |
-| `pre_lowering_anim.rs` | 609 |
+| `pre_lowering_anim.rs` | 610 |
 | `modelica_lex.rs` | 595 |
 | `specimen_source.rs` | 594 |
 | `dae_construction.rs` | 576 |
@@ -185,14 +185,14 @@ showing 48 equations. They are derived now, and
 | `model_list.rs` | 396 |
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
+| `report_matrix.rs` | 366 |
 | `report_replay.rs` | 364 |
-| `report_matrix.rs` | 363 |
 | `colors.rs` | 362 |
 | `simulation_view.rs` | 347 |
 | `simplify_view.rs` | 336 |
 | `pointing.rs` | 335 |
 | `index_reduction_view.rs` | 326 |
-| `specimen_purpose.rs` | 315 |
+| `specimen_purpose.rs` | 316 |
 | `machine_policy.rs` | 311 |
 | `report_plot.rs` | 304 |
 | `equation_text.rs` | 282 |
@@ -203,10 +203,10 @@ showing 48 equations. They are derived now, and
 | `worker/test_msl.rs` | 221 |
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
+| `matrix_marks.rs` | 196 |
 | `main.rs` | 195 |
 | `report_source.rs` | 193 |
 | `simplify_readable.rs` | 182 |
-| `matrix_marks.rs` | 161 |
 | `lab.rs` | 160 |
 | `json_read.rs` | 119 |
 | `stage_caches.rs` | 117 |
@@ -215,7 +215,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **113,702** |
+| **total** | **113,930** |
 <!-- END GENERATED module-sizes -->
 
 

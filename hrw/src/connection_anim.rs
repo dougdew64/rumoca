@@ -372,10 +372,18 @@ impl ConnectionAnimation {
         });
         if !text.variables.is_empty() {
             ui.add_space(4.0);
+            // No nested scroll: the pane already scrolls. See `render_lanes`.
             for v in &text.variables {
                 ui.label(egui::RichText::new(v).monospace());
             }
         }
+        // **The equations themselves, not just how many.** Doug, 2026-08-15, after
+        // stepping this replay: *"it is underwhelming… mostly a text-based log of
+        // results"* — and the sharpest instance was here, where the rule the whole view
+        // exists to teach was rendered as an integer. A flow set of three producing "1
+        // equation" says nothing; producing `flow sum equation: C.n.i + src.n.i + gnd.p.i
+        // = 0` **is** Kirchhoff's law. These are Rumoca's rendered origins, read back
+        // from the model after the generating call — not text this view composed.
         if !text.equations.is_empty() {
             ui.add_space(4.0);
             for e in &text.equations {
@@ -429,6 +437,14 @@ impl ConnectionAnimation {
                         .strong()
                         .color(lane.color),
                 );
+                // **No inner ScrollArea, and no height cap.** `connection_anim_ui` already
+                // wraps this whole view in a vertical `ScrollArea`, so a second one nested
+                // inside it did two harmful things and no useful one: it capped each lane at
+                // 240pt — about three sets — and it captured the mouse wheel, so scrolling
+                // over a lane moved the lane instead of the pane. Doug, 2026-08-16: *"the
+                // connection sets lists are not using all available vertical space… showing
+                // only three connection sets per list."* The parent scrolls; the lane just
+                // renders. A tall model makes a tall pane, which is the honest result.
                 for set in &lane.sets {
                     col.add_space(4.0);
                     col.label(egui::RichText::new(&set.heading).strong());
@@ -492,8 +508,6 @@ impl ConnectionAnimation {
             "not_yet": NOT_YET,
             "explore_color": hex(crate::colors::ANIM_EXPLORE),
             "equation_color": hex(crate::colors::MATCHED_MARKER),
-            "empty": self.playback.is_empty().then_some(EMPTY),
-            "empty_note": self.playback.is_empty().then_some(EMPTY_NOTE),
             "frames": (0..self.playback.frames().len()).filter_map(|i| {
                 let t = self.frame_text(i)?;
                 let lanes = lanes_text(&Lanes::upto(self.playback.frames(), i));
@@ -568,7 +582,9 @@ const GOAL: &str = "Goal: turn every connect() into equations \u{2014} equal pot
 /// The lanes' introduction, on both surfaces.
 const LANES_INTRO: &str = "Connection sets so far \u{2014} one column per kind. A set of n \
      potentials pays out n-1 equations; a set of n flows pays out exactly one.";
-/// A set whose equations are still to come.
+/// A set whose equations are still to come: absent until that set's equations frame is
+/// reached, and said rather than left blank — an empty gap reads as "this set produced
+/// nothing", which is a different claim.
 const NOT_YET: &str = "  (equations not generated yet)";
 /// The pane's sentences when the model has no connections, shared with the report.
 const EMPTY: &str = "No connections in this model.";
@@ -746,18 +762,28 @@ fn step_style(frame: &ConnectionFrame) -> (&'static str, egui::Color32, String) 
 #[cfg(test)]
 mod tests {
 
-    /// **A model with no connections says so, on both surfaces**: the pane's two
-    /// sentences, as `to_json` hands them to the report and egui draws them.
+    /// **A model with no connections says so**: egui's pane draws its two sentences. (The
+    /// report offers Connections ▶ only where connection expansion was captured.)
     #[test]
     fn no_connections_is_stated() {
-        let j = ConnectionAnimation::from_frames(Vec::new()).to_json();
-        assert_eq!(j["empty"], "No connections in this model.");
+        use egui_kittest::Harness;
+        use egui_kittest::kittest::Queryable;
+        let mut h = Harness::builder()
+            .with_size(egui::Vec2::new(900.0, 400.0))
+            .build_ui_state(
+                |ui, anim: &mut ConnectionAnimation| {
+                    let _ = anim.ui(ui, false, false);
+                },
+                ConnectionAnimation::from_frames(Vec::new()),
+            );
+        h.run_steps(2);
+        assert!(h.query_by_label("No connections in this model.").is_some());
         assert!(
-            j["empty_note"].as_str().is_some_and(|t| t
-                .starts_with("Nothing to expand \u{2014} every equation in the flat model was")),
-            "{j}"
+            h.query_by_label_contains(
+                "Nothing to expand \u{2014} every equation in the flat model was"
+            )
+            .is_some()
         );
-        assert_eq!(j["frames"], serde_json::json!([]));
     }
     use super::*;
 

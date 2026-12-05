@@ -10,7 +10,8 @@
 //!
 //! # `App` resolves and dispatches; this renders
 //!
-//! The same split [`crate::lab_panel::lab_prose_ui`] uses, and for the same reason:
+//! The same split the lab panel's `lab_prose_ui` used (the panel was deleted with the labs
+//! feature on 2026-12-04), and for the same reason:
 //! `App::specimen_purpose_ui` reads the note, registers the markdown link hooks, calls
 //! [`purpose_ui`], and drains the hooks — so an `hrw://` link inside a purpose note is
 //! dispatched by the one caller that already dispatches the lab's, and this module

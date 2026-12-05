@@ -102,7 +102,7 @@ pub const MATRIX_JS: &str = r#"
 
   window.hrwDrawMatrix = function (box, kind, m, opts) {
     const spy = kind === 'spy';
-    // `replay`: a matrix replay's canvas (Matching ▶, BLT ▶): the incidence pattern
+    // `replay`: a matrix replay's canvas (Matching ▶): the incidence pattern
     // faint, and each frame's marks over it (`matrix_marks::Mark`, via `box._marks`).
     const replay = kind === 'replay';
     const nCols = spy ? m.n : m.n_unknowns;
@@ -134,6 +134,9 @@ pub const MATRIX_JS: &str = r#"
     const cells = layer();
     const overlay = layer();
     const markLayer = layer();
+    // On a replay, egui paints the followed column after the frame's marks, so over
+    // them; on Incidence it paints it under the cells (`followBands`).
+    const followTop = layer();
     const followLayer = layer();
     const hoverLayer = layer();
     const labels = layer('mx-labels');
@@ -324,6 +327,7 @@ pub const MATRIX_JS: &str = r#"
     box._follow = function (name) {
       followLayer.replaceChildren();
       followBands.replaceChildren();
+      followTop.replaceChildren();
       const hit = name && m.follow ? m.follow[name] : undefined;
       if (hit === undefined) return;
       if (spy) {
@@ -332,7 +336,7 @@ pub const MATRIX_JS: &str = r#"
           rect(followLayer, 'tracked', b.start - 0.04, b.start - 0.04, b.size + 0.08, b.size + 0.08, 2.5);
         }
       } else {
-        rect(followBands, 'tracked-band', hit, 0, 1, nRows);
+        rect(replay ? followTop : followBands, 'tracked-band', hit, 0, 1, nRows);
       }
     };
     // A replay frame's marks (`matrix_marks::Mark::to_json`), drawn as egui paints them.
@@ -344,9 +348,8 @@ pub const MATRIX_JS: &str = r#"
         else if (k.k === 'col') style(rect(markLayer, '', k.col, 0, 1, nRows));
         else if (k.k === 'cell') style(rect(markLayer, '', k.col + k.inset, k.r + k.inset, 1 - 2 * k.inset, 1 - 2 * k.inset));
         else if (k.k === 'marker') style(svg('circle', { cx: k.col + 0.5, cy: k.r + 0.5, r: k.radius }, markLayer));
-        else if (k.k === 'stroke' || k.k === 'region') {
-          const [r0, r1, c0, c1] = k.k === 'stroke' ? [k.r, k.r + 1, k.col, k.col + 1] : [k.rows[0], k.rows[1], k.cols[0], k.cols[1]];
-          const e = rect(markLayer, '', c0, r0, c1 - c0, r1 - r0, k.w);
+        else if (k.k === 'stroke') {
+          const e = rect(markLayer, '', k.col, k.r, 1, 1, k.w);
           e.style.fill = 'none'; e.style.stroke = k.c;
         }
       }
