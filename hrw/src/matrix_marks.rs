@@ -1,5 +1,6 @@
 //! **What a matrix replay draws over its matrix in one frame**, as data (charter Decision
-//! 20): the matching, BLT and tearing replays each turn a frame into [`Mark`]s, which live
+//! 20): the matching replay turns each frame into [`Mark`]s (BLT ▶ is a node graph and
+//! Tearing ▶ is text, so neither uses them), which live
 //! HRW paints on its canvas ([`Mark::paint`]) and the compilation report draws from
 //! [`Mark::to_json`] (`report_matrix`'s replay mode). Composed once, so the two surfaces
 //! cannot highlight different cells for the same frame.
@@ -157,5 +158,39 @@ impl Mark {
                 json!({ "k": "marker", "r": row, "col": col, "c": rgba(color, 1.0), "radius": radius })
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// **The page's colour is the one egui paints**: `alpha` multiplies the colour's own
+    /// alpha (egui's `gamma_multiply`), so a translucent colour stays translucent, and the
+    /// rgba is unmultiplied as CSS wants it.
+    #[test]
+    fn a_marks_colour_is_egui_s() {
+        let solid = Mark::Row {
+            row: 0,
+            color: Color32::from_rgb(255, 0, 0),
+            alpha: 0.5,
+        };
+        assert_eq!(solid.to_json()["c"], "rgba(255,0,0,0.500)");
+        let fill = crate::colors::TRACKED_FILL;
+        let [r, g, b, a] = fill.to_srgba_unmultiplied();
+        let mark = Mark::Col {
+            col: 3,
+            color: fill,
+            alpha: 1.0,
+        };
+        assert_eq!(
+            mark.to_json()["c"],
+            format!("rgba({r},{g},{b},{:.3})", f32::from(a) / 255.0)
+        );
+        assert!(
+            a < 255,
+            "the fixture is translucent, or this proves nothing"
+        );
+        assert_eq!(mark.to_json()["col"], 3);
     }
 }

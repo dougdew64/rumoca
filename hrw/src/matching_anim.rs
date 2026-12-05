@@ -426,7 +426,10 @@ impl MatchingAnimation {
             inset: 0.0,
         };
         match frame.step {
+            // The opening frame highlights nothing: the algorithm has not looked at a row yet,
+            // and drawing a band would claim it had. The matrix is the whole content here.
             MatchingStep::Start { .. } => {}
+            // The entire row being attempted.
             MatchingStep::TryEquation(eq) => {
                 marks.push(Mark::Row {
                     row: eq,
@@ -449,6 +452,7 @@ impl MatchingAnimation {
             MatchingStep::DisplaceFail { eq, var } => {
                 marks.push(cell(eq, var, ANIM_FAIL, 0.5));
             }
+            // The contested cell, and the holder's row: it must find an alternative.
             MatchingStep::TryDisplace { eq, var, holder } => {
                 marks.push(Mark::Stroke {
                     row: eq,
@@ -462,6 +466,12 @@ impl MatchingAnimation {
                     alpha: 0.15,
                 });
             }
+            // **`SeedStructured` and `ClaimedPreference` are two phases that bracket Kuhn's, new
+            // on 0.10.0.** A seeded row was matched from a regular-family descriptor before
+            // the augmenting search began; a claimed preference was moved onto its causal
+            // target after the search finished. Both are drawn as a settled assignment, like
+            // `Assign`, rather than as exploration, because that is what they are — no path
+            // was searched for either.
             MatchingStep::Assign { eq, var }
             | MatchingStep::SeedStructured { eq, var }
             | MatchingStep::ClaimedPreference { eq, var } => {
@@ -480,6 +490,9 @@ impl MatchingAnimation {
                     alpha: 0.2,
                 });
             }
+            // The preference could not be taken without reducing the matching's cardinality, so
+            // the matching is **unchanged**. Drawn on the cell that was refused, not on a row:
+            // nothing about the equation failed, only this one target was unavailable.
             MatchingStep::PreferenceUnavailable { eq, var } => {
                 marks.push(Mark::Stroke {
                     row: eq,
@@ -586,12 +599,15 @@ impl MatchingAnimation {
             return;
         };
 
-        // Draw partial matching from the frame snapshot.
         // The frame's marks (`frame_marks`): the partial matching, then the step.
         for mark in self.frame_marks(frame) {
             mark.paint(&painter, view, (self.n_eq, self.n_var));
         }
 
+        // A let-chain: both conditions in one `if`, which is the shape rustc and clippy
+        // want here. Reads as "if something is tracked AND this matrix has a column for
+        // it" — the C/Java `if (a != null && ...)`, except each binding is usable in the
+        // body. Painted after the frame's marks, so the band lies over them.
         if let Some(name) = tracked
             && let Some(col) = self.tracked_column(name)
         {
@@ -857,6 +873,146 @@ fn step_description(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **Each step's highlight, as egui paints it**: the kind, colour, alpha and order of
+    /// the marks `step_marks` gives every `MatchingStep`, and that a frame draws its pairs
+    /// first and the step over them.
+    #[test]
+    fn each_step_marks_what_egui_paints() {
+        use crate::colors::{ANIM_EXPLORE, ANIM_FAIL, ANIM_PATH_FOUND, MATCHED_MARKER};
+        let anim = MatchingAnimation::from_captured_frames(
+            &IncidenceMatrix::from_report(&sample_report()).unwrap(),
+            &[],
+        );
+        assert!(anim.is_none(), "no frames, no animation");
+        let mat = IncidenceMatrix::from_report(&sample_report()).unwrap();
+        let record = |step: MatchingStep| MatchingRecord {
+            step,
+            match_eq: vec![Some(0), None, None],
+        };
+        let frames = vec![record(MatchingStep::Start {
+            n_equations: 3,
+            n_unknowns: 3,
+        })];
+        let anim = MatchingAnimation::from_captured_frames(&mat, &frames).unwrap();
+        let marks = |step| anim.step_marks(&record(step));
+        assert!(
+            marks(MatchingStep::Start {
+                n_equations: 3,
+                n_unknowns: 3
+            })
+            .is_empty()
+        );
+        assert_eq!(
+            marks(MatchingStep::TryEquation(1)),
+            vec![Mark::Row {
+                row: 1,
+                color: ANIM_EXPLORE,
+                alpha: 0.2
+            }]
+        );
+        assert_eq!(
+            marks(MatchingStep::Explore { eq: 1, var: 2 }),
+            vec![
+                Mark::Cell {
+                    row: 1,
+                    col: 2,
+                    color: ANIM_EXPLORE,
+                    alpha: 0.5,
+                    inset: 0.0
+                },
+                Mark::Stroke {
+                    row: 1,
+                    col: 2,
+                    color: ANIM_EXPLORE,
+                    width: 2.0
+                },
+            ]
+        );
+        assert_eq!(
+            marks(MatchingStep::DisplaceFail { eq: 1, var: 2 }),
+            vec![Mark::Cell {
+                row: 1,
+                col: 2,
+                color: ANIM_FAIL,
+                alpha: 0.5,
+                inset: 0.0
+            }]
+        );
+        assert_eq!(
+            marks(MatchingStep::TryDisplace {
+                eq: 1,
+                var: 0,
+                holder: 0
+            }),
+            vec![
+                Mark::Stroke {
+                    row: 1,
+                    col: 0,
+                    color: ANIM_EXPLORE,
+                    width: 2.0
+                },
+                Mark::Row {
+                    row: 0,
+                    color: ANIM_EXPLORE,
+                    alpha: 0.15
+                },
+            ]
+        );
+        for step in [
+            MatchingStep::Assign { eq: 2, var: 1 },
+            MatchingStep::SeedStructured { eq: 2, var: 1 },
+            MatchingStep::ClaimedPreference { eq: 2, var: 1 },
+        ] {
+            assert_eq!(
+                marks(step),
+                vec![
+                    Mark::Cell {
+                        row: 2,
+                        col: 1,
+                        color: ANIM_PATH_FOUND,
+                        alpha: 0.6,
+                        inset: 0.0
+                    },
+                    Mark::Marker {
+                        row: 2,
+                        col: 1,
+                        color: MATCHED_MARKER,
+                        radius: 0.25
+                    },
+                ]
+            );
+        }
+        assert_eq!(
+            marks(MatchingStep::EquationFailed(2)),
+            vec![Mark::Row {
+                row: 2,
+                color: ANIM_FAIL,
+                alpha: 0.2
+            }]
+        );
+        assert_eq!(
+            marks(MatchingStep::PreferenceUnavailable { eq: 2, var: 1 }),
+            vec![Mark::Stroke {
+                row: 2,
+                col: 1,
+                color: ANIM_FAIL,
+                width: 2.0
+            }]
+        );
+        // A frame: its pair first, then the step over it.
+        let frame = record(MatchingStep::TryEquation(1));
+        let all = anim.frame_marks(&frame);
+        assert_eq!(&all[..2], &pair_marks(0, 0)[..]);
+        assert_eq!(
+            all[2],
+            Mark::Row {
+                row: 1,
+                color: ANIM_EXPLORE,
+                alpha: 0.2
+            }
+        );
+    }
     use serde_json::json;
 
     /// A recorded animation over [`sample_report`]'s 3x3 system, from

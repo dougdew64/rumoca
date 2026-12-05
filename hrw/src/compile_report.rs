@@ -512,8 +512,10 @@ pub fn simulate_for_report(
 }
 
 /// **The replays egui offers, as the page plays them**: per stage, per sub-view slug, the
-/// animation's frames (its `to_json`) with egui's frame labels. A replay is present
-/// exactly when egui offers its tab.
+/// animation's frames (its `to_json`) with egui's frame labels. A replay is present where
+/// egui offers its tab **and** the capture builds an animation: egui offers the tab on a
+/// non-empty capture alone and, if the animation then refuses it, says so in the pane;
+/// the report has no such pane, so it offers no tab there.
 pub fn replays_json(
     stages: &StageBundle,
     captures: &ReportCaptures<'_>,
@@ -1879,11 +1881,7 @@ const JS: &str = r#"
     const replay = data.replays[stage.key][view];
     const box = el('div');
     body.append(box);
-    if (replay.empty) {
-      box.append(el('p', null, replay.empty));
-      if (replay.empty_note) box.append(el('p', 'rv-weak', replay.empty_note));
-      return;
-    }
+    // Never empty: `replays_json` offers a replay only where its capture is.
     window.hrwReplay(box, replay, (i, into, keep) => window.hrwReplayRenderers[view](replay, i, into, keep));
   }
 

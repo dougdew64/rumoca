@@ -451,11 +451,7 @@ impl TarjanAnimation {
                     | TarjanStep::BackEdge { from, to }
                     | TarjanStep::Return { from, to } => Some(json!({
                         "from": from, "to": to,
-                        "color": hex(match &frame.step {
-                            TarjanStep::BackEdge { .. } => crate::colors::ANIM_FAIL,
-                            TarjanStep::TreeEdge { .. } => crate::colors::ANIM_PATH_FOUND,
-                            _ => crate::colors::ANIM_EXPLORE,
-                        }),
+                        "color": hex(step_edge_color(&frame.step)),
                     })),
                     _ => None,
                 };
@@ -618,11 +614,7 @@ impl TarjanAnimation {
             | TarjanStep::Return { from, to } => {
                 let p1 = view.to_screen(node_pos(*from));
                 let p2 = view.to_screen(node_pos(*to));
-                let color = match &frame.step {
-                    TarjanStep::BackEdge { .. } => crate::colors::ANIM_FAIL,
-                    TarjanStep::TreeEdge { .. } => crate::colors::ANIM_PATH_FOUND,
-                    _ => crate::colors::ANIM_EXPLORE,
-                };
+                let color = step_edge_color(&frame.step);
                 painter.line_segment([p1, p2], egui::Stroke::new(2.5, color));
             }
             _ => {}
@@ -680,6 +672,16 @@ impl TarjanAnimation {
                 );
             }
         }
+    }
+}
+
+/// The colour of the edge a step is on, on both surfaces: a back edge (a cycle found) in
+/// the failure colour, a tree edge in the found-path colour, the rest in exploration.
+fn step_edge_color(step: &TarjanStep) -> egui::Color32 {
+    match step {
+        TarjanStep::BackEdge { .. } => crate::colors::ANIM_FAIL,
+        TarjanStep::TreeEdge { .. } => crate::colors::ANIM_PATH_FOUND,
+        _ => crate::colors::ANIM_EXPLORE,
     }
 }
 

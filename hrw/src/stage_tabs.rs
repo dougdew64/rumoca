@@ -6,9 +6,10 @@
 //! # Why the *middle* of the function, and not the function
 //!
 //! `stage_tab_bar_ui` was 280 lines touching **12** of `App`'s fields and calling **two**
-//! `App` methods — `open` (the Debug-mode specimen switcher) and `start_simulation` (the
+//! `App` methods — `open` (the Debug-mode specimen switcher, gone with Debug mode on
+//! 2026-12-04) and `start_simulation` (the
 //! inline ▶ button). Both are presses, so the callback pattern that carried
-//! [`crate::specimen_source`] and [`crate::lab_panel`] out would have applied — but
+//! [`crate::specimen_source`] and the lab panel (deleted 2026-12-04) out would have applied — but
 //! **deferring either one changes what this frame draws**:
 //!
 //! - `App::open` sets `compiling`, clears the stage bundle and switches to the log view,
@@ -33,7 +34,7 @@
 //! **The consequence the bullet predicted is real and is accepted.** `sim_running` now
 //! arrives as a parameter computed *before* the row draws, so on the click frame it is still
 //! false and the spinner does not appear until the next frame — which egui paints
-//! immediately after an interaction. This is exactly [`crate::lab_panel`]'s *"Play is
+//! immediately after an interaction. This is exactly the lab panel's *"Play is
 //! deferred by exactly one frame"*, and the alternative was handing this row `&mut App`.
 //!
 //! # Why `selectable_label` and not `selectable_value`

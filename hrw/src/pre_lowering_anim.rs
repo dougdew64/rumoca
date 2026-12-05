@@ -267,9 +267,7 @@ impl PreLoweringAnimation {
         for line in &text.details {
             ui.weak(line);
         }
-        if !text.terms.is_empty() {
-            ui.add_space(4.0);
-        }
+        ui.add_space(4.0);
         for (term, current) in &text.terms {
             let rich = egui::RichText::new(term).monospace();
             if *current {
@@ -303,6 +301,8 @@ impl PreLoweringAnimation {
             HistoryStep::Node { site, step } => Some((*site, *step)),
         };
         let Some((site_index, step)) = current else {
+            // The opening frame. A clapper board rather than a flag: nothing at the head
+            // of a replay may read as an ending.
             return Some(SiteText {
                 icon: "\u{1f3ac}",
                 color: crate::colors::ANIM_EXPLORE,
@@ -312,6 +312,9 @@ impl PreLoweringAnimation {
             });
         };
         let site = self.sites.get(site_index)?;
+        // A synthesised expansion and a hand-written read are different claims, so they
+        // get different icons and different headline text rather than one phrasing that
+        // would have to be vague enough to cover both.
         let (icon, color, headline) = if site.generated {
             (
                 "\u{1f500}",
@@ -381,8 +384,6 @@ impl PreLoweringAnimation {
         serde_json::json!({
             "interval": FRAME_INTERVAL,
             "current_color": hex(crate::colors::ANIM_PATH_FOUND),
-            "empty": self.sites.is_empty().then_some(EMPTY_MESSAGE),
-            "empty_note": self.sites.is_empty().then_some(EMPTY_NOTE),
             "frames": (0..self.playback.frames().len()).map(|i| {
                 let (sites_heading, sites) = self.all_sites_text(i);
                 let t = self.frame_text(i);
