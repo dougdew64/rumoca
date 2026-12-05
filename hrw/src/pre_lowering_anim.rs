@@ -238,11 +238,7 @@ impl PreLoweringAnimation {
     pub fn ui(&mut self, ui: &mut egui::Ui) {
         if self.sites.is_empty() {
             ui.label(EMPTY_MESSAGE);
-            ui.weak(
-                "Nothing here uses pre(), edge() or change(), so DAE construction \
-                 had no event history to lower. A model with no when-clause \
-                 reaching backwards in time is the common case.",
-            );
+            ui.weak(EMPTY_NOTE);
             return;
         }
 
@@ -261,21 +257,61 @@ impl PreLoweringAnimation {
 
     /// The site under the cursor, with the current step marked.
     fn render_current(&self, ui: &mut egui::Ui) {
-        let Some((site, step)) = self.current_site() else {
-            // The opening frame. A clapper board rather than a flag: nothing at
-            // the head of a replay may read as an ending.
-            if self.playback.current() == Some(&HistoryStep::Start) {
-                ui.horizontal_wrapped(|ui| {
-                    ui.colored_label(crate::colors::ANIM_EXPLORE, "\u{1f3ac}");
-                    ui.label(egui::RichText::new(self.start_summary()).strong());
-                });
-            }
+        let Some(text) = self.frame_text(self.playback.cursor()) else {
             return;
         };
+        ui.horizontal_wrapped(|ui| {
+            ui.colored_label(text.color, text.icon);
+            ui.label(egui::RichText::new(&text.headline).strong());
+        });
+        for line in &text.details {
+            ui.weak(line);
+        }
+        if !text.terms.is_empty() {
+            ui.add_space(4.0);
+        }
+        for (term, current) in &text.terms {
+            let rich = egui::RichText::new(term).monospace();
+            if *current {
+                ui.colored_label(text.color, rich);
+            } else {
+                ui.weak(rich);
+            }
+        }
+    }
 
-        // A synthesised expansion and a hand-written read are different claims,
-        // so they get different icons and different headline text rather than one
-        // phrasing that would have to be vague enough to cover both.
+    /// Every site, so the cursor's position is legible against the whole run.
+    fn render_all_sites(&self, ui: &mut egui::Ui) {
+        let (heading, lines) = self.all_sites_text(self.playback.cursor());
+        ui.label(egui::RichText::new(heading).strong());
+        for (line, current) in lines {
+            let text = egui::RichText::new(line).monospace();
+            if current {
+                ui.colored_label(crate::colors::ANIM_PATH_FOUND, text);
+            } else {
+                ui.weak(text);
+            }
+        }
+    }
+
+    /// **One frame's text**, composed once for both surfaces (Decision 20): the opening
+    /// frame's summary, or the site's headline, its details, and its terms with the
+    /// current one marked. `None` for a frame that shows nothing.
+    fn frame_text(&self, cursor: usize) -> Option<SiteText> {
+        let current = match self.playback.frames().get(cursor)? {
+            HistoryStep::Start => None,
+            HistoryStep::Node { site, step } => Some((*site, *step)),
+        };
+        let Some((site_index, step)) = current else {
+            return Some(SiteText {
+                icon: "\u{1f3ac}",
+                color: crate::colors::ANIM_EXPLORE,
+                headline: self.start_summary(),
+                details: Vec::new(),
+                terms: Vec::new(),
+            });
+        };
+        let site = self.sites.get(site_index)?;
         let (icon, color, headline) = if site.generated {
             (
                 "\u{1f500}",
@@ -289,53 +325,95 @@ impl PreLoweringAnimation {
                 format!("{} reads the event-entry value", site.call),
             )
         };
-        ui.horizontal_wrapped(|ui| {
-            ui.colored_label(color, icon);
-            ui.label(egui::RichText::new(headline).strong());
-        });
+        let mut details = Vec::new();
         if let Some(line) = site.line {
-            ui.weak(format!("source line {line}"));
+            details.push(format!("source line {line}"));
         }
         if let Some(lane) = &site.lane {
-            ui.weak(format!("lane: {lane}"));
+            details.push(format!("lane: {lane}"));
         }
-
-        ui.add_space(4.0);
-        for (i, term) in site.steps.iter().enumerate() {
-            let marker = if i == step { "\u{25b6}" } else { " " };
-            let text = egui::RichText::new(format!("{marker} {term}")).monospace();
-            if i == step {
-                ui.colored_label(color, text);
-            } else {
-                ui.weak(text);
-            }
-        }
+        Some(SiteText {
+            icon,
+            color,
+            headline,
+            details,
+            terms: site
+                .steps
+                .iter()
+                .enumerate()
+                .map(|(i, term)| {
+                    let marker = if i == step { "\u{25b6}" } else { " " };
+                    (format!("{marker} {term}"), i == step)
+                })
+                .collect(),
+        })
     }
 
-    /// Every site, so the cursor's position is legible against the whole run.
-    fn render_all_sites(&self, ui: &mut egui::Ui) {
-        let current = match self.playback.current() {
+    /// Every site, one line each, the current one marked: the list under the frame.
+    fn all_sites_text(&self, cursor: usize) -> (String, Vec<(String, bool)>) {
+        let current = match self.playback.frames().get(cursor) {
             Some(HistoryStep::Node { site, .. }) => Some(*site),
             _ => None,
         };
-        ui.label(
-            egui::RichText::new(format!("{} history-operator site(s)", self.sites.len())).strong(),
-        );
-        for (i, site) in self.sites.iter().enumerate() {
-            let value = site.value().unwrap_or("<no nodes>");
-            let line = site
-                .line
-                .map_or_else(String::new, |line| format!("  (line {line})"));
-            let text =
-                egui::RichText::new(format!("{}  \u{2192}  {value}{line}", site.call)).monospace();
-            if current == Some(i) {
-                ui.colored_label(crate::colors::ANIM_PATH_FOUND, text);
-            } else {
-                ui.weak(text);
-            }
-        }
+        (
+            format!("{} history-operator site(s)", self.sites.len()),
+            self.sites
+                .iter()
+                .enumerate()
+                .map(|(i, site)| {
+                    let value = site.value().unwrap_or("<no nodes>");
+                    let line = site
+                        .line
+                        .map_or_else(String::new, |line| format!("  (line {line})"));
+                    (
+                        format!("{}  \u{2192}  {value}{line}", site.call),
+                        current == Some(i),
+                    )
+                })
+                .collect(),
+        )
+    }
+
+    /// **The report's form** (Decision 20): every frame's text and the site list, from
+    /// the functions egui draws with.
+    pub fn to_json(&self) -> serde_json::Value {
+        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        serde_json::json!({
+            "interval": FRAME_INTERVAL,
+            "current_color": hex(crate::colors::ANIM_PATH_FOUND),
+            "empty": self.sites.is_empty().then_some(EMPTY_MESSAGE),
+            "empty_note": self.sites.is_empty().then_some(EMPTY_NOTE),
+            "frames": (0..self.playback.frames().len()).map(|i| {
+                let (sites_heading, sites) = self.all_sites_text(i);
+                let t = self.frame_text(i);
+                serde_json::json!({
+                    "icon": t.as_ref().map(|t| t.icon),
+                    "color": t.as_ref().map(|t| hex(t.color)),
+                    "heading": t.as_ref().map(|t| t.headline.clone()),
+                    "details": t.as_ref().map(|t| t.details.clone()).unwrap_or_default(),
+                    "terms": t.as_ref().map(|t| t.terms.clone()).unwrap_or_default(),
+                    "sites_heading": sites_heading,
+                    "sites": sites,
+                })
+            }).collect::<Vec<_>>(),
+        })
     }
 }
+
+/// One frame's text, as both surfaces show it (`PreLoweringAnimation::frame_text`).
+struct SiteText {
+    icon: &'static str,
+    color: egui::Color32,
+    headline: String,
+    details: Vec<String>,
+    /// Each term, and whether it is the frame's current one.
+    terms: Vec<(String, bool)>,
+}
+
+/// The note under [`EMPTY_MESSAGE`], shared with the report.
+const EMPTY_NOTE: &str = "Nothing here uses pre(), edge() or change(), so DAE construction had \
+     no event history to lower. A model with no when-clause reaching backwards in time is the \
+     common case.";
 
 impl Animated for PreLoweringAnimation {
     fn which(&self) -> &'static str {

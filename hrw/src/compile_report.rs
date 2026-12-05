@@ -518,12 +518,13 @@ pub fn replays_json(
         replay
     };
     let mut out = serde_json::Map::new();
-    let mut put = |stage: StageKind, view: StructuralView, replay: serde_json::Value| {
+    // A replay under its stage and its sub-view's slug (`stage_view::*_view_name`).
+    let mut put = |stage: StageKind, view: &str, replay: serde_json::Value| {
         out.entry(stage.notebook_key())
             .or_insert_with(|| serde_json::json!({}))
             .as_object_mut()
             .expect("an object")
-            .insert(structural_view_name(view).to_owned(), with_labels(replay));
+            .insert(view.to_owned(), with_labels(replay));
     };
     // The structural replays, on Structural: offered by the stage half of egui's rule
     // (`App::structural_view_available_from_stage`) and present when the compile captured
@@ -549,7 +550,7 @@ pub fn replays_json(
     {
         put(
             StageKind::Structural,
-            StructuralView::MatchingAnim,
+            structural_view_name(StructuralView::MatchingAnim),
             anim.to_json(followable),
         );
     }
@@ -565,7 +566,7 @@ pub fn replays_json(
     {
         put(
             StageKind::Structural,
-            StructuralView::TarjanAnim,
+            structural_view_name(StructuralView::TarjanAnim),
             anim.to_json(followable),
         );
     }
@@ -580,7 +581,30 @@ pub fn replays_json(
     {
         put(
             StageKind::Structural,
-            StructuralView::TearingAnim,
+            structural_view_name(StructuralView::TearingAnim),
+            anim.to_json(),
+        );
+    }
+    // Connections ▶, on Flatten, where the compile captured connection expansion
+    // (egui: `have.connections`).
+    if !captures.connection.is_empty() {
+        let anim =
+            crate::connection_anim::ConnectionAnimation::from_frames(captures.connection.to_vec());
+        put(
+            StageKind::Flatten,
+            crate::stage_view::flatten_view_name(crate::stage_view::FlattenView::Connections),
+            anim.to_json(),
+        );
+    }
+    // pre() lowering ▶, on Events, where the compile lowered history operators
+    // (egui: `has_pre_lowering_trace`).
+    if !captures.pre_lowering.is_empty() {
+        let anim = crate::pre_lowering_anim::PreLoweringAnimation::from_sites(
+            captures.pre_lowering.to_vec(),
+        );
+        put(
+            StageKind::Events,
+            crate::stage_view::events_view_name(crate::stage_view::EventsView::PreLowering),
             anim.to_json(),
         );
     }
@@ -592,7 +616,7 @@ pub fn replays_json(
     {
         put(
             StageKind::IndexReduction,
-            StructuralView::Animate,
+            structural_view_name(StructuralView::Animate),
             anim.to_json(),
         );
     }
@@ -703,50 +727,77 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
     let tab = |view: &str, label: &str, hover: Option<&str>| serde_json::json!({ "view": view, "label": label, "hover": hover });
     let tree = || tab("Tree", "Tree", None);
     let mut rows: Vec<(StageKind, Vec<serde_json::Value>)> = Vec::new();
-    let mut readable = |stage: StageKind, first: Option<serde_json::Value>| {
-        rows.push((stage, first.into_iter().chain([tree()]).collect()));
+    // A readable view's row: the view, when present, then Tree.
+    let readable = |first: Option<serde_json::Value>| -> Vec<serde_json::Value> {
+        first.into_iter().chain([tree()]).collect()
     };
-    readable(
+    rows.push((
         StageKind::Instantiate,
-        has("instance_view").then(|| {
+        readable(has("instance_view").then(|| {
             let v = InstantiateView::Anatomy;
             tab(
                 instantiate_view_name(v),
                 instantiate_view_label(v),
                 Some(INSTANCES_HOVER),
             )
-        }),
-    );
-    readable(
-        StageKind::Flatten,
-        has("flatten_view").then(|| {
-            let v = FlattenView::FlatEquations;
-            tab(
-                flatten_view_name(v),
-                flatten_view_label(v),
-                Some(FLAT_EQUATIONS_HOVER),
-            )
-        }),
-    );
+        })),
+    ));
+    // Flatten: Flat equations, Connections ▶ where the compile captured connection
+    // expansion, Tree — egui's row (`flatten_row_ui`).
+    let mut row = Vec::new();
+    if has("flatten_view") {
+        let v = FlattenView::FlatEquations;
+        row.push(tab(
+            flatten_view_name(v),
+            flatten_view_label(v),
+            Some(FLAT_EQUATIONS_HOVER),
+        ));
+    }
+    if !data["replays"]["flatten"][flatten_view_name(FlattenView::Connections)].is_null() {
+        let v = FlattenView::Connections;
+        row.push(tab(
+            flatten_view_name(v),
+            flatten_view_label(v),
+            Some(CONNECTIONS_HOVER),
+        ));
+    }
+    row.push(tree());
+    rows.push((StageKind::Flatten, row));
     // On the sheet's presence, as egui's row (`dae_row_ui`: `have.equation_sheet`).
-    readable(
+    rows.push((
         StageKind::Dae,
-        has("sheet").then(|| {
+        readable(has("sheet").then(|| {
             let v = DaeView::Equations;
             tab(dae_view_name(v), dae_view_label(v), None)
-        }),
-    );
-    readable(
+        })),
+    ));
+    rows.push((
         StageKind::Simplify,
-        has("simplify_view").then(|| {
+        readable(has("simplify_view").then(|| {
             let v = SimplifyView::Transforms;
             tab(
                 simplify_view_name(v),
                 simplify_view_label(v),
                 Some(TRANSFORMS_HOVER),
             )
-        }),
-    );
+        })),
+    ));
+    // Events: Tree, then pre() lowering ▶ where the compile lowered history operators —
+    // egui's row (`events_row_ui`), which opens on Tree.
+    if !data["replays"]["events"][events_view_name(EventsView::PreLowering)].is_null() {
+        let v = EventsView::PreLowering;
+        rows.push((
+            StageKind::Events,
+            vec![
+                tree(),
+                tab(
+                    events_view_name(v),
+                    events_view_label(v),
+                    Some(PRE_LOWERING_HOVER),
+                ),
+            ],
+        ));
+    }
     // Structural and Index Reduction share egui's row, in egui's order.
     for (stage, key) in [
         (StageKind::Structural, "structural_view"),
@@ -3962,6 +4013,97 @@ pub(crate) mod tests {
             )
         );
         assert_eq!(out["rows"], frame["sequence"].as_array().unwrap().len());
+    }
+
+    /// **Connections ▶ and pre() lowering ▶ replay the compile's captures as egui does**,
+    /// on ThresholdCounter's real compile (it lowers `edge`, `change` and `pre`): each tab
+    /// in egui's row and place; one frame per captured connection step, and an opening
+    /// frame plus one per lowered node; each frame's text the one egui composes.
+    #[test]
+    #[ignore = "compiles ThresholdCounter (slow)"]
+    fn the_connection_and_pre_lowering_replays_play_the_compiles_captures() {
+        let FromWorker::Compiled {
+            stages,
+            connection_frames,
+            pre_lowering_sites,
+            ..
+        } = crate::worker::compile_specimen(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/ThresholdCounter.mo"),
+            crate::msl_roots(),
+        )
+        .unwrap()
+        else {
+            panic!("no compile")
+        };
+        let structural = crate::worker::StructuralFrames::default();
+        let mut data = report_data("ThresholdCounter", "ThresholdCounter.mo", &stages, &[]);
+        data["replays"] = replays_json(
+            &stages,
+            &ReportCaptures {
+                connection: &connection_frames,
+                structural: &structural,
+                pre_lowering: &pre_lowering_sites,
+            },
+            &[],
+        );
+        let connections = data["replays"]["flatten"]["Connections"].clone();
+        let pre = data["replays"]["events"]["PreLowering"].clone();
+        assert_eq!(
+            connections["frames"].as_array().unwrap().len(),
+            connection_frames.len()
+        );
+        let nodes: usize = pre_lowering_sites.iter().map(|s| s.steps.len()).sum();
+        assert_eq!(
+            pre["frames"].as_array().unwrap().len(),
+            nodes + 1,
+            "an opening frame, then one per node"
+        );
+        let tabs = sub_view_tabs(&data);
+        assert_eq!(
+            tabs["events"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|t| t["label"].clone())
+                .collect::<Vec<_>>(),
+            vec![
+                serde_json::json!("Tree"),
+                serde_json::json!("pre() lowering \u{25b6}")
+            ],
+            "egui's row, Tree first"
+        );
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          document.querySelector('.stage-tab[data-stage="events"]').click(); await wait(20);
+          out.events_on = document.querySelector('#stage-events .sub-tab.on').textContent;
+          document.querySelector('#stage-events .sub-tab[data-view="PreLowering"]').click(); await wait(20);
+          const sub = document.querySelector('#stage-events .sub[data-view="PreLowering"]');
+          sub.firstChild._seek(1); await wait(20);
+          out.pre_heading = sub.querySelector('.rp-frame .rp-strong').textContent;
+          document.querySelector('.stage-tab[data-stage="flatten"]').click(); await wait(20);
+          document.querySelector('#stage-flatten .sub-tab[data-view="Connections"]').click(); await wait(20);
+          const c = document.querySelector('#stage-flatten .sub[data-view="Connections"]');
+          out.conn_heading = c.querySelector('.rp-frame p').textContent;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["events_on"], "Tree", "Events opens on Tree, as in egui");
+        assert_eq!(out["pre_heading"], pre["frames"][1]["heading"]);
+        let first = &connections["frames"][0];
+        assert_eq!(
+            out["conn_heading"],
+            format!(
+                "{}{}",
+                first["icon"].as_str().unwrap(),
+                first["heading"].as_str().unwrap()
+            )
+        );
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.
