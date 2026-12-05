@@ -399,4 +399,34 @@ mod tests {
         h.run_steps(2);
         assert!(h.query_by_label_contains("No MSL survey found").is_some());
     }
+
+    /// **File → Open…'s answer is taken once, and every way the dialog ends closes it**:
+    /// nothing while it is open, the path when one is chosen, nothing after a cancel or
+    /// a dialog thread that died — and in each finished case the channel is dropped, so
+    /// a later poll cannot open a stale answer.
+    #[test]
+    fn the_open_dialog_is_polled_once_and_closed_however_it_ends() {
+        let mut state = ModelListState::default();
+        assert_eq!(state.poll_open_dialog(), None, "no dialog, nothing to open");
+
+        let (tx, rx) = mpsc::channel();
+        state.open_dialog = Some(rx);
+        assert_eq!(state.poll_open_dialog(), None, "still open");
+        assert!(state.open_dialog.is_some());
+        tx.send(Some(PathBuf::from("M.mo"))).unwrap();
+        assert_eq!(state.poll_open_dialog(), Some(PathBuf::from("M.mo")));
+        assert!(state.open_dialog.is_none(), "taken once");
+
+        let (tx, rx) = mpsc::channel();
+        state.open_dialog = Some(rx);
+        tx.send(None).unwrap();
+        assert_eq!(state.poll_open_dialog(), None, "cancelled");
+        assert!(state.open_dialog.is_none());
+
+        let (tx, rx) = mpsc::channel::<Option<PathBuf>>();
+        state.open_dialog = Some(rx);
+        drop(tx);
+        assert_eq!(state.poll_open_dialog(), None, "the dialog thread died");
+        assert!(state.open_dialog.is_none());
+    }
 }

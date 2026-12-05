@@ -3246,6 +3246,45 @@ fn a_running_simulation_is_announced_in_the_pane() {
     );
 }
 
+/// **A run opens on its Summary, which is the report's sentences, and Plots leaves it**
+/// (Doug, 2026-12-04). The sentences are `simulation_view::summary_lines`, the function
+/// the report's Simulation Summary draws, so the two surfaces cannot word a run apart.
+#[test]
+fn a_finished_run_opens_on_its_summary_and_plots_leaves_it() {
+    use egui_kittest::kittest::Queryable;
+
+    let data = crate::worker::SimData {
+        times: vec![0.0, 0.5, 1.0],
+        names: vec!["x".into()],
+        data: vec![vec![0.0, 0.5, 1.0]],
+        n_states: 1,
+        is_state: vec![true],
+        state_coordinate: vec![None],
+        has_discontinuities: false,
+        solver_steps: vec![],
+        t_end: 1.0,
+        tolerance: None,
+    };
+    let first = crate::simulation_view::summary_lines(&data)[0].clone();
+    let mut app = App::test_default();
+    app.test_set_session_state("RcCircuit.mo", "RcCircuit", StageKind::Simulation);
+    app.sim_data = Some(data);
+
+    let mut h = crate::ui_tests::harness(app);
+    assert!(
+        h.query_by_label(&first).is_some(),
+        "the run's Summary is on screen by default: {first:?}"
+    );
+    assert!(h.state().viewport.showing_summary);
+    h.get_by_label(crate::simulation_view::PLOTS_LABEL).click();
+    h.run_steps(2);
+    assert!(
+        h.query_by_label(&first).is_none(),
+        "Plots replaces the Summary"
+    );
+    assert!(!h.state().viewport.on_summary(StageKind::Simulation));
+}
+
 #[test]
 fn drain_worker_simulated_err_stores_error() {
     // Draining a `Simulated` now syncs `stages/simulation.json`, so this test writes
