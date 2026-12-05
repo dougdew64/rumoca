@@ -5,6 +5,15 @@
 **Read when:** about to run a lab, or about to write one. **These are tests, not
 explanations** — that distinction governs everything below.
 
+> ### ⚠ LABS ARE NO LONGER SHOWN IN HRW (2026-12-04)
+>
+> Doug retired Lab mode on 2026-12-04 (*"it never really worked all that well"*), and HRW's UI
+> modes with it; the account is in `../architecture.md` (*Lab mode — removed 2026-12-04*) and
+> `../../DECISIONS.md`. **The lab files remain as Markdown, read here in the editor, until their
+> useful content is folded into the guide's chapters.** An `hrw://lab/…` link still parses; HRW
+> answers it with a notice naming the file. Where the rest of this file speaks of picking a lab
+> in HRW or of the lab panel, it describes that retired surface.
+
 > ### ⚠ THIS FILE IS MID-REVISION UNDER CHARTER DECISION 14 — read that first
 >
 > **A walk is a lab session, not a reading.** Doug's 🎯 capture made the conversational loop part
@@ -27,7 +36,8 @@ explanations** — that distinction governs everything below.
 ## What a fixture lab is
 
 **A short sequence of clickable stations through HRW's own views, each with an expectation that
-can fail.** You pick one from the row of labs at the top of Lab mode and click through it.
+can fail.** You read one here and click through its stations in HRW. *(Until 2026-12-04 you
+picked one from the row of labs at the top of Lab mode; that mode is gone.)*
 
 They exist because of a gap nothing else covers: **Claude cannot see the rendered UI.** The
 test suite checks HRW's logic; a fixture lab checks that clicking the thing does the thing.
@@ -283,7 +293,8 @@ is why the three activities are worth keeping distinct and why three consequence
 prose is *for*. The prose does not teach — **it provokes the exchange that teaches**, and the six
 rules below are what that requires of a sentence.
 
-**Doug can select any sentence in the lab panel and ask about it** (the 🎯 capture). That changes
+**Doug can select any sentence of a lab and ask about it** (the 🎯 capture did this in the lab
+panel until Lab mode was removed on 2026-12-04; now he selects it in the file). That changes
 what exposition is for. His words: *"you can be more terse in your lab prose as I can always ask
 you questions about your prose. The labs can focus more on being labs and less on being like
 textbooks."* The pedagogical argument — that this **strengthens** we-do and you-do rather than
@@ -640,7 +651,8 @@ He is not the instrument.**
 
 ## Running one
 
-**Run HRW (`cargo run -p hrw`), open Lab mode, pick one.** That is the whole of it.
+**Open the lab's file here, run HRW (`cargo run -p hrw`), and follow its stations.** That is the
+whole of it. *(Until 2026-12-04 HRW showed the lab itself, in Lab mode; that mode is gone.)*
 
 **THERE IS NO SESSION DISCIPLINE, AND THERE ARE NO OBLIGATIONS ON DOUG HERE** *(his ruling,
 2026-09-01)*: *"that discipline was turning education into a chore, including frequent pesters from
