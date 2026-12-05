@@ -55,7 +55,10 @@ pub const REPLAY_JS: &str = r#"
     const speedText = el('span');
     controls.append(play, reset, back, step, el('span', 'rp-sep'), label, el('span', 'rp-sep'), speedLabel, speed, speedText);
     const frame = el('div', 'rp-frame');
-    box.append(controls, frame);
+    // What persists between frames (a replay's canvas, which keeps its zoom), below the
+    // frame's text.
+    const keep = el('div', 'rp-keep');
+    box.append(controls, frame, keep);
     let cursor = 0, playing = false, timer = null;
     function show() {
       label.textContent = replay.labels[cursor];
@@ -66,7 +69,7 @@ pub const REPLAY_JS: &str = r#"
       step.title = step.disabled && !playing ? 'Already at the last frame' : '';
       speedText.textContent = speed.value + 'ms';
       frame.replaceChildren();
-      render(cursor, frame);
+      render(cursor, frame, keep);
     }
     function tick() {
       if (!playing) return;
@@ -88,7 +91,46 @@ pub const REPLAY_JS: &str = r#"
     show();
   };
 
+  // A matrix replay's canvas, made once in `keep` and given each frame's marks.
+  function matrixFrame(r, i, keep, opts) {
+    if (!keep._matrix) {
+      keep._matrix = el('div');
+      keep.append(keep._matrix);
+      window.hrwDrawMatrix(keep._matrix, 'replay', r, opts || {});
+      if (window.hrwFollowed !== undefined && keep._matrix._follow) keep._matrix._follow(window.hrwFollowed);
+    }
+    const f = r.frames[i];
+    // A matching frame's pairs (`match_eq`), each drawn with Rust's `pair_marks`, under
+    // the step's own marks.
+    const pairs = [];
+    if (f.match_eq && r.pair_marks) {
+      f.match_eq.forEach((col, row) => {
+        if (col === null || col === undefined) return;
+        for (const m of r.pair_marks) pairs.push(Object.assign({}, m, { r: row, col }));
+      });
+    }
+    keep._matrix._marks(pairs.concat(f.marks));
+  }
+
   window.hrwReplayRenderers = {
+    // **Matching ▶** (`matching_anim::frame_text`, `frame_marks`): the step, the goal,
+    // how much is matched, and the matrix with the partial matching and the step marked.
+    MatchingAnim(r, i, into, keep) {
+      const f = r.frames[i];
+      const head = el('p');
+      head.append(el('span', 'rp-icon', f.icon), f.heading);
+      into.append(head);
+      const goal = el('p', 'rp-weak');
+      goal.append('Goal: ', r.goal);
+      into.append(goal);
+      const progress = el('p');
+      const matched = el('span', 'rp-strong', f.matched);
+      matched.style.color = f.complete ? r.complete_color : r.progress_color;
+      progress.append(matched);
+      if (f.unmatched) progress.append(' ', el('span', 'rp-weak', f.unmatched));
+      into.append(progress);
+      matrixFrame(r, i, keep);
+    },
     // **Reduction ▶** (`reduction_anim::frame_text`): the record, its details, and the
     // running line.
     Animate(r, i, into) {

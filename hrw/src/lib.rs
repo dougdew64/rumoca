@@ -125,6 +125,7 @@ pub mod log_view;
 pub mod machine_policy;
 pub mod matching_anim;
 pub mod matching_ledger;
+pub mod matrix_marks;
 pub mod matrix_panes;
 pub mod model_list;
 pub mod modelica_lex;

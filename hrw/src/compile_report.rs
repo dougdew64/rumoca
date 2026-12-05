@@ -180,6 +180,10 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         resolved_references,
         flat,
         dae,
+        matching_frames,
+        tarjan_frames,
+        tearing_frames,
+        pre_lowering_sites,
         ..
     } = result
     else {
@@ -216,7 +220,15 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         &source,
         &stages,
         equation_sheet.as_ref(),
-        &connection_frames,
+        &ReportCaptures {
+            connection: &connection_frames,
+            structural: &crate::worker::StructuralFrames {
+                matching: matching_frames,
+                tarjan: tarjan_frames,
+                tearing: tearing_frames,
+            },
+            pre_lowering: &pre_lowering_sites,
+        },
         crate::dae_construction::DaeConstruction::from_compile(
             dae.as_deref(),
             flat.as_ref(),
@@ -228,6 +240,16 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         walk.as_ref(),
         out,
     )
+}
+
+/// **What the compile captured, for the report's views and replays**: connection
+/// expansion (the Flatten view, Connections ▶), the structural searches (Matching ▶, BLT ▶,
+/// Tearing ▶) and the history-operator sites (pre() lowering ▶) — each from the run the
+/// stages came from, exactly as live HRW holds them.
+pub struct ReportCaptures<'a> {
+    pub connection: &'a [rumoca_phase_flatten::connections::trace::ConnectionFrame],
+    pub structural: &'a crate::worker::StructuralFrames,
+    pub pre_lowering: &'a [crate::pre_lowering_anim::PreLoweringSite],
 }
 
 /// The variables a report offers for following: every variable the equation
@@ -249,7 +271,7 @@ pub fn export_report(
     source: &str,
     stages: &StageBundle,
     sheet: Option<&crate::equation_sheet::EquationSheet>,
-    frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
+    captures: &ReportCaptures<'_>,
     construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
     simulation: Option<&crate::simulation_view::ReportSimulation>,
@@ -260,7 +282,7 @@ pub fn export_report(
         source,
         stages,
         sheet,
-        frames,
+        captures,
         construction,
         references,
         simulation,
@@ -276,7 +298,7 @@ pub fn export_report_with_walk(
     source: &str,
     stages: &StageBundle,
     sheet: Option<&crate::equation_sheet::EquationSheet>,
-    frames: &[rumoca_phase_flatten::connections::trace::ConnectionFrame],
+    captures: &ReportCaptures<'_>,
     construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
     simulation: Option<&crate::simulation_view::ReportSimulation>,
@@ -358,7 +380,7 @@ pub fn export_report_with_walk(
     // the raw one beside it when both exist).
     data["matrices"] = matrices_json(stages, followable);
     // The replays (`crate::report_replay`), each offered where egui offers its ▶ tab.
-    data["replays"] = replays_json(stages);
+    data["replays"] = replays_json(stages, captures, followable);
     // The model's source, for the page's source panel (Doug, 2026-12-04: the report
     // takes egui's left-hand source pane). A library model's page names no file, so it
     // has none.
@@ -386,7 +408,7 @@ pub fn export_report_with_walk(
     if let Some(flatten) = stages.flatten.value.as_ref() {
         let mut view = crate::flatten_view::build(
             flatten,
-            frames,
+            captures.connection,
             stages.resolve.value.as_ref(),
             text.as_deref(),
         );
@@ -484,7 +506,11 @@ pub fn simulate_for_report(
 /// **The replays egui offers, as the page plays them**: per stage, per sub-view slug, the
 /// animation's frames (its `to_json`) with egui's frame labels. A replay is present
 /// exactly when egui offers its tab.
-pub fn replays_json(stages: &StageBundle) -> serde_json::Value {
+pub fn replays_json(
+    stages: &StageBundle,
+    captures: &ReportCaptures<'_>,
+    followable: &[String],
+) -> serde_json::Value {
     use crate::stage_view::{StructuralView, structural_view_name};
     let with_labels = |mut replay: serde_json::Value| {
         let n = replay["frames"].as_array().map_or(0, Vec::len);
@@ -492,15 +518,51 @@ pub fn replays_json(stages: &StageBundle) -> serde_json::Value {
         replay
     };
     let mut out = serde_json::Map::new();
+    let mut put = |stage: StageKind, view: StructuralView, replay: serde_json::Value| {
+        out.entry(stage.notebook_key())
+            .or_insert_with(|| serde_json::json!({}))
+            .as_object_mut()
+            .expect("an object")
+            .insert(structural_view_name(view).to_owned(), with_labels(replay));
+    };
+    // The structural replays, on Structural: offered by the stage half of egui's rule
+    // (`App::structural_view_available_from_stage`) and present when the compile captured
+    // frames that build an animation over the Structural incidence matrix, as egui's
+    // pane builds it.
+    let structural = stages.structural.value.as_ref();
+    let offered = |v: StructuralView| {
+        crate::app::App::structural_view_offered_by_stage(
+            v,
+            false,
+            crate::app::App::note_says_singular(stages.structural.note.as_deref()),
+        )
+    };
+    let incidence = structural.and_then(crate::incidence_view::IncidenceMatrix::from_report);
+    if offered(StructuralView::MatchingAnim)
+        && !captures.structural.matching.is_empty()
+        && let Some(anim) = incidence.as_ref().and_then(|m| {
+            crate::matching_anim::MatchingAnimation::from_captured_frames(
+                m,
+                &captures.structural.matching,
+            )
+        })
+    {
+        put(
+            StageKind::Structural,
+            StructuralView::MatchingAnim,
+            anim.to_json(followable),
+        );
+    }
     // Reduction ▶, on Index Reduction, where the stage published a search to step
     // (egui: `is_index_reduction && has_reduction_search`).
     if let Some(value) = stages.index_reduction.value.as_ref()
         && value["search"].as_array().is_some_and(|a| !a.is_empty())
         && let Some(anim) = crate::reduction_anim::ReductionAnimation::from_report(value)
     {
-        out.insert(
-            StageKind::IndexReduction.notebook_key(),
-            serde_json::json!({ structural_view_name(StructuralView::Animate): with_labels(anim.to_json()) }),
+        put(
+            StageKind::IndexReduction,
+            StructuralView::Animate,
+            anim.to_json(),
         );
     }
     serde_json::Value::Object(out)
@@ -1672,7 +1734,7 @@ const JS: &str = r#"
       if (replay.empty_note) box.append(el('p', 'rv-weak', replay.empty_note));
       return;
     }
-    window.hrwReplay(box, replay, (i, into) => window.hrwReplayRenderers[view](replay, i, into));
+    window.hrwReplay(box, replay, (i, into, keep) => window.hrwReplayRenderers[view](replay, i, into, keep));
   }
 
   // Each sub-view's content, by its slug (`stage_view::*_view_name`). `Tree` is every
@@ -1988,6 +2050,8 @@ const JS: &str = r#"
         'DAE’s discrete-equation targets, and later stages’ registers) are not counted.';
     }
     root.classList.toggle('following', !!followed);
+    // For views drawn later (a replay's canvas), which mark the name as they appear.
+    window.hrwFollowed = followed;
     markNames(root);
     for (const box of root.querySelectorAll('.mx, .sheet, .sim')) if (box._follow) box._follow(followed);
     if (followed) {
@@ -3521,7 +3585,15 @@ pub(crate) mod tests {
             crate::index_reduction_view::IndexReductionView::build(&record)
                 .unwrap()
                 .to_json();
-        data["replays"] = replays_json(&stages);
+        data["replays"] = replays_json(
+            &stages,
+            &ReportCaptures {
+                connection: &[],
+                structural: &crate::worker::StructuralFrames::default(),
+                pre_lowering: &[],
+            },
+            &[],
+        );
         data["matrices"] = matrices_json(&stages, &[]);
         let page = render_html(&data);
         let driver = r#"<script>
@@ -3582,6 +3654,112 @@ pub(crate) mod tests {
             "played to the end"
         );
         assert_eq!(out["playing"], "\u{25b6} Play", "and stopped there");
+    }
+
+    /// **Matching ▶ replays the compile's own matching search as egui does**, on
+    /// Drivetrain's real compile (its captured frames, not a re-run): the tab where egui
+    /// offers it; each frame's step text and matched count egui shows; the pairing drawn
+    /// with Rust's pair marks under the step's marks; and the canvas kept across frames.
+    #[test]
+    #[ignore = "compiles Drivetrain against the MSL (slow)"]
+    fn the_matching_replay_plays_the_compiles_search() {
+        let FromWorker::Compiled {
+            model,
+            stages,
+            matching_frames,
+            ..
+        } = crate::worker::compile_specimen(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/Drivetrain.mo"),
+            crate::msl_roots(),
+        )
+        .unwrap()
+        else {
+            panic!("no compile")
+        };
+        let structural = crate::worker::StructuralFrames {
+            matching: matching_frames,
+            ..Default::default()
+        };
+        let mut data = report_data(
+            model.as_deref().unwrap_or("Drivetrain"),
+            "Drivetrain.mo",
+            &stages,
+            &[],
+        );
+        data["replays"] = replays_json(
+            &stages,
+            &ReportCaptures {
+                connection: &[],
+                structural: &structural,
+                pre_lowering: &[],
+            },
+            &[],
+        );
+        let replay = data["replays"]["structural"]["MatchingAnim"].clone();
+        let n = replay["frames"].as_array().unwrap().len();
+        assert_eq!(
+            n,
+            structural.matching.len(),
+            "one frame per captured record"
+        );
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          document.querySelector('.stage-tab[data-stage="structural"]').click(); await wait(20);
+          out.tabs = Array.from(document.querySelectorAll('#stage-structural .sub-tab')).map((b) => b.textContent);
+          document.querySelector('#stage-structural .sub-tab[data-view="MatchingAnim"]').click(); await wait(30);
+          const sub = document.querySelector('#stage-structural .sub[data-view="MatchingAnim"]');
+          const canvas = sub.querySelector('.mx');
+          sub.firstChild._seek(330); await wait(20);
+          out.heading = sub.querySelector('.rp-frame p').textContent;
+          out.matched = sub.querySelector('.rp-frame .rp-strong').textContent;
+          out.same_canvas = sub.querySelector('.mx') === canvas;
+          out.markers = canvas.querySelectorAll('circle').length;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        let frame = &replay["frames"][330];
+        assert!(
+            out["tabs"]
+                .as_array()
+                .unwrap()
+                .contains(&serde_json::json!("Matching \u{25b6}"))
+        );
+        assert_eq!(
+            out["heading"],
+            format!(
+                "{}{}",
+                frame["icon"].as_str().unwrap(),
+                frame["heading"].as_str().unwrap()
+            )
+        );
+        assert_eq!(out["matched"], frame["matched"]);
+        assert_eq!(
+            out["same_canvas"], true,
+            "the canvas persists across frames"
+        );
+        let pairs = frame["match_eq"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| !c.is_null())
+            .count();
+        let step_markers = frame["marks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|m| m["k"] == "marker")
+            .count();
+        assert_eq!(
+            out["markers"],
+            pairs + step_markers,
+            "each pair marked, then the step"
+        );
     }
 
     /// `--walk <file>` and `--open` are read; neither is required.
