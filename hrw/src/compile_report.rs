@@ -3597,6 +3597,9 @@ pub(crate) mod tests {
         };
         let eq = |index: usize, text: &str, line: u32| FormattedEquation {
             index,
+            row: index,
+            rows: 1,
+            structured: false,
             text: text.to_owned(),
             origin: "equation from M".to_owned(),
             category: EquationCategory::Component,

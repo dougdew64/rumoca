@@ -157,6 +157,28 @@ pub struct Plot {
     problems: Vec<String>,
 }
 
+// The names of one row of a structured family, which the family's report entry does
+// not carry: the equation from the report's incidence row, and the unknown from the
+// matching entry for that equation. Read by identity (the row's own label), never by
+// position in the matching list. Either is `None` when the report lacks it.
+fn family_row_names(report: &Value, row: usize) -> (Option<String>, Option<String>) {
+    let equation = report
+        .pointer(&format!("/incidence/rows/{row}/equation"))
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let unknown = equation.as_deref().and_then(|eq| {
+        report
+            .get("matching")?
+            .as_array()?
+            .iter()
+            .find(|m| m.get("equation").and_then(Value::as_str) == Some(eq))?
+            .get("unknown")?
+            .as_str()
+            .map(str::to_owned)
+    });
+    (equation, unknown)
+}
+
 // `str_vec` is gone from this file deliberately: every list it read here is one
 // whose loss changes the picture (block members, tear variables), so all four calls
 // moved to `str_vec_checked`. See the 2026-08-04 sweep note in `docs/tech-debt.md`.
@@ -196,6 +218,55 @@ impl Plot {
                      a scalar block, which is what an unreadable kind used to become \
                      silently"
                 ));
+            }
+            // **A structured family is several 1x1 blocks in one report entry.**
+            //
+            // Rumoca reports a regular family compactly, "whose rows are each their own
+            // scalar block", by the incidence rows it covers and with no names. It used
+            // to fall to the scalar branch below, read `""` for both names, and be drawn
+            // as ONE cell, so CartesianPendulum's prepared system plotted 12x12 for a
+            // 13x13 matching, silently (2026-12-09). Each covered row is laid on the
+            // diagonal as its own block, named from the incidence row and the unknown
+            // the matching paired it with.
+            if kind == Some("structured_scalar") {
+                let range = b
+                    .get("first_row")
+                    .and_then(Value::as_u64)
+                    .zip(b.get("row_count").and_then(Value::as_u64));
+                let Some((first, count)) = range else {
+                    problems.push(format!(
+                        "block {report_index} is a structured family with no row range \
+                         (`first_row`/`row_count`) \u{2014} its rows are not drawn, so the \
+                         diagonal is short"
+                    ));
+                    continue;
+                };
+                for row in first as usize..(first + count) as usize {
+                    let (equation, unknown) = family_row_names(report, row);
+                    if equation.is_none() || unknown.is_none() {
+                        problems.push(format!(
+                            "block {report_index}: row {row} of a structured family has no \
+                             {} in this report \u{2014} its cell is drawn unnamed",
+                            if equation.is_none() {
+                                "incidence row"
+                            } else {
+                                "matched unknown"
+                            }
+                        ));
+                    }
+                    blocks.push(Block {
+                        report_index,
+                        start: pos,
+                        size: 1,
+                        coupled: false,
+                        equations: vec![equation.unwrap_or_default()],
+                        unknowns: vec![unknown.unwrap_or_default()],
+                        tearing: None,
+                        run_tearing: RunTearing::NotReported,
+                    });
+                    pos += 1;
+                }
+                continue;
             }
             let coupled = kind == Some("coupled");
             let (equations, unknowns) = if coupled {
@@ -653,6 +724,63 @@ mod tests {
         // Off-block (between diagonal blocks) is empty — not interactive.
         assert!(plot.block_at(0, 3).is_none());
         assert!(plot.block_at(3, 0).is_none());
+    }
+
+    /// **A structured family lays one cell per row on the diagonal, named.** It used to
+    /// fall to the scalar branch and be drawn as ONE unnamed cell, so a 2-row family
+    /// shortened the diagonal by one with no warning (CartesianPendulum, 2026-12-09).
+    #[test]
+    fn a_structured_family_is_one_cell_per_row() {
+        let report = json!({
+            "incidence": { "rows": [
+                { "equation": "f_x[0] (x)" }, { "equation": "f_x[1] (x)" }, { "equation": "f_x[2] (y)" },
+            ] },
+            "matching": [
+                { "equation": "f_x[1] (x)", "unknown": "u1" },
+                { "equation": "f_x[0] (x)", "unknown": "u0" },
+                { "equation": "f_x[2] (y)", "unknown": "u2" },
+            ],
+            "blocks": [
+                { "kind": "structured_scalar", "origin": "f_x[0] (x)", "first_row": 0, "row_count": 2 },
+                { "kind": "scalar", "equation": "f_x[2] (y)", "unknown": "u2" },
+            ]
+        });
+        let plot = Plot::from_report(&report).expect("plot");
+        assert!(plot.problems.is_empty(), "{:?}", plot.problems);
+        assert_eq!(plot.n, 3, "two family rows and one scalar block");
+        let cells: Vec<(usize, &str, &str)> = plot
+            .blocks
+            .iter()
+            .map(|b| {
+                (
+                    b.report_index,
+                    b.equations[0].as_str(),
+                    b.unknowns[0].as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            cells,
+            vec![
+                (0, "f_x[0] (x)", "u0"),
+                (0, "f_x[1] (x)", "u1"),
+                (1, "f_x[2] (y)", "u2")
+            ],
+            "each family row is named by identity, not by position in the matching",
+        );
+
+        // Must-fire: a family without its row range is reported, not drawn as one cell.
+        let bare = json!({ "blocks": [
+            { "kind": "structured_scalar", "origin": "f_x[0] (x)" },
+            { "kind": "scalar", "equation": "e", "unknown": "u" },
+        ] });
+        let plot = Plot::from_report(&bare).expect("plot");
+        assert_eq!(plot.n, 1);
+        assert!(
+            plot.problems[0].contains("no row range"),
+            "{:?}",
+            plot.problems
+        );
     }
 
     #[test]

@@ -1,5 +1,6 @@
 {
   "n_equations": 44,
+  "n_families": 0,
   "groups": [
     {
       "category": "Component equations",
@@ -10,6 +11,8 @@
         {
           "id": "f_x[0]",
           "index": 0,
+          "rows": 1,
+          "structured": false,
           "text": "0 = motor.phi - (motor.flange.phi - motor.phi_support)",
           "origin": "source DAE object",
           "source_lines": []
@@ -17,6 +20,8 @@
         {
           "id": "f_x[1]",
           "index": 1,
+          "rows": 1,
+          "structured": false,
           "text": "0 = motor.phi_support - 0",
           "origin": "source DAE object",
           "source_lines": []
@@ -24,6 +29,8 @@
         {
           "id": "f_x[2]",
           "index": 2,
+          "rows": 1,
+          "structured": false,
           "text": "0 = motor.w - der(motor.phi)",
           "origin": "source DAE object",
           "source_lines": []
@@ -31,6 +38,8 @@
         {
           "id": "f_x[3]",
           "index": 3,
+          "rows": 1,
+          "structured": false,
           "text": "0 = motor.tau - -motor.flange.tau",
           "origin": "source DAE object",
           "source_lines": []
@@ -38,6 +47,8 @@
         {
           "id": "f_x[4]",
           "index": 4,
+          "rows": 1,
+          "structured": false,
           "text": "0 = motor.tau - motor.tau_constant",
           "origin": "source DAE object",
           "source_lines": []
@@ -45,6 +56,8 @@
         {
           "id": "f_x[5]",
           "index": 5,
+          "rows": 1,
+          "structured": false,
           "text": "0 = rotor.phi - rotor.flange_a.phi",
           "origin": "source DAE object",
           "source_lines": []
@@ -52,6 +65,8 @@
         {
           "id": "f_x[6]",
           "index": 6,
+          "rows": 1,
+          "structured": false,
           "text": "0 = rotor.phi - rotor.flange_b.phi",
           "origin": "source DAE object",
           "source_lines": []
@@ -59,6 +74,8 @@
         {
           "id": "f_x[7]",
           "index": 7,
+          "rows": 1,
+          "structured": false,
           "text": "0 = rotor.w - der(rotor.phi)",
           "origin": "source DAE object",
           "source_lines": []
@@ -66,6 +83,8 @@
         {
           "id": "f_x[8]",
           "index": 8,
+          "rows": 1,
+          "structured": false,
           "text": "0 = rotor.a - der(rotor.w)",
           "origin": "source DAE object",
           "source_lines": []
@@ -73,6 +92,8 @@
         {
           "id": "f_x[9]",
           "index": 9,
+          "rows": 1,
+          "structured": false,
           "text": "0 = rotor.J*rotor.a - (rotor.flange_a.tau + rotor.flange_b.tau)",
           "origin": "source DAE object",
           "source_lines": []
@@ -80,6 +101,8 @@
         {
           "id": "f_x[10]",
           "index": 10,
+          "rows": 1,
+          "structured": false,
           "text": "0 = gear.phi_support - 0",
           "origin": "source DAE object",
           "source_lines": []
@@ -87,6 +110,8 @@
         {
           "id": "f_x[11]",
           "index": 11,
+          "rows": 1,
+          "structured": false,
           "text": "0 = gear.phi_a - (gear.flange_a.phi - gear.phi_support)",
           "origin": "source DAE object",
           "source_lines": []
@@ -94,6 +119,8 @@
         {
           "id": "f_x[12]",
           "index": 12,
+          "rows": 1,
+          "structured": false,
           "text": "0 = gear.phi_b - (gear.flange_b.phi - gear.phi_support)",
           "origin": "source DAE object",
           "source_lines": []
@@ -101,6 +128,8 @@
         {
           "id": "f_x[13]",
           "index": 13,
+          "rows": 1,
+          "structured": false,
           "text": "0 = gear.phi_a - gear.ratio*gear.phi_b",
           "origin": "source DAE object",
           "source_lines": []
@@ -108,6 +137,8 @@
         {
           "id": "f_x[14]",
           "index": 14,
+          "rows": 1,
+          "structured": false,
           "text": "0 = 0 - (gear.ratio*gear.flange_a.tau + gear.flange_b.tau)",
           "origin": "source DAE object",
           "source_lines": []
@@ -115,6 +146,8 @@
         {
           "id": "f_x[15]",
           "index": 15,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.phi - load.flange_a.phi",
           "origin": "source DAE object",
           "source_lines": []
@@ -122,6 +155,8 @@
         {
           "id": "f_x[16]",
           "index": 16,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.phi - load.flange_b.phi",
           "origin": "source DAE object",
           "source_lines": []
@@ -129,6 +164,8 @@
         {
           "id": "f_x[17]",
           "index": 17,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.w - der(load.phi)",
           "origin": "source DAE object",
           "source_lines": []
@@ -136,6 +173,8 @@
         {
           "id": "f_x[18]",
           "index": 18,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.a - der(load.w)",
           "origin": "source DAE object",
           "source_lines": []
@@ -143,6 +182,8 @@
         {
           "id": "f_x[19]",
           "index": 19,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.J*load.a - (load.flange_a.tau + load.flange_b.tau)",
           "origin": "source DAE object",
           "source_lines": []
@@ -150,6 +191,8 @@
         {
           "id": "f_x[20]",
           "index": 20,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.phi_rel - (spring.flange_b.phi - spring.flange_a.phi)",
           "origin": "source DAE object",
           "source_lines": []
@@ -157,6 +200,8 @@
         {
           "id": "f_x[21]",
           "index": 21,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.w_rel - der(spring.phi_rel)",
           "origin": "source DAE object",
           "source_lines": []
@@ -164,6 +209,8 @@
         {
           "id": "f_x[22]",
           "index": 22,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.a_rel - der(spring.w_rel)",
           "origin": "source DAE object",
           "source_lines": []
@@ -171,6 +218,8 @@
         {
           "id": "f_x[23]",
           "index": 23,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.flange_b.tau - spring.tau",
           "origin": "source DAE object",
           "source_lines": []
@@ -178,6 +227,8 @@
         {
           "id": "f_x[24]",
           "index": 24,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.flange_a.tau - -spring.tau",
           "origin": "source DAE object",
           "source_lines": []
@@ -185,6 +236,8 @@
         {
           "id": "f_x[25]",
           "index": 25,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.tau_c - spring.c*(spring.phi_rel - spring.phi_rel0)",
           "origin": "source DAE object",
           "source_lines": []
@@ -192,6 +245,8 @@
         {
           "id": "f_x[26]",
           "index": 26,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.tau_d - spring.d*spring.w_rel",
           "origin": "source DAE object",
           "source_lines": []
@@ -199,6 +254,8 @@
         {
           "id": "f_x[27]",
           "index": 27,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.tau - (spring.tau_c + spring.tau_d)",
           "origin": "source DAE object",
           "source_lines": []
@@ -206,6 +263,8 @@
         {
           "id": "f_x[28]",
           "index": 28,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.lossPower - spring.tau_d*spring.w_rel",
           "origin": "source DAE object",
           "source_lines": []
@@ -213,6 +272,8 @@
         {
           "id": "f_x[29]",
           "index": 29,
+          "rows": 1,
+          "structured": false,
           "text": "0 = frame.flange.phi - frame.phi0",
           "origin": "source DAE object",
           "source_lines": []
@@ -220,6 +281,8 @@
         {
           "id": "f_x[30]",
           "index": 30,
+          "rows": 1,
+          "structured": false,
           "text": "0 = brakeTorque.phi_support - 0",
           "origin": "source DAE object",
           "source_lines": []
@@ -227,6 +290,8 @@
         {
           "id": "f_x[31]",
           "index": 31,
+          "rows": 1,
+          "structured": false,
           "text": "0 = brakeTorque.flange.tau - -brakeTorque.tau",
           "origin": "source DAE object",
           "source_lines": []
@@ -234,6 +299,8 @@
         {
           "id": "f_x[32]",
           "index": 32,
+          "rows": 1,
+          "structured": false,
           "text": "0 = brakeTorque.tau - if braking then if load.w > 0 then -brakeForce else brakeForce else 0",
           "origin": "source DAE object",
           "source_lines": [
@@ -251,6 +318,8 @@
         {
           "id": "f_x[38]",
           "index": 38,
+          "rows": 1,
+          "structured": false,
           "text": "0 = motor.flange.phi - rotor.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -258,6 +327,8 @@
         {
           "id": "f_x[39]",
           "index": 39,
+          "rows": 1,
+          "structured": false,
           "text": "0 = rotor.flange_b.phi - gear.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -265,6 +336,8 @@
         {
           "id": "f_x[40]",
           "index": 40,
+          "rows": 1,
+          "structured": false,
           "text": "0 = gear.flange_b.phi - load.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -272,6 +345,8 @@
         {
           "id": "f_x[41]",
           "index": 41,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.flange_b.phi - spring.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -279,6 +354,8 @@
         {
           "id": "f_x[42]",
           "index": 42,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.flange_a.phi - brakeTorque.flange.phi",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -286,6 +363,8 @@
         {
           "id": "f_x[43]",
           "index": 43,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.flange_b.phi - frame.flange.phi",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -301,6 +380,8 @@
         {
           "id": "f_x[33]",
           "index": 33,
+          "rows": 1,
+          "structured": false,
           "text": "0 = motor.flange.tau + rotor.flange_a.tau",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -308,6 +389,8 @@
         {
           "id": "f_x[34]",
           "index": 34,
+          "rows": 1,
+          "structured": false,
           "text": "0 = rotor.flange_b.tau + gear.flange_a.tau",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -315,6 +398,8 @@
         {
           "id": "f_x[35]",
           "index": 35,
+          "rows": 1,
+          "structured": false,
           "text": "0 = gear.flange_b.tau + load.flange_a.tau",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -322,6 +407,8 @@
         {
           "id": "f_x[36]",
           "index": 36,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.flange_b.tau + spring.flange_a.tau + brakeTorque.flange.tau",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -329,6 +416,8 @@
         {
           "id": "f_x[37]",
           "index": 37,
+          "rows": 1,
+          "structured": false,
           "text": "0 = spring.flange_b.tau + frame.flange.tau",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []

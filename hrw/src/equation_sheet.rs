@@ -31,8 +31,19 @@ struct RoleCounts {
 /// A single formatted equation with its origin and index.
 #[derive(Debug, Clone)]
 pub struct FormattedEquation {
-    /// Index in the original DAE equation list.
+    /// The sheet's key for this equation: its index in the DAE's residual list, which
+    /// is also how the per-residual tables (origins, the `f_x` tree paths) are indexed.
+    /// A structured family has no residual index and is keyed past the last one.
     pub index: usize,
+    /// The equation's first **scalar row**, the `k` that every other pane spells
+    /// `f_x[k]` (a structural `EquationRef`). Equal to `index` until an owner before
+    /// it spans several rows, which a family or an array residual does.
+    pub row: usize,
+    /// How many scalar rows it owns: 1 for a scalar residual, more for a family or an
+    /// array residual.
+    pub rows: usize,
+    /// Whether this is a structured family (one equation over an index domain).
+    pub structured: bool,
     /// Readable equation text (e.g. `der(w) = tau / J`).
     pub text: String,
     /// Human-readable origin (e.g. "equation from motor").
@@ -45,6 +56,22 @@ pub struct FormattedEquation {
     /// statements. Empty if the span points to a library file rather than
     /// the specimen.
     pub source_lines: Vec<u32>,
+}
+
+impl FormattedEquation {
+    /// The id the other panes use: `f_x[k]` for its first scalar row.
+    pub fn id(&self) -> String {
+        format!("f_x[{}]", self.row)
+    }
+
+    /// The rows it owns as the other panes spell them: `f_x[k]`, or `f_x[k]…f_x[m]`
+    /// for a family or array residual that spans several.
+    pub fn rows_label(&self) -> String {
+        match self.rows {
+            0 | 1 => self.id(),
+            n => format!("f_x[{}]\u{2026}f_x[{}]", self.row, self.row + n - 1),
+        }
+    }
 }
 
 impl EquationSheet {
@@ -96,8 +123,12 @@ impl EquationSheet {
                     "equations": equations
                         .iter()
                         .map(|e| serde_json::json!({
-                            "id": format!("f_x[{}]", e.index),
+                            // The first scalar row, as the incidence and matching
+                            // spell it; `index` stays the sheet's own key.
+                            "id": e.id(),
                             "index": e.index,
+                            "rows": e.rows,
+                            "structured": e.structured,
                             "text": e.text,
                             "origin": e.origin,
                             "source_lines": e.source_lines,
@@ -137,6 +168,7 @@ impl EquationSheet {
 
         serde_json::json!({
             "n_equations": self.n_equations,
+            "n_families": self.n_families,
             "groups": groups,
             "counts": {
                 "states": self.n_states,
@@ -164,6 +196,9 @@ mod bridge_json_tests {
                     .iter()
                     .map(|&index| FormattedEquation {
                         index,
+                        row: index,
+                        rows: 1,
+                        structured: false,
                         text: format!("0 = a{index} - b{index}"),
                         origin: "connection equation".to_owned(),
                         category: EquationCategory::Connection,
@@ -453,8 +488,11 @@ pub struct SourceLine {
 pub struct EquationSheet {
     /// Equations grouped by category, in display order.
     pub groups: Vec<(EquationCategory, Vec<FormattedEquation>)>,
-    /// Total equation count (continuous).
+    /// Total equation count (continuous residual equations).
     pub n_equations: usize,
+    /// Structured families among the continuous owners, listed in `groups` beside the
+    /// residuals; `n_equations` does not count them.
+    pub n_families: usize,
     /// Variable classification summary.
     pub variables: Vec<ClassifiedVariable>,
     /// Variable counts by kind.
@@ -614,6 +652,38 @@ pub fn categorize_origin(origin: dae::DaeProvenanceOrigin) -> EquationCategory {
     }
 }
 
+/// One continuous owner, read out of the `inspect` closure as owned data.
+struct OwnerEntry {
+    /// The sheet's key: the residual index, or past the last one for a family.
+    index: usize,
+    /// The owner's first scalar row, the `k` of its `f_x[k]`.
+    row: usize,
+    /// How many scalar rows it owns.
+    rows: usize,
+    /// Whether it is a structured family rather than a residual.
+    structured: bool,
+    text: String,
+    origin: String,
+    provenance_origin: dae::DaeProvenanceOrigin,
+    span: Span,
+}
+
+/// How many scalar rows a continuous owner occupies, as Rumoca counts them.
+///
+/// The same rule as `DaeCounts`' `continuous_scalar_rows` and `rumoca-phase-solve`'s
+/// `continuous_scalar_row_count`: a residual's row count is its value's scalar count,
+/// a family's is its own. Summed in owner order it gives each owner's first row, which
+/// is what `continuous_owner_for_scalar_row` inverts.
+fn owner_rows<'dae>(view: dae::DaeView<'dae>, owner: dae::ContinuousOwnerView<'dae>) -> usize {
+    match owner {
+        dae::ContinuousOwnerView::Residual { equation, .. } => view
+            .expression(equation.residual())
+            .and_then(|e| e.value_type().scalar_count())
+            .unwrap_or(0),
+        dae::ContinuousOwnerView::Structured { family, .. } => family.scalar_rows() as usize,
+    }
+}
+
 use crate::byte_offset_to_line;
 
 /// Build an `EquationSheet` from a typed `Dae`.
@@ -639,27 +709,66 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
     // through a `DaeView` under a higher-ranked lifetime, so nothing borrowed
     // from it escapes this closure — which is why the loop collects owned
     // `FormattedEquation`s rather than returning views.
-    let equations: Vec<(usize, String, String, dae::DaeProvenanceOrigin, Span)> =
-        dae.inspect(|view| {
-            (0..view.continuous_equation_count())
-                .filter_map(|index| {
-                    let equation = view.continuous_equation(index)?;
-                    let provenance = equation.provenance();
-                    Some((
-                        index,
+    //
+    // **Every continuous OWNER, not every residual** (2026-12-09). The sheet walked
+    // `0..continuous_equation_count()`, which never reaches a structured family:
+    // ArrayFamily's sheet read "0 continuous equations", listed nothing, and told
+    // Doug its state `x` was differentiated by no equation, while its one family
+    // `der(x[i]) = -x[i]` does exactly that. Walking `continuous_owners()` reaches
+    // both kinds, and the running scalar-row count gives each its `f_x[k]` id as
+    // every other pane spells it (see `owner_rows`).
+    let equations: Vec<OwnerEntry> = dae.inspect(|view| {
+        let residuals = view.continuous_equation_count();
+        let mut row = 0usize;
+        view.continuous_owners()
+            .map(|owner| {
+                let rows = owner_rows(view, owner);
+                let (index, text, provenance) = match owner {
+                    dae::ContinuousOwnerView::Residual { id, equation } => (
+                        id.index() as usize,
                         crate::dae_expr_format::format_equation(view, equation),
-                        // Rumoca's own phrasing for the kind, published rather
-                        // than relabelled: "connection equation",
-                        // "unconnected-flow equation", "source DAE object".
-                        provenance.origin().to_string(),
-                        provenance.origin(),
-                        provenance.span(),
-                    ))
-                })
-                .collect()
-        });
+                        equation.provenance(),
+                    ),
+                    // A family has no residual index, so its key is placed after the
+                    // last residual's: unique in this sheet, and out of range of the
+                    // per-residual tables it indexes (origins, the `f_x` tree paths),
+                    // which hold nothing for a family.
+                    dae::ContinuousOwnerView::Structured { id, family } => (
+                        residuals + id.index() as usize,
+                        crate::dae_expr_format::format_family(view, family),
+                        family.provenance(),
+                    ),
+                };
+                let entry = OwnerEntry {
+                    index,
+                    row,
+                    rows,
+                    structured: matches!(owner, dae::ContinuousOwnerView::Structured { .. }),
+                    text,
+                    // Rumoca's own phrasing for the kind, published rather
+                    // than relabelled: "connection equation",
+                    // "unconnected-flow equation", "source DAE object".
+                    origin: provenance.origin().to_string(),
+                    provenance_origin: provenance.origin(),
+                    span: provenance.span(),
+                };
+                row += rows;
+                entry
+            })
+            .collect()
+    });
 
-    for (i, text, origin, provenance_origin, span) in equations {
+    for OwnerEntry {
+        index: i,
+        row,
+        rows,
+        structured,
+        text,
+        origin,
+        provenance_origin,
+        span,
+    } in equations
+    {
         let category = categorize_origin(provenance_origin);
 
         // Try span-based matching first (direct specimen equations).
@@ -705,6 +814,9 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
             .or_default()
             .push(FormattedEquation {
                 index: i,
+                row,
+                rows,
+                structured,
                 text,
                 origin,
                 category,
@@ -773,15 +885,38 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
         view: dae::DaeView<'dae>,
         state: dae::StateId<'dae>,
     ) -> Option<DerivativeEvidence> {
-        (0..view.continuous_equation_count())
-            .filter_map(|index| view.continuous_equation(index).map(|eq| (index, eq)))
-            .find(|(_, eq)| rumoca_ir_dae::expr_contains_der_of(view, eq.residual(), state))
-            .map(|(index, eq)| DerivativeEvidence {
-                // Spelled exactly as this sheet spells it above, so the hover names
-                // a row Doug can navigate to rather than a number he must trust.
-                equation_id: format!("f_x[{index}]"),
-                equation_text: crate::dae_expr_format::format_equation(view, eq),
-            })
+        // Every owner, families included: ArrayFamily's state is differentiated only
+        // inside a family, and walking the residuals alone told Doug no equation
+        // differentiates it (2026-12-09). The id is the owner's first scalar row,
+        // spelled as the sheet's rows are.
+        let mut row = 0usize;
+        for owner in view.continuous_owners() {
+            let first_row = row;
+            row += owner_rows(view, owner);
+            let (differentiates, equation_text) = match owner {
+                dae::ContinuousOwnerView::Residual { equation, .. } => (
+                    rumoca_ir_dae::expr_contains_der_of(view, equation.residual(), state),
+                    crate::dae_expr_format::format_equation(view, equation),
+                ),
+                dae::ContinuousOwnerView::Structured { family, .. } => (
+                    family
+                        .bodies()
+                        .iter()
+                        .any(|body| rumoca_ir_dae::expr_contains_der_of(view, body, state)),
+                    crate::dae_expr_format::format_family(view, family),
+                ),
+            };
+            if differentiates {
+                return Some(DerivativeEvidence {
+                    // Spelled exactly as this sheet spells it above, so the hover
+                    // names a row Doug can navigate to rather than a number he must
+                    // trust.
+                    equation_id: format!("f_x[{first_row}]"),
+                    equation_text,
+                });
+            }
+        }
+        None
     }
 
     // **One iteration over roles, replacing eight partition reads.** The kind
@@ -849,7 +984,9 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
     // an equation came from. `f_x` is how the continuous equations serialize.
     let mut node_lines: HashMap<String, u32> = HashMap::new();
     for (_, eqs) in &groups {
-        for eq in eqs {
+        // A family is not under `f_x` in the tree (it has no residual index), so it
+        // has no path here.
+        for eq in eqs.iter().filter(|eq| !eq.structured) {
             if let Some(line) = eq.source_lines.first() {
                 let path = [
                     crate::bridge::Seg::Key("f_x".to_owned()),
@@ -865,6 +1002,7 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
         // Filled by the caller, which has the flat model; `build` only sees the DAE.
         flat_node_lines: HashMap::new(),
         n_equations: counts.n_equations,
+        n_families: dae.inspect(|view| view.continuous_family_count()),
         groups,
         n_states: counts.n_states,
         n_algebraics: counts.n_algebraics,
@@ -1233,6 +1371,47 @@ mod tests {
             );
             assert!(*line >= 1, "lines are 1-based: {path} -> {line}");
         }
+    }
+
+    /// **A structured family is on the sheet, and its state's evidence is found.**
+    ///
+    /// ArrayFamily's DAE is one family, `der(x[i]) = -x[i]` over 8 points, and no
+    /// residual. The sheet walked residuals only, so until 2026-12-09 it read "0
+    /// continuous equations", listed nothing, and its Kind hover said no equation
+    /// differentiates the state `x`, which was false.
+    #[test]
+    fn a_structured_family_is_listed_and_differentiates_its_state() {
+        let dae = crate::test_support::dae_for("ArrayFamily").expect("ArrayFamily compiles");
+        let sheet = build(&dae, None);
+        assert_eq!(sheet.n_families, 1);
+        let listed: Vec<&FormattedEquation> =
+            sheet.groups.iter().flat_map(|(_, eqs)| eqs).collect();
+        assert_eq!(listed.len(), 1, "the family is listed");
+        let family = listed[0];
+        assert!(family.structured);
+        assert_eq!((family.row, family.rows), (0, 8));
+        assert_eq!(family.rows_label(), "f_x[0]\u{2026}f_x[7]");
+        assert!(
+            family.text.contains("der(") && family.text.contains("for <domain"),
+            "rendered as the family it is: {}",
+            family.text,
+        );
+        assert!(
+            crate::equation_sheet_view::header_line(&sheet).contains("and 1 structured family"),
+            "{}",
+            crate::equation_sheet_view::header_line(&sheet),
+        );
+
+        let x = sheet
+            .variables
+            .iter()
+            .find(|v| v.name == "x")
+            .expect("x is classified");
+        let evidence = x
+            .derivative_evidence
+            .as_ref()
+            .expect("the family differentiates x, and the sheet must say so");
+        assert_eq!(evidence.equation_id, "f_x[0]");
     }
 
     /// **The Flatten tree's equations resolve too, under their own key space.**

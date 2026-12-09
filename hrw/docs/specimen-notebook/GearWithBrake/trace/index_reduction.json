@@ -2248,14 +2248,16 @@
           "id": "f_x[56]",
           "unknowns": [
             27
-          ]
+          ],
+          "equation_text": "0 = $state_coordinates - {spring.phi_rel, spring.w_rel} for <domain 0>"
         },
         {
           "equation": "f_x[57] (SI.Angle phi_rel)",
           "id": "f_x[57]",
           "unknowns": [
             28
-          ]
+          ],
+          "equation_text": "0 = $state_coordinates - {spring.phi_rel, spring.w_rel} for <domain 0>"
         },
         {
           "equation": "f_x[58] (SI.Angle phi_rel)",
@@ -2263,7 +2265,8 @@
           "unknowns": [
             28,
             58
-          ]
+          ],
+          "equation_text": "0 = der($state_coordinates) - {spring.w_rel, -load.a} for <domain 1>"
         },
         {
           "equation": "f_x[59] (SI.Angle phi_rel)",
@@ -2271,7 +2274,8 @@
           "unknowns": [
             26,
             59
-          ]
+          ],
+          "equation_text": "0 = der($state_coordinates) - {spring.w_rel, -load.a} for <domain 1>"
         }
       ]
     },

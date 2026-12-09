@@ -1161,6 +1161,67 @@ fn drivetrain_index_reduction_stage_recovers_singular() {
     );
 }
 
+/// **The prepared system's matrix reads whole, family rows included.**
+///
+/// CartesianPendulum's solve lowering adds `$state_coordinates` families (rows
+/// 9–12 of the system it hands on). Until 2026-12-09 three readers took a row for
+/// an equation and lost them: the incidence rows had no text (looked up by row as
+/// an equation index), the incidence matrix dropped the family's BLT block and
+/// called itself INCOMPLETE, and the spy plot drew the two-row family as one cell
+/// (12x12 for a 13x13 matching), silently. Read from the real compile.
+#[test]
+fn the_prepared_systems_family_rows_read_whole() {
+    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("CartesianPendulum") else {
+        panic!("expected Compiled");
+    };
+    let after = stages
+        .index_reduction
+        .value
+        .as_ref()
+        .expect("index reduction")["after"]
+        .clone();
+    let rows = after["incidence"]["rows"]
+        .as_array()
+        .expect("incidence rows");
+    assert_eq!(rows.len(), 13);
+    for row in rows {
+        assert!(
+            row["equation_text"].is_string(),
+            "every row carries its owner's text: {row}",
+        );
+    }
+    // The family rows render as the family they belong to, not as nothing.
+    assert!(
+        rows[9]["equation_text"]
+            .as_str()
+            .is_some_and(|t| t.contains("for <domain")),
+        "row 9 is a family row: {}",
+        rows[9],
+    );
+    assert!(
+        after["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["kind"] == "structured_scalar"),
+        "the specimen still exercises a structured block",
+    );
+
+    let matrix = crate::incidence_view::IncidenceMatrix::from_report(&after).expect("matrix");
+    assert!(
+        matrix.problems().is_empty(),
+        "the matrix reads cleanly: {:?}",
+        matrix.problems(),
+    );
+    let plot = crate::spyplot::Plot::from_report(&after).expect("spy plot");
+    assert!(plot.problems().is_empty(), "{:?}", plot.problems());
+    assert!(
+        plot.caption_text().contains("13\u{00d7}13 matched"),
+        "the spy plot's diagonal covers all 13 rows: {}",
+        plot.caption_text(),
+    );
+}
+
 /// **Every constructor maps to exactly one outcome, and `note_is_error()`
 /// still says what the old boolean field said.**
 ///

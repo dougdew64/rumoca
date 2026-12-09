@@ -1852,6 +1852,40 @@ work. **Rank 0 first** (could show something false).
 | 8 | The report's off-step solver hover repeats `plot_labels::solver_step_label`'s format in JS (the one label not composed in Rust), and the page and egui differ in exponent spelling only where JS writes `e+`, which the page now strips. | `report_plot.rs`, `stepHover` | trivial |
 | 9 | `ModelListState::scratch` is read only by a test that checks scratch specimens sort first; nothing on screen lists models any more. | `model_list.rs`, `app/tests.rs` | trivial; remove with the test, or keep the ordering for `hrw://load` |
 
+### A scalar row is not an equation index (found 2026-12-09, rank 0)
+
+**FIXED where it showed something false.** A structural `EquationRef` (`f_x[k]`) counts
+**scalar rows**; a structured family or an array residual owns several, so after the first
+such owner a row number and an equation index part ways. Rumoca maps a row to its owner with
+`continuous_owner_for_scalar_row`. Five readers assumed one row per equation:
+
+- `worker::incidence_to_json` rendered `continuous_equation(row)`: CartesianPendulum's prepared
+  system (rows 9–12, `$state_coordinates` families) and ArrayFamily's every row had no text.
+  Now `dae_expr_format::format_row_owner`, which renders a family too (`format_family`).
+- `rumoca-phase-structural`'s `capture_incidence` passed the row to a renderer documented to take
+  a continuous-equation index (the solve crate's caller passes one). Now `render_row` resolves the
+  owner first; a family row has no text there.
+- `IncidenceMatrix::from_report` dropped a `structured_scalar` BLT block and called the matrix
+  INCOMPLETE; `spyplot::Plot::from_report` drew it as one unnamed cell, silently (12×12 for 13×13).
+  Both now lay one single block per covered row.
+- The equation sheet walked residuals only: ArrayFamily read "0 continuous equations", listed
+  nothing, and said no equation differentiates `x`. It now walks every owner, ids each by its first
+  scalar row, and names families in its header.
+
+Tests: `the_prepared_systems_family_rows_read_whole`,
+`a_structured_family_is_listed_and_differentiates_its_state`,
+`a_structured_family_block_is_one_single_block_per_row`, `a_structured_family_is_one_cell_per_row`.
+
+**Still open — latent, no specimen shows a wrong value today** (families appear in the prepared
+system, after Simplify and Structural run; ArrayFamily's Simplify changes nothing and its
+Structural has no unmatched equation):
+
+| # | item | where |
+|---|---|---|
+| 1 | Simplify's rewrite list spells an **owner ordinal** as `f_x[owner]`, which is a row spelling. Needs each output owner's first row, which only the run's rebuilt DAEs know. | `simplify_readable.rs`, the report's `Transforms` |
+| 2 | `SimplifyView::build` seeds its owner map from `continuous_equations` (residuals), not owners. | `simplify_view.rs` |
+| 3 | Structural's back-link parses `f_x[k]` and uses `k` as an owner ordinal (`owner_of`). Needs the row's owner published on the incidence rows. | `structural_view.rs` |
+
 ### ~~Live HRW may label an Instantiate, Typecheck or Flatten DefId with the wrong class (found 2026-12-04, rank 0)~~
 
 **FIXED 2026-12-04**: `App::def_index_for` gives the index only to the Resolve stage, for the inspector and for every bridge capture; `app::tests::the_def_index_labels_only_the_stage_that_issued_it` holds it. Naming the other stages' DefIds still needs the compile's own tree captured.

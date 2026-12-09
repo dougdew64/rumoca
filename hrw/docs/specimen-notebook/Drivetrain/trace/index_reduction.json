@@ -4395,21 +4395,24 @@
           "id": "f_x[116]",
           "unknowns": [
             85
-          ]
+          ],
+          "equation_text": "0 = $state_coordinates - {mount.s_rel, L.i, mount.v_rel} for <domain 0>"
         },
         {
           "equation": "f_x[117] (SI.Position s_rel)",
           "id": "f_x[117]",
           "unknowns": [
             15
-          ]
+          ],
+          "equation_text": "0 = $state_coordinates - {mount.s_rel, L.i, mount.v_rel} for <domain 0>"
         },
         {
           "equation": "f_x[118] (SI.Position s_rel)",
           "id": "f_x[118]",
           "unknowns": [
             86
-          ]
+          ],
+          "equation_text": "0 = $state_coordinates - {mount.s_rel, L.i, mount.v_rel} for <domain 0>"
         },
         {
           "equation": "f_x[119] (SI.Position s_rel)",
@@ -4417,7 +4420,8 @@
           "unknowns": [
             86,
             119
-          ]
+          ],
+          "equation_text": "0 = der($state_coordinates) - {mount.v_rel, $formal_derivative.1.L.i, -load.a} for <domain 1>"
         },
         {
           "equation": "f_x[120] (SI.Position s_rel)",
@@ -4425,7 +4429,8 @@
           "unknowns": [
             97,
             120
-          ]
+          ],
+          "equation_text": "0 = der($state_coordinates) - {mount.v_rel, $formal_derivative.1.L.i, -load.a} for <domain 1>"
         },
         {
           "equation": "f_x[121] (SI.Position s_rel)",
@@ -4433,7 +4438,8 @@
           "unknowns": [
             84,
             121
-          ]
+          ],
+          "equation_text": "0 = der($state_coordinates) - {mount.v_rel, $formal_derivative.1.L.i, -load.a} for <domain 1>"
         }
       ]
     },

@@ -354,6 +354,9 @@ impl App {
                 equation_sheet::EquationCategory::Connection,
                 vec![equation_sheet::FormattedEquation {
                     index: 0,
+                    row: 0,
+                    rows: 1,
+                    structured: false,
                     text: "0 = src.p.v - R.p.v".to_owned(),
                     origin: "connection equation".to_owned(),
                     category: equation_sheet::EquationCategory::Connection,
@@ -1689,6 +1692,9 @@ fn the_source_links_into_the_stage_view_on_screen() {
     let (mut app, _tx) = App::test_with_sender();
     let eq = |index: usize, lines: Vec<u32>| FormattedEquation {
         index,
+        row: index,
+        rows: 1,
+        structured: false,
         text: format!("0 = x{index}"),
         origin: String::new(),
         category: EquationCategory::Component,
@@ -1795,6 +1801,9 @@ fn a_dae_equation_click_stays_in_the_sheet() {
             EquationCategory::Component,
             vec![FormattedEquation {
                 index: 4,
+                row: 4,
+                rows: 1,
+                structured: false,
                 text: "0 = x".to_owned(),
                 origin: String::new(),
                 category: EquationCategory::Component,
@@ -6220,6 +6229,7 @@ fn open_resets_all_specimen_state() {
         flat_node_lines: std::collections::HashMap::new(),
         groups: vec![],
         n_equations: 0,
+        n_families: 0,
         variables: vec![],
         n_states: 0,
         n_algebraics: 0,

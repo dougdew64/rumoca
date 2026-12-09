@@ -5967,9 +5967,15 @@ fn incidence_to_json<'dae>(
     // specimen (1,205 rows checked), but nothing guaranteed it, and a row showing
     // another equation's text would be read as fact. The `view` was also an
     // `Option` whose only caller passed `Some`.
+    //
+    // **And through the row's OWNER, since 2026-12-09.** An `EquationRef` is a
+    // scalar row, not an equation index, so `continuous_equation(eq.0)` was the
+    // same mistake one level down: a structured family (or an array residual)
+    // owns several rows, and every row after it no longer matches its equation's
+    // index. CartesianPendulum's prepared system lost the text of its four
+    // `$state_coordinates` rows that way, and ArrayFamily's every row.
     let eq_text = |eq: &rumoca_phase_structural::EquationRef| {
-        view.continuous_equation(eq.0)
-            .map(|equation| crate::dae_expr_format::format_equation(view, equation))
+        crate::dae_expr_format::format_row_owner(view, eq.0)
     };
     let rows: Vec<serde_json::Value> = inc
         .eq_unknowns

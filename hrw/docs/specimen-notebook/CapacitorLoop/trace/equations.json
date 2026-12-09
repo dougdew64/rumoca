@@ -1,5 +1,6 @@
 {
   "n_equations": 14,
+  "n_families": 0,
   "groups": [
     {
       "category": "Component equations",
@@ -10,6 +11,8 @@
         {
           "id": "f_x[0]",
           "index": 0,
+          "rows": 1,
+          "structured": false,
           "text": "0 = 0 - (src.p.i + src.n.i)",
           "origin": "source DAE object",
           "source_lines": []
@@ -17,6 +20,8 @@
         {
           "id": "f_x[1]",
           "index": 1,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.i - src.p.i",
           "origin": "source DAE object",
           "source_lines": []
@@ -24,6 +29,8 @@
         {
           "id": "f_x[2]",
           "index": 2,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.v - (src.p.v - src.n.v)",
           "origin": "source DAE object",
           "source_lines": []
@@ -31,6 +38,8 @@
         {
           "id": "f_x[3]",
           "index": 3,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.v - src.V",
           "origin": "source DAE object",
           "source_lines": []
@@ -38,6 +47,8 @@
         {
           "id": "f_x[4]",
           "index": 4,
+          "rows": 1,
+          "structured": false,
           "text": "0 = 0 - (C.p.i + C.n.i)",
           "origin": "source DAE object",
           "source_lines": []
@@ -45,6 +56,8 @@
         {
           "id": "f_x[5]",
           "index": 5,
+          "rows": 1,
+          "structured": false,
           "text": "0 = C.i - C.p.i",
           "origin": "source DAE object",
           "source_lines": []
@@ -52,6 +65,8 @@
         {
           "id": "f_x[6]",
           "index": 6,
+          "rows": 1,
+          "structured": false,
           "text": "0 = C.v - (C.p.v - C.n.v)",
           "origin": "source DAE object",
           "source_lines": []
@@ -59,6 +74,8 @@
         {
           "id": "f_x[7]",
           "index": 7,
+          "rows": 1,
+          "structured": false,
           "text": "0 = C.i - C.C*der(C.v)",
           "origin": "source DAE object",
           "source_lines": []
@@ -66,6 +83,8 @@
         {
           "id": "f_x[8]",
           "index": 8,
+          "rows": 1,
+          "structured": false,
           "text": "0 = gnd.p.v - 0",
           "origin": "source DAE object",
           "source_lines": []
@@ -81,6 +100,8 @@
         {
           "id": "f_x[11]",
           "index": 11,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.p.v - C.p.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -88,6 +109,8 @@
         {
           "id": "f_x[12]",
           "index": 12,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.n.v - C.n.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -95,6 +118,8 @@
         {
           "id": "f_x[13]",
           "index": 13,
+          "rows": 1,
+          "structured": false,
           "text": "0 = C.n.v - gnd.p.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -110,6 +135,8 @@
         {
           "id": "f_x[9]",
           "index": 9,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.p.i + C.p.i",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -117,6 +144,8 @@
         {
           "id": "f_x[10]",
           "index": 10,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.n.i + C.n.i + gnd.p.i",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []

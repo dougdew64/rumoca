@@ -500,14 +500,16 @@
           "id": "f_x[9]",
           "unknowns": [
             1
-          ]
+          ],
+          "equation_text": "0 = $state_coordinates - {y, vy} for <domain 0>"
         },
         {
           "equation": "f_x[10] (Real y)",
           "id": "f_x[10]",
           "unknowns": [
             3
-          ]
+          ],
+          "equation_text": "0 = $state_coordinates - {y, vy} for <domain 0>"
         },
         {
           "equation": "f_x[11] (Real y)",
@@ -515,7 +517,8 @@
           "unknowns": [
             3,
             11
-          ]
+          ],
+          "equation_text": "0 = der($state_coordinates) - {vy, $formal_derivative.2.y} for <domain 1>"
         },
         {
           "equation": "f_x[12] (Real y)",
@@ -523,7 +526,8 @@
           "unknowns": [
             8,
             12
-          ]
+          ],
+          "equation_text": "0 = der($state_coordinates) - {vy, $formal_derivative.2.y} for <domain 1>"
         }
       ]
     },

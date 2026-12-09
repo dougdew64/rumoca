@@ -1,5 +1,6 @@
 {
   "n_equations": 48,
+  "n_families": 0,
   "groups": [
     {
       "category": "Component equations",
@@ -10,6 +11,8 @@
         {
           "id": "f_x[1]",
           "index": 1,
+          "rows": 1,
+          "structured": false,
           "text": "0 = 0 - (src.p.i + src.n.i)",
           "origin": "source DAE object",
           "source_lines": []
@@ -17,6 +20,8 @@
         {
           "id": "f_x[2]",
           "index": 2,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.i - src.p.i",
           "origin": "source DAE object",
           "source_lines": []
@@ -24,6 +29,8 @@
         {
           "id": "f_x[3]",
           "index": 3,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.v - (src.p.v - src.n.v)",
           "origin": "source DAE object",
           "source_lines": []
@@ -31,6 +38,8 @@
         {
           "id": "f_x[4]",
           "index": 4,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.v - src.V",
           "origin": "source DAE object",
           "source_lines": []
@@ -38,6 +47,8 @@
         {
           "id": "f_x[5]",
           "index": 5,
+          "rows": 1,
+          "structured": false,
           "text": "0 = 0 - (R.p.i + R.n.i)",
           "origin": "source DAE object",
           "source_lines": []
@@ -45,6 +56,8 @@
         {
           "id": "f_x[6]",
           "index": 6,
+          "rows": 1,
+          "structured": false,
           "text": "0 = R.i - R.p.i",
           "origin": "source DAE object",
           "source_lines": []
@@ -52,6 +65,8 @@
         {
           "id": "f_x[7]",
           "index": 7,
+          "rows": 1,
+          "structured": false,
           "text": "0 = R.v - (R.p.v - R.n.v)",
           "origin": "source DAE object",
           "source_lines": []
@@ -59,6 +74,8 @@
         {
           "id": "f_x[8]",
           "index": 8,
+          "rows": 1,
+          "structured": false,
           "text": "0 = R.T_heatPort - R.T",
           "origin": "source DAE object",
           "source_lines": []
@@ -66,6 +83,8 @@
         {
           "id": "f_x[9]",
           "index": 9,
+          "rows": 1,
+          "structured": false,
           "text": "0 = R.R_actual - R.R*(1 + R.alpha*(R.T_heatPort - R.T_ref))",
           "origin": "source DAE object",
           "source_lines": []
@@ -73,6 +92,8 @@
         {
           "id": "f_x[10]",
           "index": 10,
+          "rows": 1,
+          "structured": false,
           "text": "0 = R.v - R.R_actual*R.i",
           "origin": "source DAE object",
           "source_lines": []
@@ -80,6 +101,8 @@
         {
           "id": "f_x[11]",
           "index": 11,
+          "rows": 1,
+          "structured": false,
           "text": "0 = R.LossPower - R.v*R.i",
           "origin": "source DAE object",
           "source_lines": []
@@ -87,6 +110,8 @@
         {
           "id": "f_x[12]",
           "index": 12,
+          "rows": 1,
+          "structured": false,
           "text": "0 = 0 - (L.p.i + L.n.i)",
           "origin": "source DAE object",
           "source_lines": []
@@ -94,6 +119,8 @@
         {
           "id": "f_x[13]",
           "index": 13,
+          "rows": 1,
+          "structured": false,
           "text": "0 = L.i - L.p.i",
           "origin": "source DAE object",
           "source_lines": []
@@ -101,6 +128,8 @@
         {
           "id": "f_x[14]",
           "index": 14,
+          "rows": 1,
+          "structured": false,
           "text": "0 = L.v - (L.p.v - L.n.v)",
           "origin": "source DAE object",
           "source_lines": []
@@ -108,6 +137,8 @@
         {
           "id": "f_x[15]",
           "index": 15,
+          "rows": 1,
+          "structured": false,
           "text": "0 = L.L*der(L.i) - L.v",
           "origin": "source DAE object",
           "source_lines": []
@@ -115,6 +146,8 @@
         {
           "id": "f_x[16]",
           "index": 16,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.fixed.flange.phi - emf.fixed.phi0",
           "origin": "source DAE object",
           "source_lines": []
@@ -122,6 +155,8 @@
         {
           "id": "f_x[17]",
           "index": 17,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.internalSupport.flange.tau - emf.internalSupport.tau",
           "origin": "source DAE object",
           "source_lines": []
@@ -129,6 +164,8 @@
         {
           "id": "f_x[18]",
           "index": 18,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.internalSupport.flange.phi - emf.internalSupport.phi",
           "origin": "source DAE object",
           "source_lines": []
@@ -136,6 +173,8 @@
         {
           "id": "f_x[19]",
           "index": 19,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.v - (emf.p.v - emf.n.v)",
           "origin": "source DAE object",
           "source_lines": []
@@ -143,6 +182,8 @@
         {
           "id": "f_x[20]",
           "index": 20,
+          "rows": 1,
+          "structured": false,
           "text": "0 = 0 - (emf.p.i + emf.n.i)",
           "origin": "source DAE object",
           "source_lines": []
@@ -150,6 +191,8 @@
         {
           "id": "f_x[21]",
           "index": 21,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.i - emf.p.i",
           "origin": "source DAE object",
           "source_lines": []
@@ -157,6 +200,8 @@
         {
           "id": "f_x[22]",
           "index": 22,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.phi - (emf.flange.phi - emf.internalSupport.phi)",
           "origin": "source DAE object",
           "source_lines": []
@@ -164,6 +209,8 @@
         {
           "id": "f_x[23]",
           "index": 23,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.w - der(emf.phi)",
           "origin": "source DAE object",
           "source_lines": []
@@ -171,6 +218,8 @@
         {
           "id": "f_x[24]",
           "index": 24,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.k*emf.w - emf.v",
           "origin": "source DAE object",
           "source_lines": []
@@ -178,6 +227,8 @@
         {
           "id": "f_x[25]",
           "index": 25,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.tau - -(emf.k*emf.i)",
           "origin": "source DAE object",
           "source_lines": []
@@ -185,6 +236,8 @@
         {
           "id": "f_x[26]",
           "index": 26,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.tauElectrical - -emf.tau",
           "origin": "source DAE object",
           "source_lines": []
@@ -192,6 +245,8 @@
         {
           "id": "f_x[27]",
           "index": 27,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.tau - emf.flange.tau",
           "origin": "source DAE object",
           "source_lines": []
@@ -199,6 +254,8 @@
         {
           "id": "f_x[28]",
           "index": 28,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.phi - load.flange_a.phi",
           "origin": "source DAE object",
           "source_lines": []
@@ -206,6 +263,8 @@
         {
           "id": "f_x[29]",
           "index": 29,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.phi - load.flange_b.phi",
           "origin": "source DAE object",
           "source_lines": []
@@ -213,6 +272,8 @@
         {
           "id": "f_x[30]",
           "index": 30,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.w - der(load.phi)",
           "origin": "source DAE object",
           "source_lines": []
@@ -220,6 +281,8 @@
         {
           "id": "f_x[31]",
           "index": 31,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.a - der(load.w)",
           "origin": "source DAE object",
           "source_lines": []
@@ -227,6 +290,8 @@
         {
           "id": "f_x[32]",
           "index": 32,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.J*load.a - (load.flange_a.tau + load.flange_b.tau)",
           "origin": "source DAE object",
           "source_lines": []
@@ -234,6 +299,8 @@
         {
           "id": "f_x[33]",
           "index": 33,
+          "rows": 1,
+          "structured": false,
           "text": "0 = gnd.p.v - 0",
           "origin": "source DAE object",
           "source_lines": []
@@ -249,6 +316,8 @@
         {
           "id": "f_x[40]",
           "index": 40,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.internalSupport.flange.phi - emf.fixed.flange.phi",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -256,6 +325,8 @@
         {
           "id": "f_x[41]",
           "index": 41,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.p.v - R.p.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -263,6 +334,8 @@
         {
           "id": "f_x[42]",
           "index": 42,
+          "rows": 1,
+          "structured": false,
           "text": "0 = R.n.v - L.p.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -270,6 +343,8 @@
         {
           "id": "f_x[43]",
           "index": 43,
+          "rows": 1,
+          "structured": false,
           "text": "0 = L.n.v - emf.p.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -277,6 +352,8 @@
         {
           "id": "f_x[44]",
           "index": 44,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.n.v - src.n.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -284,6 +361,8 @@
         {
           "id": "f_x[45]",
           "index": 45,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.n.v - gnd.p.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -291,6 +370,8 @@
         {
           "id": "f_x[46]",
           "index": 46,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.flange.phi - load.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
           "source_lines": []
@@ -306,6 +387,8 @@
         {
           "id": "f_x[34]",
           "index": 34,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.internalSupport.flange.tau + emf.fixed.flange.tau",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -313,6 +396,8 @@
         {
           "id": "f_x[35]",
           "index": 35,
+          "rows": 1,
+          "structured": false,
           "text": "0 = src.p.i + R.p.i",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -320,6 +405,8 @@
         {
           "id": "f_x[36]",
           "index": 36,
+          "rows": 1,
+          "structured": false,
           "text": "0 = R.n.i + L.p.i",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -327,6 +414,8 @@
         {
           "id": "f_x[37]",
           "index": 37,
+          "rows": 1,
+          "structured": false,
           "text": "0 = L.n.i + emf.p.i",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -334,6 +423,8 @@
         {
           "id": "f_x[38]",
           "index": 38,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.n.i + src.n.i + gnd.p.i",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -341,6 +432,8 @@
         {
           "id": "f_x[39]",
           "index": 39,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.flange.tau + load.flange_a.tau",
           "origin": "generated DAE object (flow-balance equation)",
           "source_lines": []
@@ -356,6 +449,8 @@
         {
           "id": "f_x[47]",
           "index": 47,
+          "rows": 1,
+          "structured": false,
           "text": "0 = load.flange_b.tau",
           "origin": "generated DAE object (unconnected-flow equation)",
           "source_lines": []
@@ -371,6 +466,8 @@
         {
           "id": "f_x[0]",
           "index": 0,
+          "rows": 1,
+          "structured": false,
           "text": "0 = emf.internalSupport.tau - -emf.tau",
           "origin": "generated DAE object (binding equation)",
           "source_lines": []

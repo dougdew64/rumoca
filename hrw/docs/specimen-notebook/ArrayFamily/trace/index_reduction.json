@@ -242,56 +242,64 @@
           "id": "f_x[0]",
           "unknowns": [
             0
-          ]
+          ],
+          "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>"
         },
         {
           "equation": "f_x[1] (i)",
           "id": "f_x[1]",
           "unknowns": [
             1
-          ]
+          ],
+          "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>"
         },
         {
           "equation": "f_x[2] (i)",
           "id": "f_x[2]",
           "unknowns": [
             2
-          ]
+          ],
+          "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>"
         },
         {
           "equation": "f_x[3] (i)",
           "id": "f_x[3]",
           "unknowns": [
             3
-          ]
+          ],
+          "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>"
         },
         {
           "equation": "f_x[4] (i)",
           "id": "f_x[4]",
           "unknowns": [
             4
-          ]
+          ],
+          "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>"
         },
         {
           "equation": "f_x[5] (i)",
           "id": "f_x[5]",
           "unknowns": [
             5
-          ]
+          ],
+          "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>"
         },
         {
           "equation": "f_x[6] (i)",
           "id": "f_x[6]",
           "unknowns": [
             6
-          ]
+          ],
+          "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>"
         },
         {
           "equation": "f_x[7] (i)",
           "id": "f_x[7]",
           "unknowns": [
             7
-          ]
+          ],
+          "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>"
         }
       ]
     },
