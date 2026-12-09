@@ -150,6 +150,8 @@ const SIMPLIFY_ROUTES: &[Route] = &[
     Route::shape("inputs"),
     Route::shape("discrete"),
     Route::shape("continuous_equations"),
+    // The families `continuous_equations` excludes; with it, the owner count (2026-12-09).
+    Route::shape("continuous_families"),
     Route::shape("initialization_equations"),
     Route::transform("transform"),
     Route::transform("before"),
@@ -158,6 +160,8 @@ const SIMPLIFY_ROUTES: &[Route] = &[
     Route::transform("sources"),
     Route::transform("rewritten"),
     Route::rewritten("owner", "owner"),
+    // Its first scalar row, the `k` of `f_x[k]` (2026-12-09).
+    Route::rewritten("row", "row"),
     Route::rewritten("source_owner", "source_owner"),
     // Published renamed: this stage's `before` / `after` are the transform's shapes.
     Route::rewritten("before_equation", "before"),

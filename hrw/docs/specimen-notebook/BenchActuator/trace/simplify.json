@@ -13,6 +13,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 48,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -32,6 +33,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 48,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -51,6 +53,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 48,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": {
@@ -62,6 +65,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 48,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "sources": [
@@ -117,210 +121,245 @@
       "rewritten": [
         {
           "owner": 0,
+          "row": 0,
           "source_owner": 0,
           "before_equation": "0 = emf.internalSupport.tau - -emf.tau",
           "after_equation": "0 = emf.internalSupport.tau + emf.tau"
         },
         {
           "owner": 1,
+          "row": 1,
           "source_owner": 1,
           "before_equation": "0 = 0 - (src.p.i + src.n.i)",
           "after_equation": "0 = src.n.i - L.i"
         },
         {
           "owner": 2,
+          "row": 2,
           "source_owner": 2,
           "before_equation": "0 = src.i - src.p.i",
           "after_equation": "0 = src.i + L.i"
         },
         {
           "owner": 5,
+          "row": 5,
           "source_owner": 5,
           "before_equation": "0 = 0 - (R.p.i + R.n.i)",
           "after_equation": "0 = R.p.i - L.i"
         },
         {
           "owner": 6,
+          "row": 6,
           "source_owner": 6,
           "before_equation": "0 = R.i - R.p.i",
           "after_equation": "0 = R.i - L.i"
         },
         {
           "owner": 7,
+          "row": 7,
           "source_owner": 7,
           "before_equation": "0 = R.v - (R.p.v - R.n.v)",
           "after_equation": "0 = R.v - (src.p.v - R.n.v)"
         },
         {
           "owner": 10,
+          "row": 10,
           "source_owner": 10,
           "before_equation": "0 = R.v - R.R_actual*R.i",
           "after_equation": "0 = R.v - R.R_actual*L.i"
         },
         {
           "owner": 11,
+          "row": 11,
           "source_owner": 11,
           "before_equation": "0 = R.LossPower - R.v*R.i",
           "after_equation": "0 = R.LossPower - R.v*L.i"
         },
         {
           "owner": 12,
+          "row": 12,
           "source_owner": 12,
           "before_equation": "0 = 0 - (L.p.i + L.n.i)",
           "after_equation": "0 = L.n.i + L.i"
         },
         {
           "owner": 13,
+          "row": 13,
           "source_owner": 13,
           "before_equation": "0 = L.i - L.p.i",
           "after_equation": "0 = L.p.i - L.i"
         },
         {
           "owner": 14,
+          "row": 14,
           "source_owner": 14,
           "before_equation": "0 = L.v - (L.p.v - L.n.v)",
           "after_equation": "0 = L.v - (R.n.v - L.n.v)"
         },
         {
           "owner": 17,
+          "row": 17,
           "source_owner": 17,
           "before_equation": "0 = emf.internalSupport.flange.tau - emf.internalSupport.tau",
           "after_equation": "0 = emf.internalSupport.flange.tau + emf.tau"
         },
         {
           "owner": 18,
+          "row": 18,
           "source_owner": 18,
           "before_equation": "0 = emf.internalSupport.flange.phi - emf.internalSupport.phi",
           "after_equation": "0 = emf.internalSupport.phi - emf.fixed.flange.phi"
         },
         {
           "owner": 19,
+          "row": 19,
           "source_owner": 19,
           "before_equation": "0 = emf.v - (emf.p.v - emf.n.v)",
           "after_equation": "0 = emf.v - (L.n.v - src.n.v)"
         },
         {
           "owner": 20,
+          "row": 20,
           "source_owner": 20,
           "before_equation": "0 = 0 - (emf.p.i + emf.n.i)",
           "after_equation": "0 = emf.n.i + L.i"
         },
         {
           "owner": 21,
+          "row": 21,
           "source_owner": 21,
           "before_equation": "0 = emf.i - emf.p.i",
           "after_equation": "0 = emf.i - L.i"
         },
         {
           "owner": 22,
+          "row": 22,
           "source_owner": 22,
           "before_equation": "0 = emf.phi - (emf.flange.phi - emf.internalSupport.phi)",
           "after_equation": "0 = emf.phi - (load.phi - emf.fixed.flange.phi)"
         },
         {
           "owner": 25,
+          "row": 25,
           "source_owner": 25,
           "before_equation": "0 = emf.tau - -(emf.k*emf.i)",
           "after_equation": "0 = emf.tau - -(emf.k*L.i)"
         },
         {
           "owner": 26,
+          "row": 26,
           "source_owner": 26,
           "before_equation": "0 = emf.tauElectrical - -emf.tau",
           "after_equation": "0 = emf.tauElectrical + emf.tau"
         },
         {
           "owner": 27,
+          "row": 27,
           "source_owner": 27,
           "before_equation": "0 = emf.tau - emf.flange.tau",
           "after_equation": "0 = emf.flange.tau - emf.tau"
         },
         {
           "owner": 28,
+          "row": 28,
           "source_owner": 28,
           "before_equation": "0 = load.phi - load.flange_a.phi",
           "after_equation": "0 = load.flange_a.phi - load.phi"
         },
         {
           "owner": 29,
+          "row": 29,
           "source_owner": 29,
           "before_equation": "0 = load.phi - load.flange_b.phi",
           "after_equation": "0 = load.flange_b.phi - load.phi"
         },
         {
           "owner": 32,
+          "row": 32,
           "source_owner": 32,
           "before_equation": "0 = load.J*load.a - (load.flange_a.tau + load.flange_b.tau)",
           "after_equation": "0 = load.J*load.a - (-emf.tau + load.flange_b.tau)"
         },
         {
           "owner": 33,
+          "row": 33,
           "source_owner": 33,
           "before_equation": "0 = gnd.p.v - 0",
           "after_equation": "0 = src.n.v - 0"
         },
         {
           "owner": 34,
+          "row": 34,
           "source_owner": 34,
           "before_equation": "0 = emf.internalSupport.flange.tau + emf.fixed.flange.tau",
           "after_equation": "0 = emf.fixed.flange.tau - emf.tau"
         },
         {
           "owner": 35,
+          "row": 35,
           "source_owner": 35,
           "before_equation": "0 = src.p.i + R.p.i",
           "after_equation": "0 = src.p.i + L.i"
         },
         {
           "owner": 36,
+          "row": 36,
           "source_owner": 36,
           "before_equation": "0 = R.n.i + L.p.i",
           "after_equation": "0 = R.n.i + L.i"
         },
         {
           "owner": 37,
+          "row": 37,
           "source_owner": 37,
           "before_equation": "0 = L.n.i + emf.p.i",
           "after_equation": "0 = emf.p.i - L.i"
         },
         {
           "owner": 38,
+          "row": 38,
           "source_owner": 38,
           "before_equation": "0 = emf.n.i + src.n.i + gnd.p.i",
           "after_equation": "0 = -L.i + L.i + gnd.p.i"
         },
         {
           "owner": 39,
+          "row": 39,
           "source_owner": 39,
           "before_equation": "0 = emf.flange.tau + load.flange_a.tau",
           "after_equation": "0 = load.flange_a.tau + emf.tau"
         },
         {
           "owner": 41,
+          "row": 41,
           "source_owner": 41,
           "before_equation": "0 = src.p.v - R.p.v",
           "after_equation": "0 = R.p.v - src.p.v"
         },
         {
           "owner": 42,
+          "row": 42,
           "source_owner": 42,
           "before_equation": "0 = R.n.v - L.p.v",
           "after_equation": "0 = L.p.v - R.n.v"
         },
         {
           "owner": 43,
+          "row": 43,
           "source_owner": 43,
           "before_equation": "0 = L.n.v - emf.p.v",
           "after_equation": "0 = emf.p.v - L.n.v"
         },
         {
           "owner": 45,
+          "row": 45,
           "source_owner": 45,
           "before_equation": "0 = src.n.v - gnd.p.v",
           "after_equation": "0 = gnd.p.v - src.n.v"
         },
         {
           "owner": 46,
+          "row": 46,
           "source_owner": 46,
           "before_equation": "0 = emf.flange.phi - load.flange_a.phi",
           "after_equation": "0 = emf.flange.phi - load.phi"
@@ -340,6 +379,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 48,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": {
@@ -351,6 +391,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 48,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "sources": [
@@ -406,24 +447,28 @@
       "rewritten": [
         {
           "owner": 3,
+          "row": 3,
           "source_owner": 3,
           "before_equation": "0 = src.v - (src.p.v - src.n.v)",
           "after_equation": "0 = src.v - (src.p.v - 0)"
         },
         {
           "owner": 19,
+          "row": 19,
           "source_owner": 19,
           "before_equation": "0 = emf.v - (L.n.v - src.n.v)",
           "after_equation": "0 = emf.v - (L.n.v - 0)"
         },
         {
           "owner": 44,
+          "row": 44,
           "source_owner": 44,
           "before_equation": "0 = emf.n.v - src.n.v",
           "after_equation": "0 = emf.n.v - 0"
         },
         {
           "owner": 45,
+          "row": 45,
           "source_owner": 45,
           "before_equation": "0 = gnd.p.v - src.n.v",
           "after_equation": "0 = gnd.p.v - 0"

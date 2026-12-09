@@ -402,6 +402,9 @@
     "continuous_equations": {
       "rumoca-phase-solve": "Entries in the continuous residual arena (`continuous_equation_count`). A structured equation family is not counted here, so this is not the number of scalar rows."
     },
+    "continuous_families": {
+      "rumoca-phase-solve": "Structured equation families (`continuous_family_count`). With `continuous_equations` this is the number of continuous owners, the space [`RewrittenEquation::owner`] and an owner map index."
+    },
     "continuous_partition": {
       "rumoca-ir-flat": "The continuous-time partition (if any). This contains equations without explicit clock associations."
     },
@@ -1369,7 +1372,8 @@
     "owner": {
       "rumoca-ir-dae": "First projection node issued for this exact source call occurrence. Every result projection shares this identity and operand range.",
       "rumoca-ir-solve": "The projection block solving each algebraic (solver `state_count + k`).",
-      "rumoca-phase-solve": "Its owner ordinal in the system the transform returned."
+      "rumoca-phase-solve": "Its owner ordinal in the system the transform returned.",
+      "rumoca-phase-structural": "The ordinal, in `continuous_owners()` order, of the residual equation or structured family that owns this row in the analysed system. A row is not an owner: a family or an array-valued residual owns several rows, so `id`'s number is an owner ordinal only while every earlier owner owns one row. The analysed system is rebuilt during preparation and gone afterwards, so this is the only place the mapping can be read. `None` if the row resolves to no owner."
     },
     "owner_class_id": {
       "rumoca-ir-ast": "Exact class occurrence that owns this component."
@@ -1747,7 +1751,8 @@
       "rumoca-ir-solve": "Machine epsilons, scaled by the interval's time magnitude, that make up the roundoff of one accepted interval."
     },
     "row": {
-      "rumoca-ir-solve": "Residual row solved for `target`."
+      "rumoca-ir-solve": "Residual row solved for `target`.",
+      "rumoca-phase-solve": "The first scalar row it occupies in that system: the `k` a structural `EquationRef` (`f_x[k]`) names. Equal to `owner` only while every earlier owner is one scalar row; a structured family or an array-valued residual owns several. The system exists only during preparation, so the row is recorded here rather than recomputed by a reader. `None` if an earlier owner's scalar count could not be read."
     },
     "row_count": {
       "rumoca-phase-structural": "Number of consecutive incidence rows the family occupies, from [`first_row`](Self::StructuredScalar::first_row)."
@@ -3557,6 +3562,7 @@
         "algebraics": "Declarations with the `Algebraic` role.",
         "constants": "Declarations with the `Constant` role.",
         "continuous_equations": "Entries in the continuous residual arena (`continuous_equation_count`). A structured equation family is not counted here, so this is not the number of scalar rows.",
+        "continuous_families": "Structured equation families (`continuous_family_count`). With `continuous_equations` this is the number of continuous owners, the space [`RewrittenEquation::owner`] and an owner map index.",
         "discrete": "Declarations with a discrete role, `DiscreteReal` or `DiscreteValue`.",
         "initialization_equations": "Entries in the initialization equation partition.",
         "inputs": "Declarations with the `Input` role.",
@@ -3686,6 +3692,7 @@
         "after": "The output owner's equation, rendered.",
         "before": "The input owner's equation, rendered.",
         "owner": "Its owner ordinal in the system the transform returned.",
+        "row": "The first scalar row it occupies in that system: the `k` a structural `EquationRef` (`f_x[k]`) names. Equal to `owner` only while every earlier owner is one scalar row; a structured family or an array-valued residual owns several. The system exists only during preparation, so the row is recorded here rather than recomputed by a reader. `None` if an earlier owner's scalar count could not be read.",
         "source_owner": "The owner of the transform's input it was rebuilt from."
       },
       "RowIncidence": {
@@ -3760,6 +3767,7 @@
       "CapturedIncidenceRow": {
         "id": "The bare equation reference, `f_x[i]`.",
         "label": "[`crate::equation_label`] of the row.",
+        "owner": "The ordinal, in `continuous_owners()` order, of the residual equation or structured family that owns this row in the analysed system. A row is not an owner: a family or an array-valued residual owns several rows, so `id`'s number is an owner ordinal only while every earlier owner owns one row. The analysed system is rebuilt during preparation and gone afterwards, so this is the only place the mapping can be read. `None` if the row resolves to no owner.",
         "text": "The installed renderer's text for the equation, if one is installed (see [`set_equation_renderer`]).",
         "unknowns": "Column indices of the unknowns this row mentions, ascending."
       },

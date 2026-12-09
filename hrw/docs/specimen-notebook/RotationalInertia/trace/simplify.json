@@ -13,6 +13,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 12,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -32,6 +33,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 12,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -51,6 +53,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 12,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": {
@@ -62,6 +65,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 12,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "sources": [
@@ -81,36 +85,42 @@
       "rewritten": [
         {
           "owner": 0,
+          "row": 0,
           "source_owner": 0,
           "before_equation": "0 = inertia.phi - inertia.flange_a.phi",
           "after_equation": "0 = inertia.flange_a.phi - inertia.phi"
         },
         {
           "owner": 1,
+          "row": 1,
           "source_owner": 1,
           "before_equation": "0 = inertia.phi - inertia.flange_b.phi",
           "after_equation": "0 = inertia.flange_b.phi - inertia.phi"
         },
         {
           "owner": 6,
+          "row": 6,
           "source_owner": 6,
           "before_equation": "0 = torque.flange.tau - -torque.tau",
           "after_equation": "0 = torque.tau - inertia.flange_a.tau"
         },
         {
           "owner": 7,
+          "row": 7,
           "source_owner": 7,
           "before_equation": "0 = tau.y - tau.k",
           "after_equation": "0 = inertia.flange_a.tau - tau.k"
         },
         {
           "owner": 9,
+          "row": 9,
           "source_owner": 9,
           "before_equation": "0 = tau.y - torque.tau",
           "after_equation": "0 = tau.y - inertia.flange_a.tau"
         },
         {
           "owner": 10,
+          "row": 10,
           "source_owner": 10,
           "before_equation": "0 = torque.flange.phi - inertia.flange_a.phi",
           "after_equation": "0 = torque.flange.phi - inertia.phi"
@@ -130,6 +140,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 12,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,

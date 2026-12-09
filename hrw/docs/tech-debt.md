@@ -1876,15 +1876,15 @@ Tests: `the_prepared_systems_family_rows_read_whole`,
 `a_structured_family_is_listed_and_differentiates_its_state`,
 `a_structured_family_block_is_one_single_block_per_row`, `a_structured_family_is_one_cell_per_row`.
 
-**Still open — latent, no specimen shows a wrong value today** (families appear in the prepared
-system, after Simplify and Structural run; ArrayFamily's Simplify changes nothing and its
-Structural has no unmatched equation):
+**The three latent cases, FIXED the same day at Doug's request.** None showed a wrong value on a
+specimen (families appear in the prepared system, after Simplify and Structural run), and each
+needed a fact only the run's rebuilt systems hold, so the capture records it:
 
-| # | item | where |
-|---|---|---|
-| 1 | Simplify's rewrite list spells an **owner ordinal** as `f_x[owner]`, which is a row spelling. Needs each output owner's first row, which only the run's rebuilt DAEs know. | `simplify_readable.rs`, the report's `Transforms` |
-| 2 | `SimplifyView::build` seeds its owner map from `continuous_equations` (residuals), not owners. | `simplify_view.rs` |
-| 3 | Structural's back-link parses `f_x[k]` and uses `k` as an owner ordinal (`owner_of`). Needs the row's owner published on the incidence rows. | `structural_view.rs` |
+| # | was | the recorded fact | test |
+|---|---|---|---|
+| 1 | Simplify spelled an owner ordinal as `f_x[owner]` | `RewrittenEquation::row` (phase-solve) → `Rewritten::label` | `a_family_is_an_owner_and_a_rewrite_is_named_by_its_row`, `a_rewrite_shows_both_sides_and_links_back` |
+| 2 | `SimplifyView::build` seeded its owner map from the residual count | `DaeShape::continuous_families` (phase-solve) | `a_family_is_an_owner_and_a_rewrite_is_named_by_its_row` |
+| 3 | Structural's back-link read `f_x[k]`'s `k` as an owner | `CapturedIncidenceRow::owner` (phase-structural) | `a_structural_row_carries_its_owner_not_its_number`, `a_singular_system_says_what_was_left_over` |
 
 ### ~~Live HRW may label an Instantiate, Typecheck or Flatten DefId with the wrong class (found 2026-12-04, rank 0)~~
 

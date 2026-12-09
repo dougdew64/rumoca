@@ -1161,6 +1161,31 @@ fn drivetrain_index_reduction_stage_recovers_singular() {
     );
 }
 
+/// **Each Structural row carries the owner Rumoca mapped it to.** ArrayFamily's DAE
+/// is one family of 8 scalar rows, so every row's owner is 0 while its number runs
+/// 0–7: exactly the case where reading `f_x[k]`'s `k` as an owner, as Structural's
+/// back-link did until 2026-12-09, names an owner that does not exist.
+#[test]
+fn a_structural_row_carries_its_owner_not_its_number() {
+    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("ArrayFamily") else {
+        panic!("expected Compiled");
+    };
+    let structural = stages.structural.value.as_ref().expect("structural");
+    let rows = structural["incidence"]["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 8);
+    for row in rows {
+        assert_eq!(
+            row["owner"], 0,
+            "every row belongs to the one family: {row}"
+        );
+    }
+    let simplify = stages.simplify.value.as_ref().expect("simplify");
+    assert_eq!(
+        simplify["transforms"][0]["before"]["continuous_families"], 1,
+        "the shape counts the family, so the owner map is seeded with it",
+    );
+}
+
 /// **The prepared system's matrix reads whole, family rows included.**
 ///
 /// CartesianPendulum's solve lowering adds `$state_coordinates` families (rows

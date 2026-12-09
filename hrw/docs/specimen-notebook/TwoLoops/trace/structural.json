@@ -153,7 +153,8 @@
           0,
           1
         ],
-        "equation_text": "0 = errorA - (reference - plantA*commandA)"
+        "equation_text": "0 = errorA - (reference - plantA*commandA)",
+        "owner": 0
       },
       {
         "equation": "f_x[1] (commandA = gainA * errorA)",
@@ -162,7 +163,8 @@
           0,
           1
         ],
-        "equation_text": "0 = commandA - gainA*errorA"
+        "equation_text": "0 = commandA - gainA*errorA",
+        "owner": 1
       },
       {
         "equation": "f_x[2] (errorB = commandA - plantB * commandB)",
@@ -172,7 +174,8 @@
           2,
           3
         ],
-        "equation_text": "0 = errorB - (commandA - plantB*commandB)"
+        "equation_text": "0 = errorB - (commandA - plantB*commandB)",
+        "owner": 2
       },
       {
         "equation": "f_x[3] (commandB = gainB * errorB)",
@@ -181,7 +184,8 @@
           2,
           3
         ],
-        "equation_text": "0 = commandB - gainB*errorB"
+        "equation_text": "0 = commandB - gainB*errorB",
+        "owner": 3
       }
     ]
   },

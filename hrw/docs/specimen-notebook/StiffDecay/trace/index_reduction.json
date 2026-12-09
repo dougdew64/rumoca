@@ -65,7 +65,8 @@
           "unknowns": [
             0
           ],
-          "equation_text": "0 = der(slow) - -(slowRate*slow)"
+          "equation_text": "0 = der(slow) - -(slowRate*slow)",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (der(fast) = -fastRate * fast)",
@@ -73,7 +74,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = der(fast) - -(fastRate*fast)"
+          "equation_text": "0 = der(fast) - -(fastRate*fast)",
+          "owner": 1
         }
       ]
     },

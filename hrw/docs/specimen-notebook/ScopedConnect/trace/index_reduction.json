@@ -532,7 +532,8 @@
             0,
             5
           ],
-          "equation_text": "0 = src.n.i + src.i"
+          "equation_text": "0 = src.n.i + src.i",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (i = p.i)",
@@ -541,7 +542,8 @@
             0,
             3
           ],
-          "equation_text": "0 = src.p.i - src.i"
+          "equation_text": "0 = src.p.i - src.i",
+          "owner": 1
         },
         {
           "equation": "f_x[2] (v = p.v - n.v)",
@@ -550,7 +552,8 @@
             1,
             2
           ],
-          "equation_text": "0 = src.v - (src.p.v - 0)"
+          "equation_text": "0 = src.v - (src.p.v - 0)",
+          "owner": 2
         },
         {
           "equation": "f_x[3] (v = V)",
@@ -558,7 +561,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = src.v - src.V"
+          "equation_text": "0 = src.v - src.V",
+          "owner": 3
         },
         {
           "equation": "f_x[4] (0 = p.i + n.i)",
@@ -567,7 +571,8 @@
             0,
             15
           ],
-          "equation_text": "0 = seg1.R.n.i - src.i"
+          "equation_text": "0 = seg1.R.n.i - src.i",
+          "owner": 4
         },
         {
           "equation": "f_x[5] (i = p.i)",
@@ -576,7 +581,8 @@
             0,
             10
           ],
-          "equation_text": "0 = seg1.R.i + src.i"
+          "equation_text": "0 = seg1.R.i + src.i",
+          "owner": 5
         },
         {
           "equation": "f_x[6] (v = p.v - n.v)",
@@ -586,7 +592,8 @@
             8,
             11
           ],
-          "equation_text": "0 = seg1.R.v - (src.p.v - seg1.n.v)"
+          "equation_text": "0 = seg1.R.v - (src.p.v - seg1.n.v)",
+          "owner": 6
         },
         {
           "equation": "f_x[7] (T_heatPort = T)",
@@ -594,7 +601,8 @@
           "unknowns": [
             17
           ],
-          "equation_text": "0 = seg1.R.T_heatPort - seg1.R.T"
+          "equation_text": "0 = seg1.R.T_heatPort - seg1.R.T",
+          "owner": 7
         },
         {
           "equation": "f_x[8] (R_actual = R*(1 + alpha*(T_heatPort - T_ref)))",
@@ -603,7 +611,8 @@
             17,
             18
           ],
-          "equation_text": "0 = seg1.R.R_actual - seg1.R.R*(1 + seg1.R.alpha*(seg1.R.T_heatPort - seg1.R.T_ref))"
+          "equation_text": "0 = seg1.R.R_actual - seg1.R.R*(1 + seg1.R.alpha*(seg1.R.T_heatPort - seg1.R.T_ref))",
+          "owner": 8
         },
         {
           "equation": "f_x[9] (v = R_actual*i)",
@@ -613,7 +622,8 @@
             11,
             18
           ],
-          "equation_text": "0 = seg1.R.v - seg1.R.R_actual*-src.i"
+          "equation_text": "0 = seg1.R.v - seg1.R.R_actual*-src.i",
+          "owner": 9
         },
         {
           "equation": "f_x[10] (LossPower = v*i)",
@@ -623,7 +633,8 @@
             11,
             16
           ],
-          "equation_text": "0 = seg1.R.LossPower - seg1.R.v*-src.i"
+          "equation_text": "0 = seg1.R.LossPower - seg1.R.v*-src.i",
+          "owner": 10
         },
         {
           "equation": "f_x[11] (0 = p.i + n.i)",
@@ -632,7 +643,8 @@
             0,
             28
           ],
-          "equation_text": "0 = seg2.R.n.i - src.i"
+          "equation_text": "0 = seg2.R.n.i - src.i",
+          "owner": 11
         },
         {
           "equation": "f_x[12] (i = p.i)",
@@ -641,7 +653,8 @@
             0,
             23
           ],
-          "equation_text": "0 = seg2.R.i + src.i"
+          "equation_text": "0 = seg2.R.i + src.i",
+          "owner": 12
         },
         {
           "equation": "f_x[13] (v = p.v - n.v)",
@@ -650,7 +663,8 @@
             8,
             24
           ],
-          "equation_text": "0 = seg2.R.v - (seg1.n.v - 0)"
+          "equation_text": "0 = seg2.R.v - (seg1.n.v - 0)",
+          "owner": 13
         },
         {
           "equation": "f_x[14] (T_heatPort = T)",
@@ -658,7 +672,8 @@
           "unknowns": [
             30
           ],
-          "equation_text": "0 = seg2.R.T_heatPort - seg2.R.T"
+          "equation_text": "0 = seg2.R.T_heatPort - seg2.R.T",
+          "owner": 14
         },
         {
           "equation": "f_x[15] (R_actual = R*(1 + alpha*(T_heatPort - T_ref)))",
@@ -667,7 +682,8 @@
             30,
             31
           ],
-          "equation_text": "0 = seg2.R.R_actual - seg2.R.R*(1 + seg2.R.alpha*(seg2.R.T_heatPort - seg2.R.T_ref))"
+          "equation_text": "0 = seg2.R.R_actual - seg2.R.R*(1 + seg2.R.alpha*(seg2.R.T_heatPort - seg2.R.T_ref))",
+          "owner": 15
         },
         {
           "equation": "f_x[16] (v = R_actual*i)",
@@ -677,7 +693,8 @@
             24,
             31
           ],
-          "equation_text": "0 = seg2.R.v - seg2.R.R_actual*-src.i"
+          "equation_text": "0 = seg2.R.v - seg2.R.R_actual*-src.i",
+          "owner": 16
         },
         {
           "equation": "f_x[17] (LossPower = v*i)",
@@ -687,7 +704,8 @@
             24,
             29
           ],
-          "equation_text": "0 = seg2.R.LossPower - seg2.R.v*-src.i"
+          "equation_text": "0 = seg2.R.LossPower - seg2.R.v*-src.i",
+          "owner": 17
         },
         {
           "equation": "f_x[18] (p.v = 0)",
@@ -695,7 +713,8 @@
           "unknowns": [
             4
           ],
-          "equation_text": "0 = src.n.v - 0"
+          "equation_text": "0 = src.n.v - 0",
+          "owner": 18
         },
         {
           "equation": "f_x[19] (SI.Current i)",
@@ -704,7 +723,8 @@
             0,
             13
           ],
-          "equation_text": "0 = seg1.R.p.i + src.i"
+          "equation_text": "0 = seg1.R.p.i + src.i",
+          "owner": 19
         },
         {
           "equation": "f_x[20] (SI.Current i)",
@@ -713,7 +733,8 @@
             0,
             9
           ],
-          "equation_text": "0 = seg1.n.i - src.i"
+          "equation_text": "0 = seg1.n.i - src.i",
+          "owner": 20
         },
         {
           "equation": "f_x[21] (SI.Current i)",
@@ -722,7 +743,8 @@
             0,
             26
           ],
-          "equation_text": "0 = seg2.R.p.i + src.i"
+          "equation_text": "0 = seg2.R.p.i + src.i",
+          "owner": 21
         },
         {
           "equation": "f_x[22] (SI.Current i)",
@@ -731,7 +753,8 @@
             0,
             22
           ],
-          "equation_text": "0 = seg2.n.i - src.i"
+          "equation_text": "0 = seg2.n.i - src.i",
+          "owner": 22
         },
         {
           "equation": "f_x[23] (SI.Current i)",
@@ -740,7 +763,8 @@
             0,
             7
           ],
-          "equation_text": "0 = seg1.p.i + src.i"
+          "equation_text": "0 = seg1.p.i + src.i",
+          "owner": 23
         },
         {
           "equation": "f_x[24] (SI.Current i)",
@@ -749,7 +773,8 @@
             0,
             20
           ],
-          "equation_text": "0 = seg2.p.i + src.i"
+          "equation_text": "0 = seg2.p.i + src.i",
+          "owner": 24
         },
         {
           "equation": "f_x[25] (SI.Current i)",
@@ -758,7 +783,8 @@
             0,
             33
           ],
-          "equation_text": "0 = src.i + -src.i + gnd.p.i"
+          "equation_text": "0 = src.i + -src.i + gnd.p.i",
+          "owner": 25
         },
         {
           "equation": "f_x[26] (SI.ElectricPotential v)",
@@ -767,7 +793,8 @@
             2,
             6
           ],
-          "equation_text": "0 = seg1.p.v - src.p.v"
+          "equation_text": "0 = seg1.p.v - src.p.v",
+          "owner": 26
         },
         {
           "equation": "f_x[27] (SI.ElectricPotential v)",
@@ -776,7 +803,8 @@
             2,
             12
           ],
-          "equation_text": "0 = seg1.R.p.v - src.p.v"
+          "equation_text": "0 = seg1.R.p.v - src.p.v",
+          "owner": 27
         },
         {
           "equation": "f_x[28] (SI.ElectricPotential v)",
@@ -785,7 +813,8 @@
             8,
             14
           ],
-          "equation_text": "0 = seg1.R.n.v - seg1.n.v"
+          "equation_text": "0 = seg1.R.n.v - seg1.n.v",
+          "owner": 28
         },
         {
           "equation": "f_x[29] (SI.ElectricPotential v)",
@@ -794,7 +823,8 @@
             8,
             19
           ],
-          "equation_text": "0 = seg2.p.v - seg1.n.v"
+          "equation_text": "0 = seg2.p.v - seg1.n.v",
+          "owner": 29
         },
         {
           "equation": "f_x[30] (SI.ElectricPotential v)",
@@ -803,7 +833,8 @@
             8,
             25
           ],
-          "equation_text": "0 = seg2.R.p.v - seg1.n.v"
+          "equation_text": "0 = seg2.R.p.v - seg1.n.v",
+          "owner": 30
         },
         {
           "equation": "f_x[31] (SI.ElectricPotential v)",
@@ -811,7 +842,8 @@
           "unknowns": [
             27
           ],
-          "equation_text": "0 = seg2.R.n.v - 0"
+          "equation_text": "0 = seg2.R.n.v - 0",
+          "owner": 31
         },
         {
           "equation": "f_x[32] (SI.ElectricPotential v)",
@@ -819,7 +851,8 @@
           "unknowns": [
             21
           ],
-          "equation_text": "0 = seg2.n.v - 0"
+          "equation_text": "0 = seg2.n.v - 0",
+          "owner": 32
         },
         {
           "equation": "f_x[33] (SI.ElectricPotential v)",
@@ -827,7 +860,8 @@
           "unknowns": [
             32
           ],
-          "equation_text": "0 = gnd.p.v - 0"
+          "equation_text": "0 = gnd.p.v - 0",
+          "owner": 33
         }
       ]
     },

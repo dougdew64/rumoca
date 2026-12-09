@@ -429,6 +429,9 @@ pub(super) fn simplify_stage(prep: &RealPreparation) -> Stage {
                 // and field help routes by key (`field_help::SIMPLIFY_ROUTES`).
                 "rewritten": rewritten.iter().map(|r| serde_json::json!({
                     "owner": r.owner,
+                    // Its first scalar row in the output system, the `k` of `f_x[k]`;
+                    // recorded during the run, `null` when Rumoca could not count it.
+                    "row": r.row,
                     "source_owner": r.source_owner,
                     "before_equation": r.before,
                     "after_equation": r.after,
@@ -540,6 +543,7 @@ fn shape_json(shape: &DaeShape) -> serde_json::Value {
         "inputs": shape.inputs,
         "discrete": shape.discrete,
         "continuous_equations": shape.continuous_equations,
+        "continuous_families": shape.continuous_families,
         "initialization_equations": shape.initialization_equations,
     })
 }
@@ -689,6 +693,12 @@ fn captured_incidence_json(incidence: &CapturedIncidence) -> serde_json::Value {
             });
             if let Some(text) = &row.text {
                 json["equation_text"] = serde_json::json!(text);
+            }
+            // The owner ordinal Rumoca's own row → owner mapping gave, recorded
+            // during the run (a row is not an owner once a family or array residual
+            // owns several). A back-link to an earlier stage's equation goes by this.
+            if let Some(owner) = row.owner {
+                json["owner"] = serde_json::json!(owner);
             }
             json
         })

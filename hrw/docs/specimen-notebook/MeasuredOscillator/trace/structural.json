@@ -70,7 +70,8 @@
         "unknowns": [
           0
         ],
-        "equation_text": "0 = der(x) - v"
+        "equation_text": "0 = der(x) - v",
+        "owner": 0
       },
       {
         "equation": "f_x[1] (m * der(v) = -k * x)",
@@ -78,7 +79,8 @@
         "unknowns": [
           1
         ],
-        "equation_text": "0 = m*der(v) - -(k*x)"
+        "equation_text": "0 = m*der(v) - -(k*x)",
+        "owner": 1
       },
       {
         "equation": "f_x[2] (v_meas = v)",
@@ -86,7 +88,8 @@
         "unknowns": [
           2
         ],
-        "equation_text": "0 = v_meas - v"
+        "equation_text": "0 = v_meas - v",
+        "owner": 2
       },
       {
         "equation": "f_x[3] (T * der(v_filt) = v_meas - v_filt)",
@@ -95,7 +98,8 @@
           2,
           3
         ],
-        "equation_text": "0 = T*der(v_filt) - (v_meas - v_filt)"
+        "equation_text": "0 = T*der(v_filt) - (v_meas - v_filt)",
+        "owner": 3
       }
     ]
   },

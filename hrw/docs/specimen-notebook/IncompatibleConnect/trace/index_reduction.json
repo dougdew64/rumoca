@@ -33,7 +33,8 @@
             0,
             2
           ],
-          "equation_text": "0 = b.v - a.v"
+          "equation_text": "0 = b.v - a.v",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (Real i)",
@@ -41,7 +42,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = a.i"
+          "equation_text": "0 = a.i",
+          "owner": 1
         },
         {
           "equation": "f_x[2] (Real i)",
@@ -49,7 +51,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = a.i"
+          "equation_text": "0 = a.i",
+          "owner": 2
         }
       ]
     },

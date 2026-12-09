@@ -13,6 +13,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 14,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -32,6 +33,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 14,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -51,6 +53,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 14,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": {
@@ -62,6 +65,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 14,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "sources": [
@@ -83,72 +87,84 @@
       "rewritten": [
         {
           "owner": 0,
+          "row": 0,
           "source_owner": 0,
           "before_equation": "0 = 0 - (src.p.i + src.n.i)",
           "after_equation": "0 = src.n.i + src.i"
         },
         {
           "owner": 1,
+          "row": 1,
           "source_owner": 1,
           "before_equation": "0 = src.i - src.p.i",
           "after_equation": "0 = src.p.i - src.i"
         },
         {
           "owner": 4,
+          "row": 4,
           "source_owner": 4,
           "before_equation": "0 = 0 - (C.p.i + C.n.i)",
           "after_equation": "0 = C.n.i - src.i"
         },
         {
           "owner": 5,
+          "row": 5,
           "source_owner": 5,
           "before_equation": "0 = C.i - C.p.i",
           "after_equation": "0 = C.i + src.i"
         },
         {
           "owner": 6,
+          "row": 6,
           "source_owner": 6,
           "before_equation": "0 = C.v - (C.p.v - C.n.v)",
           "after_equation": "0 = C.v - (src.p.v - src.n.v)"
         },
         {
           "owner": 7,
+          "row": 7,
           "source_owner": 7,
           "before_equation": "0 = C.i - C.C*der(C.v)",
           "after_equation": "0 = -src.i - C.C*der(C.v)"
         },
         {
           "owner": 8,
+          "row": 8,
           "source_owner": 8,
           "before_equation": "0 = gnd.p.v - 0",
           "after_equation": "0 = src.n.v - 0"
         },
         {
           "owner": 9,
+          "row": 9,
           "source_owner": 9,
           "before_equation": "0 = src.p.i + C.p.i",
           "after_equation": "0 = C.p.i + src.i"
         },
         {
           "owner": 10,
+          "row": 10,
           "source_owner": 10,
           "before_equation": "0 = src.n.i + C.n.i + gnd.p.i",
           "after_equation": "0 = -src.i + src.i + gnd.p.i"
         },
         {
           "owner": 11,
+          "row": 11,
           "source_owner": 11,
           "before_equation": "0 = src.p.v - C.p.v",
           "after_equation": "0 = C.p.v - src.p.v"
         },
         {
           "owner": 12,
+          "row": 12,
           "source_owner": 12,
           "before_equation": "0 = src.n.v - C.n.v",
           "after_equation": "0 = C.n.v - src.n.v"
         },
         {
           "owner": 13,
+          "row": 13,
           "source_owner": 13,
           "before_equation": "0 = C.n.v - gnd.p.v",
           "after_equation": "0 = gnd.p.v - src.n.v"
@@ -168,6 +184,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 14,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": {
@@ -179,6 +196,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 14,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "sources": [
@@ -200,24 +218,28 @@
       "rewritten": [
         {
           "owner": 2,
+          "row": 2,
           "source_owner": 2,
           "before_equation": "0 = src.v - (src.p.v - src.n.v)",
           "after_equation": "0 = src.v - (src.p.v - 0)"
         },
         {
           "owner": 6,
+          "row": 6,
           "source_owner": 6,
           "before_equation": "0 = C.v - (src.p.v - src.n.v)",
           "after_equation": "0 = C.v - (src.p.v - 0)"
         },
         {
           "owner": 12,
+          "row": 12,
           "source_owner": 12,
           "before_equation": "0 = C.n.v - src.n.v",
           "after_equation": "0 = C.n.v - 0"
         },
         {
           "owner": 13,
+          "row": 13,
           "source_owner": 13,
           "before_equation": "0 = gnd.p.v - src.n.v",
           "after_equation": "0 = gnd.p.v - 0"

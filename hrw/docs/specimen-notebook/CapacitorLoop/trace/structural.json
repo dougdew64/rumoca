@@ -26,7 +26,8 @@
           0,
           5
         ],
-        "equation_text": "0 = src.n.i + src.i"
+        "equation_text": "0 = src.n.i + src.i",
+        "owner": 0
       },
       {
         "equation": "f_x[1] (i = p.i)",
@@ -35,7 +36,8 @@
           0,
           3
         ],
-        "equation_text": "0 = src.p.i - src.i"
+        "equation_text": "0 = src.p.i - src.i",
+        "owner": 1
       },
       {
         "equation": "f_x[2] (v = p.v - n.v)",
@@ -44,7 +46,8 @@
           1,
           2
         ],
-        "equation_text": "0 = src.v - (src.p.v - 0)"
+        "equation_text": "0 = src.v - (src.p.v - 0)",
+        "owner": 2
       },
       {
         "equation": "f_x[3] (v = V)",
@@ -52,7 +55,8 @@
         "unknowns": [
           1
         ],
-        "equation_text": "0 = src.v - src.V"
+        "equation_text": "0 = src.v - src.V",
+        "owner": 3
       },
       {
         "equation": "f_x[4] (0 = p.i + n.i)",
@@ -61,7 +65,8 @@
           0,
           11
         ],
-        "equation_text": "0 = C.n.i - src.i"
+        "equation_text": "0 = C.n.i - src.i",
+        "owner": 4
       },
       {
         "equation": "f_x[5] (i = p.i)",
@@ -70,7 +75,8 @@
           0,
           6
         ],
-        "equation_text": "0 = C.i + src.i"
+        "equation_text": "0 = C.i + src.i",
+        "owner": 5
       },
       {
         "equation": "f_x[6] (v = p.v - n.v)",
@@ -78,7 +84,8 @@
         "unknowns": [
           2
         ],
-        "equation_text": "0 = C.v - (src.p.v - 0)"
+        "equation_text": "0 = C.v - (src.p.v - 0)",
+        "owner": 6
       },
       {
         "equation": "f_x[7] (i = C*der(v))",
@@ -87,7 +94,8 @@
           0,
           7
         ],
-        "equation_text": "0 = -src.i - C.C*der(C.v)"
+        "equation_text": "0 = -src.i - C.C*der(C.v)",
+        "owner": 7
       },
       {
         "equation": "f_x[8] (p.v = 0)",
@@ -95,7 +103,8 @@
         "unknowns": [
           4
         ],
-        "equation_text": "0 = src.n.v - 0"
+        "equation_text": "0 = src.n.v - 0",
+        "owner": 8
       },
       {
         "equation": "f_x[9] (SI.Current i)",
@@ -104,7 +113,8 @@
           0,
           9
         ],
-        "equation_text": "0 = C.p.i + src.i"
+        "equation_text": "0 = C.p.i + src.i",
+        "owner": 9
       },
       {
         "equation": "f_x[10] (SI.Current i)",
@@ -113,7 +123,8 @@
           0,
           13
         ],
-        "equation_text": "0 = -src.i + src.i + gnd.p.i"
+        "equation_text": "0 = -src.i + src.i + gnd.p.i",
+        "owner": 10
       },
       {
         "equation": "f_x[11] (SI.ElectricPotential v)",
@@ -122,7 +133,8 @@
           2,
           8
         ],
-        "equation_text": "0 = C.p.v - src.p.v"
+        "equation_text": "0 = C.p.v - src.p.v",
+        "owner": 11
       },
       {
         "equation": "f_x[12] (SI.ElectricPotential v)",
@@ -130,7 +142,8 @@
         "unknowns": [
           10
         ],
-        "equation_text": "0 = C.n.v - 0"
+        "equation_text": "0 = C.n.v - 0",
+        "owner": 12
       },
       {
         "equation": "f_x[13] (SI.ElectricPotential v)",
@@ -138,7 +151,8 @@
         "unknowns": [
           12
         ],
-        "equation_text": "0 = gnd.p.v - 0"
+        "equation_text": "0 = gnd.p.v - 0",
+        "owner": 13
       }
     ]
   },

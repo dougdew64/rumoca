@@ -65,7 +65,8 @@
           "unknowns": [
             0
           ],
-          "equation_text": "0 = der(h) - v"
+          "equation_text": "0 = der(h) - v",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (der(v) = -g)",
@@ -73,7 +74,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = der(v) - -g"
+          "equation_text": "0 = der(v) - -g",
+          "owner": 1
         }
       ]
     },
