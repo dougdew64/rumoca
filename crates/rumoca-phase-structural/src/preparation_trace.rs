@@ -119,6 +119,13 @@ pub struct CapturedIncidenceRow {
     pub text: Option<String>,
     /// Column indices of the unknowns this row mentions, ascending.
     pub unknowns: Vec<usize>,
+    /// The ordinal, in `continuous_owners()` order, of the residual equation or
+    /// structured family that owns this row in the analysed system. A row is not an
+    /// owner: a family or an array-valued residual owns several rows, so `id`'s
+    /// number is an owner ordinal only while every earlier owner owns one row. The
+    /// analysed system is rebuilt during preparation and gone afterwards, so this is
+    /// the only place the mapping can be read. `None` if the row resolves to no owner.
+    pub owner: Option<usize>,
 }
 
 /// One observed step of structural preparation.
@@ -435,10 +442,29 @@ fn render_row(
     }
 }
 
+/// A continuous owner's arena identity: which arena, and its index there.
+fn owner_key(owner: dae::ContinuousOwnerView<'_>) -> (bool, usize) {
+    match owner {
+        dae::ContinuousOwnerView::Residual { id, .. } => (false, id.index() as usize),
+        dae::ContinuousOwnerView::Structured { id, .. } => (true, id.index() as usize),
+    }
+}
+
+/// Each continuous owner's ordinal in `continuous_owners()` order, by identity.
+fn owner_ordinals(view: dae::DaeView<'_>) -> std::collections::HashMap<(bool, usize), usize> {
+    view.continuous_owners()
+        .enumerate()
+        .map(|(ordinal, owner)| (owner_key(owner), ordinal))
+        .collect()
+}
+
 fn capture_incidence<'dae>(
     view: dae::DaeView<'dae>,
     incidence: &Incidence<'dae>,
 ) -> CapturedIncidence {
+    // The row → owner mapping is Rumoca's own (`continuous_owner_for_scalar_row`);
+    // the ordinal is the owner's position among `continuous_owners()`.
+    let ordinals = owner_ordinals(view);
     RENDERER.with(|renderer| {
         let renderer = renderer.borrow();
         let rows = incidence
@@ -455,6 +481,9 @@ fn capture_incidence<'dae>(
                         .as_ref()
                         .and_then(|render| render_row(render, view, equation)),
                     unknowns,
+                    owner: view
+                        .continuous_owner_for_scalar_row(equation.0)
+                        .and_then(|owner| ordinals.get(&owner_key(owner)).copied()),
                 }
             })
             .collect();
