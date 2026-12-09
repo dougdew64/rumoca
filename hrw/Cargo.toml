@@ -137,6 +137,9 @@ tracing-subscriber = { workspace = true }
 rfd = "0.18.0"
 
 [dev-dependencies]
+# `examples/instantiate_walk.rs` calls resolve directly, as Rumoca's phase tests do,
+# so a debugger can stop inside Instantiate with no compile cache in the way.
+rumoca-phase-resolve = { path = "../crates/rumoca-phase-resolve" }
 # **Headless UI testing** (`docs/verification-plan.md` item 2, approved by Doug
 # 2026-08-01). egui's official harness: renders without a window and lets a test
 # query the widget tree by label and role, then assert.

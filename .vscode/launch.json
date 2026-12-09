@@ -10,6 +10,76 @@
   "version": "0.2.0",
   "configurations": [
     {
+      // **Step through Instantiate** on a small model (hrw/examples/instantiate_walk.rs):
+      // how a modifier written on a declaration reaches the member it names.
+      // Rumoca's phases are called directly, as its own phase tests do, so no
+      // compile cache can skip Instantiate and a breakpoint in it always fires.
+      //
+      // At any stop, in the Debug Console: `snap` writes the line, the call stack, the
+      // modification map and the variables to hrw/.hrw-bridge/debug-stop.txt, where
+      // Claude can read them; `show <variable>` (e.g. `show class.name`) prints a
+      // name, string, expression or the map readably, where the Variables pane cannot.
+      // Root-only: hrw/.vscode/launch.json does not carry it. Tested on Linux only:
+      // on Windows `program` needs `.exe`.
+      "type": "lldb",
+      "request": "launch",
+      "name": "Step through Instantiate: Circuit",
+      "program": "${workspaceFolder}/target/debug-walk/debug/examples/instantiate_walk",
+      "args": ["Circuit"],
+      "cwd": "${workspaceFolder}",
+      "sourceLanguages": ["rust"],
+      "initCommands": ["command script import ${workspaceFolder}/hrw/scripts/lldb_snap.py"],
+      // The walk's breakpoints, set as lldb commands because VS Code keeps margin
+      // breakpoints in its own storage. They stop like margin ones but show no red
+      // dot. In the Debug Console: `breakpoint list`, `breakpoint disable 7`,
+      // `breakpoint enable 7`. In order: (1) a class instance is about to be built;
+      // (2) the snapshot is saved, shift not yet done; (3) populate begins, after the
+      // shift; (4) populate done; (5) about to build the class body; (6) about to
+      // restore the snapshot; (7) a member looks itself up in the map; (8) what that
+      // lookup returned. Each binds to exactly one place.
+      //
+      // **(1), (3) and (7) are by function name**, so an edit cannot move them. The
+      // other five stop mid-function and must be by line, so a line goes stale when
+      // its file changes: `walk_breakpoints::the_instantiate_walk_stops_where_it_says`
+      // checks that each still holds the statement it is meant to stop on, and fails
+      // by name when one moves. Update the line here, in BOTH configs.
+      "preRunCommands": [
+        "breakpoint set -n rumoca_phase_instantiate::instantiate_class",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1881",
+        "breakpoint set -n rumoca_phase_instantiate::mod_env::populate_modification_environment",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1897",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1943",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1953",
+        "breakpoint set -n rumoca_eval_ast::eval_instantiate::component_params::extract_binding",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/attributes.rs -l 28"
+      ],
+      "preLaunchTask": "build instantiate_walk (stepping)"
+    },
+    {
+      // The same, on `Top`: the modifier `c(R1.R = 2)` is written two levels up and
+      // shifted down to `R1.R`, overriding `R1`'s own `R = 0.5`.
+      "type": "lldb",
+      "request": "launch",
+      "name": "Step through Instantiate: Top",
+      "program": "${workspaceFolder}/target/debug-walk/debug/examples/instantiate_walk",
+      "args": ["Top"],
+      "cwd": "${workspaceFolder}",
+      "sourceLanguages": ["rust"],
+      "initCommands": ["command script import ${workspaceFolder}/hrw/scripts/lldb_snap.py"],
+      // The same eight breakpoints as the Circuit config above, which explains them.
+      "preRunCommands": [
+        "breakpoint set -n rumoca_phase_instantiate::instantiate_class",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1881",
+        "breakpoint set -n rumoca_phase_instantiate::mod_env::populate_modification_environment",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1897",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1943",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1953",
+        "breakpoint set -n rumoca_eval_ast::eval_instantiate::component_params::extract_binding",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/attributes.rs -l 28"
+      ],
+      "preLaunchTask": "build instantiate_walk (stepping)"
+    },
+    {
       // PREFERRED CONFIG (2026-07-28). Microsoft's Visual Studio debugger,
       // via the ms-vscode.cpptools extension. Verified end to end: breakpoints
       // in path-dep crates (crates/rumoca-*) bind and fire, and live-trace

@@ -181,6 +181,10 @@ pub mod worker;
 /// harness is a dev-dependency and nothing here ships in the binary.
 #[cfg(test)]
 pub(crate) mod ui_tests;
+/// The Instantiate walk's line breakpoints (`.vscode/launch.json`) still stop on the
+/// statements they name. Test-only.
+#[cfg(test)]
+mod walk_breakpoints;
 
 /// Minimum zoom level at which matrix axis labels (equation/unknown names)
 /// are drawn. Below this threshold the labels would overlap and become
