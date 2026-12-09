@@ -1,26 +1,26 @@
 # HRW Observatory
 
-**An instrument for understanding a Modelica compiler from the inside.**
+**A tool for learning how a Modelica compiler works, by watching a real one.** HRW runs
+[Rumoca](https://github.com/CogniPilot/rumoca) as a library on a model you open, shows what
+every compiler stage did to it, and simulates the result. Each view reads data Rumoca recorded
+during the run that produced the simulation, not an approximation made afterwards.
 
-HRW makes every phase of the [Rumoca](https://github.com/CogniPilot/rumoca) compiler
-inspectable — not just its output, but its *process*. Pantelides iterating. Matching walking
-augmenting paths. Tarjan discovering strongly connected components. Tearing choosing a
-variable, and why. You can watch each algorithm run, step it in a debugger, and see the
-animation advance in lockstep with the real code.
+**Questions work by pointing.** Click a matrix row, a variable or a source line, and it goes
+into your next question to Claude, with its exact data. You can then ask *"what did index
+reduction do for **this** equation?"* without describing which equation you mean. Linguists
+call words like *this*, which take their meaning from what is being pointed at, *deixis*.
 
-> <!-- CAPTURE 1 — hero loop, animated GIF, ~8s, no audio.
->      Source: the Tarjan animation on Drivetrain, stepping through SCC discovery.
->      This is the single image that has to earn the reader's attention. -->
-> *[hero capture pending]*
+![HRW compiling and simulating a Cartesian pendulum](docs/images/egui-compile-and-simulate.png)
+*A pendulum written in x–y coordinates, compiled and simulated. The tabs along the top are
+Rumoca's stages, from Parse to Simulation; below the plot are the solver's step size and order.*
 
-It is a **study instrument, not a product.** There is no user but its author, and every design
-choice follows from that: the stage trees, the equation sheet, the identifier index and the
-animation frames *are* the point, not overhead to be optimised away.
+![The exported compilation report in VS Code, beside a question to Claude about it](docs/images/report-and-chat.png)
+*The same compile exported as a report in VS Code. A row of the index-reduction matrix was
+clicked into the question tray (bottom right), and Claude's answer about **this** equation is
+in the chat on the left.*
 
-HRW is a workspace member of [`dougdew64/rumoca`](https://github.com/dougdew64/rumoca) (a fork
-of `CogniPilot/rumoca`) on the **`hrw` branch**, depending on the compiler crates via path deps
-(`../crates/rumoca-*`). It links Rumoca **as a library** and never shells out to its CLI — so
-what you see is the real compiler's real state.
+HRW lives in a fork of Rumoca ([`dougdew64/rumoca`](https://github.com/dougdew64/rumoca)),
+on the `hrw-rebase-0.11.0` branch.
 
 ---
 
