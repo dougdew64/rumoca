@@ -57,7 +57,7 @@ use std::cell::RefCell;
 use rumoca_ir_dae as dae;
 
 use crate::{
-    AliasQuotientReport, AliasQuotientScope, Incidence, ReductionRecord, SortedDae,
+    AliasQuotientReport, AliasQuotientScope, EquationRef, Incidence, ReductionRecord, SortedDae,
     StructuralError, StructuralReport, StructuralTrace,
 };
 
@@ -417,6 +417,24 @@ pub(crate) fn emit_failed_incidence(context: AnalysisContext, error: &Structural
     });
 }
 
+/// Render the equation owning incidence row `equation` with `render`.
+///
+/// An [`EquationRef`] is a scalar row and the renderer takes a continuous-equation
+/// index (see [`set_equation_renderer`]): the two differ once a structured family or
+/// an array-valued residual owns several rows. So the row is resolved to its owner
+/// first, as [`crate::equation_label`] does. A family has no continuous-equation
+/// index and is not rendered.
+fn render_row(
+    render: &EquationRenderer,
+    view: dae::DaeView<'_>,
+    equation: &EquationRef,
+) -> Option<String> {
+    match view.continuous_owner_for_scalar_row(equation.0)? {
+        dae::ContinuousOwnerView::Residual { id, .. } => render(view, id.index() as usize),
+        dae::ContinuousOwnerView::Structured { .. } => None,
+    }
+}
+
 fn capture_incidence<'dae>(
     view: dae::DaeView<'dae>,
     incidence: &Incidence<'dae>,
@@ -435,7 +453,7 @@ fn capture_incidence<'dae>(
                     label: crate::equation_label(view, equation),
                     text: renderer
                         .as_ref()
-                        .and_then(|render| render(view, equation.0)),
+                        .and_then(|render| render_row(render, view, equation)),
                     unknowns,
                 }
             })
