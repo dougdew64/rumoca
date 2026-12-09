@@ -1,14 +1,21 @@
 # HRW Observatory
 
-**A tool for learning how a Modelica compiler works, by watching a real one.** HRW runs
+**A tool for learning how a Modelica compiler works, by watching a real one.**
+[Modelica](https://modelica.org) is a language for describing physical systems (pendulums,
+circuits, vehicles) as equations, which a compiler turns into a simulation. HRW runs
 [Rumoca](https://github.com/CogniPilot/rumoca) as a library on a model you open, shows what
 every compiler stage did to it, and simulates the result. Each view reads data Rumoca recorded
-during the run that produced the simulation, not an approximation made afterwards.
+during the run that produced the simulation, not an approximation made afterwards, and that
+claim is checked: across 2,776 models of the Modelica Standard Library, HRW invented nothing
+and omitted nothing ([how](#does-it-tell-the-truth)).
 
 **Questions work by pointing.** Click a matrix row, a variable or a source line, and it goes
 into your next question to Claude, with its exact data. You can then ask *"what did index
 reduction do for **this** equation?"* without describing which equation you mean. Linguists
 call words like *this*, which take their meaning from what is being pointed at, *deixis*.
+
+**Built with Claude Code.** HRW is more than 100,000 lines of Rust, built by one developer
+working with Claude Code.
 
 ![HRW compiling and simulating a Cartesian pendulum](docs/images/egui-compile-and-simulate.png)
 *A pendulum written in x–y coordinates, compiled and simulated. The tabs along the top are
