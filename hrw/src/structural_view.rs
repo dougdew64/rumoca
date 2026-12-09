@@ -74,8 +74,17 @@ impl StructuralView {
                 .unwrap_or(label)
                 .to_owned()
         };
+        // **The owner Rumoca recorded for the row, not the row's number.** This parsed
+        // `k` out of `f_x[k]` and used it as an owner ordinal, which a row is not once
+        // a structured family or array residual owns several rows: the back-link would
+        // have selected a different DAE equation. Since 2026-12-09 each captured row
+        // carries `owner`, from Rumoca's own row → owner mapping during the run.
         let owner_of = |id: &str| -> Option<usize> {
-            id.strip_prefix("f_x[")?.strip_suffix(']')?.parse().ok()
+            rows.iter()
+                .find(|r| r["id"] == id)?
+                .get("owner")?
+                .as_u64()
+                .map(|n| n as usize)
         };
         let mut view = StructuralView {
             equations: rows.len(),
@@ -292,10 +301,13 @@ mod tests {
         json!({
             "incidence": {
                 "unknown_names": ["der(x)", "y", "z"],
+                // Rows 0 and 1 are one two-row owner (an array residual), so row 2
+                // is owner 1: its number is not its owner, which is what the
+                // back-link must not confuse.
                 "rows": [
-                    { "id": "f_x[0]", "unknowns": [0], "equation_text": "0 = der(x) + x" },
-                    { "id": "f_x[1]", "unknowns": [1], "equation_text": "0 = y - x" },
-                    { "id": "f_x[2]", "unknowns": [1], "equation_text": "0 = y - 2*x" },
+                    { "id": "f_x[0]", "unknowns": [0], "equation_text": "0 = der(x) + x", "owner": 0 },
+                    { "id": "f_x[1]", "unknowns": [1], "equation_text": "0 = y - x", "owner": 0 },
+                    { "id": "f_x[2]", "unknowns": [1], "equation_text": "0 = y - 2*x", "owner": 1 },
                 ],
             },
             "error": {
@@ -312,14 +324,20 @@ mod tests {
     /// its DAE equation through Simplify's recorded map.
     #[test]
     fn a_singular_system_says_what_was_left_over() {
+        // Simplify's owner 1 descends from the DAE's owner 2.
         let simplify = crate::simplify_view::SimplifyView {
-            to_dae: Some(vec![0, 1, 2]),
+            to_dae: Some(vec![0, 2]),
             ..Default::default()
         };
         let view = StructuralView::build(&singular(), Some(&simplify)).unwrap();
         assert_eq!(view.derivatives, vec!["der(x)".to_owned()]);
         assert_eq!(view.unmatched_equations[0].text, "0 = y - 2*x");
-        assert_eq!(view.unmatched_equations[0].dae_owner, Some(2));
+        assert_eq!(
+            view.unmatched_equations[0].dae_owner,
+            Some(2),
+            "row f_x[2] is owner 1, which leads to the DAE's owner 2; reading the row \
+             number as an owner would find no owner 2 at all",
+        );
         let summary = view.summary().join("\n");
         assert!(summary.contains("3 equations in 3 unknowns"), "{summary}");
         assert!(

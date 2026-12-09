@@ -150,7 +150,8 @@
           "unknowns": [
             0
           ],
-          "equation_text": "0 = setpoint - sensorGain*reference"
+          "equation_text": "0 = setpoint - sensorGain*reference",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (error = setpoint - measurement)",
@@ -160,7 +161,8 @@
             1,
             3
           ],
-          "equation_text": "0 = error - (setpoint - measurement)"
+          "equation_text": "0 = error - (setpoint - measurement)",
+          "owner": 1
         },
         {
           "equation": "f_x[2] (command = controllerGain * error)",
@@ -169,7 +171,8 @@
             1,
             2
           ],
-          "equation_text": "0 = command - controllerGain*error"
+          "equation_text": "0 = command - controllerGain*error",
+          "owner": 2
         },
         {
           "equation": "f_x[3] (measurement = plantGain * command)",
@@ -178,7 +181,8 @@
             2,
             3
           ],
-          "equation_text": "0 = measurement - plantGain*command"
+          "equation_text": "0 = measurement - plantGain*command",
+          "owner": 3
         },
         {
           "equation": "f_x[4] (result = outputGain * measurement)",
@@ -187,7 +191,8 @@
             3,
             4
           ],
-          "equation_text": "0 = result - outputGain*measurement"
+          "equation_text": "0 = result - outputGain*measurement",
+          "owner": 4
         }
       ]
     },

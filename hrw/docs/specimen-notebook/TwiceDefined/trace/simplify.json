@@ -13,6 +13,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 2,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -32,6 +33,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 2,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -51,6 +53,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 2,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -70,6 +73,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 2,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": {
@@ -81,6 +85,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 2,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "sources": [
@@ -90,6 +95,7 @@
       "rewritten": [
         {
           "owner": 1,
+          "row": 1,
           "source_owner": 1,
           "before_equation": "0 = a - time",
           "after_equation": "0 = 1 - time"

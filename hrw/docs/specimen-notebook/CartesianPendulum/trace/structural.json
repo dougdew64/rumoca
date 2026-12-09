@@ -16,7 +16,8 @@
         "unknowns": [
           0
         ],
-        "equation_text": "0 = der(x) - vx"
+        "equation_text": "0 = der(x) - vx",
+        "owner": 0
       },
       {
         "equation": "f_x[1] (der(y) = vy)",
@@ -24,7 +25,8 @@
         "unknowns": [
           1
         ],
-        "equation_text": "0 = der(y) - vy"
+        "equation_text": "0 = der(y) - vy",
+        "owner": 1
       },
       {
         "equation": "f_x[2] (m * der(vx) = -lambda * x)",
@@ -33,7 +35,8 @@
           2,
           4
         ],
-        "equation_text": "0 = m*der(vx) - -(lambda*x)"
+        "equation_text": "0 = m*der(vx) - -(lambda*x)",
+        "owner": 2
       },
       {
         "equation": "f_x[3] (m * der(vy) = -lambda * y - m * g)",
@@ -42,13 +45,15 @@
           3,
           4
         ],
-        "equation_text": "0 = m*der(vy) - (-(lambda*y) - m*g)"
+        "equation_text": "0 = m*der(vy) - (-(lambda*y) - m*g)",
+        "owner": 3
       },
       {
         "equation": "f_x[4] (x ^ 2 + y ^ 2 = L ^ 2)",
         "id": "f_x[4]",
         "unknowns": [],
-        "equation_text": "0 = x^2 + y^2 - L^2"
+        "equation_text": "0 = x^2 + y^2 - L^2",
+        "owner": 4
       }
     ]
   },

@@ -59,11 +59,7 @@ fn transform_ui(ui: &mut egui::Ui, ordinal: usize, t: &Transform, clicked: &mut 
         .show(ui, |ui| {
             for r in &t.rewritten {
                 ui.horizontal(|ui| {
-                    ui.label(
-                        egui::RichText::new(format!("f_x[{}]", r.owner))
-                            .monospace()
-                            .weak(),
-                    );
+                    ui.label(egui::RichText::new(r.label()).monospace().weak());
                     if let Some(owner) = r.dae_owner
                         && ui
                             .link(DAE_LINK)
@@ -113,6 +109,9 @@ mod tests {
                 equations: (2, Some(2)),
                 rewritten: vec![Rewritten {
                     owner: 1,
+                    // A row that is not the owner ordinal, as after a family: the
+                    // label must name the row (`f_x[3]`), never `f_x[1]`.
+                    row: Some(3),
                     dae_owner: Some(1),
                     before: "0 = R.i - src.i".to_owned(),
                     after: "0 = L.i + L.i".to_owned(),
@@ -152,6 +151,10 @@ mod tests {
         h.run_steps(2);
         assert!(h.query_by_label("0 = R.i - src.i").is_some());
         assert!(h.query_by_label("\u{2192} 0 = L.i + L.i").is_some());
+        assert!(
+            h.query_by_label("f_x[3]").is_some() && h.query_by_label("f_x[1]").is_none(),
+            "a rewrite is named by its scalar row, not its owner ordinal"
+        );
         h.get_by_label(DAE_LINK).click();
         h.run_steps(2);
         assert_eq!(h.state().1, Some(1), "the link reports the DAE owner");

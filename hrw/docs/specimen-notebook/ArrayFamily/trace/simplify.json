@@ -13,6 +13,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 0,
+        "continuous_families": 1,
         "initialization_equations": 0
       },
       "after": null,
@@ -32,6 +33,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 0,
+        "continuous_families": 1,
         "initialization_equations": 0
       },
       "after": null,
@@ -51,6 +53,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 0,
+        "continuous_families": 1,
         "initialization_equations": 0
       },
       "after": null,
@@ -70,6 +73,7 @@
         "inputs": 0,
         "discrete": 0,
         "continuous_equations": 0,
+        "continuous_families": 1,
         "initialization_equations": 0
       },
       "after": null,

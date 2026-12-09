@@ -13,13 +13,15 @@
         "unknowns": [
           0
         ],
-        "equation_text": "0 = a - 1"
+        "equation_text": "0 = a - 1",
+        "owner": 0
       },
       {
         "equation": "f_x[1] (a = time)",
         "id": "f_x[1]",
         "unknowns": [],
-        "equation_text": "0 = 1 - time"
+        "equation_text": "0 = 1 - time",
+        "owner": 1
       }
     ]
   },

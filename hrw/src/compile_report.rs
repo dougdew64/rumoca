@@ -1947,7 +1947,7 @@ const JS: &str = r#"
         d.append(el('summary', null, t.heading));
         for (const r of t.rewritten) {
           const row = el('div', 'sv-rewrite');
-          row.append(el('div', 'sv-id', `f_x[${r.owner}]`));
+          row.append(el('div', 'sv-id', r.label));
           row.append(el('code', 'sv-before', r.before));
           row.append(el('code', 'sv-after', '→ ' + r.after));
           d.append(row);

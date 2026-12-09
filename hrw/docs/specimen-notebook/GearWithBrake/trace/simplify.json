@@ -13,6 +13,7 @@
         "inputs": 0,
         "discrete": 1,
         "continuous_equations": 44,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -32,6 +33,7 @@
         "inputs": 0,
         "discrete": 1,
         "continuous_equations": 44,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": null,
@@ -51,6 +53,7 @@
         "inputs": 0,
         "discrete": 1,
         "continuous_equations": 44,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": {
@@ -62,6 +65,7 @@
         "inputs": 0,
         "discrete": 1,
         "continuous_equations": 44,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "sources": [
@@ -113,168 +117,196 @@
       "rewritten": [
         {
           "owner": 0,
+          "row": 0,
           "source_owner": 0,
           "before_equation": "0 = motor.phi - (motor.flange.phi - motor.phi_support)",
           "after_equation": "0 = motor.phi - (rotor.phi - motor.phi_support)"
         },
         {
           "owner": 3,
+          "row": 3,
           "source_owner": 3,
           "before_equation": "0 = motor.tau - -motor.flange.tau",
           "after_equation": "0 = motor.tau + motor.flange.tau"
         },
         {
           "owner": 4,
+          "row": 4,
           "source_owner": 4,
           "before_equation": "0 = motor.tau - motor.tau_constant",
           "after_equation": "0 = -motor.flange.tau - motor.tau_constant"
         },
         {
           "owner": 5,
+          "row": 5,
           "source_owner": 5,
           "before_equation": "0 = rotor.phi - rotor.flange_a.phi",
           "after_equation": "0 = rotor.flange_a.phi - rotor.phi"
         },
         {
           "owner": 6,
+          "row": 6,
           "source_owner": 6,
           "before_equation": "0 = rotor.phi - rotor.flange_b.phi",
           "after_equation": "0 = rotor.flange_b.phi - rotor.phi"
         },
         {
           "owner": 9,
+          "row": 9,
           "source_owner": 9,
           "before_equation": "0 = rotor.J*rotor.a - (rotor.flange_a.tau + rotor.flange_b.tau)",
           "after_equation": "0 = rotor.J*rotor.a - (-motor.flange.tau + rotor.flange_b.tau)"
         },
         {
           "owner": 11,
+          "row": 11,
           "source_owner": 11,
           "before_equation": "0 = gear.phi_a - (gear.flange_a.phi - gear.phi_support)",
           "after_equation": "0 = gear.phi_a - (rotor.phi - gear.phi_support)"
         },
         {
           "owner": 12,
+          "row": 12,
           "source_owner": 12,
           "before_equation": "0 = gear.phi_b - (gear.flange_b.phi - gear.phi_support)",
           "after_equation": "0 = gear.phi_b - (load.phi - gear.phi_support)"
         },
         {
           "owner": 14,
+          "row": 14,
           "source_owner": 14,
           "before_equation": "0 = 0 - (gear.ratio*gear.flange_a.tau + gear.flange_b.tau)",
           "after_equation": "0 = 0 - (gear.ratio*-rotor.flange_b.tau + gear.flange_b.tau)"
         },
         {
           "owner": 15,
+          "row": 15,
           "source_owner": 15,
           "before_equation": "0 = load.phi - load.flange_a.phi",
           "after_equation": "0 = load.flange_a.phi - load.phi"
         },
         {
           "owner": 16,
+          "row": 16,
           "source_owner": 16,
           "before_equation": "0 = load.phi - load.flange_b.phi",
           "after_equation": "0 = load.flange_b.phi - load.phi"
         },
         {
           "owner": 19,
+          "row": 19,
           "source_owner": 19,
           "before_equation": "0 = load.J*load.a - (load.flange_a.tau + load.flange_b.tau)",
           "after_equation": "0 = load.J*load.a - (-gear.flange_b.tau + load.flange_b.tau)"
         },
         {
           "owner": 20,
+          "row": 20,
           "source_owner": 20,
           "before_equation": "0 = spring.phi_rel - (spring.flange_b.phi - spring.flange_a.phi)",
           "after_equation": "0 = spring.phi_rel - (spring.flange_b.phi - load.phi)"
         },
         {
           "owner": 24,
+          "row": 24,
           "source_owner": 24,
           "before_equation": "0 = spring.flange_a.tau - -spring.tau",
           "after_equation": "0 = spring.flange_a.tau + spring.tau"
         },
         {
           "owner": 29,
+          "row": 29,
           "source_owner": 29,
           "before_equation": "0 = frame.flange.phi - frame.phi0",
           "after_equation": "0 = spring.flange_b.phi - frame.phi0"
         },
         {
           "owner": 31,
+          "row": 31,
           "source_owner": 31,
           "before_equation": "0 = brakeTorque.flange.tau - -brakeTorque.tau",
           "after_equation": "0 = brakeTorque.tau + brakeTorque.flange.tau"
         },
         {
           "owner": 32,
+          "row": 32,
           "source_owner": 32,
           "before_equation": "0 = brakeTorque.tau - if braking then if load.w > 0 then -brakeForce else brakeForce else 0",
           "after_equation": "0 = -brakeTorque.flange.tau - if braking then if load.w > 0 then -brakeForce else brakeForce else 0"
         },
         {
           "owner": 33,
+          "row": 33,
           "source_owner": 33,
           "before_equation": "0 = motor.flange.tau + rotor.flange_a.tau",
           "after_equation": "0 = rotor.flange_a.tau + motor.flange.tau"
         },
         {
           "owner": 34,
+          "row": 34,
           "source_owner": 34,
           "before_equation": "0 = rotor.flange_b.tau + gear.flange_a.tau",
           "after_equation": "0 = gear.flange_a.tau + rotor.flange_b.tau"
         },
         {
           "owner": 35,
+          "row": 35,
           "source_owner": 35,
           "before_equation": "0 = gear.flange_b.tau + load.flange_a.tau",
           "after_equation": "0 = load.flange_a.tau + gear.flange_b.tau"
         },
         {
           "owner": 36,
+          "row": 36,
           "source_owner": 36,
           "before_equation": "0 = load.flange_b.tau + spring.flange_a.tau + brakeTorque.flange.tau",
           "after_equation": "0 = load.flange_b.tau + -spring.tau + brakeTorque.flange.tau"
         },
         {
           "owner": 37,
+          "row": 37,
           "source_owner": 37,
           "before_equation": "0 = spring.flange_b.tau + frame.flange.tau",
           "after_equation": "0 = frame.flange.tau + spring.tau"
         },
         {
           "owner": 38,
+          "row": 38,
           "source_owner": 38,
           "before_equation": "0 = motor.flange.phi - rotor.flange_a.phi",
           "after_equation": "0 = motor.flange.phi - rotor.phi"
         },
         {
           "owner": 39,
+          "row": 39,
           "source_owner": 39,
           "before_equation": "0 = rotor.flange_b.phi - gear.flange_a.phi",
           "after_equation": "0 = gear.flange_a.phi - rotor.phi"
         },
         {
           "owner": 40,
+          "row": 40,
           "source_owner": 40,
           "before_equation": "0 = gear.flange_b.phi - load.flange_a.phi",
           "after_equation": "0 = gear.flange_b.phi - load.phi"
         },
         {
           "owner": 41,
+          "row": 41,
           "source_owner": 41,
           "before_equation": "0 = load.flange_b.phi - spring.flange_a.phi",
           "after_equation": "0 = spring.flange_a.phi - load.phi"
         },
         {
           "owner": 42,
+          "row": 42,
           "source_owner": 42,
           "before_equation": "0 = spring.flange_a.phi - brakeTorque.flange.phi",
           "after_equation": "0 = brakeTorque.flange.phi - load.phi"
         },
         {
           "owner": 43,
+          "row": 43,
           "source_owner": 43,
           "before_equation": "0 = spring.flange_b.phi - frame.flange.phi",
           "after_equation": "0 = frame.flange.phi - spring.flange_b.phi"
@@ -294,6 +326,7 @@
         "inputs": 0,
         "discrete": 1,
         "continuous_equations": 44,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "after": {
@@ -305,6 +338,7 @@
         "inputs": 0,
         "discrete": 1,
         "continuous_equations": 44,
+        "continuous_families": 0,
         "initialization_equations": 0
       },
       "sources": [
@@ -356,18 +390,21 @@
       "rewritten": [
         {
           "owner": 0,
+          "row": 0,
           "source_owner": 0,
           "before_equation": "0 = motor.phi - (rotor.phi - motor.phi_support)",
           "after_equation": "0 = motor.phi - (rotor.phi - 0)"
         },
         {
           "owner": 11,
+          "row": 11,
           "source_owner": 11,
           "before_equation": "0 = gear.phi_a - (rotor.phi - gear.phi_support)",
           "after_equation": "0 = gear.phi_a - (rotor.phi - 0)"
         },
         {
           "owner": 12,
+          "row": 12,
           "source_owner": 12,
           "before_equation": "0 = gear.phi_b - (load.phi - gear.phi_support)",
           "after_equation": "0 = gear.phi_b - (load.phi - 0)"

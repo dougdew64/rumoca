@@ -22,11 +22,28 @@ use serde_json::{Value, json};
 pub struct Rewritten {
     /// Its owner ordinal in the transform's output.
     pub owner: usize,
+    /// Its first scalar row in that output, the `k` every other pane spells `f_x[k]`.
+    /// Rumoca recorded it during the run (`RewrittenEquation::row`); the owner
+    /// ordinal is not a row once a family or array residual owns several rows.
+    /// `None` when Rumoca could not count it, or the record predates the field.
+    pub row: Option<usize>,
     /// The owner of the DAE stage's system it descends from, through every earlier
     /// transform's recorded map; `None` when some map is missing.
     pub dae_owner: Option<usize>,
     pub before: String,
     pub after: String,
+}
+
+impl Rewritten {
+    /// Its name on both surfaces: `f_x[k]` for its first scalar row, as the other
+    /// panes spell an equation. Without a recorded row it is named by owner ordinal,
+    /// in words, because `f_x[owner]` would claim a row it may not be.
+    pub fn label(&self) -> String {
+        match self.row {
+            Some(row) => format!("f_x[{row}]"),
+            None => format!("owner {}", self.owner),
+        }
+    }
 }
 
 /// One of the four source transforms, as it ran.
@@ -165,10 +182,15 @@ impl SimplifyView {
             return None;
         }
         // Each system's owner → the DAE stage's owner; `None` once a map is missing.
-        // The first transform's input is the DAE stage's system itself.
-        let mut to_dae: Option<Vec<usize>> = transforms[0]["before"]["continuous_equations"]
+        // The first transform's input is the DAE stage's system itself, whose owners
+        // are its residual equations AND its structured families: seeding from the
+        // residuals alone (as until 2026-12-09) cut the map short by one entry per
+        // family, so an owner after a family lost its back-link.
+        let before = &transforms[0]["before"];
+        let mut to_dae: Option<Vec<usize>> = before["continuous_equations"]
             .as_u64()
-            .map(|n| (0..n as usize).collect());
+            .zip(before["continuous_families"].as_u64())
+            .map(|(equations, families)| (0..(equations + families) as usize).collect());
         let mut out = Vec::new();
         for t in transforms {
             let changed = t["changed"].as_bool().unwrap_or(false);
@@ -186,6 +208,7 @@ impl SimplifyView {
                     let source_owner = r["source_owner"].as_u64().map(|n| n as usize);
                     Rewritten {
                         owner: r["owner"].as_u64().unwrap_or_default() as usize,
+                        row: r["row"].as_u64().map(|n| n as usize),
                         dae_owner: source_owner
                             .and_then(|s| input_to_dae.as_ref()?.get(s).copied()),
                         before: str_of(&r["before_equation"]),
@@ -349,7 +372,7 @@ impl SimplifyView {
                 "heading": t.heading(),
                 "changed": t.changed,
                 "rewritten": t.rewritten.iter().map(|r| json!({
-                    "owner": r.owner, "dae_owner": r.dae_owner,
+                    "owner": r.owner, "label": r.label(), "dae_owner": r.dae_owner,
                     "before": r.before, "after": r.after,
                 })).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
@@ -374,7 +397,7 @@ mod tests {
     /// `src.i` onto `L.i` and rewrites equation 1, and constant folding then rewrites the
     /// equation the quotient's output owner 1 became — which came from the DAE's owner 1.
     fn stage() -> Value {
-        let shape = |n: u64| json!({ "continuous_equations": n });
+        let shape = |n: u64| json!({ "continuous_equations": n, "continuous_families": 0 });
         json!({
             "transforms": [
                 { "transform": "fold_evaluable_parameters", "what_it_does": "folds",
@@ -419,6 +442,36 @@ mod tests {
             "{summary}"
         );
         assert!(summary.contains("kept its 3 equations"), "{summary}");
+    }
+
+    /// **A family in the DAE stage's system is an owner too, and a rewrite is named by
+    /// its row.** The map from Simplify's owners to the DAE's was seeded from the residual
+    /// count alone, so with one family among three owners an owner past it had no entry;
+    /// and a rewrite was labelled `f_x[owner]`, a row it was not (2026-12-09).
+    #[test]
+    fn a_family_is_an_owner_and_a_rewrite_is_named_by_its_row() {
+        let mut stage = stage();
+        // The first transform's input: 2 residuals and 1 family, still 3 owners.
+        stage["transforms"][0]["before"] =
+            json!({ "continuous_equations": 2, "continuous_families": 1 });
+        stage["transforms"][2]["rewritten"][0]["row"] = json!(9);
+        let view = SimplifyView::build(&stage).unwrap();
+        let folded = &view.transforms[2].rewritten[0];
+        assert_eq!(
+            folded.dae_owner,
+            Some(1),
+            "the owner past the family keeps its link"
+        );
+        assert_eq!(folded.label(), "f_x[9]");
+        assert_eq!(
+            view.transforms[1].rewritten[0].label(),
+            "owner 1",
+            "without a recorded row it is named by ordinal, in words, not as a row",
+        );
+        assert_eq!(
+            view.to_json()["transforms"][2]["rewritten"][0]["label"],
+            "f_x[9]"
+        );
     }
 
     /// **A transform whose rebuild recorded no map breaks the way back, and says so** —
