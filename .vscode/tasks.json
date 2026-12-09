@@ -5,6 +5,38 @@
   "version": "2.0.0",
   "tasks": [
     {
+      // Builds `hrw/examples/instantiate_walk.rs` for the "Step through Instantiate"
+      // launch configs. Its own target directory (target/debug-walk) and settings, so
+      // your normal builds are untouched. Each setting is needed for stepping:
+      //   opt-level=0          variables are not optimised away; lines step in order
+      //   debug=2 (+ "*")      full variable info; the dev profile keeps line tables only
+      //   split-debuginfo=off  lldb shows only arguments, no locals, when the
+      //                        variable info sits in separate .dwo files (gdb copes)
+      //   frame pointers       lldb cannot unwind the call stack through Rumoca's large
+      //                        unoptimised frames without them
+      // All four were found by testing on 2026-12-05. The first build takes about 9
+      // minutes; later ones rebuild only what changed.
+      "label": "build instantiate_walk (stepping)",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "build", "-p", "hrw", "--example", "instantiate_walk",
+        "--config", "profile.dev.opt-level=0",
+        "--config", "profile.dev.debug=2",
+        "--config", "profile.dev.split-debuginfo=\"off\"",
+        "--config", "profile.dev.package.\"*\".debug=2"
+      ],
+      "options": {
+        "env": {
+          "CARGO_TARGET_DIR": "${workspaceFolder}/target/debug-walk",
+          "RUSTFLAGS": "-C force-frame-pointers=yes"
+        }
+      },
+      "group": "build",
+      "problemMatcher": ["$rustc"],
+      "presentation": { "reveal": "always", "panel": "shared" }
+    },
+    {
       "label": "cargo build -p hrw",
       "type": "shell",
       "command": "cargo",
