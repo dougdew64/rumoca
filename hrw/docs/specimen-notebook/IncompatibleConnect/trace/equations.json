@@ -1,5 +1,6 @@
 {
   "n_equations": 3,
+  "n_families": 0,
   "groups": [
     {
       "category": "Potential equality",
@@ -10,6 +11,8 @@
         {
           "id": "f_x[0]",
           "index": 0,
+          "rows": 1,
+          "structured": false,
           "text": "0 = a.v - b.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": [
@@ -27,6 +30,8 @@
         {
           "id": "f_x[1]",
           "index": 1,
+          "rows": 1,
+          "structured": false,
           "text": "0 = a.i",
           "origin": "generated DAE object (unconnected-flow equation)",
           "source_lines": [
@@ -36,6 +41,8 @@
         {
           "id": "f_x[2]",
           "index": 2,
+          "rows": 1,
+          "structured": false,
           "text": "0 = a.i",
           "origin": "generated DAE object (unconnected-flow equation)",
           "source_lines": [

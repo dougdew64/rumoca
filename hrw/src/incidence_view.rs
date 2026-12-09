@@ -265,6 +265,49 @@ impl IncidenceMatrix {
         let mut blt_blocks = Vec::new();
         if let Some(blocks) = report.get("blocks").and_then(Value::as_array) {
             for b in blocks {
+                // **A structured family is several blocks in one report entry.**
+                //
+                // Rumoca reports a regular equation family compactly — "whose rows
+                // are each their own scalar block" (`BlockReport::StructuredScalar`)
+                // — naming no equation and no unknown, only the incidence rows it
+                // covers (`first_row`, `row_count`). This reader knew `coupled` and
+                // the `equation`/`unknown` pair of a scalar block, so a family read as
+                // a block naming `""` and `""`: dropped, and reported as a matrix
+                // INCOMPLETE through HRW's fault. Found 2026-12-09 on
+                // CartesianPendulum's prepared system, whose rows 9–10 are one.
+                //
+                // Each covered row is drawn as its own single block with the unknown
+                // the matching gave it, which is what Rumoca says the family is.
+                if b.get("kind").and_then(Value::as_str) == Some("structured_scalar") {
+                    let range = b
+                        .get("first_row")
+                        .and_then(Value::as_u64)
+                        .zip(b.get("row_count").and_then(Value::as_u64));
+                    let Some((first, count)) = range else {
+                        problems.push(
+                            "a structured family's BLT block carries no row range \
+                             (`first_row`/`row_count`), so its rows cannot be placed \u{2014} \
+                             it is not drawn"
+                                .to_owned(),
+                        );
+                        continue;
+                    };
+                    for row in first as usize..(first + count) as usize {
+                        match matched_col.get(row).copied().flatten() {
+                            Some(col) => blt_blocks.push(BltOverlay {
+                                eq_indices: vec![row],
+                                var_indices: vec![col],
+                                coupled: false,
+                            }),
+                            None => problems.push(format!(
+                                "a structured family's BLT block covers row {row}, which \
+                                 has no matched unknown in this matrix \u{2014} that row's \
+                                 block is not drawn"
+                            )),
+                        }
+                    }
+                    continue;
+                }
                 let coupled = b.get("kind").and_then(Value::as_str) == Some("coupled");
                 let (eq_names, var_names) = if coupled {
                     (str_vec(b.get("equations")), str_vec(b.get("unknowns")))
@@ -905,6 +948,64 @@ mod tests {
         assert_eq!(mat.matched_col[0], Some(0)); // f_x[0] -> der(x) = col 0
         assert_eq!(mat.matched_col[1], Some(1)); // f_x[1] -> y = col 1
         assert_eq!(mat.matched_col[2], None); // f_x[2] unmatched
+    }
+
+    /// **A structured family's BLT block is read, not dropped.** Rumoca reports a
+    /// regular family compactly, by the rows it covers and with no names; this reader
+    /// used to treat it as a scalar block named `""`, drop it, and call the matrix
+    /// INCOMPLETE (CartesianPendulum's prepared system, 2026-12-09). Each covered row
+    /// is its own single block, with the unknown the matching gave it.
+    #[test]
+    fn a_structured_family_block_is_one_single_block_per_row() {
+        let mut report = report_with_matching();
+        report["matching"] = json!([
+            { "equation": "f_x[0]", "unknown": "der(x)" },
+            { "equation": "f_x[1]", "unknown": "y" },
+            { "equation": "f_x[2]", "unknown": "z" },
+        ]);
+        report["blocks"] = json!([
+            { "kind": "structured_scalar", "size": 2, "origin": "f_x[0] (der(x[i]) = -x[i])",
+              "point_count": 2, "equations_per_point": 1, "first_row": 0, "row_count": 2 },
+            { "kind": "scalar", "size": 1, "equation": "f_x[2]", "id": "f_x[2]", "unknown": "z" },
+        ]);
+        let mat = IncidenceMatrix::from_report(&report).unwrap();
+        assert!(mat.problems.is_empty(), "read cleanly: {:?}", mat.problems);
+        let blocks: Vec<(Vec<usize>, Vec<usize>, bool)> = mat
+            .blt_blocks
+            .iter()
+            .map(|b| (b.eq_indices.clone(), b.var_indices.clone(), b.coupled))
+            .collect();
+        assert_eq!(
+            blocks,
+            vec![
+                (vec![0], vec![0], false),
+                (vec![1], vec![1], false),
+                (vec![2], vec![2], false),
+            ],
+        );
+
+        // The must-fire halves: a family with no row range, and a covered row the
+        // matching left unmatched, are each reported rather than silently drawn short.
+        report["blocks"] = json!([{ "kind": "structured_scalar", "origin": "f_x[0] (…)" }]);
+        let mat = IncidenceMatrix::from_report(&report).unwrap();
+        assert_eq!(mat.problems.len(), 1, "{:?}", mat.problems);
+        assert!(
+            mat.problems[0].contains("no row range"),
+            "{:?}",
+            mat.problems
+        );
+
+        report["matching"] = json!([{ "equation": "f_x[0]", "unknown": "der(x)" }]);
+        report["blocks"] = json!([
+            { "kind": "structured_scalar", "first_row": 0, "row_count": 2 },
+        ]);
+        let mat = IncidenceMatrix::from_report(&report).unwrap();
+        assert_eq!(mat.blt_blocks.len(), 1);
+        assert!(
+            mat.problems.iter().any(|p| p.contains("covers row 1")),
+            "{:?}",
+            mat.problems
+        );
     }
 
     #[test]

@@ -68,9 +68,18 @@ pub(crate) const WHY_HOVER: &str = "Why the Kind column says what it says. A var
      itself.";
 
 /// The sheet's first line: equations and the variable counts.
+///
+/// Structured families are named beside the equations when there are any: they are
+/// listed in the sheet, and "0 continuous equations" alone over ArrayFamily's one
+/// family of 8 rows read as an empty system (2026-12-09).
 pub(crate) fn header_line(sheet: &EquationSheet) -> String {
+    let families = match sheet.n_families {
+        0 => String::new(),
+        1 => " and 1 structured family".to_owned(),
+        n => format!(" and {n} structured families"),
+    };
     format!(
-        "{} continuous equations   |   {} states, {} algebraics, {} parameters",
+        "{} continuous equations{families}   |   {} states, {} algebraics, {} parameters",
         sheet.n_equations, sheet.n_states, sheet.n_algebraics, sheet.n_parameters,
     )
 }
@@ -92,7 +101,7 @@ pub(crate) fn extras_line(sheet: &EquationSheet) -> Option<String> {
 
 /// An equation row's hover: its id and origin.
 pub(crate) fn equation_hover(eq: &crate::equation_sheet::FormattedEquation) -> String {
-    format!("f_x[{}] \u{2014} {}", eq.index, &eq.origin)
+    format!("{} \u{2014} {}", eq.rows_label(), &eq.origin)
 }
 
 /// The hover on a source line number that links into the sheet.
@@ -468,6 +477,9 @@ mod tests {
     fn eq(index: usize, text: &str, category: EquationCategory) -> FormattedEquation {
         FormattedEquation {
             index,
+            row: index,
+            rows: 1,
+            structured: false,
             text: text.to_string(),
             origin: "test".to_string(),
             category,

@@ -1179,9 +1179,16 @@ pub fn check_f6(
     dae: &rumoca_ir_dae::Dae,
 ) -> Vec<String> {
     let mut v = Vec::new();
-    // `continuous_equation_count()` is the 0.10.0 spelling of the old
-    // `dae.continuous.equations.len()`; both count scalar residual rows.
-    let n_eq = dae.inspect(|view| view.continuous_equation_count());
+    // `continuous_equation_count()` counts residual EQUATIONS, not scalar rows (an
+    // array residual or a structured family owns several rows). The sheet lists
+    // every continuous owner: residuals keyed by their index `0..n_eq`, and since
+    // 2026-12-09 structured families keyed after them, `n_eq..n_eq + n_fam`.
+    let (n_eq, n_fam) = dae.inspect(|view| {
+        (
+            view.continuous_equation_count(),
+            view.continuous_family_count(),
+        )
+    });
 
     if let Some(sheet) = sheet {
         if sheet.n_equations != n_eq {
@@ -1190,6 +1197,13 @@ pub fn check_f6(
                 sheet.n_equations,
             ));
         }
+        if sheet.n_families != n_fam {
+            v.push(format!(
+                "equation sheet reports {} structured families, the DAE has {n_fam}",
+                sheet.n_families,
+            ));
+        }
+        let n_eq = n_eq + n_fam;
         // Every equation exactly once, by index — a sheet that grouped one
         // equation twice and dropped another would keep the count right.
         let mut seen: BTreeMap<usize, usize> = BTreeMap::new();

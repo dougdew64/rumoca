@@ -1,6 +1,27 @@
 {
   "n_equations": 0,
-  "groups": [],
+  "n_families": 1,
+  "groups": [
+    {
+      "category": "Component equations",
+      "family": null,
+      "description": "Equations from component instances (their equation sections)",
+      "n": 1,
+      "equations": [
+        {
+          "id": "f_x[0]",
+          "index": 0,
+          "rows": 8,
+          "structured": true,
+          "text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
+          "origin": "source DAE object",
+          "source_lines": [
+            25
+          ]
+        }
+      ]
+    }
+  ],
   "counts": {
     "states": 1,
     "algebraics": 0,
@@ -14,7 +35,10 @@
     {
       "id": "x",
       "kind": "state",
-      "derivative_evidence": null,
+      "derivative_evidence": {
+        "equation_id": "f_x[0]",
+        "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>"
+      },
       "start": "1",
       "unit": null
     }

@@ -10,7 +10,7 @@ explanations** — that distinction governs everything below.
 > Doug retired Lab mode on 2026-12-04 (*"it never really worked all that well"*), and HRW's UI
 > modes with it; the account is in `../architecture.md` (*Lab mode — removed 2026-12-04*) and
 > `../../DECISIONS.md`. **The lab files remain as Markdown, read here in the editor, until their
-> useful content is folded into the guide's chapters.** An `hrw://lab/…` link still parses; HRW
+> useful content is folded into the guide's chapters.** A lab link (the `hrw://lab` scheme) still parses; HRW
 > answers it with a notice naming the file. Where the rest of this file speaks of picking a lab
 > in HRW or of the lab panel, it describes that retired surface.
 
