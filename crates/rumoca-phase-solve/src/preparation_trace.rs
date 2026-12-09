@@ -64,6 +64,10 @@ pub struct DaeShape {
     /// (`continuous_equation_count`). A structured equation family is not
     /// counted here, so this is not the number of scalar rows.
     pub continuous_equations: usize,
+    /// Structured equation families (`continuous_family_count`). With
+    /// `continuous_equations` this is the number of continuous owners, the space
+    /// [`RewrittenEquation::owner`] and an owner map index.
+    pub continuous_families: usize,
     /// Entries in the initialization equation partition.
     pub initialization_equations: usize,
 }
@@ -75,6 +79,7 @@ impl DaeShape {
         model.inspect(|view| {
             let mut shape = Self {
                 continuous_equations: view.continuous_equation_count(),
+                continuous_families: view.continuous_family_count(),
                 initialization_equations: view.initialization_equation_count(),
                 ..Self::default()
             };
@@ -131,6 +136,13 @@ pub enum SelectionRoute {
 pub struct RewrittenEquation {
     /// Its owner ordinal in the system the transform returned.
     pub owner: usize,
+    /// The first scalar row it occupies in that system: the `k` a structural
+    /// `EquationRef` (`f_x[k]`) names. Equal to `owner` only while every earlier
+    /// owner is one scalar row; a structured family or an array-valued residual
+    /// owns several. The system exists only during preparation, so the row is
+    /// recorded here rather than recomputed by a reader. `None` if an earlier
+    /// owner's scalar count could not be read.
+    pub row: Option<usize>,
     /// The owner of the transform's input it was rebuilt from.
     pub source_owner: usize,
     /// The input owner's equation, rendered.
@@ -261,6 +273,31 @@ fn compose_owner_maps(maps: Vec<Vec<usize>>, output: &dae::Dae) -> Option<Vec<us
         .collect()
 }
 
+/// Each continuous owner's first scalar row, in owner order: the running sum of the
+/// owners' scalar rows, by the rule `lower::continuous_scalar_row_count` uses. Once an
+/// owner's count cannot be read, it and every later owner are `None` rather than a
+/// guess.
+fn first_rows(model: &dae::Dae) -> Vec<Option<usize>> {
+    model.inspect(|view| {
+        let mut next = Some(0usize);
+        view.continuous_owners()
+            .map(|owner| {
+                let first = next;
+                let rows = match owner {
+                    dae::ContinuousOwnerView::Residual { equation, .. } => view
+                        .expression(equation.residual())
+                        .and_then(|expression| expression.value_type().scalar_count()),
+                    dae::ContinuousOwnerView::Structured { family, .. } => {
+                        Some(family.scalar_rows() as usize)
+                    }
+                };
+                next = next.zip(rows).and_then(|(at, rows)| at.checked_add(rows));
+                first
+            })
+            .collect()
+    })
+}
+
 /// The output residuals whose rendered text differs from the input owner each was
 /// rebuilt from.
 fn rewritten_equations(
@@ -285,6 +322,7 @@ fn rewritten_equations(
     };
     let before = render(input);
     let after = render(output);
+    let rows = first_rows(output);
     sources
         .iter()
         .enumerate()
@@ -293,6 +331,7 @@ fn rewritten_equations(
             let before = before.get(source_owner)?.as_ref()?;
             (before != after).then(|| RewrittenEquation {
                 owner,
+                row: rows.get(owner).copied().flatten(),
                 source_owner,
                 before: before.clone(),
                 after: after.clone(),
