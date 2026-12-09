@@ -37,15 +37,12 @@ work can be offered upstream.
 
 | | What you get |
 |---|---|
-| **Eleven pipeline stages** | Parse → Resolve → Instantiate → Typecheck → Flatten → DAE → Index reduction → Initialization → Events → Solve lowering → Simulation, each with its IR inspectable and diffed against the previous stage |
-| **Eight animated algorithms** | Matching, Tarjan/BLT, index reduction, tearing, alias elimination, IC planning, connection expansion, solver stepping |
-| **Live debugger stepping** | The real algorithm pauses at each step; the animation follows. Not a re-implementation — the actual Rumoca code |
-| **Source ↔ equation traceability** | Click a variable in Modelica source, see where it went; click a flat equation, see the line it came from |
-| **A verified corpus** | F1-F9 fidelity checks over **2,614 of the 2,626 MSL models**, all green |
-
-> <!-- CAPTURE 2 — still, PNG. The stage tabs with a cross-stage diff highlight visible.
->      Source: fixture lab `node-pointing.md`, stop 1. -->
-> *[stage-view capture pending]*
+| **Thirteen stage tabs** | Parse → Resolve → Instantiate → Typecheck → Flatten → DAE → Simplify → Structural → Index reduction → Initialization → Events → Solve lowering → Simulation. Each shows its IR as a tree and says what the stage did to its input. Simplify, Structural and Index reduction show the steps solve lowering's preparation took, in the run that simulates |
+| **Six animated algorithms** | Matching, Tarjan/BLT, index reduction, tearing, connection expansion and `pre()` lowering, each replaying the steps Rumoca recorded during the compile |
+| **Live debugger stepping** | For five of the six (not `pre()` lowering): the real algorithm pauses at each step and the animation follows. Not a re-implementation — the actual Rumoca code |
+| **Source ↔ equation traceability** | Find a variable and see where it went in every stage; click a DAE equation and see the source line it came from |
+| **A compilation report** | Any compile exported as one self-contained page with the same stage tabs and views, opened in VS Code beside the chat |
+| **A verified corpus** | Fidelity checks over **2,776 MSL models**, zero violations |
 
 ## Does it tell the truth?
 
@@ -53,26 +50,21 @@ work can be offered upstream.
 feature that breaks gets noticed, while a view that quietly misreports looks exactly like a
 view that works.
 
-So HRW checks itself against the compiler it observes. Nine invariants — **HRW must invent
-nothing and omit nothing** — run at two scales: the curated specimens on every commit, and the
-full Modelica Standard Library before anything is published.
+So HRW checks itself against the compiler it observes. Eight checks (F2–F7, F9 and F10) —
+**HRW must invent nothing and omit nothing** — run at two scales: the curated specimens on every
+commit, and the full Modelica Standard Library before anything is published.
 
-- **2,614 of 2,626 MSL models, zero violations**
-  ([`docs/reports/msl-fidelity-report.csv`](docs/reports/msl-fidelity-report.csv), with
+- **2,776 MSL models checked, zero violations** (the 2026-12-03 sweep,
+  [`docs/reports/msl-fidelity-report.csv`](docs/reports/msl-fidelity-report.csv), with
   [provenance](docs/reports/msl-fidelity-report.meta.json))
-- The remaining 12 exceeded this machine's memory or the run's time limit, and the artifact
+- 15 more exceeded the run's per-process memory ceiling and were **not checked**; the artifact
   **says so** rather than omitting them
-- **It found two real bugs in HRW itself** — both weeks old, both introduced by ordinary work,
-  neither suspected by anyone
+- **The first sweep found two real bugs in HRW itself** — both weeks old, both introduced by
+  ordinary work, neither suspected by anyone
 
 **What it does not establish**, stated plainly because one visible overreach costs more than
 several missing checks: that *Rumoca* is correct — only that HRW agrees with it — and nothing
 about the rendered UI. See [`docs/fidelity-plan.md`](docs/fidelity-plan.md).
-
-> <!-- CAPTURE 3 — still or short GIF: an animation stepping in the debugger, VS Code and
->      HRW side by side, breakpoint visibly hit.
->      This is the capability nothing else in this space has. -->
-> *[live-trace capture pending]*
 
 ## Built to work *with* a reasoner
 
@@ -84,15 +76,16 @@ description of what you are looking at. The explanation comes from a reasoner th
 description. Neither half is asked to do the other's work, and **what HRW emits is exact rather
 than approximate**: a missing fact is recoverable, a false one is not.
 
-The channel runs both ways. Claude can compose a *lab* — a sequence of clickable stops through
-HRW's own views — to answer a question that prose alone cannot.
+The channel runs both ways. Claude can answer with a *walk-through* — a sequence of stops
+through a compilation report, each checked to resolve before the page is written — or with a
+chapter of the guide ([`docs/guide/`](docs/guide/)), when a question needs more than prose.
 
 ---
 
 ## Getting started
 
 **[`docs/setup-windows.md`](docs/setup-windows.md)** — from a bare Windows box to a running
-app, and on to live-trace debugging. The short version:
+app, and on to live-trace debugging; its last section covers Linux (Fedora). The short version:
 
 ```powershell
 git clone https://github.com/dougdew64/rumoca.git && cd rumoca && git checkout hrw-rebase-0.11.0
@@ -120,11 +113,16 @@ whether it is live.
 ```
 hrw/
 ├── src/               # The application
+├── examples/          # Tools run with `cargo run -p hrw --example …`: the gate, trace generation, sweeps
+├── tests/             # Integration tests
 ├── specimens/         # Modelica models, authored in Wolfram System Modeler
+├── lib/               # Modelica libraries a test loads (PlanarMechanics)
 ├── vendor/msl/        # Gitignored — staged MSL 4.1.0
+├── vendor/katex/      # KaTeX (MIT), inlined into the guide's pages
 ├── vscode-extension/  # The HRW Debugger Bridge (out/ gitignored)
-├── docs/              # Charter, architecture, compiler phases, specimen notebook
-└── .hrw-bridge/       # Gitignored — runtime scratch for the Claude/debugger bridge
+├── scripts/           # One-off rename scripts and the System Modeler oracle
+├── docs/              # Charter, architecture, compiler phases, guide, specimen notebook
+└── .hrw-bridge/       # Gitignored — runtime scratch: reports, the Claude bridge, debugger state
 ```
 
 Build, run, and test from the **workspace root** with `-p hrw`, or from `hrw/` directly.
@@ -132,22 +130,16 @@ Build, run, and test from the **workspace root** with `-p hrw`, or from `hrw/` d
 ---
 
 <!-- ============================================================================
-     CAPTURE PLAN — read before shooting anything.
+     CAPTURES — read before shooting anything.
 
-     Take captures AT FIXTURE-LAB STOPS, not at arbitrary moments. A fixture
-     lab already declares what should be on screen in violable terms, and
-     `fixture_lab_links_all_resolve` runs over it on every test run. That makes
-     a stale screenshot DETECTABLE: walking the lab is the check. A capture
-     taken at an arbitrary moment has no such property — and screenshots are
-     exactly the kind of regenerable-but-unchecked content this project keeps
-     getting burned by. Claude cannot regenerate a screenshot.
-
-     Available fixture labs (docs/fixture-labs/):
-       camera-aiming.md                — canvas camera aiming
-       frame-seeking.md                — stopping an animation on a given frame
-       node-pointing.md                — pointing at a tree node, and following
-       structural-vs-numerical-rank.md — cross-platform: HRW, then a notebook
-       the-oracle.md                   — Rumoca vs System Modeler disagreeing
+     The two screenshots above (docs/images/) were taken by Doug on 2026-12-09:
+     CartesianPendulum in egui with x and y plotted, and its exported report in
+     VS Code beside the chat, after asking "What did index reduction do for this
+     equation?" about row 4 of the After incidence. Nothing checks a screenshot
+     against the current UI, and Claude cannot regenerate one, so RETAKE them
+     when the views they show change. (Captures used to be taken at fixture-lab
+     stops, which made a stale one detectable; HRW stopped showing labs on
+     2026-12-04, so that check is gone.)
 
      GitHub's video rules, which are specific:
        - A committed .mp4 referenced by a RELATIVE PATH does NOT play inline;
@@ -160,20 +152,15 @@ Build, run, and test from the **workspace root** with `-p hrw`, or from `hrw/` d
        - So: GIF for the short hero loop; uploaded MP4 for anything narrated or
          longer than ~10 seconds.
 
-     AUDIENCE — OPEN, and deliberately not settled here. The two want opposite
-     first images:
-       - A Rumoca maintainer asks "what does this show me about my compiler that
-         I could not otherwise see?" -> incidence matrix, Pantelides replay, the
-         2,614-model fidelity table.
-       - A learner asks "will this teach me the algorithms?" -> the animations,
-         the debugger sync, the specimen notebook.
-     docs/upstream-strategy.md ARGUES the maintainer framing should lead, since
-     HRW is the one deliverable that asks for maintenance burden. That is an
-     argument on the record, NOT a decision taken.
+     AUDIENCE. The opening Doug approved on 2026-12-09 leads with learning and
+     with asking by pointing. A Rumoca maintainer would ask instead "what does
+     this show me about my compiler that I could not otherwise see?" (the
+     incidence matrices, the reduction replay, the fidelity table), and
+     docs/upstream-strategy.md argues that framing should lead. That remains
+     an argument on the record, not a decision.
 
      The value case is a joint rewrite -- Doug supplies the learner judgement,
      which Claude cannot generate (DECISIONS.md, 2026-08-01, "the signal Claude
-     cannot generate"). Until then this file stays accurate and current, and
-     does NOT invest in persuasion: a value case written solo is the exact
-     artifact this project has watched fail.
+     cannot generate"). This file stays accurate and current, and does NOT
+     invest in persuasion written solo.
      ============================================================================ -->
