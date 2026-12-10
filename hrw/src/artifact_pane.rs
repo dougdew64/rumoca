@@ -36,7 +36,7 @@
 //! | [`Stage::err_with_details`] | `Failed` | **only** `{"error": …}` | the summary alone |
 //!
 //! So the test is not the outcome but whether the value carries anything **beyond**
-//! `error` — [`has_content_beside_the_error`], which is the question this module makes
+//! `error` — [`crate::error_blocks::has_content_beside_the_error`], which is the question this module makes
 //! checkable without an `App`.
 //!
 //! # A node link that does not resolve must SAY so
@@ -54,6 +54,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use crate::error_blocks::has_content_beside_the_error;
 use eframe::egui;
 use serde_json::Value;
 
@@ -105,21 +106,6 @@ pub(crate) struct ArtifactTree<'a> {
     /// a stale address paints nothing rather than misleading. `jump_target` moves the
     /// viewport, which is why only that one is validated.
     pub(crate) jump_highlight: Option<&'a [Seg]>,
-}
-
-/// Does this stage's value carry anything besides its error payload?
-///
-/// **The question that decides "beside" from "instead of"**, split out of the pane so it
-/// can be asserted without painting: `true` means a real IR is present and the summary
-/// folds above it, `false` means the value *is* the error and the summary fills the pane.
-///
-/// A stage with no value at all answers `false` — there is nothing to draw beside.
-pub(crate) fn has_content_beside_the_error(stage: &Stage) -> bool {
-    stage
-        .value
-        .as_ref()
-        .and_then(Value::as_object)
-        .is_some_and(|o| o.keys().any(|k| k != "error"))
 }
 
 /// Report whether a link's node path exists in the value about to be drawn.

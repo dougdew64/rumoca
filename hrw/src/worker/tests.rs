@@ -10175,7 +10175,7 @@ fn a_resolve_failure_reports_the_strict_runs_diagnostics() {
         "the Resolve tab must show the strict run's recovered class beside the error",
     );
     assert!(
-        crate::artifact_pane::has_content_beside_the_error(&stages.resolve),
+        crate::error_blocks::has_content_beside_the_error(&stages.resolve),
         "the pane must draw the tree, not the error alone",
     );
     assert_eq!(

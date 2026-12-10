@@ -305,6 +305,12 @@ impl Session {
         self.stages.iter().find(|s| s.kind == kind)
     }
 
+    /// The stage that stopped the pipeline, if one did. At most one can.
+    pub fn stopped_at(&self) -> Option<StageKind> {
+        let failed = |s: &&StageState| s.outcome == Outcome::Failed;
+        self.stages.iter().find(failed).map(|s| s.kind)
+    }
+
     /// The last stage that produced something and did not fail: where a finished compile
     /// opens.
     pub fn furthest_stage(&self) -> StageKind {

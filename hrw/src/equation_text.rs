@@ -130,6 +130,10 @@ impl Rendered {
     }
 }
 
+/// Where a serialized `Dae` keeps its continuous equations: residuals and structured
+/// families together, in owner order.
+pub(crate) const CONTINUOUS_OWNERS: &str = "storage.continuous_equation_operations";
+
 /// Renderings for the DAE stage, whose tree is the whole `Dae` serialized.
 ///
 /// # The keys are serde's, and on v0.10.0 every one of them changed
@@ -150,7 +154,7 @@ impl Rendered {
 /// from the struct.** That is the same discipline the previous version of this
 /// comment recorded, and for the same reason: a wrong key produces a map that
 /// silently never matches — no tooltip anywhere, indistinguishable from a stage
-/// with nothing renderable. `every_dae_rendering_lands_on_a_real_node` keeps
+/// with nothing renderable. `an_equations_row_names_that_equation_and_its_line` keeps
 /// them honest against a real compile.
 ///
 /// # What is rendered, and what is deliberately not
@@ -169,20 +173,35 @@ impl Rendered {
 pub fn for_dae(d: &dae::Dae) -> Rendered {
     let mut out = Rendered::default();
     d.inspect(|view| {
-        // Each arena is walked by index so the `[i]` in the path is the same
-        // ordinal serde wrote, which is what makes the two sides line up.
+        // **The owners, not the residuals.** Rumoca serializes a system's residuals and
+        // its structured families into one list, in owner order, so the `[i]` in the path
+        // is the owner's ordinal. Until 2026-12-10 this walked residuals alone, so a
+        // family's row had no text (and the ordinals agreed only because DAE construction
+        // happens to put residuals first).
         out.extend_rendered(
-            "storage.continuous_equation_operations",
-            (0..view.continuous_equation_count()).map(|i| {
-                view.continuous_equation(i)
-                    .map(|equation| crate::dae_expr_format::format_equation(view, equation))
+            CONTINUOUS_OWNERS,
+            view.continuous_owners().map(|owner| {
+                Some(match owner {
+                    dae::ContinuousOwnerView::Residual { equation, .. } => {
+                        crate::dae_expr_format::format_equation(view, equation)
+                    }
+                    dae::ContinuousOwnerView::Structured { family, .. } => {
+                        crate::dae_expr_format::format_family(view, family)
+                    }
+                })
             }),
         );
         out.extend_rendered(
             "storage.initialization_equation_operations",
-            (0..view.initialization_equation_count()).map(|i| {
-                view.initialization_equation(i)
-                    .map(|equation| crate::dae_expr_format::format_equation(view, equation))
+            view.initialization_owners().map(|owner| {
+                Some(match owner {
+                    dae::InitializationOwnerView::Residual { equation, .. } => {
+                        crate::dae_expr_format::format_equation(view, equation)
+                    }
+                    dae::InitializationOwnerView::Structured { family, .. } => {
+                        crate::dae_expr_format::format_family(view, family)
+                    }
+                })
             }),
         );
         out.extend_rendered(

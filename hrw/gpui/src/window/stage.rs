@@ -1,0 +1,463 @@
+//! The stage tabs, each stage's sub-tabs, and what they show.
+
+use super::*;
+use hrw::error_blocks::{Block, blocks, error_of, has_content_beside_the_error};
+
+impl HrwWindow {
+    pub(super) fn tab_row(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let can_run = self.session.can_simulate();
+        let log = tab(
+            "tab-log",
+            "Log",
+            "Log",
+            self.tab == Tab::Log,
+            rgb(theme::TEXT),
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.select(Tab::Log, cx)));
+        let stages = StageKind::COMPILATION.iter().enumerate().map(|(i, kind)| {
+            let kind = *kind;
+            let colour = self
+                .session
+                .stage(kind)
+                .map_or(rgb(theme::WEAK), |s| theme::outcome(s.outcome, s.has_value));
+            tab(
+                ("tab-stage", i),
+                kind.name(),
+                kind.name(),
+                self.tab == Tab::Stage(kind),
+                colour,
+            )
+            .when_some(stage_hover(kind), |t, text| t.tooltip(tip(text)))
+            .on_click(cx.listener(move |this, _, _, cx| this.select(Tab::Stage(kind), cx)))
+        });
+        let simulation = StageKind::Simulation;
+        let colour = match &self.session.run {
+            Run::None | Run::Going => rgb(theme::WEAK),
+            Run::Done(run) if run["simulated"] == true => {
+                theme::outcome(hrw::worker::Outcome::Ok, true)
+            }
+            Run::Done(_) => theme::outcome(hrw::worker::Outcome::Failed, false),
+        };
+        let run = tab(
+            "tab-simulation",
+            simulation.name(),
+            simulation.name(),
+            self.tab == Tab::Stage(simulation),
+            colour,
+        )
+        .when_some(stage_hover(simulation), |t, text| t.tooltip(tip(text)))
+        .on_click(cx.listener(move |this, _, _, cx| this.select(Tab::Stage(simulation), cx)));
+        let play = button("run", "\u{25b6}", can_run)
+            .tooltip(tip(if can_run {
+                "Run the simulation (F5)"
+            } else if self.session.run == Run::Going {
+                "The simulation is running"
+            } else {
+                "A model can be run once it has compiled through Solve lowering"
+            }))
+            .when(can_run, |b| {
+                b.on_click(cx.listener(|this, _, _, cx| this.simulate(cx)))
+            });
+        div()
+            .debug_selector(|| "tabs".into())
+            .flex_none()
+            .w_full()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_1()
+            .p_2()
+            .border_b_1()
+            .border_color(rgb(theme::LINE))
+            .child(log)
+            .children(stages)
+            .child(run)
+            .child(play)
+    }
+
+    /// The sub-tabs a stage offers: `(slug, label, hover)`, from the page data, so they
+    /// are the report's. Empty where the stage has only one view.
+    pub fn sub_views(&self, kind: StageKind) -> Vec<(String, String, Option<String>)> {
+        if kind == StageKind::Simulation {
+            let has_plots = self.plots.is_some();
+            return [("Summary", true), ("Plots", has_plots)]
+                .into_iter()
+                .filter(|_| has_plots)
+                .map(|(name, _)| (name.to_owned(), name.to_owned(), None))
+                .collect();
+        }
+        let Some(page) = &self.session.page else {
+            return Vec::new();
+        };
+        page["tabs"][kind.notebook_key()]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|t| {
+                (
+                    t["view"].as_str().unwrap_or_default().to_owned(),
+                    t["label"].as_str().unwrap_or_default().to_owned(),
+                    t["hover"].as_str().map(str::to_owned),
+                )
+            })
+            .collect()
+    }
+
+    /// The view a stage is showing: the reader's choice where it is still offered, else
+    /// the first, which is the Summary wherever there is one (Doug, 2026-12-04).
+    pub fn view(&self, kind: StageKind) -> String {
+        let offered = self.sub_views(kind);
+        if let Some(chosen) = self.views.get(&kind)
+            && offered.iter().any(|(slug, ..)| slug == chosen)
+        {
+            return chosen.clone();
+        }
+        offered
+            .first()
+            .map_or_else(|| "Tree".to_owned(), |(slug, ..)| slug.clone())
+    }
+
+    pub(super) fn sub_tab_row(
+        &self,
+        kind: StageKind,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let offered = self.sub_views(kind);
+        if offered.is_empty() {
+            return None;
+        }
+        let shown = self.view(kind);
+        Some(
+            div()
+                .debug_selector(|| "sub-tabs".into())
+                .flex_none()
+                .w_full()
+                .flex()
+                .flex_wrap()
+                .gap_1()
+                .px_2()
+                .py_1()
+                .border_b_1()
+                .border_color(rgb(theme::LINE))
+                .text_size(px(14.0))
+                .children(
+                    offered
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, (slug, label, hover))| {
+                            let selected = slug == shown;
+                            tab(
+                                ("sub-tab", i),
+                                &format!("view:{slug}"),
+                                label,
+                                selected,
+                                rgb(theme::TEXT),
+                            )
+                            .when_some(hover, |t, text| t.tooltip(tip(text)))
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.views.insert(kind, slug.clone());
+                                    cx.notify();
+                                },
+                            ))
+                        }),
+                ),
+        )
+    }
+
+    /// The Summary lines of a compile stage, from the page data: the report's lines.
+    pub fn summary(&self, kind: StageKind) -> Vec<String> {
+        let Some(page) = &self.session.page else {
+            return Vec::new();
+        };
+        let lines = match kind {
+            StageKind::Structural => &page["structural_view"]["summary"],
+            StageKind::IndexReduction => &page["index_reduction_view"]["summary"],
+            other => &page["stage_summaries"][other.notebook_key()],
+        };
+        strings(lines)
+    }
+
+    /// What the report lists under a stage's Summary: the equations and unknowns matching
+    /// left over, and the equations index reduction kept.
+    fn below_summary(&self, kind: StageKind) -> Option<gpui::AnyElement> {
+        let page = self.session.page.as_ref()?;
+        let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        let code = |s: String| div().font_family(theme::MONO).text_size(px(14.0)).child(s);
+        let list = || {
+            div()
+                .debug_selector(|| "below-summary".into())
+                .flex()
+                .flex_col()
+                .gap_1()
+        };
+        match kind {
+            StageKind::Structural => {
+                let view = &page["structural_view"];
+                let left_over = view["unmatched_equations"]
+                    .as_array()
+                    .filter(|equations| !equations.is_empty())?;
+                Some(
+                    list()
+                        .child(text(&view["equations_heading"]))
+                        .children(left_over.iter().map(|u| {
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .gap_3()
+                                .child(code(text(&u["id"])).text_color(rgb(theme::WEAK)))
+                                .child(code(text(&u["text"])))
+                        }))
+                        .child(div().pt_2().child(text(&view["unknowns_heading"])))
+                        .child(code(strings(&view["unmatched_unknowns"]).join(", ")))
+                        .into_any_element(),
+                )
+            }
+            StageKind::IndexReduction => {
+                let view = &page["index_reduction_view"];
+                let kept = view["kept"].as_array().filter(|kept| !kept.is_empty())?;
+                Some(
+                    list()
+                        .child(text(&view["kept_heading"]))
+                        .children(kept.iter().map(|k| {
+                            div()
+                                .pb_1()
+                                .child(code(text(&k["excerpt"])))
+                                .child(weak(text(&k["where"])).text_size(px(13.0)))
+                        }))
+                        .into_any_element(),
+                )
+            }
+            _ => None,
+        }
+    }
+
+    pub(super) fn stage_body(
+        &mut self,
+        kind: StageKind,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let tree = self.tree(kind, cx);
+        let Some(stage) = self.session.stage(kind) else {
+            let text = if self.session.compiling {
+                "The compile has not reached this stage yet."
+            } else {
+                "No model is open."
+            };
+            return page_of().child(weak(text)).into_any_element();
+        };
+        let view = self.view(kind);
+        let outcome = stage.outcome;
+        let colour = if outcome == hrw::worker::Outcome::Ok {
+            rgb(theme::WEAK)
+        } else {
+            theme::outcome(outcome, stage.has_value)
+        };
+        let note = stage.note.clone().map(|note| {
+            div()
+                .debug_selector(|| "stage-note".into())
+                .text_color(colour)
+                .child(note)
+        });
+        let heading = div().text_lg().child(kind.name());
+        if self.session.page.is_none() {
+            return page_of()
+                .child(heading)
+                .children(note)
+                .child(weak(if self.session.compiling {
+                    "Compiling\u{2026}"
+                } else {
+                    "Preparing this compile\u{2019}s views\u{2026}"
+                }))
+                .into_any_element();
+        }
+        let errors = self.what_went_wrong(kind, cx);
+        match view.as_str() {
+            "Summary" => page_of()
+                .child(heading)
+                .children(note)
+                .children(paragraphs(self.summary(kind)))
+                .children(self.below_summary(kind))
+                .children(errors)
+                .into_any_element(),
+            "Tree" => self.tree_body(kind, note, errors, tree),
+            _ => {
+                let offered = self.sub_views(kind);
+                let label = offered.into_iter().find(|(slug, ..)| *slug == view);
+                let label = label.map_or(view, |(_, label, _)| label);
+                page_of()
+                    .child(heading)
+                    .children(note)
+                    .child(not_in_this_window(&label))
+                    .into_any_element()
+            }
+        }
+    }
+
+    /// The tree fills what the note and the error leave. Where the error is all the stage
+    /// left behind, a tree of it would only repeat it, so there is none.
+    fn tree_body(
+        &self,
+        kind: StageKind,
+        note: Option<gpui::Div>,
+        errors: Option<gpui::Div>,
+        tree: Option<Entity<TreeView>>,
+    ) -> gpui::AnyElement {
+        let only_an_error = errors.is_some()
+            && self
+                .session
+                .compiled
+                .as_ref()
+                .is_some_and(|c| !has_content_beside_the_error(c.stages.get(kind)));
+        if only_an_error {
+            return page_of().children(note).children(errors).into_any_element();
+        }
+        div()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .flex()
+            .flex_col()
+            .children(note.map(|note| div().flex_none().px_3().pt_2().child(note)))
+            // A long error scrolls in at most a third of the window, so the tree below
+            // it always has room.
+            .children(errors.map(|errors| {
+                div()
+                    .id("errors")
+                    .flex_none()
+                    .max_h(gpui::relative(0.33))
+                    .overflow_y_scroll()
+                    .px_3()
+                    .py_2()
+                    .border_b_1()
+                    .border_color(rgb(theme::LINE))
+                    .child(errors)
+            }))
+            .child(match tree {
+                Some(tree) => div().flex_1().min_h_0().w_full().py_2().child(tree),
+                None => div()
+                    .p_3()
+                    .debug_selector(|| "no-tree".into())
+                    .child(weak("(no output for this stage)")),
+            })
+            .into_any_element()
+    }
+
+    /// *What went wrong*, which folds: the compiler's own error, laid out
+    /// (`hrw::error_blocks`). `None` for a stage without one.
+    fn what_went_wrong(&self, kind: StageKind, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        let compiled = self.session.compiled.as_ref()?;
+        let error = error_of(compiled.stages.get(kind))?;
+        let open = self.show_errors;
+        let title = div()
+            .id("errors-title")
+            .debug_selector(|| "errors-title".into())
+            .cursor_pointer()
+            .child(if open {
+                "\u{25be} What went wrong"
+            } else {
+                "\u{25b8} What went wrong"
+            })
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.show_errors = !open;
+                cx.notify();
+            }));
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(title)
+                .when(open, |d| {
+                    d.child(
+                        div()
+                            .debug_selector(|| "errors-body".into())
+                            .pl_4()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .children(blocks(error, kind).into_iter().map(error_block)),
+                    )
+                }),
+        )
+    }
+}
+
+fn not_in_this_window(label: &str) -> gpui::Div {
+    div()
+        .debug_selector(|| "not-yet".into())
+        .p_3()
+        .rounded_md()
+        .border_1()
+        .border_color(rgb(theme::LINE))
+        .text_color(rgb(theme::WEAK))
+        .child(format!(
+            "The {label} view is not in this window yet. The compilation report and the egui \
+             window have it."
+        ))
+}
+
+/// One piece of an error.
+fn error_block(block: Block) -> gpui::Div {
+    let code = |text: String| {
+        div()
+            .font_family(theme::MONO)
+            .text_size(px(14.0))
+            .child(text)
+    };
+    match block {
+        Block::Heading(text) => div().text_lg().child(text),
+        Block::Message(text) => div().text_color(rgb(theme::ERROR)).child(text),
+        Block::Text(text) => div().child(text),
+        Block::Guidance(text) => weak(text).pt_2(),
+        Block::Fact {
+            label,
+            value,
+            code: is_code,
+            alarming,
+        } => div()
+            .flex()
+            .flex_wrap()
+            .gap_3()
+            .child(weak(label))
+            .child(if is_code {
+                code(value)
+            } else {
+                div().child(value)
+            })
+            .when(alarming, |d| d.text_color(rgb(theme::ERROR))),
+        Block::List { title, items } => div()
+            .pt_2()
+            .child(title)
+            .children(items.into_iter().map(|item| code(item).pl_4())),
+        Block::Diagnostic {
+            severity,
+            is_error,
+            code: number,
+            message,
+            notes,
+        } => div()
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_color(if is_error {
+                                rgb(theme::ERROR)
+                            } else {
+                                theme::outcome(hrw::worker::Outcome::Flagged, true)
+                            })
+                            .child(severity),
+                    )
+                    .children(number.map(|number| code(format!("[{number}]"))))
+                    .child(div().min_w_0().child(message)),
+            )
+            .children(
+                notes
+                    .into_iter()
+                    .map(|note| weak(format!("note: {note}")).pl_4()),
+            ),
+    }
+}

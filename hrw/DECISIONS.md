@@ -6622,6 +6622,18 @@ This supersedes the 2026-12-04 (later) entry's "the report keeps its source colu
 has no left-hand pane)": the report now has a left-hand pane. The report-only tools (find a
 variable, walks, the `+` that adds a row to a question) stay; they serve asking questions.
 
+## 2026-12-10 (later) — a tree's facts are shared, and the DAE tree names its lines again
+
+Porting the tree to the GPUI window moved what a row says and offers out of the egui code
+into `src/tree_facts.rs`, and the error summary into `src/error_blocks.rs`; both windows use
+them. A test on a real compile then found a defect egui had carried since the 0.10.0 rebase:
+**no DAE equation's row said which source line it came from.** The line map was keyed
+`f_x[i]`, an address the 0.10.0 DAE does not have, and its test only asked what the keys
+began with. Structured families had neither text nor line. Both are keyed by the owner's
+place in `storage.continuous_equation_operations` now, and
+`equation_sheet::tests::an_equations_row_names_that_equation_and_its_line` checks each
+against the provenance the DAE serializes at that address.
+
 ## 2026-12-10 — Charter v1.24: the GPUI window replaces the egui window
 
 Doug raised GPUI when Zed gave it its own repository, and said he had learned to minimise his

@@ -6,6 +6,9 @@
 
 use eframe::egui::Color32;
 
+/// The colour type used here, named so that the GPUI window need not depend on egui.
+pub type Colour = Color32;
+
 /// Success green — fixed (dark-mode) variant.
 ///
 /// Used where a single color is needed regardless of theme (e.g. canvas

@@ -24,6 +24,43 @@ fn tests_in(source: &str) -> Vec<String> {
         .collect()
 }
 
+/// The files that draw the egui window and have tests of their own.
+const DRAWING: [&str; 33] = [
+    "artifact_pane",
+    "canvas",
+    "connection_anim",
+    "equation_sheet_view",
+    "error_summary",
+    "find_bar",
+    "flatten_readable",
+    "incidence_view",
+    "instance_anatomy",
+    "log_view",
+    "matching_anim",
+    "matrix_marks",
+    "matrix_panes",
+    "model_list",
+    "nav_view",
+    "pointing",
+    "pre_lowering_anim",
+    "question_bar",
+    "reduction_anim",
+    "reduction_view",
+    "report_sub_view",
+    "screenshot",
+    "simplify_readable",
+    "source_view",
+    "specimen_purpose",
+    "specimen_source",
+    "spyplot",
+    "stage_tabs",
+    "structural_readable",
+    "sub_view_rows",
+    "tarjan_anim",
+    "tearing_anim",
+    "tree",
+];
+
 #[test]
 fn every_test_of_the_egui_window_is_on_the_list() {
     let list = read("docs/gpui-port.md");
@@ -39,6 +76,16 @@ fn every_test_of_the_egui_window_is_on_the_list() {
             found += 1;
         }
     }
+    for file in DRAWING {
+        for name in tests_in(&read(&format!("src/{file}.rs"))) {
+            assert!(
+                list.contains(&format!("] `{file}::{name}`")),
+                "`{file}::{name}` is not in docs/gpui-port.md",
+            );
+            found += 1;
+        }
+    }
+    // Fewer as logic moves out of egui's files, and its tests with it.
     assert!(found > 200, "found {found} tests");
 }
 

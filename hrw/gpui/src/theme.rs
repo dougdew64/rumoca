@@ -17,6 +17,8 @@ pub const TEXT: u32 = 0xd8d8d8;
 pub const WEAK: u32 = 0x929292;
 pub const SELECTED: u32 = 0x0b5a82;
 pub const ERROR: u32 = 0xff6b6b;
+/// Text values in a tree, so a quoted string is told from a number at a glance.
+pub const QUOTED: u32 = 0x7cb7f0;
 
 /// Real family names: GPUI does not resolve the generic `monospace`, and falls back to a
 /// proportional font without saying so. Where the named font is missing GPUI substitutes
@@ -40,6 +42,28 @@ pub fn outcome(outcome: Outcome, has_value: bool) -> Rgba {
         Outcome::Ok if has_value => rgb24(colors::OK_GREEN),
         Outcome::Ok => WEAK,
     })
+}
+
+/// A colour of HRW's that has transparency.
+fn tint(colour: hrw::colors::Colour) -> Rgba {
+    let [r, g, b, a] = colour.to_srgba_unmultiplied();
+    let part = |v: u8| f32::from(v) / 255.0;
+    Rgba {
+        r: part(r),
+        g: part(g),
+        b: part(b),
+        a: part(a),
+    }
+}
+
+/// Behind a row that mentions the followed variable.
+pub fn tracked_fill() -> Rgba {
+    tint(colors::TRACKED_FILL)
+}
+
+/// Behind a row or a line something led to.
+pub fn jump_fill() -> Rgba {
+    tint(colors::JUMP_FILL)
 }
 
 /// A kind of source token, by the class name the page data carries. `None` for the

@@ -102,6 +102,7 @@ pub mod doc_sizes;
 pub mod equation_sheet;
 pub mod equation_sheet_view;
 pub mod equation_text;
+pub mod error_blocks;
 pub mod error_summary;
 pub mod expr_format;
 pub mod fidelity;
@@ -176,6 +177,7 @@ pub mod tearing_anim;
 pub mod test_support;
 pub mod timing;
 pub mod tree;
+pub mod tree_facts;
 pub mod ui_state;
 pub mod worker;
 

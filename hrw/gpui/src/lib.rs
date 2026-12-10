@@ -10,6 +10,7 @@
 //! | [`session`] | the worker, the model, the log, the run. No drawing, no GPUI |
 //! | [`window`] | the window: panels, tabs, menus, and what each shows |
 //! | [`plots`] | the simulation's three linked plots |
+//! | [`tree_view`] | a stage's result as a tree; the best file to read first |
 //! | [`frame`] | title bar and resize edges, where the desktop draws none |
 //! | [`theme`] | colours, all from `hrw::colors`, and fonts |
 //! | [`widgets`] | button, menu item, slider, tooltip |
@@ -20,5 +21,6 @@ pub mod frame;
 pub mod plots;
 pub mod session;
 pub mod theme;
+pub mod tree_view;
 pub mod widgets;
 pub mod window;
