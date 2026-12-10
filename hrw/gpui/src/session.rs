@@ -1,0 +1,399 @@
+//! **What the window is looking at**: the worker, the model being compiled, the log, and
+//! the run. No drawing and no GPUI here, so all of it can be tested without a window.
+//!
+//! The worker compiles and simulates on its own thread. The window asks with
+//! [`Session::open`], [`Session::reload`] and [`Session::simulate`], and passes each
+//! answer to [`Session::hear`].
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use hrw::compiled::Compiled;
+use hrw::simulation_view::ReportSimulation;
+use hrw::worker::{
+    DEFAULT_SIM_T_END, FromWorker, LogEntry, Outcome, StageBundle, StageKind, ToWorker, Worker,
+};
+use serde_json::Value;
+
+/// What was asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Asked {
+    File(PathBuf),
+    /// A class in a loaded library, by qualified name.
+    Library(String),
+}
+
+impl Asked {
+    /// The identity the worker's answers carry: a file's path, or a library model's name.
+    fn id(&self) -> PathBuf {
+        match self {
+            Self::File(path) => path.clone(),
+            Self::Library(name) => PathBuf::from(name),
+        }
+    }
+
+    /// What to call it on screen: the file's name, or the model's.
+    pub fn name(&self) -> String {
+        match self {
+            Self::File(path) => path
+                .file_name()
+                .unwrap_or(path.as_os_str())
+                .to_string_lossy()
+                .into_owned(),
+            Self::Library(name) => name.clone(),
+        }
+    }
+}
+
+/// A stage as the tab row needs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageState {
+    pub kind: StageKind,
+    pub outcome: Outcome,
+    pub has_value: bool,
+    pub note: Option<String>,
+}
+
+/// The simulation, if any.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Run {
+    #[default]
+    None,
+    Going,
+    /// Finished, as the page data's `simulation` object, whether it succeeded or failed.
+    Done(Arc<Value>),
+}
+
+/// The data for a page, ready to be built away from the window's thread: a large model's
+/// takes long enough to notice.
+pub struct PageJob {
+    pub compiled: Arc<Compiled>,
+    pub source: Option<String>,
+}
+
+impl PageJob {
+    pub fn build(&self) -> Value {
+        self.compiled.page_data(self.source.as_deref(), None)
+    }
+}
+
+pub struct Session {
+    /// `None` in tests that supply the worker's messages themselves.
+    worker: Option<Worker>,
+    pub asked: Option<Asked>,
+    pub compiling: bool,
+    /// What the libraries are doing, for the status line.
+    pub libraries: String,
+    pub log: Vec<LogEntry>,
+    pub stages: Vec<StageState>,
+    pub compiled: Option<Arc<Compiled>>,
+    /// Everything the compile has to show. Arrives a moment after the compile.
+    pub page: Option<Arc<Value>>,
+    /// The source panel's content (`compile_report::source_panel_json`), or why there is
+    /// none. Present as soon as a file is opened, before its compile finishes.
+    pub source: Option<Result<Arc<Value>, String>>,
+    source_text: Option<String>,
+    pub run: Run,
+    /// The settings of the run now going, which may no longer be the ones on screen.
+    run_settings: (f64, Option<f64>),
+    pub t_end: f64,
+    /// `None`: whatever the model declares.
+    pub tolerance: Option<f64>,
+    tracing: bool,
+}
+
+impl Session {
+    /// Start the worker and load the Modelica libraries. `wake` is called on the
+    /// worker's thread whenever an answer is waiting.
+    pub fn start(wake: impl Fn() + Send + 'static) -> Self {
+        let mut worker = Worker::spawn_waking(wake);
+        worker.send(ToWorker::SetLibraries(hrw::msl_roots()));
+        let mut session = Self::without_worker();
+        session.libraries = "Loading the Modelica libraries\u{2026}".to_owned();
+        session.worker = Some(worker);
+        session
+    }
+
+    /// A session whose answers the caller supplies.
+    pub fn without_worker() -> Self {
+        Self {
+            worker: None,
+            asked: None,
+            compiling: false,
+            libraries: String::new(),
+            log: Vec::new(),
+            stages: Vec::new(),
+            compiled: None,
+            page: None,
+            source: None,
+            source_text: None,
+            run: Run::None,
+            run_settings: (DEFAULT_SIM_T_END, None),
+            t_end: DEFAULT_SIM_T_END,
+            tolerance: None,
+            tracing: false,
+        }
+    }
+
+    pub fn tracing(&self) -> bool {
+        self.tracing
+    }
+
+    /// Whether the next compile's log carries Rumoca's own trace events.
+    pub fn set_tracing(&mut self, on: bool) {
+        self.tracing = on;
+        self.send(ToWorker::SetTracing(on));
+    }
+
+    fn send(&mut self, message: ToWorker) {
+        if let Some(worker) = &mut self.worker {
+            worker.send(message);
+        }
+    }
+
+    /// The next answer waiting, if any.
+    pub fn next_answer(&self) -> Option<FromWorker> {
+        self.worker.as_ref()?.try_recv()
+    }
+
+    /// Whether the worker's thread is gone, so nothing asked will ever be answered.
+    pub fn worker_died(&self) -> bool {
+        self.worker.as_ref().is_some_and(|w| w.send_failed)
+    }
+
+    /// Open a model and compile it. What was on screen for the last one is dropped at
+    /// once: a new model must never be shown beside another's results.
+    pub fn open(&mut self, asked: Asked) {
+        self.compiling = true;
+        self.log.clear();
+        self.stages.clear();
+        self.compiled = None;
+        self.page = None;
+        self.run = Run::None;
+        self.source = None;
+        self.source_text = None;
+        match &asked {
+            Asked::File(path) => {
+                self.read_source(path);
+                self.send(ToWorker::Compile(path.clone()));
+            }
+            Asked::Library(name) => self.send(ToWorker::CompileLibraryModel(name.clone())),
+        }
+        self.asked = Some(asked);
+    }
+
+    /// Compile the open model again, from its file as it is now.
+    pub fn reload(&mut self) {
+        if let Some(asked) = self.asked.clone().filter(|_| !self.compiling) {
+            self.open(asked);
+        }
+    }
+
+    fn read_source(&mut self, path: &Path) {
+        match std::fs::read_to_string(path) {
+            Ok(text) => self.show_source(&path.to_string_lossy(), text),
+            Err(problem) => {
+                self.source = Some(Err(format!("{}: {problem}", path.display())));
+            }
+        }
+    }
+
+    fn show_source(&mut self, name: &str, text: String) {
+        self.source = Some(Ok(Arc::new(hrw::compile_report::source_panel_json(
+            name, &text,
+        ))));
+        self.source_text = Some(text);
+    }
+
+    /// Whether ▶ may start a run: compiled, lowered, and nothing going.
+    pub fn can_simulate(&self) -> bool {
+        !self.compiling
+            && self.run != Run::Going
+            && self
+                .compiled
+                .as_ref()
+                .is_some_and(|c| c.model.is_some() && c.stages.solve_lowering.value.is_some())
+    }
+
+    /// Run the compiled model with the settings on screen.
+    pub fn simulate(&mut self) {
+        if !self.can_simulate() {
+            return;
+        }
+        let (Some(asked), Some(model)) = (
+            self.asked.clone(),
+            self.compiled.as_ref().and_then(|c| c.model.clone()),
+        ) else {
+            return;
+        };
+        self.run = Run::Going;
+        self.run_settings = (self.t_end, self.tolerance);
+        self.send(ToWorker::Simulate {
+            path: asked.id(),
+            model,
+            t_end: self.t_end,
+            tolerance: self.tolerance,
+            is_library: matches!(asked, Asked::Library(_)),
+        });
+    }
+
+    /// Is this answer about the model on screen? One for a model since replaced is not.
+    fn is_current(&self, path: &Path) -> bool {
+        self.asked.as_ref().is_some_and(|a| a.id() == path)
+    }
+
+    /// Take in one answer. Returns the page to build when a compile has finished.
+    pub fn hear(&mut self, answer: FromWorker) -> Option<PageJob> {
+        match answer {
+            FromWorker::Libraries(result) => {
+                self.libraries = match result {
+                    Ok(n) => format!("{n} library documents loaded"),
+                    Err(problem) => format!("The libraries did not load: {problem}"),
+                };
+            }
+            FromWorker::Log(entry) => self.log.push(entry),
+            FromWorker::CompileProgress { path, stages } if self.is_current(&path) => {
+                self.stages = stage_states(&stages);
+            }
+            FromWorker::Simulated { path, result } if self.is_current(&path) => {
+                let run = ReportSimulation {
+                    result,
+                    settings: Some(self.run_settings),
+                };
+                self.run = Run::Done(Arc::new(hrw::simulation_view::to_json(Some(&run), None)));
+            }
+            answer @ FromWorker::Compiled { .. } => {
+                let Ok(compiled) = Compiled::from_message(answer) else {
+                    return None;
+                };
+                if !self.is_current(&compiled.path) {
+                    return None;
+                }
+                self.compiling = false;
+                self.stages = stage_states(&compiled.stages);
+                // A library model's source is the file that declares it, which the
+                // worker read; a file's was read when it was opened.
+                match &compiled.library_text {
+                    Some(Ok(text)) => self.show_source(&compiled.name(), text.clone()),
+                    Some(Err(problem)) => self.source = Some(Err(problem.clone())),
+                    None => {}
+                }
+                let compiled = Arc::new(compiled);
+                self.compiled = Some(compiled.clone());
+                return Some(PageJob {
+                    compiled,
+                    source: self.source_text.clone(),
+                });
+            }
+            // About a model no longer on screen, or a navigation this window does not
+            // ask for yet.
+            FromWorker::CompileProgress { .. }
+            | FromWorker::Simulated { .. }
+            | FromWorker::DefTree { .. } => {}
+        }
+        None
+    }
+
+    /// Take in a finished page, unless another model was opened meanwhile.
+    pub fn accept_page(&mut self, of: &Arc<Compiled>, page: Value) {
+        if self.compiled.as_ref().is_some_and(|c| Arc::ptr_eq(c, of)) {
+            self.page = Some(Arc::new(page));
+        }
+    }
+
+    pub fn stage(&self, kind: StageKind) -> Option<&StageState> {
+        self.stages.iter().find(|s| s.kind == kind)
+    }
+
+    /// The last stage that produced something and did not fail: where a finished compile
+    /// opens.
+    pub fn furthest_stage(&self) -> StageKind {
+        self.stages
+            .iter()
+            .rev()
+            .find(|s| s.has_value && s.outcome != Outcome::Failed)
+            .map_or(StageKind::Parse, |s| s.kind)
+    }
+}
+
+fn stage_states(stages: &StageBundle) -> Vec<StageState> {
+    StageKind::COMPILATION
+        .iter()
+        .map(|kind| {
+            let stage = stages.get(*kind);
+            StageState {
+                kind: *kind,
+                outcome: stage.outcome,
+                has_value: stage.value.is_some(),
+                note: stage.note.clone(),
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stage(kind: StageKind, outcome: Outcome, has_value: bool) -> StageState {
+        StageState {
+            kind,
+            outcome,
+            has_value,
+            note: None,
+        }
+    }
+
+    /// A finished compile opens on the furthest stage with something to show: a flagged
+    /// one counts, the one that stopped the pipeline does not.
+    #[test]
+    fn a_compile_lands_on_the_furthest_good_stage() {
+        let mut session = Session::without_worker();
+        assert_eq!(session.furthest_stage(), StageKind::Parse, "nothing yet");
+        session.stages = vec![
+            stage(StageKind::Parse, Outcome::Ok, true),
+            stage(StageKind::Resolve, Outcome::Flagged, true),
+            stage(StageKind::Instantiate, Outcome::Failed, true),
+            stage(StageKind::Typecheck, Outcome::Ok, false),
+        ];
+        assert_eq!(session.furthest_stage(), StageKind::Resolve);
+    }
+
+    #[test]
+    fn library_loading_is_reported() {
+        let mut session = Session::without_worker();
+        session.hear(FromWorker::Libraries(Ok(12)));
+        assert!(session.libraries.contains("12"), "{}", session.libraries);
+        session.hear(FromWorker::Libraries(Err("no such folder".to_owned())));
+        assert!(session.libraries.contains("no such folder"));
+    }
+
+    /// Progress fills in the stages of the model on screen, does not claim the compile
+    /// has finished, and is ignored for any other model.
+    #[test]
+    fn progress_is_only_for_the_model_on_screen() {
+        let mut session = Session::without_worker();
+        session.open(Asked::File("/one.mo".into()));
+        let progress = |path: &str| FromWorker::CompileProgress {
+            path: path.into(),
+            stages: StageBundle::default(),
+        };
+        session.hear(progress("/other.mo"));
+        assert!(session.stages.is_empty());
+        session.hear(progress("/one.mo"));
+        assert_eq!(session.stages.len(), StageKind::COMPILATION.len());
+        assert!(session.compiling);
+        assert!(!session.can_simulate());
+    }
+
+    /// A file that cannot be read says so where its source would be.
+    #[test]
+    fn an_unreadable_file_says_why() {
+        let mut session = Session::without_worker();
+        session.open(Asked::File("/no/such/model.mo".into()));
+        let Some(Err(problem)) = &session.source else {
+            panic!("no source, and a reason");
+        };
+        assert!(problem.contains("/no/such/model.mo"));
+    }
+}

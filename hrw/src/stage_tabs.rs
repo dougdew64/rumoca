@@ -74,6 +74,7 @@
 use eframe::egui;
 
 use crate::diagnostics;
+use crate::stage_hovers::stage_hover;
 use crate::worker::{Outcome, Stage, StageBundle, StageKind};
 
 /// What the tab row did, for `App` to finish.
@@ -157,27 +158,14 @@ pub(crate) fn stage_tabs_ui(
             StageKind::Typecheck,
             "Typecheck",
             &stages.typecheck,
-            Some(
-                "The model-scoped instanced typecheck: it types the instantiated \
-                     overlay (fills in type_ids, evaluates dimensions), so it runs AFTER \
-                     Instantiate — not in Rumoca's nominal phase-3 slot. HRW can't use the \
-                     pre-instantiation whole-tree typecheck; it fails on the full MSL.",
-            ),
+            stage_hover(StageKind::Typecheck),
         ),
         (StageKind::Flatten, "Flatten", &stages.flatten, None),
         (
             StageKind::Dae,
             "DAE",
             &stages.dae,
-            Some(
-                "DAE construction (Rumoca phase 6): the flat equation list becomes a \
-                     mathematical system. Variables are partitioned into states (x), \
-                     algebraics (y), inputs (u), parameters (p) and discretes (z, m); \
-                     equations into the MLS Appendix B partitions — f_x (continuous), \
-                     f_z / f_m (discrete updates), f_c (conditions). The note reports the \
-                     counts, and it is the count that decides everything downstream: \
-                     matching cannot assign one equation per unknown unless they agree.",
-            ),
+            stage_hover(StageKind::Dae),
         ),
         // **Simplify through Solve lowering are one Rumoca call** (2026-11-26): solve
         // lowering, run once and watched (`worker/preparation.rs`). The tooltips said
@@ -187,74 +175,37 @@ pub(crate) fn stage_tabs_ui(
             StageKind::Simplify,
             "Simplify",
             &stages.simplify,
-            Some(
-                "The first thing solve lowering does, before any structural work: four \
-                     source transforms, in order — fold evaluable parameters, inline \
-                     annotated calls, merge aliases (a = b, a = -b), fold constants. Each \
-                     reads the previous one's output. Every tab to the right describes the \
-                     system these produce, not the DAE as built.",
-            ),
+            stage_hover(StageKind::Simplify),
         ),
         (
             StageKind::Structural,
             "Structural",
             &stages.structural,
-            Some(
-                "The first structural analysis solve lowering ran, on the simplified \
-                     system: maximum matching (equation↔unknown), BLT blocks (size>1 = \
-                     algebraic loop), and tearing. A high-index system (rigid constraints) \
-                     reports SINGULAR here — the reducer starts from this analysis. \
-                     `analyses` lists every analysis preparation ran, and why. BLT spy-plot \
-                     (drag to pan, scroll to zoom, click a block to capture) or the report tree.",
-            ),
+            stage_hover(StageKind::Structural),
         ),
         (
             StageKind::IndexReduction,
             "Index reduction",
             &stages.index_reduction,
-            Some(
-                "The reducer's search as solve lowering ran it: rounds alternate a Direct \
-                     and a Holonomic lane, each attempt rebuilding and re-sorting the system. \
-                     Then state selection decides (`route`) whether to retain the reduced \
-                     system or reduce to a formal-derivative basis, and `integrated` names \
-                     what the solver integrates. Before is the Structural report; after is \
-                     the prepared system lowering consumed.",
-            ),
+            stage_hover(StageKind::IndexReduction),
         ),
         (
             StageKind::Initialization,
             "Initialization",
             &stages.initialization,
-            Some(
-                "The initialization plan solve lowering lowered (MLS §8.6), row by row, \
-                     in Rumoca's own roles: a Solved row determines an unknown; a \
-                     SurplusCheck row reads only values something else fixed, so it is a \
-                     consistency check the run evaluates and can fail. given_states are \
-                     states whose start values are fixed. The values themselves are \
-                     computed when simulation starts.",
-            ),
+            stage_hover(StageKind::Initialization),
         ),
         (
             StageKind::Events,
             "Events",
             &stages.events,
-            Some(
-                "Not a separate step. The DAE's condition algebra as DAE construction \
-                     recorded it — relations, conditions, roots watched for a sign change, \
-                     event actions — and, under `lowered`, the event partition solve \
-                     lowering built from it. A smooth model shows none.",
-            ),
+            stage_hover(StageKind::Events),
         ),
         (
             StageKind::SolveLowering,
             "Solve lowering",
             &stages.solve_lowering,
-            Some(
-                "The executable SolveProblem solve lowering produced — variable layout, \
-                     residual and derivative programs, initialization, events. It is the \
-                     problem the simulator integrates: Run integrates this preparation's \
-                     runtime, not a second lowering.",
-            ),
+            stage_hover(StageKind::SolveLowering),
         ),
     ];
     for &(kind, label, stage, hover) in tabs {
@@ -305,11 +256,7 @@ pub(crate) fn stage_tabs_ui(
             stage_selected && *selected_stage == StageKind::Simulation,
             sim_label,
         )
-        .on_hover_text(
-            "Run the model (phase 9): compile → lower to a SolveModel → integrate \
-                     (Auto: BDF for stiff, RK45 otherwise), then plot the state trajectories. Runs \
-                     on the worker thread, so the UI stays live.",
-        )
+        .on_hover_text(stage_hover(StageKind::Simulation).unwrap_or_default())
         .clicked()
     {
         *selected_stage = StageKind::Simulation;

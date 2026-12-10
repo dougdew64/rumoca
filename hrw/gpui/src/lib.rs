@@ -1,0 +1,24 @@
+//! HRW's native window, drawn with GPUI.
+//!
+//! **This crate draws; it does not compute** (charter Decision 6, v1.24). Every fact on
+//! screen comes from `hrw`: the worker's messages, and the page data
+//! (`hrw::compiled::Compiled::page_data`) that the compilation report is drawn from too.
+//! So the window and the report cannot disagree about what a compile did.
+//!
+//! | module | what it holds |
+//! |---|---|
+//! | [`session`] | the worker, the model, the log, the run. No drawing, no GPUI |
+//! | [`window`] | the window: panels, tabs, menus, and what each shows |
+//! | [`plots`] | the simulation's three linked plots |
+//! | [`frame`] | title bar and resize edges, where the desktop draws none |
+//! | [`theme`] | colours, all from `hrw::colors`, and fonts |
+//! | [`widgets`] | button, menu item, slider, tooltip |
+//!
+//! How GPUI works, for a reader who knows egui or Qt, is at the top of [`window`].
+
+pub mod frame;
+pub mod plots;
+pub mod session;
+pub mod theme;
+pub mod widgets;
+pub mod window;

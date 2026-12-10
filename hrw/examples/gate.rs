@@ -75,6 +75,8 @@ struct Step {
     args: Vec<String>,
     /// Printed when it fails, so the reader learns what the step was protecting.
     why: &'static str,
+    /// Run in `hrw/gpui`, the native window's own workspace and toolchain.
+    in_window: bool,
 }
 
 fn step(label: &'static str, args: &[&str], why: &'static str) -> Step {
@@ -82,6 +84,15 @@ fn step(label: &'static str, args: &[&str], why: &'static str) -> Step {
         label,
         args: args.iter().map(|s| (*s).to_owned()).collect(),
         why,
+        in_window: false,
+    }
+}
+
+/// A step of the native window's workspace (`hrw/gpui`, charter v1.24).
+fn window_step(label: &'static str, args: &[&str], why: &'static str) -> Step {
+    Step {
+        in_window: true,
+        ..step(label, args, why)
     }
 }
 
@@ -344,6 +355,27 @@ fn main() {
         ));
     }
 
+    // **The GPUI window**, on every diff that is not documents alone: it is built from
+    // HRW and the compiler, so a change to either can break it, and nothing above
+    // builds it. Last, because its first build on a machine takes several minutes.
+    if !light {
+        steps.push(window_step(
+            "fmt window",
+            &["fmt"],
+            "hrw/gpui is a workspace of its own, which `fmt hrw` does not reach",
+        ));
+        steps.push(window_step(
+            "clippy window",
+            &["clippy", "--all-targets"],
+            "HRW must build on stable Rust too, for the window",
+        ));
+        steps.push(window_step(
+            "window tests",
+            &["test"],
+            "layout, what each view shows, and that it links Rumoca's own solver",
+        ));
+    }
+
     println!(
         "HRW gate  --  {} ({} selected{})",
         repo.display(),
@@ -371,10 +403,17 @@ fn main() {
         print!("  {:<24}", s.label);
         let _ = std::io::Write::flush(&mut std::io::stdout());
 
-        let status = Command::new("cargo")
-            .current_dir(&repo)
-            .args(&s.args)
-            .status();
+        let mut cargo = Command::new("cargo");
+        cargo.current_dir(&repo).args(&s.args);
+        if s.in_window {
+            // The gate itself runs under Rumoca's pinned nightly, and rustup hands that
+            // choice to child processes; without it, the window's own
+            // `rust-toolchain.toml` decides.
+            cargo
+                .current_dir(repo.join("hrw").join("gpui"))
+                .env_remove("RUSTUP_TOOLCHAIN");
+        }
+        let status = cargo.status();
 
         let secs = at.elapsed().as_secs_f32();
         match status {

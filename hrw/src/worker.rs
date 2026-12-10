@@ -813,7 +813,7 @@ fn ser_value<T: serde::Serialize>(v: &T) -> serde_json::Value {
 /// phases (Parse, Resolve, etc.), each producing an intermediate representation
 /// (IR). This enum tracks which phase is selected. `Simulation` is special —
 /// it's not a compiler phase but an on-demand run of the compiled model.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StageKind {
     Parse,
     Resolve,
@@ -1655,6 +1655,14 @@ impl Worker {
     /// this point the spawning thread cannot access those values — Rust's
     /// ownership system guarantees no data races.
     pub fn spawn(ctx: egui::Context) -> Worker {
+        Self::spawn_waking(move || ctx.request_repaint())
+    }
+
+    /// [`Self::spawn`] for any window: `wake` is called, on the worker's thread, each
+    /// time a message is ready to be taken with [`Self::try_recv`]. The worker's one tie
+    /// to a UI toolkit was egui's repaint request; the GPUI window (charter v1.24) passes
+    /// its own.
+    pub fn spawn_waking(wake: impl Fn() + Send + 'static) -> Worker {
         // Two independent channels: requests flow UI→worker, results flow worker→UI.
         let (tx_req, rx_req) = mpsc::channel::<ToWorker>();
         let (tx_res, rx_res) = mpsc::channel::<FromWorker>();
@@ -1681,7 +1689,7 @@ impl Worker {
                         // (channel closed), we just drop the message silently
                         // rather than panicking.
                         let _ = tx_res.send(m);
-                        ctx.request_repaint();
+                        wake();
                     };
                     // **A panicking phase must not take the worker with it — 2026-08-25.**
                     //
@@ -1737,7 +1745,7 @@ impl Worker {
                         if tx_res.send(response).is_err() {
                             break; // UI is gone (channel dropped), shut down
                         }
-                        ctx.request_repaint();
+                        wake();
                     }
                 }
             })
@@ -1748,6 +1756,11 @@ impl Worker {
             rx: rx_res,
             send_failed: false,
         }
+    }
+
+    /// The next message from the worker, if one is waiting. Never blocks.
+    pub fn try_recv(&self) -> Option<FromWorker> {
+        self.rx.try_recv().ok()
     }
 
     /// Send a request to the worker. Never blocks.

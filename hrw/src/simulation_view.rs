@@ -28,6 +28,22 @@ pub struct ReportSimulation {
     pub settings: Option<(f64, Option<f64>)>,
 }
 
+/// Stop times a simulation will accept, in seconds.
+///
+/// **One home, because two consumers now disagree if it has two.** The slider offers this
+/// range and `hrw://simulate/<seconds>` is checked against it; a link accepting what the
+/// slider cannot show, or refusing what it can, is a contradiction a reader meets rather
+/// than a test. `the_simulate_link_and_the_slider_share_one_range` pins them together.
+pub const SIM_T_END_RANGE: std::ops::RangeInclusive<f64> = 0.1..=20.0;
+
+/// The tolerances the Simulation pane offers, as powers of ten.
+///
+/// **Spans the four rows of lecture 1 §4's table** — `1e-4`, `1e-6`, `1e-9`, `1e-12` — with the
+/// decades between them, so the exercise that lecture sets can be run from the pane rather than by
+/// editing copies of the specimen. Stops at `1e-3` because looser than that is not error control
+/// in any useful sense, and at `1e-14` because `f64` runs out of room to tell steps apart.
+pub const SIM_TOLERANCE_DECADES: [i32; 12] = [-3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14];
+
 /// The note shown where solver diagnostics would be, when the backend reports no steps.
 pub(crate) const NO_DIAGNOSTICS: &str = "This run used a backend that reports no per-step \
      record. Step size and BDF order come from the Model Exchange session, which the \
@@ -166,7 +182,7 @@ pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
 }
 
 fn hex(c: eframe::egui::Color32) -> String {
-    format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b())
+    format!("#{:06x}", crate::colors::rgb24(c))
 }
 
 /// A value for the page: finite as a number, otherwise `null` (JSON has no infinity),

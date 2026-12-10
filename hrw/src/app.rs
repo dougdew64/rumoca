@@ -55,6 +55,7 @@ use crate::playback::Animated;
 use crate::pre_lowering_anim;
 use crate::reduction_anim;
 use crate::reduction_view;
+use crate::simulation_view::{SIM_T_END_RANGE, SIM_TOLERANCE_DECADES};
 use crate::sub_view_rows;
 use crate::tarjan_anim;
 use crate::tearing_anim;
@@ -110,22 +111,6 @@ const DEFAULT_ZOOM: f32 = 1.0;
 /// Two would do — the target view needs one paint to build its animation — but a small
 /// margin costs nothing and covers a view that defers construction one frame further.
 const SEEK_ATTEMPTS: u8 = 5;
-
-/// Stop times a simulation will accept, in seconds.
-///
-/// **One home, because two consumers now disagree if it has two.** The slider offers this
-/// range and `hrw://simulate/<seconds>` is checked against it; a link accepting what the
-/// slider cannot show, or refusing what it can, is a contradiction a reader meets rather
-/// than a test. `the_simulate_link_and_the_slider_share_one_range` pins them together.
-const SIM_T_END_RANGE: std::ops::RangeInclusive<f64> = 0.1..=20.0;
-
-/// The tolerances the Simulation pane offers, as powers of ten.
-///
-/// **Spans the four rows of lecture 1 §4's table** — `1e-4`, `1e-6`, `1e-9`, `1e-12` — with the
-/// decades between them, so the exercise that lecture sets can be run from the pane rather than by
-/// editing copies of the specimen. Stops at `1e-3` because looser than that is not error control
-/// in any useful sense, and at `1e-14` because `f64` runs out of room to tell steps apart.
-const SIM_TOLERANCE_DECADES: [i32; 12] = [-3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14];
 
 /// The y-axis width shared by all three simulation plots, so their **x axes line up**.
 ///

@@ -174,33 +174,11 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
             )
         }
     };
-    let FromWorker::Compiled {
-        model,
-        stages,
-        equation_sheet,
-        connection_frames,
-        construction_steps,
-        resolved_references,
-        flat,
-        dae,
-        matching_frames,
-        tarjan_frames,
-        tearing_frames,
-        pre_lowering_sites,
-        ..
-    } = result
-    else {
-        return Err("the worker returned no compilation result".into());
-    };
-    // The records for the file the page shows, which the session registered under
-    // this same name (`source_id_for_name`). A library model's page has no source.
-    let references = crate::source_mentions::SourceReferences::new(
-        &resolved_references,
-        rumoca_core::source_id_for_name(&source),
-    );
-    let model = model.unwrap_or_else(|| source.clone());
+    let compiled = crate::compiled::Compiled::from_message(result)
+        .map_err(|_| "the worker returned no compilation result".to_owned())?;
+    let model = compiled.model.clone().unwrap_or_else(|| source.clone());
     // The Simulation tab's run, on this thread right after the compile.
-    let simulation = simulate_for_report(&args.target, &model, &stages);
+    let simulation = simulate_for_report(&args.target, &model, &compiled.stages);
     let walk = match &args.walk {
         Some(file) => Some(read_walk(file)?),
         None => None,
@@ -221,26 +199,14 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
     export_report_with_walk(
         &model,
         &source,
-        // Just compiled from this file, so reading it now reads what was compiled.
+        // Just compiled from this file, so reading it now reads what was compiled. (A
+        // library model names no file here, so its page has no source panel.)
         None,
-        &stages,
-        equation_sheet.as_ref(),
-        &ReportCaptures {
-            connection: &connection_frames,
-            structural: &crate::worker::StructuralFrames {
-                matching: matching_frames,
-                tarjan: tarjan_frames,
-                tearing: tearing_frames,
-            },
-            pre_lowering: &pre_lowering_sites,
-        },
-        crate::dae_construction::DaeConstruction::from_compile(
-            dae.as_deref(),
-            flat.as_ref(),
-            &construction_steps,
-        )
-        .as_ref(),
-        &references,
+        &compiled.stages,
+        compiled.sheet.as_ref(),
+        &compiled.captures(),
+        compiled.construction.as_ref(),
+        &compiled.references,
         simulation.as_ref(),
         walk.as_ref(),
         out,
@@ -298,9 +264,17 @@ pub fn export_report(
     )
 }
 
-/// [`export_report`] with a walk-through embedded. **Every stop is checked first**
-/// ([`attach_walk`]); if any fails, nothing is written and the error names each one.
-pub fn export_report_with_walk(
+/// **Everything a compile has to show, as data**: each stage's outcome and IR, every
+/// view's contents, the tabs that offer them, and the run. The report page is drawn from
+/// this and nothing else, and so is the GPUI window (charter v1.24), which is what holds
+/// the two to the same facts: neither computes, both draw.
+///
+/// `source_text` is the text to show when the caller has it; otherwise the file is read.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one argument per record the compile hands over; a struct would only rename them"
+)]
+pub fn page_data(
     model: &str,
     source: &str,
     source_text: Option<&str>,
@@ -310,9 +284,7 @@ pub fn export_report_with_walk(
     construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
     simulation: Option<&crate::simulation_view::ReportSimulation>,
-    walk: Option<&Walk>,
-    out: Option<PathBuf>,
-) -> Result<PathBuf, String> {
+) -> serde_json::Value {
     // The names offered for following: the sheet's variables, as live HRW offers.
     let followable = &followable_names(sheet)[..];
     let mut data = report_data(model, source, stages, followable);
@@ -463,9 +435,6 @@ pub fn export_report_with_walk(
             data["instance_view"] = view;
         }
     }
-    if let Some(walk) = walk {
-        attach_walk(&mut data, walk)?;
-    }
     // The sub-view tabs, in the JSON as on the page (`render_html` derives the same
     // roster), so the JSON beside the page stays the page's own data.
     data["tabs"] = sub_view_tabs(&data);
@@ -474,6 +443,38 @@ pub fn export_report_with_walk(
     // A fresh identity per write: the page and its JSON share it, and the hook
     // refuses to resolve an item whose report_id the JSON no longer carries.
     data["report_id"] = serde_json::Value::String(format!("{model}@{}", now_ms()));
+    data
+}
+
+/// [`export_report`] with a walk-through embedded. **Every stop is checked first**
+/// ([`attach_walk`]); if any fails, nothing is written and the error names each one.
+pub fn export_report_with_walk(
+    model: &str,
+    source: &str,
+    source_text: Option<&str>,
+    stages: &StageBundle,
+    sheet: Option<&crate::equation_sheet::EquationSheet>,
+    captures: &ReportCaptures<'_>,
+    construction: Option<&crate::dae_construction::DaeConstruction>,
+    references: &crate::source_mentions::SourceReferences,
+    simulation: Option<&crate::simulation_view::ReportSimulation>,
+    walk: Option<&Walk>,
+    out: Option<PathBuf>,
+) -> Result<PathBuf, String> {
+    let mut data = page_data(
+        model,
+        source,
+        source_text,
+        stages,
+        sheet,
+        captures,
+        construction,
+        references,
+        simulation,
+    );
+    if let Some(walk) = walk {
+        attach_walk(&mut data, walk)?;
+    }
     let out = out.unwrap_or_else(|| {
         Path::new(crate::bridge::BRIDGE_DIR)
             .join("reports")

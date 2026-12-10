@@ -13,6 +13,12 @@ use eframe::egui::Color32;
 /// in the tree inspector).
 pub const OK_GREEN: Color32 = Color32::from_rgb(0x3F, 0xB9, 0x50);
 
+/// A colour as `0xRRGGBB`, for a surface that is not egui: the report's CSS and the GPUI
+/// window (charter v1.24) take this palette's colours rather than keep their own.
+pub fn rgb24(c: Color32) -> u32 {
+    u32::from(c.r()) << 16 | u32::from(c.g()) << 8 | u32::from(c.b())
+}
+
 /// Success green — theme-aware.
 ///
 /// Returns a brighter green for dark backgrounds and a darker green for

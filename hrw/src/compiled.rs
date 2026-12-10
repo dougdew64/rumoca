@@ -1,0 +1,162 @@
+//! **A finished compile, with everything needed to show it.**
+//!
+//! The worker's `FromWorker::Compiled` message is a list of records. To show a compile,
+//! those records have to be combined: the references placed against the right source
+//! file, DAE construction's steps joined to the DAE and the flat model, the captures
+//! gathered. [`Compiled`] does that once. The report (`compile_report::write_report`)
+//! and the GPUI window (charter v1.24) both start from it, so they cannot combine the
+//! same records differently.
+
+use std::path::PathBuf;
+
+use crate::compile_report::{ReportCaptures, page_data};
+use crate::dae_construction::DaeConstruction;
+use crate::equation_sheet::EquationSheet;
+use crate::simulation_view::ReportSimulation;
+use crate::source_mentions::SourceReferences;
+use crate::worker::{FromWorker, StageBundle, StructuralFrames};
+
+/// See the module doc.
+pub struct Compiled {
+    /// What was asked for: a file, or a library model's qualified name.
+    pub path: PathBuf,
+    pub model: Option<String>,
+    pub stages: StageBundle,
+    pub sheet: Option<EquationSheet>,
+    pub structural: StructuralFrames,
+    pub connection: Vec<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
+    pub pre_lowering: Vec<crate::pre_lowering_anim::PreLoweringSite>,
+    pub construction: Option<DaeConstruction>,
+    pub references: SourceReferences,
+    /// The source this compile's positions refer to: the declaring file's text for a
+    /// library model, or why it could not be read. `None` for a file, whose text the
+    /// caller reads itself.
+    pub library_text: Option<Result<String, String>>,
+    /// The line a library model is declared on, in that text.
+    pub library_line: Option<u32>,
+}
+
+impl Compiled {
+    /// Combine a `FromWorker::Compiled` message's records; any other message is given
+    /// back unchanged.
+    pub fn from_message(message: FromWorker) -> Result<Self, Box<FromWorker>> {
+        let FromWorker::Compiled {
+            path,
+            model,
+            stages,
+            equation_sheet,
+            connection_frames,
+            construction_steps,
+            resolved_references,
+            flat,
+            dae,
+            matching_frames,
+            tarjan_frames,
+            tearing_frames,
+            pre_lowering_sites,
+            library_source,
+            ..
+        } = message
+        else {
+            return Err(Box::new(message));
+        };
+        // The records for the file being shown, which the session registered under this
+        // name (`source_id_for_name`): the file itself, or a library model's declaring
+        // file.
+        let shown = library_source
+            .as_ref()
+            .map_or_else(|| path.to_string_lossy().into_owned(), |l| l.uri.clone());
+        Ok(Self {
+            references: SourceReferences::new(
+                &resolved_references,
+                rumoca_core::source_id_for_name(&shown),
+            ),
+            construction: DaeConstruction::from_compile(
+                dae.as_deref(),
+                flat.as_ref(),
+                &construction_steps,
+            ),
+            library_line: library_source.as_ref().and_then(|l| l.decl_line),
+            library_text: library_source.map(|l| l.text),
+            path,
+            model,
+            stages,
+            sheet: equation_sheet,
+            structural: StructuralFrames {
+                matching: matching_frames,
+                tarjan: tarjan_frames,
+                tearing: tearing_frames,
+            },
+            connection: connection_frames,
+            pre_lowering: pre_lowering_sites,
+        })
+    }
+
+    /// The model's name, or what was asked for when the compile named no model.
+    pub fn name(&self) -> String {
+        self.model
+            .clone()
+            .unwrap_or_else(|| self.path.to_string_lossy().into_owned())
+    }
+
+    /// The captures, as the report's builders take them.
+    pub fn captures(&self) -> ReportCaptures<'_> {
+        ReportCaptures {
+            connection: &self.connection,
+            structural: &self.structural,
+            pre_lowering: &self.pre_lowering,
+        }
+    }
+
+    /// Everything this compile has to show (`compile_report::page_data`), with
+    /// `source_text` as its source when the caller has it.
+    pub fn page_data(
+        &self,
+        source_text: Option<&str>,
+        simulation: Option<&ReportSimulation>,
+    ) -> serde_json::Value {
+        page_data(
+            &self.name(),
+            &self.path.to_string_lossy(),
+            source_text,
+            &self.stages,
+            self.sheet.as_ref(),
+            &self.captures(),
+            self.construction.as_ref(),
+            &self.references,
+            simulation,
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Any message that is not a finished compile comes back as it was.
+    #[test]
+    fn another_message_is_handed_back() {
+        let Err(message) = Compiled::from_message(FromWorker::Libraries(Ok(7))) else {
+            panic!("a library load is not a compile");
+        };
+        assert!(matches!(*message, FromWorker::Libraries(Ok(7))));
+    }
+
+    /// The page data carries the source it was given and one entry per compile stage.
+    #[test]
+    fn a_compile_becomes_the_page_it_shows() {
+        let file = crate::manifest_path!("specimens", "BouncingBall.mo");
+        let message = crate::worker::compile_specimen(std::path::Path::new(file), Vec::new())
+            .expect("no libraries to load");
+        let compiled = Compiled::from_message(message)
+            .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));
+        assert_eq!(compiled.name(), "BouncingBall");
+        let page = compiled.page_data(Some("model text"), None);
+        assert_eq!(page["source_panel"]["lines"][0], "model text");
+        assert_eq!(
+            page["stages"].as_array().map(Vec::len),
+            Some(crate::worker::StageKind::COMPILATION.len()),
+        );
+        assert_eq!(page["simulation"]["simulated"], false);
+    }
+}
