@@ -136,7 +136,7 @@ pub fn ui(ui: &mut egui::Ui, entries: &[LogEntry], tracing_enabled: &mut bool) -
 // The prefix string for each log level, padded to align in the monospace log.
 // Unicode symbols are used for stage-start (play triangle ▶) and stage-end
 // (checkmark ✓) to make phase boundaries visually distinct at a glance.
-fn level_prefix(level: LogLevel) -> &'static str {
+pub fn level_prefix(level: LogLevel) -> &'static str {
     match level {
         LogLevel::Info => "  info",
         LogLevel::StageStart => "    \u{25b6}",

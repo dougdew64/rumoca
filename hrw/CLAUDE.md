@@ -600,7 +600,11 @@ the next phase touches — is procedure and lives there.
 > complete. The window draws what HRW computes and computes nothing itself; a view's data
 > still goes in shared Rust first. Where this file says egui is Doug's native tool, or prefers
 > egui for building, read GPUI. Evidence, build rules and what is unproved: `DECISIONS.md`,
-> 2026-12-10.
+> 2026-12-10. **What is ported and what is not:
+> [`docs/gpui-port.md`](docs/gpui-port.md)**, the one list; egui goes only when every line is
+> checked. The window is `hrw/gpui`, a workspace of its own: run `cargo run -- <Model.mo>`
+> from there. `cargo run --example shot` draws any tab to a picture with no screen; look at
+> one, small and large, before telling Doug a view is ready.
 >
 > ### ⟶ NEXT: REPORT PARITY — THE FIRST PASS OVER EVERY STAGE IS DONE (Doug, 2026-12-04)
 >

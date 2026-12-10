@@ -1,0 +1,759 @@
+//! **The window, driven as a reader drives it**: resized, dragged, clicked, typed at. The
+//! compiles are real ones; the tests pass HRW's own answers to the window.
+//!
+//! Text is measured with real fonts. GPUI's test default gives every letter one width,
+//! which would make the layout tests about nothing.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use gpui::VisualContext as _;
+use gpui::{
+    Bounds, Decorations, Entity, Modifiers, MouseButton, Pixels, ScrollDelta, ScrollEvent,
+    TestAppContext, TestDispatcher, Tiling, VisualTestContext, point, px, size,
+};
+use gpui_renderer_wgpu::CosmicTextSystem;
+use hrw::compiled::Compiled;
+use hrw::worker::{DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, StageKind};
+use hrw_gpui::frame::MARGIN;
+use hrw_gpui::session::{Asked, Run, Session};
+use hrw_gpui::window::{DIVIDER, HrwWindow, MIN_PANEL, OPENING_SPLIT, Tab, bind_keys, left_width};
+use serde_json::Value;
+
+// ---- Helpers ----
+
+fn app(seed: u64) -> TestAppContext {
+    let text = Arc::new(CosmicTextSystem::new("DejaVu Sans"));
+    let cx = TestAppContext::build_with_text_system(TestDispatcher::new(seed), None, text);
+    cx.update(bind_keys);
+    cx
+}
+
+fn window(cx: &mut TestAppContext) -> (Entity<HrwWindow>, &mut VisualTestContext) {
+    cx.add_window_view(|window, cx| HrwWindow::with_session(Session::without_worker(), window, cx))
+}
+
+fn specimen(model: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../specimens/{model}.mo"))
+}
+
+/// Rumoca needs a deep stack, as HRW's worker gives it.
+fn deep<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+    std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(work)
+        .expect("a thread")
+        .join()
+        .expect("the work did not panic")
+}
+
+/// The answer HRW's worker gives for a model that needs no library.
+fn compile(model: &str) -> FromWorker {
+    let file = specimen(model);
+    deep(move || hrw::worker::compile_specimen(&file, Vec::new())).expect("no library to load")
+}
+
+/// Open a model and hear its compile.
+fn open(view: &Entity<HrwWindow>, model: &str, cx: &mut VisualTestContext) {
+    let answer = compile(model);
+    let file = specimen(model);
+    view.update(cx, |w, cx| w.open(Asked::File(file), cx));
+    view.update(cx, |w, cx| w.hear(answer, cx));
+    cx.run_until_parked();
+}
+
+/// Press ▶ and hear the run.
+fn run(view: &Entity<HrwWindow>, model: &'static str, cx: &mut VisualTestContext) {
+    click(cx, "button:run");
+    assert!(view.read_with(cx, |w, _| w.session.run == Run::Going));
+    inside(cx, "right", "simulating", "a run in progress is announced");
+    let file = specimen(model);
+    let path = file.clone();
+    let result =
+        deep(move || hrw::worker::simulate_specimen(&file, model, DEFAULT_SIM_T_END, Vec::new()));
+    view.update(cx, |w, cx| {
+        w.hear(FromWorker::Simulated { path, result }, cx)
+    });
+    cx.run_until_parked();
+}
+
+/// Where a named element was drawn. The name lives as long as the program: GPUI wants a
+/// `'static` one, and a test's few names cost nothing.
+fn find(cx: &mut VisualTestContext, name: &str) -> Option<Bounds<Pixels>> {
+    cx.debug_bounds(Box::leak(name.to_owned().into_boxed_str()))
+}
+
+fn bounds(cx: &mut VisualTestContext, name: &str) -> Bounds<Pixels> {
+    find(cx, name).unwrap_or_else(|| panic!("`{name}` was not drawn"))
+}
+
+fn click(cx: &mut VisualTestContext, name: &str) {
+    let at = bounds(cx, name).center();
+    cx.simulate_click(at, Modifiers::default());
+    cx.run_until_parked();
+}
+
+fn f(p: Pixels) -> f32 {
+    f32::from(p)
+}
+
+fn resize(cx: &mut VisualTestContext, width: f32, height: f32) {
+    cx.simulate_resize(size(px(width), px(height)));
+    cx.run_until_parked();
+}
+
+fn drag(cx: &mut VisualTestContext, from: gpui::Point<Pixels>, to: gpui::Point<Pixels>) {
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+    cx.run_until_parked();
+}
+
+fn drag_divider_to(cx: &mut VisualTestContext, x: f32) {
+    let from = bounds(cx, "divider").center();
+    drag(cx, from, point(px(x), from.y));
+}
+
+fn gnome(cx: &mut VisualTestContext, tiling: Tiling) {
+    let handle = cx.window_handle();
+    cx.simulate_window_decorations_change(handle, Decorations::Client { tiling });
+    cx.run_until_parked();
+}
+
+// ---- Layout ----
+
+fn inside(cx: &mut VisualTestContext, outer: &str, inner: &str, when: &str) {
+    let (o, i) = (bounds(cx, outer), bounds(cx, inner));
+    assert!(
+        f(i.left()) >= f(o.left()) - 0.5 && f(i.right()) <= f(o.right()) + 0.5,
+        "{when}: `{inner}` spans {}..{}, outside `{outer}` {}..{}",
+        f(i.left()),
+        f(i.right()),
+        f(o.left()),
+        f(o.right()),
+    );
+}
+
+/// The left panel is as wide as the divider says, the divider touches it, the right side
+/// takes the rest, and what is in each stays in it.
+fn check_panels(cx: &mut VisualTestContext, expected: f32, when: &str) {
+    let (left, divider, right) = (
+        bounds(cx, "left"),
+        bounds(cx, "divider"),
+        bounds(cx, "right"),
+    );
+    assert!(
+        (f(left.size.width) - expected).abs() <= 1.0,
+        "{when}: the panel is {} wide and the divider asked for {expected}",
+        f(left.size.width),
+    );
+    assert!(
+        (f(left.right()) - f(divider.left())).abs() <= 1.0
+            && (f(divider.right()) - f(right.left())).abs() <= 1.0,
+        "{when}: a gap beside the divider",
+    );
+    inside(cx, "left", "source-name", when);
+    inside(cx, "left", "source-body", when);
+    inside(cx, "right", "tabs", when);
+    let mut lowest: f32 = 0.0;
+    let names = std::iter::once("Log")
+        .chain(StageKind::COMPILATION.iter().map(|k| k.name()))
+        .chain(["Simulation"])
+        .map(|name| format!("tab:{name}"))
+        .chain(["button:run".to_owned()]);
+    for name in names {
+        inside(cx, "right", &name, when);
+        lowest = lowest.max(f(bounds(cx, &name).bottom()));
+    }
+    assert!(
+        lowest <= f(bounds(cx, "tabs").bottom()) + 0.5,
+        "{when}: the tab row grows to hold every line of tabs",
+    );
+}
+
+/// **The August 2026 defect, asked of this window.** In egui the left panel's contents
+/// pushed it away from the divider. Here no window width and no divider position may.
+#[test]
+fn panels_follow_the_divider_at_every_width() {
+    let mut app = app(0);
+    let (view, cx) = window(&mut app);
+    open(&view, "CartesianPendulum", cx);
+    for total in [420.0, 640.0, 800.0, 1280.0, 1920.0, 3440.0] {
+        resize(cx, total, 800.0);
+        for x in [0.0, 120.0, 300.0, 700.0, total * 0.5, total - 10.0] {
+            let x = x.min(total - 1.0);
+            drag_divider_to(cx, x);
+            check_panels(
+                cx,
+                left_width(x / total, total),
+                &format!("window {total}, divider dragged to {x}"),
+            );
+        }
+    }
+}
+
+/// The reader's split survives a trip through a tiny window (egui's defect of
+/// 2026-08-16).
+#[test]
+fn a_tiny_window_does_not_teach_the_divider_a_new_split() {
+    let mut app = app(1);
+    let (_, cx) = window(&mut app);
+    resize(cx, 1152.0, 800.0);
+    check_panels(cx, left_width(OPENING_SPLIT, 1152.0), "as it opens");
+    drag_divider_to(cx, 461.0);
+    resize(cx, 267.0, 800.0);
+    resize(cx, 1920.0, 800.0);
+    check_panels(cx, left_width(461.0 / 1152.0, 1920.0), "back from 267 wide");
+}
+
+#[test]
+fn both_sides_keep_their_minimum_until_the_window_cannot_fit_them() {
+    assert_eq!(left_width(0.0, 1000.0), MIN_PANEL);
+    assert_eq!(left_width(1.0, 1000.0), 1000.0 - DIVIDER - MIN_PANEL);
+    assert_eq!(left_width(0.5, 100.0), 0.0);
+}
+
+/// On a desktop that leaves the frame to the app, the window has a title bar, its three
+/// buttons and eight edges to drag; maximized, no edges.
+#[test]
+fn the_window_draws_its_own_frame_where_the_desktop_does_not() {
+    let mut app = app(2);
+    let (_, cx) = window(&mut app);
+    resize(cx, 1280.0, 800.0);
+    assert!(find(cx, "title-bar").is_none(), "no second frame");
+    gnome(cx, Tiling::default());
+    for name in ["control:minimize", "control:maximize", "control:close"] {
+        inside(cx, "title-bar", name, "framed");
+    }
+    let edges = [
+        "edge:top",
+        "edge:bottom",
+        "edge:left",
+        "edge:right",
+        "edge:top-left",
+        "edge:top-right",
+        "edge:bottom-left",
+        "edge:bottom-right",
+    ];
+    for name in edges {
+        bounds(cx, name);
+    }
+    let inner = 1280.0 - 2.0 * MARGIN - 2.0;
+    for x in [200.0, 420.0, 700.0] {
+        drag_divider_to(cx, x);
+        let split = (x - MARGIN - 1.0) / inner;
+        check_panels(cx, left_width(split, inner), &format!("framed, to {x}"));
+    }
+    gnome(cx, Tiling::tiled());
+    for name in edges {
+        assert!(find(cx, name).is_none(), "maximized, yet `{name}`");
+    }
+}
+
+#[test]
+fn the_close_button_closes_the_window() {
+    let mut app = app(3);
+    let (_, cx) = window(&mut app);
+    resize(cx, 1280.0, 800.0);
+    gnome(cx, Tiling::default());
+    assert_eq!(cx.windows().len(), 1);
+    let close = bounds(cx, "control:close").center();
+    cx.simulate_click(close, Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(cx.windows().len(), 0);
+}
+
+/// The fonts are real: with GPUI's stand-in, width would be the letter count times one
+/// number.
+#[test]
+fn text_is_measured_with_real_fonts() {
+    let mut app = app(4);
+    let (_, cx) = window(&mut app);
+    resize(cx, 1920.0, 800.0);
+    let padding = 16.0;
+    let per_letter = |cx: &mut VisualTestContext, name: &str| {
+        (f(bounds(cx, &format!("tab:{name}")).size.width) - padding) / name.len() as f32
+    };
+    let (wide, narrow) = (per_letter(cx, "DAE"), per_letter(cx, "Initialization"));
+    assert!(wide > narrow * 1.2, "DAE {wide}, Initialization {narrow}");
+}
+
+// ---- A compile ----
+
+/// Each stage's tab opens, its sub-tabs are the report's, and each is clickable and
+/// becomes the one shown. Nothing is drawn outside the right side.
+#[test]
+fn every_stage_opens_with_the_reports_sub_tabs() {
+    let mut app = app(5);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 800.0);
+    open(&view, "CartesianPendulum", cx);
+    assert_eq!(
+        view.read_with(cx, |w, _| w.tab()),
+        Tab::Stage(StageKind::SolveLowering),
+        "a finished compile opens on the furthest stage",
+    );
+    let page = view
+        .read_with(cx, |w, _| w.session.page.clone())
+        .expect("the page was built");
+    let mut clicked = 0;
+    for kind in StageKind::COMPILATION {
+        click(cx, &format!("tab:{}", kind.name()));
+        assert_eq!(view.read_with(cx, |w, _| w.tab()), Tab::Stage(*kind));
+        let offered: Vec<String> = page["tabs"][kind.notebook_key()]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|t| t["view"].as_str().expect("a slug").to_owned())
+            .collect();
+        assert_eq!(
+            offered.first().map(String::as_str),
+            Some("Summary"),
+            "{} has a Summary, and it comes first",
+            kind.name(),
+        );
+        assert_eq!(view.read_with(cx, |w, _| w.view(*kind)), "Summary");
+        for slug in offered {
+            let name = format!("tab:view:{slug}");
+            inside(cx, "right", &name, kind.name());
+            click(cx, &name);
+            assert_eq!(view.read_with(cx, |w, _| w.view(*kind)), slug);
+            assert_eq!(
+                find(cx, "not-yet").is_some(),
+                slug != "Summary",
+                "{} {slug}: a view is drawn, or says it is not here yet",
+                kind.name(),
+            );
+            clicked += 1;
+        }
+    }
+    assert!(clicked > 20, "the stages offered {clicked} sub-tabs");
+}
+
+/// The Structural summary speaks of *"the ones below"*, so they must be below it.
+#[test]
+fn the_summary_lists_what_it_speaks_of() {
+    let mut app = app(17);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 800.0);
+    open(&view, "CartesianPendulum", cx);
+    let lines = view.read_with(cx, |w, _| w.summary(StageKind::Structural));
+    assert!(lines.iter().any(|l| l.contains("the ones below")));
+    click(cx, "tab:Structural");
+    inside(cx, "right", "below-summary", "the equations left over");
+    click(cx, "tab:Parse");
+    assert!(find(cx, "below-summary").is_none());
+}
+
+/// **What the window shows is what the report shows.** The report's own data file, for
+/// the same model, against the page the window draws from.
+#[test]
+fn the_window_and_the_report_show_the_same_compile() {
+    for (seed, model) in [(6, "CartesianPendulum"), (7, "BouncingBall")] {
+        let mut app = app(seed);
+        let (view, cx) = window(&mut app);
+        open(&view, model, cx);
+        let out =
+            std::env::temp_dir().join(format!("hrw-gpui-{}-{model}.html", std::process::id()));
+        let Ok(compiled) = Compiled::from_message(compile(model)) else {
+            panic!("a compile");
+        };
+        hrw::compile_report::export_report(
+            &compiled.name(),
+            &compiled.path.to_string_lossy(),
+            None,
+            &compiled.stages,
+            compiled.sheet.as_ref(),
+            &compiled.captures(),
+            compiled.construction.as_ref(),
+            &compiled.references,
+            None,
+            Some(out.clone()),
+        )
+        .expect("the report is written");
+        let data = hrw::compile_report::data_path(&out);
+        let mut report: Value =
+            serde_json::from_str(&std::fs::read_to_string(&data).expect("its data")).expect("JSON");
+        let _ = (std::fs::remove_file(&out), std::fs::remove_file(&data));
+        let mut page = view.read_with(cx, |w, _| {
+            Value::clone(w.session.page.as_ref().expect("a page"))
+        });
+        // Each writing gets its own identity.
+        for data in [&mut report, &mut page] {
+            data.as_object_mut().expect("an object").remove("report_id");
+        }
+        let keys = |v: &Value| -> Vec<String> {
+            v.as_object().expect("an object").keys().cloned().collect()
+        };
+        assert_eq!(keys(&page), keys(&report), "{model}");
+        for key in keys(&page) {
+            assert!(page[&key] == report[&key], "{model}: `{key}` differs");
+        }
+        for kind in StageKind::COMPILATION {
+            let offers_summary = view.read_with(cx, |w, _| {
+                w.sub_views(*kind)
+                    .iter()
+                    .any(|(slug, ..)| slug == "Summary")
+            });
+            let lines = view.read_with(cx, |w, _| w.summary(*kind));
+            assert_eq!(
+                offers_summary,
+                !lines.is_empty(),
+                "{model} {}: a Summary tab has lines to show",
+                kind.name(),
+            );
+        }
+    }
+}
+
+/// A model that does not compile opens on the last stage that worked, says why the next
+/// one did not, and cannot be run.
+#[test]
+fn a_failed_compile_says_where_and_why() {
+    let mut app = app(8);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 800.0);
+    open(&view, "MissingComponentClass", cx);
+    let failed: Vec<(StageKind, Option<String>)> = view.read_with(cx, |w, _| {
+        w.session
+            .stages
+            .iter()
+            .filter(|s| s.outcome == hrw::worker::Outcome::Failed)
+            .map(|s| (s.kind, s.note.clone()))
+            .collect()
+    });
+    let [(kind, Some(note))] = failed.as_slice() else {
+        panic!("one stage stopped the pipeline, and says why: {failed:?}");
+    };
+    assert!(!note.is_empty());
+    click(cx, &format!("tab:{}", kind.name()));
+    inside(cx, "right", "stage-note", "the reason is on screen");
+    click(cx, "button:run");
+    assert!(view.read_with(cx, |w, _| w.session.run == Run::None));
+}
+
+/// A reader who chose the Log during a compile is left there when it ends.
+#[test]
+fn the_end_of_a_compile_does_not_take_a_reader_off_the_log() {
+    let mut app = app(9);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 800.0);
+    let answer = compile("BouncingBall");
+    view.update(cx, |w, cx| {
+        w.open(Asked::File(specimen("BouncingBall")), cx)
+    });
+    cx.run_until_parked();
+    click(cx, "tab:Log");
+    view.update(cx, |w, cx| w.hear(answer, cx));
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |w, _| w.tab()), Tab::Log);
+    inside(cx, "right", "log-body", "the log");
+}
+
+/// Every log entry has its rows, in order, and the last is on screen as the log grows.
+#[test]
+fn every_log_entry_is_in_the_log() {
+    let mut app = app(16);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 400.0);
+    view.update(cx, |w, cx| {
+        w.open(Asked::File(specimen("BouncingBall")), cx);
+        for i in 0..200 {
+            let entry = LogEntry {
+                elapsed_secs: f64::from(i),
+                level: LogLevel::Info,
+                message: if i == 7 {
+                    "two\nlines".to_owned()
+                } else {
+                    format!("entry {i}")
+                },
+                depth: 1,
+            };
+            w.hear(FromWorker::Log(entry), cx);
+        }
+    });
+    cx.run_until_parked();
+    let rows = view.read_with(cx, |w, _| w.log_text());
+    assert_eq!(
+        rows.len(),
+        201,
+        "one row each, and two for the message of two lines"
+    );
+    assert!(rows[0].ends_with("entry 0") && rows[200].ends_with("entry 199"));
+    assert!(rows[7].ends_with("two") && rows[8].trim() == "lines");
+    assert_eq!(
+        rows[7].find("two"),
+        rows[8].find("lines"),
+        "the second line sits under the first",
+    );
+    bounds(cx, "log-row:200");
+    assert!(find(cx, "log-row:0").is_none(), "scrolled out of view");
+}
+
+/// **One model's results are never shown beside another's.** Opening a second model
+/// clears the first at once, and the first's late answer is dropped.
+#[test]
+fn a_late_answer_for_the_last_model_is_dropped() {
+    let mut app = app(10);
+    let (view, cx) = window(&mut app);
+    open(&view, "BouncingBall", cx);
+    let late = compile("BouncingBall");
+    view.update(cx, |w, cx| {
+        w.open(Asked::File(specimen("CartesianPendulum")), cx);
+        assert!(w.session.stages.is_empty() && w.session.page.is_none());
+        w.hear(late, cx);
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert!(w.session.compiling, "still waiting for the second model");
+        assert!(w.session.page.is_none() && w.session.compiled.is_none());
+    });
+}
+
+// ---- A run ----
+
+/// ▶ runs the model and opens on the run's Summary, as every stage does; Plots is one
+/// tab away, and every plot has room.
+#[test]
+fn a_run_shows_its_plots() {
+    let mut app = app(11);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    run(&view, "BouncingBall", cx);
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Simulation));
+        assert_eq!(w.view(StageKind::Simulation), "Summary");
+    });
+    assert!(find(cx, "plot:trajectories").is_none());
+    click(cx, "tab:view:Plots");
+    for plot in ["plot:trajectories", "plot:step-size", "plot:order"] {
+        let drawn = bounds(cx, plot);
+        assert!(f(drawn.size.height) > 60.0, "{plot} has room: {drawn:?}");
+        inside(cx, "right", plot, "the run");
+        assert!(
+            f(drawn.bottom()) <= f(bounds(cx, "status").top()) + 0.5,
+            "{plot} ends above the status line",
+        );
+    }
+    // The readout appears beside the pointer, and not before it arrives.
+    assert!(find(cx, "plot-readout").is_none());
+    let middle = bounds(cx, "plot:step-size").center();
+    cx.simulate_mouse_move(middle, None, Modifiers::default());
+    cx.run_until_parked();
+    assert!(find(cx, "plot-readout").is_some(), "a step is named");
+}
+
+/// In a window too short for all three plots they keep a readable height, and the wheel
+/// scrolls the page to the last of them. Over a plot the wheel zooms instead.
+#[test]
+fn a_short_window_scrolls_to_the_last_plot() {
+    let mut app = app(18);
+    let (view, cx) = window(&mut app);
+    resize(cx, 760.0, 500.0);
+    open(&view, "BouncingBall", cx);
+    run(&view, "BouncingBall", cx);
+    click(cx, "tab:view:Plots");
+    let page = bounds(cx, "plots-page");
+    let before = bounds(cx, "plot:order");
+    assert!(before.bottom() > page.bottom(), "this window is too short");
+    assert!(f(bounds(cx, "plot:trajectories").size.height) >= 175.0);
+    let wheel = |cx: &mut VisualTestContext, at| {
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.0), px(-2000.0))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    };
+    // The left edge of the page is heading and margin, not plot.
+    wheel(cx, point(page.left() + px(4.0), page.top() + px(4.0)));
+    let after = bounds(cx, "plot:order");
+    assert!(
+        f(after.bottom()) <= f(page.bottom()) + 0.5,
+        "scrolled to {after:?} in {page:?}",
+    );
+    wheel(cx, after.center());
+    assert_eq!(
+        bounds(cx, "plot:order"),
+        after,
+        "over a plot it does not scroll"
+    );
+}
+
+/// A run that fails says why, where the plots would be.
+#[test]
+fn a_failed_run_says_why() {
+    let mut app = app(12);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "button:run");
+    let path = specimen("BouncingBall");
+    view.update(cx, |w, cx| {
+        let result = Err("the solver gave up".to_owned());
+        w.hear(FromWorker::Simulated { path, result }, cx);
+    });
+    cx.run_until_parked();
+    inside(cx, "right", "run-error", "the reason");
+    assert!(find(cx, "tab:view:Plots").is_none(), "and offers no plots");
+}
+
+/// The run's settings: the slider is dragged, a tolerance chosen, and *from model*
+/// chosen again.
+#[test]
+fn the_runs_settings_can_be_changed() {
+    let mut app = app(13);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "tab:Simulation");
+    let track = bounds(cx, "slider:t-end");
+    drag(
+        cx,
+        track.center(),
+        point(track.right() + px(50.0), track.center().y),
+    );
+    assert_eq!(view.read_with(cx, |w, _| w.session.t_end), 20.0);
+    click(cx, "button:tolerance");
+    click(cx, "tolerance:1e-8");
+    assert_eq!(view.read_with(cx, |w, _| w.session.tolerance), Some(1e-8));
+    assert!(find(cx, "menu").is_none(), "choosing closes the list");
+    click(cx, "button:tolerance");
+    click(cx, "menu-item:tolerance-model");
+    assert_eq!(view.read_with(cx, |w, _| w.session.tolerance), None);
+    inside(cx, "right", "run-controls", "the controls");
+}
+
+// ---- Menus and keys ----
+
+#[test]
+fn menus_open_act_and_close() {
+    let mut app = app(14);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 800.0);
+    click(cx, "menu:File");
+    for item in [
+        "open",
+        "reload",
+        "open-library",
+        "point-at-model",
+        "export-report",
+        "settings",
+        "quit",
+    ] {
+        bounds(cx, &format!("menu-item:{item}"));
+    }
+    // With no model open there is nothing to reload.
+    click(cx, "menu-item:reload");
+    assert!(view.read_with(cx, |w, _| w.session.asked.is_none()));
+    // A press elsewhere closes it.
+    cx.simulate_click(point(px(900.0), px(500.0)), Modifiers::default());
+    cx.run_until_parked();
+    assert!(find(cx, "menu").is_none());
+
+    click(cx, "menu:View");
+    click(cx, "menu-item:left-panel");
+    assert!(find(cx, "left").is_none() && find(cx, "menu").is_none());
+    let right = bounds(cx, "right");
+    assert_eq!(f(right.size.width), 1280.0, "the right side takes it all");
+    cx.simulate_keystrokes("ctrl-b");
+    cx.run_until_parked();
+    bounds(cx, "left");
+}
+
+/// Reload compiles the file again and leaves the reader on the same stage and sub-tab.
+#[test]
+fn reload_keeps_the_readers_place() {
+    let mut app = app(15);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 800.0);
+    open(&view, "CartesianPendulum", cx);
+    click(cx, "tab:Structural");
+    click(cx, "tab:view:Tree");
+    cx.simulate_keystrokes("ctrl-r");
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |w, _| w.session.compiling));
+    let again = compile("CartesianPendulum");
+    view.update(cx, |w, cx| w.hear(again, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert!(!w.session.compiling);
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Structural));
+        assert_eq!(w.view(StageKind::Structural), "Tree");
+    });
+}
+
+// ---- The source ----
+
+/// The page data counts in UTF-16 units; a letter outside ASCII must not shift the
+/// colours after it.
+#[test]
+fn colours_land_on_the_right_letters() {
+    let line = "é 𝛼 Real x";
+    // In UTF-16: é is 1 unit, 𝛼 is 2, so `Real` starts at 5.
+    let (text, colours) =
+        hrw_gpui::window::coloured(line, &serde_json::json!([[5, 9, "tk-keyword"]]));
+    let covered: Vec<&str> = colours.iter().map(|(r, _)| &text[r.clone()]).collect();
+    assert_eq!(covered, ["Real"]);
+    // And HRW's own colouring of a real line agrees about the units.
+    let panel = hrw::compile_report::source_panel_json("m.mo", "model é𝛼 end;");
+    let (text, colours) = hrw_gpui::window::coloured(line_of(&panel), &panel["colours"][0]);
+    for (range, _) in colours {
+        assert!(text.get(range).is_some(), "a range between letters");
+    }
+}
+
+fn line_of(panel: &Value) -> &str {
+    panel["lines"][0].as_str().expect("a line")
+}
+
+// ---- The real worker ----
+
+/// Every other test hands the window its answers. This one starts HRW's own compiler
+/// thread, and checks that its answers wake the window: a model opened at the start
+/// compiles, its log arrives, and ▶ runs it.
+#[test]
+fn the_compiler_thread_answers_the_window() {
+    let mut app = app(19);
+    // The answers come from a thread GPUI's test clock does not control.
+    app.executor().allow_parking();
+    let file = specimen("BouncingBall");
+    let (view, cx) = app.add_window_view(|window, cx| HrwWindow::new(Some(file), window, cx));
+    resize(cx, 1280.0, 900.0);
+    let wait = |cx: &mut VisualTestContext, what: &str, done: fn(&HrwWindow) -> bool| {
+        let started = std::time::Instant::now();
+        while !view.read_with(cx, |w, _| done(w)) {
+            assert!(started.elapsed().as_secs() < 300, "still waiting: {what}");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            cx.run_until_parked();
+        }
+    };
+    wait(cx, "the compile and its page", |w| w.session.page.is_some());
+    view.read_with(cx, |w, _| {
+        assert_eq!(
+            w.session.compiled.as_ref().expect("compiled").name(),
+            "BouncingBall"
+        );
+        assert!(
+            w.log_text().iter().any(|l| l.contains("Flatten")),
+            "{:?}",
+            w.log_text()
+        );
+        assert!(
+            w.status().contains("library documents loaded"),
+            "{}",
+            w.status()
+        );
+    });
+    click(cx, "button:run");
+    wait(cx, "the run", |w| matches!(w.session.run, Run::Done(_)));
+    view.read_with(cx, |w, _| {
+        let Run::Done(run) = &w.session.run else {
+            panic!("it finished");
+        };
+        assert_eq!(run["simulated"], true, "{}", run["error"]);
+    });
+    click(cx, "tab:view:Plots");
+    bounds(cx, "plot:trajectories");
+}

@@ -1,0 +1,57 @@
+# HRW's native window, drawn with GPUI (charter Decision 6, v1.24; `hrw/DECISIONS.md`,
+# 2026-12-10). It replaces the egui window one view at a time.
+#
+# **A workspace of its own, on purpose.** GPUI follows current stable Rust and does not
+# build on the nightly the Rumoca workspace pins, so this one has its own
+# `rust-toolchain.toml` and lock file. Nothing in Rumoca's workspace changes.
+[package]
+name = "hrw-gpui"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# HRW itself: the worker, and every fact the window shows.
+hrw = { path = ".." }
+gpui = "0.3.0"
+# Wayland only on Linux: the `x11` feature also needs Fedora's libxkbcommon-x11-devel.
+gpui_platform = { version = "0.3.0", features = ["wayland"] }
+futures = "0.3"
+serde_json = "1"
+
+[dev-dependencies]
+gpui = { version = "0.3.0", features = ["test-support"] }
+gpui_platform = { version = "0.3.0", features = ["test-support"] }
+# Real font measurement for layout tests; GPUI's test default gives every letter one width.
+gpui_renderer_wgpu = "0.3.0"
+# `tests/same_compiler.rs` reads the manifests and lock files.
+toml = "1.2"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+# As in HRW's own `Cargo.toml`: nested builder and handler closures are how UI code is
+# written, and Rumoca's complexity budget governs the compiler crates, not a window.
+excessive_nesting = "allow"
+too_many_arguments = "allow"
+
+[lints.rust]
+unsafe_code = "deny"
+dead_code = "deny"
+
+# As in Rumoca's root `Cargo.toml`: the compiler is unusably slow without optimisation,
+# and full debug info would make the build folder enormous.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+# **REQUIRED, and silent when missing.** A `[patch]` applies only in the workspace that
+# states it, so without this the public `diffsol` is used and models that simulate in
+# HRW fail here. `tests/same_compiler.rs` fails when this differs from Rumoca's.
+[patch.crates-io]
+diffsol = { git = "https://github.com/CogniPilot/diffsol", rev = "80ffcb582680128916e8e2deedb3ac8eacfe5e61" }

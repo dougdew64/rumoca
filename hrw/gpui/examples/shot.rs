@@ -1,0 +1,103 @@
+//! Draw the window without a screen and save pictures, so a view can be looked at without
+//! opening it:
+//!
+//! `cargo run --example shot -- <Model.mo> <folder> <width>x<height> <Tab[/View]>…`
+//!
+//! One compile, then one picture per tab named: `Log`, a stage's name (`Structural`,
+//! `"Index reduction"`), or `Simulation`, which runs the model first. `/View` picks a
+//! sub-tab by its slug, as in `DAE/Tree`.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use gpui::{AppContext as _, HeadlessAppContext, px, size};
+use hrw::worker::{FromWorker, StageKind};
+use hrw_gpui::session::{Asked, Session};
+use hrw_gpui::window::{HrwWindow, Tab};
+
+fn main() {
+    // Rumoca needs a deep stack, and this draws on the thread that compiles.
+    std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(pictures)
+        .expect("a thread")
+        .join()
+        .expect("the pictures were drawn");
+}
+
+fn pictures() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let [model, folder, shape, tabs @ ..] = args.as_slice() else {
+        panic!("usage: shot <Model.mo> <folder> <width>x<height> <Tab[/View]>...");
+    };
+    let file = std::path::absolute(model).expect("a path");
+    let (width, height) = shape.split_once('x').expect("<width>x<height>");
+    let number = |s: &str| s.parse::<f32>().expect("a number");
+
+    let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("DejaVu Sans"));
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), || {
+        gpui_platform::current_headless_renderer()
+    });
+    let window = cx
+        .open_window(size(px(number(width)), px(number(height))), |window, cx| {
+            cx.new(|cx| HrwWindow::with_session(Session::without_worker(), window, cx).framed())
+        })
+        .expect("a headless window");
+
+    let compiled = hrw::worker::compile_specimen(&file, hrw::msl_roots()).expect("the libraries");
+    let name = match &compiled {
+        FromWorker::Compiled { model, .. } => model.clone(),
+        _ => None,
+    };
+    window
+        .update(&mut cx, |w, _, cx| {
+            w.open(Asked::File(file.clone()), cx);
+            w.hear(compiled, cx);
+        })
+        .expect("the window is open");
+    cx.run_until_parked();
+
+    for wanted in tabs {
+        let (stage, view) = wanted
+            .split_once('/')
+            .map_or((wanted.as_str(), None), |(s, v)| (s, Some(v)));
+        let tab = if stage == "Log" {
+            Tab::Log
+        } else {
+            let kind = StageKind::ALL
+                .iter()
+                .find(|k| k.name() == stage)
+                .unwrap_or_else(|| panic!("no tab is called {stage}"));
+            Tab::Stage(*kind)
+        };
+        if tab == Tab::Stage(StageKind::Simulation) {
+            let result = hrw::worker::simulate_specimen(
+                &file,
+                name.as_deref().expect("a model to run"),
+                hrw::worker::DEFAULT_SIM_T_END,
+                hrw::msl_roots(),
+            );
+            let path = file.clone();
+            window
+                .update(&mut cx, |w, _, cx| {
+                    w.simulate(cx);
+                    w.hear(FromWorker::Simulated { path, result }, cx);
+                })
+                .expect("the window is open");
+        }
+        window
+            .update(&mut cx, |w, _, cx| {
+                w.show(tab, view, cx);
+                if let (Tab::Stage(kind), Some(view)) = (tab, view) {
+                    let offered: Vec<_> = w.sub_views(kind).into_iter().map(|v| v.0).collect();
+                    assert_eq!(w.view(kind), view, "{stage} offers {offered:?}");
+                }
+            })
+            .expect("the window is open");
+        cx.run_until_parked();
+        let picture = cx.capture_screenshot(window.into()).expect("a picture");
+        let out = PathBuf::from(folder).join(format!("{}.png", wanted.replace(['/', ' '], "-")));
+        picture.save(&out).expect("the picture is written");
+        println!("{}", out.display());
+    }
+}

@@ -113,22 +113,22 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**99 modules, 115,755 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**101 modules, 115,966 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,691 |
-| `app.rs` | 9,258 |
+| `app.rs` | 9,243 |
 | `app/tests.rs` | 8,253 |
-| `worker.rs` | 7,314 |
+| `worker.rs` | 7,327 |
 | `doc_citations.rs` | 6,499 |
 | `bridge.rs` | 5,433 |
-| `compile_report.rs` | 4,796 |
+| `compile_report.rs` | 4,797 |
 | `fidelity.rs` | 3,333 |
 | `ui_tests.rs` | 2,067 |
 | `equation_sheet.rs` | 1,744 |
 | `stage_summaries.rs` | 1,546 |
-| `lib.rs` | 1,524 |
+| `lib.rs` | 1,526 |
 | `diagnostics.rs` | 1,502 |
 | `matching_anim.rs` | 1,476 |
 | `tree.rs` | 1,426 |
@@ -149,10 +149,10 @@ showing 48 equations. They are derived now, and
 | `spyplot.rs` | 966 |
 | `matching_ledger.rs` | 954 |
 | `worker/preparation.rs` | 944 |
-| `stage_tabs.rs` | 936 |
 | `field_help.rs` | 916 |
 | `question_bar.rs` | 904 |
 | `reduction_anim.rs` | 893 |
+| `stage_tabs.rs` | 883 |
 | `screenshot.rs` | 837 |
 | `canvas.rs` | 793 |
 | `capture_suite.rs` | 779 |
@@ -185,13 +185,13 @@ showing 48 equations. They are derived now, and
 | `sweep_watchdog.rs` | 430 |
 | `error_summary.rs` | 410 |
 | `gate_policy.rs` | 408 |
+| `simulation_view.rs` | 398 |
 | `structural_view.rs` | 383 |
-| `simulation_view.rs` | 382 |
 | `source_mentions.rs` | 375 |
 | `report_replay.rs` | 371 |
 | `dae_counts.rs` | 367 |
 | `report_matrix.rs` | 366 |
-| `colors.rs` | 351 |
+| `colors.rs` | 357 |
 | `pointing.rs` | 335 |
 | `specimen_purpose.rs` | 316 |
 | `machine_policy.rs` | 311 |
@@ -207,16 +207,18 @@ showing 48 equations. They are derived now, and
 | `matrix_marks.rs` | 196 |
 | `main.rs` | 195 |
 | `report_source.rs` | 193 |
+| `compiled.rs` | 162 |
 | `lab.rs` | 160 |
 | `walk_breakpoints.rs` | 150 |
 | `json_read.rs` | 119 |
 | `stage_caches.rs` | 117 |
 | `compile_caches.rs` | 115 |
 | `structural_readable.rs` | 84 |
+| `stage_hovers.rs` | 79 |
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **115,755** |
+| **total** | **115,966** |
 <!-- END GENERATED module-sizes -->
 
 

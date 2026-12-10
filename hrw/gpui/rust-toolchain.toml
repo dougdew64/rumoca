@@ -1,0 +1,4 @@
+# GPUI tracks current stable Rust. The Rumoca workspace pins a nightly, and this file is
+# what keeps that pin from applying here.
+[toolchain]
+channel = "stable"

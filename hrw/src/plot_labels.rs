@@ -252,7 +252,7 @@ pub(crate) const TRAJECTORY_VALUE_DECIMALS: usize = 12;
 /// Twelve decimal places because the question this is built for is *"is this value exactly
 /// `t²/2`?"*, and lecture 1's answer is that it differs by `9.8e-9` — invisible at three places
 /// and at six.
-pub(crate) fn trajectory_label(
+pub fn trajectory_label(
     series: &str,
     times: &[f64],
     index: Option<usize>,
@@ -306,7 +306,7 @@ pub(crate) fn log_step(h: f64) -> f64 {
 /// **The axis would otherwise be a lie.** A tick at `-4` means a step of `1e-4`, and an axis
 /// labelled `-4` invites the reader to believe the solver took a negative step. `CLAUDE.md`'s rule
 /// — *a renamed field is a claim* — applies to an axis as much as to a JSON key.
-pub(crate) fn log_step_tick(log_value: f64) -> String {
+pub fn log_step_tick(log_value: f64) -> String {
     let rounded = log_value.round();
     if (log_value - rounded).abs() < 1e-6 {
         // A clean decade: `1e-4` reads better than `1.00e-4`.

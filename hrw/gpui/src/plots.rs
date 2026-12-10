@@ -1,0 +1,784 @@
+//! The simulation's plots: the trajectories, and the solver's step size and order below
+//! them, on one shared time axis.
+//!
+//! Drawn from the page data's `simulation` object (`hrw::simulation_view::to_json`), which
+//! the compilation report draws too: the curves, where each breaks at a jump, their
+//! colours, and the solver's steps with their labels.
+//!
+//! **How a canvas works in GPUI.** `canvas(prepaint, paint)` is a box you draw yourself.
+//! `prepaint` runs once its size is known, and `paint` gets a window to draw rectangles,
+//! paths and text on, in window coordinates (y grows downward).
+
+use std::cell::Cell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gpui::{
+    App, Bounds, ContentMask, Context, MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder,
+    Pixels, Point, Render, Rgba, ScrollEvent, SharedString, TextAlign, TextRun, Window, canvas,
+    div, fill, font, point, prelude::*, px, rgb, size,
+};
+use hrw::plot_labels::{log_step_tick, trajectory_label};
+use serde_json::Value;
+
+use crate::theme;
+
+/// Room for the y labels (the same in every plot, so their time axes line up) and the
+/// x labels.
+const LEFT: f32 = 64.0;
+const BOTTOM: f32 = 22.0;
+/// The trajectories' least height.
+const MIN_TRAJECTORIES: f32 = 180.0;
+/// How near a curve the pointer must be to name it, in pixels.
+const REACH: f32 = 24.0;
+
+type Span = (f64, f64);
+
+/// One drawn line: its points, and whether it is the dashed, discarded part of a step.
+#[derive(Debug, Clone, PartialEq)]
+struct Line {
+    points: Vec<[f64; 2]>,
+    dashed: bool,
+}
+
+/// One named curve, in as many unbroken lines as it has pieces.
+#[derive(Debug, Clone)]
+struct Curve {
+    name: SharedString,
+    colour: Rgba,
+    lines: Vec<Line>,
+    /// The samples as recorded, for the readout: never an interpolated value.
+    values: Vec<Option<f64>>,
+}
+
+/// Which of the three plots. Its position here is its index in `Plots`' arrays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Panel {
+    Trajectories,
+    StepSize,
+    Order,
+}
+
+impl Panel {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Trajectories => "plot:trajectories",
+            Self::StepSize => "plot:step-size",
+            Self::Order => "plot:order",
+        }
+    }
+}
+
+struct SolverStep {
+    start: f64,
+    end: f64,
+    label: String,
+}
+
+/// The plots, and what the reader has done to them: zoom, hidden curves, the pointer.
+pub struct Plots {
+    times: Arc<Vec<f64>>,
+    /// The curves of each [`Panel`].
+    curves: [Vec<Curve>; 3],
+    shown: Vec<bool>,
+    steps: Vec<SolverStep>,
+    axis_names: [String; 3],
+    legend: String,
+    warning: Option<String>,
+    diagnostics_heading: String,
+    no_diagnostics: Option<String>,
+    full_x: Span,
+    /// The time span on screen, shared by all three.
+    x: Span,
+    /// Each panel's vertical span, when the reader chose one.
+    y: [Option<Span>; 3],
+    pointer: Option<(Panel, Point<Pixels>)>,
+    grabbed: Option<(Panel, Point<Pixels>, Span, Span)>,
+    areas: [Rc<Cell<Bounds<Pixels>>>; 3],
+}
+
+fn numbers(v: &Value) -> Vec<f64> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_f64)
+        .collect()
+}
+
+fn points(v: &Value) -> Vec<[f64; 2]> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| Some([p[0].as_f64()?, p[1].as_f64()?]))
+        .collect()
+}
+
+fn text(v: &Value) -> String {
+    v.as_str().unwrap_or_default().to_owned()
+}
+
+/// A trajectory's lines: one per segment (a jump separates two), broken again wherever a
+/// value is not a number, so no line is ever drawn across a gap.
+fn trajectory_lines(times: &[f64], values: &[Option<f64>], segments: &Value) -> Vec<Line> {
+    let mut lines = Vec::new();
+    for segment in segments.as_array().into_iter().flatten() {
+        let bound = |i: usize| {
+            segment[i]
+                .as_u64()
+                .map_or(0, |n| (n as usize).min(values.len()).min(times.len()))
+        };
+        let mut points = Vec::new();
+        for i in bound(0)..bound(1) {
+            match values[i] {
+                Some(value) => points.push([times[i], value]),
+                None if !points.is_empty() => lines.push(std::mem::take(&mut points)),
+                None => {}
+            }
+        }
+        if !points.is_empty() {
+            lines.push(points);
+        }
+    }
+    lines
+        .into_iter()
+        .map(|points| Line {
+            points,
+            dashed: false,
+        })
+        .collect()
+}
+
+/// A solver curve's lines: each run solid, and the part of a step thrown away at an event
+/// dashed.
+fn solver_lines(runs: &Value) -> Vec<Line> {
+    runs.as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|run| {
+            [(&run["kept"], false), (&run["discarded"], true)]
+                .into_iter()
+                .map(|(v, dashed)| Line {
+                    points: points(v),
+                    dashed,
+                })
+                .filter(|line| !line.points.is_empty())
+        })
+        .collect()
+}
+
+impl Plots {
+    /// `None` when the object holds no successful run.
+    pub fn new(simulation: &Value) -> Option<Self> {
+        if simulation["simulated"] != true {
+            return None;
+        }
+        let times = numbers(&simulation["times"]);
+        let trajectories: Vec<Curve> = simulation["series"]
+            .as_array()?
+            .iter()
+            .map(|s| {
+                let values: Vec<Option<f64>> = s["values"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(Value::as_f64)
+                    .collect();
+                Curve {
+                    name: text(&s["name"]).into(),
+                    colour: theme::from_hex(&text(&s["color"])),
+                    lines: trajectory_lines(&times, &values, &s["segments"]),
+                    values,
+                }
+            })
+            .collect();
+        let d = &simulation["diagnostics"];
+        let solver = |runs: &str, axis: &str, colour: &str| -> Vec<Curve> {
+            if d.is_null() {
+                return Vec::new();
+            }
+            vec![Curve {
+                name: text(&d[axis]).into(),
+                colour: theme::from_hex(&text(&d[colour])),
+                lines: solver_lines(&d[runs]),
+                values: Vec::new(),
+            }]
+        };
+        let full_x = match numbers(&simulation["x_span"])[..] {
+            [lo, hi] => (lo, hi),
+            _ => (0.0, 1.0),
+        };
+        Some(Self {
+            shown: vec![true; trajectories.len()],
+            curves: [
+                trajectories,
+                solver("step_size", "step_axis", "step_color"),
+                solver("order", "order_axis", "order_color"),
+            ],
+            steps: d["steps"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| {
+                    Some(SolverStep {
+                        start: s["start"].as_f64()?,
+                        end: s["t"].as_f64()?,
+                        label: text(&s["label"]),
+                    })
+                })
+                .collect(),
+            axis_names: [
+                "value".to_owned(),
+                text(&d["step_axis"]),
+                text(&d["order_axis"]),
+            ],
+            legend: text(&simulation["legend"]),
+            warning: simulation["non_finite"].as_str().map(str::to_owned),
+            diagnostics_heading: text(&simulation["diagnostics_heading"]),
+            no_diagnostics: d.is_null().then(|| text(&simulation["no_diagnostics"])),
+            times: Arc::new(times),
+            full_x,
+            x: full_x,
+            y: [None; 3],
+            pointer: None,
+            grabbed: None,
+            areas: Default::default(),
+        })
+    }
+
+    fn visible(&self, panel: Panel) -> Vec<&Curve> {
+        self.curves[panel as usize]
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| panel != Panel::Trajectories || self.shown[*i])
+            .map(|(_, curve)| curve)
+            .collect()
+    }
+
+    /// The vertical span on screen: the reader's, or one that fits what is shown.
+    fn y_span(&self, panel: Panel) -> Span {
+        if let Some(chosen) = self.y[panel as usize] {
+            return chosen;
+        }
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for curve in self.visible(panel) {
+            for p in curve.lines.iter().flat_map(|l| &l.points) {
+                lo = lo.min(p[1]);
+                hi = hi.max(p[1]);
+            }
+        }
+        if lo > hi {
+            return (0.0, 1.0);
+        }
+        // A constant curve still needs a span to be drawn in.
+        let pad = if hi > lo {
+            (hi - lo) * 0.05
+        } else {
+            lo.abs().max(1.0) * 0.1
+        };
+        (lo - pad, hi + pad)
+    }
+
+    /// A window position as a panel's data coordinates.
+    fn data_at(&self, panel: Panel, at: Point<Pixels>) -> (f64, f64) {
+        let area = self.areas[panel as usize].get();
+        let share = |d: Pixels, whole: Pixels| {
+            f64::from(f32::from(d)) / f64::from(f32::from(whole).max(1.0))
+        };
+        let y = self.y_span(panel);
+        (
+            self.x.0 + share(at.x - area.left(), area.size.width) * (self.x.1 - self.x.0),
+            y.1 - share(at.y - area.top(), area.size.height) * (y.1 - y.0),
+        )
+    }
+
+    /// Zoom by the wheel about the pointer: time in every plot, height in this one.
+    fn zoom(&mut self, panel: Panel, at: Point<Pixels>, factor: f64) {
+        let (cx, cy) = self.data_at(panel, at);
+        let about = |s: Span, c: f64| (c - (c - s.0) * factor, c + (s.1 - c) * factor);
+        let y = about(self.y_span(panel), cy);
+        let x = about(self.x, cx);
+        // Past this the arithmetic of the axis itself runs out of digits.
+        if x.1 - x.0 > 1e-12 * self.full_x.1.abs().max(1.0) {
+            self.x = x;
+            self.y[panel as usize] = Some(y);
+        }
+    }
+
+    /// What the pointer is on, in HRW's words.
+    fn readout(&self) -> Option<(Panel, Point<Pixels>, String)> {
+        let (panel, at) = self.pointer?;
+        let area = self.areas[panel as usize].get();
+        if !area.contains(&at) {
+            return None;
+        }
+        let (t, y) = self.data_at(panel, at);
+        let label = match panel {
+            Panel::Trajectories => {
+                let nearest = self.nearest(t, at);
+                let value = nearest.map_or(y, |(_, _, value)| value);
+                let name = nearest.map_or("", |(curve, _, _)| curve.name.as_ref());
+                trajectory_label(name, &self.times, nearest.map(|(_, i, _)| i), (t, value))
+            }
+            // The latest step covering this time: after a restart, that is the one the
+            // trajectory was finally computed from.
+            Panel::StepSize | Panel::Order => self
+                .steps
+                .iter()
+                .rfind(|s| s.start <= t && t <= s.end)
+                .map(|s| s.label.clone())
+                .unwrap_or_else(|| format!("t = {t:.6}")),
+        };
+        Some((panel, at, label))
+    }
+
+    /// The recorded sample nearest the pointer, among the shown curves, if one is close.
+    fn nearest(&self, t: f64, at: Point<Pixels>) -> Option<(&Curve, usize, f64)> {
+        let after = self.times.partition_point(|x| *x < t);
+        let area = self.areas[0].get();
+        let y = self.y_span(Panel::Trajectories);
+        let per_x = f64::from(f32::from(area.size.width)) / (self.x.1 - self.x.0);
+        let per_y = f64::from(f32::from(area.size.height)) / (y.1 - y.0);
+        let (px_x, px_y) = (
+            f64::from(f32::from(at.x - area.left())),
+            f64::from(f32::from(at.y - area.top())),
+        );
+        let mut best: Option<(f64, &Curve, usize, f64)> = None;
+        for curve in self.visible(Panel::Trajectories) {
+            for i in [after.saturating_sub(1), after] {
+                let (Some(time), Some(Some(value))) = (self.times.get(i), curve.values.get(i))
+                else {
+                    continue;
+                };
+                let dx = (time - self.x.0) * per_x - px_x;
+                let dy = (y.1 - value) * per_y - px_y;
+                let distance = dx.hypot(dy);
+                if distance <= f64::from(REACH) && best.is_none_or(|b| distance < b.0) {
+                    best = Some((distance, curve, i, *value));
+                }
+            }
+        }
+        best.map(|(_, curve, i, value)| (curve, i, value))
+    }
+
+    fn panel(&self, panel: Panel, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let area = self.areas[panel as usize].clone();
+        let (x, y) = (self.x, self.y_span(panel));
+        let lines: Vec<(Vec<Line>, Rgba)> = self
+            .visible(panel)
+            .into_iter()
+            .map(|c| (c.lines.clone(), c.colour))
+            .collect();
+        div()
+            .id(panel.name())
+            .debug_selector(move || panel.name().into())
+            .size_full()
+            .cursor_crosshair()
+            .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
+                let dy = f32::from(e.delta.pixel_delta(px(20.0)).y);
+                this.zoom(panel, e.position, f64::from(-dy * 0.004).exp());
+                cx.stop_propagation();
+                cx.notify();
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                    if e.click_count == 2 {
+                        this.x = this.full_x;
+                        this.y = [None; 3];
+                        this.grabbed = None;
+                    } else {
+                        this.grabbed = Some((panel, e.position, this.x, this.y_span(panel)));
+                    }
+                    cx.notify();
+                }),
+            )
+            .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
+                this.pointer = Some((panel, e.position));
+                if e.pressed_button != Some(MouseButton::Left) {
+                    this.grabbed = None;
+                }
+                if let Some((of, from, x, y)) = this.grabbed {
+                    let size = this.areas[of as usize].get().size;
+                    let share = |d: Pixels, whole: Pixels| {
+                        f64::from(f32::from(d)) / f64::from(f32::from(whole).max(1.0))
+                    };
+                    let dx = share(e.position.x - from.x, size.width) * (x.1 - x.0);
+                    let dy = share(e.position.y - from.y, size.height) * (y.1 - y.0);
+                    this.x = (x.0 - dx, x.1 - dx);
+                    this.y[of as usize] = Some((y.0 + dy, y.1 + dy));
+                }
+                cx.notify();
+            }))
+            .child(
+                canvas(
+                    move |bounds, _, _| {
+                        let inner = Bounds::new(
+                            bounds.origin + point(px(LEFT), px(4.0)),
+                            size(
+                                (bounds.size.width - px(LEFT + 8.0)).max(px(1.0)),
+                                (bounds.size.height - px(BOTTOM + 4.0)).max(px(1.0)),
+                            ),
+                        );
+                        area.set(inner);
+                        inner
+                    },
+                    move |_, inner, window, cx| {
+                        paint(panel, inner, x, y, &lines, window, cx);
+                    },
+                )
+                .size_full(),
+            )
+    }
+
+    fn legend(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        div().flex().flex_wrap().gap_1().text_sm().children(
+            self.curves[0]
+                .iter()
+                .zip(&self.shown)
+                .enumerate()
+                .map(|(i, (curve, on))| {
+                    let selector = format!("legend:{}", curve.name);
+                    div()
+                        .id(("legend", i))
+                        .debug_selector(move || selector)
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .px_2()
+                        .rounded_md()
+                        .border_1()
+                        .border_color(rgb(theme::LINE))
+                        .cursor_pointer()
+                        .text_color(rgb(if *on { theme::TEXT } else { theme::WEAK }))
+                        .child(div().size(px(9.0)).rounded_full().bg(if *on {
+                            curve.colour
+                        } else {
+                            rgb(theme::LINE)
+                        }))
+                        .child(curve.name.clone())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.shown[i] = !this.shown[i];
+                            this.y[0] = None;
+                            cx.notify();
+                        }))
+                }),
+        )
+    }
+}
+
+impl Render for Plots {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let readout = self.readout();
+        let has_solver = self.no_diagnostics.is_none();
+        let heading = |text: &str| {
+            div()
+                .flex_none()
+                .text_sm()
+                .text_color(rgb(theme::WEAK))
+                .child(text.to_owned())
+        };
+        // The legend of a large model can be long, so it scrolls within a fixed share.
+        let legend_height = window.viewport_size().height * 0.18;
+        let page = div()
+            .w_full()
+            .min_h_full()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .children(self.warning.clone().map(|w| {
+                div()
+                    .debug_selector(|| "plot-warning".into())
+                    .flex_none()
+                    .text_color(rgb(theme::ERROR))
+                    .child(w)
+            }))
+            .child(heading(&self.legend))
+            .child(
+                div()
+                    .id("legend")
+                    .flex_none()
+                    .max_h(legend_height)
+                    .overflow_y_scroll()
+                    .child(self.legend(cx)),
+            )
+            .child(heading(&self.axis_names[0]))
+            .child(
+                // Takes the room the rest leaves, and never less than is readable: then
+                // the page scrolls. The panel fills it by position, because a percentage
+                // height has no meaning inside a box that is still growing.
+                div()
+                    .relative()
+                    .flex_1()
+                    .flex_basis(px(MIN_TRAJECTORIES))
+                    .flex_shrink_0()
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .child(self.panel(Panel::Trajectories, cx)),
+                    ),
+            )
+            .children(self.no_diagnostics.clone().map(|note| {
+                div()
+                    .flex_none()
+                    .child(div().child(self.diagnostics_heading.clone()))
+                    .child(div().text_color(rgb(theme::WEAK)).child(note))
+            }))
+            .when(has_solver, |page| {
+                page.child(heading(&format!(
+                    "{}: {}",
+                    self.diagnostics_heading, self.axis_names[1]
+                )))
+                .child(
+                    div()
+                        .h(px(110.0))
+                        .flex_none()
+                        .child(self.panel(Panel::StepSize, cx)),
+                )
+                .child(heading(&self.axis_names[2]))
+                .child(
+                    div()
+                        .h(px(90.0))
+                        .flex_none()
+                        .child(self.panel(Panel::Order, cx)),
+                )
+            });
+        div()
+            .id("plots-page")
+            .debug_selector(|| "plots-page".into())
+            .size_full()
+            .overflow_y_scroll()
+            .child(page)
+            .children(readout.map(|(_, at, label)| {
+                // Drawn last and over everything, beside the pointer, and kept inside
+                // the window (`anchored` moves it when it would not fit).
+                gpui::deferred(
+                    gpui::anchored()
+                        .position(at + point(px(14.0), px(14.0)))
+                        .snap_to_window()
+                        .child(
+                            div()
+                                .debug_selector(|| "plot-readout".into())
+                                .px_2()
+                                .py_1()
+                                .rounded_md()
+                                .border_1()
+                                .border_color(rgb(theme::HOVER))
+                                .bg(rgb(theme::RAISED))
+                                .font_family(theme::MONO)
+                                .text_sm()
+                                .children(label.lines().map(|l| div().child(l.to_owned()))),
+                        ),
+                )
+            }))
+    }
+}
+
+/// Round tick positions inside a span: steps of 1, 2 or 5 times a power of ten.
+pub fn ticks(span: Span, about: usize) -> Vec<f64> {
+    let raw = (span.1 - span.0) / about.max(1) as f64;
+    if !raw.is_finite() || raw <= 0.0 {
+        return Vec::new();
+    }
+    let power = 10f64.powf(raw.log10().floor());
+    let step = [1.0, 2.0, 5.0, 10.0]
+        .into_iter()
+        .map(|m| m * power)
+        .find(|s| *s >= raw)
+        .unwrap_or(10.0 * power);
+    let first = (span.0 / step).ceil() as i64;
+    (first..)
+        .map(|k| k as f64 * step)
+        .take_while(|t| *t <= span.1)
+        .take(100)
+        .collect()
+}
+
+/// A tick's label, with as many decimals as the spacing between ticks needs.
+fn tick_label(panel: Panel, value: f64, spacing: f64) -> String {
+    if panel == Panel::StepSize {
+        return log_step_tick(value);
+    }
+    let decimals = (-spacing.abs().log10().floor()).clamp(0.0, 12.0) as usize;
+    if value.abs() >= 1e6 {
+        return format!("{value:.2e}");
+    }
+    let text = format!("{value:.decimals$}");
+    if text.trim_start_matches(['-', '0', '.']).is_empty() {
+        "0".to_owned()
+    } else {
+        text
+    }
+}
+
+/// The points worth drawing. Where many share one pixel column, only the column's first,
+/// lowest, highest and last are kept: drawn, they cover the same pixels as all of them,
+/// so a spike one sample wide still shows. Points outside the view are dropped, except
+/// the nearest on each side, which the line needs to reach the edge.
+pub fn thinned(points: &[[f64; 2]], x: Span, width: f32) -> Vec<[f64; 2]> {
+    let from = points.partition_point(|p| p[0] < x.0).saturating_sub(1);
+    let to = (points.partition_point(|p| p[0] <= x.1) + 1).min(points.len());
+    let column = |t: f64| ((t - x.0) / (x.1 - x.0) * f64::from(width)).floor() as i64;
+    let mut out = Vec::new();
+    let mut i = from;
+    while i < to {
+        let here = column(points[i][0]);
+        let mut end = i + 1;
+        while end < to && column(points[end][0]) == here {
+            end += 1;
+        }
+        if end - i <= 4 {
+            out.extend_from_slice(&points[i..end]);
+        } else {
+            let by_value = |a: &usize, b: &usize| points[*a][1].total_cmp(&points[*b][1]);
+            let low = (i..end).min_by(by_value).unwrap_or(i);
+            let high = (i..end).max_by(by_value).unwrap_or(i);
+            out.extend([i, low.min(high), low.max(high), end - 1].map(|k| points[k]));
+        }
+        i = end;
+    }
+    out
+}
+
+fn paint(
+    panel: Panel,
+    area: Bounds<Pixels>,
+    x: Span,
+    y: Span,
+    curves: &[(Vec<Line>, Rgba)],
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
+    let at_x = |t: f64| area.left() + px(((t - x.0) / (x.1 - x.0)) as f32 * w);
+    let at_y = |v: f64| area.bottom() - px(((v - y.0) / (y.1 - y.0)) as f32 * h);
+    window.paint_quad(fill(area, rgb(0x161616)));
+
+    let x_ticks = ticks(x, (w / 110.0) as usize);
+    let y_ticks = ticks(y, ((h / 26.0) as usize).max(4));
+    let spacing = |ticks: &[f64]| match ticks {
+        [a, b, ..] => b - a,
+        _ => 1.0,
+    };
+    let mut label = |text: String, at: Point<Pixels>, align: TextAlign, width: f32| {
+        let run = TextRun {
+            len: text.len(),
+            font: font(theme::SANS),
+            color: rgb(theme::WEAK).into(),
+            ..Default::default()
+        };
+        let line = window
+            .text_system()
+            .shape_line(text.into(), px(12.0), &[run], None);
+        // A label that cannot be drawn leaves the plot itself intact.
+        let _ = line.paint(at, px(16.0), align, Some(px(width)), window, cx);
+    };
+    for t in &x_ticks {
+        let text = tick_label(Panel::Trajectories, *t, spacing(&x_ticks));
+        let at = point(at_x(*t) - px(40.0), area.bottom() + px(3.0));
+        label(text, at, TextAlign::Center, 80.0);
+    }
+    for v in &y_ticks {
+        let text = tick_label(panel, *v, spacing(&y_ticks));
+        let at = point(area.left() - px(LEFT), at_y(*v) - px(8.0));
+        label(text, at, TextAlign::Right, LEFT - 6.0);
+    }
+    let grid = rgb(0x2c2c2c);
+    for t in &x_ticks {
+        let line = Bounds::new(point(at_x(*t), area.top()), size(px(1.0), area.size.height));
+        window.paint_quad(fill(line, grid));
+    }
+    for v in &y_ticks {
+        let line = Bounds::new(point(area.left(), at_y(*v)), size(area.size.width, px(1.0)));
+        window.paint_quad(fill(line, grid));
+    }
+    window.with_content_mask(Some(ContentMask { bounds: area }), |window| {
+        for (lines, colour) in curves {
+            for dashed in [false, true] {
+                let mut path = PathBuilder::stroke(px(1.6));
+                if dashed {
+                    path = path.dash_array(&[px(3.0), px(3.0)]);
+                }
+                let mut any = false;
+                for line in lines.iter().filter(|l| l.dashed == dashed) {
+                    for (i, p) in thinned(&line.points, x, w).iter().enumerate() {
+                        let p = point(at_x(p[0]), at_y(p[1]));
+                        if i == 0 {
+                            path.move_to(p);
+                        } else {
+                            path.line_to(p);
+                            any = true;
+                        }
+                    }
+                }
+                if any && let Ok(path) = path.build() {
+                    window.paint_path(path, *colour);
+                }
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn ticks_are_round_and_inside() {
+        assert_eq!(ticks((0.0, 2.0), 8), vec![0.0, 0.5, 1.0, 1.5, 2.0]);
+        assert!(ticks((1.0, 1.0), 8).is_empty(), "no span, no ticks");
+        let close = ticks((0.1234, 0.1236), 5);
+        let labels: Vec<String> = close
+            .iter()
+            .map(|t| tick_label(Panel::Trajectories, *t, close[1] - close[0]))
+            .collect();
+        let mut distinct = labels.clone();
+        distinct.dedup();
+        assert_eq!(labels, distinct, "zoomed in, no two ticks read the same");
+    }
+
+    /// Thinning keeps a one-sample spike, and leaves sparse data alone.
+    #[test]
+    fn thinning_hides_nothing_a_reader_could_see() {
+        let mut points: Vec<[f64; 2]> = (0..10_000).map(|i| [f64::from(i), 0.0]).collect();
+        points[4_321][1] = 9.0;
+        let drawn = thinned(&points, (0.0, 9_999.0), 100.0);
+        assert!(drawn.contains(&[4_321.0, 9.0]), "the spike survives");
+        assert!(drawn.len() <= 4 * 102, "and little else: {}", drawn.len());
+        assert_eq!(thinned(&points[..50], (0.0, 49.0), 800.0).len(), 50);
+    }
+
+    /// A jump and a value that is not a number both break the line.
+    #[test]
+    fn a_line_is_never_drawn_across_a_gap() {
+        let times = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0];
+        let values = [Some(0.0), Some(1.0), None, Some(3.0), Some(4.0), Some(5.0)];
+        let lines = trajectory_lines(&times, &values, &json!([[0, 4], [4, 6]]));
+        let points: Vec<Vec<[f64; 2]>> = lines.into_iter().map(|l| l.points).collect();
+        assert_eq!(
+            points,
+            vec![
+                vec![[0.0, 0.0], [1.0, 1.0]],
+                vec![[3.0, 3.0]],
+                vec![[4.0, 4.0], [5.0, 5.0]],
+            ]
+        );
+    }
+
+    /// A step thrown away at an event is drawn apart from the steps that were kept.
+    #[test]
+    fn a_discarded_step_is_dashed() {
+        let runs = json!([
+            { "kept": [[0.0, 1.0], [0.5, 1.0]], "discarded": [[0.5, 1.0], [0.6, 1.0]] },
+            { "kept": [[0.5, 2.0], [1.0, 2.0]], "discarded": null },
+        ]);
+        let dashed: Vec<bool> = solver_lines(&runs).iter().map(|l| l.dashed).collect();
+        assert_eq!(dashed, vec![false, true, false]);
+    }
+
+    #[test]
+    fn a_failed_run_has_no_plots() {
+        assert!(Plots::new(&json!({ "simulated": false, "error": "no" })).is_none());
+    }
+}
