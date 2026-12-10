@@ -4076,6 +4076,7 @@ dependencies = [
  "gpui_platform",
  "gpui_renderer_wgpu",
  "hrw",
+ "rumoca-phase-structural",
  "serde_json",
  "toml 1.2.3+spec-1.1.0",
 ]

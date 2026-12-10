@@ -28,6 +28,8 @@ gpui_platform = { version = "0.3.0", features = ["test-support"] }
 gpui_renderer_wgpu = "0.3.0"
 # `tests/same_compiler.rs` reads the manifests and lock files.
 toml = "1.2"
+# The step types `examples/live_proof.rs` draws.
+rumoca-phase-structural = { path = "../../crates/rumoca-phase-structural" }
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }

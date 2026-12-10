@@ -65,7 +65,9 @@ does it and a test there says so, or when the line says why it no longer applies
 - [ ] `hrw://` links, every verb
 - [ ] Screenshot requests (`screenshot-request.json`)
 - [ ] The files published for Claude (`.hrw-bridge/`: stages, the view on screen, the action trail)
-- [ ] Live debugging: arm a breakpoint, run a phase, step it
+- [ ] Live debugging: arm a breakpoint, run a phase, step it. *Proved possible 2026-12-10*:
+  `gpui/scripts/live_proof.sh` steps Rumoca's matching under `lldb` on an invisible GNOME
+  desktop; each step is drawn before the next stop, and a 90-second freeze does no harm
 - [ ] `examples/capture_suite` against this window
 
 ### Proof that only a person or another machine can give

@@ -6622,6 +6622,15 @@ This supersedes the 2026-12-04 (later) entry's "the report keeps its source colu
 has no left-hand pane)": the report now has a left-hand pane. The report-only tools (find a
 variable, walks, the `+` that adds a row to a question) stay; they serve asking questions.
 
+## 2026-12-10 (night) — a debugger can step an algorithm the GPUI window is showing
+
+The question that could have stopped the port: while a debugger holds the process at each
+step, does the window show that step? `hrw/gpui/scripts/live_proof.sh` runs Rumoca's real
+matching of CartesianPendulum under `lldb` on a headless `mutter`, and fails unless every
+step is drawn before the next stop. It passed, 19 of 19, with one stop held for 90 seconds.
+"Drawn" means the desktop asked for the next frame, not that anyone saw it. Not covered: a
+pointer moving over the frozen window, VS Code's own adapter, and Windows.
+
 ## 2026-12-10 (later) — a tree's facts are shared, and the DAE tree names its lines again
 
 Porting the tree to the GPUI window moved what a row says and offers out of the egui code
