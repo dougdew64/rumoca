@@ -72,7 +72,7 @@ how he learns, which nothing else in this repository carries. The short form:
   success metric is his understanding, not feature count.
 - **Every change ships with tests, comments and doc updates**, unasked. **The source is itself
   a learning artifact**, so clean commented code ranks with the explanations, not below them.
-- **Learning over polish**; **when building, prefer Rust/egui over VS Code extension code** —
+- **Learning over polish**; **when building, prefer Rust over VS Code extension code** —
   a tie-breaker about where Claude builds well, **never** about where a feature belongs, since
   HRW causes questions and never answers them (rescoped 2026-11-07); **token cost is not a
   constraint on what HRW CAPTURES for Claude to reason from** — Doug's words are about *"context
@@ -593,6 +593,14 @@ the next phase touches — is procedure and lives there.
 > now"* because it needs no hardware. **Available is not next** — it sits after step 3 at the
 > earliest, and Doug's *"fine for now"* on Stage A settled its *ordering within the programme*,
 > not its position in this queue.
+>
+> ### ⟶ IN FLIGHT: GPUI REPLACES EGUI, ONE VIEW AT A TIME (charter v1.24, 2026-12-10)
+>
+> **Build no new egui view.** egui gets fixes only, and is deleted when the GPUI window is
+> complete. The window draws what HRW computes and computes nothing itself; a view's data
+> still goes in shared Rust first. Where this file says egui is Doug's native tool, or prefers
+> egui for building, read GPUI. Evidence, build rules and what is unproved: `DECISIONS.md`,
+> 2026-12-10.
 >
 > ### ⟶ NEXT: REPORT PARITY — THE FIRST PASS OVER EVERY STAGE IS DONE (Doug, 2026-12-04)
 >

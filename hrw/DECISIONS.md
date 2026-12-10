@@ -6621,3 +6621,37 @@ sub-view tabs and the source on the left.
 This supersedes the 2026-12-04 (later) entry's "the report keeps its source column (a page
 has no left-hand pane)": the report now has a left-hand pane. The report-only tools (find a
 variable, walks, the `+` that adds a row to a question) stay; they serve asking questions.
+
+## 2026-12-10 — Charter v1.24: the GPUI window replaces the egui window
+
+Doug raised GPUI when Zed gave it its own repository, and said he had learned to minimise his
+requests for UI changes because egui's layout was so troublesome (the left-panel episodes of
+2026-08-12 to 08-19 are the record). After trying a GPUI version of HRW's report view, and then
+one with HRW's real compiler inside it, he ratified the replacement: one view at a time, egui
+deleted when the GPUI window is complete, and tested at least as thoroughly.
+
+**What was measured first** (the trial is `~/dev/hrw-gpui`, local only, commit `597d5b2`):
+
+- **Layout.** A copy of the August control bar, at six window widths, eight divider positions
+  and up to four extra buttons: the panel is always as wide as the divider says. Without the
+  one rule that fixes the panel's width, the August defect returns exactly.
+- **One program.** HRW's library builds on stable Rust 1.100 unchanged. GPUI 0.3.0 does not
+  build on the workspace's pinned nightly (`trim_prefix_suffix`).
+- **Same answers.** All 31 specimens in both builds: identical stage outcomes, and the 22
+  simulations match bit for bit.
+- **Drawing.** A 5,000 x 5,000 matrix in about 11 ms a frame; 100 curves of 10,000 samples in
+  about 93 ms, after thinning to pixel columns.
+
+**Decided with it:**
+
+1. **The window is its own Cargo workspace inside this repository**, with its own
+   `rust-toolchain.toml` (stable) and lock file, using `hrw` by path. Rumoca's pinned nightly,
+   its workspace and its lock file do not change, so nothing here reaches an upstream PR.
+2. **That workspace must restate Rumoca's `[patch.crates-io]` for `diffsol`.** A patch applies
+   only in the workspace that states it; without it the public crate is used silently, and
+   CartesianPendulum and Drivetrain compile but fail to simulate. A test is owed that fails
+   when the two disagree.
+3. **GNOME on Wayland leaves the window's frame to the app** and GPUI leaves it to us.
+
+**Not yet proved:** the animations, live debugger stepping, the Question Bar, the link channel,
+and the window on Windows with the compiler included (the trial without it type-checks there).
