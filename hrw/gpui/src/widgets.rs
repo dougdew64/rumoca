@@ -43,7 +43,7 @@ pub fn button(id: &'static str, label: impl Into<SharedString>, enabled: bool) -
 /// Its test name is `menu-item:<id>`.
 pub fn menu_item(
     id: &'static str,
-    label: &'static str,
+    label: impl Into<SharedString>,
     shortcut: Option<&'static str>,
     enabled: bool,
 ) -> Stateful<Div> {
@@ -64,8 +64,37 @@ pub fn menu_item(
                 row.text_color(rgb(theme::WEAK)).opacity(0.6)
             }
         })
-        .child(label)
+        .child(label.into())
         .children(shortcut.map(|keys| div().text_color(rgb(theme::WEAK)).child(keys)))
+}
+
+/// An entry for something egui's window does and this one does not yet: shown, but
+/// disabled, so that nothing goes missing unseen. Each goes when its function is ported.
+pub fn not_yet_item(id: &'static str, label: impl Into<SharedString>) -> Stateful<Div> {
+    menu_item(id, label, None, false).tooltip(tip(
+        "Not in this window yet. The egui window has it: `cargo run -p hrw`.",
+    ))
+}
+
+/// The box a menu's entries are in. Give it `.on_mouse_down_out(…)` to close it.
+///
+/// `occlude` keeps the pointer from reaching what lies under the menu.
+pub fn menu_box(id: &'static str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .debug_selector(move || id.to_owned())
+        .occlude()
+        .py_1()
+        .max_h(px(420.0))
+        .overflow_y_scroll()
+        .rounded_md()
+        .border_1()
+        .border_color(rgb(theme::HOVER))
+        .bg(rgb(theme::RAISED))
+        .shadow_lg()
+        .font_family(theme::SANS)
+        .text_size(px(15.0))
+        .text_color(rgb(theme::TEXT))
 }
 
 /// A tab: selected or not, in the colour that says something about what it opens.

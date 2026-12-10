@@ -984,7 +984,7 @@ interpretation — that part is yours.";
 /// `PartialEq` so a rendered tree row can ask "am I the node being jumped to?"
 /// by comparing paths. Pointer identity is not usable there — the jump target
 /// arrives as a path from `find_mentions`, not as a reference into the tree.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Seg {
     /// An object field name (e.g., "components", "def_id").
     Key(String),

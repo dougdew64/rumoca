@@ -65,8 +65,8 @@ use crate::tree;
 // commands and receive `FromWorker` results. `Stage` holds one pipeline stage's
 // output (its serde_json::Value IR + optional error note).
 use crate::worker::{
-    DefInfo, DefKind, FromWorker, LogEntry, Outcome, SimData, Stage, StageBundle, StageKind,
-    ToWorker, Worker, discontinuity_segments,
+    DefInfo, FromWorker, LogEntry, Outcome, SimData, Stage, StageBundle, StageKind, ToWorker,
+    Worker, discontinuity_segments,
 };
 
 /// Initial UI zoom (fonts + spacing). Adjustable live via Settings or Ctrl +/−;
@@ -2309,7 +2309,7 @@ impl App {
                     names.sort();
                     names.dedup();
                     self.find.names = names;
-                    self.declaring_classes = Self::build_declaring_classes(
+                    self.declaring_classes = crate::tree_facts::declaring_classes(
                         &self.stages,
                         &self.def_index,
                         equation_sheet.as_ref(),
@@ -2571,50 +2571,6 @@ impl App {
         match self.stage {
             StageKind::Simulation => &self.simulation,
             other => self.stages.get(other),
-        }
-    }
-
-    /// The previous stage's IR, aligned to the *current* stage's tree root, for
-    /// the "changed by this stage" green highlight. `None` for Parse (no
-    /// previous). Where structures differ (e.g. Resolve's class tree vs the
-    /// Instantiate overlay) few paths align, so little highlights — as intended.
-    fn previous_stage_value(&self) -> Option<&serde_json::Value> {
-        match self.stage {
-            StageKind::Parse => None,
-            // Parse's root is the StoredDefinition; the class is under classes.<model>.
-            StageKind::Resolve => self
-                .stages
-                .parse
-                .value
-                .as_ref()?
-                .get("classes")?
-                .get(self.model.as_deref()?),
-            StageKind::Instantiate => self.stages.resolve.value.as_ref(),
-            StageKind::Typecheck => self.stages.instantiate.value.as_ref(),
-            StageKind::Flatten => self.stages.typecheck.value.as_ref(),
-            // **No diff for DAE.** Its predecessor is the flat model, whose
-            // shape shares almost no paths with the DAE's partitioned form —
-            // the highlight would light up everything and mean nothing. The
-            // interesting comparison is not path-wise; it is the partition
-            // itself, which is what the stage exists to show.
-            StageKind::Dae => None,
-            // Transform records, not IR — no path-aligned prior.
-            StageKind::Simplify => None,
-            // The structural report is a different shape from the flat model —
-            // no path-aligned previous, so nothing to highlight.
-            StageKind::Structural => None,
-            // Diff the reduced report against the raw one: for an already-index-1
-            // model they're identical (nothing highlights); for a reduced
-            // high-index model the raw report is absent (it was singular).
-            StageKind::IndexReduction => self.stages.structural.value.as_ref(),
-            // Initialization's pins are their own shape — no path-aligned prior.
-            StageKind::Initialization => None,
-            // The event partitions are their own shape — no path-aligned prior.
-            StageKind::Events => None,
-            // The SolveModel is a different shape from the DAE — no path-aligned prior.
-            StageKind::SolveLowering => None,
-            // Simulation is a plot, not IR — no tree, no prior.
-            StageKind::Simulation => None,
         }
     }
 
@@ -4744,23 +4700,10 @@ fn status_line(
 // entire window's contents from scratch. This is the heart of the
 // immediate-mode pattern — no persistent widget tree, just code that runs
 // every frame.
-/// No definitions: what a stage outside Resolve's numbering is given.
-static NO_DEFS: BTreeMap<u64, DefInfo> = BTreeMap::new();
-
 impl App {
-    /// **The def index, only for the stage whose tree issued its ids** (found
-    /// 2026-12-04). `def_index` is built from the Resolve stage's tree, and the
-    /// compile instantiates from a tree with its own DefId numbering: in Drivetrain,
-    /// Instantiate's `emf` is DefId 104 while Resolve's 104 is `src`. Handing the
-    /// index to the Instantiate, Typecheck or Flatten tree would label a DefId with
-    /// another definition's name and send *Go to* to the wrong class, in the
-    /// inspector and in what the bridge publishes. So every other stage gets none.
+    /// See [`crate::tree_facts::def_index_for`].
     fn def_index_for(&self, stage: Option<StageKind>) -> &BTreeMap<u64, DefInfo> {
-        if stage == Some(StageKind::Resolve) {
-            &self.def_index
-        } else {
-            &NO_DEFS
-        }
+        crate::tree_facts::def_index_for(stage, &self.def_index)
     }
 
     fn floating_windows(&mut self, ui: &mut egui::Ui) {
@@ -5074,55 +5017,6 @@ impl App {
             }
             None => {}
         }
-    }
-
-    /// For each variable, the class that declares it — when that is not the
-    /// specimen.
-    ///
-    /// A flattened name like `src.V` has no declaration in the specimen source:
-    /// `src` is a component of the model, and `V` is a parameter of *its* type,
-    /// `Modelica.Electrical.Analog.Sources.ConstantVoltage`. Without this, "where
-    /// did this come from?" had no answer for such names — most of a real model,
-    /// since most components are library instances.
-    ///
-    /// ## What this resolves, and what it does not
-    ///
-    /// Only the **first** path segment is resolved, against the model's own
-    /// components in the Resolve IR. For `src.V` that is exact: `V` really is
-    /// declared in `src`'s type. For a deeper name like `gear.flange_a.tau` it
-    /// yields `gear`'s type, which *contains* the declaration rather than being
-    /// it — resolving further would mean walking into library class IRs that are
-    /// only loaded on demand. The UI therefore says "component `src` is a …"
-    /// rather than "`V` is declared in …", which is true in both cases.
-    fn build_declaring_classes(
-        stages: &StageBundle,
-        def_index: &BTreeMap<u64, DefInfo>,
-        sheet: Option<&equation_sheet::EquationSheet>,
-    ) -> HashMap<String, String> {
-        let mut out = HashMap::new();
-        let (Some(resolve), Some(sheet)) = (stages.get(StageKind::Resolve).value.as_ref(), sheet)
-        else {
-            return out;
-        };
-        let Some(components) = resolve.get("components").and_then(|c| c.as_object()) else {
-            return out;
-        };
-        for var in &sheet.variables {
-            let Some((head, _)) = var.name.split_once('.') else {
-                continue;
-            };
-            let class = components
-                .get(head)
-                .and_then(|c| c.get("type_def_id"))
-                .and_then(serde_json::Value::as_u64)
-                .and_then(|id| def_index.get(&id))
-                .filter(|info| matches!(info.kind, DefKind::Class))
-                .map(|info| info.name.clone());
-            if let Some(class) = class {
-                out.insert(var.name.clone(), class);
-            }
-        }
-        out
     }
 
     /// The Matching animation view (Structural Analysis tab).
@@ -6163,7 +6057,11 @@ impl App {
                                 self.stage,
                                 artifact_pane::ArtifactChrome {
                                     label: self.model.as_deref().unwrap_or("model"),
-                                    prev: self.previous_stage_value(),
+                                    prev: crate::tree_facts::previous_value(
+                                        self.stage,
+                                        &self.stages,
+                                        self.model.as_deref(),
+                                    ),
                                     identifier_count: self
                                         .known_variables
                                         .as_ref()

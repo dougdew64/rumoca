@@ -32,7 +32,7 @@ struct RoleCounts {
 #[derive(Debug, Clone)]
 pub struct FormattedEquation {
     /// The sheet's key for this equation: its index in the DAE's residual list, which
-    /// is also how the per-residual tables (origins, the `f_x` tree paths) are indexed.
+    /// is also how the per-residual tables (origins) are indexed.
     /// A structured family has no residual index and is keyed past the last one.
     pub index: usize,
     /// The equation's first **scalar row**, the `k` that every other pane spells
@@ -731,7 +731,7 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
                     ),
                     // A family has no residual index, so its key is placed after the
                     // last residual's: unique in this sheet, and out of range of the
-                    // per-residual tables it indexes (origins, the `f_x` tree paths),
+                    // per-residual tables it indexes (origins),
                     // which hold nothing for a family.
                     dae::ContinuousOwnerView::Structured { id, family } => (
                         residuals + id.index() as usize,
@@ -758,17 +758,22 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
             .collect()
     });
 
-    for OwnerEntry {
-        index: i,
-        row,
-        rows,
-        structured,
-        text,
-        origin,
-        provenance_origin,
-        span,
-    } in equations
-    {
+    // **Path -> line, for the stage tree**, from the same lines the sheet resolved, so
+    // the two cannot disagree about where an equation came from. Keyed by the owner's
+    // position, which is how the DAE serializes it (`equation_text::CONTINUOUS_OWNERS`).
+    let mut node_lines: HashMap<String, u32> = HashMap::new();
+
+    for (owner, entry) in equations.into_iter().enumerate() {
+        let OwnerEntry {
+            index: i,
+            row,
+            rows,
+            structured,
+            text,
+            origin,
+            provenance_origin,
+            span,
+        } = entry;
         let category = categorize_origin(provenance_origin);
 
         // Try span-based matching first (direct specimen equations).
@@ -808,6 +813,10 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
         // instance path on `DaeProvenance`, which Rumoca does not carry; that is a
         // small, well-shaped upstream ask and is recorded in `docs/upstream-issues.md`.
         all_equations.push((i, category, source_lines.clone()));
+        if let Some(line) = source_lines.first() {
+            let path = format!("{}[{owner}]", crate::equation_text::CONTINUOUS_OWNERS);
+            node_lines.insert(path, *line);
+        }
 
         by_category
             .entry(category)
@@ -978,24 +987,6 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
         }
         counts
     });
-
-    // **Path -> line, for the stage tree.** Built from the same `source_lines` the
-    // sheet already resolved, so the tree and the sheet cannot disagree about where
-    // an equation came from. `f_x` is how the continuous equations serialize.
-    let mut node_lines: HashMap<String, u32> = HashMap::new();
-    for (_, eqs) in &groups {
-        // A family is not under `f_x` in the tree (it has no residual index), so it
-        // has no path here.
-        for eq in eqs.iter().filter(|eq| !eq.structured) {
-            if let Some(line) = eq.source_lines.first() {
-                let path = [
-                    crate::bridge::Seg::Key("f_x".to_owned()),
-                    crate::bridge::Seg::Index(eq.index),
-                ];
-                node_lines.insert(crate::bridge::describe_path(&path), *line);
-            }
-        }
-    }
 
     EquationSheet {
         node_lines,
@@ -1366,11 +1357,76 @@ mod tests {
         // Every key must be a path the tree would actually produce for an equation.
         for (path, line) in &sheet.node_lines {
             assert!(
-                path.starts_with("f_x"),
+                path.starts_with(crate::equation_text::CONTINUOUS_OWNERS),
                 "keys must be tree paths under the continuous equations: {path}",
             );
             assert!(*line >= 1, "lines are 1-based: {path} -> {line}");
         }
+    }
+
+    /// **An equation's row in the DAE tree names that equation, and the line it came
+    /// from**, checked against the provenance the DAE itself serializes at that address.
+    ///
+    /// The line map still used `f_x[i]`, an address the 0.10.0 DAE does not have, so no
+    /// DAE row named its line until 2026-12-10; the test above only asked what the keys
+    /// began with. And both maps covered residuals alone, so a structured family, which
+    /// the DAE keeps in the same list, had neither text nor line. This model has both.
+    #[test]
+    fn an_equations_row_names_that_equation_and_its_line() {
+        let source = "model FamilyAndResidual\n  Real x[8](each start = 1);\n  Real y(start = 0);\n\
+                      equation\n  for i in 1:8 loop\n    der(x[i]) = -x[i];\n  end for;\n  \
+                      der(y) = 1 - y;\nend FamilyAndResidual;\n";
+        let file = std::env::temp_dir().join(format!("FamilyAndResidual{}.mo", std::process::id()));
+        std::fs::write(&file, source).expect("a temporary model");
+        let message = crate::worker::compile_specimen(&file, Vec::new());
+        let _ = std::fs::remove_file(&file);
+        let Ok(crate::worker::FromWorker::Compiled {
+            stages,
+            equation_sheet: Some(sheet),
+            ..
+        }) = message
+        else {
+            panic!("the model compiles");
+        };
+        let tree = stages.dae.value.as_ref().expect("a DAE");
+        let owners = tree
+            .pointer("/storage/continuous_equation_operations")
+            .and_then(serde_json::Value::as_array)
+            .expect("the DAE's continuous equations");
+        let kinds: Vec<bool> = owners
+            .iter()
+            .map(|o| o.get("structured").is_some())
+            .collect();
+        assert_eq!(kinds.len(), 2);
+        assert!(kinds.contains(&true) && kinds.contains(&false), "{kinds:?}");
+        for (i, owner) in owners.iter().enumerate() {
+            let path = format!("{}[{i}]", crate::equation_text::CONTINUOUS_OWNERS);
+            let start = owner
+                .as_object()
+                .and_then(|o| o.values().next())
+                .and_then(|o| o.pointer("/provenance/span/start"))
+                .and_then(serde_json::Value::as_u64)
+                .expect("where the equation was written") as usize;
+            assert_eq!(
+                sheet.node_lines.get(&path),
+                Some(&byte_offset_to_line(source, start)),
+                "{path}",
+            );
+        }
+        let text = |family: bool| {
+            let i = kinds
+                .iter()
+                .position(|k| *k == family)
+                .expect("one of each");
+            stages
+                .dae
+                .rendered
+                .get(&format!("{}[{i}]", crate::equation_text::CONTINUOUS_OWNERS))
+                .unwrap_or_default()
+                .to_owned()
+        };
+        assert!(text(true).contains("der(x"), "{}", text(true));
+        assert!(text(false).contains("der(y)"), "{}", text(false));
     }
 
     /// **A structured family is on the sheet, and its state's evidence is found.**

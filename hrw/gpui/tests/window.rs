@@ -17,6 +17,7 @@ use hrw::compiled::Compiled;
 use hrw::worker::{DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, StageKind};
 use hrw_gpui::frame::MARGIN;
 use hrw_gpui::session::{Asked, Run, Session};
+use hrw_gpui::tree_view::TreeView;
 use hrw_gpui::window::{DIVIDER, HrwWindow, MIN_PANEL, OPENING_SPLIT, Tab, bind_keys, left_width};
 use serde_json::Value;
 
@@ -320,10 +321,14 @@ fn every_stage_opens_with_the_reports_sub_tabs() {
             assert_eq!(view.read_with(cx, |w, _| w.view(*kind)), slug);
             assert_eq!(
                 find(cx, "not-yet").is_some(),
-                slug != "Summary",
+                !["Summary", "Tree"].contains(&slug.as_str()),
                 "{} {slug}: a view is drawn, or says it is not here yet",
                 kind.name(),
             );
+            if slug == "Tree" {
+                inside(cx, "right", "tree", kind.name());
+                bounds(cx, "tree-row:1");
+            }
             clicked += 1;
         }
     }
@@ -426,8 +431,15 @@ fn a_failed_compile_says_where_and_why() {
         panic!("one stage stopped the pipeline, and says why: {failed:?}");
     };
     assert!(!note.is_empty());
+    let status = view.read_with(cx, |w, _| w.status());
+    assert!(status.contains("stopped at Resolve"), "{status}");
     click(cx, &format!("tab:{}", kind.name()));
     inside(cx, "right", "stage-note", "the reason is on screen");
+    // The compiler's own error is under the Summary and beside the tree, and it folds.
+    inside(cx, "right", "errors-body", "the error is laid out");
+    click(cx, "errors-title");
+    assert!(find(cx, "errors-body").is_none());
+    click(cx, "errors-title");
     click(cx, "button:run");
     assert!(view.read_with(cx, |w, _| w.session.run == Run::None));
 }
@@ -508,6 +520,130 @@ fn a_late_answer_for_the_last_model_is_dropped() {
         assert!(w.session.compiling, "still waiting for the second model");
         assert!(w.session.page.is_none() && w.session.compiled.is_none());
     });
+}
+
+// ---- The tree ----
+
+/// The tree on screen.
+fn tree_of(
+    view: &Entity<HrwWindow>,
+    kind: StageKind,
+    cx: &mut VisualTestContext,
+) -> Entity<TreeView> {
+    view.update(cx, |w, cx| w.tree(kind, cx)).expect("a tree")
+}
+
+fn keys_of(tree: &Entity<TreeView>, cx: &mut VisualTestContext) -> Vec<String> {
+    tree.read_with(cx, |t, _| t.rows().iter().map(|r| r.key.clone()).collect())
+}
+
+/// The first row whose key is `key`.
+fn row_of(tree: &Entity<TreeView>, key: &str, cx: &mut VisualTestContext) -> usize {
+    keys_of(tree, cx)
+        .iter()
+        .position(|k| k == key)
+        .unwrap_or_else(|| panic!("no row `{key}`"))
+}
+
+/// A click opens a branch and closes it again; the arrow keys walk the rows, open, close
+/// and step out; and the tree is as it was after a visit to another tab.
+#[test]
+fn a_tree_opens_by_click_and_by_key() {
+    let mut app = app(20);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "tab:DAE");
+    click(cx, "tab:view:Tree");
+    let tree = tree_of(&view, StageKind::Dae, cx);
+    let shut = keys_of(&tree, cx);
+    assert_eq!(shut[0], "DAE", "the root is open: {shut:?}");
+    assert!(shut.len() > 2);
+
+    let storage = row_of(&tree, "storage", cx);
+    click(cx, &format!("tree-row:{storage}"));
+    let opened = keys_of(&tree, cx);
+    assert!(opened.len() > shut.len());
+    click(cx, &format!("tree-row:{storage}"));
+    assert_eq!(keys_of(&tree, cx), shut, "a second click closes it");
+
+    cx.simulate_keystrokes("right");
+    assert_eq!(keys_of(&tree, cx), opened, "→ opens the selected row");
+    cx.simulate_keystrokes("right down left");
+    assert_eq!(keys_of(&tree, cx), opened, "→ ↓ ← end back on the branch");
+    cx.simulate_keystrokes("left");
+    assert_eq!(keys_of(&tree, cx), shut, "and ← closes it");
+
+    cx.simulate_keystrokes("right");
+    click(cx, "tab:Log");
+    cx.simulate_keystrokes("ctrl-b");
+    cx.run_until_parked();
+    assert!(
+        find(cx, "left").is_none(),
+        "the window's keys still work when the tree that had the focus is gone",
+    );
+    click(cx, "tab:DAE");
+    assert_eq!(keys_of(&tree, cx), opened, "as it was left");
+}
+
+/// A row's menu copies it, and leads to the line of the source it came from.
+#[test]
+fn a_rows_menu_copies_and_leads_to_the_source() {
+    let mut app = app(21);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "tab:DAE");
+    click(cx, "tab:view:Tree");
+    let tree = tree_of(&view, StageKind::Dae, cx);
+    for branch in ["storage", "continuous_equation_operations"] {
+        let row = row_of(&tree, branch, cx);
+        click(cx, &format!("tree-row:{row}"));
+    }
+    // The first equation, `der(h) = v`, is on line 8.
+    let equation = row_of(&tree, "continuous_equation_operations", cx) + 1;
+    let menu_on = |cx: &mut VisualTestContext, row: usize| {
+        let at = bounds(cx, &format!("tree-row:{row}")).center();
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+        cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+        cx.run_until_parked();
+        bounds(cx, "row-menu");
+    };
+    menu_on(cx, equation);
+    click(cx, "menu-item:show-source");
+    assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(8));
+    inside(cx, "left", "source-body", "the source is shown");
+    bounds(cx, "source-line:8");
+    assert!(find(cx, "row-menu").is_none(), "the menu closed");
+
+    menu_on(cx, equation);
+    click(cx, "menu-item:copy");
+    let copied = cx.read_from_clipboard().and_then(|c| c.text());
+    assert_eq!(copied.as_deref(), Some("0 {1}"));
+
+    // A press elsewhere closes it and does nothing else.
+    menu_on(cx, equation);
+    cx.simulate_click(point(px(1200.0), px(850.0)), Modifiers::default());
+    cx.run_until_parked();
+    assert!(find(cx, "row-menu").is_none());
+}
+
+/// Only the rows on screen are drawn, however many there are.
+#[test]
+fn a_large_tree_draws_only_what_is_on_screen() {
+    let mut app = app(22);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 700.0);
+    open(&view, "CartesianPendulum", cx);
+    click(cx, "tab:Parse");
+    click(cx, "tab:view:Tree");
+    let tree = tree_of(&view, StageKind::Parse, cx);
+    tree.update(cx, |t, cx| t.open_all(cx));
+    cx.run_until_parked();
+    let rows = keys_of(&tree, cx).len();
+    assert!(rows > 1000, "{rows} rows");
+    bounds(cx, "tree-row:0");
+    assert!(find(cx, "tree-row:200").is_none(), "drawn below the window");
 }
 
 // ---- A run ----

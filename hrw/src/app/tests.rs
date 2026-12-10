@@ -1464,7 +1464,7 @@ fn declaring_classes_resolves_a_component_type() {
         6005u64,
         DefInfo {
             name: "Modelica.Electrical.Analog.Sources.ConstantVoltage".to_owned(),
-            kind: DefKind::Class,
+            kind: crate::worker::DefKind::Class,
             class_type: Some("model".to_owned()),
             file_name: None,
             line: None,
@@ -1475,7 +1475,7 @@ fn declaring_classes_resolves_a_component_type() {
         4047u64,
         DefInfo {
             name: "Modelica.Units.SI.Voltage".to_owned(),
-            kind: DefKind::Definition,
+            kind: crate::worker::DefKind::Definition,
             class_type: None,
             file_name: None,
             line: None,
@@ -1495,7 +1495,7 @@ fn declaring_classes_resolves_a_component_type() {
         ..Default::default()
     };
 
-    let map = App::build_declaring_classes(&stages, &def_index, Some(&sheet));
+    let map = crate::tree_facts::declaring_classes(&stages, &def_index, Some(&sheet));
     assert_eq!(
         map.get("src.V").map(String::as_str),
         Some("Modelica.Electrical.Analog.Sources.ConstantVoltage")
@@ -1938,14 +1938,18 @@ fn last_successful_stage_lands_on_a_flag_and_skips_a_failure() {
 fn previous_stage_value_parse_is_none() {
     let mut app = make_app_with_stages(StageKind::SolveLowering);
     app.stage = StageKind::Parse;
-    assert!(app.previous_stage_value().is_none());
+    assert!(
+        crate::tree_facts::previous_value(app.stage, &app.stages, app.model.as_deref()).is_none()
+    );
 }
 
 #[test]
 fn previous_stage_value_instantiate_returns_resolve() {
     let mut app = make_app_with_stages(StageKind::SolveLowering);
     app.stage = StageKind::Instantiate;
-    assert!(app.previous_stage_value().is_some());
+    assert!(
+        crate::tree_facts::previous_value(app.stage, &app.stages, app.model.as_deref()).is_some()
+    );
 }
 
 #[test]

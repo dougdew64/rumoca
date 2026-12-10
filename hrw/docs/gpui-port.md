@@ -20,7 +20,7 @@ does it and a test there says so, or when the line says why it no longer applies
 - [x] File → Open…, Reload, Quit; View → Left panel
 - [x] Simulation: ▶, stop time, tolerance, Summary, Plots
 - [ ] Simulation: the followed variable drawn gold in the plots
-- [ ] Error summary on a stage that failed or was flagged
+- [x] *What went wrong*, on a stage that failed or was flagged
 - [ ] Source: the lines the compiler blamed; links from source to stage views
 - [ ] The notice line (what just happened, and refusals)
 - [ ] File → Open library model…
@@ -32,7 +32,9 @@ does it and a test there says so, or when the line says why it no longer applies
 ### Stage views
 
 - [x] Summary, every stage
-- [ ] Tree, every stage
+- [x] Tree, every stage: hover texts, *Copy*, *Show in the Modelica source*
+- [ ] Tree: Point at, Follow (and the followed variable marked), Go to class, the debugger entry;
+  the count of names that can be followed
 - [ ] Instantiate: the instance view
 - [ ] Flatten: Flat equations
 - [ ] Flatten: Connections ▶
@@ -73,8 +75,8 @@ does it and a test there says so, or when the line says why it no longer applies
 
 ## Tests of the egui window
 
-Tests in the view modules themselves (`tree.rs`, `incidence_view.rs`, `canvas.rs`, …) are
-ported with their view and are not listed here.
+Those of the window first, then those inside each drawing file, as `file::test`. A test of
+logic that survives egui moves with that logic; check it off as *moves unchanged*.
 
 ### `src/ui_tests.rs`
 
@@ -86,7 +88,7 @@ ported with their view and are not listed here.
 - [ ] `the_three_context_categories_have_distinct_colours`
 - [ ] `a_captured_selection_is_shown_quoted_and_claims_no_stage`
 - [ ] `only_the_tab_row_starts_a_simulation_and_the_pane_says_so`
-- [ ] `a_tree_opens_its_root_but_not_its_children`
+- [x] `a_tree_opens_its_root_but_not_its_children`: `tests/window.rs`: a_tree_opens_by_click_and_by_key
 - [ ] `a_lab_link_can_address_a_corpus_model`
 - [ ] `the_load_verb_prefers_files_and_still_rejects_a_typo`
 - [ ] `the_library_window_lists_the_corpus_and_opens_on_click`
@@ -100,9 +102,9 @@ ported with their view and are not listed here.
 - [ ] `the_source_view_says_when_nothing_is_selected`
 - [ ] `an_unreadable_library_file_reports_why`
 - [ ] `a_library_model_awaiting_its_source_is_not_told_to_select_one`
-- [ ] `a_flagged_stage_shows_its_artifact_beside_its_error`
+- [x] `a_flagged_stage_shows_its_artifact_beside_its_error`: `tests/window.rs`: a_failed_compile_says_where_and_why
 - [ ] `a_failed_stage_with_only_an_error_shows_no_tree`
-- [ ] `showing_a_variable_in_source_marks_the_line_it_landed_on`
+- [x] `showing_a_variable_in_source_marks_the_line_it_landed_on`: `tests/window.rs`: a_rows_menu_copies_and_leads_to_the_source
 - [ ] `a_library_source_view_shows_its_text_and_names_its_file`
 - [ ] `the_purpose_tab_says_where_a_missing_note_would_live`
 - [ ] `the_purpose_tab_distinguishes_waiting_from_missing`
@@ -295,3 +297,389 @@ ported with their view and are not listed here.
 - [ ] `links_into_a_stage_leave_its_summary_and_a_new_model_drops_old_summaries`
 - [ ] `a_simulation_summary_link_is_refused`
 - [ ] `source_line_links_follow_the_view_on_screen_not_one_under_summary`
+
+### `src/artifact_pane.rs`
+
+- [ ] `artifact_pane::a_flagged_stage_shows_its_error_beside_its_artifact`
+- [ ] `artifact_pane::a_failed_stage_shows_the_summary_alone`
+- [ ] `artifact_pane::only_a_value_with_more_than_an_error_has_content_beside_it`
+- [ ] `artifact_pane::an_unresolvable_link_is_reported_and_the_artifact_still_draws`
+- [ ] `artifact_pane::a_resolvable_link_is_not_reported`
+- [ ] `artifact_pane::a_stage_with_no_value_says_which_kind_of_nothing_it_is`
+- [ ] `artifact_pane::an_unresolvable_node_path_is_reported`
+
+### `src/canvas.rs`
+
+- [ ] `canvas::a_canvas_refits_when_its_column_narrows`
+- [ ] `canvas::a_wrapped_line_above_a_canvas_does_not_refit_it`
+- [ ] `canvas::to_screen_to_world_round_trip`
+- [ ] `canvas::to_screen_origin_maps_pan_to_rect_min`
+- [ ] `canvas::to_screen_rect_preserves_size`
+- [ ] `canvas::zoom_accessor_returns_view_zoom`
+- [ ] `canvas::to_world_at_rect_min_equals_pan`
+- [ ] `canvas::to_screen_rect_round_trip`
+- [ ] `canvas::pan_to_center_puts_the_target_in_the_middle`
+- [ ] `canvas::centring_at_different_zooms_keeps_the_target_centred`
+- [ ] `canvas::an_aim_request_is_one_shot`
+- [ ] `canvas::canvas_default_requests_fit`
+- [ ] `canvas::a_wrapped_line_of_text_does_not_trigger_a_refit`
+- [ ] `canvas::a_real_resize_still_triggers_a_refit`
+- [ ] `canvas::a_slow_vertical_drag_accumulates_to_a_refit`
+- [ ] `canvas::a_never_fitted_canvas_reports_no_size_change`
+- [ ] `canvas::request_fit_sets_flag`
+- [ ] `canvas::cell_rect_is_one_by_one_world_unit`
+- [ ] `canvas::draw_grid_skips_low_zoom`
+
+### `src/connection_anim.rs`
+
+- [ ] `connection_anim::no_connections_is_stated`
+- [ ] `connection_anim::the_potential_flow_asymmetry_is_explained_not_just_counted`
+- [ ] `connection_anim::transitivity_is_called_out_only_when_it_shows`
+- [ ] `connection_anim::no_unconnected_flows_reads_as_a_result`
+- [ ] `connection_anim::every_step_renders`
+- [ ] `connection_anim::the_capture_carries_the_set_and_the_running_totals`
+- [ ] `connection_anim::a_non_set_frame_carries_no_membership`
+- [ ] `connection_anim::a_model_with_no_connections_is_empty`
+- [ ] `connection_anim::each_kind_gets_its_own_lane`
+- [ ] `connection_anim::a_set_gains_its_equations_only_when_that_frame_is_reached`
+- [ ] `connection_anim::lanes_never_show_past_the_cursor`
+- [ ] `connection_anim::no_frames_means_no_lanes`
+- [ ] `connection_anim::live_frames_reach_the_animation_and_move_the_cursor`
+- [ ] `connection_anim::a_finished_live_session_reports_itself`
+
+### `src/equation_sheet_view.rs`
+
+- [ ] `equation_sheet_view::the_family_heading_totals_every_group_in_the_family`
+- [ ] `equation_sheet_view::the_family_heading_is_drawn_once_for_the_whole_run`
+- [ ] `equation_sheet_view::an_equation_row_reports_its_index_and_toggles_off_when_already_highlighted`
+- [ ] `equation_sheet_view::a_variable_name_reports_itself`
+- [ ] `equation_sheet_view::no_sheet_says_so`
+- [ ] `equation_sheet_view::a_selected_equation_shows_its_input_and_links_back_to_it`
+- [ ] `equation_sheet_view::without_origins_the_hint_does_not_promise_them`
+
+### `src/error_summary.rs`
+
+- [ ] `error_summary::a_structural_stage_with_no_error_object_states_the_absence`
+- [ ] `error_summary::a_structural_stage_with_an_error_object_renders_the_summary`
+- [ ] `error_summary::the_singularity_grid_needs_all_four_counts`
+- [ ] `error_summary::a_minimal_error_renders_no_block_the_compiler_did_not_supply`
+- [ ] `error_summary::the_singular_heading_names_the_stage_that_failed`
+
+### `src/find_bar.rs`
+
+- [ ] `find_bar::the_counts_are_the_reports_counts`
+- [ ] `find_bar::stepping_crosses_stages_in_pipeline_order`
+- [ ] `find_bar::the_source_comes_first`
+- [ ] `find_bar::a_generated_pre_slot_is_named_generated_rather_than_declared`
+- [ ] `find_bar::the_declaring_class_is_reported_by_name`
+- [ ] `find_bar::typing_and_choosing_a_suggestion_are_reported`
+- [ ] `find_bar::new_stages_recompute_the_matches`
+
+### `src/flatten_readable.rs`
+
+- [ ] `flatten_readable::a_connect_an_equation_or_a_count_lights_what_flatten_made_of_it`
+
+### `src/incidence_view.rs`
+
+- [ ] `incidence_view::parse_and_hit_test`
+- [ ] `incidence_view::empty_incidence_returns_none`
+- [ ] `incidence_view::matching_overlay_resolves_names_to_indices`
+- [ ] `incidence_view::a_structured_family_block_is_one_single_block_per_row`
+- [ ] `incidence_view::col_matched_tracks_matched_columns`
+- [ ] `incidence_view::no_matching_field_yields_all_unmatched`
+- [ ] `incidence_view::caption_shows_rank_deficiency`
+- [ ] `incidence_view::caption_shows_full_rank`
+- [ ] `incidence_view::blt_scalar_block_parsed`
+- [ ] `incidence_view::blt_coupled_block_parsed`
+- [ ] `incidence_view::equation_texts_parsed_from_json`
+- [ ] `incidence_view::equation_texts_fallback_to_names_when_missing`
+- [ ] `incidence_view::unresolvable_matching_names_silently_skipped`
+- [ ] `incidence_view::a_report_that_reads_cleanly_has_no_problems`
+- [ ] `incidence_view::a_non_numeric_column_index_is_reported_not_dropped`
+- [ ] `incidence_view::an_unresolvable_matching_pair_is_reported`
+- [ ] `incidence_view::a_blt_block_with_unresolvable_members_is_reported`
+- [ ] `incidence_view::the_published_matrix_carries_this_matrix`
+- [ ] `incidence_view::the_parsers_complaints_are_published`
+
+### `src/instance_anatomy.rs`
+
+- [ ] `instance_anatomy::choosing_a_part_shows_its_anatomy`
+
+### `src/log_view.rs`
+
+- [ ] `log_view::level_prefixes_have_consistent_column_width`
+- [ ] `log_view::level_prefix_all_variants_covered`
+- [ ] `log_view::level_prefix_stage_start_has_play_symbol`
+- [ ] `log_view::level_prefix_stage_end_has_checkmark`
+
+### `src/matching_anim.rs`
+
+- [ ] `matching_anim::each_step_marks_what_egui_paints`
+- [ ] `matching_anim::frames_from_a_different_system_fall_back_instead_of_misaddressing`
+- [ ] `matching_anim::frames_that_match_in_size_but_address_missing_columns_are_refused`
+- [ ] `matching_anim::animation_from_incidence_produces_frames`
+- [ ] `matching_anim::recorded_animation_reports_no_live_session`
+- [ ] `matching_anim::animation_starts_paused_at_frame_zero`
+- [ ] `matching_anim::the_no_trace_label_stays_unreachable`
+- [ ] `matching_anim::step_description_produces_readable_text`
+- [ ] `matching_anim::final_frame_has_complete_matching`
+- [ ] `matching_anim::the_frame_sequence_labs_cite_is_pinned`
+- [ ] `matching_anim::the_tracked_column_is_decided_by_identity_not_by_substring`
+- [ ] `matching_anim::a_truncated_unmatched_list_says_how_many_it_is_hiding`
+
+### `src/matrix_marks.rs`
+
+- [ ] `matrix_marks::a_marks_colour_is_egui_s`
+
+### `src/matrix_panes.rs`
+
+- [ ] `matrix_panes::the_before_pane_reads_the_before_half_of_the_report`
+- [ ] `matrix_panes::the_split_labels_both_halves`
+- [ ] `matrix_panes::an_unsplit_pane_draws_neither_heading`
+- [ ] `matrix_panes::both_remaining_absence_branches_say_what_is_missing`
+- [ ] `matrix_panes::a_missing_before_half_is_reported_rather_than_substituted`
+- [ ] `matrix_panes::a_built_matrix_is_not_rebuilt_on_the_next_frame`
+- [ ] `matrix_panes::a_split_spy_plot_says_why_there_is_no_before_plot`
+
+### `src/model_list.rs`
+
+- [ ] `model_list::the_library_window_reports_the_model_chosen`
+- [ ] `model_list::the_library_window_says_when_there_is_no_survey`
+- [ ] `model_list::the_open_dialog_is_polled_once_and_closed_however_it_ends`
+
+### `src/nav_view.rs`
+
+- [ ] `nav_view::the_crumb_names_the_specimen_then_every_level`
+- [ ] `nav_view::a_nameless_specimen_still_roots_the_crumb`
+- [ ] `nav_view::specimen_reports_home`
+- [ ] `nav_view::back_reports_back`
+- [ ] `nav_view::an_untouched_pane_asks_for_nothing`
+- [ ] `nav_view::an_opening_class_is_named`
+- [ ] `nav_view::a_failed_navigation_is_reported`
+- [ ] `nav_view::a_navigated_class_is_not_annotated_from_the_specimen`
+- [ ] `nav_view::a_navigated_node_is_not_given_the_specimens_source_line`
+
+### `src/pointing.rs`
+
+- [ ] `pointing::a_stage_pane_describes_its_sub_view`
+- [ ] `pointing::a_secondary_click_reports_the_menu_opening_and_a_primary_click_does_not`
+
+### `src/pre_lowering_anim.rs`
+
+- [ ] `pre_lowering_anim::frames_walk_every_node_of_every_site_after_an_opening_frame`
+- [ ] `pre_lowering_anim::seek_lands_on_the_named_node_and_refuses_a_missing_one`
+- [ ] `pre_lowering_anim::an_empty_run_reports_itself`
+- [ ] `pre_lowering_anim::the_empty_pane_says_what_is_absent`
+- [ ] `pre_lowering_anim::the_sites_value_is_its_root_node`
+
+### `src/question_bar.rs`
+
+- [ ] `question_bar::a_selection_point_has_no_stage`
+- [ ] `question_bar::always_summary_states_only_what_is_true`
+- [ ] `question_bar::the_points_cross_clears_the_point`
+- [ ] `question_bar::the_bar_shows_a_noun_and_no_verb_unless_one_was_declared`
+- [ ] `question_bar::the_assembled_bar_names_both_halves_of_the_question`
+- [ ] `question_bar::the_bar_does_not_resolve_this`
+- [ ] `question_bar::a_question_is_trimmed_and_an_empty_one_is_not_sent`
+- [ ] `question_bar::the_bar_reports_a_typed_question`
+- [ ] `question_bar::drawing_the_bar_without_clicking_reports_nothing`
+
+### `src/reduction_anim.rs`
+
+- [ ] `reduction_anim::a_payload_with_no_search_is_not_an_animation`
+- [ ] `reduction_anim::the_run_opens_before_any_record`
+- [ ] `reduction_anim::an_empty_log_has_no_frames`
+- [ ] `reduction_anim::an_empty_log_says_so_without_claiming_the_stage_was_skipped`
+- [ ] `reduction_anim::every_frame_describes_itself`
+- [ ] `reduction_anim::the_residue_comes_from_the_record_under_the_cursor`
+- [ ] `reduction_anim::a_held_attempt_is_rendered_as_progress`
+- [ ] `reduction_anim::an_empty_candidate_group_says_nothing_to_try`
+- [ ] `reduction_anim::an_unknown_record_kind_is_named`
+- [ ] `reduction_anim::a_recorded_run_reports_no_live_session`
+- [ ] `reduction_anim::the_stepper_reads_a_real_compile`
+
+### `src/reduction_view.rs`
+
+- [ ] `reduction_view::a_payload_with_no_search_is_not_a_view`
+- [ ] `reduction_view::the_records_after_a_round_belong_to_it`
+- [ ] `reduction_view::a_record_before_any_round_is_announced`
+- [ ] `reduction_view::an_unknown_record_kind_is_announced`
+- [ ] `reduction_view::a_record_with_no_kind_is_counted_rather_than_dropped`
+- [ ] `reduction_view::an_unchanged_size_with_a_manifold_constraint_is_a_change`
+- [ ] `reduction_view::an_unchanged_size_with_no_manifold_constraint_is_not_a_change`
+- [ ] `reduction_view::a_refused_system_shows_no_reduced_side`
+- [ ] `reduction_view::the_absence_sentences_name_what_happened`
+- [ ] `reduction_view::the_raw_system_has_no_manifold_count`
+- [ ] `reduction_view::the_panel_reads_a_real_compile`
+- [ ] `reduction_view::a_selection_carries_its_constraint_text`
+- [ ] `reduction_view::a_missing_excerpt_is_absent_rather_than_blank`
+- [ ] `reduction_view::three_rounds_numbered_one_stay_three_rounds`
+- [ ] `reduction_view::an_unresolved_location_is_absent_rather_than_empty`
+
+### `src/report_sub_view.rs`
+
+- [ ] `report_sub_view::a_singular_structural_stage_shows_the_singular_banner`
+- [ ] `report_sub_view::a_non_singular_index_reduction_stage_shows_the_index_1_banner`
+- [ ] `report_sub_view::a_reduced_index_reduction_stage_is_not_reported_as_a_no_op`
+- [ ] `report_sub_view::a_normalized_index_reduction_stage_says_it_was_rebuilt`
+- [ ] `report_sub_view::the_selection_names_exactly_what_lowering_integrates`
+- [ ] `report_sub_view::the_selection_note_reaches_the_screen`
+- [ ] `report_sub_view::a_non_singular_structural_stage_shows_no_banner`
+- [ ] `report_sub_view::a_singular_stage_hides_blt_and_tearing_but_keeps_matching`
+- [ ] `report_sub_view::clicking_a_tab_selects_that_sub_view`
+- [ ] `report_sub_view::an_unavailable_tab_is_absent`
+- [ ] `report_sub_view::a_stage_change_into_index_reduction_lands_on_summary`
+- [ ] `report_sub_view::a_stage_change_into_a_singular_structural_stage_lands_on_summary`
+- [ ] `report_sub_view::a_stage_change_into_a_healthy_structural_stage_keeps_a_view_it_still_offers`
+- [ ] `report_sub_view::no_index_reduction_only_view_survives_a_move_to_structural`
+- [ ] `report_sub_view::choosing_an_index_reduction_only_tab_then_moving_to_structural_leaves_a_real_tab_selected`
+- [ ] `report_sub_view::redrawing_the_row_does_not_re_apply_the_default_sub_view`
+- [ ] `report_sub_view::the_tabs_drawn_are_exactly_the_tabs_offered`
+- [ ] `report_sub_view::a_declined_reduction_that_still_lowered_is_not_reported_as_failure`
+- [ ] `report_sub_view::each_reduction_outcome_gets_its_own_banner`
+
+### `src/screenshot.rs`
+
+- [ ] `screenshot::a_request_follows_its_links_before_shooting`
+- [ ] `screenshot::compiling_restarts_the_settle_clock`
+- [ ] `screenshot::every_failure_answers_the_request`
+- [ ] `screenshot::the_record_carries_the_notice_count_from_when_the_shot_began`
+- [ ] `screenshot::a_stale_delivery_is_refused`
+- [ ] `screenshot::the_record_names_the_links_actually_dispatched`
+- [ ] `screenshot::a_pane_crop_keeps_the_pane_and_reports_itself`
+- [ ] `screenshot::a_crop_that_cannot_be_made_says_window`
+- [ ] `screenshot::rgba_bytes_undoes_the_premultiplication`
+
+### `src/simplify_readable.rs`
+
+- [ ] `simplify_readable::a_rewrite_shows_both_sides_and_links_back`
+- [ ] `simplify_readable::a_simplify_that_rewrote_nothing_says_so_on_both_surfaces`
+
+### `src/source_view.rs`
+
+- [ ] `source_view::line_indexing_matches_str_lines`
+- [ ] `source_view::block_comment_is_clipped_onto_every_line_it_covers`
+- [ ] `source_view::line_tokens_tile_each_line`
+- [ ] `source_view::segments_tile_the_line_and_carry_links`
+- [ ] `source_view::quoted_identifier_stays_one_linked_segment`
+- [ ] `source_view::out_of_range_clickable_spans_are_ignored`
+- [ ] `source_view::segments_without_tokens_still_tile`
+- [ ] `source_view::empty_line_produces_no_segments`
+- [ ] `source_view::marks_split_runs_and_still_tile`
+- [ ] `source_view::mentions_require_the_whole_path`
+- [ ] `source_view::tracked_identifier_matching_is_whole_token`
+- [ ] `source_view::tracked_qualified_name_matches_its_leaf`
+
+### `src/specimen_purpose.rs`
+
+- [ ] `specimen_purpose::a_note_is_rendered_and_the_placeholder_is_not`
+- [ ] `specimen_purpose::a_missing_note_renders_the_placeholder`
+- [ ] `specimen_purpose::the_purpose_placeholder_fits_the_actual_state`
+- [ ] `specimen_purpose::a_real_specimens_note_is_found_where_the_pane_looks`
+- [ ] `specimen_purpose::a_missing_note_is_only_looked_for_once`
+- [ ] `specimen_purpose::no_model_reads_nothing`
+
+### `src/specimen_source.rs`
+
+- [ ] `specimen_source::a_linked_line_number_reports_its_line`
+
+### `src/spyplot.rs`
+
+- [ ] `spyplot::blocks_tile_the_diagonal_and_hit_test`
+- [ ] `spyplot::a_structured_family_is_one_cell_per_row`
+- [ ] `spyplot::empty_report_has_no_plot`
+- [ ] `spyplot::caption_summarizes_structure`
+- [ ] `spyplot::caption_pluralizes_coupled`
+- [ ] `spyplot::caption_no_coupled_blocks`
+- [ ] `spyplot::tearing_info_parsed`
+- [ ] `spyplot::the_runs_tearing_is_parsed_beside_the_structural_one`
+- [ ] `spyplot::a_block_with_no_readable_kind_is_reported`
+- [ ] `spyplot::a_tear_variable_that_is_not_a_name_is_reported`
+
+### `src/stage_tabs.rs`
+
+- [ ] `stage_tabs::the_run_button_reports_a_run_and_selects_nothing`
+- [ ] `stage_tabs::the_simulation_label_does_not_move_while_a_run_is_going`
+- [ ] `stage_tabs::the_run_button_sits_to_the_right_of_the_simulation_label`
+- [ ] `stage_tabs::a_stage_tab_selects_and_reports_a_stage_click`
+- [ ] `stage_tabs::the_simulation_tab_is_reported_separately_from_a_stage`
+- [ ] `stage_tabs::drawing_the_row_without_clicking_reports_nothing`
+- [ ] `stage_tabs::every_compilation_stage_has_a_tab_and_the_log_does_not`
+- [ ] `stage_tabs::no_compilation_stage_is_missing_from_the_tab_roster`
+- [ ] `stage_tabs::a_flagged_stage_is_not_painted_as_a_failure`
+- [ ] `stage_tabs::the_note_and_the_tab_agree_on_every_abnormal_outcome`
+
+### `src/structural_readable.rs`
+
+- [ ] `structural_readable::an_unmatched_equation_links_back`
+
+### `src/sub_view_rows.rs`
+
+- [ ] `sub_view_rows::each_row_appears_only_on_its_own_stage`
+- [ ] `sub_view_rows::a_tree_only_stage_draws_no_row`
+- [ ] `sub_view_rows::the_dae_row_needs_an_equation_sheet`
+- [ ] `sub_view_rows::flatten_offers_no_tab_built_from_the_dae`
+- [ ] `sub_view_rows::the_connections_tab_needs_connect_statements`
+- [ ] `sub_view_rows::the_flatten_row_needs_something_beside_the_tree`
+- [ ] `sub_view_rows::the_events_row_needs_its_content`
+- [ ] `sub_view_rows::a_tab_click_lands_in_the_view`
+- [ ] `sub_view_rows::the_default_sub_view_is_the_leftmost_tab_of_its_row`
+- [ ] `sub_view_rows::a_view_the_model_no_longer_offers_is_clamped_to_the_landing_tab`
+- [ ] `sub_view_rows::the_events_row_has_no_conditional_tabs`
+- [ ] `sub_view_rows::the_instantiate_row_draws_only_with_a_view`
+- [ ] `sub_view_rows::the_simplify_row_draws_only_with_a_view`
+- [ ] `sub_view_rows::the_tree_is_available_whatever_the_compile_produced`
+- [ ] `sub_view_rows::a_row_with_a_summary_tab_trades_the_selection_with_its_views`
+
+### `src/tarjan_anim.rs`
+
+- [ ] `tarjan_anim::equation_positions_tile_a_square_grid`
+- [ ] `tarjan_anim::aiming_past_the_last_equation_is_refused`
+- [ ] `tarjan_anim::tarjan_animation_from_captured_frames_produces_frames`
+- [ ] `tarjan_anim::recorded_animation_reports_no_live_session`
+- [ ] `tarjan_anim::tarjan_animation_starts_paused`
+- [ ] `tarjan_anim::step_description_produces_text_for_all_variants`
+- [ ] `tarjan_anim::build_dep_graph_constructs_adjacency`
+- [ ] `tarjan_anim::build_dep_graph_no_self_loops`
+- [ ] `tarjan_anim::build_dep_graph_unmatched_var_ignored`
+- [ ] `tarjan_anim::scc_membership_maps_each_node_to_the_component_that_closed_it`
+- [ ] `tarjan_anim::a_component_naming_an_unplaceable_node_is_skipped`
+
+### `src/tearing_anim.rs`
+
+- [ ] `tearing_anim::the_run_plan_sentence_appears_only_when_the_run_replaces_the_plan`
+- [ ] `tearing_anim::the_reasons_reach_the_summary`
+- [ ] `tearing_anim::every_step_renders`
+- [ ] `tearing_anim::an_unknown_index_degrades_rather_than_panics`
+- [ ] `tearing_anim::the_capture_gets_the_step_and_both_running_sets`
+- [ ] `tearing_anim::a_model_with_no_loops_is_empty`
+- [ ] `tearing_anim::a_model_with_no_loops_says_so_on_screen`
+- [ ] `tearing_anim::the_running_state_names_what_has_been_torn`
+- [ ] `tearing_anim::a_real_algebraic_loop_is_traced_end_to_end`
+
+### `src/tree.rs`
+
+- [x] `tree::row_hover_appends_to_field_help_rather_than_replacing_it`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::a_rendered_equation_leads_the_tooltip_and_says_whose_it_is`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::nav_target_resolves_a_variable_to_its_declaring_class`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::nav_target_returns_none_for_non_def_id_key`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::nav_target_returns_none_for_missing_id`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::nav_target_returns_none_for_non_class`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::nav_target_returns_class_name`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::nav_target_works_for_base_def_id`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::nav_target_returns_none_for_non_numeric_value`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::def_annotation_returns_none_for_non_def_key`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::def_annotation_returns_label_for_class`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::def_annotation_returns_label_for_definition`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::collect_tracked_ancestors_finds_string_leaf`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::collect_tracked_ancestors_finds_nested_match`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::collect_tracked_ancestors_returns_false_when_absent`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::collect_tracked_ancestors_matches_object_key`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::collect_tracked_ancestors_finds_mentions_lexically`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::collect_tracked_ancestors_ignores_prose_fields`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::trackable_name_requires_a_real_variable`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::trackable_name_offers_nothing_without_a_model`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::collect_tracked_ancestors_still_matches_code_fields`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::collect_tracked_ancestors_rejects_substring_in_key`: moves unchanged; it is in `src/tree_facts.rs` now
+- [x] `tree::header_formats_key_and_hint`: `src/tree_facts.rs`'s rows_show_what_is_open checks the same text
+- [ ] `tree::header_tracked_formats_key_and_hint`

@@ -14,7 +14,8 @@ use crate::dae_construction::DaeConstruction;
 use crate::equation_sheet::EquationSheet;
 use crate::simulation_view::ReportSimulation;
 use crate::source_mentions::SourceReferences;
-use crate::worker::{FromWorker, StageBundle, StructuralFrames};
+use crate::tree_facts::{TreeOptions, TreeSource};
+use crate::worker::{FromWorker, StageBundle, StageKind, StructuralFrames};
 
 /// See the module doc.
 pub struct Compiled {
@@ -28,6 +29,8 @@ pub struct Compiled {
     pub pre_lowering: Vec<crate::pre_lowering_anim::PreLoweringSite>,
     pub construction: Option<DaeConstruction>,
     pub references: SourceReferences,
+    /// What this compile tells its trees (`crate::tree_facts`).
+    pub trees: TreeSource,
     /// The source this compile's positions refer to: the declaring file's text for a
     /// library model, or why it could not be read. `None` for a file, whose text the
     /// caller reads itself.
@@ -55,7 +58,8 @@ impl Compiled {
             tearing_frames,
             pre_lowering_sites,
             library_source,
-            ..
+            def_index,
+            identifier_index,
         } = message
         else {
             return Err(Box::new(message));
@@ -67,6 +71,12 @@ impl Compiled {
             .as_ref()
             .map_or_else(|| path.to_string_lossy().into_owned(), |l| l.uri.clone());
         Ok(Self {
+            trees: TreeSource::new(
+                &stages,
+                equation_sheet.as_ref(),
+                identifier_index,
+                def_index,
+            ),
             references: SourceReferences::new(
                 &resolved_references,
                 rumoca_core::source_id_for_name(&shown),
@@ -97,6 +107,21 @@ impl Compiled {
         self.model
             .clone()
             .unwrap_or_else(|| self.path.to_string_lossy().into_owned())
+    }
+
+    /// What a stage's tree knows about its rows, with `tracked` the followed variable.
+    pub fn tree_options<'a>(
+        &'a self,
+        stage: StageKind,
+        tracked: Option<&'a str>,
+    ) -> TreeOptions<'a> {
+        self.trees
+            .options(stage, &self.stages, self.sheet.as_ref(), tracked)
+    }
+
+    /// What the stage before `stage` held, where the two can be compared.
+    pub fn previous_value(&self, stage: StageKind) -> Option<&serde_json::Value> {
+        crate::tree_facts::previous_value(stage, &self.stages, self.model.as_deref())
     }
 
     /// The captures, as the report's builders take them.

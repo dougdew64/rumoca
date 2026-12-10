@@ -27,28 +27,8 @@
 //! summary. That is `CLAUDE.md`'s **absence is stated, never filled** in its smallest
 //! form.
 //!
-//! [`generic_error_summary`] renders whatever the compiler actually put in the error
-//! object, and its shape is **one optional block per key**. Nothing is synthesised: a
-//! missing `guidance` prints no guidance, a missing `diagnostics` array prints no
-//! diagnostics section. The blocks, in render order:
-//!
-//! | key | block |
-//! |---|---|
-//! | *(heading)* | `kind` × [`StageKind`] — "singular" is named per stage, everything else is `"<stage> error"` |
-//! | `message` | suppressed for `singular`, where the grid below tells the story better |
-//! | `error_code` | e.g. `EI001` from instantiate |
-//! | `detail` | a clearer restatement |
-//! | `state_name`/`row`/`reason` | the mass-matrix grid (solve lowering) |
-//! | `context` | evaluation context (solve lowering) |
-//! | `diagnostics` | flatten / typecheck, with severity colour and indented notes |
-//! | `n_equations`/`n_unknowns`/`n_matched`/`rank_deficiency` | the singularity grid, plus the unmatched lists |
-//! | `determinacy` | the initial-condition verdict (initialization) |
-//! | `guidance` | last, and weak |
-//!
-//! **The four singularity counts are read as a tuple and rendered all-or-nothing.** A
-//! partial grid would invite a reader to infer the missing count from the other three,
-//! and a rank deficiency inferred by HRW is exactly the invented number the charter
-//! forbids.
+//! [`generic_error_summary`] draws the blocks `crate::error_blocks` makes of the error
+//! object, where the rules about what is said live since 2026-12-10.
 
 use eframe::egui;
 
@@ -70,193 +50,76 @@ pub(crate) fn generic_error_summary(
     error: &serde_json::Value,
     stage: StageKind,
 ) {
-    let kind = error
-        .get("kind")
-        .and_then(|k| k.as_str())
-        .unwrap_or("error");
-    let message = error
-        .get("message")
-        .and_then(|m| m.as_str())
-        .unwrap_or("(unknown error)");
-
-    let heading = match (kind, stage) {
-        ("singular", StageKind::Structural) => "Structural singularity".to_owned(),
-        ("singular", StageKind::Initialization) => "Initialization singularity".to_owned(),
-        ("singular", StageKind::IndexReduction) => {
-            "Still singular after index reduction".to_owned()
-        }
-        ("singular", _) => "Structural singularity".to_owned(),
-        _ => format!("{} error", stage.name()),
-    };
-
-    ui.heading(heading);
-    ui.add_space(4.0);
-
-    // For singular errors the grid below tells the story — skip the raw
-    // error string which is verbose and redundant.
-    if kind != "singular" {
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            ui.label(egui::RichText::new(message).color(ui.visuals().error_fg_color));
-        });
-    }
-
-    // Error code (e.g. EI001 from instantiate)
-    if let Some(code) = error.get("error_code").and_then(|c| c.as_str()) {
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.strong("Error code");
-            ui.monospace(code);
-        });
-    }
-
-    // Detail text (a clearer restatement of the error)
-    if let Some(detail) = error.get("detail").and_then(|d| d.as_str()) {
-        ui.add_space(4.0);
-        ui.label(detail);
-    }
-
-    // Mass matrix details (solve lowering)
-    if kind == "mass_matrix" {
-        ui.add_space(8.0);
-        egui::Grid::new("mass_matrix_grid")
-            .num_columns(2)
-            .spacing([12.0, 4.0])
-            .show(ui, |ui| {
-                if let Some(name) = error.get("state_name").and_then(|n| n.as_str()) {
-                    ui.strong("State variable");
-                    ui.monospace(name);
-                    ui.end_row();
-                }
-                if let Some(row) = error.get("row").and_then(|r| r.as_u64()) {
-                    ui.strong("Matrix row");
-                    ui.label(format!("{row}"));
-                    ui.end_row();
-                }
-                if let Some(reason) = error.get("reason").and_then(|r| r.as_str()) {
-                    ui.strong("Reason");
-                    ui.label(reason);
-                    ui.end_row();
-                }
-            });
-    }
-
-    // Evaluation context (solve lowering)
-    if kind == "evaluation"
-        && let Some(ctx) = error.get("context").and_then(|c| c.as_str())
-    {
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            ui.strong("Context");
-            ui.label(ctx);
-        });
-    }
-
-    // Diagnostics list (flatten / typecheck)
-    if let Some(diags) = error.get("diagnostics").and_then(|d| d.as_array())
-        && !diags.is_empty()
-    {
-        ui.add_space(8.0);
-        ui.strong(format!("Diagnostics ({})", diags.len()));
-        for d in diags {
-            let severity = d
-                .get("severity")
-                .and_then(|s| s.as_str())
-                .unwrap_or("Error");
-            let code = d.get("code").and_then(|c| c.as_str());
-            let msg = d.get("message").and_then(|m| m.as_str()).unwrap_or("");
-            ui.horizontal(|ui| {
-                let sev_color = if severity.contains("Error") {
-                    ui.visuals().error_fg_color
-                } else {
-                    ui.visuals().warn_fg_color
-                };
-                ui.label(egui::RichText::new(severity).color(sev_color).strong());
-                if let Some(c) = code {
-                    ui.monospace(format!("[{c}]"));
-                }
-                ui.label(msg);
-            });
-            if let Some(notes) = d.get("notes").and_then(|n| n.as_array()) {
-                for note in notes {
-                    if let Some(text) = note.as_str() {
-                        ui.horizontal(|ui| {
-                            ui.add_space(16.0);
-                            ui.weak(format!("note: {text}"));
-                        });
+    use crate::error_blocks::Block;
+    for block in crate::error_blocks::blocks(error, stage) {
+        match block {
+            Block::Heading(text) => {
+                ui.heading(text);
+                ui.add_space(4.0);
+            }
+            Block::Message(text) => {
+                let colour = ui.visuals().error_fg_color;
+                ui.add(egui::Label::new(egui::RichText::new(text).color(colour)).wrap());
+            }
+            Block::Fact {
+                label,
+                value,
+                code,
+                alarming,
+            } => {
+                ui.horizontal(|ui| {
+                    ui.strong(label);
+                    let mut value = egui::RichText::new(value);
+                    if code {
+                        value = value.monospace();
                     }
+                    if alarming {
+                        value = value.color(crate::colors::ANIM_FAIL).strong();
+                    }
+                    ui.label(value);
+                });
+            }
+            Block::Text(text) => {
+                ui.label(text);
+            }
+            Block::Diagnostic {
+                severity,
+                is_error,
+                code,
+                message,
+                notes,
+            } => {
+                ui.horizontal(|ui| {
+                    let colour = if is_error {
+                        ui.visuals().error_fg_color
+                    } else {
+                        ui.visuals().warn_fg_color
+                    };
+                    ui.label(egui::RichText::new(severity).color(colour).strong());
+                    if let Some(code) = code {
+                        ui.monospace(format!("[{code}]"));
+                    }
+                    ui.label(message);
+                });
+                for note in notes {
+                    ui.horizontal(|ui| {
+                        ui.add_space(16.0);
+                        ui.weak(format!("note: {note}"));
+                    });
                 }
             }
-        }
-    }
-
-    // Singularity details (structural/initialization errors)
-    if kind == "singular"
-        && let (Some(n_eq), Some(n_unk), Some(n_matched), Some(deficiency)) = (
-            error["n_equations"].as_u64(),
-            error["n_unknowns"].as_u64(),
-            error["n_matched"].as_u64(),
-            error["rank_deficiency"].as_u64(),
-        )
-    {
-        ui.add_space(8.0);
-        egui::Grid::new("singular_grid")
-            .num_columns(2)
-            .spacing([12.0, 4.0])
-            .show(ui, |ui| {
-                ui.strong("Equations");
-                ui.label(format!("{n_eq}"));
-                ui.end_row();
-                ui.strong("Unknowns");
-                ui.label(format!("{n_unk}"));
-                ui.end_row();
-                ui.strong("Matched");
-                ui.label(format!("{n_matched}"));
-                ui.end_row();
-                ui.strong("Rank deficiency");
-                ui.label(
-                    egui::RichText::new(format!("{deficiency}"))
-                        .color(crate::colors::ANIM_FAIL)
-                        .strong(),
-                );
-                ui.end_row();
-            });
-
-        if let Some(eqs) = error["unmatched_equations"].as_array()
-            && !eqs.is_empty()
-        {
-            ui.add_space(4.0);
-            ui.strong("Unmatched equations");
-            for eq in eqs {
-                if let Some(name) = eq.as_str() {
-                    ui.label(format!("  {name}"));
+            Block::List { title, items } => {
+                ui.add_space(4.0);
+                ui.strong(title);
+                for item in items {
+                    ui.label(format!("  {item}"));
                 }
             }
-        }
-        if let Some(unks) = error["unmatched_unknowns"].as_array()
-            && !unks.is_empty()
-        {
-            ui.add_space(4.0);
-            ui.strong("Unmatched unknowns");
-            for unk in unks {
-                if let Some(name) = unk.as_str() {
-                    ui.label(format!("  {name}"));
-                }
+            Block::Guidance(text) => {
+                ui.add_space(12.0);
+                ui.weak(text);
             }
         }
-    }
-
-    // **No determinacy block since 2026-11-26.** One read `determinacy.states`,
-    // `initial_equations`, `fixed_start_states`, `explicit_initial_conditions` and
-    // `verdict` — 0.9.20's IC-plan fields, which no stage had published since the
-    // v0.10.0 rebase — so it could never draw. The Initialization tab now carries
-    // Rumoca's lowered plan, row by row, and a failed initialization is reported by
-    // the run that evaluated it.
-
-    // Guidance
-    if let Some(guidance) = error.get("guidance").and_then(|g| g.as_str()) {
-        ui.add_space(12.0);
-        ui.weak(guidance);
     }
 }
 
