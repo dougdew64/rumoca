@@ -9,6 +9,9 @@ use hrw::finding::{mention_hover, source_count_label};
 use hrw::source_mentions::{PlacedMention, SOURCE_COUNT_HOVER, place};
 use hrw::source_view::SourceHighlight;
 
+/// The source, as a place text is selected in.
+pub(super) const SOURCE_AREA: &str = "source";
+
 /// A line's text, and byte ranges with their colours.
 pub type ColouredLine = (SharedString, Vec<(Range<usize>, HighlightStyle)>);
 
@@ -28,6 +31,8 @@ pub(super) struct PreparedSource {
     of: Arc<Value>,
     compiled: Option<Arc<Compiled>>,
     lines: Arc<Vec<SourceLine>>,
+    /// The same lines, to select in.
+    area: Area,
     longest: usize,
     /// Where the followed variable is mentioned.
     mentions: Arc<Vec<PlacedMention>>,
@@ -93,10 +98,16 @@ impl HrwWindow {
             longest: (0..lines.len())
                 .max_by_key(|i| lines[*i].text.chars().count())
                 .unwrap_or(0),
+            area: Area::of(SOURCE_AREA, lines.iter().map(|line| line.text.clone())),
             lines: Arc::new(lines),
             mentions: Arc::default(),
         });
         self.prepare_mentions();
+    }
+
+    /// The source, as a place text is selected in.
+    pub fn source_area(&self) -> Option<Area> {
+        self.source.as_ref().map(|source| source.area.clone())
     }
 
     /// Place the followed variable's mentions on their lines.
@@ -139,7 +150,16 @@ impl HrwWindow {
             _ => div()
                 .p_3()
                 .text_color(rgb(theme::WEAK))
-                .child("No model is open. File \u{2192} Open\u{2026} chooses one.")
+                .debug_selector(|| "no-source".into())
+                .child(match &self.session.asked {
+                    // A library model has no file of its own: the compiler says which
+                    // file declares it.
+                    Some(Asked::Library(name)) if self.session.compiling => {
+                        format!("{name}\u{2019}s source arrives with its compile\u{2026}")
+                    }
+                    Some(_) => "The compiler gave no source for this model.".to_owned(),
+                    None => "No model is open. File \u{2192} Open\u{2026} chooses one.".to_owned(),
+                })
                 .into_any_element(),
         };
         let state = &self.find.state;
@@ -239,17 +259,20 @@ impl HrwWindow {
             }))
             .collect();
         let this = cx.entity();
-        let text = InteractiveText::new(
-            ("source-text", i),
-            StyledText::new(line.text.clone()).with_highlights(styled),
-        )
-        .on_click(ranges, move |clicked, _, cx| {
-            this.update(cx, |this, cx| this.toggle_follow(&names[clicked], cx));
-        })
-        .tooltip(move |at, window, cx| {
-            let (_, text) = hovers.iter().find(|(range, _)| range.contains(&at))?;
-            Some(tip(text.clone())(window, cx))
-        });
+        let styled = source.area.marked(i, styled, cx);
+        let text = StyledText::new(line.text.clone()).with_highlights(styled);
+        let holding = source.area.holding(i, text.layout().clone());
+        let text = InteractiveText::new(("source-text", i), text)
+            .on_click(ranges, move |clicked, _, cx| {
+                // The end of a drag is not a click.
+                if Selection::text(cx).is_empty() {
+                    this.update(cx, |this, cx| this.toggle_follow(&names[clicked], cx));
+                }
+            })
+            .tooltip(move |at, window, cx| {
+                let (_, text) = hovers.iter().find(|(range, _)| range.contains(&at))?;
+                Some(tip(text.clone())(window, cx))
+            });
 
         let blamed = line.blamed.clone();
         // A line number that leads into the view on screen, and what it would show there.
@@ -295,7 +318,7 @@ impl HrwWindow {
                     })
                     .child(number.to_string()),
             )
-            .child(div().flex_none().child(text))
+            .child(holding.flex_none().child(text))
             .into_any_element()
     }
 }

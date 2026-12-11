@@ -27,7 +27,10 @@ impl HrwWindow {
         if self.session.run == Run::Going
             || self.session.ran.is_none() && self.session.can_simulate()
         {
-            self.session.simulate(); // does nothing while one is going
+            if self.session.run != Run::Going {
+                self.session.simulate();
+                self.write_run(None);
+            }
             self.export_after_run = true;
             self.notice = Some(format!(
                 "Simulating {name} for its report; the report is written when the run ends"

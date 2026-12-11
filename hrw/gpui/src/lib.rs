@@ -15,6 +15,7 @@
 //! | [`views`] | the stage views: equations, transforms, instances… |
 //! | [`frame`] | title bar and resize edges, where the desktop draws none |
 //! | [`markdown`] | notes, drawn from their Markdown |
+//! | [`selection`] | selecting text with the mouse |
 //! | [`theme`] | colours, all from `hrw::colors`, and fonts |
 //! | [`widgets`] | button, menu item, slider, tooltip |
 //!
@@ -23,6 +24,7 @@
 pub mod frame;
 pub mod markdown;
 pub mod plots;
+pub mod selection;
 pub mod session;
 pub mod settings;
 pub mod text_field;

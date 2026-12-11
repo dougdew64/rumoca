@@ -197,14 +197,18 @@ impl HrwWindow {
 
     /// What the report lists under a stage's Summary: the equations and unknowns matching
     /// left over, and the equations index reduction kept.
-    fn below_summary(&self, kind: StageKind, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+    fn below_summary(
+        &self,
+        kind: StageKind,
+        area: &Area,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::AnyElement> {
         let page = self.session.page.as_ref()?;
         let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        let app: &App = cx;
         let code = |s: String| {
-            div()
-                .font_family(theme::MONO)
-                .text_size(theme::size(14.0))
-                .child(s)
+            let words = area.words(s, app);
+            words.font_family(theme::MONO).text_size(theme::size(14.0))
         };
         let list = || {
             div()
@@ -292,11 +296,11 @@ impl HrwWindow {
         } else {
             theme::outcome(outcome, stage.has_value)
         };
+        let area = Area::new(format!("page:{}", kind.name()));
         let note = stage.note.clone().map(|note| {
-            div()
+            area.words(note, cx)
                 .debug_selector(|| "stage-note".into())
                 .text_color(colour)
-                .child(note)
         });
         let heading = div().text_lg().child(kind.name());
         if self.session.page.is_none() {
@@ -310,7 +314,7 @@ impl HrwWindow {
                 }))
                 .into_any_element();
         }
-        let errors = self.what_went_wrong(kind, cx);
+        let errors = self.what_went_wrong(kind, &area, cx);
         let search = (kind == StageKind::IndexReduction)
             .then(|| self.search(cx))
             .flatten();
@@ -318,8 +322,8 @@ impl HrwWindow {
             "Summary" => page_of()
                 .child(heading)
                 .children(note)
-                .children(paragraphs(self.summary(kind)))
-                .children(self.below_summary(kind, cx))
+                .children(paragraphs(self.summary(kind), &area, cx))
+                .children(self.below_summary(kind, &area, cx))
                 .children(search)
                 .children(errors)
                 .into_any_element(),
@@ -409,7 +413,12 @@ impl HrwWindow {
 
     /// *What went wrong*, which folds: the compiler's own error, laid out
     /// (`hrw::error_blocks`). `None` for a stage without one.
-    fn what_went_wrong(&self, kind: StageKind, cx: &mut Context<Self>) -> Option<gpui::Div> {
+    fn what_went_wrong(
+        &self,
+        kind: StageKind,
+        area: &Area,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Div> {
         let compiled = self.session.compiled.as_ref()?;
         let error = error_of(compiled.stages.get(kind))?;
         let open = self.show_errors;
@@ -440,7 +449,11 @@ impl HrwWindow {
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .children(blocks(error, kind).into_iter().map(error_block)),
+                            .children(
+                                blocks(error, kind)
+                                    .into_iter()
+                                    .map(|block| error_block(block, area, cx)),
+                            ),
                     )
                 }),
         )
@@ -462,18 +475,19 @@ fn not_in_this_window(label: &str) -> gpui::Div {
 }
 
 /// One piece of an error.
-fn error_block(block: Block) -> gpui::Div {
+fn error_block(block: Block, area: &Area, cx: &App) -> gpui::Div {
+    let words = |text: String| area.words(text, cx);
+    let faint = |text: String| words(text).text_color(rgb(theme::WEAK));
     let code = |text: String| {
-        div()
+        words(text)
             .font_family(theme::MONO)
             .text_size(theme::size(14.0))
-            .child(text)
     };
     match block {
-        Block::Heading(text) => div().text_lg().child(text),
-        Block::Message(text) => div().text_color(rgb(theme::ERROR)).child(text),
-        Block::Text(text) => div().child(text),
-        Block::Guidance(text) => weak(text).pt_2(),
+        Block::Heading(text) => words(text).text_lg(),
+        Block::Message(text) => words(text).text_color(rgb(theme::ERROR)),
+        Block::Text(text) => words(text),
+        Block::Guidance(text) => faint(text).pt_2(),
         Block::Fact {
             label,
             value,
@@ -483,16 +497,12 @@ fn error_block(block: Block) -> gpui::Div {
             .flex()
             .flex_wrap()
             .gap_3()
-            .child(weak(label))
-            .child(if is_code {
-                code(value)
-            } else {
-                div().child(value)
-            })
+            .child(faint(label.to_owned()))
+            .child(if is_code { code(value) } else { words(value) })
             .when(alarming, |d| d.text_color(rgb(theme::ERROR))),
         Block::List { title, items } => div()
             .pt_2()
-            .child(title)
+            .child(words(title))
             .children(items.into_iter().map(|item| code(item).pl_4())),
         Block::Diagnostic {
             severity,
@@ -506,22 +516,18 @@ fn error_block(block: Block) -> gpui::Div {
                     .flex()
                     .flex_wrap()
                     .gap_2()
-                    .child(
-                        div()
-                            .text_color(if is_error {
-                                rgb(theme::ERROR)
-                            } else {
-                                theme::outcome(hrw::worker::Outcome::Flagged, true)
-                            })
-                            .child(severity),
-                    )
+                    .child(words(severity).text_color(if is_error {
+                        rgb(theme::ERROR)
+                    } else {
+                        theme::outcome(hrw::worker::Outcome::Flagged, true)
+                    }))
                     .children(number.map(|number| code(format!("[{number}]"))))
-                    .child(div().min_w_0().child(message)),
+                    .child(words(message).min_w_0()),
             )
             .children(
                 notes
                     .into_iter()
-                    .map(|note| weak(format!("note: {note}")).pl_4()),
+                    .map(|note| faint(format!("note: {note}")).pl_4()),
             ),
     }
 }

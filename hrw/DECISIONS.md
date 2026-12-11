@@ -6707,3 +6707,14 @@ and the window on Windows with the compiler included (the trial without it type-
   class; in egui such a point was written to `focus.json` but the bar went on showing the last one.
 - **`view.json` is the part of the page the view is drawn from**, for every sub-tab, not three.
 - `pulldown-cmark` is a direct dependency of `hrw/gpui`; the egui window already built it.
+
+## 2026-12-10 (night, last) — selecting text in the GPUI window, and the list is complete
+
+- **Text selection is this window's own** (`gpui/src/selection.rs`), since GPUI has none: the
+  source, the log, notes and stage pages. Ctrl+C copies; a right click copies or points. A drag
+  no longer copies by itself, which egui did only because a right click there lost the selection.
+  Not selectable yet: text inside the stage views and replays. Trees have *Copy text*.
+- **`simulation.json` is kept in step with the run** here too; it had been missed.
+- **The list compared every egui test with this window** and found four things to fix: a library
+  model compiling said "No model is open", its source did not name or open at its declaration,
+  a followed variable's class was not a link, and Transforms had no way back to the DAE.

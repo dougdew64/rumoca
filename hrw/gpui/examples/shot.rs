@@ -7,13 +7,15 @@
 //! `"Index reduction"`), or `Simulation`, which runs the model first. `/View` picks a
 //! sub-tab by its slug, as in `DAE/Tree`. An `hrw://` link is followed, as a click on it
 //! would be: `hrw://window/settings`, `hrw://stage/Dae/node/storage`. `SCALE=1.5` draws with
-//! larger text.
+//! larger text. `all` in place of the tabs draws every
+//! sub-tab the model has.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui::{AppContext as _, HeadlessAppContext, px, size};
 use hrw::worker::{FromWorker, StageKind};
+use hrw_gpui::selection::Selection;
 use hrw_gpui::session::{Asked, Session};
 use hrw_gpui::window::{HrwWindow, LeftTab, Tab};
 
@@ -77,6 +79,22 @@ fn pictures() {
     if let Some(scale) = std::env::var("SCALE").ok().and_then(|s| s.parse().ok()) {
         let _ = window.update(&mut cx, |w, _, cx| w.set_scale(scale, cx));
     }
+
+    // `all`: every sub-tab this model has.
+    let all = window
+        .update(&mut cx, |w, _, _| {
+            let of = |stage: &StageKind| {
+                let views = w.sub_views(*stage).into_iter();
+                let links = views.map(|(slug, ..)| format!("{}/{slug}", stage.name()));
+                links.collect::<Vec<_>>()
+            };
+            StageKind::COMPILATION
+                .iter()
+                .flat_map(of)
+                .collect::<Vec<_>>()
+        })
+        .expect("the window is open");
+    let tabs = if tabs == ["all"] { &all[..] } else { tabs };
 
     for wanted in tabs {
         // A link is followed as a click on it would be, and the picture is named after it.
@@ -158,6 +176,16 @@ fn pictures() {
                 let path = tree.read(cx).rows().get(2)?.path.clone();
                 w.point_at(hrw::asking::PointKind::Node(path), None, cx);
                 Some(())
+            });
+            cx.run_until_parked();
+        }
+        // `SELECT=1` draws with some of the source selected, and the menu of a right click on it.
+        if std::env::var_os("SELECT").is_some() {
+            let _ = window.update(&mut cx, |w, _, cx| {
+                if let Some(source) = w.source_area() {
+                    Selection::select(&source, (1, 4), (4, 12), cx);
+                    cx.default_global::<Selection>().menu = Some(gpui::point(px(200.0), px(230.0)));
+                }
             });
             cx.run_until_parked();
         }

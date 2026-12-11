@@ -10,7 +10,11 @@ use gpui::{
 };
 use pulldown_cmark::{Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 
+use crate::selection::Area;
 use crate::theme;
+
+/// A note, as a place text is selected in.
+pub const NOTE_AREA: &str = "note";
 
 /// Text with its styles, and the parts of it that are links.
 #[derive(Debug, Default, Clone)]
@@ -170,12 +174,15 @@ impl EventEmitter<LinkClicked> for Note {}
 /// A note on screen.
 pub struct Note {
     blocks: Vec<Block>,
+    /// Made anew with each drawing: its lines are the texts, in order.
+    area: Area,
 }
 
 impl Note {
     pub fn new(markdown: &str) -> Self {
         Self {
             blocks: parse(markdown),
+            area: Area::new(NOTE_AREA),
         }
     }
 
@@ -183,23 +190,24 @@ impl Note {
         &self.blocks
     }
 
-    /// `id` tells this text from the note's others, which the clicks need.
-    fn rich(id: (usize, usize), rich: &Rich, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn rich(&self, rich: &Rich, cx: &mut Context<Self>) -> gpui::Div {
         let styles: Vec<_> = rich
             .styles
             .iter()
             .map(|(r, s)| (r.clone(), s.draw()))
             .collect();
-        let text = StyledText::new(SharedString::from(rich.text.clone())).with_highlights(styles);
+        let words = SharedString::from(rich.text.clone());
+        let line = self.area.push(words.clone());
+        let text = StyledText::new(words).with_highlights(self.area.marked(line, styles, cx));
+        let holding = self.area.holding(line, text.layout().clone());
         let (ranges, targets): (Vec<_>, Vec<_>) = rich.links.iter().cloned().unzip();
         let this = cx.entity();
-        InteractiveText::new(SharedString::from(format!("text-{}-{}", id.0, id.1)), text).on_click(
-            ranges,
-            move |which, _, cx| {
+        let text =
+            InteractiveText::new(("text", line), text).on_click(ranges, move |which, _, cx| {
                 let target = targets[which].clone();
                 this.update(cx, |_, cx| cx.emit(LinkClicked(target)));
-            },
-        )
+            });
+        holding.child(text)
     }
 
     fn block(&self, i: usize, cx: &mut Context<Self>) -> gpui::Div {
@@ -213,14 +221,14 @@ impl Note {
                     _ => 15.0,
                 }))
                 .font_weight(FontWeight::BOLD)
-                .child(Self::rich((i, 0), rich, cx)),
-            Block::Paragraph(rich) => whole.child(Self::rich((i, 0), rich, cx)),
+                .child(self.rich(rich, cx)),
+            Block::Paragraph(rich) => whole.child(self.rich(rich, cx)),
             Block::Quote(rich) => whole
                 .pl_3()
                 .border_l_2()
                 .border_color(rgb(theme::HOVER))
                 .text_color(rgb(theme::WEAK))
-                .child(Self::rich((i, 0), rich, cx)),
+                .child(self.rich(rich, cx)),
             Block::Item(depth, marker, rich) => whole
                 .flex()
                 .pl(theme::size(16.0 * (*depth as f32 - 1.0)))
@@ -231,14 +239,14 @@ impl Note {
                         .text_color(rgb(theme::WEAK))
                         .child(marker.clone()),
                 )
-                .child(div().flex_1().min_w_0().child(Self::rich((i, 0), rich, cx))),
+                .child(div().flex_1().min_w_0().child(self.rich(rich, cx))),
             Block::Code(text) => whole
                 .p_2()
                 .rounded_md()
                 .bg(rgb(theme::BACKGROUND))
                 .font_family(theme::MONO)
                 .text_size(theme::size(13.0))
-                .child(text.clone()),
+                .child(self.area.words(text.clone(), cx)),
             Block::Table(rows) => whole.children(rows.iter().enumerate().map(|(r, row)| {
                 div()
                     .flex()
@@ -248,13 +256,12 @@ impl Note {
                     .border_b_1()
                     .border_color(rgb(theme::LINE))
                     .when(r == 0, |d| d.font_weight(FontWeight::BOLD))
-                    .children(row.iter().enumerate().map(|(c, cell)| {
-                        let id = (i, 1 + r * 100 + c);
+                    .children(row.iter().map(|cell| {
                         div()
                             .flex_1()
                             .flex_basis(px(0.0))
                             .min_w_0()
-                            .child(Self::rich(id, cell, cx))
+                            .child(self.rich(cell, cx))
                     }))
             })),
             Block::Rule => whole.h(px(1.0)).my_2().bg(rgb(theme::LINE)),
@@ -286,6 +293,7 @@ impl Style {
 
 impl Render for Note {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.area = Area::new(NOTE_AREA);
         let blocks: Vec<_> = (0..self.blocks.len()).map(|i| self.block(i, cx)).collect();
         div()
             .id("note")

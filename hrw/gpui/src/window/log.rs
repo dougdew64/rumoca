@@ -9,6 +9,9 @@ pub(super) struct LogRow {
     pub(super) text: SharedString,
 }
 
+/// The log, as a place text is selected in.
+pub(super) const LOG_AREA: &str = "log";
+
 impl HrwWindow {
     /// Turn new log entries into rows, and follow the end of the log unless the reader
     /// has scrolled away from it.
@@ -31,6 +34,7 @@ impl HrwWindow {
                 if longest.is_none_or(|row| row.text.len() < text.len()) {
                     self.log_longest = self.log_rows.len();
                 }
+                self.log_area.push(text.clone().into());
                 self.log_rows.push(LogRow {
                     level: entry.level,
                     text: text.into(),
@@ -86,16 +90,19 @@ impl HrwWindow {
             uniform_list(
                 "log",
                 self.log_rows.len(),
-                cx.processor(|this, range: Range<usize>, _, _| {
+                cx.processor(|this, range: Range<usize>, _, cx| {
                     range
                         .map(|i| {
                             let row = &this.log_rows[i];
-                            div()
+                            let marked = this.log_area.marked(i, Vec::new(), cx);
+                            let text = StyledText::new(row.text.clone()).with_highlights(marked);
+                            this.log_area
+                                .holding(i, text.layout().clone())
                                 .debug_selector(move || format!("log-row:{i}"))
                                 .px_3()
                                 .whitespace_nowrap()
                                 .text_color(theme::log(row.level))
-                                .child(row.text.clone())
+                                .child(text)
                         })
                         .collect::<Vec<_>>()
                 }),

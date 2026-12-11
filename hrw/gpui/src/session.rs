@@ -305,7 +305,10 @@ impl Session {
                 // A library model's source is the file that declares it, which the
                 // worker read; a file's was read when it was opened.
                 match &compiled.library_text {
-                    Some(Ok(text)) => self.show_source(&compiled.name(), text.clone()),
+                    Some(Ok(text)) => {
+                        let file = compiled.library_file.clone();
+                        self.show_source(&file.unwrap_or_default(), text.clone());
+                    }
                     Some(Err(problem)) => self.source = Some(Err(problem.clone())),
                     None => {}
                 }

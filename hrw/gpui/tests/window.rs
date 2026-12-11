@@ -17,6 +17,7 @@ use hrw::compiled::Compiled;
 use hrw::links::FloatingWindow;
 use hrw::worker::{DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, StageKind};
 use hrw_gpui::frame::MARGIN;
+use hrw_gpui::selection::Selection;
 use hrw_gpui::session::{Asked, Run, Session};
 use hrw_gpui::tree_view::TreeView;
 use hrw_gpui::window::{DIVIDER, HrwWindow, MIN_PANEL, OPENING_SPLIT, Tab, bind_keys, left_width};
@@ -2120,6 +2121,435 @@ fn a_report_is_exported_with_its_run() {
     .expect("a reply");
     until(cx, "the answer", |cx| {
         notice(cx).contains("is open in VS Code")
+    });
+}
+
+// ---- Selecting text ----
+
+fn selected(cx: &mut VisualTestContext) -> String {
+    cx.update(|_, cx| Selection::text(cx))
+}
+
+fn clipboard(cx: &mut VisualTestContext) -> String {
+    let item = cx.read_from_clipboard().and_then(|c| c.text());
+    item.unwrap_or_default()
+}
+
+/// Text is selected by dragging over it, in the source, the log, a note and a stage's page;
+/// Ctrl+C copies exactly that; and a new selection or a click ends the last.
+#[test]
+fn text_is_selected_and_copied() {
+    let mut app = app(80);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    let text = std::fs::read_to_string(specimen("BouncingBall")).expect("the source");
+    let lines: Vec<&str> = text.lines().collect();
+    // From the start of line 2 to the end of line 4, dragged upwards.
+    let number = |cx: &mut VisualTestContext, n: u32| bounds(cx, &format!("line-number:{n}"));
+    let (second, fourth) = (number(cx, 2), number(cx, 4));
+    let end = point(bounds(cx, "left").right() - px(2.0), fourth.center().y);
+    let start = point(second.right() + px(13.0), second.center().y);
+    drag(cx, end, start);
+    let got = selected(cx);
+    let mut parts = got.split('\n');
+    assert_eq!(parts.next(), Some(lines[1]));
+    assert_eq!(parts.next(), Some(lines[2]));
+    let last = parts.next().expect("a third line");
+    assert!(!last.is_empty() && lines[3].starts_with(last), "{last}");
+    cx.simulate_keystrokes("ctrl-c");
+    cx.run_until_parked();
+    assert_eq!(clipboard(cx), got);
+    // A click selects nothing and copies nothing.
+    cx.simulate_click(start, Modifiers::default());
+    cx.simulate_keystrokes("ctrl-c");
+    assert_eq!((selected(cx), clipboard(cx)), (String::new(), got));
+
+    // The other places, each ending the one before.
+    click(cx, "tab:DAE");
+    let note = bounds(cx, "stage-note");
+    let middle = note.center().y;
+    drag(
+        cx,
+        point(note.left() + px(1.0), middle),
+        point(note.right() - px(1.0), middle),
+    );
+    let shown = view.read_with(cx, |w, _| {
+        let stage = w.session.stage(StageKind::Dae).expect("a stage");
+        stage.note.clone().expect("a note")
+    });
+    assert!(
+        !selected(cx).is_empty() && shown.contains(&selected(cx)),
+        "{}",
+        selected(cx)
+    );
+    click(cx, "tab:Log");
+    assert_eq!(selected(cx), "", "another tab ends it");
+    view.update(cx, |w, cx| {
+        let entry = LogEntry {
+            level: LogLevel::Info,
+            message: "a message of the compiler".to_owned(),
+            elapsed_secs: 1.0,
+            depth: 0,
+        };
+        w.hear(FromWorker::Log(entry), cx);
+    });
+    cx.run_until_parked();
+    let logged = view.read_with(cx, |w, _| w.log_text());
+    let last = logged.len() - 1; // the log opens at its end
+    let row = bounds(cx, &format!("log-row:{last}"));
+    drag(cx, row.origin + point(px(13.0), px(5.0)), row.center());
+    let logged = &logged[last];
+    assert!(!selected(cx).is_empty() && logged.contains(&selected(cx)));
+    click(cx, "tab:left:Purpose");
+    let note = bounds(cx, "note").origin;
+    drag(
+        cx,
+        note + point(px(14.0), px(30.0)),
+        note + point(px(150.0), px(30.0)),
+    );
+    let words = selected(cx);
+    let purpose = hrw::models::purpose_file("BouncingBall");
+    let purpose = std::fs::read_to_string(purpose).expect("a note");
+    assert!(!words.is_empty() && purpose.contains(&words), "{words}");
+}
+
+/// Dragging over a variable does not follow it; clicking it does.
+#[test]
+fn the_end_of_a_drag_is_not_a_click() {
+    let mut app = app(81);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "NonlinearLoop", cx);
+    let number = bounds(cx, "line-number:15"); // `  Real error "…`
+    let word = point(number.right() + px(12.0 + 8.4 * 9.0), number.center().y);
+    drag(
+        cx,
+        word - point(px(8.0), px(0.0)),
+        word + point(px(8.0), px(0.0)),
+    );
+    assert!(
+        !selected(cx).is_empty() && "error".contains(&selected(cx)),
+        "{}",
+        selected(cx)
+    );
+    assert_eq!(
+        view.read_with(cx, |w, _| w.followed().map(str::to_owned)),
+        None
+    );
+    cx.simulate_click(word, Modifiers::default());
+    cx.run_until_parked();
+    let followed = view.read_with(cx, |w, _| w.followed().map(str::to_owned));
+    assert_eq!(followed.as_deref(), Some("error"));
+}
+
+/// Selected text can be the subject of a question: the file says where it is from, in full,
+/// and claims no stage.
+#[test]
+fn selected_text_is_pointed_at() {
+    let mut app = app(82);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    let (from, to) = (bounds(cx, "line-number:1"), bounds(cx, "line-number:5"));
+    let start = point(from.right() + px(13.0), from.center().y);
+    let end = point(to.right() + px(60.0), to.center().y);
+    // With nothing selected there is no menu.
+    cx.simulate_mouse_down(start, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    assert!(find(cx, "selection-menu").is_none());
+    drag(cx, start, end);
+    let text = selected(cx);
+    cx.simulate_mouse_down(start, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    click(cx, "menu-item:copy-selection");
+    assert_eq!(clipboard(cx), text);
+    cx.simulate_mouse_down(start, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    click(cx, "menu-item:point-at-selection");
+    assert!(find(cx, "selection-menu").is_none());
+    let focus = bridge_file("focus.json");
+    assert_eq!(focus["kind"], "selection", "{focus}");
+    assert_eq!(
+        focus["selection"]["text"],
+        text.as_str(),
+        "{}",
+        focus["selection"]
+    );
+    inside(cx, "question-bar", "pointing-at", "a long selection");
+    view.read_with(cx, |w, _| {
+        let point = w.pointed_at().expect("a point");
+        assert!(point.stage.is_none() && point.request.is_none());
+    });
+}
+
+/// `simulation.json` is there exactly while the model on screen has a finished run.
+#[test]
+fn the_run_is_published_while_it_is_current() {
+    let mut app = app(83);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    let file = Path::new(hrw::bridge::STAGES_DIR).join("simulation.json");
+    assert!(!file.exists());
+    run(&view, "BouncingBall", cx);
+    let run = bridge_file("stages/simulation.json");
+    assert!(run.to_string().contains("\"h\""), "{run:.300}");
+    click(cx, "button:run");
+    assert!(!file.exists(), "a new run is going");
+    view.update(cx, |w, cx| {
+        let result = Err("stopped".to_owned());
+        w.hear(
+            FromWorker::Simulated {
+                path: specimen("BouncingBall"),
+                result,
+            },
+            cx,
+        );
+    });
+    assert!(!file.exists(), "a failed run has no data");
+}
+
+// ---- What the window says of a model ----
+
+/// A library model's source is the file that declares it, named, and opened at its line;
+/// until it comes, the panel does not say that nothing is open.
+#[test]
+fn a_library_models_source_is_its_declaring_file() {
+    let mut app = app(90);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let model = "Modelica.Blocks.Continuous.FirstOrder";
+    view.update(cx, |w, cx| w.open_library_model(model, cx));
+    cx.run_until_parked();
+    inside(cx, "left", "no-source", "while it compiles");
+    assert!(find(cx, "source-line:1").is_none());
+    let answer = deep(move || {
+        let mut worker = hrw::worker::WorkerState::new();
+        worker
+            .load_libraries(hrw::msl_roots())
+            .expect("the libraries");
+        worker.compile_model_by_name(model, &|_| {})
+    });
+    view.update(cx, |w, cx| w.hear(answer, cx));
+    cx.run_until_parked();
+    let (panel, mark) = view.read_with(cx, |w, _| {
+        let Some(Ok(panel)) = w.session.source.clone() else {
+            panic!("a source");
+        };
+        (panel, w.source_mark())
+    });
+    assert!(
+        panel["file"]
+            .as_str()
+            .is_some_and(|f| f.ends_with("Continuous.mo"))
+    );
+    let line = mark.expect("the line it is declared on");
+    let text = panel["lines"][line as usize - 1].as_str().expect("a line");
+    assert!(text.contains("FirstOrder"), "{text}");
+    inside(
+        cx,
+        "left",
+        &format!("line-number:{line}"),
+        "the declaration is in view",
+    );
+}
+
+/// Going to a line far down does not move the source sideways, or its numbers would be out
+/// of sight.
+#[test]
+fn going_to_a_line_keeps_the_left_edge() {
+    let mut app = app(91);
+    let (view, cx) = window(&mut app);
+    resize(cx, 900.0, 420.0);
+    open(&view, "RcCircuit", cx);
+    let before = bounds(cx, "line-number:1").left();
+    let last = view.read_with(cx, |w, _| {
+        w.session.source_text().expect("text").lines().count()
+    });
+    view.update(cx, |w, cx| w.show_source_line(last as u32, cx));
+    cx.run_until_parked();
+    assert!(find(cx, "line-number:1").is_none(), "it scrolled down");
+    assert_eq!(bounds(cx, &format!("line-number:{last}")).left(), before);
+}
+
+/// ▶ is after the Simulation tab, which stays where it is when a run starts.
+#[test]
+fn the_run_button_follows_its_tab() {
+    let mut app = app(92);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1600.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    let tab = bounds(cx, "tab:Simulation");
+    assert!(bounds(cx, "button:run").left() >= tab.right());
+    click(cx, "button:run");
+    assert_eq!(bounds(cx, "tab:Simulation"), tab);
+}
+
+/// A stage that reported a problem the compiler went on from is not the one it stopped at,
+/// and a compile that stopped at a flagged stage opens there.
+#[test]
+fn a_flag_is_not_a_stop() {
+    let mut app = app(93);
+    let (view, cx) = window(&mut app);
+    open(&view, "CartesianPendulum", cx);
+    view.read_with(cx, |w, _| {
+        use hrw::worker::Outcome;
+        let structural = w.session.stage(StageKind::Structural).expect("a stage");
+        assert_eq!(structural.outcome, Outcome::Flagged);
+        assert_eq!(w.session.stopped_at(), None);
+        assert!(w.status().contains("compiled"), "{}", w.status());
+    });
+    open(&view, "DimensionMismatch", cx);
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Typecheck), "{}", w.status());
+    });
+}
+
+/// A point at something the edited model no longer has is dropped, and said; one whose
+/// stage is being compiled again stays, and a question about it is kept in the field.
+#[test]
+fn a_point_that_is_gone_is_dropped_out_loud() {
+    let mut app = app(94);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    assert_eq!(follow(&view, "hrw://stage/Parse/node/classes", cx), None);
+    let tree = tree_of(&view, StageKind::Parse, cx);
+    let path = hrw::bridge::parse_path("classes.BouncingBall").expect("a path");
+    tree.update(cx, |t, cx| t.reveal(&path, cx));
+    cx.run_until_parked();
+    let row = tree.read_with(cx, |t, _| t.found_row()).expect("the class");
+    click(cx, &format!("tree-row:{row}"));
+    let target = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.pointed_at().map(|p| p.target.clone()))
+    };
+    assert_eq!(target(cx).as_deref(), Some("classes.BouncingBall"));
+    cx.simulate_keystrokes("ctrl-r");
+    cx.run_until_parked();
+    assert_eq!(target(cx).as_deref(), Some("classes.BouncingBall"));
+    let field = view.read_with(cx, |w, _| w.question_field());
+    field.update(cx, |field, cx| field.set_text("what is it?", cx));
+    view.update(cx, |w, cx| w.ask(cx));
+    assert_eq!(
+        field.read_with(cx, |f, _| f.text().to_owned()),
+        "what is it?"
+    );
+    let notice = view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned());
+    assert!(notice.contains("Question not sent"), "{notice}");
+    // The file now holds another model.
+    let mut answer = compile("NonlinearLoop");
+    if let FromWorker::Compiled { path, .. } = &mut answer {
+        *path = specimen("BouncingBall");
+    }
+    view.update(cx, |w, cx| w.hear(answer, cx));
+    cx.run_until_parked();
+    assert_eq!(target(cx), None);
+    let notice = view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned());
+    assert!(notice.contains("point dropped"), "{notice}");
+}
+
+/// A class's rows are not given what is known of the model: no variable to follow, and no
+/// line of the model's source.
+#[test]
+fn a_classs_rows_claim_nothing_of_the_model() {
+    let mut app = app(95);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    view.update(cx, |w, cx| {
+        w.go_to_class("A.B", cx);
+        // `h` is a variable of the model.
+        let result = Ok((serde_json::json!({ "name": "h" }), Default::default()));
+        w.hear(
+            FromWorker::DefTree {
+                name: "A.B".to_owned(),
+                result,
+            },
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    let row = bounds(cx, "tree-row:1").center();
+    cx.simulate_mouse_down(row, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    bounds(cx, "menu-item:point-at");
+    for entry in ["follow", "show-source", "go-to"] {
+        assert!(find(cx, &format!("menu-item:{entry}")).is_none(), "{entry}");
+    }
+}
+
+/// The file the desktop's chooser answers with is opened; cancelling opens nothing.
+#[test]
+fn the_chosen_file_is_opened() {
+    let mut app = app(96);
+    let (view, cx) = window(&mut app);
+    cx.simulate_keystrokes("ctrl-o");
+    cx.run_until_parked();
+    cx.simulate_path_prompt_response(|asked| {
+        assert!(asked.files && !asked.multiple);
+        None
+    });
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |w, _| w.session.asked.clone()), None);
+    cx.simulate_keystrokes("ctrl-o");
+    cx.run_until_parked();
+    cx.simulate_path_prompt_response(|_| Some(vec![specimen("BouncingBall")]));
+    cx.run_until_parked();
+    let asked = view.read_with(cx, |w, _| w.session.asked.clone());
+    assert_eq!(asked, Some(Asked::File(specimen("BouncingBall"))));
+}
+
+/// A question waits in its file until it is read: a click after it changes what is pointed
+/// at, and not the question. The sub-tab on screen is in the files that describe it.
+#[test]
+fn a_later_click_does_not_change_the_question() {
+    let mut app = app(97);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    let field = view.read_with(cx, |w, _| w.question_field());
+    field.update(cx, |field, cx| field.set_text("why two?", cx));
+    view.update(cx, |w, cx| w.ask(cx));
+    let asked = bridge_file("question.json");
+    click(cx, "tab:DAE");
+    click(cx, "tab:view:EquationSheet");
+    assert_eq!(bridge_file("question.json"), asked);
+    assert_eq!(bridge_file("focus.json")["stage"], "Dae");
+    let shown = view.read_with(cx, |w, _| w.snapshot());
+    assert_eq!(shown["stage_tab"], "DAE");
+    assert_eq!(shown["sub_view"], "EquationSheet");
+    assert_eq!(shown["view_published"], "Dae/EquationSheet");
+}
+
+/// A followed variable that belongs to a component says the component's class, which leads
+/// to it.
+#[test]
+fn a_variables_class_is_one_click_away() {
+    let mut app = app(98);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open_with_library(&view, "RcCircuit", cx);
+    let (name, class) = view.read_with(cx, |w, _| {
+        let compiled = w.session.compiled.as_ref().expect("a compile");
+        let names = compiled.followable();
+        let classes = compiled.trees.declaring_classes();
+        let of = |n: &String| classes.get(n).map(|c| (n.clone(), c.clone()));
+        names.iter().find_map(of).expect("a component's variable")
+    });
+    view.update(cx, |w, cx| w.follow(Some(&name), cx));
+    cx.run_until_parked();
+    click(cx, "link:declaring-class");
+    view.update(cx, |w, cx| {
+        let result = Ok((serde_json::json!({ "name": class }), Default::default()));
+        w.hear(
+            FromWorker::DefTree {
+                name: class.clone(),
+                result,
+            },
+            cx,
+        );
+        assert_eq!(w.class_trail(), [class]);
     });
 }
 

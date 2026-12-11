@@ -37,6 +37,8 @@ pub struct Compiled {
     /// library model, or why it could not be read. `None` for a file, whose text the
     /// caller reads itself.
     pub library_text: Option<Result<String, String>>,
+    /// That file, for a library model.
+    pub library_file: Option<String>,
     /// The line a library model is declared on, in that text.
     pub library_line: Option<u32>,
 }
@@ -90,6 +92,7 @@ impl Compiled {
             ),
             dae,
             library_line: library_source.as_ref().and_then(|l| l.decl_line),
+            library_file: library_source.as_ref().map(|l| l.uri.clone()),
             library_text: library_source.map(|l| l.text),
             path,
             model,

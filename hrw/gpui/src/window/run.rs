@@ -4,6 +4,7 @@ use super::*;
 
 impl HrwWindow {
     pub(super) fn simulation_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let area = Area::new("page:Simulation");
         let content = match &self.session.run {
             Run::Going => page_of()
                 .child(weak("simulating\u{2026}").debug_selector(|| "simulating".into()))
@@ -19,12 +20,11 @@ impl HrwWindow {
                 let settings = run["settings"].as_str().map(str::to_owned);
                 if let Some(error) = run["error"].as_str() {
                     page_of()
-                        .children(settings.map(|s| div().child(s)))
+                        .children(settings.map(|s| area.words(s, cx)))
                         .child(
-                            div()
+                            area.words(error.to_owned(), cx)
                                 .debug_selector(|| "run-error".into())
-                                .text_color(rgb(theme::ERROR))
-                                .child(error.to_owned()),
+                                .text_color(rgb(theme::ERROR)),
                         )
                         .into_any_element()
                 } else if self.view(StageKind::Simulation) == "Plots"
@@ -39,8 +39,8 @@ impl HrwWindow {
                         .into_any_element()
                 } else {
                     page_of()
-                        .children(settings.map(|s| div().child(s)))
-                        .children(paragraphs(strings(&run["summary"])))
+                        .children(settings.map(|s| area.words(s, cx)))
+                        .children(paragraphs(strings(&run["summary"]), &area, cx))
                         .into_any_element()
                 }
             }
