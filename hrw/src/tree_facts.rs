@@ -19,6 +19,16 @@ use crate::equation_sheet::EquationSheet;
 use crate::identifier_index::IdentifierIndex;
 use crate::worker::{DefInfo, DefKind, StageBundle, StageKind, is_def_id_key};
 
+/// A class's own resolved IR, opened from a tree row that names it
+/// (`FromWorker::DefTree`).
+pub struct ClassIr {
+    /// Its qualified name.
+    pub name: String,
+    pub value: Value,
+    /// The definitions it refers to, so that one can go on from here.
+    pub definitions: BTreeMap<u64, DefInfo>,
+}
+
 /// What the tree knows, and how it should present itself.
 ///
 /// Bundled for the same reason as `TreeActions` — these would otherwise be

@@ -154,7 +154,7 @@ impl Instances {
         let (chosen, depth, name, kind) = match row {
             Row::Disabled { name, depth } => {
                 return div()
-                    .pl(px(26.0 + 18.0 * *depth as f32))
+                    .pl(theme::size(26.0 + 18.0 * *depth as f32))
                     .flex()
                     .gap_2()
                     .whitespace_nowrap()
@@ -192,7 +192,7 @@ impl Instances {
                 let selector = selector.clone();
                 move || format!("open-{selector}")
             })
-            .w(px(16.0))
+            .w(theme::size(16.0))
             .flex_none()
             .text_color(rgb(theme::WEAK))
             .when(opens, |d| {
@@ -209,7 +209,7 @@ impl Instances {
             .id(i)
             .debug_selector(move || selector)
             .min_w_full()
-            .pl(px(8.0 + 18.0 * depth as f32))
+            .pl(theme::size(8.0 + 18.0 * depth as f32))
             .pr_3()
             .flex()
             .gap_2()
@@ -540,9 +540,13 @@ fn boxed(title: String, kind: &'static str) -> gpui::Div {
                 .flex_wrap()
                 .justify_between()
                 .gap_x_4()
-                .text_size(px(16.0))
+                .text_size(theme::size(16.0))
                 .child(title)
-                .child(dim(kind).font_family(theme::MONO).text_size(px(13.0))),
+                .child(
+                    dim(kind)
+                        .font_family(theme::MONO)
+                        .text_size(theme::size(13.0)),
+                ),
         )
 }
 
@@ -554,7 +558,7 @@ fn facts<const N: usize>(rows: [(&'static str, Option<AnyElement>); N]) -> Vec<g
                 div()
                     .flex()
                     .gap_3()
-                    .child(dim(name).w(px(170.0)).flex_none())
+                    .child(dim(name).w(theme::size(170.0)).flex_none())
                     .child(div().flex_1().min_w_0().child(value?)),
             )
         })
@@ -582,7 +586,7 @@ impl Render for Instances {
             .debug_selector(|| "instances".into())
             .size_full()
             .flex()
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .child(
                 div()
                     .w(gpui::relative(0.4))
@@ -598,7 +602,7 @@ impl Render for Instances {
                             .flex_none()
                             .px_3()
                             .pt_2()
-                            .text_size(px(16.0))
+                            .text_size(theme::size(16.0))
                             .child("The instance tree"),
                     )
                     .child(self.hint("tree").flex_none().px_3().pb_1())

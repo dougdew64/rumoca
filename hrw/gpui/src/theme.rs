@@ -3,7 +3,7 @@
 //! **A colour that means something is HRW's** (`hrw::colors`): the report and this window
 //! must not use two greens for "ok". Only the window's own furniture is coloured here.
 
-use gpui::{Rgba, rgb};
+use gpui::{Rems, Rgba, Window, rems, rgb};
 use hrw::colors::{self, rgb24};
 use hrw::source_tokens::SemanticKind;
 use hrw::worker::{LogLevel, Outcome};
@@ -19,6 +19,8 @@ pub const SELECTED: u32 = 0x0b5a82;
 pub const ERROR: u32 = 0xff6b6b;
 /// Text values in a tree, so a quoted string is told from a number at a glance.
 pub const QUOTED: u32 = 0x7cb7f0;
+/// Code inside a sentence.
+pub const CODE: u32 = 0xd7ba7d;
 
 /// Real family names: GPUI does not resolve the generic `monospace`, and falls back to a
 /// proportional font without saying so. Where the named font is missing GPUI substitutes
@@ -31,6 +33,22 @@ pub const SANS: &str = "Segoe UI";
 pub const MONO: &str = "Noto Sans Mono";
 #[cfg(not(target_os = "windows"))]
 pub const SANS: &str = "Noto Sans";
+
+/// A length that grows with the text: `pixels` at the normal text size. GPUI measures it in
+/// *rems*, multiples of one size the window sets (`Window::set_rem_size`), as CSS does, so
+/// the Settings window's text size changes everything at once. Lines and the window's own
+/// frame stay in pixels.
+pub fn size(pixels: f32) -> Rems {
+    rems(pixels / BASE)
+}
+
+/// How much larger than normal the text is. What is painted by hand multiplies by this.
+pub fn scale(window: &Window) -> f32 {
+    f32::from(window.rem_size()) / BASE
+}
+
+/// The base text size at scale 1, in pixels.
+pub const BASE: f32 = 16.0;
 
 /// The window's font, and where to look for a sign it does not have (🎬, ⚠).
 ///

@@ -14,6 +14,7 @@ use gpui::{
 };
 use gpui_renderer_wgpu::CosmicTextSystem;
 use hrw::compiled::Compiled;
+use hrw::links::FloatingWindow;
 use hrw::worker::{DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, StageKind};
 use hrw_gpui::frame::MARGIN;
 use hrw_gpui::session::{Asked, Run, Session};
@@ -345,6 +346,17 @@ fn the_summary_lists_what_it_speaks_of() {
     assert!(lines.iter().any(|l| l.contains("the ones below")));
     click(cx, "tab:Structural");
     inside(cx, "right", "below-summary", "the equations left over");
+    // One leads back to the DAE equation it was.
+    click(cx, "link:dae-equation:0");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Dae));
+        assert_eq!(w.view(StageKind::Dae), "EquationSheet");
+        assert_eq!(
+            w.lit_lines(),
+            [16],
+            "the rod's equation, where it is written"
+        );
+    });
     click(cx, "tab:Parse");
     assert!(find(cx, "below-summary").is_none());
 }
@@ -1095,6 +1107,29 @@ fn instances_transforms_and_the_search_open() {
     click(cx, &format!("fold:{heading}"));
     assert_eq!(bounds(cx, "transforms"), before);
 
+    // A rewritten equation leads back to the DAE equation it was.
+    let rewrote = page["simplify_view"]["transforms"]
+        .as_array()
+        .expect("transforms");
+    let one = rewrote
+        .iter()
+        .find(|t| t["changed"] == true && t["rewritten"].as_array().is_some_and(|r| !r.is_empty()));
+    let one = one.expect("Simplify rewrote something in RcCircuit");
+    let heading = one["heading"].as_str().expect("a heading");
+    resize(cx, 1600.0, 2000.0);
+    click(cx, &format!("fold:{heading}"));
+    assert!(
+        one["rewritten"][0]["dae_owner"].is_u64(),
+        "{}",
+        one["rewritten"][0]
+    );
+    click(cx, "link:in-dae:0");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Dae));
+        assert_eq!(w.view(StageKind::Dae), "EquationSheet");
+    });
+    resize(cx, 1600.0, 1000.0);
+
     open(&view, "CartesianPendulum", cx);
     click(cx, "tab:Index reduction");
     assert!(
@@ -1511,6 +1546,581 @@ fn connections_run_live_on_the_compiler_thread() {
         live_state(&view, cx) == hrw::LiveState::Finished
     });
     assert_eq!(headings(&view, cx), recorded);
+}
+
+// ---- Dialogs and settings ----
+
+fn height(cx: &mut VisualTestContext, name: &str) -> f32 {
+    f(bounds(cx, name).size.height)
+}
+
+/// Every dialog opens from its menu and by its link, fits a window of any size, and is
+/// closed by Esc, by its × and by a click beside it.
+#[test]
+fn every_dialog_opens_fits_and_closes() {
+    let mut app = app(60);
+    let (view, cx) = window(&mut app);
+    for dialog in FloatingWindow::ALL {
+        let name = format!("dialog:{}", dialog.slug());
+        let menu = match dialog {
+            FloatingWindow::Settings | FloatingWindow::OpenLibrary => "menu:File",
+            FloatingWindow::UsingHrw | FloatingWindow::About => "menu:Help",
+        };
+        for (width, height) in [(1280.0, 900.0), (480.0, 360.0)] {
+            resize(cx, width, height);
+            click(cx, menu);
+            click(cx, &format!("menu-item:{}", dialog.slug()));
+            assert_eq!(view.read_with(cx, |w, _| w.dialog()), Some(dialog));
+            inside(cx, "behind-dialog", &name, "across");
+            let (outer, inner) = (bounds(cx, "behind-dialog"), bounds(cx, &name));
+            assert!(
+                inner.top() >= outer.top() && inner.bottom() <= outer.bottom(),
+                "{name}"
+            );
+            inside(cx, &name, "button:close-dialog", "its close button");
+            cx.simulate_keystrokes("escape");
+            cx.run_until_parked();
+            assert!(find(cx, &name).is_none(), "{name} is closed by Esc");
+        }
+        resize(cx, 1280.0, 900.0);
+        let link = format!("hrw://window/{}", dialog.slug());
+        assert!(view.update(cx, |w, cx| w.follow_link(&link, cx)), "{link}");
+        cx.run_until_parked();
+        click(cx, "button:close-dialog");
+        assert_eq!(view.read_with(cx, |w, _| w.dialog()), None);
+        view.update(cx, |w, cx| w.follow_link(&link, cx));
+        cx.run_until_parked();
+        let corner = bounds(cx, "behind-dialog").origin + point(px(3.0), px(3.0));
+        cx.simulate_click(corner, Modifiers::default());
+        cx.run_until_parked();
+        assert_eq!(view.read_with(cx, |w, _| w.dialog()), None, "{name}");
+    }
+}
+
+/// The text grows and shrinks with its setting, in the window and in its pictures' names,
+/// and nothing leaves its panel at either end.
+#[test]
+fn the_text_size_changes_everywhere() {
+    let mut app = app(61);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    let normal = height(cx, "tab:DAE");
+    cx.simulate_keystrokes("ctrl-= ctrl-= ctrl-= ctrl-= ctrl-=");
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |w, _| w.settings().scale), 1.25);
+    let larger = height(cx, "tab:DAE");
+    assert!(
+        (larger / normal - 1.25).abs() < 0.06,
+        "{normal} then {larger}"
+    );
+    check_panels(cx, left_width(OPENING_SPLIT, 1280.0), "larger text");
+    cx.simulate_keystrokes("ctrl-0");
+    cx.run_until_parked();
+    assert_eq!(height(cx, "tab:DAE"), normal);
+    for _ in 0..60 {
+        cx.simulate_keystrokes("ctrl--");
+    }
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |w, _| w.settings().scale), 0.75);
+    check_panels(cx, left_width(OPENING_SPLIT, 1280.0), "the smallest text");
+    click(cx, "menu:File");
+    click(cx, "menu-item:settings");
+    click(cx, "button:larger");
+    click(cx, "button:normal-size");
+    assert_eq!(view.read_with(cx, |w, _| w.settings().scale), 1.0);
+}
+
+/// The specimens' folder is looked at as it is typed, and libraries are added and left out.
+#[test]
+fn settings_say_what_they_found() {
+    let mut app = app(62);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    view.update(cx, |w, cx| w.follow_link("hrw://window/settings", cx));
+    cx.run_until_parked();
+    click(cx, "field:specimens");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("/no/such/folder");
+    cx.run_until_parked();
+    view.update(cx, |w, cx| {
+        assert_eq!(w.settings().specimens, "/no/such/folder");
+        w.follow_link("hrw://load/BouncingBall", cx);
+        assert!(w.notice().is_some_and(|n| n.contains("BouncingBall")));
+        assert_eq!(w.session.asked, None);
+        assert_eq!(w.dialog(), None, "it would cover where a link leads");
+        w.follow_link("hrw://window/settings", cx);
+    });
+    cx.run_until_parked();
+    click(cx, "field:library");
+    cx.simulate_input("/a/library");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let libraries =
+        |cx: &mut VisualTestContext| view.read_with(cx, |w, _| w.settings().libraries.clone());
+    assert_eq!(libraries(cx).last(), Some(&PathBuf::from("/a/library")));
+    click(cx, "button:remove-root:0");
+    assert_eq!(libraries(cx), [PathBuf::from("/a/library")]);
+    click(cx, "button:load-libraries");
+    assert!(view.read_with(cx, |w, _| w.session.loading_libraries));
+}
+
+/// The library's models are filtered as one types, every match can be scrolled to, and a
+/// click compiles one.
+#[test]
+fn a_library_model_is_found_and_opened() {
+    let mut app = app(63);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    click(cx, "menu:File");
+    click(cx, "menu-item:open-library");
+    bounds(cx, "library-row:0");
+    // The filter has the keyboard from the start.
+    cx.simulate_input("rotational examples first");
+    cx.run_until_parked();
+    let (hits, _) = hrw::models::library_matching("rotational examples first");
+    assert!(!hits.is_empty() && hits.len() < 20, "{}", hits.len());
+    bounds(cx, &format!("library-row:{}", hits.len() - 1));
+    assert!(find(cx, &format!("library-row:{}", hits.len())).is_none());
+    click(cx, "library-row:0");
+    let wanted = Asked::Library(hits[0].name.clone());
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.session.asked.as_ref(), Some(&wanted));
+        assert!(w.session.compiling && w.dialog().is_none());
+    });
+}
+
+// ---- Links ----
+
+/// Follow a link and say what the status line says about it.
+fn follow(view: &Entity<HrwWindow>, link: &str, cx: &mut VisualTestContext) -> Option<String> {
+    view.update(cx, |w, cx| assert!(w.follow_link(link, cx), "{link}"));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| w.notice().map(str::to_owned))
+}
+
+/// A link that needs a model says so when there is none; one that is no link is refused.
+#[test]
+fn a_link_that_cannot_be_followed_says_why() {
+    let mut app = app(64);
+    let (view, cx) = window(&mut app);
+    let notice = follow(&view, "hrw://stage/Dae", cx).expect("a notice");
+    assert!(notice.contains("no specimen loaded"), "{notice}");
+    for link in [
+        "hrw://nonsense",
+        "http://example.org",
+        "hrw://stage/Dae/Spy",
+    ] {
+        assert!(!view.update(cx, |w, cx| w.follow_link(link, cx)), "{link}");
+        assert!(view.read_with(cx, |w, _| w.notice().is_some()), "{link}");
+    }
+    for (link, says) in [
+        ("hrw://lab/matching", "no longer shown"),
+        ("hrw://notebook/NoSuchNotebook", "no notebook"),
+        ("hrw://doc/no/such.md", "no document"),
+        ("hrw://src/no/such.rs", "cannot resolve"),
+        ("hrw://systemmodeler/NoSuchModel", "specimen not found"),
+        ("hrw://load/NoSuchModel", "not found"),
+    ] {
+        let notice = follow(&view, link, cx).expect("a notice");
+        assert!(notice.contains(says), "{link}: {notice}");
+    }
+    assert_eq!(view.read_with(cx, |w, _| w.session.asked.clone()), None);
+}
+
+/// A link into a model that is not open opens it, and goes to the place when the compile
+/// has come; one into the model on screen does not compile it again.
+#[test]
+fn a_link_waits_for_the_compile_it_needs() {
+    let mut app = app(65);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    assert_eq!(follow(&view, "hrw://load/BouncingBall/Dae/Tree", cx), None);
+    assert!(view.read_with(cx, |w, _| w.session.compiling));
+    let answer = compile("BouncingBall");
+    // The compile names the file as the link found it.
+    view.update(cx, |w, cx| {
+        let asked = w.session.asked.as_ref().expect("a model").id();
+        let FromWorker::Compiled { stages, .. } = &answer else {
+            panic!("a compile")
+        };
+        assert!(stages.dae.value.is_some());
+        let mut answer = answer;
+        if let FromWorker::Compiled { path, .. } = &mut answer {
+            *path = asked;
+        }
+        w.hear(answer, cx);
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Dae));
+        assert_eq!(w.view(StageKind::Dae), "Tree");
+    });
+    assert_eq!(follow(&view, "hrw://load/BouncingBall/Events", cx), None);
+    view.read_with(cx, |w, _| {
+        assert!(!w.session.compiling, "it is the model on screen");
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Events));
+    });
+    // A qualified name is a model of the library, and opens as one.
+    let model = "Modelica.Blocks.Continuous.PI";
+    assert_eq!(follow(&view, &format!("hrw://load/{model}"), cx), None);
+    let asked = view.read_with(cx, |w, _| w.session.asked.clone());
+    assert_eq!(asked, Some(Asked::Library(model.to_owned())));
+}
+
+/// A matrix and a graph keep enough room to be seen in a short window: the pane scrolls.
+#[test]
+fn a_picture_keeps_its_room_in_a_short_window() {
+    let mut app = app(67);
+    let (view, cx) = window(&mut app);
+    open(&view, "NonlinearLoop", cx);
+    click(cx, "tab:Structural");
+    for (slug, picture) in [
+        ("Incidence", "picture:incidence"),
+        ("MatchingAnim", "picture:matching"),
+        ("TarjanAnim", "picture:graph"),
+    ] {
+        resize(cx, 760.0, 520.0);
+        click(cx, &format!("tab:view:{slug}"));
+        assert!(
+            height(cx, picture) >= 175.0,
+            "{slug}: {}",
+            height(cx, picture)
+        );
+        resize(cx, 1280.0, 1000.0);
+        assert!(
+            height(cx, picture) >= 400.0,
+            "{slug}: {}",
+            height(cx, picture)
+        );
+    }
+}
+
+/// Every kind of place in a model is reached, and one that is not there is said.
+#[test]
+fn links_reach_places_in_the_model() {
+    let mut app = app(66);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "CartesianPendulum", cx);
+    // A node, whichever sub-tab it is written on.
+    assert_eq!(follow(&view, "hrw://stage/Dae/node/storage", cx), None);
+    let tree = tree_of(&view, StageKind::Dae, cx);
+    assert!(tree.read_with(cx, |t, _| t.found_row().is_some()));
+    let gone = follow(&view, "hrw://stage/Dae/node/no.such", cx).expect("a notice");
+    assert!(gone.contains("no node at"), "{gone}");
+    // A step of a replay, counted from 1.
+    let step = "hrw://stage/Structural/MatchingAnim/frame/";
+    assert_eq!(follow(&view, &format!("{step}4"), cx), None);
+    let at = view
+        .update(cx, |w, cx| w.replay_position(cx))
+        .expect("a replay");
+    assert_eq!(at.0, 3);
+    let gone = follow(&view, &format!("{step}9999"), cx).expect("a notice");
+    assert!(
+        gone.contains("no frame 9999") && gone.contains(&at.1.to_string()),
+        "{gone}"
+    );
+    // An equation, on each picture that has them.
+    for slug in ["Incidence", "MatchingAnim"] {
+        let link = format!("hrw://stage/Structural/{slug}/equation/");
+        assert_eq!(follow(&view, &format!("{link}1"), cx), None, "{slug}");
+        let gone = follow(&view, &format!("{link}999"), cx).expect("a notice");
+        assert!(gone.contains("no equation 999"), "{gone}");
+    }
+    // A sub-tab this model does not have.
+    let gone = follow(&view, "hrw://stage/Structural/TearingAnim", cx).expect("a notice");
+    assert!(gone.contains("TearingAnim"), "{gone}");
+    // The source, a variable, and a run.
+    assert_eq!(follow(&view, "hrw://source/7", cx), None);
+    assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(7));
+    assert_eq!(follow(&view, "hrw://follow/vx", cx), None);
+    assert_eq!(follow(&view, "hrw://follow/vx", cx), None);
+    let followed = view.read_with(cx, |w, _| w.followed().map(str::to_owned));
+    assert_eq!(
+        followed.as_deref(),
+        Some("vx"),
+        "a link never stops following"
+    );
+    let t_end = view.read_with(cx, |w, _| w.session.t_end);
+    let refused = follow(&view, "hrw://simulate/500", cx).expect("a notice");
+    assert!(refused.contains("between"), "{refused}");
+    assert_eq!(view.read_with(cx, |w, _| w.session.t_end), t_end);
+    assert_eq!(follow(&view, "hrw://simulate/2.5", cx), None);
+    view.read_with(cx, |w, _| {
+        assert!(w.session.run == Run::Going && w.session.t_end == 2.5);
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Simulation));
+    });
+}
+
+// ---- Purpose notes ----
+
+/// The note of the model on screen is drawn, its links lead where they say, and where there
+/// is none the panel says where one would be.
+#[test]
+fn a_specimens_purpose_is_beside_its_source() {
+    let mut app = app(70);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    click(cx, "tab:left:Purpose");
+    bounds(cx, "no-purpose");
+    open(&view, "BouncingBall", cx);
+    inside(cx, "left", "note", "the note");
+    assert!(find(cx, "source-name").is_none());
+    open(&view, "SingleInertia", cx);
+    inside(cx, "left", "note", "the next model's note");
+    let notice = |cx: &mut VisualTestContext, target: &str| {
+        view.update(cx, |w, cx| w.follow_note_link(target, cx));
+        view.read_with(cx, |w, _| w.notice().map(str::to_owned))
+    };
+    let gone = notice(cx, "../NoSuchModel/purpose.md").expect("a notice");
+    assert!(gone.contains("is not there"), "{gone}");
+    assert_eq!(notice(cx, "hrw://source/3"), None);
+    cx.run_until_parked();
+    inside(
+        cx,
+        "left",
+        "source-name",
+        "a link to the source shows the source",
+    );
+    assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(3));
+}
+
+// ---- Classes ----
+
+/// A row that names a class leads to it and on to the next; a click there is a question
+/// about that class; Back goes up, and the stages are one click away.
+#[test]
+fn a_class_is_gone_to_and_come_back_from() {
+    let mut app = app(71);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open_with_library(&view, "RcCircuit", cx);
+    click(cx, "tab:Flatten");
+    click(cx, "tab:view:Tree");
+    let definitions = view.read_with(cx, |w, _| {
+        let compiled = w.session.compiled.as_ref().expect("a compile");
+        compiled.trees.definitions().clone()
+    });
+    let arrive = |name: &str, cx: &mut VisualTestContext| {
+        let answer = FromWorker::DefTree {
+            name: name.to_owned(),
+            result: Ok((
+                serde_json::json!({ "name": name, "inner": [1, 2] }),
+                definitions.clone(),
+            )),
+        };
+        view.update(cx, |w, cx| w.hear(answer, cx));
+        cx.run_until_parked();
+    };
+    let trail = |cx: &mut VisualTestContext| view.read_with(cx, |w, _| w.class_trail());
+    // One nobody asked for, such as the last model's, is not shown.
+    arrive("A.B", cx);
+    assert!(trail(cx).is_empty());
+    for name in ["A.B", "A.C"] {
+        view.update(cx, |w, cx| w.go_to_class(name, cx));
+        arrive(name, cx);
+    }
+    assert_eq!(trail(cx), ["A.B", "A.C"]);
+    inside(cx, "right", "class-trail", "the trail");
+    click(cx, "tree-row:1");
+    let target = view.read_with(cx, |w, _| w.pointed_at().map(|p| p.target.clone()));
+    assert!(target.is_some_and(|t| t.ends_with("in A.C")));
+    let focus = bridge_file("focus.json");
+    assert_eq!(focus["model"], "A.C", "{focus}");
+    assert_eq!(focus["stage"], "(navigated definition)");
+    click(cx, "button:class-back");
+    assert_eq!(trail(cx), ["A.B"]);
+    view.update(cx, |w, cx| w.go_to_class("No.Such", cx));
+    view.update(cx, |w, cx| {
+        let result = Err("not found".to_owned());
+        w.hear(
+            FromWorker::DefTree {
+                name: "No.Such".to_owned(),
+                result,
+            },
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    bounds(cx, "class-error");
+    click(cx, "tab:DAE");
+    assert!(trail(cx).is_empty() && find(cx, "class-trail").is_none());
+}
+
+// ---- What Claude reads and asks ----
+
+/// `view.json` holds what the view on screen is drawn from, and is gone when that view is.
+#[test]
+fn the_view_on_screen_is_published() {
+    let mut app = app(72);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "CartesianPendulum", cx);
+    let file = Path::new(hrw::bridge::BRIDGE_DIR).join("view.json");
+    for (tab, slug, holds) in [
+        ("DAE", "Summary", "summary"),
+        ("DAE", "EquationSheet", "groups"),
+        ("Structural", "Incidence", "incidence"),
+        ("Structural", "MatchingAnim", "frames"),
+    ] {
+        click(cx, &format!("tab:{tab}"));
+        click(cx, &format!("tab:view:{slug}"));
+        let published = bridge_file("view.json");
+        assert!(
+            published["view"]
+                .as_str()
+                .is_some_and(|v| v.ends_with(slug))
+        );
+        assert!(
+            !published["content"][holds].is_null(),
+            "{slug}: {published:.300}"
+        );
+    }
+    click(cx, "tab:view:Tree");
+    assert!(!file.exists(), "a tree's stage has a file of its own");
+    click(cx, "tab:view:Incidence");
+    assert!(file.exists());
+    click(cx, "tab:Log");
+    assert!(!file.exists());
+}
+
+/// Claude asks for a view by its links, once; the window goes there, and the reply says
+/// what it followed and what it refused.
+#[test]
+fn claude_can_show_a_view() {
+    let mut app = app(73);
+    app.executor().allow_parking();
+    let folder = Path::new(hrw::bridge::BRIDGE_DIR).to_owned();
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let _ = std::fs::remove_file(folder.join("screenshot-result.json"));
+    let _ = std::fs::remove_file(folder.join("screenshot-request.json"));
+    let (view, cx) = app.add_window_view(|window, cx| HrwWindow::new(None, window, cx));
+    resize(cx, 1280.0, 900.0);
+    let ask = |seq: u64, follow: Value, cx: &mut VisualTestContext| -> Value {
+        // The window tells requests apart by when they were written.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let request = serde_json::json!({ "seq": seq, "why": "a test", "follow": follow });
+        std::fs::write(folder.join("screenshot-request.json"), request.to_string())
+            .expect("a request");
+        until(cx, "the reply", |_| {
+            std::fs::read_to_string(folder.join("screenshot-result.json"))
+                .ok()
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                .is_some_and(|reply| reply["seq"] == seq)
+        });
+        bridge_file("screenshot-result.json")
+    };
+    let follow = serde_json::json!([
+        "hrw://load/BouncingBall/Dae/EquationSheet",
+        "hrw://follow/h",
+        "hrw://stage/Dae/node/no.such",
+    ]);
+    let reply = ask(1, follow, cx);
+    assert_eq!(
+        reply["followed"].as_array().map(Vec::len),
+        Some(3),
+        "{reply}"
+    );
+    assert!(
+        reply["notice"].to_string().contains("no node at"),
+        "{reply}"
+    );
+    assert!(
+        reply["error"].to_string().contains("--example shot"),
+        "{reply}"
+    );
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Dae));
+        assert_eq!(w.followed(), Some("h"));
+    });
+    let reply = ask(2, serde_json::json!(["hrw://window/about", "nonsense"]), cx);
+    assert!(reply["error"].to_string().contains("nonsense"), "{reply}");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.dialog()),
+        Some(FloatingWindow::About)
+    );
+
+    // The same window opens a class from a tree row, through the compiler's thread.
+    view.update(cx, |w, cx| {
+        w.follow_link("hrw://load/RcCircuit/Instantiate/Tree", cx);
+    });
+    until(cx, "the page", |cx| {
+        view.read_with(cx, |w, _| w.session.page.is_some())
+    });
+    let tree = tree_of(&view, StageKind::Instantiate, cx);
+    tree.update(cx, |t, cx| t.open_all(cx));
+    cx.run_until_parked();
+    let class = "Modelica.Electrical.Analog.Basic.Resistor";
+    view.update(cx, |w, cx| w.go_to_class(class, cx));
+    until(cx, "the class", |cx| {
+        view.read_with(cx, |w, _| !w.class_trail().is_empty())
+    });
+    let rows = view
+        .read_with(cx, |w, _| w.class_tree())
+        .expect("a tree")
+        .read_with(cx, |t, _| t.rows().len());
+    assert!(rows > 5, "the class has an inside: {rows} rows");
+}
+
+/// The report of the compile on screen is written with its run, and silence from VS Code
+/// is said.
+#[test]
+fn a_report_is_exported_with_its_run() {
+    let mut app = app(74);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    let page = Path::new(hrw::bridge::BRIDGE_DIR).join("reports/BouncingBall.html");
+    let _ = std::fs::remove_file(&page);
+    click(cx, "menu:File");
+    click(cx, "menu-item:export-report");
+    view.read_with(cx, |w, _| {
+        assert!(w.session.run == Run::Going, "a report carries a run");
+        assert!(w.notice().is_some_and(|n| n.contains("when the run ends")));
+    });
+    assert!(!page.exists());
+    let file = specimen("BouncingBall");
+    let path = file.clone();
+    let result = deep(move || {
+        hrw::worker::simulate_specimen(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
+    });
+    view.update(cx, |w, cx| {
+        w.hear(FromWorker::Simulated { path, result }, cx)
+    });
+    let notice = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
+    };
+    until(cx, "the page", |cx| {
+        notice(cx).contains("waiting for VS Code")
+    });
+    let data: Value = serde_json::from_str(
+        &std::fs::read_to_string(page.with_extension("json")).expect("the page's data"),
+    )
+    .expect("JSON");
+    assert_eq!(data["simulation"]["simulated"], true);
+    assert_eq!(
+        data["source_panel"]["lines"].as_array().map(Vec::len),
+        Some(14)
+    );
+    until(cx, "no answer", |cx| notice(cx).contains("did not answer"));
+    // Asked again, it answers.
+    click(cx, "menu:File");
+    click(cx, "menu-item:export-report");
+    until(cx, "the page", |cx| {
+        notice(cx).contains("waiting for VS Code")
+    });
+    let seq = bridge_file("report-open-request.json")["seq"].clone();
+    let reply = serde_json::json!({ "seq": seq, "opened": true });
+    std::fs::write(
+        Path::new(hrw::bridge::BRIDGE_DIR).join("report-open-ack.json"),
+        reply.to_string(),
+    )
+    .expect("a reply");
+    until(cx, "the answer", |cx| {
+        notice(cx).contains("is open in VS Code")
+    });
 }
 
 // ---- A run ----

@@ -85,6 +85,7 @@ pub struct Session {
     pub compiling: bool,
     /// What the libraries are doing, for the status line.
     pub libraries: String,
+    pub loading_libraries: bool,
     pub log: Vec<LogEntry>,
     pub stages: Vec<StageState>,
     pub compiled: Option<Arc<Compiled>>,
@@ -95,6 +96,8 @@ pub struct Session {
     pub source: Option<Result<Arc<Value>, String>>,
     source_text: Option<String>,
     pub run: Run,
+    /// The finished run, as the compilation report carries it.
+    pub ran: Option<ReportSimulation>,
     /// The settings of the run now going, which may no longer be the ones on screen.
     run_settings: (f64, Option<f64>),
     pub t_end: f64,
@@ -106,13 +109,18 @@ pub struct Session {
 impl Session {
     /// Start the worker and load the Modelica libraries. `wake` is called on the
     /// worker's thread whenever an answer is waiting.
-    pub fn start(wake: impl Fn() + Send + 'static) -> Self {
-        let mut worker = Worker::spawn_waking(wake);
-        worker.send(ToWorker::SetLibraries(hrw::msl_roots()));
+    pub fn start(libraries: Vec<PathBuf>, wake: impl Fn() + Send + 'static) -> Self {
         let mut session = Self::without_worker();
-        session.libraries = "Loading the Modelica libraries\u{2026}".to_owned();
-        session.worker = Some(worker);
+        session.worker = Some(Worker::spawn_waking(wake));
+        session.load_libraries(libraries);
         session
+    }
+
+    /// Load the Modelica libraries in these folders, in place of those there are.
+    pub fn load_libraries(&mut self, roots: Vec<PathBuf>) {
+        self.libraries = "Loading the Modelica libraries\u{2026}".to_owned();
+        self.loading_libraries = true;
+        self.send(ToWorker::SetLibraries(roots));
     }
 
     /// A session whose answers the caller supplies.
@@ -122,6 +130,7 @@ impl Session {
             asked: None,
             compiling: false,
             libraries: String::new(),
+            loading_libraries: false,
             log: Vec::new(),
             stages: Vec::new(),
             compiled: None,
@@ -129,6 +138,7 @@ impl Session {
             source: None,
             source_text: None,
             run: Run::None,
+            ran: None,
             run_settings: (DEFAULT_SIM_T_END, None),
             t_end: DEFAULT_SIM_T_END,
             tolerance: None,
@@ -171,6 +181,7 @@ impl Session {
         self.compiled = None;
         self.page = None;
         self.run = Run::None;
+        self.ran = None;
         self.source = None;
         self.source_text = None;
         match &asked {
@@ -233,6 +244,7 @@ impl Session {
             return;
         };
         self.run = Run::Going;
+        self.ran = None;
         self.run_settings = (self.t_end, self.tolerance);
         self.send(ToWorker::Simulate {
             path: asked.id(),
@@ -249,6 +261,11 @@ impl Session {
         LiveReplay::start(kind, &compiled, armed, |message| self.send(message))
     }
 
+    /// Ask for a class's IR; `FromWorker::DefTree` answers.
+    pub fn ask_for_class(&mut self, name: &str) {
+        self.send(ToWorker::OpenDef(name.to_owned()));
+    }
+
     /// Is this answer about the model on screen? One for a model since replaced is not.
     fn is_current(&self, path: &Path) -> bool {
         self.asked.as_ref().is_some_and(|a| a.id() == path)
@@ -258,6 +275,7 @@ impl Session {
     pub fn hear(&mut self, answer: FromWorker) -> Option<PageJob> {
         match answer {
             FromWorker::Libraries(result) => {
+                self.loading_libraries = false;
                 self.libraries = match result {
                     Ok(n) => format!("{n} library documents loaded"),
                     Err(problem) => format!("The libraries did not load: {problem}"),
@@ -273,6 +291,7 @@ impl Session {
                     settings: Some(self.run_settings),
                 };
                 self.run = Run::Done(Arc::new(hrw::simulation_view::to_json(Some(&run), None)));
+                self.ran = Some(run);
             }
             answer @ FromWorker::Compiled { .. } => {
                 let Ok(compiled) = Compiled::from_message(answer) else {

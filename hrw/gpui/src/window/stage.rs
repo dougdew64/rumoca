@@ -1,8 +1,8 @@
 //! The stage tabs, each stage's sub-tabs, and what they show.
 
 use super::*;
-use hrw::asking::PointKind;
 use hrw::error_blocks::{Block, blocks, error_of, has_content_beside_the_error};
+use hrw::structural_view::DAE_LINK;
 
 impl HrwWindow {
     pub(super) fn tab_row(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -32,7 +32,7 @@ impl HrwWindow {
             .children(self.found_in(kind).map(|n| {
                 div()
                     .debug_selector(move || format!("found:{}", kind.name()))
-                    .text_size(px(12.0))
+                    .text_size(theme::size(12.0))
                     .text_color(if n == 0 {
                         rgb(theme::WEAK)
                     } else {
@@ -156,7 +156,7 @@ impl HrwWindow {
                 .py_1()
                 .border_b_1()
                 .border_color(rgb(theme::LINE))
-                .text_size(px(14.0))
+                .text_size(theme::size(14.0))
                 .children(
                     offered
                         .into_iter()
@@ -197,10 +197,15 @@ impl HrwWindow {
 
     /// What the report lists under a stage's Summary: the equations and unknowns matching
     /// left over, and the equations index reduction kept.
-    fn below_summary(&self, kind: StageKind) -> Option<gpui::AnyElement> {
+    fn below_summary(&self, kind: StageKind, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         let page = self.session.page.as_ref()?;
         let text = |v: &Value| v.as_str().unwrap_or_default().to_owned();
-        let code = |s: String| div().font_family(theme::MONO).text_size(px(14.0)).child(s);
+        let code = |s: String| {
+            div()
+                .font_family(theme::MONO)
+                .text_size(theme::size(14.0))
+                .child(s)
+        };
         let list = || {
             div()
                 .debug_selector(|| "below-summary".into())
@@ -217,13 +222,21 @@ impl HrwWindow {
                 Some(
                     list()
                         .child(text(&view["equations_heading"]))
-                        .children(left_over.iter().map(|u| {
+                        .children(left_over.iter().enumerate().map(|(i, u)| {
+                            let back = u["dae_owner"].as_u64().map(|equation| {
+                                crate::widgets::small_link(("dae-equation", i), DAE_LINK)
+                                    .tooltip(tip("Select the DAE equation this one descends from"))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.show_dae_equation(equation as usize, cx);
+                                    }))
+                            });
                             div()
                                 .flex()
                                 .flex_wrap()
                                 .gap_3()
                                 .child(code(text(&u["id"])).text_color(rgb(theme::WEAK)))
                                 .child(code(text(&u["text"])))
+                                .children(back)
                         }))
                         .child(div().pt_2().child(text(&view["unknowns_heading"])))
                         .child(code(strings(&view["unmatched_unknowns"]).join(", ")))
@@ -240,12 +253,21 @@ impl HrwWindow {
                             div()
                                 .pb_1()
                                 .child(code(text(&k["excerpt"])))
-                                .child(weak(text(&k["where"])).text_size(px(13.0)))
+                                .child(weak(text(&k["where"])).text_size(theme::size(13.0)))
                         }))
                         .into_any_element(),
                 )
             }
             _ => None,
+        }
+    }
+
+    /// Go back to the DAE's equations, to this one.
+    pub(super) fn show_dae_equation(&mut self, equation: usize, cx: &mut Context<Self>) {
+        let (stage, slug) = (StageKind::Dae, "EquationSheet");
+        self.show(Tab::Stage(stage), Some(slug), cx);
+        if let Some(sheet) = self.stage_view(stage, slug, cx) {
+            sheet.aim(equation, cx);
         }
     }
 
@@ -297,7 +319,7 @@ impl HrwWindow {
                 .child(heading)
                 .children(note)
                 .children(paragraphs(self.summary(kind)))
-                .children(self.below_summary(kind))
+                .children(self.below_summary(kind, cx))
                 .children(search)
                 .children(errors)
                 .into_any_element(),
@@ -444,7 +466,7 @@ fn error_block(block: Block) -> gpui::Div {
     let code = |text: String| {
         div()
             .font_family(theme::MONO)
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .child(text)
     };
     match block {

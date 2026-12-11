@@ -14,14 +14,17 @@
 //! | [`text_field`] | a line to type in |
 //! | [`views`] | the stage views: equations, transforms, instances… |
 //! | [`frame`] | title bar and resize edges, where the desktop draws none |
+//! | [`markdown`] | notes, drawn from their Markdown |
 //! | [`theme`] | colours, all from `hrw::colors`, and fonts |
 //! | [`widgets`] | button, menu item, slider, tooltip |
 //!
 //! How GPUI works, for a reader who knows egui or Qt, is at the top of [`window`].
 
 pub mod frame;
+pub mod markdown;
 pub mod plots;
 pub mod session;
+pub mod settings;
 pub mod text_field;
 pub mod theme;
 pub mod tree_view;

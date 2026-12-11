@@ -256,11 +256,11 @@ impl HrwWindow {
             .py_1()
             .border_b_1()
             .border_color(rgb(theme::LINE))
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .child("Find variable")
             .child(
                 div()
-                    .w(px(200.0))
+                    .w(theme::size(200.0))
                     .flex_none()
                     .child(self.find.field.clone())
                     .children(self.name_list(cx)),
@@ -318,8 +318,8 @@ impl HrwWindow {
         };
         let list = menu_box("name-list")
             .mt_1()
-            .min_w(px(200.0))
-            .text_size(px(14.0))
+            .min_w(theme::size(200.0))
+            .text_size(theme::size(14.0))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.find.state.list_open = false;
                 cx.notify();

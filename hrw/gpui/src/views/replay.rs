@@ -15,7 +15,7 @@ use gpui::{
 };
 
 use super::camera::Camera;
-use super::matrix::{Mark, Picture, Shows, element, pointed_out};
+use super::matrix::{LEAST_PICTURE, Mark, Picture, Shows, element, pointed_out};
 use super::*;
 use crate::widgets::{SliderState, button, slider, tip};
 use hrw::LiveState;
@@ -303,7 +303,7 @@ impl Replay {
             .debug_selector(|| "headline".into())
             .flex()
             .gap_2()
-            .text_size(px(16.0))
+            .text_size(theme::size(16.0))
             .when_some(colour, |d, colour| d.text_color(colour))
             .children(
                 frame["icon"]
@@ -350,11 +350,11 @@ impl Replay {
             .flex()
             .flex_col()
             .gap_1()
-            .child(self.headline().h(px(44.0)).overflow_hidden())
+            .child(self.headline().h(theme::size(44.0)).overflow_hidden())
             .child(dim(format!("Goal: {}", text(&self.data["goal"]))))
             .child(
                 div()
-                    .h(px(44.0))
+                    .h(theme::size(44.0))
                     .overflow_hidden()
                     .flex()
                     .flex_wrap()
@@ -376,7 +376,7 @@ impl Replay {
                 d.child(
                     div()
                         .pt_2()
-                        .text_size(px(16.0))
+                        .text_size(theme::size(16.0))
                         .child(text(&self.data["sequence_heading"])),
                 )
                 .children(rows.iter().map(|row| {
@@ -386,7 +386,7 @@ impl Replay {
                         .children(strings(row).into_iter().enumerate().map(|(i, cell)| {
                             div()
                                 .when(i > 0, |d| d.font_family(theme::MONO))
-                                .min_w(px(if i == 0 { 90.0 } else { 160.0 }))
+                                .min_w(theme::size(if i == 0 { 90.0 } else { 160.0 }))
                                 .child(cell)
                         }))
                 }))
@@ -427,7 +427,7 @@ impl Replay {
                             .gap_1()
                             .child(
                                 div()
-                                    .text_size(px(16.0))
+                                    .text_size(theme::size(16.0))
                                     .text_color(theme::css(&text(&lane["color"])))
                                     .child(text(&lane["heading"])),
                             )
@@ -470,7 +470,7 @@ impl Replay {
             .child(
                 div()
                     .pt_2()
-                    .text_size(px(16.0))
+                    .text_size(theme::size(16.0))
                     .child(text(&frame["sites_heading"])),
             )
             .children(marked(&frame["sites"], current))
@@ -572,6 +572,15 @@ impl StageView for Replay {
         cx.notify();
     }
 
+    fn aim(&mut self, equation: usize, cx: &mut Context<Self>) -> bool {
+        cx.notify();
+        match &mut self.scene {
+            Scene::Matching { picture, .. } => picture.aim_at_row(equation),
+            Scene::Graph(graph) => graph.aim(equation),
+            _ => false,
+        }
+    }
+
     /// A step, counted from 1 as the label counts.
     fn show_row(&mut self, row: usize, cx: &mut Context<Self>) {
         self.pause(cx);
@@ -582,13 +591,16 @@ impl StageView for Replay {
 impl Render for Replay {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = div()
+            .id("replay")
             .debug_selector(|| "replay".into())
             .size_full()
+            // A short pane scrolls, rather than leave the picture no room.
+            .overflow_y_scroll()
             .p_3()
             .flex()
             .flex_col()
             .gap_2()
-            .text_size(px(14.0));
+            .text_size(theme::size(14.0));
         if self.is_empty() && self.live == LiveState::Idle {
             return page.child(dim(self.label()));
         }
@@ -596,10 +608,17 @@ impl Render for Replay {
         if self.is_empty() {
             return page;
         }
-        let canvas_under = |page: gpui::Div, words: gpui::Div, canvas: gpui::AnyElement| {
-            page.child(words)
-                .child(div().flex_1().min_h_0().w_full().child(canvas))
-        };
+        let canvas_under =
+            |page: gpui::Stateful<gpui::Div>, words: gpui::Div, canvas: gpui::AnyElement| {
+                page.child(words).child(
+                    div()
+                        .flex_1()
+                        .min_h(theme::size(LEAST_PICTURE))
+                        .w_full()
+                        .relative()
+                        .child(div().absolute().inset_0().child(canvas)),
+                )
+            };
         let words = match &self.scene {
             Scene::Matching { picture, .. } => {
                 let canvas = element("matching", 0, cx).into_any_element();
@@ -656,6 +675,8 @@ struct Graph {
     frame: Value,
     camera: Camera,
     pointer: Option<Point<Pixels>>,
+    /// The equation a link led to.
+    aimed: Option<usize>,
 }
 
 impl Graph {
@@ -692,6 +713,7 @@ impl Graph {
             frame: Value::Null,
             camera: Camera::default(),
             pointer: None,
+            aimed: None,
         }
     }
 
@@ -702,6 +724,15 @@ impl Graph {
     fn follow(&mut self, name: Option<&str>) {
         let hits = name.map(|name| items(&self.follow[name]));
         self.followed = hits.unwrap_or_default().iter().map(number).collect();
+    }
+
+    fn aim(&mut self, equation: usize) -> bool {
+        let Some(node) = self.nodes.get(equation) else {
+            return false;
+        };
+        self.camera.aim(node.x + 1.0, node.y + 1.0, 60.0);
+        self.aimed = Some(equation);
+        true
     }
 
     fn of(replay: &mut Replay) -> Option<&mut Self> {
@@ -786,6 +817,7 @@ impl Graph {
     }
 
     fn paint(&mut self, pane: gpui::Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        let larger = theme::scale(window);
         let whole = size(self.grid.0 + 1.0, self.grid.1 + 1.0);
         self.camera.settle(pane, whole, |_| size(12.0, 12.0));
         let camera = &self.camera;
@@ -845,11 +877,15 @@ impl Graph {
                         .border_widths(px(width))
                         .border_color(edge),
                 );
-                if self.followed.contains(&i) {
+                if self.followed.contains(&i) || self.aimed == Some(i) {
                     let ring = radius + px(4.0);
+                    let ringed = match self.followed.contains(&i) {
+                        true => theme::followed(),
+                        false => rgb(theme::TEXT),
+                    };
                     let solid = gpui::BorderStyle::Solid;
                     window.paint_quad(
-                        gpui::outline(circle(ring), theme::followed(), solid)
+                        gpui::outline(circle(ring), ringed, solid)
                             .corner_radii(ring)
                             .border_widths(px(2.5)),
                     );
@@ -867,7 +903,7 @@ impl Graph {
                 };
                 let followed = self.followed.contains(&i);
                 if radius >= px(9.0) {
-                    let size = (radius * 0.8).min(px(16.0));
+                    let size = (radius * 0.8).min(px(16.0 * larger));
                     let light = inside.r * 0.3 + inside.g * 0.6 + inside.b * 0.1;
                     let dark = light * inside.a > 0.45;
                     let colour = rgb(if dark { 0x101010 } else { theme::TEXT });
@@ -877,7 +913,7 @@ impl Graph {
                     // Words that cannot be drawn leave the graph itself intact.
                     let _ = shaped.paint(at, height, TextAlign::Left, None, window, cx);
                 }
-                let name_size = px((camera.scale * 0.2).clamp(9.0, 14.0));
+                let name_size = px((camera.scale * 0.2).clamp(9.0, 14.0) * larger);
                 let room = camera.scale / f32::from(name_size);
                 let all_fit = self.longest_name as f32 * 0.5 < room;
                 if camera.scale >= self.names_from && (all_fit || followed) {

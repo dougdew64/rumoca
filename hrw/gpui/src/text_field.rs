@@ -492,7 +492,7 @@ impl Render for TextField {
             .id(name)
             .debug_selector(move || format!("field:{name}"))
             .w_full()
-            .h(px(28.0))
+            .h(theme::size(28.0))
             .px_2()
             .flex()
             .items_center()

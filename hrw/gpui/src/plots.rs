@@ -446,12 +446,13 @@ impl Plots {
             }))
             .child(
                 canvas(
-                    move |bounds, _, _| {
+                    move |bounds, window, _| {
+                        let s = theme::scale(window);
                         let inner = Bounds::new(
-                            bounds.origin + point(px(LEFT), px(4.0)),
+                            bounds.origin + point(px(LEFT * s), px(4.0)),
                             size(
-                                (bounds.size.width - px(LEFT + 8.0)).max(px(1.0)),
-                                (bounds.size.height - px(BOTTOM + 4.0)).max(px(1.0)),
+                                (bounds.size.width - px(LEFT * s + 8.0)).max(px(1.0)),
+                                (bounds.size.height - px(BOTTOM * s + 4.0)).max(px(1.0)),
                             ),
                         );
                         area.set(inner);
@@ -490,7 +491,7 @@ impl Plots {
                         })
                         .cursor_pointer()
                         .text_color(rgb(if *on { theme::TEXT } else { theme::WEAK }))
-                        .child(div().size(px(9.0)).rounded_full().bg(if *on {
+                        .child(div().size(theme::size(9.0)).rounded_full().bg(if *on {
                             curve.colour
                         } else {
                             rgb(theme::LINE)
@@ -571,14 +572,14 @@ impl Render for Plots {
                 )))
                 .child(
                     div()
-                        .h(px(110.0))
+                        .h(theme::size(110.0))
                         .flex_none()
                         .child(self.panel(Panel::StepSize, cx)),
                 )
                 .child(heading(&self.axis_names[2]))
                 .child(
                     div()
-                        .h(px(90.0))
+                        .h(theme::size(90.0))
                         .flex_none()
                         .child(self.panel(Panel::Order, cx)),
                 )
@@ -689,13 +690,14 @@ fn paint(
     window: &mut Window,
     cx: &mut App,
 ) {
+    let s = theme::scale(window);
     let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
     let at_x = |t: f64| area.left() + px(((t - x.0) / (x.1 - x.0)) as f32 * w);
     let at_y = |v: f64| area.bottom() - px(((v - y.0) / (y.1 - y.0)) as f32 * h);
     window.paint_quad(fill(area, rgb(0x161616)));
 
-    let x_ticks = ticks(x, (w / 110.0) as usize);
-    let y_ticks = ticks(y, ((h / 26.0) as usize).max(4));
+    let x_ticks = ticks(x, (w / (110.0 * s)) as usize);
+    let y_ticks = ticks(y, ((h / (26.0 * s)) as usize).max(4));
     let spacing = |ticks: &[f64]| match ticks {
         [a, b, ..] => b - a,
         _ => 1.0,
@@ -709,19 +711,19 @@ fn paint(
         };
         let line = window
             .text_system()
-            .shape_line(text.into(), px(12.0), &[run], None);
+            .shape_line(text.into(), px(12.0 * s), &[run], None);
         // A label that cannot be drawn leaves the plot itself intact.
-        let _ = line.paint(at, px(16.0), align, Some(px(width)), window, cx);
+        let _ = line.paint(at, px(16.0 * s), align, Some(px(width)), window, cx);
     };
     for t in &x_ticks {
         let text = tick_label(Panel::Trajectories, *t, spacing(&x_ticks));
-        let at = point(at_x(*t) - px(40.0), area.bottom() + px(3.0));
-        label(text, at, TextAlign::Center, 80.0);
+        let at = point(at_x(*t) - px(40.0 * s), area.bottom() + px(3.0));
+        label(text, at, TextAlign::Center, 80.0 * s);
     }
     for v in &y_ticks {
         let text = tick_label(panel, *v, spacing(&y_ticks));
-        let at = point(area.left() - px(LEFT), at_y(*v) - px(8.0));
-        label(text, at, TextAlign::Right, LEFT - 6.0);
+        let at = point(area.left() - px(LEFT * s), at_y(*v) - px(8.0 * s));
+        label(text, at, TextAlign::Right, LEFT * s - 6.0);
     }
     let grid = rgb(0x2c2c2c);
     for t in &x_ticks {

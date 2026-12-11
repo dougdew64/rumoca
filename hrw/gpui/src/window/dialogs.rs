@@ -1,0 +1,540 @@
+//! The dialogs: Settings, the library's models, *Using HRW* and *About HRW*. One at a
+//! time, over the window; Esc, × and a click beside it close it.
+//!
+//! **How one covers the window.** The window's content is a column of panels. A child that
+//! is `absolute` is outside that column: `inset_0` pins it to all four edges, and since it
+//! is the last child it is drawn over the others. `occlude` keeps the pointer from reaching
+//! what it covers.
+
+use super::*;
+use crate::settings::{SCALE, Settings};
+use hrw::links::FloatingWindow;
+use hrw::models;
+use hrw::survey::SurveyRow;
+
+pub(super) struct Dialogs {
+    open: Option<FloatingWindow>,
+    /// It was opened since the last drawing, so its field is to get the focus.
+    just_opened: bool,
+    /// The library's filter, and what it lets through.
+    pub(super) filter: Entity<TextField>,
+    hits: Vec<&'static SurveyRow>,
+    count: String,
+    scroll: UniformListScrollHandle,
+    pub(super) specimens: Entity<TextField>,
+    /// What is in the specimens' folder, or what is wrong with it.
+    found: String,
+    pub(super) library: Entity<TextField>,
+}
+
+impl Dialogs {
+    pub(super) fn new(cx: &mut Context<HrwWindow>) -> Self {
+        let filter = cx.new(|cx| TextField::new("filter", "filter by name or outcome", cx));
+        cx.subscribe(&filter, |this, _, event: &FieldEvent, cx| match event {
+            FieldEvent::Changed => this.filter_library(cx),
+            // Enter opens the model when the filter has left one.
+            FieldEvent::Submitted => {
+                if let [only] = this.dialogs.hits[..] {
+                    this.open_library_model(&only.name, cx);
+                }
+            }
+        })
+        .detach();
+        let specimens = cx.new(|cx| TextField::new("specimens", "a folder of .mo files", cx));
+        cx.subscribe(&specimens, |this, field, event: &FieldEvent, cx| {
+            if *event == FieldEvent::Changed {
+                let folder = field.read(cx).text().trim().to_owned();
+                if this.settings.specimens != folder {
+                    this.settings.specimens = folder;
+                    this.keep_settings();
+                }
+                this.look_at_specimens();
+                cx.notify();
+            }
+        })
+        .detach();
+        let hint = "a library folder or a .mo file \u{2014} Enter adds it";
+        let library = cx.new(|cx| TextField::new("library", hint, cx));
+        cx.subscribe(&library, |this, field, event: &FieldEvent, cx| {
+            if *event == FieldEvent::Submitted {
+                let typed = field.read(cx).text().trim().to_owned();
+                this.add_library(PathBuf::from(typed), cx);
+                field.update(cx, |field, cx| field.set_text("", cx));
+            }
+        })
+        .detach();
+        Self {
+            open: None,
+            just_opened: false,
+            filter,
+            hits: Vec::new(),
+            count: String::new(),
+            scroll: UniformListScrollHandle::new(),
+            specimens,
+            found: String::new(),
+            library,
+        }
+    }
+}
+
+impl HrwWindow {
+    /// The dialog on screen.
+    pub fn dialog(&self) -> Option<FloatingWindow> {
+        self.dialogs.open
+    }
+
+    /// Open a dialog, or close the one there is.
+    pub fn show_dialog(&mut self, which: Option<FloatingWindow>, cx: &mut Context<Self>) {
+        self.dialogs.open = which;
+        self.dialogs.just_opened = which.is_some();
+        self.menu = None;
+        match which {
+            Some(FloatingWindow::OpenLibrary) => self.filter_library(cx),
+            Some(FloatingWindow::Settings) => {
+                let folder = self.settings.specimens.clone();
+                let field = self.dialogs.specimens.clone();
+                field.update(cx, |field, cx| field.set_text(folder, cx));
+            }
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    /// Give the keyboard to the dialog just opened.
+    pub(super) fn focus_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !std::mem::take(&mut self.dialogs.just_opened) {
+            return;
+        }
+        let focus = match self.dialogs.open {
+            Some(FloatingWindow::OpenLibrary) => self.dialogs.filter.focus_handle(cx),
+            _ => self.focus.clone(),
+        };
+        window.focus(&focus, cx);
+    }
+
+    pub(super) fn dialog_body(&self, cx: &mut Context<Self>) -> Option<gpui::Div> {
+        let which = self.dialogs.open?;
+        let (width, body) = match which {
+            FloatingWindow::Settings => (620.0, self.settings_body(cx)),
+            FloatingWindow::OpenLibrary => (720.0, self.library_body(cx)),
+            FloatingWindow::UsingHrw => (620.0, using_hrw()),
+            FloatingWindow::About => (460.0, about()),
+        };
+        let title = div()
+            .flex_none()
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .px_3()
+            .py_2()
+            .border_b_1()
+            .border_color(rgb(theme::LINE))
+            .child(div().text_lg().child(which.title()))
+            .child(
+                button("close-dialog", "\u{d7}", true)
+                    .tooltip(tip("Close (Esc)"))
+                    .on_click(cx.listener(|this, _, _, cx| this.show_dialog(None, cx))),
+            );
+        let panel = div()
+            .debug_selector(move || format!("dialog:{}", which.slug()))
+            .w(theme::size(width))
+            .max_w_full()
+            .max_h_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .rounded_lg()
+            .border_1()
+            .border_color(rgb(theme::HOVER))
+            .bg(rgb(theme::PANEL))
+            .shadow_lg()
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.show_dialog(None, cx)))
+            .child(title)
+            .child(body);
+        Some(
+            div()
+                .debug_selector(|| "behind-dialog".into())
+                .absolute()
+                .inset_0()
+                .occlude()
+                .bg(gpui::rgba(0x0000_0099))
+                .p_4()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(panel),
+        )
+    }
+
+    // ---- The library's models ----
+
+    fn filter_library(&mut self, cx: &mut Context<Self>) {
+        let filter = self.dialogs.filter.read(cx).text().to_owned();
+        (self.dialogs.hits, self.dialogs.count) = models::library_matching(&filter);
+        self.dialogs.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        cx.notify();
+    }
+
+    /// Open a model of the library, by its qualified name.
+    pub fn open_library_model(&mut self, name: &str, cx: &mut Context<Self>) {
+        self.show_dialog(None, cx);
+        self.open(Asked::Library(name.to_owned()), cx);
+    }
+
+    fn library_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        if models::library().is_empty() {
+            return div()
+                .p_4()
+                .child(weak(models::NO_LIBRARY))
+                .into_any_element();
+        }
+        let rows = cx.processor(|this, range: Range<usize>, _, cx| {
+            range.map(|i| this.library_row(i, cx)).collect::<Vec<_>>()
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_3()
+            .h(theme::size(560.0))
+            .min_h_0()
+            .child(self.dialogs.filter.clone())
+            .child(
+                div()
+                    .flex_none()
+                    .debug_selector(|| "library-count".into())
+                    .text_size(theme::size(13.0))
+                    .child(weak(self.dialogs.count.clone())),
+            )
+            .child(if self.dialogs.hits.is_empty() {
+                weak("no match").into_any_element()
+            } else {
+                // Only the rows on screen are made, so all of them can be listed.
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(
+                        uniform_list("library", self.dialogs.hits.len(), rows)
+                            .track_scroll(&self.dialogs.scroll)
+                            .size_full(),
+                    )
+                    .into_any_element()
+            })
+            .into_any_element()
+    }
+
+    fn library_row(&self, i: usize, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let Some(row) = self.dialogs.hits.get(i).copied() else {
+            return div().into_any_element();
+        };
+        let on_screen = matches!(&self.session.asked, Some(Asked::Library(n)) if *n == row.name);
+        div()
+            .id(i)
+            .debug_selector(move || format!("library-row:{i}"))
+            .w_full()
+            .flex()
+            .items_center()
+            .gap_3()
+            .px_2()
+            .py_0p5()
+            .rounded_md()
+            .cursor_pointer()
+            .when(on_screen, |d| d.bg(rgb(theme::SELECTED)))
+            .hover(|d| d.bg(rgb(theme::HOVER)))
+            .tooltip(tip(format!(
+                "{}\nsurvey outcome: {}",
+                row.name, row.outcome
+            )))
+            .on_click(cx.listener(move |this, _, _, cx| this.open_library_model(&row.name, cx)))
+            .child(div().flex_1().min_w_0().truncate().child(row.name.clone()))
+            .child(
+                weak(row.outcome.clone())
+                    .flex_none()
+                    .text_size(theme::size(13.0)),
+            )
+            .into_any_element()
+    }
+
+    // ---- Settings ----
+
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// Write the settings down. In a test's window they are only kept in memory.
+    fn keep_settings(&mut self) {
+        if let Some(file) = &self.settings_file
+            && let Err(problem) = self.settings.write(file)
+        {
+            self.notice = Some(format!("The settings were not saved: {problem}"));
+        }
+    }
+
+    /// Make the text larger or smaller. `None`: normal.
+    pub(super) fn change_scale(&mut self, by: Option<f64>, cx: &mut Context<Self>) {
+        let scale = by.map_or(1.0, |by| self.settings.scale + by);
+        self.settings.set_scale(scale);
+        self.keep_settings();
+        cx.notify();
+    }
+
+    /// Set the text size outright.
+    pub fn set_scale(&mut self, scale: f64, cx: &mut Context<Self>) {
+        self.settings.set_scale(scale);
+        cx.notify();
+    }
+
+    fn look_at_specimens(&mut self) {
+        let found = models::Specimens::scan(&self.settings.specimens);
+        self.dialogs.found = found
+            .problem()
+            .unwrap_or_else(|| format!("{} specimens", found.files.len()));
+    }
+
+    fn add_library(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+        if root.as_os_str().is_empty() || self.settings.libraries.contains(&root) {
+            return;
+        }
+        self.settings.libraries.push(root);
+        self.keep_settings();
+        cx.notify();
+    }
+
+    /// Ask the desktop for a folder, and give it to `then`.
+    fn choose_folder(
+        &mut self,
+        prompt: &'static str,
+        then: fn(&mut Self, PathBuf, &mut Context<Self>),
+        cx: &mut Context<Self>,
+    ) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(prompt.into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(answer) = chosen.await else { return };
+            let _ = this.update(cx, |this, cx| match answer {
+                Ok(paths) => {
+                    if let Some(path) = paths.into_iter().flatten().next() {
+                        then(this, path, cx);
+                    }
+                }
+                Err(problem) => {
+                    this.notice = Some(format!("No folder chooser: {problem}"));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn settings_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let scale = self.settings.scale;
+        let heading = |text: &'static str| div().pt_2().text_size(theme::size(16.0)).child(text);
+        let small = |text: String| div().text_size(theme::size(13.0)).child(weak(text));
+        let row = || div().flex().items_center().gap_2().w_full();
+        let step = |id, label, by: f64, can: bool, cx: &mut Context<Self>| {
+            button(id, label, can).when(can, |b| {
+                b.on_click(cx.listener(move |this, _, _, cx| this.change_scale(Some(by), cx)))
+            })
+        };
+        let text = row()
+            .child(step("smaller", "\u{2212}", -0.05, scale > SCALE.0, cx))
+            .child(
+                div()
+                    .debug_selector(|| "scale".into())
+                    .w(theme::size(56.0))
+                    .flex_none()
+                    .text_center()
+                    .child(format!("{:.0} %", scale * 100.0)),
+            )
+            .child(step("larger", "+", 0.05, scale < SCALE.1, cx))
+            .child(
+                button("normal-size", "Normal", scale != 1.0)
+                    .on_click(cx.listener(|this, _, _, cx| this.change_scale(None, cx))),
+            )
+            .child(small("Ctrl+\u{2212}, Ctrl++, Ctrl+0".to_owned()));
+        let specimens = row()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(self.dialogs.specimens.clone()),
+            )
+            .child(
+                button("choose-specimens", "Choose\u{2026}", true).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        let then = |this: &mut Self, folder: PathBuf, cx: &mut Context<Self>| {
+                            let field = this.dialogs.specimens.clone();
+                            let folder = folder.to_string_lossy().into_owned();
+                            field.update(cx, |field, cx| field.set_text(folder, cx));
+                        };
+                        this.choose_folder("The specimens' folder", then, cx);
+                    },
+                )),
+            );
+        let libraries = self.settings.libraries.iter().enumerate().map(|(i, root)| {
+            let shown = root.to_string_lossy().into_owned();
+            row()
+                .child(
+                    div()
+                        .id(("root", i))
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_family(theme::MONO)
+                        .text_size(theme::size(13.0))
+                        .tooltip(tip(shown.clone()))
+                        .child(shown),
+                )
+                .child(
+                    crate::widgets::small_button(("remove-root", i), "\u{d7}")
+                        .tooltip(tip("Leave this one out"))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.settings.libraries.remove(i);
+                            this.keep_settings();
+                            cx.notify();
+                        })),
+                )
+        });
+        let can_load = !self.session.loading_libraries;
+        div()
+            .id("settings")
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_4()
+            .min_h_0()
+            .overflow_y_scroll()
+            .child(heading("Text size"))
+            .child(text)
+            .child(heading("Specimens"))
+            .child(small(
+                "Where hrw:// links look for a model by name.".to_owned(),
+            ))
+            .child(specimens)
+            .child(
+                div()
+                    .debug_selector(|| "specimens-found".into())
+                    .child(small(self.dialogs.found.clone())),
+            )
+            .child(heading("Modelica libraries"))
+            .children(libraries)
+            .child(
+                row()
+                    .child(div().flex_1().min_w_0().child(self.dialogs.library.clone()))
+                    .child(
+                        button("choose-library", "Choose\u{2026}", true).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.choose_folder("A Modelica library", Self::add_library, cx);
+                            },
+                        )),
+                    ),
+            )
+            .child(
+                row()
+                    .child(button("load-libraries", "Load libraries", can_load).when(
+                        can_load,
+                        |b| {
+                            b.on_click(cx.listener(|this, _, _, cx| {
+                                let roots = this.settings.libraries.clone();
+                                this.session.load_libraries(roots);
+                                cx.notify();
+                            }))
+                        },
+                    ))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(small(self.session.libraries.clone())),
+                    ),
+            )
+            .child(small(
+                "A model that is open keeps the libraries it was compiled with until it is \
+                 reloaded (Ctrl+R)."
+                    .to_owned(),
+            ))
+            .into_any_element()
+    }
+}
+
+fn about() -> gpui::AnyElement {
+    div()
+        .p_4()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child("An instrument for studying the Rumoca Modelica compiler.")
+        .children(hrw::versions())
+        .child(weak(
+            "Rumoca is linked as a library. It compiles and simulates on a thread of its own.",
+        ))
+        .into_any_element()
+}
+
+/// What each part of *Using HRW* is about, and its text.
+const USING_HRW: [(&str, &str); 7] = [
+    (
+        "Look",
+        "Open a model (File \u{2192} Open\u{2026}) and choose a stage. Each opens on its \
+         Summary; the sub-tabs show the same stage in other ways, and Tree holds everything \
+         Rumoca\u{2019}s result has in it. Colours on the stage tabs say how the stage went.",
+    ),
+    (
+        "Find a variable",
+        "Type a name in Find variable, or click one in the source. It is marked everywhere, \
+         each stage tab shows how often it occurs there, and \u{2190} and \u{2192} (F3) go \
+         through the places.",
+    ),
+    (
+        "Ask Claude",
+        "Click a tree row, a matrix cell or a stage tab to point at it. Type a question in the \
+         Question Bar and press Ask, then type ? in the Claude Code chat. Claude gets the \
+         question with what you pointed at and what was on screen. Answers are given in the \
+         conversation, never here.",
+    ),
+    (
+        "Compare stages",
+        "Claude has every stage\u{2019}s whole result from each compile, so you can ask what \
+         one stage changed from the one before.",
+    ),
+    (
+        "Replay an algorithm",
+        "The sub-tabs with \u{25b6} play the steps Rumoca took while it compiled this model: \
+         play them, or step with Back and Step.",
+    ),
+    (
+        "Debug",
+        "Start HRW from VS Code\u{2019}s debugger, then press Debug on a \u{25b6} view: the \
+         phase runs again and stops at each step, and Continue (F5) goes to the next. For the \
+         place where a field is set, right-click its tree row and choose Show this being set.",
+    ),
+    (
+        "Pictures",
+        "In a matrix or a graph, drag to move, scroll to zoom, and double-click to see it \
+         whole. Plots work the same way, and their legend turns curves on and off.",
+    ),
+];
+
+fn using_hrw() -> gpui::AnyElement {
+    div()
+        .id("using-hrw")
+        .p_4()
+        .min_h_0()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .children(USING_HRW.map(|(heading, text)| {
+            div()
+                .flex_none()
+                .child(div().text_size(theme::size(16.0)).child(heading))
+                .child(div().text_size(theme::size(14.0)).child(text))
+        }))
+        .into_any_element()
+}

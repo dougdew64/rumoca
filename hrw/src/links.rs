@@ -705,6 +705,97 @@ pub fn parse_hrw_link(url: &str) -> Option<HrwLink> {
     }
 }
 
+/// Carry out a link that opens something outside HRW, or sets a breakpoint. `None` when
+/// `link` is not one; otherwise what to tell the reader, if anything. `find` gives a
+/// specimen's file.
+pub fn carry_outside(
+    link: &HrwLink,
+    find: impl FnOnce(&str) -> Option<std::path::PathBuf>,
+) -> Option<Option<String>> {
+    let no_vscode = |name: &str, e: std::io::Error| {
+        format!(
+            "could not open {name} in VS Code ({e}) \u{2014} run `cargo run -p hrw --example \
+             check_machine`, which rules on whether the CLI this spawns is reachable here"
+        )
+    };
+    Some(match link {
+        HrwLink::OpenNotebook(name) => match bridge::resolve_notebook(name) {
+            Some(path) => open_with_os(&path)
+                .err()
+                .map(|e| format!("could not open {name}: {e}")),
+            None => Some(format!(
+                "no notebook {name} \u{2014} the link names one that is not here"
+            )),
+        },
+        HrwLink::OpenDoc(name) => match bridge::resolve_doc(name) {
+            Some(path) => open_in_vscode(&path, None)
+                .err()
+                .map(|e| no_vscode(name, e)),
+            None => Some(format!(
+                "no document {name} \u{2014} the link names one that is not under hrw/docs/"
+            )),
+        },
+        HrwLink::OpenSource(target) => match bridge::resolve_source(target) {
+            Some(found) => open_in_vscode(&found.path, found.line)
+                .err()
+                .map(|e| no_vscode(target, e)),
+            None => Some(format!(
+                "cannot resolve {target} \u{2014} either the path is not a file under the \
+                 workspace, or the `#symbol` after it is not defined in that file"
+            )),
+        },
+        // The OS association is what a double click in the file manager uses.
+        HrwLink::OpenInSystemModeler(name) => match find(name) {
+            Some(path) => open_with_os(&path)
+                .err()
+                .map(|e| format!("could not open {name} in System Modeler: {e}")),
+            None => Some(format!("specimen not found: {name}")),
+        },
+        HrwLink::ArmBreakpoint(name) => Some(match crate::matching_ledger::anchor_by_name(name) {
+            Some((file, line, what)) => match bridge::arm_source_breakpoint(file, line) {
+                Ok(()) => {
+                    format!("asked the bridge for a breakpoint at {file}:{line} \u{2014} {what}")
+                }
+                Err(e) => format!("could not arm {file}:{line}: {e}"),
+            },
+            None => format!("no breakpoint anchor named {name}"),
+        }),
+        _ => return None,
+    })
+}
+
+/// What to say to a link that needs a model when none is open.
+pub const NEEDS_A_MODEL: &str = "no specimen loaded \u{2014} this link needs one. Load one \
+     first: File \u{2192} Open\u{2026} or File \u{2192} Open library model\u{2026}.";
+
+/// Why a `simulate` link's stop time is refused; `None` when it is not.
+pub fn refuse_stop_time(t: f64) -> Option<String> {
+    let range = crate::simulation_view::SIM_T_END_RANGE;
+    (!range.contains(&t)).then(|| {
+        format!(
+            "simulate/{t}: stop time must be between {} and {} seconds \u{2014} nothing was \
+             run, and the slider is unchanged",
+            range.start(),
+            range.end(),
+        )
+    })
+}
+
+/// What to say to a `load` link that names nothing that can be opened.
+pub fn no_such_model(name: &str) -> String {
+    format!(
+        "not found: {name} - no specimen by that name, and it is not a qualified model name \
+         (those contain dots)"
+    )
+}
+
+/// What to say to a link to a lab, which HRW no longer shows (Doug, 2026-12-04).
+pub fn lab_not_shown(lab: &str) -> String {
+    format!(
+        "labs are no longer shown in HRW \u{2014} read `{lab}` in hrw/docs/fixture-labs/{lab}.md"
+    )
+}
+
 /// **The link that seeks frame `index`** of an animated view, where `index` is
 /// 0-based as the algorithm's step list numbers it.
 ///

@@ -197,12 +197,12 @@ impl Sheet {
     }
 
     fn row(&mut self, i: usize, _: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let set_in = |indented: bool| px(if indented { 32.0 } else { 12.0 });
+        let set_in = |indented: bool| theme::size(if indented { 32.0 } else { 12.0 });
         match &self.rows[i] {
             Row::Title(title, indented) => div()
                 .pl(set_in(*indented))
                 .pt_3()
-                .text_size(px(16.0))
+                .text_size(theme::size(16.0))
                 .child(title.clone())
                 .into_any_element(),
             Row::Note(note, indented) => div()
@@ -291,6 +291,15 @@ impl StageView for Sheet {
         cx.notify();
     }
 
+    fn aim(&mut self, equation: usize, cx: &mut Context<Self>) -> bool {
+        let Some(row) = self.position(equation) else {
+            return false;
+        };
+        self.choose(Some(equation), cx);
+        self.list.scroll_to_reveal_item(row);
+        true
+    }
+
     fn source_links(&self) -> Vec<(u32, String)> {
         self.links
             .iter()
@@ -318,7 +327,7 @@ impl Render for Sheet {
         div()
             .debug_selector(|| "sheet".into())
             .size_full()
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .child(list(self.list.clone(), move |i, window, cx| row(i, window, cx)).size_full())
     }
 }

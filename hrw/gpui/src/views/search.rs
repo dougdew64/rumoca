@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use gpui::{Window, div, px, rgb};
+use gpui::{Window, div, rgb};
 
 use super::*;
 use crate::widgets::fold;
@@ -37,7 +37,7 @@ impl Search {
         const COLUMNS: [&str; 4] = ["states", "algebraics", "equations", "manifold"];
         let cell = |text: String, weak: bool| {
             div()
-                .w(px(92.0))
+                .w(theme::size(92.0))
                 .flex_none()
                 .when(weak, |d| d.text_color(rgb(theme::WEAK)))
                 .child(text)
@@ -184,7 +184,7 @@ impl Render for Search {
             .flex()
             .flex_col()
             .gap_2()
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .children(problems.into_iter().map(|p| warn(format!("\u{26a0} {p}"))))
             .child(if view["admitted"] == true {
                 div().child(verdict)
@@ -202,7 +202,12 @@ impl Render for Search {
             .map(|page| match weak("no_round") {
                 Some(none) => page.child(none),
                 None => page
-                    .child(div().pt_2().text_size(px(16.0)).child("The search"))
+                    .child(
+                        div()
+                            .pt_2()
+                            .text_size(theme::size(16.0))
+                            .child("The search"),
+                    )
                     .children(weak("residue_definition"))
                     .children(weak("ordinals_note"))
                     .children(rounds)

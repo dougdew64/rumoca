@@ -15,14 +15,21 @@
 //! can ask where it was drawn (`tests/`).
 //!
 //! This file holds the window's state, its frame and the divider. Each panel is a file
-//! beside it: `menus`, `source`, `log`, `stage`, `run`, `find`,
+//! beside it: `menus`, `classes`, `dialogs`, `links`, `export`,
+//! `requests`, `purpose`, `source`, `log`, `stage`, `run`, `find`,
 //! `question` and `debug`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
 
+mod classes;
 mod debug;
+mod dialogs;
+mod export;
 mod find;
+mod links;
 mod log;
 mod menus;
+mod purpose;
 mod question;
+mod requests;
 mod run;
 mod source;
 mod stage;
@@ -39,6 +46,7 @@ use gpui::{
     PathPromptOptions, Render, ScrollStrategy, SharedString, StyledText, UniformListScrollHandle,
     Window, actions, div, prelude::*, px, rgb, uniform_list,
 };
+use hrw::asking::PointKind;
 use hrw::bridge;
 use hrw::log_view::level_prefix;
 use hrw::simulation_view::{SIM_T_END_RANGE, SIM_TOLERANCE_DECADES};
@@ -49,16 +57,20 @@ use serde_json::Value;
 use crate::frame;
 use crate::plots::Plots;
 use crate::session::{Asked, PageJob, Run, Session};
+use crate::settings::Settings;
 use crate::text_field::{self, FieldEvent, TextField};
 use crate::theme;
 use crate::tree_view::{self, TreeEvent, TreeView};
 use crate::views::{self, ViewEvent, ViewHandle, search::Search};
-use crate::widgets::{
-    SliderState, button, checkbox, menu_box, menu_item, not_yet_item, slider, tab, tip,
-};
+use crate::widgets::{SliderState, button, checkbox, menu_box, menu_item, slider, tab, tip};
+use classes::Classes;
 use debug::Live;
+use dialogs::Dialogs;
 use find::Finder;
+use links::Goal;
 use log::LogRow;
+pub use purpose::LeftTab;
+use purpose::Purpose;
 use question::Asking;
 use source::PreparedSource;
 pub use source::coloured;
@@ -88,6 +100,14 @@ actions!(
         Simulate,
         /// Show or hide the source.
         ToggleLeftPanel,
+        /// Larger text.
+        Larger,
+        /// Smaller text.
+        Smaller,
+        /// Text of the normal size.
+        NormalSize,
+        /// Close the dialog or the menu that is open.
+        Close,
         /// Leave HRW.
         Quit,
     ]
@@ -103,6 +123,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-r", Reload, None),
         KeyBinding::new("f5", Simulate, None),
         KeyBinding::new("ctrl-b", ToggleLeftPanel, None),
+        KeyBinding::new("ctrl-=", Larger, None),
+        KeyBinding::new("ctrl-+", Larger, None),
+        KeyBinding::new("ctrl--", Smaller, None),
+        KeyBinding::new("ctrl-0", NormalSize, None),
+        KeyBinding::new("escape", Close, None),
         KeyBinding::new("ctrl-q", Quit, None),
     ]);
     cx.bind_keys(tree_view::keys());
@@ -144,6 +169,8 @@ pub struct HrwWindow {
     split: f32,
     dragging: bool,
     show_source: bool,
+    left_tab: LeftTab,
+    purpose: Option<Purpose>,
     menu: Option<Menu>,
     t_end_slider: SliderState,
     source: Option<PreparedSource>,
@@ -167,6 +194,17 @@ pub struct HrwWindow {
     log_scroll: UniformListScrollHandle,
     plots: Option<Entity<Plots>>,
     live: Live,
+    classes: Classes,
+    dialogs: Dialogs,
+    settings: Settings,
+    /// Where the settings are kept; `None` in a test's window.
+    settings_file: Option<PathBuf>,
+    /// Where a link is to lead once the compile has something to show there.
+    goal: Option<Goal>,
+    /// The report is to be written when the run going now has ended.
+    export_after_run: bool,
+    /// The view `view.json` was last written for, and of which page.
+    published: Option<(String, String)>,
     focus: FocusHandle,
     /// Draw as if the desktop had said this, for pictures; `None` asks the desktop.
     pretend: Option<Decorations>,
@@ -186,10 +224,13 @@ impl HrwWindow {
         // The worker answers on its own thread, and calls `wake` after each answer. The
         // channel carries that call to this thread; the task below takes the answers in.
         let (wake, mut woken) = mpsc::unbounded::<()>();
-        let session = Session::start(move || {
+        let settings = Settings::read(&Settings::file());
+        let session = Session::start(settings.libraries.clone(), move || {
             let _ = wake.unbounded_send(());
         });
         let mut this = Self::with_session(session, window, cx);
+        this.settings = settings;
+        this.settings_file = Some(Settings::file());
         cx.spawn(async move |this, cx| {
             while woken.next().await.is_some() {
                 let taken_in = this.update(cx, |this, cx| {
@@ -204,6 +245,7 @@ impl HrwWindow {
         })
         .detach();
         this.warm_debugger(cx);
+        this.watch_requests(cx);
         if let Some(path) = first {
             this.open(Asked::File(path), cx);
         }
@@ -232,6 +274,8 @@ impl HrwWindow {
             split: OPENING_SPLIT,
             dragging: false,
             show_source: true,
+            left_tab: LeftTab::default(),
+            purpose: None,
             menu: None,
             t_end_slider: SliderState::default(),
             source: None,
@@ -248,6 +292,13 @@ impl HrwWindow {
             log_scroll: UniformListScrollHandle::new(),
             plots: None,
             live: Live::default(),
+            classes: Classes::default(),
+            dialogs: Dialogs::new(cx),
+            settings: Settings::default(),
+            settings_file: None,
+            goal: None,
+            export_after_run: false,
+            published: None,
             focus,
             pretend: None,
         }
@@ -277,6 +328,8 @@ impl HrwWindow {
             self.find.state = Default::default();
         }
         self.notice = None;
+        self.goal = None;
+        self.export_after_run = false;
         hrw::diagnostics::record_action("specimen", asked.id().display().to_string());
         self.source_mark = None;
         self.stay_on_log = false;
@@ -292,6 +345,9 @@ impl HrwWindow {
 
     /// Take in one of the worker's answers.
     pub fn hear(&mut self, answer: FromWorker, cx: &mut Context<Self>) {
+        if let FromWorker::DefTree { name, result } = answer {
+            return self.class_arrived(name, result, cx);
+        }
         let was_running = self.session.run == Run::Going;
         if let Some(job) = self.session.hear(answer) {
             if self.tab == Tab::Log && !self.stay_on_log {
@@ -316,6 +372,9 @@ impl HrwWindow {
                 })
             });
         }
+        if was_running && self.session.run != Run::Going {
+            self.run_ended(cx);
+        }
         self.take_in_log();
         cx.notify();
     }
@@ -337,6 +396,7 @@ impl HrwWindow {
                 }
                 this.session.accept_page(&of, page);
                 this.drop_views();
+                this.reach_goal(cx);
                 cx.notify();
             });
         })
@@ -344,6 +404,9 @@ impl HrwWindow {
     }
 
     fn select(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        // The reader has gone elsewhere.
+        self.goal = None;
+        self.leave_classes();
         self.tab = tab;
         self.stay_on_log = tab == Tab::Log;
         if let Tab::Stage(stage) = tab {
@@ -355,6 +418,7 @@ impl HrwWindow {
     /// Show a line of the source, counted from 1, and mark it.
     pub fn show_source_line(&mut self, line: u32, cx: &mut Context<Self>) {
         self.show_source = true;
+        self.left_tab = LeftTab::Source;
         self.source_mark = Some(line);
         self.scroll_source_to(line);
         cx.notify();
@@ -380,22 +444,34 @@ impl HrwWindow {
         compiled.stages.get(kind).value.as_ref()?;
         let followed = self.followed().map(str::to_owned);
         let tree = cx.new(|cx| {
-            let mut tree = TreeView::new(compiled, kind, cx);
+            let mut tree = TreeView::new(tree_view::Of::Stage(compiled, kind), cx);
             tree.follow(followed, cx);
             tree
         });
-        cx.subscribe(&tree, |this, _, event: &TreeEvent, cx| match event {
-            TreeEvent::ShowSource(line) => this.show_source_line(*line, cx),
-            TreeEvent::PointAt(path) => this.point_at(question::node(path), None, cx),
-            TreeEvent::Debug(path) => {
-                let request = Some(bridge::AskRequest::DebugWhereSet);
-                this.point_at(question::node(path), request, cx);
-            }
-            TreeEvent::Follow(name) => this.toggle_follow(name, cx),
+        cx.subscribe(&tree, |this, _, event: &TreeEvent, cx| {
+            this.hear_tree(event, cx);
         })
         .detach();
         self.trees.insert(kind, tree.clone());
         Some(tree)
+    }
+
+    /// Do what a tree asks for.
+    fn hear_tree(&mut self, event: &TreeEvent, cx: &mut Context<Self>) {
+        let point = |this: &Self, path: &[bridge::Seg]| {
+            let in_class = this.class_point(path);
+            in_class.unwrap_or_else(|| PointKind::Node(path.to_vec()))
+        };
+        match event {
+            TreeEvent::ShowSource(line) => self.show_source_line(*line, cx),
+            TreeEvent::PointAt(path) => self.point_at(point(self, path), None, cx),
+            TreeEvent::Debug(path) => {
+                let request = Some(bridge::AskRequest::DebugWhereSet);
+                self.point_at(point(self, path), request, cx);
+            }
+            TreeEvent::Follow(name) => self.toggle_follow(name, cx),
+            TreeEvent::GoTo(class) => self.go_to_class(class, cx),
+        }
     }
 
     /// Forget the views of the last page.
@@ -455,6 +531,7 @@ impl HrwWindow {
         match event {
             ViewEvent::Follow(name) => self.toggle_follow(name, cx),
             ViewEvent::PointAt(path) => self.point_at(question::node(path), None, cx),
+            ViewEvent::ShowDaeEquation(equation) => self.show_dae_equation(*equation, cx),
             ViewEvent::Debug(kind) => self.debug(*kind, cx),
             ViewEvent::LightSource(lines) => {
                 self.lit_lines.clone_from(lines);
@@ -597,7 +674,10 @@ impl HrwWindow {
 
 impl Render for HrwWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Everything that is measured in rems follows this.
+        window.set_rem_size(px(theme::BASE * self.settings.scale as f32));
         self.prepare_source();
+        self.read_purpose(cx);
         self.record_session(window, cx);
         // Shortcuts travel from the focused element up to the window's root. If what had
         // the focus is no longer drawn (a tree on a tab just left), they would go nowhere,
@@ -605,11 +685,14 @@ impl Render for HrwWindow {
         if !self.focus.contains_focused(window, cx) {
             window.focus(&self.focus, cx);
         }
+        // After that: the dialog's own field is drawn for the first time only now.
+        self.focus_dialog(window, cx);
         let title = self.title();
         window.set_window_title(&title);
         let (_, total) = inside(self.decorations(window), window);
         let left = px(left_width(self.split, total));
         let (sub_tabs, body) = match self.tab {
+            _ if self.classes.on_screen() => (None, self.class_body(cx)),
             Tab::Log => (None, self.log_body(cx)),
             Tab::Stage(StageKind::Simulation) => (
                 self.sub_tab_row(StageKind::Simulation, cx),
@@ -685,6 +768,10 @@ impl Render for HrwWindow {
                 this.show_source = !this.show_source;
                 cx.notify();
             }))
+            .on_action(cx.listener(|this, _: &Larger, _, cx| this.change_scale(Some(0.05), cx)))
+            .on_action(cx.listener(|this, _: &Smaller, _, cx| this.change_scale(Some(-0.05), cx)))
+            .on_action(cx.listener(|this, _: &NormalSize, _, cx| this.change_scale(None, cx)))
+            .on_action(cx.listener(|this, _: &Close, _, cx| this.show_dialog(None, cx)))
             .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
             .on_mouse_move(cx.listener(Self::drag))
             .on_mouse_up(
@@ -700,7 +787,7 @@ impl Render for HrwWindow {
             .bg(rgb(theme::BACKGROUND))
             .text_color(rgb(theme::TEXT))
             .font(theme::window_font())
-            .text_size(px(15.0))
+            .text_size(theme::size(15.0))
             .child(self.menu_bar(cx))
             .child(panels)
             .child(self.question_bar(cx))
@@ -714,14 +801,15 @@ impl Render for HrwWindow {
                     .py_1()
                     .border_t_1()
                     .border_color(rgb(theme::LINE))
-                    .text_size(px(13.0))
+                    .text_size(theme::size(13.0))
                     // What just happened is not drawn weak: in grey it reads as background,
                     // and a refusal looks like nothing happening.
                     .map(|line| match &self.notice {
                         Some(notice) => line.child(notice.clone()),
                         None => line.text_color(rgb(theme::WEAK)).child(self.status()),
                     }),
-            );
+            )
+            .children(self.dialog_body(cx));
         frame::around(
             self.decorations(window),
             title.into(),
@@ -777,6 +865,6 @@ fn strings(v: &Value) -> Vec<String> {
 fn paragraphs(lines: Vec<String>) -> Vec<gpui::Div> {
     lines
         .into_iter()
-        .map(|line| div().max_w(px(860.0)).child(line))
+        .map(|line| div().max_w(theme::size(860.0)).child(line))
         .collect()
 }

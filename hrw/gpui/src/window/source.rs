@@ -116,6 +116,7 @@ impl HrwWindow {
             _ => "Source".to_owned(),
         };
         let body = match (&self.session.source, &self.source) {
+            _ if self.left_tab == LeftTab::Purpose => self.purpose_body(),
             (Some(Err(problem)), _) => div()
                 .p_3()
                 .text_color(rgb(theme::ERROR))
@@ -133,7 +134,7 @@ impl HrwWindow {
             .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
             .size_full()
             .font_family(theme::MONO)
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .into_any_element(),
             _ => div()
                 .p_3()
@@ -156,7 +157,8 @@ impl HrwWindow {
             .size_full()
             .flex()
             .flex_col()
-            .child(
+            .child(self.left_tabs(cx).px_2().pt_1())
+            .children((self.left_tab == LeftTab::Source).then(|| {
                 div()
                     .debug_selector(|| "source-name".into())
                     .flex_none()
@@ -170,8 +172,8 @@ impl HrwWindow {
                     .border_b_1()
                     .border_color(rgb(theme::LINE))
                     .child(weak(name).flex_none())
-                    .children(found),
-            )
+                    .children(found)
+            }))
             .child(
                 div()
                     .debug_selector(|| "source-body".into())
@@ -267,7 +269,7 @@ impl HrwWindow {
             .child(
                 div()
                     .id(("line-number", i))
-                    .w(px(40.0))
+                    .w(theme::size(40.0))
                     .flex_none()
                     .text_right()
                     .debug_selector(move || format!("line-number:{number}"))

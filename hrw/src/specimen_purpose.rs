@@ -41,22 +41,12 @@
 //! [`purpose_placeholder`], which returns three cases because of it.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use eframe::egui;
 
 use crate::app::set_markdown_text_sizes;
-
-/// Where a specimen's purpose note lives.
-///
-/// One place, so the pane and any test that reaches for a real note agree about the
-/// layout. `docs/specimen-notebook/<Model>/purpose.md`, beside that model's generated
-/// `trace/`.
-fn note_path(model: &str) -> PathBuf {
-    PathBuf::from(crate::manifest_path!("docs", "specimen-notebook"))
-        .join(model)
-        .join("purpose.md")
-}
+use crate::models::{no_purpose as purpose_placeholder, purpose_file as note_path};
 
 /// The purpose note for `model`, read from disk once and remembered — **including when
 /// there is none**.
@@ -107,49 +97,12 @@ pub(crate) fn purpose_ui(
     }
 }
 
-/// What the Purpose tab shows when there is no note to render.
-///
-/// Extracted from the view so the wording is testable. Both messages it replaced were
-/// wrong, and Doug found both by using the app (2026-07-29):
-///
-/// 1. They said **"narrative"**, a term retired when the narratives were. A renamed
-///    concept leaves its old name in the strings nobody greps for.
-/// 2. Worse, selecting a *second* specimen showed **"Select a specimen"** — advising
-///    Doug to do the thing he had just done. The note is keyed on the *model* name,
-///    which stays `None` until compilation finishes, so a selected-but-compiling
-///    specimen fell through to the nothing-selected arm. That was a **missing state**,
-///    not merely bad wording, which is why this returns three cases and not two.
-fn purpose_placeholder(model: Option<&str>, selected: Option<&Path>) -> Vec<String> {
-    match (model, selected) {
-        // Compiled, and this model has no note. Saying *where* one would live makes
-        // the absence actionable instead of a dead end.
-        (Some(name), _) => vec![
-            format!("No purpose note for {name}."),
-            format!(
-                "One would live at docs/specimen-notebook/{name}/purpose.md \u{2014} why the \
-                 specimen exists, and which questions it has answered.",
-            ),
-        ],
-        // Selected, still compiling. Name the file so the wait is legible.
-        (None, Some(path)) => {
-            let stem = path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("specimen");
-            vec![
-                format!("Compiling {stem}\u{2026}"),
-                "Its purpose note appears once the model name is known.".to_owned(),
-            ]
-        }
-        (None, None) => vec!["Select a specimen to see its purpose.".to_owned()],
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
+    use std::path::PathBuf;
 
     /// A specimen that really does have a note in the corpus.
     const REAL_SPECIMEN: &str = "RcCircuit";
