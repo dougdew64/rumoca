@@ -63,7 +63,6 @@
 //! scrollable panel with collapsing sections is the natural fit — no coordinate
 //! transforms, no hit-testing.
 
-use eframe::egui;
 use serde_json::Value;
 
 use crate::json_read::parse_list;
@@ -446,65 +445,6 @@ impl ReductionView {
         }
     }
 
-    /// Draw the panel. `tracked` is the followed identifier, highlighted where it
-    /// appears among the unmatched names.
-    pub fn ui(&self, ui: &mut egui::Ui, tracked: Option<&str>) {
-        for problem in &self.problems {
-            ui.colored_label(ui.visuals().warn_fg_color, format!("\u{26a0} {problem}"));
-        }
-        if !self.problems.is_empty() {
-            ui.add_space(6.0);
-        }
-
-        self.summary(ui);
-        ui.add_space(8.0);
-        self.sizes(ui);
-
-        if self.rounds.is_empty() {
-            ui.add_space(8.0);
-            // **Not an empty table.** Zero rounds is a real and informative state, and
-            // it means two different things — see the payload's own `meaning`, shown in
-            // the summary above.
-            ui.weak(NO_ROUND);
-            return;
-        }
-
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new("The search").strong());
-        if let Some(note) = &self.residue_definition {
-            ui.weak(format!("residue = {note}"));
-        }
-        if let Some(note) = &self.ordinals_note {
-            ui.weak(note.as_str());
-        }
-        ui.add_space(4.0);
-
-        let last = self.rounds.len().saturating_sub(1);
-        for (i, round) in self.rounds.iter().enumerate() {
-            let open = i < ROUNDS_OPEN_BY_DEFAULT || i == last;
-            self.round_ui(ui, i + 1, round, open, tracked);
-        }
-
-        if let Some(stalled) = &self.stalled {
-            ui.add_space(8.0);
-            ui.colored_label(ui.visuals().warn_fg_color, format!("Stalled: {stalled}"));
-        }
-    }
-
-    /// The headline: how it ended, in how many rounds, through which lanes.
-    fn summary(&self, ui: &mut egui::Ui) {
-        let verdict = egui::RichText::new(self.verdict()).strong();
-        ui.label(if self.admitted {
-            verdict
-        } else {
-            verdict.color(ui.visuals().warn_fg_color)
-        });
-        if let Some(meaning) = &self.meaning {
-            ui.label(meaning.as_str());
-        }
-        ui.weak(self.tally());
-    }
-
     /// **The report's form** (Decision 20): every sentence the egui pane draws, from the
     /// same methods, with what the page needs to style it as egui does. Rounds open on
     /// arrival are marked `open`, by the rule egui uses (`ROUNDS_OPEN_BY_DEFAULT` and the
@@ -587,168 +527,6 @@ impl ReductionView {
             Some(CHANGED_WITHOUT_RESIZING)
         } else {
             None
-        }
-    }
-
-    /// Before and after, side by side.
-    fn sizes(&self, ui: &mut egui::Ui) {
-        egui::Grid::new("reduction_sizes")
-            .num_columns(5)
-            .striped(true)
-            .show(ui, |ui| {
-                ui.label(egui::RichText::new("").strong());
-                for header in ["states", "algebraics", "equations", "manifold"] {
-                    ui.label(egui::RichText::new(header).strong());
-                }
-                ui.end_row();
-
-                for (label, size) in [("before", &self.before), ("after", &self.after)] {
-                    ui.label(label);
-                    match size {
-                        Some(s) => {
-                            ui.label(s.states.to_string());
-                            ui.label(s.algebraics.to_string());
-                            ui.label(s.equations.to_string());
-                            match s.manifold {
-                                Some(m) => ui.label(m.to_string()),
-                                None => ui.weak("\u{2014}"),
-                            };
-                        }
-                        // Four cells, so the grid keeps its shape and the absence reads
-                        // as one row rather than as a truncated table.
-                        None => {
-                            for _ in 0..4 {
-                                ui.weak("\u{2014}");
-                            }
-                        }
-                    }
-                    ui.end_row();
-                }
-            });
-
-        match self.sizes_note() {
-            Some(NO_REDUCED_SYSTEM) => {
-                ui.weak(NO_REDUCED_SYSTEM);
-            }
-            Some(note) => {
-                ui.label(note);
-            }
-            None => {}
-        }
-    }
-
-    /// One round, collapsible.
-    /// One round, collapsible. `pass` is its position in the log, counted from 1.
-    ///
-    /// # `round.number` repeats, and both the label and the id account for it
-    ///
-    /// **Rumoca numbers rounds within a lane pass, and the counter restarts when a lane
-    /// is re-entered.** Measured on `CartesianPendulum`: its three records read round
-    /// **1** [direct], round **1** [holonomic], round **1** [direct]. `Drivetrain` is
-    /// the same shape — direct rounds 1 to 5, then a holonomic round 1.
-    ///
-    /// Two consequences, and the first is a defect this had until 2026-11-04. The
-    /// `id_salt` was `(number, lane)`, so the pendulum's first and third rounds **had
-    /// the same egui id** — one collapsing header's open state driving two sections.
-    /// Found while authoring `docs/fixture-labs/index-reduction.md` against this pane,
-    /// which is the testing the labs buy that no assertion here does.
-    ///
-    /// And the header leads with the pass, because *"Round 1"* appearing three times
-    /// reads as the search going in circles. The log's **order** is the sequence; the
-    /// number is a lane-local detail.
-    fn round_ui(
-        &self,
-        ui: &mut egui::Ui,
-        pass: usize,
-        round: &Round,
-        open: bool,
-        tracked: Option<&str>,
-    ) {
-        egui::CollapsingHeader::new(round.header(pass))
-            .id_salt(("reduction_round", pass))
-            .default_open(open)
-            .show(ui, |ui| {
-                if round.retried_pristine {
-                    ui.weak(RETRIED_PRISTINE);
-                }
-
-                self.unmatched_ui(ui, round, tracked);
-
-                for group in &round.groups {
-                    if group.discovered == 0 {
-                        ui.weak(group.line());
-                    } else {
-                        ui.label(group.line());
-                    }
-                }
-
-                if round.nothing_tried() {
-                    ui.weak(NOTHING_TRIED);
-                }
-                for attempt in &round.attempts {
-                    self.attempt_ui(ui, attempt);
-                }
-
-                if let Some(selection) = &round.selection {
-                    ui.label(egui::RichText::new(selection.line()).strong());
-                    // **The constraint itself, under the selection.** This is what the
-                    // reader is really being shown: one line of Modelica, usually from
-                    // a library file they did not write, that made a state redundant.
-                    if let Some(at) = &selection.at {
-                        ui.weak(format!("      at {at}"));
-                    }
-                    if let Some(excerpt) = &selection.excerpt {
-                        ui.label(egui::RichText::new(format!("      {excerpt}")).monospace());
-                    }
-                }
-            });
-    }
-
-    /// What is still unmatched on both sides, with the followed identifier marked.
-    fn unmatched_ui(&self, ui: &mut egui::Ui, round: &Round, tracked: Option<&str>) {
-        for (label, names) in [
-            ("unmatched equations", &round.unmatched_equations),
-            ("unmatched unknowns", &round.unmatched_unknowns),
-        ] {
-            if names.is_empty() {
-                continue;
-            }
-            ui.horizontal_wrapped(|ui| {
-                ui.weak(format!("{label}:"));
-                for name in names {
-                    // Equality on the leading token, not `contains`: a followed `a.v`
-                    // must not light up `a.vx`. `identity-and-provenance.md` — no
-                    // substring search decides identity.
-                    let followed = tracked.is_some_and(|t| {
-                        name == t || name.split(' ').next().is_some_and(|head| head == t)
-                    });
-                    if followed {
-                        ui.label(
-                            egui::RichText::new(name)
-                                .strong()
-                                .color(ui.visuals().hyperlink_color),
-                        );
-                    } else {
-                        ui.label(name);
-                    }
-                }
-            });
-        }
-    }
-
-    /// One attempt, with `Held` rendered as progress.
-    fn attempt_ui(&self, ui: &mut egui::Ui, attempt: &Attempt) {
-        let line = format!("  {}", attempt.line());
-        if attempt.took_effect() {
-            ui.label(line);
-        } else {
-            ui.weak(line);
-        }
-        if let Some(at) = &attempt.at {
-            ui.weak(format!("      at {at}"));
-        }
-        if let Some(excerpt) = &attempt.excerpt {
-            ui.label(egui::RichText::new(format!("      {excerpt}")).monospace());
         }
     }
 }
@@ -1199,6 +977,52 @@ mod tests {
             location_of(&json!({ "file": "b.mo" })).as_deref(),
             Some("b.mo"),
             "a file with no line still locates something",
+        );
+    }
+
+    /// **What state selection says it integrates is what lowering integrates**, on every
+    /// committed trace — the property the two-phase note used to report the absence of.
+    ///
+    /// Both numbers come from the one observed preparation: `integrated` from
+    /// `rumoca-phase-solve`'s preparation trace, `state_scalar_count` from the lowered
+    /// model. If they ever disagree, the trace recorded a different selection from the
+    /// one lowered, and the tab would be telling a story about another run.
+    #[test]
+    fn the_selection_names_exactly_what_lowering_integrates() {
+        let dir = std::path::Path::new(crate::manifest_path!("docs", "specimen-notebook"));
+        let read = |model: &str, stage: &str| -> Option<serde_json::Value> {
+            let text = std::fs::read_to_string(dir.join(model).join("trace").join(stage)).ok()?;
+            serde_json::from_str(&text).ok()
+        };
+        let mut checked = 0;
+        for entry in std::fs::read_dir(dir).expect("specimen notebook").flatten() {
+            let model = entry.file_name().to_string_lossy().into_owned();
+            let (Some(ir), Some(sl)) = (
+                read(&model, "index_reduction.json"),
+                read(&model, "solve_lowering.json"),
+            ) else {
+                continue;
+            };
+            let (Some(integrated), Some(lowered)) = (
+                ir["integrated"].as_array(),
+                sl["solve_layout"]["state_scalar_count"].as_u64(),
+            ) else {
+                continue;
+            };
+            checked += 1;
+            assert_eq!(
+                integrated.len() as u64,
+                lowered,
+                "{model}: the selection names {integrated:?} but lowering integrates {lowered}",
+            );
+            assert!(
+                ir["route"].as_array().is_some_and(|r| !r.is_empty()),
+                "{model}: a recorded selection says which route it took",
+            );
+        }
+        assert!(
+            checked >= 15,
+            "only {checked} traces read; the walk is broken"
         );
     }
 }

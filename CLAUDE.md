@@ -12,8 +12,10 @@ the git branch literally called `hrw` is frozen before the 0.10.4 rebase. Switch
 ## Where the instructions live
 
 - **HRW work → read [`hrw/CLAUDE.md`](hrw/CLAUDE.md)** (authoritative for the observatory) and
-  `hrw/DECISIONS.md`. HRW is a normal workspace member: build/run/test with **`-p hrw`**
-  (`cargo run -p hrw`, `cargo test -p hrw`) from here, or `cd hrw/`.
+  `hrw/DECISIONS.md`. HRW is a normal workspace member: build and test with **`-p hrw`**
+  (`cargo test -p hrw`) from here, or `cd hrw/`. **Its window is `hrw/gpui`**, a workspace of
+  its own on stable Rust: `cargo run -- <Model.mo>` from that folder (the egui window was
+  deleted on 2026-12-11).
 - **Rumoca compiler crates** (`crates/rumoca-*`) are upstream code — respect their SPEC files,
   `[workspace.lints]`, and phase boundaries.
 

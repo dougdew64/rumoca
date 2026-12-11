@@ -1027,12 +1027,6 @@ mod tests {
     }
 }
 
-/// How many corpus matches the list renders before it stops.
-///
-/// **A cap that does not say so is a lie about coverage** — the same rule the
-/// long-run reports follow. The list prints how many were dropped.
-pub const MAX_LISTED: usize = 200;
-
 /// Does this row match the filter text?
 ///
 /// **Deliberately simple, and the reason is who the filter is for.** Claude

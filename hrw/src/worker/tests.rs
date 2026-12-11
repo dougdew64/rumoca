@@ -7822,7 +7822,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
         "a ToWorker variant that owes a response is not being sent by this test",
     );
 
-    let worker = Worker::spawn(egui::Context::default());
+    let worker = Worker::spawn_waking(|| {});
     let next_terminal = || -> Option<FromWorker> {
         loop {
             // 30s is ~100x what any request here needs (all of them name
@@ -10688,4 +10688,33 @@ fn source_mentions_come_from_the_real_compile() {
         "x is named exactly wherever it is found: {x:?}"
     );
     assert_eq!(x.len(), 3, "declared once, used in both equations: {x:?}");
+}
+
+#[test]
+fn stage_name_exhaustive() {
+    let all = [
+        StageKind::Parse,
+        StageKind::Resolve,
+        StageKind::Instantiate,
+        StageKind::Typecheck,
+        StageKind::Flatten,
+        StageKind::Structural,
+        StageKind::IndexReduction,
+        StageKind::Initialization,
+        StageKind::Events,
+        StageKind::SolveLowering,
+        StageKind::Simulation,
+    ];
+    for kind in all {
+        let name = kind.name();
+        assert!(!name.is_empty(), "{kind:?} has an empty name");
+    }
+}
+
+#[test]
+fn stage_kind_from_slug_round_trips() {
+    for kind in StageKind::ALL {
+        let slug = kind.slug();
+        assert_eq!(StageKind::from_slug(slug), Some(*kind));
+    }
 }

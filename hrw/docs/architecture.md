@@ -6,8 +6,14 @@ testing architecture with the scale and safety rules.
 **Read when:** you need to know how a subsystem fits together, or *why* a long-run precaution
 exists (§11 — `long-runs.md` is the matching *how*).
 
-How the observatory works, for a reader who knows Rust and egui basics but hasn't
-read the HRW source. Written as onboarding material and as documentation for an
+How the observatory works, for a reader who knows Rust basics but hasn't read the HRW source.
+
+> **2026-12-11: the egui window is deleted; HRW's window is GPUI (`hrw/gpui`).** Much of this
+> file was written about the egui window (`app.rs`, `App`, the `eframe` frame loop, the painter
+> views). Those passages are kept as history until someone rewrites them; where they and the
+> code disagree, the code is right. The GPUI window documents itself at the top of
+> `gpui/src/lib.rs` and `gpui/src/window.rs`. The worker, the bridge, the stages, the compile
+> captures and the report are unchanged. Written as onboarding material and as documentation for an
 upstream PR to the Rumoca repository.
 
 ## Scope of maintenance — settled 2026-08-23, do not re-litigate
@@ -113,119 +119,94 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**108 modules, 117,452 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**83 modules, 83,718 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 10,691 |
-| `app/tests.rs` | 8,258 |
-| `app.rs` | 7,937 |
-| `worker.rs` | 7,327 |
-| `doc_citations.rs` | 6,499 |
-| `bridge.rs` | 5,436 |
-| `compile_report.rs` | 4,791 |
+| `worker/tests.rs` | 10,720 |
+| `worker.rs` | 7,311 |
+| `doc_citations.rs` | 5,843 |
+| `bridge.rs` | 5,220 |
+| `compile_report.rs` | 4,798 |
 | `fidelity.rs` | 3,333 |
-| `ui_tests.rs` | 2,067 |
-| `equation_sheet.rs` | 1,800 |
+| `equation_sheet.rs` | 1,799 |
 | `stage_summaries.rs` | 1,546 |
-| `lib.rs` | 1,545 |
-| `diagnostics.rs` | 1,502 |
-| `matching_anim.rs` | 1,483 |
+| `links/tests.rs` | 1,520 |
+| `diagnostics.rs` | 1,479 |
 | `context_hook.rs` | 1,415 |
-| `report_sub_view.rs` | 1,391 |
-| `incidence_view.rs` | 1,341 |
 | `guide.rs` | 1,294 |
-| `tree_facts.rs` | 1,242 |
-| `connection_anim.rs` | 1,204 |
-| `reduction_view.rs` | 1,204 |
-| `playback.rs` | 1,143 |
-| `survey.rs` | 1,120 |
-| `flatten_view.rs` | 1,116 |
-| `sub_view_rows.rs` | 1,108 |
-| `tarjan_anim.rs` | 1,068 |
-| `tearing_anim.rs` | 992 |
+| `lib.rs` | 1,242 |
+| `matching_anim.rs` | 1,233 |
+| `tree_facts.rs` | 1,144 |
+| `survey.rs` | 1,114 |
+| `flatten_view.rs` | 1,084 |
+| `incidence_view.rs` | 1,038 |
+| `reduction_view.rs` | 1,028 |
 | `instance_view.rs` | 991 |
 | `dae_expr_format.rs` | 971 |
-| `spyplot.rs` | 966 |
 | `matching_ledger.rs` | 954 |
 | `worker/preparation.rs` | 944 |
+| `links.rs` | 942 |
+| `connection_anim.rs` | 924 |
 | `field_help.rs` | 916 |
-| `reduction_anim.rs` | 900 |
-| `links.rs` | 898 |
-| `stage_tabs.rs` | 883 |
-| `screenshot.rs` | 837 |
-| `canvas.rs` | 793 |
-| `capture_suite.rs` | 779 |
-| `question_bar.rs` | 775 |
-| `arch_doc.rs` | 758 |
-| `equation_sheet_view.rs` | 746 |
+| `tearing_anim.rs` | 871 |
+| `tarjan_anim.rs` | 816 |
+| `spyplot.rs` | 784 |
+| `reduction_anim.rs` | 773 |
 | `pantelides_ladder.rs` | 740 |
-| `tree.rs` | 716 |
-| `source_view.rs` | 692 |
+| `playback.rs` | 704 |
 | `identifier_index.rs` | 688 |
 | `expr_format.rs` | 672 |
+| `asking.rs` | 659 |
 | `live_trace.rs` | 654 |
-| `instance_anatomy.rs` | 650 |
-| `pre_lowering_anim.rs` | 618 |
-| `plot_labels.rs` | 617 |
+| `arch_doc.rs` | 632 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
-| `specimen_source.rs` | 594 |
-| `matrix_panes.rs` | 544 |
+| `plot_labels.rs` | 586 |
+| `simplify_view.rs` | 535 |
+| `source_view.rs` | 522 |
+| `pre_lowering_anim.rs` | 521 |
 | `node_link_check.rs` | 520 |
-| `source_tokens.rs` | 504 |
-| `artifact_pane.rs` | 500 |
-| `nav_view.rs` | 491 |
-| `simplify_view.rs` | 487 |
-| `flatten_readable.rs` | 483 |
-| `stage_view.rs` | 482 |
+| `source_tokens.rs` | 502 |
 | `instance_tree.rs` | 480 |
-| `asking.rs` | 458 |
+| `stage_view.rs` | 461 |
 | `promote.rs` | 452 |
-| `index_reduction_view.rs` | 435 |
 | `sweep_watchdog.rs` | 430 |
-| `finding.rs` | 426 |
+| `finding.rs` | 415 |
 | `gate_policy.rs` | 408 |
-| `find_bar.rs` | 400 |
-| `simulation_view.rs` | 398 |
+| `index_reduction_view.rs` | 404 |
+| `simulation_view.rs` | 396 |
 | `live_debug.rs` | 395 |
 | `report_replay.rs` | 391 |
-| `model_list.rs` | 389 |
 | `structural_view.rs` | 386 |
 | `source_mentions.rs` | 375 |
 | `dae_counts.rs` | 367 |
 | `report_matrix.rs` | 366 |
-| `colors.rs` | 360 |
-| `pointing.rs` | 335 |
-| `error_blocks.rs` | 323 |
+| `colors.rs` | 357 |
+| `error_blocks.rs` | 343 |
+| `equation_sheet_view.rs` | 332 |
+| `models.rs` | 317 |
 | `machine_policy.rs` | 311 |
 | `report_plot.rs` | 308 |
 | `equation_text.rs` | 301 |
-| `error_summary.rs` | 273 |
-| `specimen_purpose.rs` | 269 |
 | `report.rs` | 265 |
 | `test_support.rs` | 234 |
-| `log_view.rs` | 229 |
 | `compiled.rs` | 222 |
-| `models.rs` | 221 |
 | `worker/test_msl.rs` | 221 |
 | `autoplay.rs` | 215 |
-| `simplify_readable.rs` | 200 |
 | `timing.rs` | 200 |
-| `matrix_marks.rs` | 196 |
-| `main.rs` | 195 |
 | `report_source.rs` | 193 |
 | `lab.rs` | 160 |
 | `walk_breakpoints.rs` | 150 |
+| `pointing.rs` | 124 |
 | `json_read.rs` | 119 |
-| `stage_caches.rs` | 117 |
-| `compile_caches.rs` | 115 |
-| `structural_readable.rs` | 84 |
+| `matrix_marks.rs` | 114 |
+| `log_view.rs` | 107 |
 | `stage_hovers.rs` | 79 |
 | `doc_sizes.rs` | 78 |
-| `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **117,452** |
+| `main.rs` | 18 |
+| **total** | **83,718** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -458,7 +439,7 @@ solver step). `SimData` carries no Rumoca types into the UI.
 The simulation pane renders two linked plots when solver diagnostics are available:
 a **trajectory plot** (state variables vs time) and a **solver diagnostics plot**
 (step size `h(t)` and BDF order `k(t)` vs time). The two plots share a synchronized
-time axis via `egui_plot::Plot::link_axis`, so panning/zooming one updates the other.
+time axis via egui_plot's `link_axis`, so panning/zooming one updates the other.
 The diagnostics panel only appears for models solved with the BDF integrator (stiff
 models); RK45-solved models show only the trajectory plot.
 
@@ -564,31 +545,10 @@ been extracted into its own state struct and lacked the **Breakpoint pre-warm** 
 added after it, while the *count* stayed accidentally correct at 15 — the shape of
 error a total is powerless to catch.
 
-<!-- BEGIN GENERATED app-field-groups -->
-**16 groups**, numbered 1–17 with **6** unused — a number is retired when its group is extracted into its own state struct, and the surviving numbers stay put so they keep matching the comments in `app.rs`.
-
-| # | group |
-|---|---|
-| 1 | Worker thread |
-| 2 | Library configuration |
-| 3 | The models that can be opened |
-| 4 | Current selection + compilation results |
-| 5 | Navigation stack (↪ Go to <Class>; see `nav_view`'s module doc) |
-| 7 | Panels and windows toggled from the menu bar |
-| 8 | Generic field help |
-| 9 | How the reader is looking at the current stage |
-| 10 | Compilation log |
-| 11 | On-demand simulation |
-| 12 | Cached structural views |
-| 13 | Markdown rendering |
-| 14 | Pending stage from hrw:// link |
-| 15 | Deferred live debug spawn (ack handshake) |
-| 16 | Breakpoint pre-warm |
-| 17 | Capture and inspect |
-<!-- END GENERATED app-field-groups -->
+*(The egui window's `App` field groups were listed here; the window was deleted on 2026-12-11.)*
 
 **The field count is ratcheted, not counted here.** `App` went 105 → 57 fields during
-the UI pause, and `doc_citations::app_does_not_regrow_its_field_count` holds it there:
+the UI pause, and a field-count test (deleted with egui) holds it there:
 raising the bound requires the reasoning in the same commit. That test owns the number,
 so this document does not repeat it.
 
@@ -815,8 +775,8 @@ All three support two animation modes:
    debug controls. The Debug button is rendered by `animation_controls` rather
    than by the caller so the row stays together; it cannot arm a session itself
    (that needs the bridge, the model name, and `pending_live_debug`), so it
-   returns its click and `app.rs` calls `App::start_live_debug`. The handshake
-   polling moved to `App::live_debug_poll`, which renders nothing.
+   returns its click and `app.rs` calls egui's `start_live_debug` (deleted). The handshake
+   polling moved to egui's `live_debug_poll` (deleted), which renders nothing.
 
    **Controls are enabled and disabled, never shown and hidden.** A control that
    vanishes gives no clue that the action exists or why it is unavailable, and
@@ -835,7 +795,7 @@ All three support two animation modes:
    handshake takes several frames, and throughout them the view still holds the
    *recorded* animation — so `is_live()` is false and the controls stayed live
    right after the click. The animations cannot detect it themselves; `arming`
-   is passed in from `App::is_arming`, which checks whether `pending_live_debug`
+   is passed in from egui's `is_arming` (deleted), which checks whether `pending_live_debug`
    names this view's algorithm.
 
    `Finished` matters because `live_rx` is never cleared once `start_live` sets
@@ -863,7 +823,7 @@ All three support two animation modes:
    first Continue (F5) releases the gate and the algorithm starts from step
    zero — no steps are missed.
 
-   **Breakpoint pre-warm** (`App::tick_prewarm`, `Prewarm` in `app.rs`): the
+   **Breakpoint pre-warm** (egui's `tick_prewarm` (deleted), `Prewarm` in `app.rs`): the
    *first* breakpoint requested in a given source file costs far more than
    later ones, because the debugger must resolve that file to a compilation
    unit and load its line table. For `hrw.exe` — a 21 MB `.text` section with a
@@ -967,7 +927,7 @@ Nothing ever *read* `LAST_FRAME_INDEX`. A write-only static is dead state, so at
 statement gone, the function becomes a bare `ret` — and the MSVC linker's
 identical COMDAT folding (`/OPT:ICF`, on by default) merges byte-identical
 functions, collapsing the anchor onto *every other empty function in the
-binary*, including `eframe::App::raw_input_hook`.
+binary*, including eframe's `raw_input_hook`.
 
 `#[inline(never)]` does not prevent this. It keeps the *function* from being
 inlined; it says nothing about whether the *body* survives.
@@ -1214,7 +1174,7 @@ constrained-dummy-derivative and missing-state-derivative index reduction
 algorithms. Each frame shows the current step (begin state search, differentiate
 constraint, demote state, round complete) with before/after equation text and a
 running table of demoted states. Live mode receives the raw `Dae` (cloned from the
-worker's compilation result and stored in `App::cached_dae`) and spawns a thread
+worker's compilation result and stored in egui's `cached_dae` (deleted)) and spawns a thread
 running both reduction passes with a shared `LiveTrace<IndexReductionFrame>`.
 
 **Tearing animation** (`tearing_anim.rs`): replays the greedy
@@ -1349,14 +1309,14 @@ connect lines' numbers; the DAE sheet links the lines its equations were written
 clicking a name in the panel finds that variable. The static views are in (step 2): DAE's
 equation sheet (`equation_sheet_view::sheet_json`, with `sheet_origins` the one origins
 builder), Index reduction's search (`reduction_view::to_json`), and Spy-plot and Incidence
-(`report_matrix.rs`, offered by `App::structural_view_offered_by_record`, the frame-free half
+(`report_matrix.rs`, offered by egui's `structural_view_offered_by_record` (deleted), the frame-free half
 of egui's availability rule). Each egui pane's sentences moved into functions or constants
 both surfaces call. The Simulation tab is in (step 3; `simulation_view.rs` computes it,
 `report_plot.rs` draws it): the trajectories and solver diagnostics, with egui's colours,
 labels and sentences. `hrw --report` simulates on the compile's thread right after the
 compile (`compile_report::simulate_for_report`), so the run integrates the retained
 preparation the stage tabs show; live HRW's export carries the run on screen, or starts
-one exactly as ▶ does and writes the page when it lands (`App::export_after_sim`); a run's
+one exactly as ▶ does and writes the page when it lands (egui's `export_after_sim` (deleted)); a run's
 stop time and tolerance travel on `SimData`. The replays are in (step 4;
 `report_replay.rs`): one player laid out as egui's control row, without the Debug button
 (live sessions stay egui-only), and a renderer per replay — Reduction ▶, Matching ▶, BLT ▶,
@@ -1411,8 +1371,8 @@ with a typed provenance, and they were deleted as dead; the reasoning is at the
 
 **The traceability goes through the one source view** (2026-12-04, Doug's decision).
 A "Source Map" sub-tab used to draw a second copy of the source beside the equations;
-it was deleted, and the left-hand source links instead (`specimen_source::LineLinks`,
-filled by `App::source_line_links`): while the sheet is on screen, each line that
+it was deleted, and the left-hand source links instead (egui's `LineLinks` (deleted),
+filled by egui's `source_line_links` (deleted)): while the sheet is on screen, each line that
 produced equations has its number drawn as a link, clicking it lights those equations,
 and a selected equation lights the line it was written on. Flatten's readable view
 links its `connect` lines the same way.
@@ -1516,7 +1476,7 @@ them sitting in a green tree until he ran the app.
 
 `seq` is required and must increase; HRW seeds its "already answered" mark from the
 **result** file at startup, so a request left on disk is not re-honoured on the next
-launch. `follow` is dispatched through **`App::dispatch_hrw_link`** — the same
+launch. `follow` is dispatched through **egui's `dispatch_hrw_link` (deleted)** — the same
 function a clicked link goes through — one link per settle interval, exactly as
 autoplay dispatches a beat. A capture that navigated by its own private route could
 photograph a state no user gesture produces, and would then testify about it.
@@ -1537,7 +1497,7 @@ yesterday's and fails on a font update; this hands one photograph to a reader.
 
 **The capture suite** (`screenshot.rs`'s companion, `capture_suite.rs` + the example of the same
 name) is the one standing use of this channel: the complement of
-`app::tests::every_offered_sub_view_has_something_to_draw`, walking the same product of specimens,
+egui's `every_offered_sub_view_has_something_to_draw` (deleted), walking the same product of specimens,
 canvas stages and sub-views. The test says *the pane finds data*; the suite says *the pane drew
 it*. The runner checks everything with a number — no `error`, the view reported is the one asked
 for, the PNG decodes at the size claimed — and leaves the one question none of those answers, *is
@@ -1620,7 +1580,7 @@ and has its own release cycle.
 
 ### Reload
 
-**File → Reload** (`App::reload_model`; the model list's right-click **Recompile**
+**File → Reload** (egui's `reload_model` (deleted); the model list's right-click **Recompile**
 until the list went on 2026-12-04) re-runs the full compilation pipeline on the
 loaded model, which is necessary after arming a breakpoint —
 the first compilation already completed before the breakpoint was set.
@@ -1666,7 +1626,7 @@ a failure it did not witness. Same principle as the bridge's `focus.json`; see
 **Why the backtrace is the less useful half.** A message and backtrace say
 *where* the process died; they rarely say *why the app was there*. Reconstructing
 that from a sentence describing what the user clicked is the expensive part —
-and every field of it already lives in `App`. `App::diagnostic_snapshot` carries
+and every field of it already lives in `App`. egui's `diagnostic_snapshot` (deleted) carries
 the specimen, model, stage tab, detail view, navigation stack, the assembled
 noun (what is pointed at, what is followed, the sequence counters, the last
 emission error), the live-trace arming state, which animation is on screen and

@@ -21,7 +21,6 @@
 //! strings are read by Claude and appear in `docs/context-assembly.md` — a `#[derive]`
 //! rename would silently change the emitted vocabulary. The enums stay display-only.
 
-use crate::canvas::Canvas;
 use crate::worker::StageKind;
 
 /// How to render the Structural / Index-reduction stages: the custom BLT
@@ -244,159 +243,6 @@ pub(crate) fn flatten_view_name(v: FlattenView) -> &'static str {
     }
 }
 
-/// The name of the sub-view the given stage is currently showing.
-///
-/// `"Summary"` while a stage shows its Summary tab. Otherwise `None` for a stage whose
-/// only other view is its tree — it has no sub-tab row, and reporting an invented name
-/// for it would be a claim about UI that does not exist.
-pub(crate) fn sub_view_name_for(stage: StageKind, viewport: &Viewport) -> Option<&'static str> {
-    if viewport.showing_summary
-        && !matches!(stage, StageKind::Structural | StageKind::IndexReduction)
-    {
-        return Some(SUMMARY_LABEL);
-    }
-    match stage {
-        StageKind::Flatten => Some(flatten_view_name(viewport.flatten)),
-        StageKind::Dae => Some(dae_view_name(viewport.dae)),
-        StageKind::Structural | StageKind::IndexReduction => {
-            Some(structural_view_name(viewport.structural))
-        }
-        StageKind::Events => Some(events_view_name(viewport.events)),
-        StageKind::Instantiate => Some(instantiate_view_name(viewport.instantiate)),
-        StageKind::Simplify => Some(simplify_view_name(viewport.simplify)),
-        _ => None,
-    }
-}
-
-/// **How the reader is looking at the current stage** — not what it holds.
-///
-/// Eleven fields with one thing in common: each records a *choice the reader
-/// made about the view*, and none of them is derived from a compile. Which
-/// sub-view is open, where each camera is panned, which row is highlighted.
-///
-/// # Why this is the right seam
-///
-/// It is the complement of [`StageViewCaches`], and the pair together are the
-/// whole story of a stage view: **the caches are what was computed, the viewport
-/// is what is being looked at.** They also have opposite lifetimes — a cache is
-/// dropped whenever the stage changes, while a camera deliberately survives, so
-/// returning to a view finds it where you left it.
-///
-/// Keeping them apart is what makes that difference visible. Together on `App`
-/// they were eleven fields among eighty-five, and nothing said which ones a
-/// stage switch was allowed to touch.
-pub(crate) struct Viewport {
-    /// Which sub-view is open on the Flatten stage.
-    pub(crate) flatten: FlattenView,
-    /// What the reader has chosen in Flatten's readable view: the left tab and the lit
-    /// rows. Kept here so returning to the stage finds them as they were.
-    pub(crate) flatten_state: crate::flatten_readable::FlattenViewState,
-    /// Which sub-view is open on the DAE stage.
-    pub(crate) dae: DaeView,
-    /// Which sub-view is open on the Events stage.
-    pub(crate) events: EventsView,
-    /// Which sub-view is open on the Instantiate stage.
-    pub(crate) instantiate: InstantiateView,
-    /// Which sub-view is open on the Simplify stage.
-    pub(crate) simplify: SimplifyView,
-    /// The part chosen in the Instantiate view: a component instance id, or `None` for
-    /// the root. Kept here so returning to the stage finds the same part chosen.
-    pub(crate) instance_chosen: Option<u64>,
-    /// Which sub-view is open on the report stages (Structural, Index Reduction).
-    pub(crate) structural: StructuralView,
-    /// Pan/zoom camera for the spy plot.
-    pub(crate) spy: Canvas,
-    /// Pan/zoom camera for the incidence matrix.
-    pub(crate) incidence: Canvas,
-    /// Pan/zoom camera for the matching animation.
-    pub(crate) matching_anim: Canvas,
-    /// Pan/zoom camera for the Tarjan animation.
-    pub(crate) tarjan_anim: Canvas,
-    /// Pan/zoom camera for the "before" incidence matrix in the Index Reduction
-    /// split.
-    pub(crate) before_incidence: Canvas,
-    /// **The stages the reader has left Summary on** (Doug, 2026-12-04: every stage opens
-    /// on a Summary of its narrative and aggregates). Empty by default, so every stage
-    /// starts on Summary; choosing another of a stage's tabs adds it, choosing Summary
-    /// removes it. Structural and Index Reduction keep theirs in `structural`.
-    pub(crate) left_summary: Vec<StageKind>,
-    /// Whether the stage on screen is showing its Summary tab this frame (set by the
-    /// central panel), so a capture names the sub-view the reader sees.
-    pub(crate) showing_summary: bool,
-    /// Equation-sheet row under the reader's attention, if any.
-    pub(crate) highlighted_eq_row: Option<usize>,
-    /// Source line under the reader's attention, if any.
-    pub(crate) highlighted_source_line: Option<u32>,
-    /// What `.hrw-bridge/view.json` was last written for, as `"Stage/SubView"`.
-    ///
-    /// **Here rather than on `App` deliberately**: this is viewport state, and `App`'s
-    /// field count is ratcheted by
-    /// `doc_citations::app_does_not_regrow_its_field_count`. A field that genuinely
-    /// belongs to an existing grouping should go into it rather than spend the budget
-    /// — which is the question the ratchet exists to force.
-    ///
-    /// **Change detection rather than interception.** The sub-view is set from several
-    /// places — a sub-tab click, an `hrw://` link through `apply_sub_view`, and the
-    /// default-sub-view logic that forces Summary on a singular report stage. Comparing
-    /// once per frame catches all of them; hooking each one would miss whichever is
-    /// added next.
-    pub(crate) last_published_view: Option<String>,
-    /// Whether the last publish **wrote** `view.json`. A dedup key and a claim cannot
-    /// share one field: [`Self::last_published_view`] holds the key even for a pane
-    /// with no publisher, and the snapshot's `view_published` reported it as if a file
-    /// had been written (logged 2026-09-04, separated in the 2026-11-07 sweep).
-    pub(crate) view_file_written: bool,
-}
-
-impl Default for Viewport {
-    fn default() -> Self {
-        Self {
-            flatten: FlattenView::default(),
-            flatten_state: crate::flatten_readable::FlattenViewState::default(),
-            // **Not `DaeView::default()`.** Equations is the sub-view worth opening
-            // on, and `DaeView` has no meaningful default of its own — which is why
-            // it derives no `Default`: the choice stays explicit here. (This was
-            // `FlattenView`'s note until the sheet moved to DAE, 2026-12-04.)
-            dae: DaeView::Equations,
-            events: EventsView::default(),
-            instantiate: InstantiateView::default(),
-            simplify: SimplifyView::default(),
-            instance_chosen: None,
-            // **Summary first** (2026-12-04, charter Decision 22): it says what the stage
-            // did, for every model. It was the spy plot until then.
-            structural: StructuralView::Summary,
-            // The bias lifts the fitted content slightly above centre, leaving
-            // room for the labels drawn under each matrix.
-            spy: Canvas::default().with_fit_vertical_bias(0.15),
-            incidence: Canvas::default().with_fit_vertical_bias(0.15),
-            matching_anim: Canvas::default().with_fit_vertical_bias(0.15),
-            tarjan_anim: Canvas::default().with_fit_vertical_bias(0.15),
-            before_incidence: Canvas::default().with_fit_vertical_bias(0.15),
-            left_summary: Vec::new(),
-            showing_summary: false,
-            highlighted_eq_row: None,
-            highlighted_source_line: None,
-            last_published_view: None,
-            view_file_written: false,
-        }
-    }
-}
-
-impl Viewport {
-    /// Whether `stage` is showing its Summary tab (see `left_summary`).
-    pub(crate) fn on_summary(&self, stage: StageKind) -> bool {
-        !self.left_summary.contains(&stage)
-    }
-
-    /// Put `stage` on its Summary tab, or take it off.
-    pub(crate) fn set_on_summary(&mut self, stage: StageKind, on: bool) {
-        self.left_summary.retain(|s| *s != stage);
-        if !on {
-            self.left_summary.push(stage);
-        }
-    }
-}
-
 /// **The label each sub-view's tab carries, in live HRW and in the compilation report**
 /// (Doug, 2026-12-04: the report takes egui's tabs, with the same names in the same
 /// order). One function per stage beside its `*_view_name` slug, so a label cannot be
@@ -480,3 +326,136 @@ pub(crate) const TRANSFORMS_HOVER: &str = "What Simplify did to DAE construction
 pub(crate) const PRE_LOWERING_HOVER: &str = "Replay where the __pre__ parameter slots are \
      manufactured. They appear in no source file: a `when` equation needs a value to hold \
      when no branch fires, and a DAE cannot say \u{201c}unchanged\u{201d}.";
+
+/// **Availability from the compile's record alone** — everything
+/// the tab row decides without captured frames: the stage,
+/// its note's singularity, and (for Index Reduction's matrices) whether the reduction
+/// published an `after` system. `None` for the four views that also need frames.
+///
+/// The compilation report offers Spy-plot, Incidence and Summary by asking this, and the
+/// window takes its tabs from the report.
+pub(crate) fn structural_view_offered_by_record(
+    stages: &crate::worker::StageBundle,
+    stage: StageKind,
+    v: StructuralView,
+) -> Option<bool> {
+    let is_index_reduction = stage == StageKind::IndexReduction;
+    let is_singular = note_says_singular(stages.get(stage).note.as_deref());
+    match v {
+        StructuralView::Incidence | StructuralView::SpyPlot if is_index_reduction => {
+            Some(matrix_reports(stages, stage).0.is_some())
+        }
+        StructuralView::MatchingAnim
+        | StructuralView::TarjanAnim
+        | StructuralView::TearingAnim
+        | StructuralView::Animate => None,
+        other => structural_view_available_from_stage(other, is_index_reduction, is_singular),
+    }
+}
+
+/// The stage-and-singularity half as a plain function, for the compilation report's
+/// replays.
+pub(crate) fn structural_view_offered_by_stage(
+    v: StructuralView,
+    is_index_reduction: bool,
+    is_singular: bool,
+) -> bool {
+    structural_view_available_from_stage(v, is_index_reduction, is_singular) == Some(true)
+}
+
+/// Whether a stage note reports a structurally singular system.
+///
+/// One function, because the *labs* are now checked against the same rule the
+/// app applies, and the note's wording varies: `RcCircuit` carries `null`,
+/// `Drivetrain` carries `"singular"`, and `BenchActuator` carries a sentence
+/// beginning *"structural analysis failed: structurally singular system: 47
+/// matched out of 48…"*. A substring test is right here for the same reason it
+/// is wrong for identity (`docs/identity-and-provenance.md`): this asks a
+/// *question about prose Rumoca wrote*, not which thing a name refers to.
+pub(crate) fn note_says_singular(note: Option<&str>) -> bool {
+    note.is_some_and(|n| n.contains("singular"))
+}
+
+/// **Which report a matrix pane should read, and the one beside it if there are two.**
+///
+/// Returns `(after, before)`. Every stage except Index Reduction *is* its own report
+/// and has nothing to compare; Index Reduction publishes the raw system under
+/// `before` and the reduced one under `after`, so both are named here and neither
+/// pane has to guess.
+///
+/// The two reports are never merged: the recorded matching, BLT and tearing steps belong to
+/// Structural's system, and beside the reduced matrix they would animate the wrong search.
+///
+/// A `null` `after` — a reduction that refused the system — reads as absent rather
+/// than as an empty report, so a pane says *why* instead of drawing nothing.
+pub(crate) fn matrix_reports(
+    stages: &crate::worker::StageBundle,
+    stage: StageKind,
+) -> (Option<&serde_json::Value>, Option<&serde_json::Value>) {
+    let value = stages.get(stage).value.as_ref();
+    match stage {
+        StageKind::IndexReduction => (
+            value.and_then(|v| v.get("after")).filter(|a| !a.is_null()),
+            value.and_then(|v| v.get("before")).filter(|b| !b.is_null()),
+        ),
+        _ => (value, None),
+    }
+}
+
+/// Sub-view availability decided by **stage and singularity alone** — `None` for
+/// the two views that additionally depend on captured frames.
+///
+/// **Extracted 2026-08-12 so a lab link can be checked without a compile.**
+/// Doug, running `connect-expansion.md`: *"Act 2 … contains a link for RcCircuit
+/// → Structural → Summary, and that link actually navigates to RcCircuit →
+/// Structural → Incidence."* The link parsed, so
+/// `fixture_lab_links_all_resolve` passed it; `Summary` is simply **not
+/// available on the Structural stage of a non-singular model**, so the app
+/// refused it, said so in the status bar, and left the sub-view where it was.
+/// Six such links existed across three labs and one run found one of them.
+///
+/// `every_lab_sub_view_link_is_available_for_its_specimen` calls **this**
+/// function against each specimen's committed manifest note, so the check cannot
+/// drift from the behaviour — the reimplementation hazard
+/// `docs/fidelity-plan.md` warns about.
+pub(crate) fn structural_view_available_from_stage(
+    v: StructuralView,
+    is_index_reduction: bool,
+    is_singular: bool,
+) -> Option<bool> {
+    match v {
+        // Summary is what Structural found, for every model since 2026-12-04 (charter
+        // Decision 22; it was the singular-system explanation only), plus Index
+        // Reduction's report.
+        StructuralView::Summary => Some(true),
+        // **The three frame-driven animations are NOT offered on Index Reduction**,
+        // stated rather than left to starve. Their frames come from
+        // `structural_frames_for_stage`, which hands them only the Structural
+        // tab's — the first analysis of the simplified system — while Index
+        // Reduction shows the reduced one. Pairing them would animate the wrong
+        // system's search.
+        //
+        // They drew nothing on that tab until 2026-11-04 only because they looked for
+        // a top-level `incidence` the re-modelled payload nests under `after`. That is
+        // protection by accident of payload shape, and it would have evaporated the
+        // moment anyone "fixed" the matrix panes by hoisting that report up — raw
+        // frames against reduced rows, which `TearingAnimation::from_captured` cannot
+        // detect because it compares `blocks.len()` to `segments.len()` and ordinals
+        // that run `0..n` in both systems.
+        StructuralView::MatchingAnim | StructuralView::TarjanAnim | StructuralView::TearingAnim
+            if is_index_reduction =>
+        {
+            Some(false)
+        }
+        // These need a complete matching to mean anything.
+        StructuralView::SpyPlot | StructuralView::TarjanAnim | StructuralView::TearingAnim => {
+            Some(!is_singular)
+        }
+        // Always available: the incidence pattern, the matching *search* (whose
+        // failure is the point on a singular system), and the raw tree.
+        StructuralView::Incidence | StructuralView::MatchingAnim | StructuralView::Tree => {
+            Some(true)
+        }
+        StructuralView::Animate => None,
+    }
+}

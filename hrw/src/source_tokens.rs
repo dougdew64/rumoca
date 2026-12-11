@@ -340,18 +340,21 @@ pub fn colours_json(lines: &[Vec<ColourSpan>]) -> Value {
 /// ([`crate::colors::semantic_color`]) so the egui pane and the pages cannot differ:
 /// light by default, dark in a dark VS Code theme (`body.vscode-dark`) or a dark system.
 pub fn page_css() -> String {
-    let hex = |c: eframe::egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
     let mut light = String::new();
     let mut dark = String::new();
     for &kind in SemanticKind::ALL {
         if let Some(c) = crate::colors::semantic_color(kind, false) {
-            light.push_str(&format!(".{} {{ color: {}; }}\n", kind.css_class(), hex(c)));
+            light.push_str(&format!(
+                ".{} {{ color: {}; }}\n",
+                kind.css_class(),
+                c.hex()
+            ));
         }
         if let Some(c) = crate::colors::semantic_color(kind, true) {
             dark.push_str(&format!(
                 " .{} {{ color: {}; }}\n",
                 kind.css_class(),
-                hex(c)
+                c.hex()
             ));
         }
     }
@@ -492,12 +495,7 @@ mod tests {
     fn the_pages_stylesheet_comes_from_the_palette() {
         let css = page_css();
         let keyword = crate::colors::semantic_color(SemanticKind::Keyword, false).unwrap();
-        assert!(css.contains(&format!(
-            ".tk-keyword {{ color: #{:02x}{:02x}{:02x}; }}",
-            keyword.r(),
-            keyword.g(),
-            keyword.b()
-        )));
+        assert!(css.contains(&format!(".tk-keyword {{ color: {}; }}", keyword.hex())));
         assert!(css.contains("body.vscode-dark .tk-keyword"));
         assert!(css.contains("@media (prefers-color-scheme: dark)"));
     }

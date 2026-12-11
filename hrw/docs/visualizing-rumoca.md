@@ -156,3 +156,6 @@ equations; constant folding rewrites 6, turning the grounded node voltage into `
   `Transform::before` is a shape; field help routes by key, so the text is published as
   `before_equation`, routed to Rumoca's own doc for `before`.
 
+<!-- The egui window was deleted on 2026-12-11; these files went with it. -->
+<!-- historical: src/flatten_readable.rs -->
+<!-- historical: src/instance_anatomy.rs -->

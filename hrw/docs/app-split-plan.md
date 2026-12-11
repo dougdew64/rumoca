@@ -2590,3 +2590,7 @@ From [`sweep-2026-08-19.md`](sweep-2026-08-19.md), in value order:
 **And the sweep's own gap:** it had no measurement and no adversarial pass. The transport-bar
 defect was found by running into it, not by looking for it — so the next comprehensive sweep
 should be driven by something other than Claude's own list.
+
+<!-- The egui window was deleted on 2026-12-11; these files went with it. -->
+<!-- historical: src/app.rs -->
+<!-- historical: src/app/tests.rs -->

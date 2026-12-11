@@ -704,79 +704,6 @@ mod tests {
         }
     }
 
-    /// egui's debug-only `Id` diagnostics stay compiled out of dev builds.
-    ///
-    /// # The defect this prevents, which killed the app on 2026-09-02
-    ///
-    /// In debug builds egui keeps a process-global map from `Id` to a readable
-    /// description, and builds each entry by embedding its parent's **entire**
-    /// string — `format!("{parent_repr}.with({salt:?})")`, in
-    /// `egui-0.35.0/src/id.rs`. Nested `CollapsingHeader`s therefore **double** the
-    /// string per level. Measured in pure egui, no HRW involved:
-    ///
-    /// | nesting depth | peak bytes |
-    /// |---|---|
-    /// | 10 | 5,303,072 |
-    /// | 14 | 79,165,477 |
-    /// | 18 | 1,260,553,616 |
-    ///
-    /// `push_id` and `vertical` nest at the same depth and stay flat (~690 KB), so
-    /// this is `CollapsingHeader` specifically.
-    ///
-    /// HRW's stage tree nests one level per JSON level and the Parse AST is 24 deep
-    /// — about 266 GB. Doug clicked the Parse tab while following a variable, which
-    /// force-opens the ancestors of every mention and so opens the tree to full
-    /// depth **in one frame**. HRW committed 94 GB, exhausted the machine's commit
-    /// limit and called `abort()`.
-    ///
-    /// # Why the fix is a profile stanza and not code
-    ///
-    /// The bug is in a diagnostic HRW gets no value from. `debug-assertions = false`
-    /// for that one package compiles it out: depth 24 costs 954,537 bytes instead of
-    /// 266 GB, and the cost becomes flat in depth rather than exponential. Debug
-    /// *info* is untouched, so egui stays steppable; every other crate keeps its
-    /// assertions; release builds were never affected.
-    ///
-    /// **`warn_on_id_clash` is not `debug_assertions`**, so egui still detects
-    /// duplicate ids — only the id's *name* in the message gets terser.
-    ///
-    /// # Why this is a test and not a comment
-    ///
-    /// What it prevents is invisible until the app dies, and the stanza reads like
-    /// tidy-up-able clutter. Nothing else in the build would notice its removal:
-    /// every test passes without it, because no test renders a tree 24 levels deep.
-    #[test]
-    fn egui_debug_id_diagnostics_stay_off_in_dev_builds() {
-        let workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .expect("hrw/ has a parent")
-            .join("Cargo.toml");
-        let manifest = std::fs::read_to_string(&workspace)
-            .unwrap_or_else(|e| panic!("{}: {e}", workspace.display()));
-
-        let mut in_section = false;
-        let mut off = false;
-        for line in manifest.lines() {
-            let t = line.trim();
-            if t.starts_with('[') {
-                in_section = t == "[profile.dev.package.egui]";
-                continue;
-            }
-            if in_section && t.starts_with("debug-assertions") {
-                off = t.split_once('=').is_some_and(|(_, v)| v.trim() == "false");
-            }
-        }
-
-        assert!(
-            off,
-            "`[profile.dev.package.egui] debug-assertions = false` is missing from {}.\n\
-             Without it egui's debug-only Id map grows O(2^depth) and HRW aborts when a \
-             deep stage tree opens — 94 GB on 2026-09-02, from one click. It is not \
-             clutter; see this test's doc comment for the measurements.",
-            workspace.display(),
-        );
-    }
-
     /// Every `hrw://stage/<S>/node/<path>` link in a lab lands on a node that exists.
     ///
     /// # Nothing checked this before 2026-09-03
@@ -860,61 +787,6 @@ mod tests {
              nothing does nothing when Doug clicks it, and he reads that as the feature \
              being broken.",
             defects.join("\n  "),
-        );
-    }
-
-    /// A test that injects a `Compiled` message holds the live stage files.
-    ///
-    /// # Why a checker and not a note
-    ///
-    /// Draining `FromWorker::Compiled` makes the app call `bridge::write_stages`, which
-    /// **deletes the file for any stage with no value**. A synthetic bundle has one or two,
-    /// so such a test replaces Doug's eleven real stage files and leaves it that way.
-    /// Reported 2026-09-04 as *"only 2 stage files were in the bridge"*.
-    ///
-    /// `ui_tests::StageFiles::preserved()` fixes the five tests that existed. **Nothing
-    /// would stop the sixth**, and the damage is invisible from inside the suite: every
-    /// test passes, and the loss shows up hours later as Claude verifying an Answer's
-    /// pointers against the committed notebook instead of the pane — a sibling artifact
-    /// in place of the screen, which is the habit that produced four wrong pointers that
-    /// same day.
-    ///
-    /// Textual, and that is proportionate: the rule is *"send that message, take that
-    /// guard"*, over one small file. It cannot see a guard taken through a helper, so it
-    /// asks only that the name appear in the same function.
-    #[test]
-    fn a_test_injecting_a_compiled_message_preserves_the_stage_files() {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/app/tests.rs");
-        let text =
-            std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-
-        // Split on `fn `, so each chunk is one function body plus its signature.
-        let mut unguarded: Vec<String> = Vec::new();
-        let mut senders = 0usize;
-        for chunk in text.split("\nfn ") {
-            if !chunk.contains("FromWorker::Compiled") {
-                continue;
-            }
-            senders += 1;
-            if !chunk.contains("StageFiles::preserved") {
-                let name = chunk.split('(').next().unwrap_or("<unnamed>").trim();
-                unguarded.push(name.to_owned());
-            }
-        }
-
-        assert!(
-            senders >= 5,
-            "only {senders} test(s) in app/tests.rs were seen to send \
-             `FromWorker::Compiled`, and there were five \u{2014} the split is broken, \
-             which looks exactly like success",
-        );
-        assert!(
-            unguarded.is_empty(),
-            "these tests send `FromWorker::Compiled` without holding the live stage \
-             files, so running the suite overwrites `.hrw-bridge/stages/` with a \
-             synthetic bundle:\n  {}\n\nAdd `let _stages = \
-             crate::ui_tests::StageFiles::preserved();` as the first line.",
-            unguarded.join("\n  "),
         );
     }
 
@@ -1369,8 +1241,16 @@ mod tests {
     /// absence.
     #[test]
     fn no_animation_re_runs_a_phase_by_default() {
-        let app = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
-            .expect("app.rs must be readable");
+        // What the window shows of a replay is built in `compile_report`; the window draws
+        // it and constructs no animation of its own.
+        let hrw = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut app = std::fs::read_to_string(hrw.join("src/compile_report.rs"))
+            .expect("compile_report.rs must be readable");
+        let mut window = Vec::new();
+        collect_rust(&hrw.join("gpui/src"), &mut window);
+        for path in window {
+            app.push_str(&std::fs::read_to_string(path).unwrap_or_default());
+        }
 
         // **The re-deriving constructor is unreachable from the UI.**
         //
@@ -1380,8 +1260,8 @@ mod tests {
         // never name it, because reaching it directly is exactly what made an
         // animation replay a search that produced nothing.
         //
-        // Checked against `app.rs` rather than the animation sources because the
-        // question is which path the UI *takes*, not which paths exist. A first
+        // Checked against the report and the window rather than the animation sources,
+        // because the question is which path the UI *takes*, not which paths exist. A first
         // version of this test read the animation modules and duly flagged the
         // fallbacks it was written to permit.
         // **Neither re-deriving constructor may be named.** `record` went the same
@@ -1396,7 +1276,7 @@ mod tests {
         for ctor in ["from_incidence", "TearingAnimation::record"] {
             assert!(
                 !app.contains(ctor),
-                "app.rs constructs an animation with `{ctor}`, which re-derives. On a \
+                "the report or the window constructs an animation with `{ctor}`, which re-derives. On a \
                  model whose compile stopped early that draws an algorithm run that \
                  never happened \u{2014} say the capture is absent instead",
             );
@@ -1416,145 +1296,12 @@ mod tests {
             );
         }
 
-        // Non-vacuity: this really is reading the file that builds the animations.
+        // Non-vacuity: this really is reading the code that builds the animations.
         let sites = app.matches("Animation::").count();
         assert!(
-            sites >= 10,
+            sites >= 5,
             "expected the animation construction sites, found {sites} \u{2014} this test \
              is looking at the wrong file",
-        );
-    }
-
-    /// **`App` has at most `MAX_APP_FIELDS` fields — a ratchet, not a limit.**
-    ///
-    /// The UI pause's success criterion (`docs/ui-pause-plan.md`). *"Extract
-    /// state, not just functions"* is otherwise an unfalsifiable claim: a
-    /// refactor that splits a 771-line function into ten that each take
-    /// `&mut self` has moved lines and changed nothing, because every one can
-    /// still reach every field.
-    ///
-    /// **Lower the number as extractions land; never raise it.** Failing here
-    /// means a field was added to `App` without anyone asking whether it belongs
-    /// there — which is the question that went unasked 105 times. The answer may
-    /// legitimately be "yes, it is shared": `stage`, `stages`, `tracked_identifier`
-    /// and `selected` are the four the measurement found genuinely global. If so,
-    /// raise the number **in the same commit as the reasoning**.
-    ///
-    /// Counted from the source rather than by a macro, so it needs no
-    /// cooperation from `App` itself and cannot be silenced by changing a
-    /// derive.
-    #[test]
-    fn app_does_not_regrow_its_field_count() {
-        /// 105 before the pause (2026-08-02); 94 after `StageViewCaches`; 85
-        /// after `ModelListState`; 75 after `Viewport`; 72 after `LabState`; 57
-        /// after `SourceViewState` and `QuestionBarState`.
-        ///
-        /// **Raised to 58 on 2026-08-02 for `SplitState`** (`ideas.md` #59). The ratchet
-        /// fired and the question it asks was answered honestly: the LHS/RHS split is
-        /// **window layout**, used by both the lab and specimen panels and owned by
-        /// neither, so there is no pane to push it into. This is the intended outcome of
-        /// a ratchet, not a defeat of one — it forced the question and the answer was
-        /// recorded rather than assumed.
-        ///
-        /// **Lowered to 57 on 2026-08-04**, when `expand_trackable` went with the
-        /// "Reveal identifiers" checkbox (`DECISIONS.md`). **A ratchet only ratchets if
-        /// removals tighten it**; leaving the bound at 58 would have banked a free slot
-        /// for the next field to occupy without argument, which is the whole thing this
-        /// test exists to prevent.
-        ///
-        /// **Raised to 58 on 2026-08-04 for `matching_frames`**, and the question was
-        /// answered rather than waved through. It is a *compile output* — frames
-        /// captured from `build_structural_report`'s own matching run — and it belongs
-        /// exactly where its three siblings already are: `index_reduction_frames`,
-        /// `connection_frames` and `pre_lowering_frames`. All four arrive on
-        /// `FromWorker::Compiled`, outlive any one pane, and are read by animations
-        /// that can be opened from more than one stage. Pushing this one into
-        /// `matching_anim` would split a set that is uniform today and make the odd
-        /// member the one nobody expects.
-        ///
-        /// **Raised to 60 on 2026-11-04 for capture-and-inspect**, three fields, each
-        /// answered separately rather than waved through together — three at once is
-        /// exactly the drift this exists to notice.
-        ///
-        /// - **`shots: ScreenshotState`** is a *channel*, the fourth after the focus
-        ///   file, the stage files and the lab. Its siblings are `lab: LabState` and
-        ///   `context: QuestionBarState`, and like them it is already a grouping struct
-        ///   rather than loose fields — one slot for a whole subsystem is the shape
-        ///   this ratchet was built to reward.
-        ///
-        /// - **`pane_rect`** is a layout number the frame loop records for something
-        ///   else to read, and the precedent is exact: `source_scroll_offset` is on
-        ///   `App` for the same reason, and `ui_tests.rs`'s header names that as *the*
-        ///   move for making a layout defect testable. Pushing it into
-        ///   `ScreenshotState` would put a fact about the window inside the thing that
-        ///   happens to consume it — which is field-count arbitrage, not modelling.
-        ///
-        /// - **`notice_seq`** is the one a grouping could absorb, and the honest answer
-        ///   is that it is not worth it. A `Notice { text, seq }` would make "the
-        ///   counter moves exactly when the text is set" structural; but `set_notice`
-        ///   is already the only writer, so within the crate the struct buys nothing
-        ///   the single setter does not, while costing ~20 call sites across `app.rs`
-        ///   and its tests where `app.notice` reads plainly today. Recorded as
-        ///   considered and declined, not deferred.
-        ///
-        /// **Raised to 61 on 2026-12-03 for `report_open`**, the request *File → Export
-        /// compilation report* has sent VS Code, held until the extension answers or
-        /// the wait runs out. It belongs to a menu action, not to any pane, and the
-        /// frame loop must poll it, as it polls the live-debug handshake
-        /// (`pending_live_debug`, already here). It is one `Option` of a grouping
-        /// struct, `PendingReportOpen`, rather than loose fields.
-        ///
-        /// **Raised to 62 on 2026-12-04 for `export_after_sim`**: an export waiting for a
-        /// simulation to land, so the report carries the Simulation tab's run (Doug: the
-        /// report includes simulation). Like `report_open` it belongs to the export, not
-        /// to a pane, and the worker-message loop must act on it when `Simulated`
-        /// arrives. The run's settings, which first came with it as a second field, went
-        /// onto `SimData` instead: what a run used belongs to the run.
-        const MAX_APP_FIELDS: usize = 62;
-
-        let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
-            .expect("app.rs must be readable");
-
-        let body = src
-            .split_once("\npub struct App {")
-            .expect("app.rs must declare `pub struct App`")
-            .1
-            .split_once("\n}\n")
-            .expect("the App struct must be closed by a `}` at column 0")
-            .0;
-
-        // A field is `    name: Type,` at exactly one indent level. Doc comments,
-        // attributes and blank lines are skipped by the shape of the pattern.
-        let fields: Vec<&str> = body
-            .lines()
-            .filter_map(|l| {
-                let rest = l.strip_prefix("    ")?;
-                if rest.starts_with(' ') || rest.starts_with("//") || rest.starts_with('#') {
-                    return None;
-                }
-                let name = rest.split_once(':')?.0;
-                (!name.is_empty()
-                    && name
-                        .chars()
-                        .all(|c| c.is_ascii_lowercase() || c == '_' || c.is_ascii_digit()))
-                .then_some(name)
-            })
-            .collect();
-
-        // **Non-vacuity.** A parse that silently found nothing would satisfy any
-        // ceiling, which is the exact shape this whole suite exists to refuse.
-        assert!(
-            fields.len() > 50,
-            "only {} fields parsed out of App — the parser broke, and a broken parser \
-             passes every ceiling",
-            fields.len(),
-        );
-        assert!(
-            fields.len() <= MAX_APP_FIELDS,
-            "App has {} fields, over the {MAX_APP_FIELDS} ratchet. Does the new field \
-             belong on App, or on the pane that owns it? If it is genuinely shared, raise \
-             MAX_APP_FIELDS in the same commit as the reasoning.",
-            fields.len(),
         );
     }
 
@@ -1592,7 +1339,7 @@ mod tests {
 
         // Then the condition it is meant to produce, on the two files whose
         // exact text other tests depend on.
-        for rel in ["src/app.rs", "docs/fixture-labs/CATALOGUE.md"] {
+        for rel in ["src/lib.rs", "docs/fixture-labs/CATALOGUE.md"] {
             let text = std::fs::read_to_string(hrw.join(rel))
                 .unwrap_or_else(|e| panic!("{rel} must be readable: {e}"));
 
@@ -1720,6 +1467,12 @@ mod tests {
         walk(&workspace_root().join("crates"), &mut out);
         walk(
             &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut out,
+        );
+        walk(
+            &PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("gpui")
+                .join("src"),
             &mut out,
         );
         walk(
@@ -2483,215 +2236,6 @@ mod tests {
         out
     }
 
-    /// **Every message a pane shows when it has nothing to show is named by a test.**
-    ///
-    /// The charter's first rule in its cheapest form: *absence is stated, never filled*.
-    /// A pane with nothing to show must say the compiler produced nothing — and **a
-    /// wrong absence message is invisible to everything else here**, because *"no X in
-    /// this report"* is well-formed whether or not it is true. That is how the
-    /// 2026-08-19 alias defect survived until Doug hit it: the pane said a model with
-    /// several eliminations had none.
-    ///
-    /// Built 2026-08-24 from a one-night survey, which is the move this repository keeps
-    /// making — an audit becomes a mechanism, or it is a number that was true once.
-    ///
-    /// # What counts as "rendered"
-    ///
-    /// A string literal opening with *no* / *nothing* / *none*, on or just below a line
-    /// that hands it to a widget. Literals in test modules are excluded, so a message
-    /// that exists only in a test's expectation is not mistaken for one a pane shows.
-    ///
-    /// # Why a ratchet, and what the number MEANS
-    ///
-    /// It is not an arbitrary budget. At the count below, the uncovered set is exactly
-    /// the messages this repository has decided not to test, each with a reason on
-    /// record in `docs/ui-findings.md`:
-    ///
-    /// - **Both are unreachable (C17)** — `connection_anim`'s *"No connections in this
-    ///   model."*, because `app.rs` builds the animation only from a non-empty frame
-    ///   vector, and `tarjan_anim`'s *"No Tarjan trace available."*, because
-    ///   `TarjanAnimation::from_captured_frames` returns `None` on an empty capture. In
-    ///   both cases `app.rs` speaks instead. A test on those strings would pass forever
-    ///   regardless of what the pane does, which is C1's reasoning for accepting rather
-    ///   than testing.
-    ///
-    /// *(This list described a different five until 2026-11-07 — see the dated section
-    /// below. The bullets are the CURRENT composition and are rewritten when it moves.)*
-    ///
-    /// **Lower it as those are covered; never raise it.** A new absence message with no
-    /// test raises the count and fails here, which is the whole point.
-    ///
-    /// # The set CHANGED on the v0.10.0 rebase while the number barely moved
-    ///
-    /// *2026-11-03.* The count went 5 → 6, which looks like one new message and is
-    /// not. **Two left the uncovered set and three joined it.** `reduction_anim` and
-    /// `pre_lowering_anim` left because their panes are disabled pending a re-model
-    /// (`playback::DISABLED_VIEWS`), so their strings are no longer rendered at all.
-    /// `matching_anim`, and two in `tearing_anim`, joined.
-    ///
-    /// **A count moving by one while three of its members change is exactly the shape
-    /// this file keeps warning about** — a true number that answers the wrong
-    /// question. Had the composition not been read, the obvious action would have
-    /// been to raise the budget by one for "a new message", and the three real
-    /// changes would have gone unexamined.
-    ///
-    /// What examining them found: `matching_anim`'s *"No matching trace available."*
-    /// is **unreachable**, by the same argument C17 makes about the other three — and
-    /// that argument is now *checked* rather than asserted, by
-    /// `matching_anim::tests::the_no_trace_label_stays_unreachable`, which is what
-    /// brought the count back to 5. **The C17 reasoning was only ever prose; one
-    /// instance of it is now a test**, and the other three are candidates for the
-    /// same treatment.
-    ///
-    /// `tearing_anim`'s two are **not** unreachable and are genuinely uncovered —
-    /// logged in `docs/tech-debt.md` rather than budgeted here, because the budget is
-    /// already spent on the five above.
-    ///
-    /// # 5 → 2 on 2026-11-07, and the five were not the five this said
-    ///
-    /// Recounted as the post-rebase sweep's open item 12, with the budget set to 0 to
-    /// print the set. **The listed composition was stale while the number held**: the
-    /// two per-frame states had gone, `pre_lowering_anim`'s with its re-model, and the set was
-    /// Tarjan and connections (C17), `tearing_anim`'s two, and `reduction_anim`'s
-    /// message — rendered again since its pane returned on 2026-11-04.
-    ///
-    /// **Three were covered by rendering tests, and one of them was false.**
-    /// `reduction_anim`'s weak line said *"The stage was not reached"*, yet a stage that
-    /// was not reached has no `search` key and never builds the view — the branch is
-    /// reached only by an empty log from a stage that RAN. Covering a message is how
-    /// its words got read against the code. The two tearing messages were true.
-    #[test]
-    fn every_absence_message_a_pane_shows_is_named_by_a_test() {
-        /// 6 on 2026-08-24, the day this was built; 5 from then until 2026-11-07; 2
-        /// since, both C17. Anything above this is a pane that can say something false
-        /// with nothing to catch it.
-        const UNCOVERED_BUDGET: usize = 2;
-
-        // Assembled, so this file's own prose cannot satisfy the scan.
-        let openers = [
-            format!("\"{}", "No "),
-            format!("\"{}", "Nothing "),
-            format!("\"({}", "no "),
-            format!("\"{}", "no "),
-        ];
-        let widgets = ["ui.label", "ui.weak", "ui.small", ".weak(", ".label("];
-
-        let mut rendered: std::collections::BTreeMap<String, String> =
-            std::collections::BTreeMap::new();
-        let mut test_text = String::new();
-
-        for (path, text) in rust_source_texts() {
-            let rel = path.to_string_lossy().replace('\\', "/");
-            let Some(idx) = rel.find("hrw/src/") else {
-                continue;
-            };
-            let rel = rel[idx + "hrw/src/".len()..].to_owned();
-
-            let lines: Vec<&str> = text.lines().collect();
-            let mut in_tests = false;
-            for (i, line) in lines.iter().enumerate() {
-                if line.trim() == "#[cfg(test)]" {
-                    in_tests = true;
-                }
-                if in_tests {
-                    test_text.push_str(line);
-                    test_text.push('\n');
-                    continue;
-                }
-                let Some(at) = openers.iter().find_map(|o| line.find(o.as_str())) else {
-                    continue;
-                };
-                // Rendered? This line or the two above must hand it to a widget.
-                let window = lines[i.saturating_sub(2)..=i].join("\n");
-                if !widgets.iter().any(|w| window.contains(w)) {
-                    continue;
-                }
-                let rest = &line[at + 1..];
-                let Some(end) = rest.find('"') else { continue };
-                let msg = rest[..end].to_owned();
-                if msg.len() >= 6 {
-                    rendered.entry(msg).or_insert(rel.clone());
-                }
-            }
-            // **A message held in a `const` is rendered too** (2026-12-04): the panes
-            // whose wording the compilation report shares name their messages once, so
-            // the literal sits on the `const` line (or the next) and the widget call
-            // names the const. Such a message counts when this file's non-test code
-            // hands that name to a widget.
-            let code: Vec<&str> = lines
-                .iter()
-                .take_while(|l| l.trim() != "#[cfg(test)]")
-                .copied()
-                .collect();
-            for (i, line) in code.iter().enumerate() {
-                let Some(name) = line
-                    .trim_start()
-                    .strip_prefix("pub(crate) const ")
-                    .or_else(|| line.trim_start().strip_prefix("const "))
-                    .and_then(|rest| rest.split_once(": &str"))
-                    .map(|(name, _)| name.trim())
-                else {
-                    continue;
-                };
-                let both = code[i..(i + 2).min(code.len())].join("\n");
-                let Some(at) = openers.iter().find_map(|o| both.find(o.as_str())) else {
-                    continue;
-                };
-                let handed = code.iter().any(|l| {
-                    widgets.iter().any(|w| l.contains(w))
-                        && (l.contains(&format!("({name})")) || l.contains(&format!("({name},")))
-                });
-                if !handed {
-                    continue;
-                }
-                let rest = &both[at + 1..];
-                let Some(end) = rest.find('"') else { continue };
-                let msg = rest[..end].to_owned();
-                if msg.len() >= 6 {
-                    rendered.entry(msg).or_insert(rel.clone());
-                }
-            }
-        }
-
-        assert!(
-            rendered.len() >= 12,
-            "only {} absence messages were found, so the scan has stopped reading the \
-             views",
-            rendered.len(),
-        );
-
-        // **Trailing punctuation is trimmed from the probe**, and that is a correction:
-        // the first run reported `lab_panel`'s message uncovered because its test
-        // asserts `"No lab right now"` while the source says `"No lab right now."` —
-        // the finding was the probe, not the pane.
-        let uncovered: Vec<(&String, &String)> = rendered
-            .iter()
-            .filter(|(msg, _)| {
-                let probe: String = msg
-                    .chars()
-                    .take(30)
-                    .collect::<String>()
-                    .trim_end_matches(['.', ',', ' ', '\\'])
-                    .to_owned();
-                !probe.is_empty() && !test_text.contains(probe.as_str())
-            })
-            .collect();
-
-        assert!(
-            uncovered.len() <= UNCOVERED_BUDGET,
-            "{} absence messages are named by no test, budget {UNCOVERED_BUDGET}:\n  {}\n\n\
-             A pane that says the wrong thing when it has nothing to show is well-formed \
-             and invisible to every other check here. Cover it, or record why it cannot \
-             be covered in docs/ui-findings.md the way C17 does.",
-            uncovered.len(),
-            uncovered
-                .iter()
-                .map(|(m, f)| format!("[{f}] {m}"))
-                .collect::<Vec<_>>()
-                .join("\n  "),
-        );
-    }
-
     /// **No path under the manifest directory is spelled with a foreign separator.**
     ///
     /// `concat!(env!("CARGO_MANIFEST_DIR"), "/…")` is mixed on Windows — the manifest dir
@@ -2812,165 +2356,6 @@ mod tests {
              or `no_result_note`.",
             authors.len(),
             authors.join("\n  "),
-        );
-    }
-
-    /// **The stranded-sub-view clamp runs, and runs last.**
-    ///
-    /// From the 2026-08-23 column read of the `has_*` availability family, whose
-    /// hypothesis — that a caller might use the alias predicate without the stage test
-    /// it depends on — turned out to be **fully guarded**. `clamp_structural_sub_view`
-    /// was added on 2026-08-19 after exactly that defect: the Aliases tab shipped
-    /// without updating the stage-change default, so a selection stranded on
-    /// `AliasAnim` read the Structural report, found no eliminations, and said *"(no
-    /// alias eliminations in this report)"* about a model that has several. **Absence
-    /// filled rather than stated.**
-    ///
-    /// # What was missing, and it is the must-fire gap
-    ///
-    /// Three tests exercise the clamp, and **all three call it directly**. Delete its
-    /// one production call site and every one of them still passes — the guard would be
-    /// dead, the stranded-view class silently reopened, and nothing would say so. A
-    /// checker whose subject is never invoked is indistinguishable from no checker,
-    /// which is the shape this repository treats as the error nobody catches.
-    ///
-    /// # Why the ORDER is asserted and not just the presence
-    ///
-    /// Its own comment states the requirement: *"Last, so it sees every door."* Three
-    /// things set the structural sub-view — the report row, the stage-change default
-    /// inside it, and the `hrw://` link guard in `apply_pending_view_and_seek` — and
-    /// the clamp checks the result of all three rather than trusting each. Moved above
-    /// the link guard it would validate a selection the guard then replaces, which
-    /// restores the original defect while still looking present.
-    #[test]
-    fn the_stranded_sub_view_clamp_runs_last_in_the_paint_path() {
-        let app = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
-            .expect("app.rs must be readable");
-
-        let body = app
-            .split_once("fn central_panel_ui(")
-            .expect("central_panel_ui must be present")
-            .1
-            .split_once("\n    }\n")
-            .expect("its body is closed by a `}` at four spaces")
-            .0;
-
-        // Assembled so a rename cannot be satisfied by this file's own prose.
-        let clamp = format!("self.{}()", "clamp_structural_sub_view");
-        let link_guard = format!("self.{}()", "apply_pending_view_and_seek");
-
-        let at_clamp = body.find(clamp.as_str()).unwrap_or_else(|| {
-            panic!(
-                "central_panel_ui never calls the stranded-sub-view clamp. Its three \
-                 tests call it directly, so they would all still pass with the guard \
-                 dead \u{2014} which is how the 2026-08-19 defect would come back \
-                 unannounced."
-            )
-        });
-        let at_guard = body
-            .find(link_guard.as_str())
-            .unwrap_or_else(|| panic!("central_panel_ui never applies a pending sub-view request"));
-
-        assert!(
-            at_clamp > at_guard,
-            "the clamp runs BEFORE the link guard, so it validates a selection the \
-             guard then replaces. Its own comment is `Last, so it sees every door` \
-             \u{2014} there are three doors and this must see the result of all of them.",
-        );
-    }
-
-    /// **A link that changes the stage must also leave the log.**
-    ///
-    /// From the 2026-08-23 column read of `dispatch_hrw_link`'s twelve arms. Five of
-    /// them navigate to a stage — `SwitchStage`, `LoadAndSwitch`, `AimAtEquation`,
-    /// `PointAtNode`, `SeekFrame` — and all five clear `viewing_log`. **The read found
-    /// them uniform; this keeps them so.**
-    ///
-    /// # What goes wrong without it
-    ///
-    /// `viewing_log` is a full-pane override: while it is set, the centre shows the
-    /// compilation log instead of the stage. An arm that changed `self.stage` and left
-    /// it set would move the reader's stage **behind** the log, so the click produces
-    /// no visible change — *"a link that does nothing is the worst outcome in a lab,
-    /// because nothing on screen says why"*, which this router's own `OpenLab` arm
-    /// says about a different silence.
-    ///
-    /// It is the exact failure `apply_pending_view_and_seek` was written for in
-    /// another guise: a link that appears to work because the common case hides it.
-    ///
-    /// # Scope
-    ///
-    /// Source-level, and it asks only about arms of **this** router. An arm that
-    /// navigates by calling a helper which sets the stage internally would not be
-    /// seen — `LoadSpecimen` is that shape, reaching the stage through `open`, and it
-    /// is correctly not counted here because it does not set `self.stage` itself.
-    #[test]
-    fn every_link_arm_that_changes_the_stage_leaves_the_log() {
-        let app = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"))
-            .expect("app.rs must be readable");
-
-        // Assembled, so this file does not contain the strings it searches for.
-        let sets_stage = format!("self.{} = ", "stage");
-        let leaves_log = format!("self.{} = false", "viewing_log");
-
-        let body = app
-            .split_once("fn dispatch_hrw_link(&mut self, action: HrwLink) {")
-            .expect("dispatch_hrw_link must be present")
-            .1
-            .split_once("\n    }\n")
-            .expect("its body is closed by a `}` at four spaces")
-            .0;
-
-        // Arms open at twelve spaces inside the `match`.
-        let opener = format!("            {}::", "HrwLink");
-        let mut arms: Vec<(String, String)> = Vec::new();
-        let mut current: Option<(String, String)> = None;
-        for line in body.lines() {
-            if let Some(rest) = line.strip_prefix(opener.as_str()) {
-                if let Some(done) = current.take() {
-                    arms.push(done);
-                }
-                let name: String = rest
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                    .collect();
-                current = Some((name, String::new()));
-            } else if let Some((_, text)) = current.as_mut() {
-                text.push_str(line);
-                text.push('\n');
-            }
-        }
-        arms.extend(current);
-
-        assert!(
-            arms.len() >= 12,
-            "only {} arms parsed out of this router; the scan has stopped reading it: {:?}",
-            arms.len(),
-            arms.iter().map(|(n, _)| n).collect::<Vec<_>>(),
-        );
-
-        let navigating: Vec<&(String, String)> = arms
-            .iter()
-            .filter(|(_, text)| text.contains(sets_stage.as_str()))
-            .collect();
-        assert!(
-            navigating.len() >= 4,
-            "only {} arms were found to change the stage, so this check is reading \
-             almost nothing",
-            navigating.len(),
-        );
-
-        let offenders: Vec<&String> = navigating
-            .iter()
-            .filter(|(_, text)| !text.contains(leaves_log.as_str()))
-            .map(|(name, _)| name)
-            .collect();
-        assert!(
-            offenders.is_empty(),
-            "these link arms change the stage without leaving the log: {offenders:?}\n\n\
-             While `viewing_log` is set the centre pane shows the log instead of the \
-             stage, so the reader's stage moves behind it and the click looks like it \
-             did nothing.",
         );
     }
 
@@ -3798,12 +3183,13 @@ mod tests {
     /// the one string here that Claude itself reads back.
     #[test]
     fn no_user_facing_string_says_capture() {
-        let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+        let hrw = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let mut bad: Vec<String> = Vec::new();
         let mut checked = 0usize;
 
         let mut sources = Vec::new();
-        collect_rust(&src, &mut sources);
+        collect_rust(&hrw.join("src"), &mut sources);
+        collect_rust(&hrw.join("gpui").join("src"), &mut sources);
         for path in sources {
             let name = path
                 .file_name()
@@ -3823,10 +3209,12 @@ mod tests {
                 if trimmed.starts_with("//") {
                     continue;
                 }
-                let user_facing = trimmed.contains("notify(")
-                    || trimmed.contains("on_hover_text(")
-                    || trimmed.contains("on_disabled_hover_text(")
-                    || trimmed.contains("Button::new(");
+                // The window's ways of saying something: a tooltip, a button, a menu
+                // item, the notice line.
+                let user_facing = trimmed.contains("tip(")
+                    || trimmed.contains("button(")
+                    || trimmed.contains("menu_item(")
+                    || trimmed.contains("notice = Some(");
                 if user_facing {
                     checked += 1;
                 }
@@ -3848,51 +3236,6 @@ mod tests {
              sees:\n  {}",
             bad.len(),
             bad.join("\n  "),
-        );
-    }
-
-    /// **The tree row menu names its two subjects differently, and acts on both.**
-    ///
-    /// # Why the wording is pinned
-    ///
-    /// The row menu offers two captures that look alike and are not: *"Point at this node"*
-    /// sends the node's subtree, neighbourhood and provenance; *"Point at selection"* sends the
-    /// characters the reader highlighted. **The failure mode is choosing the wrong one without
-    /// noticing** — which already happened once, when a `pointing::region` wrapped this pane,
-    /// never opened, and the node item silently answered a gesture meant for the selection. The
-    /// Question Bar updates either way, so nothing on screen distinguishes them.
-    ///
-    /// Doug's call, 2026-09-22: name the node item *"Point at this node"* rather than leaving it
-    /// as *"Point at"*, so the nouns differ, and show the selection item only when text is held.
-    /// A rename back to the ambiguous pair would be invisible to every other check here.
-    ///
-    /// Also asserts the request is **consumed**: an item that sets a flag nothing reads is a
-    /// menu entry that does nothing, and would look identical from the outside.
-    #[test]
-    fn the_tree_menu_distinguishes_its_two_subjects() {
-        let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-        let tree = std::fs::read_to_string(src.join("tree.rs")).expect("read tree.rs");
-        let app = std::fs::read_to_string(src.join("app.rs")).expect("read app.rs");
-
-        assert!(
-            tree.contains("Point at this node"),
-            "the node item must name its subject -- \"Point at\" beside \"Point at selection\" \
-             is too fine a distinction for a menu whose failure mode is picking the wrong one",
-        );
-        assert!(
-            tree.contains("Point at selection"),
-            "the selection item must exist in THIS menu: a region wrapped around the tree pane \
-             never opens, because every right-click lands on a row",
-        );
-        assert!(
-            tree.contains("holding_selection"),
-            "and it must be gated on text actually being held, so the two appear together only \
-             when both are available",
-        );
-        assert!(
-            app.contains("tree_actions.point_at_selection"),
-            "the request must be consumed -- an item that sets a flag nothing reads is a menu \
-             entry that does nothing, and looks identical from the outside",
         );
     }
 
@@ -3920,9 +3263,10 @@ mod tests {
         // the wrapper or carries the menu item.
         const NOT_YET_ADOPTED: &[&str] = &[];
 
-        let src_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+        let hrw = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let mut sources = Vec::new();
-        collect_rust(&src_dir, &mut sources);
+        collect_rust(&hrw.join("src"), &mut sources);
+        collect_rust(&hrw.join("gpui").join("src"), &mut sources);
         let texts: Vec<String> = sources
             .iter()
             .filter(|p| !p.ends_with("pointing.rs"))

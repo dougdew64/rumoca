@@ -18,8 +18,8 @@ Lessons 2, 3, and 5 use a **three-tier progression** to build understanding:
 Start with the static snapshot, then advance to recorded replay, then use
 live-stepped execution last.
 
-**Prerequisites:** HRW built and running (`cargo run -p hrw` from the workspace
-root). Familiarity with loading specimens (click a name in the left panel).
+**Prerequisites:** HRW built and running (`cargo run` in `hrw/gpui`). Familiarity with
+opening a model (File → Open…).
 For tier 3 (live-stepped): VS Code with rust-analyzer and CodeLLDB installed.
 
 ---

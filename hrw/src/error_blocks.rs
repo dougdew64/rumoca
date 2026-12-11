@@ -320,4 +320,24 @@ mod tests {
             "{blamed:?}"
         );
     }
+
+    /// The predicate that decides between the two panes above, asserted without painting.
+    #[test]
+    fn only_a_value_with_more_than_an_error_has_content_beside_it() {
+        assert!(
+            has_content_beside_the_error(&Stage::recovered(
+                json!({ "error": {}, "equations": [] }),
+                "flagged",
+            )),
+            "an IR alongside the error is content to draw beside it",
+        );
+        assert!(
+            !has_content_beside_the_error(&Stage::err_with_details(json!({}), "failed")),
+            "a value that is only the error is not",
+        );
+        assert!(
+            !has_content_beside_the_error(&Stage::info("did not run")),
+            "and a stage with no value at all has nothing to draw beside",
+        );
+    }
 }

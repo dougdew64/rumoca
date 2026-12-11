@@ -116,7 +116,7 @@ Grep the symbol. Each is a short declaration that carries the idiom in a form yo
 | generic bound + `match` on `Result` + macro | `fn from_ser<T: serde::Serialize>(v: &T) -> Self` | [`hrw/src/worker.rs`](../src/worker.rs) | five lines that use six rows. See § 3 |
 | `?` | `let value_start = self.constant(0.0, span)?;` | [`rumoca-phase-solve/src/lower/scalar/builtins.rs`](../../crates/rumoca-phase-solve/src/lower/scalar/builtins.rs) | every `?` in that function is an early return of the error to the caller; the function's own `-> Result<…>` is what permits it |
 | `pub(crate)` | `pub(crate) fn record_cache_file_access` | [`rumoca-compile/src/cache.rs`](../../crates/rumoca-compile/src/cache.rs) | callable from anywhere inside `rumoca-compile`, invisible to `hrw` |
-| `Arc<Mutex<…>>` | `type CopySink = std::sync::Arc<std::sync::Mutex<Option<String>>>;` | [`hrw/src/app.rs`](../src/app.rs) | shared across threads, data reachable only through the lock |
+| `Arc<Mutex<…>>` | `type CopySink = std::sync::Arc<std::sync::Mutex<Option<String>>>;` | `hrw/src/app.rs` (the egui window, deleted 2026-12-11) | shared across threads, data reachable only through the lock |
 | `Arc<AtomicBool>` | `live_done: Arc<AtomicBool>` | [`hrw/src/playback.rs`](../src/playback.rs) | the C++ `std::atomic<bool>` behind a `shared_ptr` |
 | `#[cfg(feature = …)]` | `#[cfg(feature = "console_error_panic_hook")]` | [`rumoca-bind-wasm/src/lib.rs`](../../crates/rumoca-bind-wasm/src/lib.rs) | a Cargo *feature* is a named build flag; the item exists only when the feature is on |
 | `unsafe` at an FFI edge | `unsafe fn create_pipe` | [`hrw/src/worker.rs`](../src/worker.rs) | the doc comment above it says why: `libc::pipe` is a C function, and calling C is always `unsafe` because the Rust compiler cannot see its contract |
@@ -230,3 +230,6 @@ has no direct counterpart.
 Two entries in this table correct an earlier verbal version of it: `std::visit` *is* exhaustive
 (the earlier account said it was not), and reflection is *in* C++26 (the earlier account said
 proposed). If you find a third, the fix goes here and in the ledger, on the usual terms.
+
+<!-- The egui window was deleted on 2026-12-11; these files went with it. -->
+<!-- historical: hrw/src/app.rs -->

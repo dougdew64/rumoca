@@ -168,36 +168,6 @@ pub fn row_documentation(
     out
 }
 
-/// What a tree row's tooltip should say.
-///
-/// Three things, in decreasing generality, and the order matters: the field's
-/// own Rumoca documentation first (it is what a reader most often wants), then
-/// what a left-click will do, then what a right-click additionally offers.
-///
-/// **Appending rather than replacing** is the point. Discoverability must not
-/// cost the documentation already there — field help is the app's fast, no-AI
-/// tier, and burying it under interaction hints would trade a real answer for a
-/// hint about how to ask for one.
-///
-/// Every row is left-clickable, so the "point at" line is unconditional. Only
-/// rows naming a variable the model actually knows can be followed, so that
-/// line depends on `trackable`.
-pub(crate) fn row_hover(
-    doc: Option<&String>,
-    trackable: Option<&str>,
-    declared_at: Option<u32>,
-    equation: Option<&str>,
-) -> String {
-    let mut out = row_documentation(doc, declared_at, equation);
-    out.push_str(crate::POINT_AT_HOVER);
-    if let Some(name) = trackable {
-        out.push_str(&format!(
-            "\n\nRight-click to follow {name} through every stage."
-        ));
-    }
-    out
-}
-
 // Check whether a scalar leaf is a DefId that resolves to a *class* definition.
 // If so, return the class's fully-qualified Modelica name (e.g.,
 // "Modelica.Mechanics.Rotational.Inertia") — this becomes the target of the menu's
@@ -292,49 +262,6 @@ pub(crate) fn def_annotation(
     }
     // `DefInfo::label` returns "kind name" (e.g., "model Inertia").
     def_index.get(&scalar.as_u64()?).map(DefInfo::label)
-}
-
-// Single O(N) pre-pass: collect pointers to every Value node that is an
-// ancestor of a leaf matching `tracked`. During rendering, nodes in this
-// set get `default_open(true)` so the path to the tracked identifier is
-// fully expanded without re-running the subtree at every level.
-pub(crate) fn collect_tracked_ancestors(
-    value: &Value,
-    tracked: &str,
-    ancestors: &mut HashSet<*const Value>,
-) -> bool {
-    // `fold`, not `any`: `any` short-circuits at the first matching child, so
-    // later siblings were never visited and their ancestors never recorded —
-    // the tree opened the path to the *first* mention only. Every child must be
-    // run for every path to be openable.
-    let dominated = match value {
-        Value::Object(map) => map.iter().fold(false, |found, (k, v)| {
-            let here = if k == tracked {
-                true
-            } else if crate::identifier_index::is_prose_field(k) && matches!(v, Value::String(_)) {
-                // A prose field's string is human text, not code — see
-                // `is_prose_field`. Its contents must not drag the whole subtree
-                // open as though the identifier were mentioned there.
-                false
-            } else {
-                collect_tracked_ancestors(v, tracked, ancestors)
-            };
-            found || here
-        }),
-        Value::Array(arr) => arr.iter().fold(false, |found, v| {
-            let here = collect_tracked_ancestors(v, tracked, ancestors);
-            found || here
-        }),
-        Value::String(s) => {
-            crate::identifier_index::same_variable(s, tracked)
-                || crate::source_view::mentions_identifier(s, tracked)
-        }
-        _ => false,
-    };
-    if dominated {
-        ancestors.insert(value as *const Value);
-    }
-    dominated
 }
 
 /// For each variable, the class that declares it — when that is not the
@@ -521,11 +448,6 @@ impl TreeSource {
 
     pub fn def_index(&self, stage: StageKind) -> &BTreeMap<u64, DefInfo> {
         def_index_for(Some(stage), &self.def_index)
-    }
-
-    /// How many variables the model has that a tree can offer to follow.
-    pub fn variable_count(&self) -> Option<usize> {
-        self.known_variables.as_ref().map(HashSet::len)
     }
 }
 
@@ -714,58 +636,18 @@ pub fn row_details(
 
 #[cfg(test)]
 mod tests {
-    /// Interaction hints must never cost the field documentation.
-    ///
-    /// The field help is HRW's fast, no-AI tier — the answer a reader most
-    /// often wants. Replacing it with a hint about how to ask a question would
-    /// trade a real answer for directions to one.
+    /// The field's help comes first, and where the variable is declared is said only when
+    /// it is known. The DAE carries no source locations, so that line comes by name from
+    /// the identifier index, which is built from Parse.
     #[test]
-    fn row_hover_appends_to_field_help_rather_than_replacing_it() {
+    fn a_row_says_its_field_help_and_where_it_is_declared() {
         let doc = "The variable's causality: input, output, or none.".to_owned();
-
-        let with_doc = row_hover(Some(&doc), None, None, None);
-        assert!(
-            with_doc.starts_with(&doc),
-            "documentation comes first: {with_doc}"
-        );
-        assert!(
-            with_doc.contains("Point at"),
-            "and the gesture is still named: {with_doc}"
-        );
-
-        // Every row is left-clickable, so the point-at line is unconditional.
-        let bare = row_hover(None, None, None, None);
-        assert!(bare.contains("Point at"), "{bare}");
-        assert!(
-            !bare.contains("Right-click"),
-            "nothing to follow here: {bare}"
-        );
-        assert!(
-            !bare.contains("Declared at"),
-            "a row with no known declaration must not claim one: {bare}"
-        );
-
-        // **The declaration line, which is the whole point of the addition.**
-        //
-        // Doug could not relate a DAE tree node to the Modelica it came from, and
-        // the DAE IR carries no locations at all — so this line is recovered by
-        // *name* from the identifier index, which is built from Parse where the
-        // locations survive.
-        let located = row_hover(None, Some("w"), Some(7), None);
-        assert!(
-            located.contains("Declared at line 7"),
-            "the origin must be stated, and stated first: {located}"
-        );
-        assert!(
-            located.find("Declared at").unwrap() < located.find("Point at").unwrap(),
-            "where it came from precedes what you can do with it: {located}"
-        );
-
-        // Only rows naming a known variable offer the second verb.
-        let followable = row_hover(Some(&doc), Some("emf.phi"), None, None);
-        assert!(followable.starts_with(&doc));
-        assert!(followable.contains("Point at"));
-        assert!(followable.contains("follow emf.phi"), "{followable}");
+        let known = row_documentation(Some(&doc), Some(7), None);
+        assert!(known.starts_with(&doc), "{known}");
+        assert!(known.contains("Declared at line 7"), "{known}");
+        let unknown = row_documentation(Some(&doc), None, None);
+        assert!(!unknown.contains("Declared at"), "{unknown}");
+        assert!(row_documentation(None, None, None).is_empty());
     }
 
     /// A rendered equation leads the tooltip, is labelled as HRW's, and displaces nothing.
@@ -781,7 +663,7 @@ mod tests {
     #[test]
     fn a_rendered_equation_leads_the_tooltip_and_says_whose_it_is() {
         let doc = "Condition equations: c := f_c(relation(v)) (MLS B.1d).".to_owned();
-        let hover = row_hover(Some(&doc), None, None, Some("c[1] = h <= 0"));
+        let hover = row_documentation(Some(&doc), None, Some("c[1] = h <= 0"));
 
         assert!(
             hover.contains("c[1] = h <= 0"),
@@ -799,7 +681,7 @@ mod tests {
 
         // Without a rendering the tooltip is exactly what it was — no empty section, no
         // stray label. Most nodes in most stages take this path.
-        let plain = row_hover(Some(&doc), None, None, None);
+        let plain = row_documentation(Some(&doc), None, None);
         assert!(
             !plain.contains("HRW rendering"),
             "no label with nothing to label"
@@ -983,79 +865,6 @@ mod tests {
 
     // --- collect_tracked_ancestors ---
 
-    #[test]
-    fn collect_tracked_ancestors_finds_string_leaf() {
-        let tree = json!({"a": {"b": "target"}});
-        let mut set = HashSet::new();
-        let found = collect_tracked_ancestors(&tree, "target", &mut set);
-        assert!(found);
-        assert!(set.contains(&(&tree as *const Value)));
-    }
-
-    #[test]
-    fn collect_tracked_ancestors_finds_nested_match() {
-        let inner = json!({"name": "h"});
-        let tree = json!({"components": [inner]});
-        let mut set = HashSet::new();
-        let found = collect_tracked_ancestors(&tree, "h", &mut set);
-        assert!(found);
-        assert!(
-            set.len() >= 2,
-            "root and at least one intermediate should be in the set"
-        );
-    }
-
-    #[test]
-    fn collect_tracked_ancestors_returns_false_when_absent() {
-        let tree = json!({"a": 1, "b": "other"});
-        let mut set = HashSet::new();
-        let found = collect_tracked_ancestors(&tree, "missing", &mut set);
-        assert!(!found);
-        assert!(set.is_empty());
-    }
-
-    #[test]
-    fn collect_tracked_ancestors_matches_object_key() {
-        let tree = json!({"h": 42});
-        let mut set = HashSet::new();
-        let found = collect_tracked_ancestors(&tree, "h", &mut set);
-        assert!(found);
-    }
-
-    #[test]
-    fn collect_tracked_ancestors_finds_mentions_lexically() {
-        let mut set = HashSet::new();
-        assert!(
-            collect_tracked_ancestors(&json!({"eq": "der(h) - v"}), "h", &mut set),
-            "`der(h) - v` mentions h"
-        );
-        // The point of using the lexer rather than a substring search: `h` is
-        // part of `height`, not a mention of it.
-        set.clear();
-        assert!(
-            !collect_tracked_ancestors(&json!({"eq": "height - v"}), "h", &mut set),
-            "`height` is one identifier, not a mention of h"
-        );
-    }
-
-    /// `Real h "height of h"` must not read as a use of `h`.
-    ///
-    /// The description is prose about the variable, not code referring to it,
-    /// so tracking `h` must neither highlight it nor expand the path to it.
-    #[test]
-    fn collect_tracked_ancestors_ignores_prose_fields() {
-        for field in crate::identifier_index::PROSE_FIELDS {
-            let tree = json!({ *field: "height of h" });
-            let mut set = HashSet::new();
-            let found = collect_tracked_ancestors(&tree, "h", &mut set);
-            assert!(
-                !found,
-                "{field} is prose; a name inside it is not a mention"
-            );
-            assert!(set.is_empty(), "{field} must not drag its ancestors open");
-        }
-    }
-
     /// Trackability is decided by the model, not by the shape of the string.
     ///
     /// The first implementation accepted anything that *looked* like a dotted
@@ -1104,26 +913,6 @@ mod tests {
     fn trackable_name_offers_nothing_without_a_model() {
         let opts = TreeOptions::default();
         assert!(trackable_name("name", &json!("h"), &opts).is_none());
-    }
-
-    /// The exclusion is by field, not by content — code-bearing strings must
-    /// still match, or tracking stops working where it matters most.
-    #[test]
-    fn collect_tracked_ancestors_still_matches_code_fields() {
-        let tree = json!({ "equation": "der(h) - v", "description": "height of h" });
-        let mut set = HashSet::new();
-        assert!(
-            collect_tracked_ancestors(&tree, "h", &mut set),
-            "the equation still mentions h even though the description is ignored"
-        );
-    }
-
-    #[test]
-    fn collect_tracked_ancestors_rejects_substring_in_key() {
-        let tree = json!({"height": 1.0});
-        let mut set = HashSet::new();
-        let found = collect_tracked_ancestors(&tree, "h", &mut set);
-        assert!(!found, "key 'height' should not match tracked 'h'");
     }
 
     // --- header / header_tracked ---
@@ -1238,5 +1027,118 @@ mod tests {
             declared.is_some_and(|l| l.contains("Real h")),
             "{declared:?}"
         );
+    }
+
+    /// `src.V` is not declared in the specimen — it is a parameter of `src`'s
+    /// type. Resolving the component gives the class that declares it, which
+    /// turns "not declared in this specimen" into a navigable answer.
+    #[test]
+    fn declaring_classes_resolves_a_component_type() {
+        use crate::equation_sheet::{ClassifiedVariable, EquationSheet};
+
+        let stages = StageBundle {
+            resolve: crate::worker::Stage::ok(serde_json::json!({
+                "components": {
+                    "src": { "type_def_id": 6005 },
+                    "plain": { "type_def_id": 4047 },
+                }
+            })),
+            ..Default::default()
+        };
+        let mut def_index = BTreeMap::new();
+        def_index.insert(
+            6005u64,
+            DefInfo {
+                name: "Modelica.Electrical.Analog.Sources.ConstantVoltage".to_owned(),
+                kind: crate::worker::DefKind::Class,
+                class_type: Some("model".to_owned()),
+                file_name: None,
+                line: None,
+            },
+        );
+        // A non-class definition must not be offered as a declaring class.
+        def_index.insert(
+            4047u64,
+            DefInfo {
+                name: "Modelica.Units.SI.Voltage".to_owned(),
+                kind: crate::worker::DefKind::Definition,
+                class_type: None,
+                file_name: None,
+                line: None,
+            },
+        );
+
+        let var = |name: &str| ClassifiedVariable {
+            name: name.to_owned(),
+            kind: "parameter",
+            unit: None,
+            description: None,
+            start: None,
+            derivative_evidence: None,
+        };
+        let sheet = EquationSheet {
+            variables: vec![var("src.V"), var("plain.x"), var("h"), var("nosuch.y")],
+            ..Default::default()
+        };
+
+        let map = crate::tree_facts::declaring_classes(&stages, &def_index, Some(&sheet));
+        assert_eq!(
+            map.get("src.V").map(String::as_str),
+            Some("Modelica.Electrical.Analog.Sources.ConstantVoltage")
+        );
+        assert!(
+            !map.contains_key("plain.x"),
+            "a non-class DefId is not a declaring class"
+        );
+        assert!(
+            !map.contains_key("h"),
+            "an unqualified name has no component to resolve"
+        );
+        assert!(
+            !map.contains_key("nosuch.y"),
+            "unknown components resolve to nothing"
+        );
+    }
+
+    /// Parse has no stage before it; Instantiate is compared with Resolve.
+    #[test]
+    fn the_stage_before_is_what_a_change_is_measured_from() {
+        let stages = StageBundle {
+            resolve: crate::worker::Stage::ok(serde_json::json!({})),
+            ..Default::default()
+        };
+        assert!(previous_value(StageKind::Parse, &stages, None).is_none());
+        assert!(previous_value(StageKind::Instantiate, &stages, None).is_some());
+    }
+
+    /// **The def index labels only the Resolve stage, whose tree issued its ids.** The
+    /// compile instantiates from a tree with its own DefId numbering, so in Drivetrain
+    /// Instantiate's DefId 104 is `emf` while the index's 104 is Resolve's `src`. Every
+    /// other stage, and a capture with no stage, gets an empty index. Must-fire: handing
+    /// the index to every stage, as the inspector and bridge did until 2026-12-04, fails.
+    #[test]
+    fn the_def_index_labels_only_the_stage_that_issued_it() {
+        let mut index = BTreeMap::new();
+        index.insert(
+            104,
+            DefInfo {
+                name: "src".to_owned(),
+                kind: crate::worker::DefKind::Definition,
+                class_type: None,
+                file_name: None,
+                line: None,
+            },
+        );
+        assert_eq!(def_index_for(Some(StageKind::Resolve), &index).len(), 1);
+        for stage in [
+            StageKind::Parse,
+            StageKind::Instantiate,
+            StageKind::Typecheck,
+            StageKind::Flatten,
+            StageKind::Dae,
+        ] {
+            assert!(def_index_for(Some(stage), &index).is_empty(), "{stage:?}");
+        }
+        assert!(def_index_for(None, &index).is_empty());
     }
 }

@@ -224,14 +224,6 @@ fn restart_tolerance(t: f64) -> f64 {
     1e-9 * t.abs().max(1.0)
 }
 
-/// The step covering time `x` — **the latest one**, in the order the solver took them.
-///
-/// Where a restart overlaps an earlier step, the later step is the one the trajectory was
-/// finally computed from, so it is the honest answer for a cursor there.
-pub(crate) fn step_at(rows: &[StepRow], x: f64) -> Option<usize> {
-    rows.iter().rposition(|r| r.start <= x && x <= r.t)
-}
-
 /// If integration later restarted from inside step `i`, the time it restarted from.
 pub(crate) fn restarted_inside(rows: &[StepRow], i: usize) -> Option<f64> {
     let end = rows.get(i)?.t;
@@ -505,29 +497,6 @@ mod tests {
             "the last run restarted nowhere"
         );
         assert!(run_drawings(&[], |r| r.h).is_empty());
-    }
-
-    /// **The cursor finds the step under it, and a cut-back step says so.**
-    #[test]
-    fn hovering_finds_the_step_under_the_cursor_and_names_a_restart() {
-        let steps = first_bounce();
-        // Only step 1 covers 0.44: before the bounce, after step 0.
-        assert_eq!(step_at(&steps, 0.44), Some(1));
-        // Past the bounce, the restart's steps cover it too, and the latest one wins.
-        assert_eq!(step_at(&steps, 0.45158), Some(4));
-        assert_eq!(step_at(&steps, 0.9), None);
-
-        let label = solver_step_label(&steps, step_at(&steps, 0.44), (0.44, 3.0));
-        assert!(label.contains("step 1 of 5"), "{label}");
-        assert!(
-            label.contains("integration restarted inside this step, at t = 0.451524"),
-            "the step that overshot the bounce must say it was gone back over:\n{label}",
-        );
-        let plain = solver_step_label(&steps, Some(0), (0.0, 0.0));
-        assert!(
-            !plain.contains("restarted"),
-            "an ordinary step says nothing:\n{plain}"
-        );
     }
 
     /// **The label reports one step size, and names which one it is.**

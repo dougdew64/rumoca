@@ -360,3 +360,5 @@ default now, and that is the property to preserve.
    region menu would never open, and the row menu would answer for it. Nothing reports this; it
    was found once by reading the trail and once by reading `model_list.rs` before wrapping it.
 
+<!-- The egui window was deleted on 2026-12-11; these files went with it. -->
+<!-- historical: src/app/tests.rs -->

@@ -8,7 +8,6 @@
 
 use std::collections::HashMap;
 
-use eframe::egui;
 use rumoca_core::{SourceId, Span};
 use rumoca_ir_dae as dae;
 
@@ -358,7 +357,7 @@ impl EquationCategory {
         }
     }
 
-    pub fn color(self) -> egui::Color32 {
+    pub fn color(self) -> crate::colors::Colour {
         match self {
             Self::Component => crate::colors::EQ_CAT_COMPONENT,
             Self::Connection => crate::colors::EQ_CAT_CONNECTION,

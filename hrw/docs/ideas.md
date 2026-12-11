@@ -5146,7 +5146,7 @@ done about it.
 
 ### The defect
 
-`App::live_debug_poll` ([`../src/app.rs`](../src/app.rs)) treats the two outcomes of the
+`App::live_debug_poll` (`../src/app.rs` (the egui window, deleted 2026-12-11)) treats the two outcomes of the
 handshake as one:
 
 ```rust
@@ -7298,3 +7298,5 @@ and gathered items recording what was being found.
 **Relates to:** `src/find_bar.rs`, #93 (the source view), #94 (walk-throughs), `docs/tech-debt.md`
 item 16 (references by number), `docs/upstream-issues.md` E3.
 
+<!-- The egui window was deleted on 2026-12-11; these files went with it. -->
+<!-- historical: src/find_bar.rs -->
