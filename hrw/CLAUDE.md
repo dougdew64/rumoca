@@ -608,7 +608,8 @@ the next phase touches — is procedure and lives there.
 >
 > **Every function and every test of the egui window has its counterpart** (2026-12-10).
 > Doug ran it from VS Code that day, is very happy with how it looks and feels, and stepped
-> a replay to its end. What is left needs him: a build and run on Windows. **Deleting egui waits for his word**; the tests
+> a replay to its end. What is left needs him: a build and run on Windows. **His order (2026-12-10): he tests the window in
+> detail from 2026-12-11, we fix each defect he finds, and only then is egui deleted.** The tests
 > marked *moves unchanged* in the list then move out of egui's files. Bring his window to a
 > view with a `follow` list in `screenshot-request.json` (the reply has no picture on Linux);
 > look at a view yourself with `shot`, which takes the same `hrw://` links, or `all`.
