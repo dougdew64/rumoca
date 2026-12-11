@@ -306,6 +306,30 @@ mod tests {
         assert_eq!(count_label(None), "no IR");
     }
 
+    /// Where a name comes from, said differently for each place: a `pre` value carries the
+    /// line of the variable it is made from, which is not its own.
+    #[test]
+    fn a_name_is_said_to_come_from_where_it_does() {
+        let mut index = IdentifierIndex::default();
+        for name in ["h", "__pre__.h"] {
+            let variable = crate::identifier_index::IndexedVariable {
+                name: name.to_owned(),
+                kind: "algebraic",
+                source_byte_range: (0, 0),
+                source_line: 41,
+                def_id: None,
+                description: None,
+            };
+            index.variables.insert(name.to_owned(), variable);
+        }
+        let classes = HashMap::from([("m.w".to_owned(), "Lib.DC".to_owned())]);
+        let of = |name: &str| Declaration::of(name, Some(&index), &classes);
+        assert!(of("__pre__.h").label().contains("generated: pre(h)"));
+        assert!(of("h").label().contains("declared at line 41"));
+        assert!(matches!(of("m.w"), Declaration::Class(class) if class == "Lib.DC"));
+        assert!(of("m.v").label().contains("not declared"));
+    }
+
     /// **The arrows walk every match in pipeline order and wrap**, crossing from
     /// one stage to the next; back from the start goes to the last.
     #[test]

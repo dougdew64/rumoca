@@ -56,6 +56,7 @@ use serde_json::Value;
 
 use crate::frame;
 use crate::plots::Plots;
+use crate::selection::{Area, Selection};
 use crate::session::{Asked, PageJob, Run, Session};
 use crate::settings::Settings;
 use crate::text_field::{self, FieldEvent, TextField};
@@ -108,6 +109,8 @@ actions!(
         NormalSize,
         /// Close the dialog or the menu that is open.
         Close,
+        /// Copy the selected text.
+        Copy,
         /// Leave HRW.
         Quit,
     ]
@@ -127,6 +130,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-+", Larger, None),
         KeyBinding::new("ctrl--", Smaller, None),
         KeyBinding::new("ctrl-0", NormalSize, None),
+        KeyBinding::new("ctrl-c", Copy, None),
         KeyBinding::new("escape", Close, None),
         KeyBinding::new("ctrl-q", Quit, None),
     ]);
@@ -189,6 +193,7 @@ pub struct HrwWindow {
     /// Whether *What went wrong* is unfolded.
     show_errors: bool,
     log_rows: Vec<LogRow>,
+    log_area: Area,
     log_entries_taken: usize,
     log_longest: usize,
     log_scroll: UniformListScrollHandle,
@@ -287,6 +292,7 @@ impl HrwWindow {
             lit_lines: Vec::new(),
             show_errors: true,
             log_rows: Vec::new(),
+            log_area: Area::new(log::LOG_AREA),
             log_entries_taken: 0,
             log_longest: 0,
             log_scroll: UniformListScrollHandle::new(),
@@ -335,8 +341,10 @@ impl HrwWindow {
         self.stay_on_log = false;
         self.plots = None;
         self.log_rows.clear();
+        self.log_area = Area::new(log::LOG_AREA);
         self.log_entries_taken = 0;
         self.log_longest = 0;
+        self.write_run(None);
         self.end_live();
         self.drop_views();
         self.session.open(asked);
@@ -357,6 +365,11 @@ impl HrwWindow {
             hrw::diagnostics::record_action("compiled", self.status());
             self.renew_point(cx);
             self.renew_found(cx);
+            // A library file holds many classes, so it opens at the one asked for.
+            if let Some(line) = job.compiled.library_line {
+                self.source_mark = Some(line);
+                self.scroll_source_to(line);
+            }
             for tree in self.trees.values() {
                 tree.update(cx, |tree, cx| tree.show(job.compiled.clone(), cx));
             }
@@ -373,10 +386,22 @@ impl HrwWindow {
             });
         }
         if was_running && self.session.run != Run::Going {
+            let ran = self.session.ran.clone();
+            self.write_run(ran.as_ref().and_then(|ran| ran.result.as_ref().ok()));
             self.run_ended(cx);
         }
         self.take_in_log();
         cx.notify();
+    }
+
+    /// Keep the bridge's `simulation.json` in step with the run: there is one exactly when
+    /// the model on screen has a finished, successful run. Claude reads runs there, and the
+    /// last model's would pass for this one's.
+    fn write_run(&mut self, run: Option<&hrw::worker::SimData>) {
+        let body = run.map(|run| run.to_bridge_json(run.t_end));
+        if let Err(problem) = bridge::write_stages(&[("simulation", body.as_ref())]) {
+            self.notice = Some(format!("The run was not written for Claude: {problem}"));
+        }
     }
 
     /// Build the page's data away from this thread, so a large model does not freeze the
@@ -405,6 +430,7 @@ impl HrwWindow {
 
     fn select(&mut self, tab: Tab, cx: &mut Context<Self>) {
         // The reader has gone elsewhere.
+        Selection::clear(cx);
         self.goal = None;
         self.leave_classes();
         self.tab = tab;
@@ -563,6 +589,7 @@ impl HrwWindow {
     pub fn simulate(&mut self, cx: &mut Context<Self>) {
         if self.session.can_simulate() {
             self.session.simulate();
+            self.write_run(None);
             self.plots = None;
             self.select(Tab::Stage(StageKind::Simulation), cx);
         }
@@ -771,7 +798,11 @@ impl Render for HrwWindow {
             .on_action(cx.listener(|this, _: &Larger, _, cx| this.change_scale(Some(0.05), cx)))
             .on_action(cx.listener(|this, _: &Smaller, _, cx| this.change_scale(Some(-0.05), cx)))
             .on_action(cx.listener(|this, _: &NormalSize, _, cx| this.change_scale(None, cx)))
-            .on_action(cx.listener(|this, _: &Close, _, cx| this.show_dialog(None, cx)))
+            .on_action(|_: &Copy, _, cx| Selection::copy(cx))
+            .on_action(cx.listener(|this, _: &Close, _, cx| {
+                this.show_dialog(None, cx);
+                Selection::clear(cx);
+            }))
             .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
             .on_mouse_move(cx.listener(Self::drag))
             .on_mouse_up(
@@ -809,6 +840,7 @@ impl Render for HrwWindow {
                         None => line.text_color(rgb(theme::WEAK)).child(self.status()),
                     }),
             )
+            .children(self.selection_menu(cx))
             .children(self.dialog_body(cx));
         frame::around(
             self.decorations(window),
@@ -862,9 +894,9 @@ fn strings(v: &Value) -> Vec<String> {
 }
 
 /// One paragraph per line, narrow enough to read.
-fn paragraphs(lines: Vec<String>) -> Vec<gpui::Div> {
+fn paragraphs(lines: Vec<String>, area: &Area, cx: &App) -> Vec<gpui::Div> {
     lines
         .into_iter()
-        .map(|line| div().max_w(theme::size(860.0)).child(line))
+        .map(|line| area.words(line, cx).max_w(theme::size(860.0)))
         .collect()
 }

@@ -218,3 +218,106 @@ fn singularity(error: &Value) -> Vec<Block> {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn heading(error: &Value, stage: StageKind) -> String {
+        match blocks(error, stage).remove(0) {
+            Block::Heading(text) => text,
+            other => panic!("the first block is {other:?}"),
+        }
+    }
+
+    /// *Singular* is a different failure in each stage, and is named for it.
+    #[test]
+    fn a_singularity_is_named_for_its_stage() {
+        let error = json!({ "kind": "singular" });
+        for (stage, says) in [
+            (StageKind::Structural, "Structural singularity"),
+            (StageKind::Initialization, "Initialization singularity"),
+            (
+                StageKind::IndexReduction,
+                "Still singular after index reduction",
+            ),
+        ] {
+            assert_eq!(heading(&error, stage), says);
+        }
+        assert_eq!(heading(&json!({}), StageKind::Flatten), "Flatten error");
+    }
+
+    /// Three of a singularity's four counts invite the reader to work out the fourth,
+    /// which would be a number the compiler never gave: all four, or none.
+    #[test]
+    fn the_four_counts_come_together_or_not_at_all() {
+        let mut error = json!({
+            "kind": "singular", "n_equations": 5, "n_unknowns": 6, "n_matched": 5,
+            "rank_deficiency": 1,
+        });
+        let labels = |error: &Value| -> Vec<&'static str> {
+            let label = |b| match b {
+                Block::Fact { label, .. } => Some(label),
+                _ => None,
+            };
+            let all = blocks(error, StageKind::Structural);
+            all.into_iter().filter_map(label).collect()
+        };
+        let whole = labels(&error);
+        for label in ["Equations", "Unknowns", "Matched", "Rank deficiency"] {
+            assert!(whole.contains(&label), "{label}: {whole:?}");
+        }
+        error
+            .as_object_mut()
+            .expect("an object")
+            .remove("rank_deficiency");
+        assert_eq!(labels(&error), [""; 0]);
+    }
+
+    /// What the compiler did not write makes no block.
+    #[test]
+    fn nothing_is_made_up() {
+        let error = json!({ "kind": "typecheck", "message": "unknown component `x`" });
+        assert_eq!(
+            blocks(&error, StageKind::Flatten),
+            [
+                Block::Heading("Flatten error".to_owned()),
+                Block::Message("unknown component `x`".to_owned()),
+            ]
+        );
+    }
+
+    /// Only a stage that has an error to explain is explained.
+    #[test]
+    fn a_stage_without_an_error_has_none_to_show() {
+        let failed = Stage::err_with_details(json!({ "kind": "singular" }), "boom");
+        assert!(error_of(&failed).is_some());
+        assert!(!has_content_beside_the_error(&failed));
+        assert!(error_of(&Stage::ok(json!({ "blocks": [] }))).is_none());
+        assert!(error_of(&Stage::default()).is_none());
+    }
+
+    /// A model index reduction made solvable is a good model, and no line of it is blamed.
+    #[test]
+    fn only_a_model_beyond_rescue_is_blamed() {
+        let mut stages = StageBundle {
+            structural: Stage::ok(json!({ "error": { "kind": "singular" } })),
+            index_reduction: Stage::ok(json!({ "blocks": [] })),
+            ..Default::default()
+        };
+        assert_eq!(blamed_lines(&stages), []);
+        stages.index_reduction = Stage::ok(json!({ "error": {
+            "kind": "singular",
+            "unmatched_unknown_locations": [
+                { "unknown": "gnd.p.i", "location": { "line": 9 } },
+            ],
+        }}));
+        let blamed = blamed_lines(&stages);
+        assert_eq!(blamed.len(), 1);
+        assert!(
+            blamed[0].0 == 9 && blamed[0].1.contains("ill-posed"),
+            "{blamed:?}"
+        );
+    }
+}

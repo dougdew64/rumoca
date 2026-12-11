@@ -13,6 +13,7 @@ use hrw::asking::{
 use hrw::bridge::{self, AskRequest, Seg};
 use hrw::colors::{self, rgb24};
 use hrw::diagnostics;
+use hrw::pointing::PointOrigin;
 use serde_json::json;
 
 /// What the Question Bar holds.
@@ -109,12 +110,58 @@ impl HrwWindow {
             ),
         };
         diagnostics::record_action("point-at", format!("in {}", self.stage.name()));
+        let stage = (!matches!(kind, PointKind::ClassNode { .. })).then_some(self.stage);
+        let shown = target.clone();
+        self.set_point(target, &shown, kind, stage, request, cx);
+    }
+
+    /// Make the selected text the subject of the next question.
+    pub fn point_at_selection(&mut self, cx: &mut Context<Self>) {
+        let text = Selection::text(cx);
+        if text.trim().is_empty() {
+            return;
+        }
+        let origin = match Selection::area(cx).as_ref() {
+            source::SOURCE_AREA => PointOrigin::SpecimenSource,
+            log::LOG_AREA => PointOrigin::Log,
+            crate::markdown::NOTE_AREA => PointOrigin::SpecimenPurpose,
+            _ => PointOrigin::StagePane {
+                stage: self.stage,
+                sub_view: self.sub_view_slug(),
+            },
+        };
+        diagnostics::record_action("point-at-selection", origin.describe());
+        Selection::close_menu(cx);
+        let shown = quoted(&text);
+        // It is in no stage's result, so it claims none.
+        self.set_point(
+            text,
+            &shown,
+            PointKind::Selection { origin },
+            None,
+            None,
+            cx,
+        );
+        if self.notice.is_none() {
+            self.notice = Some(format!("pointing at {shown} \u{2014} now ask about it"));
+        }
+    }
+
+    fn set_point(
+        &mut self,
+        target: String,
+        shown: &str,
+        kind: PointKind,
+        stage: Option<StageKind>,
+        request: Option<AskRequest>,
+        cx: &mut Context<Self>,
+    ) {
         let seq = self.asking.next_seq();
         self.asking.pointed_at = Some(PointedAt {
             seq,
-            target: target.clone(),
-            stage: (!matches!(kind, PointKind::ClassNode { .. })).then_some(self.stage),
+            target,
             kind,
+            stage,
             request,
         });
         self.write_context(None, cx);
@@ -124,8 +171,37 @@ impl HrwWindow {
             Some(e) => Err(std::io::Error::other(e.clone())),
             None => Ok(PathBuf::new()),
         };
-        self.notice = status_line(seq, &target, request, result);
+        self.notice = status_line(seq, shown, request, result);
         cx.notify();
+    }
+
+    /// What a right click on selected text offers.
+    pub(super) fn selection_menu(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        let at = cx.try_global::<Selection>()?.menu?;
+        let entries = menu_box("selection-menu")
+            .on_mouse_down_out(|_, _, cx| Selection::close_menu(cx))
+            .child(
+                menu_item("copy-selection", "Copy", Some("Ctrl+C"), true).on_click(|_, _, cx| {
+                    Selection::copy(cx);
+                    Selection::close_menu(cx);
+                }),
+            )
+            .child(
+                menu_item("point-at-selection", "Point at selection", None, true)
+                    .tooltip(tip(
+                        "Make this text the subject of your next question, then ask in the chat.",
+                    ))
+                    .on_click(cx.listener(|this, _, _, cx| this.point_at_selection(cx))),
+            );
+        Some(gpui::deferred(
+            gpui::anchored()
+                .position(at + gpui::point(px(2.0), px(2.0)))
+                .snap_to_window()
+                .child(entries),
+        ))
     }
 
     /// Stop pointing. Claude keeps the standing context only.
@@ -241,10 +317,8 @@ impl HrwWindow {
 
     // ---- What the prompt hook and a crash file read ----
 
-    /// Keep `session.json` describing this window. Called as the window is drawn; it
-    /// writes only when something was done since the last time.
-    pub(super) fn record_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.publish_view();
+    /// What this window is showing, as `session.json` and a crash file have it.
+    pub fn snapshot(&self) -> Value {
         let compiled = self.session.compiled.as_ref();
         let model = compiled.and_then(|c| c.model.clone());
         let published = self.published.as_ref().map(|(view, _)| view.clone());
@@ -255,7 +329,7 @@ impl HrwWindow {
                 .map(|(name, value)| json!({ "stage": name, "has_ir": value.is_some() }))
                 .collect::<Vec<_>>()
         });
-        diagnostics::set_snapshot(json!({
+        json!({
             "window": "gpui",
             "specimen": self.session.asked.as_ref().map(Asked::id),
             "model": model,
@@ -284,7 +358,16 @@ impl HrwWindow {
             },
             "stages": stages,
             "counts": { "log_entries": self.session.log.len() },
-        }));
+        })
+    }
+
+    /// Keep `session.json` describing this window. Called as the window is drawn; it
+    /// writes only when something was done since the last time.
+    pub(super) fn record_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.publish_view();
+        diagnostics::set_snapshot(self.snapshot());
+        let compiled = self.session.compiled.as_ref();
+        let model = compiled.and_then(|c| c.model.clone());
         // Written before drawing, so that a death while drawing leaves a record of what
         // was being drawn.
         diagnostics::begin_render(format!(
@@ -360,7 +443,10 @@ impl HrwWindow {
                         .truncate()
                         .font_family(theme::MONO)
                         .text_color(rgb(point_colour))
-                        .child(point.target.clone()),
+                        .child(match point.kind {
+                            PointKind::Selection { .. } => quoted(&point.target),
+                            _ => point.target.clone(),
+                        }),
                 )
                 .children(elsewhere.map(|s| weak(format!("in {}", s.name())).flex_none()))
                 .when(point.request.is_some(), |r| {
@@ -432,6 +518,18 @@ impl HrwWindow {
                     ),
             )
     }
+}
+
+/// Selected text on one line, and no longer than the bar has room for. Claude gets all of it.
+fn quoted(text: &str) -> String {
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let short: String = flat.chars().take(60).collect();
+    let more = if short.len() < flat.len() {
+        "\u{2026}"
+    } else {
+        ""
+    };
+    format!("\u{201c}{short}{more}\u{201d}")
 }
 
 /// The tree's own clicks, as points.

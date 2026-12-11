@@ -113,7 +113,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**108 modules, 117,309 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**108 modules, 117,439 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -184,8 +184,8 @@ showing 48 equations. They are derived now, and
 | `promote.rs` | 452 |
 | `index_reduction_view.rs` | 435 |
 | `sweep_watchdog.rs` | 430 |
+| `finding.rs` | 426 |
 | `gate_policy.rs` | 408 |
-| `finding.rs` | 402 |
 | `find_bar.rs` | 400 |
 | `simulation_view.rs` | 398 |
 | `live_debug.rs` | 395 |
@@ -197,6 +197,7 @@ showing 48 equations. They are derived now, and
 | `report_matrix.rs` | 366 |
 | `colors.rs` | 360 |
 | `pointing.rs` | 335 |
+| `error_blocks.rs` | 323 |
 | `machine_policy.rs` | 311 |
 | `report_plot.rs` | 308 |
 | `equation_text.rs` | 301 |
@@ -205,9 +206,8 @@ showing 48 equations. They are derived now, and
 | `report.rs` | 265 |
 | `test_support.rs` | 234 |
 | `log_view.rs` | 229 |
+| `compiled.rs` | 222 |
 | `worker/test_msl.rs` | 221 |
-| `error_blocks.rs` | 220 |
-| `compiled.rs` | 219 |
 | `autoplay.rs` | 215 |
 | `models.rs` | 208 |
 | `simplify_readable.rs` | 200 |
@@ -225,7 +225,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **117,309** |
+| **total** | **117,439** |
 <!-- END GENERATED module-sizes -->
 
 

@@ -606,6 +606,13 @@ the next phase touches — is procedure and lives there.
 > from there. `cargo run --example shot` draws any tab to a picture with no screen; look at
 > one, small and large, before telling Doug a view is ready.
 >
+> **Every function and every test of the egui window has its counterpart** (2026-12-10).
+> What is left needs Doug: his own use of it on Fedora, one Debug press with VS Code's
+> debugger, and a build and run on Windows. **Deleting egui waits for his word**; the tests
+> marked *moves unchanged* in the list then move out of egui's files. Bring his window to a
+> view with a `follow` list in `screenshot-request.json` (the reply has no picture on Linux);
+> look at a view yourself with `shot`, which takes the same `hrw://` links, or `all`.
+>
 > ### ⟶ NEXT: REPORT PARITY — THE FIRST PASS OVER EVERY STAGE IS DONE (Doug, 2026-12-04)
 >
 > **Each stage view was rebuilt under charter Decisions 21 and 22**: the stage's

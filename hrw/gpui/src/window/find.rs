@@ -233,16 +233,22 @@ impl HrwWindow {
         let declared = state.name.is_some().then(|| self.declaration());
         let declared = declared.map(|d| {
             let class = match &d {
-                Declaration::Class(class) => format!(" {class}"),
-                _ => String::new(),
+                Declaration::Class(class) => Some(class.clone()),
+                _ => None,
             };
+            let link = class.map(|class| {
+                let name = class.clone();
+                crate::widgets::link("declaring-class", class)
+                    .on_click(cx.listener(move |this, _, _, cx| this.go_to_class(&name, cx)))
+            });
             div()
                 .id("declared")
+                .flex()
+                .gap_1()
                 .text_color(rgb(theme::WEAK))
-                .when_some(d.hover().filter(|_| class.is_empty()), |t, hover| {
-                    t.tooltip(tip(hover))
-                })
-                .child(format!("{}{class}", d.label()))
+                .when_some(d.hover(), |t, hover| t.tooltip(tip(hover)))
+                .child(d.label())
+                .children(link)
         });
         div()
             .debug_selector(|| "find-bar".into())

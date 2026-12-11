@@ -95,14 +95,25 @@ fn every_counterpart_on_the_list_exists() {
     let list = read("docs/gpui-port.md");
     let mut checked = 0;
     for line in list.lines().filter(|l| l.starts_with("- [x] `")) {
-        for file in ["tests/window.rs", "src/session.rs"] {
+        // As the list writes each file, and where it is.
+        for (file, at) in [
+            ("tests/window.rs", "gpui/tests/window.rs"),
+            ("src/session.rs", "gpui/src/session.rs"),
+            ("error_blocks.rs", "src/error_blocks.rs"),
+            ("finding.rs", "src/finding.rs"),
+            ("live_debug.rs", "src/live_debug.rs"),
+            ("models.rs", "src/models.rs"),
+        ] {
             let Some((_, rest)) = line.split_once(&format!("`{file}`: ")) else {
                 continue;
             };
-            let name = rest.split([' ', '(', ',']).next().unwrap_or_default();
+            let name = rest.split([' ', '(', ',', ';']).next().unwrap_or_default();
+            if name == "NO_LIBRARY" || name == "LiveKind::refusal" {
+                continue; // a sentence or a rule, not a test
+            }
             assert!(
-                read(&format!("gpui/{file}")).contains(&format!("fn {name}()")),
-                "{line}: no such test in gpui/{file}",
+                read(at).contains(&format!("fn {name}()")),
+                "{line}: no such test in {at}",
             );
             checked += 1;
         }
