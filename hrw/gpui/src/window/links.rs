@@ -8,6 +8,7 @@
 use super::*;
 use hrw::bridge::Seg;
 use hrw::links::{self, FloatingWindow, HrwLink, SubView};
+use hrw::models::{SPECIMEN_DIR, Specimens};
 
 /// Where a link leads, once the model it speaks of has compiled.
 pub(super) struct Goal {
@@ -63,27 +64,13 @@ impl HrwWindow {
         }
         let slug = |view: SubView| view.slug().to_owned();
         match action {
-            HrwLink::LoadSpecimen(name) => match self.specimen(&name) {
-                Some(file) => {
-                    self.open_unless_open(Asked::File(file), cx);
-                }
-                // A qualified name has dots, and a specimen's has none.
-                None if name.contains('.') => {
-                    self.open_unless_open(Asked::Library(name), cx);
-                }
-                None => self.notice = Some(links::no_such_model(&name)),
-            },
+            HrwLink::LoadSpecimen(name) => {
+                self.open_by_name(name, cx);
+            }
             HrwLink::LoadAndSwitch(name, stage, view) => {
-                let asked = match self.specimen(&name) {
-                    Some(file) => Asked::File(file),
-                    None if name.contains('.') => Asked::Library(name),
-                    None => {
-                        self.notice = Some(links::no_such_model(&name));
-                        return;
-                    }
-                };
-                self.open_unless_open(asked, cx);
-                self.go(stage, view.map(slug), Then::Look, cx);
+                if self.open_by_name(name, cx) {
+                    self.go(stage, view.map(slug), Then::Look, cx);
+                }
             }
             HrwLink::SwitchStage(stage, view) => self.go(stage, view.map(slug), Then::Look, cx),
             HrwLink::AimAtEquation(stage, view, equation) => {
@@ -123,8 +110,28 @@ impl HrwWindow {
     /// The file of a specimen, by its model's name. Looks at the folder each time, so one
     /// written a moment ago is found.
     fn specimen(&self, name: &str) -> Option<PathBuf> {
-        let found = hrw::models::Specimens::scan(&self.settings.specimens);
+        let found = Specimens::scan(SPECIMEN_DIR);
         found.find(name).map(std::path::Path::to_owned)
+    }
+
+    /// Open the model a link names, and say whether there is one.
+    fn open_by_name(&mut self, name: String, cx: &mut Context<Self>) -> bool {
+        let found = Specimens::scan(SPECIMEN_DIR);
+        let asked = match found.find(&name) {
+            Some(file) => Asked::File(file.to_owned()),
+            // A qualified name has dots, and a specimen's has none.
+            None if name.contains('.') => Asked::Library(name.clone()),
+            None => {
+                self.notice = Some(links::no_such_model(&name));
+                return false;
+            }
+        };
+        self.open_unless_open(asked, cx);
+        // Two files have this name, so say which one this is.
+        if let Some(warning) = found.shadow_warning(&name) {
+            self.notice = Some(warning);
+        }
+        true
     }
 
     /// A link to the model on screen is a link to a place in it, not a reason to compile.

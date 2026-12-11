@@ -25,7 +25,7 @@ does it and a test there says so, or when the line says why it no longer applies
 - [x] Source: line-number links to the DAE's and Flatten's equations
 - [x] The notice line (what just happened, and refusals)
 - [x] File → Open library model…
-- [x] File → Settings… (text scale, library paths, specimen directory)
+- [x] File → Settings… (text scale, library paths). The specimen directory is left out: only links used it, and they use HRW's own folder (Doug, 2026-12-11)
 - [x] Help → Using HRW…, About HRW…, Write diagnostic snapshot
 - [x] The model's purpose note, where the egui window shows one
 - [x] Copying text: select with the mouse, Ctrl+C
@@ -169,10 +169,10 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [x] `previous_stage_value_parse_is_none`: *moves unchanged*, with `tree_facts.rs`
 - [x] `previous_stage_value_instantiate_returns_resolve`: *moves unchanged*, with `tree_facts.rs`
 - [x] `stage_name_exhaustive`: *moves unchanged*, with `worker.rs`
-- [x] `parse_library_paths_splits_lines`: `tests/window.rs`: settings_say_what_they_found
-- [x] `parse_library_paths_trims_whitespace`: `tests/window.rs`: settings_say_what_they_found
-- [x] `parse_library_paths_skips_blank_lines`: `tests/window.rs`: settings_say_what_they_found
-- [x] `parse_library_paths_empty_text`: `tests/window.rs`: settings_say_what_they_found
+- [x] `parse_library_paths_splits_lines`: `tests/window.rs`: libraries_are_added_and_left_out
+- [x] `parse_library_paths_trims_whitespace`: `tests/window.rs`: libraries_are_added_and_left_out
+- [x] `parse_library_paths_skips_blank_lines`: `tests/window.rs`: libraries_are_added_and_left_out
+- [x] `parse_library_paths_empty_text`: `tests/window.rs`: libraries_are_added_and_left_out
 - [x] `a_successful_point_is_silent`: *moves unchanged*, with `asking.rs`
 - [x] `a_debug_point_still_tells_the_user_what_to_do`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
 - [x] `a_failed_emission_is_never_silent`: *moves unchanged*, with `asking.rs`

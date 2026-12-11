@@ -1673,24 +1673,20 @@ fn the_text_size_changes_everywhere() {
     assert_eq!(view.read_with(cx, |w, _| w.settings().scale), 1.0);
 }
 
-/// The specimens' folder is looked at as it is typed, and libraries are added and left out.
+/// Libraries are added, left out and loaded; a link closes the dialog, which would cover
+/// where it leads.
 #[test]
-fn settings_say_what_they_found() {
+fn libraries_are_added_and_left_out() {
     let mut app = app(62);
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
     view.update(cx, |w, cx| w.follow_link("hrw://window/settings", cx));
     cx.run_until_parked();
-    click(cx, "field:specimens");
-    cx.simulate_keystrokes("ctrl-a");
-    cx.simulate_input("/no/such/folder");
-    cx.run_until_parked();
     view.update(cx, |w, cx| {
-        assert_eq!(w.settings().specimens, "/no/such/folder");
-        w.follow_link("hrw://load/BouncingBall", cx);
-        assert!(w.notice().is_some_and(|n| n.contains("BouncingBall")));
+        assert!(w.dialog().is_some());
+        w.follow_link("hrw://load/NoSuchModel", cx);
         assert_eq!(w.session.asked, None);
-        assert_eq!(w.dialog(), None, "it would cover where a link leads");
+        assert_eq!(w.dialog(), None);
         w.follow_link("hrw://window/settings", cx);
     });
     cx.run_until_parked();
@@ -1733,6 +1729,36 @@ fn a_library_model_is_found_and_opened() {
 }
 
 // ---- Links ----
+
+/// A scratch specimen with the name of one of HRW's own is not what a link opens, and the
+/// status line says so.
+#[test]
+fn a_link_says_when_two_specimens_have_its_name() {
+    let mut app = app(47);
+    let (view, cx) = window(&mut app);
+    let folder = Path::new(hrw::bridge::SCRATCH_SPECIMEN_DIR);
+    assert!(folder.components().any(|c| c.as_os_str() == "test-run"));
+    std::fs::create_dir_all(folder).expect("a folder");
+    let scratch = folder.join("RcCircuit.mo");
+    std::fs::write(&scratch, "model RcCircuit end RcCircuit;").expect("written");
+    let said: Vec<_> = ["RcCircuit", "RcCircuit/Dae/Tree", "BouncingBall"]
+        .iter()
+        .map(|link| {
+            let said = follow(&view, &format!("hrw://load/{link}"), cx);
+            (said, view.read_with(cx, |w, _| w.session.asked.clone()))
+        })
+        .collect();
+    std::fs::remove_file(&scratch).expect("removed");
+    for (notice, asked) in &said[..2] {
+        let notice = notice.as_deref().unwrap_or_default();
+        assert!(notice.contains("RcCircuit.mo"), "{notice}");
+        let Some(Asked::File(file)) = asked else {
+            panic!("{asked:?}");
+        };
+        assert!(file.starts_with(hrw::models::SPECIMEN_DIR), "{file:?}");
+    }
+    assert_eq!(said[2].0, None, "only for the name there are two of");
+}
 
 /// Follow a link and say what the status line says about it.
 fn follow(view: &Entity<HrwWindow>, link: &str, cx: &mut VisualTestContext) -> Option<String> {
