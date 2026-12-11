@@ -32,8 +32,6 @@ gpui_platform = { version = "0.3.0", features = ["test-support"] }
 gpui_renderer_wgpu = "0.3.0"
 # `tests/same_compiler.rs` reads the manifests and lock files.
 toml = "1.2"
-# The step types `examples/live_proof.rs` draws.
-rumoca-phase-structural = { path = "../../crates/rumoca-phase-structural" }
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }
@@ -55,6 +53,114 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
+
+# **Line numbers for HRW and every Rumoca crate**, so a debugger can stop in them. In
+# their own workspace they have them already; seen from here they are dependencies, which
+# the rule above gives none, and VS Code would then show a breakpoint that never stops.
+# The levels are Rumoca's own: 0 where a phase is meant to be stepped through.
+# `tests/same_compiler.rs` fails when a crate is missing here or its level differs.
+[profile.dev.package.hrw]
+opt-level = 0
+debug = "line-tables-only"
+[profile.dev.package.rumoca-compile]
+opt-level = 2
+debug = "line-tables-only"
+[profile.dev.package.rumoca-core]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-eval-ast]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-eval-dae]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-eval-flat]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-eval-galec]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-eval-solve]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-exec-cranelift]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-exec-wasm]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-ir-ast]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-ir-dae]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-ir-flat]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-ir-galec]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-ir-solve]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-autodiff]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-codegen]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-dae]
+opt-level = 0
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-flatten]
+opt-level = 0
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-galec]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-instantiate]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-parse]
+opt-level = 3
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-resolve]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-solve]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-structural]
+opt-level = 0
+debug = "line-tables-only"
+[profile.dev.package.rumoca-phase-typecheck]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-sim]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-solver]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-solver-diffsol]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-solver-rk45]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-solver-velimplicit]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-tool-fmt]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-tool-lint]
+opt-level = 1
+debug = "line-tables-only"
+[profile.dev.package.rumoca-tool-lsp]
+opt-level = 1
+debug = "line-tables-only"
 
 # **REQUIRED, and silent when missing.** A `[patch]` applies only in the workspace that
 # states it, so without this the public `diffsol` is used and models that simulate in

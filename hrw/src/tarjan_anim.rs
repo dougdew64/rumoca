@@ -363,6 +363,46 @@ impl Animated for TarjanAnimation {
     fn seek(&mut self, n: usize) -> bool {
         self.playback.seek(n)
     }
+
+    fn sync_live(&mut self) {
+        self.playback.sync_live();
+    }
+
+    fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
+        use serde_json::json;
+        let frame = self.playback.frames().get(i)?;
+        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        let (icon, heading) = step_description(&frame.step, &self.node_names);
+        let (closed, notes) = self.progress(frame);
+        let on_stack: HashSet<usize> = frame.stack.iter().copied().collect();
+        let state: Vec<serde_json::Value> = scc_membership(self.n_nodes, &frame.sccs_so_far)
+            .into_iter()
+            .enumerate()
+            .map(|(i, scc)| match scc {
+                Some(k) => json!(k),
+                None if on_stack.contains(&i) => json!(-1),
+                None => serde_json::Value::Null,
+            })
+            .collect();
+        let edge = match &frame.step {
+            TarjanStep::ExploreEdge { from, to }
+            | TarjanStep::TreeEdge { from, to }
+            | TarjanStep::BackEdge { from, to }
+            | TarjanStep::Return { from, to } => Some(json!({
+                "from": from, "to": to,
+                "color": hex(step_edge_color(&frame.step)),
+            })),
+            _ => None,
+        };
+        let visit = match &frame.step {
+            TarjanStep::Visit(v) => Some(*v),
+            _ => None,
+        };
+        Some(json!({
+            "icon": icon, "heading": heading, "closed": closed, "notes": notes,
+            "state": state, "edge": edge, "visit": visit,
+        }))
+    }
 }
 
 impl TarjanAnimation {
@@ -427,44 +467,6 @@ impl TarjanAnimation {
     pub fn to_json(&self, followable: &[String]) -> serde_json::Value {
         use serde_json::json;
         let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
-        let frames: Vec<serde_json::Value> = self
-            .playback
-            .frames()
-            .iter()
-            .map(|frame| {
-                let (icon, heading) = step_description(&frame.step, &self.node_names);
-                let (closed, notes) = self.progress(frame);
-                let on_stack: HashSet<usize> = frame.stack.iter().copied().collect();
-                let state: Vec<serde_json::Value> =
-                    scc_membership(self.n_nodes, &frame.sccs_so_far)
-                        .into_iter()
-                        .enumerate()
-                        .map(|(i, scc)| match scc {
-                            Some(k) => json!(k),
-                            None if on_stack.contains(&i) => json!(-1),
-                            None => serde_json::Value::Null,
-                        })
-                        .collect();
-                let edge = match &frame.step {
-                    TarjanStep::ExploreEdge { from, to }
-                    | TarjanStep::TreeEdge { from, to }
-                    | TarjanStep::BackEdge { from, to }
-                    | TarjanStep::Return { from, to } => Some(json!({
-                        "from": from, "to": to,
-                        "color": hex(step_edge_color(&frame.step)),
-                    })),
-                    _ => None,
-                };
-                let visit = match &frame.step {
-                    TarjanStep::Visit(v) => Some(*v),
-                    _ => None,
-                };
-                json!({
-                    "icon": icon, "heading": heading, "closed": closed, "notes": notes,
-                    "state": state, "edge": edge, "visit": visit,
-                })
-            })
-            .collect();
         let [r, g, b, _] = crate::colors::ANIM_EXPLORE.to_srgba_unmultiplied();
         json!({
             "interval": FRAME_INTERVAL,
@@ -489,7 +491,7 @@ impl TarjanAnimation {
                 let nodes: Vec<usize> = (0..self.n_nodes).filter(|&i| self.equation_mentions(i, Some(name))).collect();
                 (!nodes.is_empty()).then(|| (name.clone(), json!(nodes)))
             }).collect::<serde_json::Map<_, _>>(),
-            "frames": frames,
+            "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
     }
 

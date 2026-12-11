@@ -68,9 +68,9 @@ does it and a test there says so, or when the line says why it no longer applies
 - [ ] Screenshot requests (`screenshot-request.json`)
 - [x] The files published for Claude: the stages, the action trail, `session.json`
 - [ ] `view.json`, the view on screen
-- [ ] Live debugging: arm a breakpoint, run a phase, step it. *Proved possible 2026-12-10*:
-  `gpui/scripts/live_proof.sh` steps Rumoca's matching under `lldb` on an invisible GNOME
-  desktop; each step is drawn before the next stop, and a 90-second freeze does no harm
+- [x] Live debugging: Debug on Matching, BLT, Tearing, Index reduction and Connections ▶.
+  `gpui/scripts/live_proof.sh` steps the real window under `lldb` on an invisible GNOME
+  desktop. *Still for Doug: one press of Debug with VS Code's own debugger*
 - [ ] `examples/capture_suite` against this window
 
 ### Proof that only a person or another machine can give
@@ -134,20 +134,20 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `the_empty_hint_names_only_gestures_that_are_available`
 - [x] `reselecting_the_same_specimen_keeps_the_context_but_switching_clears_it`: `tests/window.rs`: a_point_keeps_its_stage_until_another_model_is_opened
 - [ ] `a_retained_point_that_no_longer_resolves_is_dropped_out_loud`
-- [ ] `every_live_debug_variant_is_recognised_while_arming`
-- [ ] `no_variant_enables_debug_without_its_data`
-- [ ] `the_arming_badge_survives_the_frame_its_ack_lands`
+- [x] `every_live_debug_variant_is_recognised_while_arming`: `tests/window.rs`: a_live_run_shows_the_steps_the_compile_took, connections_run_live_on_the_compiler_thread
+- [x] `no_variant_enables_debug_without_its_data`: the button is only on a replay, which has its data; `live_debug.rs`: LiveKind::refusal says the rest
+- [x] `the_arming_badge_survives_the_frame_its_ack_lands`: `tests/window.rs`: a_live_run_shows_the_steps_the_compile_took
 - [ ] `every_point_and_follow_combination_emits_honestly`
 - [ ] `finding_does_not_lose_the_point`
 - [x] `stage_and_specimen_captures_are_recorded_too`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
 - [x] `the_point_remembers_its_own_stage`: `tests/window.rs`: a_point_keeps_its_stage_until_another_model_is_opened
-- [ ] `prewarm_arms_awaits_ack_then_removes`
-- [ ] `quitting_releases_an_armed_live_breakpoint`
-- [ ] `a_finished_live_session_keeps_the_anchor_armed`
-- [ ] `an_armed_verdict_starts_the_run_and_stays_quiet`
-- [ ] `a_disabled_breakpoint_spawns_and_names_the_cause`
-- [ ] `a_stale_bridge_reply_claims_nothing_and_names_its_fix`
-- [ ] `a_timed_out_arm_claims_nothing_and_says_so`
+- [x] `prewarm_arms_awaits_ack_then_removes`: `tests/window.rs`: connections_run_live_on_the_compiler_thread
+- [x] `quitting_releases_an_armed_live_breakpoint`: `tests/window.rs`: quitting_takes_the_breakpoint_away
+- [x] `a_finished_live_session_keeps_the_anchor_armed`: `tests/window.rs`: a_live_run_shows_the_steps_the_compile_took
+- [x] `an_armed_verdict_starts_the_run_and_stays_quiet`: `tests/window.rs`: a_live_run_shows_the_steps_the_compile_took
+- [x] `a_disabled_breakpoint_spawns_and_names_the_cause`: `tests/window.rs`: a_run_that_will_not_stop_says_why
+- [x] `a_stale_bridge_reply_claims_nothing_and_names_its_fix`: `live_debug.rs`: only_an_armed_answer_is_armed
+- [x] `a_timed_out_arm_claims_nothing_and_says_so`: `live_debug.rs`: silence_is_not_an_answer
 - [ ] `declaring_classes_resolves_a_component_type`
 - [x] `clearing_the_point_emits_nothing_not_the_current_stage`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
 - [x] `set_tracked_identifier_toggles_and_strips_der`: `tests/window.rs`: names_can_be_clicked_to_follow_them
@@ -349,8 +349,8 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `connection_anim::a_set_gains_its_equations_only_when_that_frame_is_reached`
 - [ ] `connection_anim::lanes_never_show_past_the_cursor`
 - [ ] `connection_anim::no_frames_means_no_lanes`
-- [ ] `connection_anim::live_frames_reach_the_animation_and_move_the_cursor`
-- [ ] `connection_anim::a_finished_live_session_reports_itself`
+- [x] `connection_anim::live_frames_reach_the_animation_and_move_the_cursor`: `tests/window.rs`: a_live_run_shows_the_steps_the_compile_took
+- [x] `connection_anim::a_finished_live_session_reports_itself`: `tests/window.rs`: connections_run_live_on_the_compiler_thread
 
 ### `src/equation_sheet_view.rs`
 
@@ -423,7 +423,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `matching_anim::frames_from_a_different_system_fall_back_instead_of_misaddressing`
 - [ ] `matching_anim::frames_that_match_in_size_but_address_missing_columns_are_refused`
 - [ ] `matching_anim::animation_from_incidence_produces_frames`
-- [ ] `matching_anim::recorded_animation_reports_no_live_session`
+- [x] `matching_anim::recorded_animation_reports_no_live_session`: `tests/window.rs`: another_model_ends_a_live_run
 - [ ] `matching_anim::animation_starts_paused_at_frame_zero`
 - [ ] `matching_anim::the_no_trace_label_stays_unreachable`
 - [ ] `matching_anim::step_description_produces_readable_text`
@@ -500,7 +500,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `reduction_anim::a_held_attempt_is_rendered_as_progress`
 - [ ] `reduction_anim::an_empty_candidate_group_says_nothing_to_try`
 - [ ] `reduction_anim::an_unknown_record_kind_is_named`
-- [ ] `reduction_anim::a_recorded_run_reports_no_live_session`
+- [x] `reduction_anim::a_recorded_run_reports_no_live_session`: `tests/window.rs`: another_model_ends_a_live_run (one `live` field for every replay)
 - [ ] `reduction_anim::the_stepper_reads_a_real_compile`
 
 ### `src/reduction_view.rs`
@@ -641,7 +641,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `tarjan_anim::equation_positions_tile_a_square_grid`
 - [ ] `tarjan_anim::aiming_past_the_last_equation_is_refused`
 - [ ] `tarjan_anim::tarjan_animation_from_captured_frames_produces_frames`
-- [ ] `tarjan_anim::recorded_animation_reports_no_live_session`
+- [x] `tarjan_anim::recorded_animation_reports_no_live_session`: `tests/window.rs`: another_model_ends_a_live_run (one `live` field for every replay)
 - [ ] `tarjan_anim::tarjan_animation_starts_paused`
 - [ ] `tarjan_anim::step_description_produces_text_for_all_variants`
 - [ ] `tarjan_anim::build_dep_graph_constructs_adjacency`

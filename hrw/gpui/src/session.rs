@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use hrw::compiled::Compiled;
+use hrw::live_debug::{LiveKind, LiveReplay};
 use hrw::simulation_view::ReportSimulation;
 use hrw::worker::{
     DEFAULT_SIM_T_END, FromWorker, LogEntry, Outcome, StageBundle, StageKind, ToWorker, Worker,
@@ -240,6 +241,12 @@ impl Session {
             tolerance: self.tolerance,
             is_library: matches!(asked, Asked::Library(_)),
         });
+    }
+
+    /// Run a phase of the compiled model live, with a breakpoint or without.
+    pub fn run_live(&mut self, kind: LiveKind, armed: bool) -> Option<LiveReplay> {
+        let compiled = self.compiled.clone()?;
+        LiveReplay::start(kind, &compiled, armed, |message| self.send(message))
     }
 
     /// Is this answer about the model on screen? One for a model since replaced is not.

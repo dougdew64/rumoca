@@ -508,20 +508,7 @@ impl ConnectionAnimation {
             "not_yet": NOT_YET,
             "explore_color": hex(crate::colors::ANIM_EXPLORE),
             "equation_color": hex(crate::colors::MATCHED_MARKER),
-            "frames": (0..self.playback.frames().len()).filter_map(|i| {
-                let t = self.frame_text(i)?;
-                let lanes = lanes_text(&Lanes::upto(self.playback.frames(), i));
-                Some(json!({
-                    "icon": t.icon, "color": hex(t.color), "heading": t.heading,
-                    "variables": t.variables, "equations": t.equations, "progress": t.progress,
-                    "lanes": lanes.iter().map(|l| json!({
-                        "heading": l.heading, "color": hex(l.color),
-                        "sets": l.sets.iter().map(|s| json!({
-                            "heading": s.heading, "variables": s.variables, "equations": s.equations,
-                        })).collect::<Vec<_>>(),
-                    })).collect::<Vec<_>>(),
-                }))
-            }).collect::<Vec<_>>(),
+            "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
     }
 }
@@ -646,6 +633,27 @@ impl Animated for ConnectionAnimation {
     /// index means and on refusing an out-of-range one.
     fn seek(&mut self, n: usize) -> bool {
         self.playback.seek(n)
+    }
+
+    fn sync_live(&mut self) {
+        self.playback.sync_live();
+    }
+
+    fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
+        use serde_json::json;
+        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        let t = self.frame_text(i)?;
+        let lanes = lanes_text(&Lanes::upto(self.playback.frames(), i));
+        Some(json!({
+            "icon": t.icon, "color": hex(t.color), "heading": t.heading,
+            "variables": t.variables, "equations": t.equations, "progress": t.progress,
+            "lanes": lanes.iter().map(|l| json!({
+                "heading": l.heading, "color": hex(l.color),
+                "sets": l.sets.iter().map(|s| json!({
+                    "heading": s.heading, "variables": s.variables, "equations": s.equations,
+                })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+        }))
     }
 }
 

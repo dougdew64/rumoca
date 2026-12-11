@@ -398,13 +398,7 @@ impl ReductionAnimation {
     pub fn to_json(&self) -> Value {
         serde_json::json!({
             "interval": FRAME_INTERVAL,
-            "frames": (0..self.playback.frames().len()).map(|i| {
-                let t = self.frame_text(i);
-                serde_json::json!({
-                    "icon": t.icon, "strong": t.strong, "heading": t.heading,
-                    "details": t.details, "details_weak": t.details_weak, "running": t.running,
-                })
-            }).collect::<Vec<_>>(),
+            "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
     }
 
@@ -620,6 +614,19 @@ impl Animated for ReductionAnimation {
     /// record is frame 1 — which is also how the on-screen counter reads.
     fn seek(&mut self, n: usize) -> bool {
         self.playback.seek(n)
+    }
+
+    fn sync_live(&mut self) {
+        self.playback.sync_live();
+    }
+
+    fn frame_json(&self, i: usize) -> Option<Value> {
+        self.playback.frames().get(i)?;
+        let t = self.frame_text(i);
+        Some(serde_json::json!({
+            "icon": t.icon, "strong": t.strong, "heading": t.heading,
+            "details": t.details, "details_weak": t.details_weak, "running": t.running,
+        }))
     }
 }
 

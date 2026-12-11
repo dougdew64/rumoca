@@ -17,6 +17,26 @@ pub fn frame_labels(n: usize) -> Vec<String> {
         .collect()
 }
 
+/// A replay with its frames' labels, and what to say while it has none.
+pub fn labelled(mut replay: serde_json::Value) -> serde_json::Value {
+    let n = replay["frames"].as_array().map_or(0, Vec::len);
+    replay["labels"] = serde_json::json!(frame_labels(n));
+    replay["no_frames"] = serde_json::json!(crate::frame_label(0, 0, crate::LiveState::Idle));
+    replay
+}
+
+/// What a frame says, without how it is drawn: what a question asked at this frame
+/// carries (`bridge::AnimationView::frame_context`).
+pub fn frame_context(frame: &serde_json::Value) -> serde_json::Value {
+    let mut said = frame.clone();
+    if let Some(said) = said.as_object_mut() {
+        for drawn in ["icon", "color", "marks", "state", "strong", "details_weak"] {
+            said.remove(drawn);
+        }
+    }
+    said
+}
+
 /// Styles for the player and the renderers.
 pub const REPLAY_CSS: &str = r#"
 .rp-controls { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin: 0.25rem 0 0.5rem; }

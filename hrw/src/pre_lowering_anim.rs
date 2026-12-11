@@ -384,19 +384,7 @@ impl PreLoweringAnimation {
         serde_json::json!({
             "interval": FRAME_INTERVAL,
             "current_color": hex(crate::colors::ANIM_PATH_FOUND),
-            "frames": (0..self.playback.frames().len()).map(|i| {
-                let (sites_heading, sites) = self.all_sites_text(i);
-                let t = self.frame_text(i);
-                serde_json::json!({
-                    "icon": t.as_ref().map(|t| t.icon),
-                    "color": t.as_ref().map(|t| hex(t.color)),
-                    "heading": t.as_ref().map(|t| t.headline.clone()),
-                    "details": t.as_ref().map(|t| t.details.clone()).unwrap_or_default(),
-                    "terms": t.as_ref().map(|t| t.terms.clone()).unwrap_or_default(),
-                    "sites_heading": sites_heading,
-                    "sites": sites,
-                })
-            }).collect::<Vec<_>>(),
+            "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
     }
 }
@@ -471,6 +459,26 @@ impl Animated for PreLoweringAnimation {
     /// index means and on refusing an out-of-range one.
     fn seek(&mut self, n: usize) -> bool {
         self.playback.seek(n)
+    }
+
+    fn sync_live(&mut self) {
+        self.playback.sync_live();
+    }
+
+    fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
+        self.playback.frames().get(i)?;
+        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        let (sites_heading, sites) = self.all_sites_text(i);
+        let t = self.frame_text(i);
+        Some(serde_json::json!({
+            "icon": t.as_ref().map(|t| t.icon),
+            "color": t.as_ref().map(|t| hex(t.color)),
+            "heading": t.as_ref().map(|t| t.headline.clone()),
+            "details": t.as_ref().map(|t| t.details.clone()).unwrap_or_default(),
+            "terms": t.as_ref().map(|t| t.terms.clone()).unwrap_or_default(),
+            "sites_heading": sites_heading,
+            "sites": sites,
+        }))
     }
 }
 

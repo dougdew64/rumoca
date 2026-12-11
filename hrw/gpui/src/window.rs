@@ -15,9 +15,10 @@
 //! can ask where it was drawn (`tests/`).
 //!
 //! This file holds the window's state, its frame and the divider. Each panel is a file
-//! beside it: `menus`, `source`, `log`, `stage`, `run`, `find` and `question`. They are all `impl HrwWindow`:
-//! Rust lets one type's methods be spread over several files of the same module.
+//! beside it: `menus`, `source`, `log`, `stage`, `run`, `find`,
+//! `question` and `debug`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
 
+mod debug;
 mod find;
 mod log;
 mod menus;
@@ -55,6 +56,7 @@ use crate::views::{self, ViewEvent, ViewHandle, search::Search};
 use crate::widgets::{
     SliderState, button, checkbox, menu_box, menu_item, not_yet_item, slider, tab, tip,
 };
+use debug::Live;
 use find::Finder;
 use log::LogRow;
 use question::Asking;
@@ -164,6 +166,7 @@ pub struct HrwWindow {
     log_longest: usize,
     log_scroll: UniformListScrollHandle,
     plots: Option<Entity<Plots>>,
+    live: Live,
     focus: FocusHandle,
     /// Draw as if the desktop had said this, for pictures; `None` asks the desktop.
     pretend: Option<Decorations>,
@@ -200,6 +203,7 @@ impl HrwWindow {
             }
         })
         .detach();
+        this.warm_debugger(cx);
         if let Some(path) = first {
             this.open(Asked::File(path), cx);
         }
@@ -243,6 +247,7 @@ impl HrwWindow {
             log_longest: 0,
             log_scroll: UniformListScrollHandle::new(),
             plots: None,
+            live: Live::default(),
             focus,
             pretend: None,
         }
@@ -279,6 +284,7 @@ impl HrwWindow {
         self.log_rows.clear();
         self.log_entries_taken = 0;
         self.log_longest = 0;
+        self.end_live();
         self.drop_views();
         self.session.open(asked);
         cx.notify();
@@ -293,7 +299,7 @@ impl HrwWindow {
                 self.tab = Tab::Stage(self.stage);
             }
             hrw::diagnostics::record_action("compiled", self.status());
-            self.renew_point();
+            self.renew_point(cx);
             self.renew_found(cx);
             for tree in self.trees.values() {
                 tree.update(cx, |tree, cx| tree.show(job.compiled.clone(), cx));
@@ -439,11 +445,17 @@ impl HrwWindow {
         self.view_on_screen()?.position(cx)
     }
 
+    /// What the replay on screen is showing.
+    pub fn shown(&self, cx: &App) -> Option<views::Shown> {
+        self.view_on_screen()?.shown(cx)
+    }
+
     /// Do what a view asks for.
     fn hear_view(&mut self, event: &ViewEvent, cx: &mut Context<Self>) {
         match event {
             ViewEvent::Follow(name) => self.toggle_follow(name, cx),
             ViewEvent::PointAt(path) => self.point_at(question::node(path), None, cx),
+            ViewEvent::Debug(kind) => self.debug(*kind, cx),
             ViewEvent::LightSource(lines) => {
                 self.lit_lines.clone_from(lines);
                 if let Some(first) = lines.first() {

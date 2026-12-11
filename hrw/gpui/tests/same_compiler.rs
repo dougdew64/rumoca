@@ -30,6 +30,33 @@ fn the_patches_are_rumocas() {
     );
 }
 
+/// A debugger can stop in HRW and in every Rumoca crate, as it can in Rumoca's own
+/// build. Without line numbers VS Code still shows the breakpoint, and it never stops
+/// (found 2026-12-10, before anyone had pressed Debug here).
+#[test]
+fn a_debugger_can_stop_in_every_rumoca_crate() {
+    let dev = |file: &str| read(&here(file))["profile"]["dev"].clone();
+    let (ours, rumocas) = (dev("Cargo.toml"), dev("../../Cargo.toml"));
+    let mut checked = 0;
+    for (name, _, source) in packages(&here("Cargo.lock")).into_keys() {
+        if !source.is_empty() || name == "hrw-gpui" {
+            continue;
+        }
+        checked += 1;
+        let of = |dev: &toml::Value, key: &str| {
+            let own = dev["package"].get(&name).and_then(|p| p.get(key));
+            own.or_else(|| dev.get(key)).cloned()
+        };
+        let here = ours["package"]
+            .get(&name)
+            .unwrap_or_else(|| panic!("Cargo.toml has no [profile.dev.package.{name}]"));
+        for key in ["debug", "opt-level"] {
+            assert_eq!(here.get(key).cloned(), of(&rumocas, key), "{name}: {key}");
+        }
+    }
+    assert!(checked > 25, "HRW and Rumoca's crates, not {checked}");
+}
+
 type Package = (String, String, String);
 
 /// The packages a lock file pins, as (name, version, source), with their dependencies.

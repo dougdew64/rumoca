@@ -6676,3 +6676,18 @@ deleted when the GPUI window is complete, and tested at least as thoroughly.
 
 **Not yet proved:** the animations, live debugger stepping, the Question Bar, the link channel,
 and the window on Windows with the compiler included (the trial without it type-checks there).
+
+## 2026-12-10 (late night) — live debugging in the GPUI window
+
+- **Debug runs a phase live from the GPUI window**, on the same five replays as egui. The
+  handshake with VS Code and the live steps are shared Rust (`src/live_debug.rs`); egui keeps
+  its own copy of the handshake until it is deleted, with the wording and the timeout shared.
+- **A live run sends only its new steps.** Each animation now makes its page data one frame at
+  a time (`Animated::frame_json`), and the recorded replay is all of those frames, so the two
+  cannot differ. Tests compare every step of a live run with the recorded ones.
+- **`hrw/gpui` gives HRW and every Rumoca crate line numbers.** Built from that workspace they
+  are dependencies, which got none, so a breakpoint VS Code sets by file and line would have
+  been shown and never stopped. Found before anyone pressed Debug there.
+  `tests/same_compiler.rs` fails when a crate is missed, and `live_proof.sh` now sets its
+  breakpoint by file and line and drives the real window. It had set it by function name,
+  which works without line numbers, so it could not have noticed.
