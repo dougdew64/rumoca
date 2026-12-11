@@ -28,11 +28,12 @@ impl Finder {
                     this.find_typed(typed.trim(), cx);
                 }
                 FieldEvent::Changed => {
-                    // The text also changes when a name is chosen, and then the list is
-                    // done with.
-                    this.find.state.list_open =
-                        !typed.is_empty() && this.find.state.name.as_deref() != Some(&typed);
-                    this.find.state.draft = typed;
+                    // `write_field` sets `draft` before the field, so a difference here
+                    // means that someone typed, and typing opens the list again.
+                    if this.find.state.draft != typed {
+                        this.find.state.draft = typed;
+                        this.find.state.list_open = true;
+                    }
                     cx.notify();
                 }
             }
@@ -71,11 +72,31 @@ impl HrwWindow {
         }
     }
 
+    /// Open the list of names: the box was clicked, or Ctrl+F pressed. With nothing typed
+    /// it lists every variable, so a name need not be known to be found.
+    pub fn open_names(&mut self, cx: &mut Context<Self>) {
+        self.find.state.list_open = true;
+        cx.notify();
+    }
+
+    pub(super) fn close_names(&mut self, cx: &mut Context<Self>) {
+        self.find.state.list_open = false;
+        cx.notify();
+    }
+
+    /// Put `text` in the box without opening the list, as typing would.
+    fn write_field(&mut self, text: String, cx: &mut Context<Self>) {
+        self.find.state.draft = text.clone();
+        let field = self.find.field.clone();
+        field.update(cx, |field, cx| field.set_text(text, cx));
+    }
+
     /// Follow `name` everywhere, or nothing. `der(x)` follows `x`.
     pub fn follow(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
         let name = name.map(|n| hrw::identifier_index::strip_der(n).to_owned());
         self.find.state.message = None;
         self.find.state.list_open = false;
+        self.write_field(name.clone().unwrap_or_default(), cx);
         if self.find.state.name != name {
             hrw::diagnostics::record_action(
                 "follow",
@@ -86,11 +107,7 @@ impl HrwWindow {
                     }
                 },
             );
-            self.find.state.name = name.clone();
-            let text = name.unwrap_or_default();
-            let field = self.find.field.clone();
-            field.update(cx, |field, cx| field.set_text(text, cx));
-            self.find.state.list_open = false;
+            self.find.state.name = name;
             self.refresh_found(cx);
             // Show where it is declared, so that following from a tree answers "where did
             // this come from?" at once.
@@ -223,11 +240,7 @@ impl HrwWindow {
         let clear = button("find-clear", "\u{d7}", can_clear)
             .tooltip(tip("Clear"))
             .when(can_clear, |b| {
-                b.on_click(cx.listener(|this, _, _, cx| {
-                    this.follow(None, cx);
-                    let field = this.find.field.clone();
-                    field.update(cx, |field, cx| field.set_text("", cx));
-                }))
+                b.on_click(cx.listener(|this, _, _, cx| this.follow(None, cx)))
             });
         let status = state.status();
         let declared = state.name.is_some().then(|| self.declaration());
@@ -268,7 +281,15 @@ impl HrwWindow {
                 div()
                     .w(theme::size(200.0))
                     .flex_none()
-                    .child(self.find.field.clone())
+                    .child(
+                        // The field takes the click first, and then it arrives here.
+                        div()
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| this.open_names(cx)),
+                            )
+                            .child(self.find.field.clone()),
+                    )
                     .children(self.name_list(cx)),
             )
             .child(back)
@@ -291,11 +312,12 @@ impl HrwWindow {
             .children(declared)
     }
 
-    /// The names that contain what has been typed, under the field.
+    /// Under the field: every name, or those that contain what has been typed.
     fn name_list(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        if !self.find.state.list_open || self.find.state.names.is_empty() {
+        if !self.find.state.list_open {
             return None;
         }
+        let followed = self.followed();
         let listed = listed_names(&self.find.state);
         let more = listed.len().saturating_sub(LISTED);
         let rows = listed
@@ -305,6 +327,7 @@ impl HrwWindow {
             .map(|(i, name)| {
                 let (shown, chosen) = (name.clone(), name.clone());
                 let selector = format!("name:{name}");
+                let current = followed == Some(name.as_str());
                 div()
                     .id(i)
                     .debug_selector(move || selector)
@@ -312,12 +335,14 @@ impl HrwWindow {
                     .py_0p5()
                     .whitespace_nowrap()
                     .cursor_pointer()
+                    .when(current, |d| d.bg(rgb(theme::HOVER)))
                     .hover(|d| d.bg(rgb(theme::SELECTED)))
                     .on_click(cx.listener(move |this, _, _, cx| this.follow(Some(&chosen), cx)))
                     .child(shown)
             });
         let rows: Vec<_> = rows.collect();
         let note = match (rows.is_empty(), more) {
+            _ if self.find.state.names.is_empty() => Some("no variables to find".to_owned()),
             (true, _) => Some("no variable contains that".to_owned()),
             (_, 0) => None,
             (_, more) => Some(format!("and {more} more: type to narrow the list")),
@@ -326,10 +351,7 @@ impl HrwWindow {
             .mt_1()
             .min_w(theme::size(200.0))
             .text_size(theme::size(14.0))
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                this.find.state.list_open = false;
-                cx.notify();
-            }))
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_names(cx)))
             .children(rows)
             .children(note.map(|note| weak(note).px_3().py_1()));
         Some(gpui::deferred(
