@@ -22,7 +22,7 @@ does it and a test there says so, or when the line says why it no longer applies
 - [x] Simulation: the followed variable drawn gold in the plots
 - [x] *What went wrong*, on a stage that failed or was flagged
 - [x] Source: the lines the compiler blamed
-- [ ] Source: line-number links to the DAE's and Flatten's equations
+- [x] Source: line-number links to the DAE's and Flatten's equations
 - [x] The notice line (what just happened, and refusals)
 - [ ] File → Open library model…
 - [ ] File → Settings… (text scale, library paths, specimen directory)
@@ -36,22 +36,22 @@ does it and a test there says so, or when the line says why it no longer applies
 - [x] Tree, every stage: hover texts, *Copy*, *Show in the Modelica source*
 - [x] Tree: Point at, Follow (and the followed variable marked), the debugger entry
 - [ ] Tree: Go to class
-- [ ] Instantiate: the instance view
-- [ ] Flatten: Flat equations
-- [ ] Flatten: Connections ▶
-- [ ] DAE: Equations
-- [ ] Simplify: Transforms
+- [x] Instantiate: the instance view
+- [x] Flatten: Flat equations
+- [x] Flatten: Connections ▶
+- [x] DAE: Equations
+- [x] Simplify: Transforms
 - [x] Structural: the equations and unknowns left over; Index reduction: the equations kept
 - [ ] Structural: each left-over equation's link back to the DAE equation
-- [ ] Index reduction: the reducer's search, under the Summary
-- [ ] Structural and Index reduction: Spy-plot
-- [ ] Structural and Index reduction: Incidence
-- [ ] Matching ▶
-- [ ] Tarjan ▶
-- [ ] Tearing ▶
-- [ ] Index reduction's animation ▶
-- [ ] Events: pre() lowering ▶
-- [ ] Playback controls: play, step, speed, seek, the place kept across tabs
+- [x] Index reduction: the reducer's search, under the Summary
+- [x] Structural and Index reduction: Spy-plot
+- [x] Structural and Index reduction: Incidence
+- [x] Matching ▶
+- [x] Tarjan ▶ (the tab is called BLT ▶)
+- [x] Tearing ▶
+- [x] Index reduction's animation ▶
+- [x] Events: pre() lowering ▶
+- [x] Playback controls: play, step, speed, seek, the place kept across tabs
 
 ### Asking and finding
 
@@ -156,8 +156,8 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `read_purpose_returns_none_for_missing_file`
 - [ ] `every_specimen_has_a_purpose_comment`
 - [ ] `the_file_the_dialog_returns_is_opened`
-- [ ] `the_source_links_into_the_stage_view_on_screen`
-- [ ] `a_dae_equation_click_stays_in_the_sheet`
+- [x] `the_source_links_into_the_stage_view_on_screen`: `tests/window.rs`: the_equation_sheet_goes_both_ways
+- [x] `a_dae_equation_click_stays_in_the_sheet`: `tests/window.rs`: the_equation_sheet_goes_both_ways
 - [ ] `a_tree_only_stage_opens_on_its_summary`
 - [x] `last_successful_stage_selects_furthest_ok`: `src/session.rs`: a_compile_lands_on_the_furthest_good_stage
 - [x] `last_successful_stage_falls_back_to_parse`: `src/session.rs`: a_compile_lands_on_the_furthest_good_stage
@@ -176,7 +176,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `a_question_is_not_overwritten_by_a_later_click`
 - [ ] `a_question_that_was_not_written_stays_in_the_field`
 - [ ] `report_cache_invalidated_on_stage_switch`
-- [ ] `a_replay_keeps_its_place_across_a_stage_switch`
+- [x] `a_replay_keeps_its_place_across_a_stage_switch`: `tests/window.rs`: a_replay_plays_and_steps
 - [ ] `a_stranded_structural_sub_view_does_not_take_over_another_stage`
 - [ ] `report_cache_preserved_for_same_stage`
 - [ ] `every_animation_pane_reports_having_nothing_to_show`
@@ -301,7 +301,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [x] `a_stage_opens_on_its_summary_and_tree_is_one_tab_away`: `tests/window.rs`: every_stage_opens_with_the_reports_sub_tabs
 - [ ] `links_into_a_stage_leave_its_summary_and_a_new_model_drops_old_summaries`
 - [ ] `a_simulation_summary_link_is_refused`
-- [ ] `source_line_links_follow_the_view_on_screen_not_one_under_summary`
+- [x] `source_line_links_follow_the_view_on_screen_not_one_under_summary`: `tests/window.rs`: the_equation_sheet_goes_both_ways
 
 ### `src/artifact_pane.rs`
 

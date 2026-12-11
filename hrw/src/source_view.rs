@@ -459,6 +459,17 @@ pub(crate) fn prev_significant(tokens: &[LineToken], i: usize) -> Option<usize> 
         .rposition(|t| t.kind != TokenKind::Whitespace)
 }
 
+/// Where a line of Modelica names `name`: the byte range of each identifier that is it, by
+/// the rule every view marks a followed variable with ([`identifier_is`]).
+pub fn name_ranges(text: &str, name: &str) -> Vec<std::ops::Range<usize>> {
+    crate::modelica_lex::tokenize(text)
+        .iter()
+        .filter(|t| t.kind == TokenKind::Identifier)
+        .filter(|t| identifier_is(&text[t.start..t.end], name))
+        .map(|t| t.start..t.end)
+        .collect()
+}
+
 /// Whether an identifier token names the tracked variable.
 ///
 /// Leaf-tolerant **on purpose**, and only used for *highlighting* a token
