@@ -189,6 +189,11 @@ fn pictures() {
             });
             cx.run_until_parked();
         }
+        // `FIND=1` draws with the list of *Find variable* open.
+        if std::env::var_os("FIND").is_some() {
+            let _ = window.update(&mut cx, |w, _, cx| w.open_names(cx));
+            cx.run_until_parked();
+        }
         // `CLASS=A.B` goes on to a class. Its tree here is the model's, for the layout.
         if let Ok(name) = std::env::var("CLASS") {
             let _ = window.update(&mut cx, |w, _, cx| {

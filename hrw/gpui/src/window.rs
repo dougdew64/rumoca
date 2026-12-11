@@ -786,6 +786,7 @@ impl Render for HrwWindow {
             .on_action(cx.listener(|this, _: &Find, window, cx| {
                 let field = this.find.field.focus_handle(cx);
                 window.focus(&field, cx);
+                this.open_names(cx);
             }))
             .on_action(cx.listener(|this, _: &FindNext, _, cx| this.step_find(true, cx)))
             .on_action(cx.listener(|this, _: &FindPrevious, _, cx| this.step_find(false, cx)))
@@ -801,6 +802,7 @@ impl Render for HrwWindow {
             .on_action(|_: &Copy, _, cx| Selection::copy(cx))
             .on_action(cx.listener(|this, _: &Close, _, cx| {
                 this.show_dialog(None, cx);
+                this.close_names(cx);
                 Selection::clear(cx);
             }))
             .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))

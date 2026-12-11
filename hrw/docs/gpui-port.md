@@ -381,7 +381,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [x] `find_bar::the_source_comes_first`: moves unchanged; it is in `src/finding.rs` now
 - [x] `find_bar::a_generated_pre_slot_is_named_generated_rather_than_declared`: `finding.rs`: a_name_is_said_to_come_from_where_it_does
 - [x] `find_bar::the_declaring_class_is_reported_by_name`: `tests/window.rs`: a_variables_class_is_one_click_away
-- [x] `find_bar::typing_and_choosing_a_suggestion_are_reported`: `tests/window.rs`: an_unknown_name_is_refused
+- [x] `find_bar::typing_and_choosing_a_suggestion_are_reported`: `tests/window.rs`: the_box_lists_every_variable_before_anything_is_typed, an_unknown_name_is_refused
 - [x] `find_bar::new_stages_recompute_the_matches`: moves unchanged; it is in `src/finding.rs` now
 
 ### `src/flatten_readable.rs`

@@ -828,6 +828,47 @@ fn the_text_field_edits_whole_letters() {
 
 // ---- Find variable ----
 
+/// A click in the empty box lists every variable: a name need not be known to be found.
+/// Typing narrows the list, emptying the box widens it again, and Escape, a choice, a
+/// click elsewhere and the x each close it.
+#[test]
+fn the_box_lists_every_variable_before_anything_is_typed() {
+    let mut app = app(46);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    click(cx, "field:find");
+    bounds(cx, "name-list"); // with no model, it says that there is nothing to find
+    open(&view, "CartesianPendulum", cx);
+    cx.simulate_keystrokes("escape");
+    assert!(find(cx, "name-list").is_none(), "Escape closes it");
+
+    click(cx, "field:find");
+    for name in ["lambda", "x", "y", "vx", "vy"] {
+        bounds(cx, &format!("name:{name}"));
+    }
+    cx.simulate_input("l");
+    cx.run_until_parked();
+    assert!(find(cx, "name:vx").is_none(), "typing narrows the list");
+    cx.simulate_keystrokes("backspace");
+    bounds(cx, "name:vx");
+
+    let followed =
+        |cx: &mut VisualTestContext| view.read_with(cx, |w, _| w.followed().map(str::to_owned));
+    click(cx, "name:vx");
+    assert_eq!(followed(cx).as_deref(), Some("vx"));
+    assert!(find(cx, "name-list").is_none(), "a choice closes it");
+    // The box holds the followed name, and still offers the others.
+    click(cx, "field:find");
+    bounds(cx, "name:lambda");
+    click(cx, "tab:DAE");
+    assert!(find(cx, "name-list").is_none(), "so does a click elsewhere");
+    cx.simulate_keystrokes("ctrl-f");
+    bounds(cx, "name:lambda");
+    click(cx, "button:find-clear");
+    assert_eq!(followed(cx), None);
+    assert!(find(cx, "name-list").is_none(), "and clearing the box");
+}
+
 /// Typing part of a name lists the names that have it; choosing one follows it, and each
 /// tab then counts exactly what the report counts.
 #[test]
