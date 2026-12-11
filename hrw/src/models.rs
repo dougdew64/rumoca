@@ -65,6 +65,17 @@ impl Specimens {
         self.files.iter().find(is_it).map(PathBuf::as_path)
     }
 
+    /// What to say on opening `model`, if a scratch specimen of the same name was left out.
+    pub fn shadow_warning(&self, model: &str) -> Option<String> {
+        let file = format!("{model}.mo");
+        self.shadowed.contains(&file).then(|| {
+            format!(
+                "\u{26a0} this is the {file} of HRW's specimens folder \u{2014} a scratch \
+                 specimen of the same name was ignored"
+            )
+        })
+    }
+
     /// What was wrong with the look, if anything.
     pub fn problem(&self) -> Option<String> {
         if let Some(error) = &self.error {
@@ -169,6 +180,8 @@ mod tests {
         let curated = found.find("RcCircuit").expect("the curated one");
         assert!(curated.starts_with(SPECIMEN_DIR));
         assert!(found.problem().is_some_and(|p| p.contains("RcCircuit.mo")));
+        assert!(found.shadow_warning("RcCircuit").is_some());
+        assert_eq!(found.shadow_warning("Probe"), None, "there is only one");
         assert_eq!(found.find("Circuit"), None, "a part of a name is no name");
         assert_eq!(found.find("NoSuchModel"), None);
     }

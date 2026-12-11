@@ -21,9 +21,6 @@ pub(super) struct Dialogs {
     hits: Vec<&'static SurveyRow>,
     count: String,
     scroll: UniformListScrollHandle,
-    pub(super) specimens: Entity<TextField>,
-    /// What is in the specimens' folder, or what is wrong with it.
-    found: String,
     pub(super) library: Entity<TextField>,
 }
 
@@ -37,19 +34,6 @@ impl Dialogs {
                 if let [only] = this.dialogs.hits[..] {
                     this.open_library_model(&only.name, cx);
                 }
-            }
-        })
-        .detach();
-        let specimens = cx.new(|cx| TextField::new("specimens", "a folder of .mo files", cx));
-        cx.subscribe(&specimens, |this, field, event: &FieldEvent, cx| {
-            if *event == FieldEvent::Changed {
-                let folder = field.read(cx).text().trim().to_owned();
-                if this.settings.specimens != folder {
-                    this.settings.specimens = folder;
-                    this.keep_settings();
-                }
-                this.look_at_specimens();
-                cx.notify();
             }
         })
         .detach();
@@ -70,8 +54,6 @@ impl Dialogs {
             hits: Vec::new(),
             count: String::new(),
             scroll: UniformListScrollHandle::new(),
-            specimens,
-            found: String::new(),
             library,
         }
     }
@@ -88,14 +70,8 @@ impl HrwWindow {
         self.dialogs.open = which;
         self.dialogs.just_opened = which.is_some();
         self.menu = None;
-        match which {
-            Some(FloatingWindow::OpenLibrary) => self.filter_library(cx),
-            Some(FloatingWindow::Settings) => {
-                let folder = self.settings.specimens.clone();
-                let field = self.dialogs.specimens.clone();
-                field.update(cx, |field, cx| field.set_text(folder, cx));
-            }
-            _ => {}
+        if which == Some(FloatingWindow::OpenLibrary) {
+            self.filter_library(cx);
         }
         cx.notify();
     }
@@ -286,13 +262,6 @@ impl HrwWindow {
         cx.notify();
     }
 
-    fn look_at_specimens(&mut self) {
-        let found = models::Specimens::scan(&self.settings.specimens);
-        self.dialogs.found = found
-            .problem()
-            .unwrap_or_else(|| format!("{} specimens", found.files.len()));
-    }
-
     fn add_library(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         if root.as_os_str().is_empty() || self.settings.libraries.contains(&root) {
             return;
@@ -358,25 +327,6 @@ impl HrwWindow {
                     .on_click(cx.listener(|this, _, _, cx| this.change_scale(None, cx))),
             )
             .child(small("Ctrl+\u{2212}, Ctrl++, Ctrl+0".to_owned()));
-        let specimens = row()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(self.dialogs.specimens.clone()),
-            )
-            .child(
-                button("choose-specimens", "Choose\u{2026}", true).on_click(cx.listener(
-                    |this, _, _, cx| {
-                        let then = |this: &mut Self, folder: PathBuf, cx: &mut Context<Self>| {
-                            let field = this.dialogs.specimens.clone();
-                            let folder = folder.to_string_lossy().into_owned();
-                            field.update(cx, |field, cx| field.set_text(folder, cx));
-                        };
-                        this.choose_folder("The specimens' folder", then, cx);
-                    },
-                )),
-            );
         let libraries = self.settings.libraries.iter().enumerate().map(|(i, root)| {
             let shown = root.to_string_lossy().into_owned();
             row()
@@ -412,16 +362,6 @@ impl HrwWindow {
             .overflow_y_scroll()
             .child(heading("Text size"))
             .child(text)
-            .child(heading("Specimens"))
-            .child(small(
-                "Where hrw:// links look for a model by name.".to_owned(),
-            ))
-            .child(specimens)
-            .child(
-                div()
-                    .debug_selector(|| "specimens-found".into())
-                    .child(small(self.dialogs.found.clone())),
-            )
             .child(heading("Modelica libraries"))
             .children(libraries)
             .child(
