@@ -7,8 +7,8 @@
 
 use super::*;
 use hrw::asking::{
-    Capture, PointKind, PointedAt, always_summary, emit, point_json, question_outcome,
-    stage_ir_count, status_line, take_question,
+    Capture, PointedAt, always_summary, emit, point_json, question_outcome, stage_ir_count,
+    status_line, take_question,
 };
 use hrw::bridge::{self, AskRequest, Seg};
 use hrw::colors::{self, rgb24};
@@ -25,6 +25,31 @@ pub(super) struct Asking {
     /// Why the last context could not be written. Shown, because the bar would otherwise
     /// claim something Claude does not have.
     error: Option<String>,
+}
+
+/// What is on screen, as the files that describe it want it.
+pub(super) struct Screen {
+    sub_view: Option<String>,
+    left: Option<LeftTab>,
+    log: bool,
+    shown: Option<views::Shown>,
+}
+
+impl Screen {
+    pub(super) fn view(&self) -> bridge::View<'_> {
+        bridge::View {
+            stage_view: self.sub_view.as_deref(),
+            specimen_detail: self.left.map(LeftTab::name),
+            viewing_log: self.log,
+            animation: self.shown.as_ref().map(|shown| bridge::AnimationView {
+                which: shown.which,
+                frame: shown.step,
+                frame_count: shown.steps,
+                live_state: shown.live.name(),
+                frame_context: shown.says.clone(),
+            }),
+        }
+    }
 }
 
 impl Asking {
@@ -70,6 +95,9 @@ impl HrwWindow {
         }
         let target = match &kind {
             PointKind::Node(path) => bridge::describe_path(path),
+            PointKind::ClassNode { class, path } => {
+                format!("{} in {}", bridge::describe_path(path), class.name)
+            }
             PointKind::Stage => format!("stage \u{201c}{}\u{201d}", self.stage.name()),
             _ => format!(
                 "specimen \u{201c}{}\u{201d}",
@@ -85,8 +113,8 @@ impl HrwWindow {
         self.asking.pointed_at = Some(PointedAt {
             seq,
             target: target.clone(),
+            stage: (!matches!(kind, PointKind::ClassNode { .. })).then_some(self.stage),
             kind,
-            stage: Some(self.stage),
             request,
         });
         self.write_context(None, cx);
@@ -140,8 +168,7 @@ impl HrwWindow {
     ) -> Option<std::io::Result<PathBuf>> {
         let compiled = self.session.compiled.clone();
         let (no_stages, no_definitions) = (Default::default(), Default::default());
-        let sub_view = self.sub_view_slug();
-        let shown = self.view_on_screen().and_then(|view| view.shown(cx));
+        let screen = self.screen(cx);
         let capture = Capture {
             specimen: compiled.as_ref().map(|c| c.path.as_path()),
             model: compiled.as_ref().and_then(|c| c.model.as_deref()),
@@ -149,23 +176,14 @@ impl HrwWindow {
             def_index: compiled
                 .as_ref()
                 .map_or(&no_definitions, |c| c.trees.definitions()),
-            libraries: hrw::msl_roots()
+            libraries: self
+                .settings
+                .libraries
                 .iter()
                 .map(|p| p.to_string_lossy().into_owned())
                 .collect(),
             stage: self.stage,
-            view: bridge::View {
-                stage_view: sub_view.as_deref(),
-                specimen_detail: self.show_source.then_some("Source"),
-                viewing_log: self.tab == Tab::Log,
-                animation: shown.map(|shown| bridge::AnimationView {
-                    which: shown.which,
-                    frame: shown.step,
-                    frame_count: shown.steps,
-                    live_state: shown.live.name(),
-                    frame_context: shown.says,
-                }),
-            },
+            view: screen.view(),
         };
         let point = self.asking.pointed_at.as_ref();
         let emitted = emit(capture, point, self.asking.seq, question);
@@ -173,6 +191,16 @@ impl HrwWindow {
             self.asking.error = written.err();
         }
         emitted.asked
+    }
+
+    /// What is on screen now.
+    pub(super) fn screen(&self, cx: &App) -> Screen {
+        Screen {
+            sub_view: self.sub_view_slug(),
+            left: self.show_source.then_some(self.left_tab),
+            log: self.tab == Tab::Log,
+            shown: self.view_on_screen().and_then(|view| view.shown(cx)),
+        }
     }
 
     /// The sub-tab on screen, when the stage has several.
@@ -215,9 +243,11 @@ impl HrwWindow {
 
     /// Keep `session.json` describing this window. Called as the window is drawn; it
     /// writes only when something was done since the last time.
-    pub(super) fn record_session(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn record_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.publish_view();
         let compiled = self.session.compiled.as_ref();
         let model = compiled.and_then(|c| c.model.clone());
+        let published = self.published.as_ref().map(|(view, _)| view.clone());
         let stages = compiled.map(|c| {
             c.stages
                 .as_stage_pairs()
@@ -230,12 +260,13 @@ impl HrwWindow {
             "specimen": self.session.asked.as_ref().map(Asked::id),
             "model": model,
             "left_panel_open": self.show_source,
-            "specimen_detail": "Source",
+            "specimen_detail": self.left_tab.name(),
             "stage_tab": self.stage.name(),
             "sub_view": self.sub_view_slug(),
+            "view_published": published,
             "viewing_log": self.tab == Tab::Log,
             "compiling": self.session.compiling,
-            "navigation": [],
+            "navigation": self.class_trail(),
             "context": {
                 "seq": self.asking.seq,
                 "pointing_at": self.asking.pointed_at.as_ref().map(point_json),
@@ -266,12 +297,43 @@ impl HrwWindow {
         diagnostics::flush_session();
     }
 
+    /// Keep `view.json` holding what the view on screen is drawn from. A view with none
+    /// (the Log, a tree, whose stage is a file of its own) leaves no file, because an old
+    /// one would pass for a current one.
+    fn publish_view(&mut self) {
+        let slug = self.sub_view_slug();
+        let shown = match (self.tab, &self.session.page, slug) {
+            (Tab::Stage(stage), Some(page), Some(slug)) if stage != StageKind::Simulation => {
+                let of = page["report_id"].as_str().unwrap_or_default().to_owned();
+                Some((format!("{}/{slug}", stage.slug()), of, stage, slug))
+            }
+            _ => None,
+        };
+        let wanted = shown
+            .as_ref()
+            .map(|(view, of, ..)| (view.clone(), of.clone()));
+        if self.published == wanted {
+            return;
+        }
+        let content = shown.and_then(|(_, _, stage, slug)| match slug.as_str() {
+            "Summary" => Some(json!({ "summary": self.summary(stage) })),
+            "Tree" => None,
+            slug => views::published(stage, slug, self.session.page.as_ref()?),
+        });
+        let view = wanted.as_ref().map(|(view, _)| view.as_str());
+        let view = view.filter(|_| content.is_some());
+        if let Err(e) = bridge::write_view(view, content.as_ref()) {
+            self.asking.error = Some(format!("view.json: {e}"));
+        }
+        self.published = wanted;
+    }
+
     // ---- The bar ----
 
     pub(super) fn question_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let label = |text: &'static str, colour: u32| {
             div()
-                .w(px(88.0))
+                .w(theme::size(88.0))
                 .flex_none()
                 .text_color(rgb(colour))
                 .child(text)
@@ -331,7 +393,7 @@ impl HrwWindow {
             .border_t_1()
             .border_color(rgb(theme::LINE))
             .bg(rgb(theme::PANEL))
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .child(
                 row()
                     .id("always")
@@ -358,7 +420,7 @@ impl HrwWindow {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .max_w(px(760.0))
+                            .max_w(theme::size(760.0))
                             .child(self.asking.field.clone()),
                     )
                     .child(

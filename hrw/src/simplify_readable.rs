@@ -14,7 +14,7 @@ use eframe::egui;
 use crate::simplify_view::{AliasClass, CLASSES_NOTE, NOTHING_REWRITTEN, SimplifyView, Transform};
 
 /// The link from a rewritten equation back to the DAE equation it descends from.
-pub(crate) const DAE_LINK: &str = "\u{2190} in DAE";
+pub(crate) use crate::structural_view::DAE_LINK;
 
 /// Draw the view. Returns the DAE owner ordinal whose link was clicked, if one was.
 pub(crate) fn simplify_view_ui(ui: &mut egui::Ui, view: &SimplifyView) -> Option<usize> {

@@ -65,6 +65,12 @@ pub struct PointedAt {
 pub enum PointKind {
     /// A specific IR node, addressed from the stage root.
     Node(Vec<Seg>),
+    /// A node of a class opened from a tree, which is in no stage, so
+    /// [`PointedAt::stage`] is `None`.
+    ClassNode {
+        class: std::sync::Arc<crate::tree_facts::ClassIr>,
+        path: Vec<Seg>,
+    },
     /// A whole stage's IR.
     Stage,
     /// The specimen as a whole.
@@ -134,6 +140,10 @@ pub fn emit(
             origin,
             text: &p.target,
         },
+        Some((PointKind::ClassNode { class, path }, _)) => Focus::Node {
+            key_path: path.clone(),
+            stage_value: &class.value,
+        },
         Some((kind, _)) => {
             let Some(stage) = stage else {
                 return Emitted {
@@ -167,14 +177,22 @@ pub fn emit(
         }
     };
     let (flags, failure) = pipeline_context(capture.stages);
+    // A class is not the model: its name and its definitions take the model's place.
+    let class = point.and_then(|p| match &p.kind {
+        PointKind::ClassNode { class, .. } => Some(class),
+        _ => None,
+    });
     let ask = Ask {
         seq: point.map_or(seq, |p| p.seq),
         request: point.and_then(|p| p.request),
         specimen: capture.specimen,
-        model: capture.model,
+        model: class.map_or(capture.model, |c| Some(&c.name)),
         stage,
         libraries: capture.libraries,
-        def_index: crate::tree_facts::def_index_for(stage, capture.def_index),
+        def_index: match class {
+            Some(class) => &class.definitions,
+            None => crate::tree_facts::def_index_for(stage, capture.def_index),
+        },
         parse_value: capture.stages.parse.value.as_ref(),
         resolve_value: capture.stages.resolve.value.as_ref(),
         focus,
@@ -226,6 +244,9 @@ pub fn point_json(p: &PointedAt) -> Value {
         "target": p.target,
         "kind": match &p.kind {
             PointKind::Node(path) => format!("node {}", bridge::describe_path(path)),
+            PointKind::ClassNode { class, path } => {
+                format!("node {} of class {}", bridge::describe_path(path), class.name)
+            }
             PointKind::Stage => "stage".to_owned(),
             PointKind::Specimen => "specimen".to_owned(),
             // Named with its lab, because "lab passage" alone would

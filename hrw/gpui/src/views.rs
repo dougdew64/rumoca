@@ -15,6 +15,7 @@ use gpui::{
     StyledText, combine_highlights, prelude::*,
 };
 use hrw::live_debug::LiveKind;
+use hrw::worker::StageKind;
 use serde_json::Value;
 
 use crate::theme;
@@ -37,6 +38,8 @@ pub enum ViewEvent {
     LightSource(Vec<u32>),
     /// Go back to Flatten, to the flat equation of this row.
     ShowFlatEquation(usize),
+    /// Go back to the DAE's equations, to this one.
+    ShowDaeEquation(usize),
     /// Make this node of the stage's result the subject of the next question.
     PointAt(Vec<hrw::bridge::Seg>),
     /// Run this view's phase again, live, under the debugger.
@@ -86,6 +89,11 @@ pub trait StageView: Render + EventEmitter<ViewEvent> {
     /// Bring a row into view and mark it, where another view leads here.
     fn show_row(&mut self, _row: usize, _cx: &mut Context<Self>) {}
 
+    /// Bring an equation to the middle and mark it. `false`: this view has no such place.
+    fn aim(&mut self, _equation: usize, _cx: &mut Context<Self>) -> bool {
+        false
+    }
+
     /// For a replay: its step from 0, how many there are, and whether it is playing.
     fn position(&self) -> Option<(usize, usize, bool)> {
         None
@@ -107,6 +115,7 @@ pub trait ViewHandle {
     fn source_links(&self, cx: &App) -> Vec<(u32, String)>;
     fn open_source_line(&self, line: u32, cx: &mut App);
     fn show_row(&self, row: usize, cx: &mut App);
+    fn aim(&self, equation: usize, cx: &mut App) -> bool;
     fn position(&self, cx: &App) -> Option<(usize, usize, bool)>;
     fn shown(&self, cx: &App) -> Option<Shown>;
     fn live(&self, news: LiveNews, cx: &mut App);
@@ -128,6 +137,9 @@ impl<V: StageView> ViewHandle for Entity<V> {
     fn show_row(&self, row: usize, cx: &mut App) {
         self.update(cx, |view, cx| view.show_row(row, cx));
     }
+    fn aim(&self, equation: usize, cx: &mut App) -> bool {
+        self.update(cx, |view, cx| view.aim(equation, cx))
+    }
     fn position(&self, cx: &App) -> Option<(usize, usize, bool)> {
         self.read(cx).position()
     }
@@ -139,10 +151,33 @@ impl<V: StageView> ViewHandle for Entity<V> {
     }
 }
 
+/// The part of the page a sub-tab's view is drawn from.
+fn drawn_from<'a>(stage: StageKind, slug: &str, page: &'a Value) -> &'a Value {
+    match slug {
+        "EquationSheet" => &page["sheet"],
+        "Transforms" => &page["simplify_view"],
+        "FlatEquations" => &page["flatten_view"],
+        "Anatomy" => &page["instance_view"],
+        "SpyPlot" | "Incidence" => &page["matrices"][stage.notebook_key()],
+        _ => &page["replays"][stage.notebook_key()][slug],
+    }
+}
+
+/// The same, for Claude to read: a replay's steps without how they are drawn.
+pub fn published(stage: StageKind, slug: &str, page: &Value) -> Option<Value> {
+    let mut data = drawn_from(stage, slug, page).clone();
+    if let Some(frames) = data.get_mut("frames").and_then(Value::as_array_mut) {
+        for frame in frames {
+            *frame = hrw::report_replay::frame_context(frame);
+        }
+    }
+    (!data.is_null()).then_some(data)
+}
+
 /// Make the view a sub-tab shows, or `None` for one that is not ported yet. `event` hears
 /// what the view asks for.
 pub fn make<T: 'static>(
-    stage: hrw::worker::StageKind,
+    stage: StageKind,
     slug: &str,
     page: &Value,
     cx: &mut Context<T>,
@@ -160,32 +195,15 @@ pub fn make<T: 'static>(
         .detach();
         Box::new(view)
     }
+    let data = drawn_from(stage, slug, page);
     let model = page["model"].as_str().unwrap_or_default();
     Some(match slug {
-        "EquationSheet" => handle(sheet::Sheet::new(&page["sheet"])?, cx, event),
-        "Transforms" => handle(
-            transforms::Transforms::new(&page["simplify_view"]),
-            cx,
-            event,
-        ),
-        "FlatEquations" => handle(
-            flatten::FlatEquations::new(&page["flatten_view"]),
-            cx,
-            event,
-        ),
-        "Anatomy" => handle(
-            instance::Instances::new(&page["instance_view"], model),
-            cx,
-            event,
-        ),
-        "SpyPlot" | "Incidence" => {
-            let matrices = &page["matrices"][stage.notebook_key()];
-            handle(matrix::Matrix::new(matrices, slug == "SpyPlot")?, cx, event)
-        }
-        _ => {
-            let data = &page["replays"][stage.notebook_key()][slug];
-            handle(replay::Replay::new(slug, data)?, cx, event)
-        }
+        "EquationSheet" => handle(sheet::Sheet::new(data)?, cx, event),
+        "Transforms" => handle(transforms::Transforms::new(data), cx, event),
+        "FlatEquations" => handle(flatten::FlatEquations::new(data), cx, event),
+        "Anatomy" => handle(instance::Instances::new(data, model), cx, event),
+        "SpyPlot" | "Incidence" => handle(matrix::Matrix::new(data, slug == "SpyPlot")?, cx, event),
+        _ => handle(replay::Replay::new(slug, data)?, cx, event),
     })
 }
 

@@ -13,7 +13,7 @@
 //! **The rows are HRW's.** `hrw::tree_facts` decides which rows there are, what each
 //! says and what can be done with it. This file only draws them.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::{Arc, LazyLock};
 
@@ -26,11 +26,12 @@ use hrw::bridge::Seg;
 use hrw::colors::{self, rgb24};
 use hrw::compiled::Compiled;
 use hrw::field_help::FieldHelp;
-use hrw::tree_facts::{Row, RowDetails, RowKind, row_details, visible_rows};
-use hrw::worker::StageKind;
+use hrw::tree_facts::{ClassIr, Row, RowDetails, RowKind, TreeOptions, row_details, visible_rows};
+use hrw::worker::{DefInfo, StageKind};
+use serde_json::Value;
 
 use crate::theme;
-use crate::widgets::{menu_box, menu_item, not_yet_item, tip};
+use crate::widgets::{menu_box, menu_item, tip};
 
 /// How far each level is set in.
 const INDENT: f32 = 18.0;
@@ -63,6 +64,8 @@ pub enum TreeEvent {
     Debug(Vec<Seg>),
     /// Follow this variable through every stage, or stop following it.
     Follow(String),
+    /// Open this class, by its qualified name.
+    GoTo(String),
 }
 
 impl EventEmitter<TreeEvent> for TreeView {}
@@ -74,9 +77,63 @@ struct RowMenu {
     details: RowDetails,
 }
 
+/// What a tree is of.
+#[derive(Clone)]
+pub enum Of {
+    /// A stage's result.
+    Stage(Arc<Compiled>, StageKind),
+    /// A class gone to from another tree.
+    Class(Arc<ClassIr>),
+}
+
+impl Of {
+    fn label(&self) -> &str {
+        match self {
+            Self::Stage(_, stage) => stage.name(),
+            Self::Class(class) => &class.name,
+        }
+    }
+
+    fn value(&self) -> Option<&Value> {
+        match self {
+            Self::Stage(compiled, stage) => compiled.stages.get(*stage).value.as_ref(),
+            Self::Class(class) => Some(&class.value),
+        }
+    }
+
+    /// What the stage before made of it, to show what changed.
+    fn previous(&self) -> Option<&Value> {
+        match self {
+            Self::Stage(compiled, stage) => compiled.previous_value(*stage),
+            Self::Class(_) => None,
+        }
+    }
+
+    fn definitions(&self) -> &BTreeMap<u64, DefInfo> {
+        match self {
+            Self::Stage(compiled, stage) => compiled.trees.def_index(*stage),
+            Self::Class(class) => &class.definitions,
+        }
+    }
+
+    fn options<'a>(&'a self, followed: Option<&'a str>) -> TreeOptions<'a> {
+        match self {
+            Self::Stage(compiled, stage) => compiled.tree_options(*stage, followed),
+            Self::Class(_) => TreeOptions::default(),
+        }
+    }
+
+    /// Rumoca's own words for a field. A class's IR is the Resolve stage's.
+    fn help(&self) -> &'static HashMap<String, String> {
+        FIELD_HELP.for_stage(match self {
+            Self::Stage(_, stage) => *stage,
+            Self::Class(_) => StageKind::Resolve,
+        })
+    }
+}
+
 pub struct TreeView {
-    compiled: Arc<Compiled>,
-    stage: StageKind,
+    of: Of,
     /// The branches that are open, by address. A branch inside a closed one stays in this
     /// set, so reopening the outer one finds it as it was.
     open: HashSet<Vec<Seg>>,
@@ -94,10 +151,9 @@ pub struct TreeView {
 }
 
 impl TreeView {
-    pub fn new(compiled: Arc<Compiled>, stage: StageKind, cx: &mut Context<Self>) -> Self {
+    pub fn new(of: Of, cx: &mut Context<Self>) -> Self {
         let mut this = Self {
-            compiled,
-            stage,
+            of,
             // The root is open: a closed one shows a single useless line.
             open: HashSet::from([Vec::new()]),
             rows: Vec::new(),
@@ -115,25 +171,25 @@ impl TreeView {
 
     /// Show a new compile of the same model, with the same branches open.
     pub fn show(&mut self, compiled: Arc<Compiled>, cx: &mut Context<Self>) {
-        self.compiled = compiled;
+        if let Of::Stage(shown, _) = &mut self.of {
+            *shown = compiled;
+        }
         self.menu = None;
         self.list_rows();
         cx.notify();
     }
 
     fn list_rows(&mut self) {
-        let Some(value) = &self.compiled.stages.get(self.stage).value else {
+        let Some(value) = self.of.value() else {
             self.rows.clear();
             return;
         };
         self.rows = visible_rows(
-            self.stage.name(),
+            self.of.label(),
             value,
-            self.compiled.previous_value(self.stage),
-            self.compiled.trees.def_index(self.stage),
-            &self
-                .compiled
-                .tree_options(self.stage, self.followed.as_deref()),
+            self.of.previous(),
+            self.of.definitions(),
+            &self.of.options(self.followed.as_deref()),
             &self.open,
         );
         let width = |row: &Row| {
@@ -199,12 +255,10 @@ impl TreeView {
     fn details(&self, row: &Row) -> Option<RowDetails> {
         row_details(
             row,
-            self.compiled.stages.get(self.stage).value.as_ref()?,
-            self.compiled.trees.def_index(self.stage),
-            FIELD_HELP.for_stage(self.stage),
-            &self
-                .compiled
-                .tree_options(self.stage, self.followed.as_deref()),
+            self.of.value()?,
+            self.of.definitions(),
+            self.of.help(),
+            &self.of.options(self.followed.as_deref()),
         )
     }
 
@@ -321,7 +375,7 @@ impl TreeView {
             .flex()
             .items_center()
             .min_w_full()
-            .pl(px(8.0 + INDENT * row.path.len() as f32))
+            .pl(theme::size(8.0 + INDENT * row.path.len() as f32))
             .pr_3()
             .whitespace_nowrap()
             .cursor_pointer()
@@ -346,7 +400,7 @@ impl TreeView {
             )
             .child(
                 div()
-                    .w(px(INDENT))
+                    .w(theme::size(INDENT))
                     .flex_none()
                     .text_color(rgb(theme::WEAK))
                     .child(arrow),
@@ -389,10 +443,6 @@ impl TreeView {
                     cx.notify();
                 }))
         });
-        let go_to = details
-            .class
-            .as_ref()
-            .map(|class| not_yet_item("go-to", format!("Go to {class}")));
         let copy = menu_item("copy", "Copy text", None, true).on_click(cx.listener(
             move |this, _, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
@@ -408,6 +458,11 @@ impl TreeView {
                 cx.notify();
             }))
         };
+        let go_to = details.class.as_ref().map(|class| {
+            let label = format!("Go to {class}").into();
+            ask("go-to", label, TreeEvent::GoTo(class.clone()), cx)
+                .tooltip(tip("Open this class\u{2019}s own IR"))
+        });
         let follow = details.follow.as_ref().map(|name| {
             let bare = hrw::identifier_index::strip_der(name);
             let verb = if self.followed.as_deref() == Some(bare) {
@@ -482,7 +537,7 @@ impl Render for TreeView {
             .on_action(cx.listener(Self::open_selected))
             .on_action(cx.listener(Self::close_selected))
             .font_family(theme::MONO)
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             // Draws only the rows on screen, so a tree of 50,000 rows scrolls like one
             // of 50. That is why each row must have the same height.
             .child(

@@ -180,7 +180,7 @@ impl FlatEquations {
             Row::Title(title) => div()
                 .px_3()
                 .pt_2()
-                .text_size(px(16.0))
+                .text_size(theme::size(16.0))
                 .child(title.clone())
                 .into_any_element(),
             Row::Group(title) => div()
@@ -207,7 +207,7 @@ impl FlatEquations {
                     })
                     .child(
                         div()
-                            .w(px(32.0))
+                            .w(theme::size(32.0))
                             .flex_none()
                             .text_right()
                             .text_color(rgb(theme::WEAK))
@@ -264,7 +264,7 @@ impl FlatEquations {
             .id(i)
             .debug_selector(move || selector)
             .min_w_full()
-            .pl(px(8.0 + 18.0 * depth as f32))
+            .pl(theme::size(8.0 + 18.0 * depth as f32))
             .pr_3()
             .flex()
             .gap_2()
@@ -281,7 +281,7 @@ impl FlatEquations {
             })
             .child(
                 div()
-                    .w(px(12.0))
+                    .w(theme::size(12.0))
                     .flex_none()
                     .text_color(rgb(theme::WEAK))
                     .child(match (opens, open) {
@@ -334,7 +334,7 @@ impl FlatEquations {
                         .flex_none()
                         .px_3()
                         .pt_2()
-                        .text_size(px(16.0))
+                        .text_size(theme::size(16.0))
                         .tooltip(tip(self.tree_hint.clone()))
                         .child(self.tree_title.clone()),
                 )
@@ -428,7 +428,7 @@ impl Render for FlatEquations {
             .debug_selector(|| "flat-equations".into())
             .size_full()
             .flex()
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .children(self.tree(cx))
             .child(div().flex_1().flex_basis(px(0.0)).min_w_0().h_full().child(
                 list(self.list.clone(), move |i, window, cx| row(i, window, cx)).size_full(),

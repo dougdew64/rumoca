@@ -76,54 +76,11 @@ impl ModelListState {
     /// Re-read the specimen directory and the scratch directory, rebuilding the file
     /// list. Called at startup and when the user changes the directory in Settings.
     pub(crate) fn rescan(&mut self) {
-        self.files.clear();
-        self.scratch.clear();
-        self.shadowed.clear();
-        self.scan_error = None;
-        match std::fs::read_dir(&self.dir) {
-            Ok(entries) => {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    if path.extension().and_then(|e| e.to_str()) == Some("mo") {
-                        self.files.push(path);
-                    }
-                }
-                self.files.sort();
-            }
-            Err(e) => self.scan_error = Some(format!("{}: {e}", self.dir)),
-        }
-
-        // Scratch specimens Claude wrote to answer a question (ideas #42). Appended
-        // after the curated corpus and **never allowed to shadow it**: a name
-        // collision would silently load a different model than the one Doug named,
-        // and Claude would then reason confidently about source Doug is not looking
-        // at. That is the "makes Claude guess" failure, so the collision is reported
-        // and the scratch file is skipped rather than winning or losing quietly.
-        let curated: HashSet<String> = self
-            .files
-            .iter()
-            .filter_map(|p| p.file_name().and_then(|n| n.to_str()).map(str::to_owned))
-            .collect();
-        let mut scratch = Vec::new();
-        for path in bridge::scratch_specimens() {
-            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            if curated.contains(name) {
-                self.shadowed.push(name.to_owned());
-                continue;
-            }
-            self.scratch.insert(path.clone());
-            scratch.push(path);
-        }
-        // **Scratch first** (Doug, 2026-07-29), when this was a list on screen: the
-        // just-written probe is the one most likely to be wanted next.
-        //
-        // Safe to reorder because a scratch name colliding with a curated one is
-        // skipped above, so `files` never holds two entries with the same file name and
-        // `find_specimen`'s first-match cannot become ambiguous.
-        scratch.extend(std::mem::take(&mut self.files));
-        self.files = scratch;
+        let found = crate::models::Specimens::scan(&self.dir);
+        self.files = found.files;
+        self.scratch = found.scratch;
+        self.shadowed = found.shadowed;
+        self.scan_error = found.error;
     }
 
     /// Re-scan when the set of scratch specimens changes.

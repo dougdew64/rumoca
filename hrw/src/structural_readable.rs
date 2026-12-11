@@ -7,7 +7,7 @@ use eframe::egui;
 use crate::structural_view::StructuralView;
 
 /// The link from an unmatched equation back to the DAE equation it descends from.
-pub(crate) const DAE_LINK: &str = "\u{2190} in DAE";
+pub(crate) use crate::structural_view::DAE_LINK;
 
 /// Draw the summary and the unmatched equations and unknowns. Returns the DAE owner whose
 /// link was clicked, if one was.

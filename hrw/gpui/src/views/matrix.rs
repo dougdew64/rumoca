@@ -19,6 +19,8 @@ use super::camera::Camera;
 use super::*;
 
 /// Cells get a grid from this many pixels across, and names from this many.
+/// The least height a picture is drawn in, at the normal text size.
+pub(crate) const LEAST_PICTURE: f32 = 200.0;
 const GRID_FROM: f32 = 6.0;
 const NAMES_FROM: f32 = 16.0;
 const NAME_SIZE: f32 = 11.0;
@@ -107,6 +109,10 @@ pub struct Picture {
     followed: Option<String>,
     camera: Camera,
     pointer: Option<Point<Pixels>>,
+    /// The equation a link led to; its row is marked.
+    aimed: Option<usize>,
+    /// How much larger than normal the names are.
+    text: f32,
 }
 
 impl Picture {
@@ -175,6 +181,8 @@ impl Picture {
             followed: None,
             camera: Camera::default(),
             pointer: None,
+            aimed: None,
+            text: 1.0,
         }
     }
 
@@ -257,42 +265,45 @@ impl Picture {
         out
     }
 
-    /// Bring an equation's row to the middle.
-    fn aim_at_row(&mut self, row: usize) {
+    /// Bring an equation's row to the middle, and mark it. `false` when there is none.
+    pub(crate) fn aim_at_row(&mut self, row: usize) -> bool {
         let Some((_, matched)) = self.cells.get(row) else {
-            return; // no such equation: stay where the reader is
+            return false; // no such equation: stay where the reader is
         };
+        self.aimed = Some(row);
         let column = matched.unwrap_or(0) as f32;
         self.camera.aim(column + 0.5, row as f32 + 0.5, 24.0);
+        true
     }
 
     // ---- Painting ----
 
     /// The room the names need: rows' to the left, columns' in lines above.
     fn margin(&self, scale: f32) -> Size<f32> {
-        if scale < NAMES_FROM {
+        if scale < NAMES_FROM * self.text {
             return size(12.0, 12.0);
         }
         let longest = |names: &[SharedString]| {
             let letters = names.iter().map(|n| n.chars().count()).max().unwrap_or(0);
-            letters as f32 * NAME_SIZE * 0.56
+            letters as f32 * NAME_SIZE * self.text * 0.56
         };
         let levels = levels(longest(&self.column_names), scale);
         size(
             longest(&self.row_names) + 16.0,
-            levels as f32 * LEVEL + 16.0,
+            levels as f32 * LEVEL * self.text + 16.0,
         )
     }
 
     fn paint(&mut self, pane: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let whole = size(self.columns as f32, self.rows as f32);
+        self.text = theme::scale(window);
         let mut camera = self.camera.clone();
         camera.settle(pane, whole, |scale| self.margin(scale));
         self.camera = camera;
         let hovered = self.pointer.and_then(|at| self.under(at));
         window.with_content_mask(Some(ContentMask { bounds: pane }), |window| {
             self.paint_cells(hovered, window);
-            if self.camera.scale >= NAMES_FROM {
+            if self.camera.scale >= NAMES_FROM * self.text {
                 self.paint_names(window, cx);
             }
         });
@@ -339,6 +350,9 @@ impl Picture {
             {
                 window.paint_quad(fill(column_band(*c), unmatched));
             }
+        }
+        if let Some(row) = self.aimed {
+            window.paint_quad(fill(row_band(row), theme::jump_fill()));
         }
         let followed = self.followed.as_ref().map(|name| &self.follow[name]);
         let followed_column = followed.and_then(Value::as_u64).map(|c| c as usize);
@@ -494,9 +508,9 @@ impl Picture {
             };
             window
                 .text_system()
-                .shape_line(name.clone(), px(NAME_SIZE), &[run], None)
+                .shape_line(name.clone(), px(NAME_SIZE * self.text), &[run], None)
         };
-        let line_height = px(LEVEL);
+        let line_height = px(LEVEL * self.text);
         for r in camera.visible(self.rows, true) {
             let Some(name) = self.row_names.get(r) else {
                 continue;
@@ -524,7 +538,7 @@ impl Picture {
         let place = |c: usize| {
             let foot = camera.at(c as f32 + 0.5, 0.0);
             let step = (levels - c % levels) as f32;
-            (foot, foot.y - px(8.0 + step * LEVEL))
+            (foot, foot.y - px(8.0 + step * LEVEL * self.text))
         };
         for c in columns.clone() {
             let (foot, top) = place(c);
@@ -646,7 +660,7 @@ pub(crate) fn pointed_out(picture: &Picture) -> Option<gpui::AnyElement> {
             div()
                 .when(kind.contains("weak"), |d| d.text_color(rgb(theme::WEAK)))
                 .when(kind.contains("mono"), |d| d.font_family(theme::MONO))
-                .when(kind.contains("space"), |d| d.h(px(4.0)))
+                .when(kind.contains("space"), |d| d.h(theme::size(4.0)))
                 .when(kind.contains("separator"), |d| {
                     d.h(px(1.0)).my_1().bg(rgb(theme::HOVER))
                 })
@@ -736,18 +750,17 @@ impl StageView for Matrix {
         cx.notify();
     }
 
-    fn show_row(&mut self, row: usize, cx: &mut Context<Self>) {
-        if let Some((_, picture)) = self.pictures.last_mut() {
-            picture.aim_at_row(row);
-            cx.notify();
-        }
+    fn aim(&mut self, equation: usize, cx: &mut Context<Self>) -> bool {
+        cx.notify();
+        let picture = self.pictures.last_mut();
+        picture.is_some_and(|(_, picture)| picture.aim_at_row(equation))
     }
 }
 
 impl Render for Matrix {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let name = self.name;
-        let weak = |text: String| div().text_color(rgb(theme::WEAK)).child(text);
+        let weak = |text: String| div().flex_none().text_color(rgb(theme::WEAK)).child(text);
         let panes: Vec<_> = self
             .pictures
             .iter()
@@ -766,7 +779,11 @@ impl Render for Matrix {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .children(heading.clone().map(|h| div().text_size(px(16.0)).child(h)))
+                    .children(
+                        heading
+                            .clone()
+                            .map(|h| div().text_size(theme::size(16.0)).child(h)),
+                    )
                     .children(picture.caption.clone().map(weak))
                     .children(problems)
                     .child(
@@ -774,24 +791,28 @@ impl Render for Matrix {
                             .flex_1()
                             .min_h_0()
                             .w_full()
-                            .child(element(name, which, cx)),
+                            .relative()
+                            .child(div().absolute().inset_0().child(element(name, which, cx))),
                     )
             })
             .collect();
         let pointed = self.pictures.iter().find_map(|(_, p)| pointed_out(p));
         div()
+            .id("matrix")
             .debug_selector(|| "matrix".into())
             .size_full()
+            // A short pane scrolls, rather than leave the picture no room.
+            .overflow_y_scroll()
             .p_3()
             .flex()
             .flex_col()
             .gap_2()
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .children(self.notes.clone().into_iter().map(weak))
             .child(
                 div()
                     .flex_1()
-                    .min_h_0()
+                    .min_h(theme::size(LEAST_PICTURE + 30.0))
                     .w_full()
                     .flex()
                     .gap_4()

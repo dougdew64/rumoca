@@ -38,6 +38,19 @@ pub fn button(id: &'static str, label: impl Into<SharedString>, enabled: bool) -
         .child(label.into())
 }
 
+/// A button of which there are many, so it has no name of its own for tests but its place.
+pub fn small_button(id: (&'static str, usize), label: &'static str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .debug_selector(move || format!("button:{}:{}", id.0, id.1))
+        .flex_none()
+        .px_2()
+        .rounded_md()
+        .cursor_pointer()
+        .hover(|b| b.bg(rgb(theme::HOVER)))
+        .child(label)
+}
+
 /// One row of an open menu: its name, and its keyboard shortcut if it has one.
 ///
 /// Its test name is `menu-item:<id>`.
@@ -68,14 +81,6 @@ pub fn menu_item(
         .children(shortcut.map(|keys| div().text_color(rgb(theme::WEAK)).child(keys)))
 }
 
-/// An entry for something egui's window does and this one does not yet: shown, but
-/// disabled, so that nothing goes missing unseen. Each goes when its function is ported.
-pub fn not_yet_item(id: &'static str, label: impl Into<SharedString>) -> Stateful<Div> {
-    menu_item(id, label, None, false).tooltip(tip(
-        "Not in this window yet. The egui window has it: `cargo run -p hrw`.",
-    ))
-}
-
 /// The box a menu's entries are in. Give it `.on_mouse_down_out(…)` to close it.
 ///
 /// `occlude` keeps the pointer from reaching what lies under the menu.
@@ -85,7 +90,7 @@ pub fn menu_box(id: &'static str) -> Stateful<Div> {
         .debug_selector(move || id.to_owned())
         .occlude()
         .py_1()
-        .max_h(px(420.0))
+        .max_h(theme::size(420.0))
         .overflow_y_scroll()
         .rounded_md()
         .border_1()
@@ -93,7 +98,7 @@ pub fn menu_box(id: &'static str) -> Stateful<Div> {
         .bg(rgb(theme::RAISED))
         .shadow_lg()
         .font_family(theme::SANS)
-        .text_size(px(15.0))
+        .text_size(theme::size(15.0))
         .text_color(rgb(theme::TEXT))
 }
 
@@ -136,6 +141,17 @@ pub fn link(id: &'static str, label: impl Into<SharedString>) -> Stateful<Div> {
         .child(label.into())
 }
 
+/// A link of which there are many; see [`small_button`].
+pub fn small_link(id: (&'static str, usize), label: &'static str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .debug_selector(move || format!("link:{}:{}", id.0, id.1))
+        .cursor_pointer()
+        .text_color(rgb(theme::QUOTED))
+        .hover(|d| d.underline())
+        .child(label)
+}
+
 /// The heading of something that folds. Give it `.on_click(…)`.
 pub fn fold(heading: impl Into<SharedString>, open: bool) -> Stateful<Div> {
     let heading = heading.into();
@@ -148,7 +164,7 @@ pub fn fold(heading: impl Into<SharedString>, open: bool) -> Stateful<Div> {
         .cursor_pointer()
         .child(
             div()
-                .w(px(14.0))
+                .w(theme::size(14.0))
                 .flex_none()
                 .text_color(rgb(theme::WEAK))
                 .child(if open { "\u{25be}" } else { "\u{25b8}" }),
@@ -159,7 +175,7 @@ pub fn fold(heading: impl Into<SharedString>, open: bool) -> Stateful<Div> {
 /// The square of a check box. The row it sits in takes the click.
 pub fn checkbox(on: bool) -> Div {
     div()
-        .size(px(15.0))
+        .size(theme::size(15.0))
         .flex_none()
         .rounded_sm()
         .border_1()
@@ -170,7 +186,7 @@ pub fn checkbox(on: bool) -> Div {
         .when(on, |square| {
             square
                 .bg(rgb(theme::SELECTED))
-                .child(div().size(px(7.0)).rounded_xs().bg(rgb(0xffffff)))
+                .child(div().size(theme::size(7.0)).rounded_xs().bg(rgb(0xffffff)))
         })
 }
 
@@ -182,7 +198,7 @@ pub fn beside(at: Point<Pixels>, content: Div) -> Div {
             .snap_to_window()
             .child(
                 content
-                    .max_w(px(520.0))
+                    .max_w(theme::size(520.0))
                     .px_2()
                     .py_1()
                     .rounded_md()
@@ -190,7 +206,7 @@ pub fn beside(at: Point<Pixels>, content: Div) -> Div {
                     .border_color(rgb(theme::HOVER))
                     .bg(rgb(theme::RAISED))
                     .text_color(rgb(theme::TEXT))
-                    .text_size(px(14.0)),
+                    .text_size(theme::size(14.0)),
             ),
     ))
 }
@@ -208,7 +224,7 @@ impl Render for Tip {
         div().pl_2().pt_3().child(
             div()
                 .debug_selector(|| "tooltip".into())
-                .max_w(px(480.0))
+                .max_w(theme::size(480.0))
                 .px_3()
                 .py_2()
                 .rounded_md()
@@ -217,7 +233,7 @@ impl Render for Tip {
                 .bg(rgb(theme::RAISED))
                 .text_color(rgb(theme::TEXT))
                 .font_family(theme::SANS)
-                .text_size(px(14.0))
+                .text_size(theme::size(14.0))
                 .child(self.0.clone()),
         )
     }
@@ -267,8 +283,8 @@ pub fn slider<V: 'static>(
         .id(id)
         .debug_selector(move || format!("slider:{id}"))
         .relative()
-        .w(px(180.0))
-        .h(px(22.0))
+        .w(theme::size(180.0))
+        .h(theme::size(22.0))
         .flex_none()
         .cursor_pointer()
         .on_mouse_down(
@@ -312,19 +328,19 @@ pub fn slider<V: 'static>(
         .child(
             div()
                 .absolute()
-                .top(px(9.0))
+                .top(theme::size(9.0))
                 .w_full()
-                .h(px(4.0))
+                .h(theme::size(4.0))
                 .rounded_full()
                 .bg(rgb(theme::HOVER)),
         )
         .child(
             div()
                 .absolute()
-                .top(px(4.0))
+                .top(theme::size(4.0))
                 .left(gpui::relative(share))
-                .ml(px(-7.0))
-                .size(px(14.0))
+                .ml(theme::size(-7.0))
+                .size(theme::size(14.0))
                 .rounded_full()
                 .bg(rgb(0x9cc9e8)),
         )

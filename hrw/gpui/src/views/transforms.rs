@@ -3,10 +3,11 @@
 
 use std::collections::HashSet;
 
-use gpui::{Window, div, px, rgb};
+use gpui::{Window, div, rgb};
 
 use super::*;
-use crate::widgets::fold;
+use crate::widgets::{fold, small_link, tip};
+use hrw::structural_view::DAE_LINK;
 
 /// Something that folds: a heading, and what is under it.
 struct Section {
@@ -16,9 +17,18 @@ struct Section {
 }
 
 enum Body {
-    /// Equations as `(id, before, after)`.
-    Rewritten(Vec<(String, String, String)>),
+    /// What a transform made of each equation.
+    Rewritten(Vec<Rewritten>),
     Equations(Vec<String>),
+}
+
+/// An equation a transform rewrote.
+struct Rewritten {
+    label: String,
+    before: String,
+    after: String,
+    /// The DAE equation it descends from, where it descends from one.
+    dae_equation: Option<usize>,
 }
 
 pub struct Transforms {
@@ -43,7 +53,12 @@ impl Transforms {
                 body: Body::Rewritten(
                     items(&t["rewritten"])
                         .iter()
-                        .map(|r| (text(&r["label"]), text(&r["before"]), text(&r["after"])))
+                        .map(|r| Rewritten {
+                            label: text(&r["label"]),
+                            before: text(&r["before"]),
+                            after: text(&r["after"]),
+                            dae_equation: r["dae_owner"].as_u64().map(|n| n as usize),
+                        })
                         .collect(),
                 ),
                 note: None,
@@ -84,11 +99,21 @@ impl Transforms {
             d.child(match &section.body {
                 Body::Rewritten(equations) => {
                     body.gap_2()
-                        .children(equations.iter().map(|(id, before, after)| {
+                        .children(equations.iter().enumerate().map(|(i, eq)| {
+                            let back = eq.dae_equation.map(|equation| {
+                                small_link(("in-dae", i), DAE_LINK)
+                                    .tooltip(tip("Select the DAE equation this one descends from"))
+                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                        cx.emit(ViewEvent::ShowDaeEquation(equation));
+                                    }))
+                            });
+                            let label = div().text_color(rgb(theme::WEAK)).child(eq.label.clone());
+                            let place = SharedString::from(format!("{}-{i}", section.heading));
                             div()
-                                .child(div().text_color(rgb(theme::WEAK)).child(id.clone()))
-                                .child(code(before).text_color(rgb(theme::WEAK)))
-                                .child(code(&format!("\u{2192} {after}")))
+                                .id(place)
+                                .child(div().flex().gap_3().child(label).children(back))
+                                .child(code(&eq.before).text_color(rgb(theme::WEAK)))
+                                .child(code(&format!("\u{2192} {}", eq.after)))
                         }))
                 }
                 Body::Equations(equations) => {
@@ -110,7 +135,7 @@ impl StageView for Transforms {}
 impl Render for Transforms {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let weak = |text: String| div().text_color(rgb(theme::WEAK)).child(text);
-        let title = |text: String| div().pt_3().text_size(px(16.0)).child(text);
+        let title = |text: String| div().pt_3().text_size(theme::size(16.0)).child(text);
         let transforms: Vec<_> = self
             .transforms
             .iter()
@@ -126,7 +151,7 @@ impl Render for Transforms {
             .flex()
             .flex_col()
             .gap_1()
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .children(self.nothing.clone().map(weak))
             .children(transforms)
             .when(!classes.is_empty(), |page| {

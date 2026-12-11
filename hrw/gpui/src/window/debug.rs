@@ -29,6 +29,13 @@ pub(super) struct Live {
     task: Option<Task<()>>,
 }
 
+impl Live {
+    /// Whether VS Code has been asked and has not answered.
+    pub(super) fn is_waiting(&self) -> bool {
+        self.breakpoint.is_asked()
+    }
+}
+
 impl HrwWindow {
     /// Have VS Code set the breakpoint once and take it away again. The first time, the
     /// debugger has to read all of HRW's line numbers, which takes seconds; after this the

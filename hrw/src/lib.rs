@@ -135,6 +135,7 @@ pub mod matrix_marks;
 pub mod matrix_panes;
 pub mod model_list;
 pub mod modelica_lex;
+pub mod models;
 pub mod nav_view;
 pub mod node_link_check;
 /// The acceptance ladder for `docs/ideas.md` #83 (general Pantelides). All five
@@ -235,6 +236,18 @@ pub fn msl_roots() -> Vec<std::path::PathBuf> {
     vec![std::path::PathBuf::from(crate::manifest_path!(
         "vendor", "msl"
     ))]
+}
+
+/// What this build is, for *About HRW*.
+pub fn versions() -> [String; 2] {
+    [
+        format!("HRW v{}", env!("CARGO_PKG_VERSION")),
+        format!(
+            "Built against Rumoca {} \u{b7} git {}",
+            env!("HRW_RUMOCA_VERSION"),
+            env!("HRW_RUMOCA_REV"),
+        ),
+    ]
 }
 
 /// The library names present under [`msl_roots`], discovered rather than spelled.

@@ -6691,3 +6691,19 @@ and the window on Windows with the compiler included (the trial without it type-
   `tests/same_compiler.rs` fails when a crate is missed, and `live_proof.sh` now sets its
   breakpoint by file and line and drives the real window. It had set it by function name,
   which works without line numbers, so it could not have noticed.
+
+## 2026-12-10 (late night, later) — the GPUI window's menus, links, notes and classes
+
+- **Links are parsed in `src/links.rs` and carried out by each window.** What opens something
+  outside HRW, and every refusal's wording, is shared. In the GPUI window a link to a model that
+  is not compiled yet waits for its page; picking another tab meanwhile cancels it.
+- **Which models there are** (specimens, scratch specimens, the library's list, purpose notes) is
+  `src/models.rs`, shared. The GPUI library window lists every match rather than the first 200.
+- **The text size is the window's base font size**: element sizes are in rems (`theme::size`),
+  painted text multiplies by `theme::scale`. Settings are in `.hrw-bridge/gpui-settings.json`.
+- **A screenshot request is followed, but answered without a picture**: GPUI cannot photograph a
+  live window on Linux. `examples/shot.rs` takes the same links.
+- **A click in a class now reaches the Question Bar.** `asking::PointKind::ClassNode` carries the
+  class; in egui such a point was written to `focus.json` but the bar went on showing the last one.
+- **`view.json` is the part of the page the view is drawn from**, for every sub-tab, not three.
+- `pulldown-cmark` is a direct dependency of `hrw/gpui`; the egui window already built it.

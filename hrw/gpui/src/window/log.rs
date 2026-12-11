@@ -105,7 +105,7 @@ impl HrwWindow {
             .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
             .size_full()
             .font_family(theme::MONO)
-            .text_size(px(14.0))
+            .text_size(theme::size(14.0))
             .into_any_element()
         };
         div()

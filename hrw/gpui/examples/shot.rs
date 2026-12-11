@@ -5,7 +5,9 @@
 //!
 //! One compile, then one picture per tab named: `Log`, a stage's name (`Structural`,
 //! `"Index reduction"`), or `Simulation`, which runs the model first. `/View` picks a
-//! sub-tab by its slug, as in `DAE/Tree`.
+//! sub-tab by its slug, as in `DAE/Tree`. An `hrw://` link is followed, as a click on it
+//! would be: `hrw://window/settings`, `hrw://stage/Dae/node/storage`. `SCALE=1.5` draws with
+//! larger text.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -13,7 +15,7 @@ use std::sync::Arc;
 use gpui::{AppContext as _, HeadlessAppContext, px, size};
 use hrw::worker::{FromWorker, StageKind};
 use hrw_gpui::session::{Asked, Session};
-use hrw_gpui::window::{HrwWindow, Tab};
+use hrw_gpui::window::{HrwWindow, LeftTab, Tab};
 
 fn main() {
     // Rumoca needs a deep stack, and this draws on the thread that compiles.
@@ -57,6 +59,12 @@ fn pictures() {
         .expect("the window is open");
     cx.run_until_parked();
 
+    // `PURPOSE=1` draws the left panel's note.
+    if std::env::var_os("PURPOSE").is_some() {
+        let _ = window.update(&mut cx, |w, _, cx| w.show_left(LeftTab::Purpose, cx));
+        cx.run_until_parked();
+    }
+
     // `FOLLOW=x` draws with a variable followed, and its first mention found.
     if let Ok(name) = std::env::var("FOLLOW") {
         let _ = window.update(&mut cx, |w, _, cx| {
@@ -66,7 +74,26 @@ fn pictures() {
         cx.run_until_parked();
     }
 
+    if let Some(scale) = std::env::var("SCALE").ok().and_then(|s| s.parse().ok()) {
+        let _ = window.update(&mut cx, |w, _, cx| w.set_scale(scale, cx));
+    }
+
     for wanted in tabs {
+        // A link is followed as a click on it would be, and the picture is named after it.
+        if wanted.starts_with("hrw://") {
+            window
+                .update(&mut cx, |w, _, cx| {
+                    assert!(w.follow_link(wanted, cx), "{wanted} is not a link");
+                    if let Some(notice) = w.notice() {
+                        println!("{wanted}: {notice}");
+                    }
+                })
+                .expect("the window is open");
+            cx.run_until_parked();
+            let name = wanted.trim_start_matches("hrw://").replace(['/', '.'], "-");
+            save(&mut cx, window, folder, &name);
+            continue;
+        }
         let (stage, view) = wanted
             .split_once('/')
             .map_or((wanted.as_str(), None), |(s, v)| (s, Some(v)));
@@ -134,9 +161,29 @@ fn pictures() {
             });
             cx.run_until_parked();
         }
-        let picture = cx.capture_screenshot(window.into()).expect("a picture");
-        let out = PathBuf::from(folder).join(format!("{}.png", wanted.replace(['/', ' '], "-")));
-        picture.save(&out).expect("the picture is written");
-        println!("{}", out.display());
+        // `CLASS=A.B` goes on to a class. Its tree here is the model's, for the layout.
+        if let Ok(name) = std::env::var("CLASS") {
+            let _ = window.update(&mut cx, |w, _, cx| {
+                let compiled = w.session.compiled.clone();
+                let value = compiled.and_then(|c| c.stages.resolve.value.clone());
+                w.go_to_class(&name, cx);
+                let result = Ok((value.unwrap_or_default(), Default::default()));
+                w.hear(FromWorker::DefTree { name, result }, cx);
+            });
+            cx.run_until_parked();
+        }
+        save(&mut cx, window, folder, &wanted.replace(['/', ' '], "-"));
     }
+}
+
+fn save(
+    cx: &mut HeadlessAppContext,
+    window: gpui::WindowHandle<HrwWindow>,
+    folder: &str,
+    name: &str,
+) {
+    let picture = cx.capture_screenshot(window.into()).expect("a picture");
+    let out = PathBuf::from(folder).join(format!("{name}.png"));
+    picture.save(&out).expect("the picture is written");
+    println!("{}", out.display());
 }

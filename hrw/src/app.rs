@@ -247,7 +247,7 @@ pub(crate) const NOTHING_OPEN_HINT: &str =
     "Open a model: File \u{2192} Open\u{2026} or File \u{2192} Open library model\u{2026}";
 
 /// Default specimen directory: `specimens/` next to this crate's manifest.
-pub(crate) const DEFAULT_SPECIMEN_DIR: &str = crate::manifest_path!("specimens");
+pub(crate) const DEFAULT_SPECIMEN_DIR: &str = crate::models::SPECIMEN_DIR;
 
 /// Default library source roots, one path per line. Editable at runtime.
 ///
@@ -826,9 +826,7 @@ struct CompileFrames {
 
 use crate::compile_caches::CompileViewCaches;
 pub use crate::links::frame_link;
-pub(crate) use crate::links::{
-    FloatingWindow, HrwLink, SubView, open_in_vscode, open_with_os, parse_hrw_link,
-};
+pub(crate) use crate::links::{FloatingWindow, HrwLink, SubView, parse_hrw_link};
 use crate::model_list::ModelListState;
 use crate::question_bar::{self, PointKind, PointedAt, QuestionBarPress, QuestionBarState};
 use crate::report_sub_view;
@@ -1890,12 +1888,7 @@ impl App {
     /// Parse the multi-line library text field into a list of paths, one per
     /// non-empty line. The text field is editable in the Settings window.
     fn parse_library_paths(&self) -> Vec<PathBuf> {
-        self.libraries_text
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty())
-            .map(PathBuf::from)
-            .collect()
+        crate::models::library_roots(&self.libraries_text)
     }
 
     /// Send the current library paths to the worker thread for loading.
@@ -3350,10 +3343,7 @@ impl App {
             // Doug clicked a source link in an Answer, got this notice, and reported that
             // nothing happened — the third time a correctly-refused link has been read as
             // a dead one, which is why the labs require an expectation to say where to look.
-            self.notify(
-                "no specimen loaded \u{2014} this link needs one. Load one first: File \u{2192} \
-                 Open\u{2026} or File \u{2192} Open library model\u{2026}.",
-            );
+            self.notify(crate::links::NEEDS_A_MODEL);
             return;
         }
         match action {
@@ -3362,10 +3352,7 @@ impl App {
                 // content is being folded into the guide's chapters. The link still
                 // parses, so the lab files' own links keep checking, and following one
                 // says so rather than doing nothing.
-                self.notify(format!(
-                    "labs are no longer shown in HRW \u{2014} read `{lab}` in \
-                     hrw/docs/fixture-labs/{lab}.md"
-                ));
+                self.notify(crate::links::lab_not_shown(&lab));
             }
             HrwLink::LoadSpecimen(name) => {
                 // **One verb, three sources** — deliberately not a second verb.
@@ -3393,10 +3380,7 @@ impl App {
                     // at here.
                     self.open_library_model(&name);
                 } else {
-                    self.notify(format!(
-                        "not found: {name} - no specimen by that name, and it is not a \
-                         qualified model name (those contain dots)"
-                    ));
+                    self.notify(crate::links::no_such_model(&name));
                 }
             }
             HrwLink::ShowSource(line) => {
@@ -3491,88 +3475,22 @@ impl App {
                 self.context.jump_target = Some(path.clone());
                 self.context.jump_highlight = Some(path);
             }
-            HrwLink::OpenNotebook(name) => match bridge::resolve_notebook(&name) {
-                Some(path) => {
-                    if let Err(e) = open_with_os(&path) {
-                        self.notify(format!("could not open {name}: {e}"));
-                    }
-                }
-                None => self.notify(format!(
-                    "no notebook {name} \u{2014} the link names one that is not here",
-                )),
-            },
-            HrwLink::OpenDoc(name) => match bridge::resolve_doc(&name) {
-                Some(path) => {
-                    // **`code`, not the OS association**, which on Doug's machine is
-                    // Chrome. See `HrwLink::OpenDoc`. Failure is reported rather than
-                    // falling back to the browser: a silent fallback would reproduce
-                    // exactly the behaviour he asked to be rid of.
-                    if let Err(e) = open_in_vscode(&path, None) {
-                        self.notify(format!(
-                            "could not open {name} in VS Code ({e}) \u{2014} run \
-                             `cargo run -p hrw --example check_machine`, which rules on \
-                             whether the CLI this spawns is reachable here",
-                        ));
-                    }
-                }
-                None => self.notify(format!(
-                    "no document {name} \u{2014} the link names one that is not under hrw/docs/",
-                )),
-            },
-            HrwLink::OpenSource(target) => match bridge::resolve_source(&target) {
-                Some(found) => {
-                    if let Err(e) = open_in_vscode(&found.path, found.line) {
-                        self.notify(format!(
-                            "could not open {target} in VS Code ({e}) \u{2014} run \
-                             `cargo run -p hrw --example check_machine`, which rules on \
-                             whether the CLI this spawns is reachable here",
-                        ));
-                    }
-                }
-                // **Two failures, one message, and it says which.** A path outside the
-                // workspace and a symbol that no longer exists are different findings,
-                // and the second is the one that will actually happen — code moves.
-                None => self.notify(format!(
-                    "cannot resolve {target} \u{2014} either the path is not a file under \
-                     the workspace, or the `#symbol` after it is not defined in that file",
-                )),
-            },
-            HrwLink::OpenInSystemModeler(name) => match self.find_specimen(&name) {
-                Some(path) => {
-                    if let Err(e) = open_with_os(&path) {
-                        self.notify(format!("could not open {name} in System Modeler: {e}"));
-                    }
-                }
-                None => self.notify(format!("specimen not found: {name}")),
-            },
-            HrwLink::ArmBreakpoint(name) => {
-                // **Refused while the Debug handshake is in flight.** Both use the
-                // single `breakpoint-request.json` / `breakpoint-ack.json` pair,
-                // so arming here mid-handshake would overwrite the request the
-                // Debug button is waiting on and hand it someone else's ack —
-                // `#71`'s failure in a new dress.
-                if self.pending_live_debug.is_some() {
-                    self.notify(
-                        "a Debug session is still arming \u{2014} wait for it to stop, \
-                         then click this again",
-                    );
-                } else if let Some((file, line, what)) =
-                    crate::matching_ledger::anchor_by_name(&name)
-                {
-                    match bridge::arm_source_breakpoint(file, line) {
-                        // Deliberately not "armed": the ack is not read here, and
-                        // `#75` is the entry about claiming a breakpoint exists on
-                        // evidence that does not say so. The red dot in VS Code's
-                        // gutter is the confirmation, and it is already on screen.
-                        Ok(()) => self.notify(format!(
-                            "asked the bridge for a breakpoint at {file}:{line} \u{2014} {what}",
-                        )),
-                        Err(e) => self.notify(format!("could not arm {file}:{line}: {e}")),
-                    }
-                } else {
-                    // Unreachable via a parsed link — `parse_hrw_link` rejects an
-                    // unknown anchor — but stated rather than silently ignored.
-                    self.notify(format!("no breakpoint anchor named {name}"));
+            HrwLink::ArmBreakpoint(_) if self.pending_live_debug.is_some() => {
+                // The bridge has one request file, and the extension deletes it as it
+                // reads: this one would replace the one the session waits for.
+                self.notify(
+                    "a Debug session is still arming \u{2014} wait for it to stop, \
+                     then click this again",
+                );
+            }
+            link @ (HrwLink::OpenNotebook(_)
+            | HrwLink::OpenDoc(_)
+            | HrwLink::OpenSource(_)
+            | HrwLink::OpenInSystemModeler(_)
+            | HrwLink::ArmBreakpoint(_)) => {
+                let said = crate::links::carry_outside(&link, |name| self.find_specimen(name));
+                if let Some(notice) = said.flatten() {
+                    self.notify(notice);
                 }
             }
             HrwLink::Follow(name) => {
@@ -3982,22 +3900,12 @@ impl App {
     /// Returns the notice, so a test reads the same string the status bar shows rather than
     /// asserting on a side effect.
     fn simulate_from_link(&mut self, t_end: Option<f64>) -> Option<String> {
-        if let Some(t) = t_end
-            && !SIM_T_END_RANGE.contains(&t)
-        {
-            let msg = format!(
-                "simulate/{t}: stop time must be between {} and {} seconds \u{2014} nothing \
-                 was run, and the slider is unchanged",
-                SIM_T_END_RANGE.start(),
-                SIM_T_END_RANGE.end(),
-            );
+        if let Some(msg) = t_end.and_then(crate::links::refuse_stop_time) {
             self.notify(msg.clone());
             return Some(msg);
         }
         if self.selected.is_none() || self.model.is_none() {
-            let msg = "no specimen loaded \u{2014} this link needs one. Load one first: File \
-                       \u{2192} Open\u{2026} or File \u{2192} Open library model\u{2026}."
-                .to_owned();
+            let msg = crate::links::NEEDS_A_MODEL.to_owned();
             self.notify(msg.clone());
             return Some(msg);
         }
@@ -4616,12 +4524,9 @@ impl App {
                 ui.strong("HRW Observatory");
                 ui.label("An egui instrument for studying the Rumoca Modelica compiler pipeline.");
                 ui.separator();
-                ui.label(format!("HRW v{}", env!("CARGO_PKG_VERSION")));
-                ui.label(format!(
-                    "Built against Rumoca {} · git {}",
-                    env!("HRW_RUMOCA_VERSION"),
-                    env!("HRW_RUMOCA_REV"),
-                ));
+                for line in crate::versions() {
+                    ui.label(line);
+                }
                 ui.label("Rumoca is linked as a library; compilation runs on a worker thread.");
             });
         // Settings uses the "deferred action" pattern: the `.open()` borrow
@@ -6473,7 +6378,10 @@ impl App {
                 // reason it is listed beside the two that name something existing by
                 // construction: it points at prose in a document, and compiling a
                 // specimen does not touch the labs.
-                PointKind::Stage | PointKind::Specimen | PointKind::Selection { .. } => false,
+                PointKind::Stage
+                | PointKind::Specimen
+                | PointKind::Selection { .. }
+                | PointKind::ClassNode { .. } => false,
             },
             None => false,
         };

@@ -24,10 +24,10 @@ does it and a test there says so, or when the line says why it no longer applies
 - [x] Source: the lines the compiler blamed
 - [x] Source: line-number links to the DAE's and Flatten's equations
 - [x] The notice line (what just happened, and refusals)
-- [ ] File → Open library model…
-- [ ] File → Settings… (text scale, library paths, specimen directory)
-- [ ] Help → Using HRW…, About HRW…, Write diagnostic snapshot
-- [ ] The model's purpose note, where the egui window shows one
+- [x] File → Open library model…
+- [x] File → Settings… (text scale, library paths, specimen directory)
+- [x] Help → Using HRW…, About HRW…, Write diagnostic snapshot
+- [x] The model's purpose note, where the egui window shows one
 - [ ] Copying text: select with the mouse, Ctrl+C
 
 ### Stage views
@@ -35,14 +35,14 @@ does it and a test there says so, or when the line says why it no longer applies
 - [x] Summary, every stage
 - [x] Tree, every stage: hover texts, *Copy*, *Show in the Modelica source*
 - [x] Tree: Point at, Follow (and the followed variable marked), the debugger entry
-- [ ] Tree: Go to class
+- [x] Tree: Go to class
 - [x] Instantiate: the instance view
 - [x] Flatten: Flat equations
 - [x] Flatten: Connections ▶
 - [x] DAE: Equations
-- [x] Simplify: Transforms
+- [x] Simplify: Transforms, with each rewritten equation's link back to the DAE
 - [x] Structural: the equations and unknowns left over; Index reduction: the equations kept
-- [ ] Structural: each left-over equation's link back to the DAE equation
+- [x] Structural: each left-over equation's link back to the DAE equation
 - [x] Index reduction: the reducer's search, under the Summary
 - [x] Structural and Index reduction: Spy-plot
 - [x] Structural and Index reduction: Incidence
@@ -60,14 +60,16 @@ does it and a test there says so, or when the line says why it no longer applies
 - [x] Question Bar (`question.json`)
 - [x] Find variable, follow a variable, step through where it occurs
 - [x] Right-click menus, in trees
-- [ ] File → Export compilation report
+- [x] File → Export compilation report
 
 ### What Claude and VS Code drive
 
-- [ ] `hrw://` links, every verb
-- [ ] Screenshot requests (`screenshot-request.json`)
+- [x] `hrw://` links, every verb
+- [x] Screenshot requests (`screenshot-request.json`): the links are followed in the live
+  window and the reply says what happened. No picture: GPUI cannot photograph a live window
+  on Linux. `examples/shot.rs` draws the same links to a picture
 - [x] The files published for Claude: the stages, the action trail, `session.json`
-- [ ] `view.json`, the view on screen
+- [x] `view.json`, the view on screen
 - [x] Live debugging: Debug on Matching, BLT, Tearing, Index reduction and Connections ▶.
   `gpui/scripts/live_proof.sh` steps the real window under `lldb` on an invisible GNOME
   desktop. *Still for Doug: one press of Debug with VS Code's own debugger*
@@ -94,9 +96,9 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `a_captured_selection_is_shown_quoted_and_claims_no_stage`
 - [ ] `only_the_tab_row_starts_a_simulation_and_the_pane_says_so`
 - [x] `a_tree_opens_its_root_but_not_its_children`: `tests/window.rs`: a_tree_opens_by_click_and_by_key
-- [ ] `a_lab_link_can_address_a_corpus_model`
-- [ ] `the_load_verb_prefers_files_and_still_rejects_a_typo`
-- [ ] `the_library_window_lists_the_corpus_and_opens_on_click`
+- [x] `a_lab_link_can_address_a_corpus_model`: `tests/window.rs`: a_link_waits_for_the_compile_it_needs
+- [x] `the_load_verb_prefers_files_and_still_rejects_a_typo`: `tests/window.rs`: a_link_that_cannot_be_followed_says_why, a_link_waits_for_the_compile_it_needs
+- [x] `the_library_window_lists_the_corpus_and_opens_on_click`: `tests/window.rs`: a_library_model_is_found_and_opened
 - [ ] `the_background_names_both_the_specimen_and_the_stage`
 - [ ] `the_background_names_the_stage_before_a_model_exists`
 - [ ] `a_programmatic_source_scroll_keeps_the_left_margin`
@@ -111,9 +113,9 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `a_failed_stage_with_only_an_error_shows_no_tree`
 - [x] `showing_a_variable_in_source_marks_the_line_it_landed_on`: `tests/window.rs`: a_rows_menu_copies_and_leads_to_the_source
 - [ ] `a_library_source_view_shows_its_text_and_names_its_file`
-- [ ] `the_purpose_tab_says_where_a_missing_note_would_live`
-- [ ] `the_purpose_tab_distinguishes_waiting_from_missing`
-- [ ] `the_purpose_tab_says_when_nothing_is_selected`
+- [x] `the_purpose_tab_says_where_a_missing_note_would_live`: `models.rs`: no_purpose_note_says_why
+- [x] `the_purpose_tab_distinguishes_waiting_from_missing`: `models.rs`: no_purpose_note_says_why
+- [x] `the_purpose_tab_says_when_nothing_is_selected`: `models.rs`: no_purpose_note_says_why
 - [x] `the_stage_tabs_are_visible_before_a_specimen_is_chosen`: `tests/window.rs`: a_tiny_window_does_not_teach_the_divider_a_new_split (checks every tab with no model open)
 - [x] `the_split_opens_at_the_default_fraction`: `tests/window.rs`: a_tiny_window_does_not_teach_the_divider_a_new_split
 - [x] `the_split_rescales_when_the_window_resizes`: `tests/window.rs`: panels_follow_the_divider_at_every_width
@@ -121,7 +123,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [x] `the_stored_panel_width_matches_what_was_drawn`: does not apply: no width is stored; what is drawn is checked by panels_follow_the_divider_at_every_width
 - [x] `reopening_the_left_panel_queues_a_split_reset`: does not apply: the split is never forgotten, so reopening needs no reset
 - [x] `the_chrome_stays_on_screen_at_every_width`: `tests/window.rs`: panels_follow_the_divider_at_every_width
-- [ ] `a_rendered_frame_publishes_the_current_view`
+- [x] `a_rendered_frame_publishes_the_current_view`: `tests/window.rs`: the_view_on_screen_is_published
 - [x] `the_left_panel_content_never_detaches_from_the_divider`: `tests/window.rs`: panels_follow_the_divider_at_every_width
 - [x] `clicking_a_stage_tab_leaves_the_log_view`: `tests/window.rs`: every_stage_opens_with_the_reports_sub_tabs
 - [x] `clicking_a_stage_tab_reaches_the_question_bar`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
@@ -165,10 +167,10 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `previous_stage_value_parse_is_none`
 - [ ] `previous_stage_value_instantiate_returns_resolve`
 - [ ] `stage_name_exhaustive`
-- [ ] `parse_library_paths_splits_lines`
-- [ ] `parse_library_paths_trims_whitespace`
-- [ ] `parse_library_paths_skips_blank_lines`
-- [ ] `parse_library_paths_empty_text`
+- [x] `parse_library_paths_splits_lines`: `tests/window.rs`: settings_say_what_they_found
+- [x] `parse_library_paths_trims_whitespace`: `tests/window.rs`: settings_say_what_they_found
+- [x] `parse_library_paths_skips_blank_lines`: `tests/window.rs`: settings_say_what_they_found
+- [x] `parse_library_paths_empty_text`: `tests/window.rs`: settings_say_what_they_found
 - [ ] `a_successful_point_is_silent`
 - [x] `a_debug_point_still_tells_the_user_what_to_do`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
 - [ ] `a_failed_emission_is_never_silent`
@@ -187,7 +189,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [x] `drain_worker_compile_progress_ignored_for_stale_specimen`: `src/session.rs`: progress_is_only_for_the_model_on_screen
 - [ ] `drain_worker_compile_progress_drops_views_built_from_the_previous_report`
 - [x] `drain_worker_compile_progress_does_not_claim_the_compile_finished`: `src/session.rs`: progress_is_only_for_the_model_on_screen
-- [ ] `drain_worker_def_tree_keeps_the_indicator_for_a_request_still_in_flight`
+- [x] `drain_worker_def_tree_keeps_the_indicator_for_a_request_still_in_flight`: `tests/window.rs`: a_class_is_gone_to_and_come_back_from
 - [ ] `drain_worker_compiled_clears_caches_and_updates_state`
 - [x] `drain_worker_compiled_stale_path_ignored`: `tests/window.rs`: a_late_answer_for_the_last_model_is_dropped
 - [ ] `drain_worker_compiled_applies_pending_stage`
@@ -223,7 +225,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `find_specimen_matches_by_filename`
 - [ ] `find_specimen_returns_none_for_missing`
 - [ ] `find_specimen_does_not_match_substring`
-- [ ] `a_link_can_point_at_a_source_line`
+- [x] `a_link_can_point_at_a_source_line`: `tests/window.rs`: links_reach_places_in_the_model
 - [ ] `only_an_unrescuable_model_gets_its_source_blamed`
 - [ ] `a_link_can_address_a_sub_view`
 - [ ] `every_capture_view_name_round_trips_as_a_link_slug`
@@ -236,23 +238,23 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `fixture_lab_links_all_resolve`
 - [ ] `every_lab_link_round_trips_through_describe`
 - [ ] `every_lab_sub_view_link_is_available_for_its_specimen`
-- [ ] `every_sub_view_link_defers_through_pending_sub_view`
+- [x] `every_sub_view_link_defers_through_pending_sub_view`: `tests/window.rs`: a_link_waits_for_the_compile_it_needs
 - [ ] `a_seek_that_never_lands_expires`
 - [ ] `the_compile_outcome_names_the_first_failure`
 - [ ] `a_recorded_link_round_trips_to_the_same_link`
 - [ ] `every_sub_view_slug_round_trips`
-- [ ] `a_node_link_marks_the_row_until_doug_moves_on`
-- [ ] `a_link_can_point_at_a_node`
+- [x] `a_node_link_marks_the_row_until_doug_moves_on`: `tests/window.rs`: links_reach_places_in_the_model
+- [x] `a_link_can_point_at_a_node`: `tests/window.rs`: links_reach_places_in_the_model
 - [ ] `a_frame_link_round_trips_through_the_parser`
 - [ ] `a_link_into_a_non_report_stage_applies_its_sub_view`
 - [ ] `a_frame_link_into_flatten_connections_navigates`
 - [ ] `links_into_events_and_initialization_apply_their_sub_views`
-- [ ] `a_link_to_a_sub_view_this_model_lacks_is_refused`
-- [ ] `a_lab_link_says_the_labs_are_no_longer_shown`
+- [x] `a_link_to_a_sub_view_this_model_lacks_is_refused`: `tests/window.rs`: links_reach_places_in_the_model
+- [x] `a_lab_link_says_the_labs_are_no_longer_shown`: `tests/window.rs`: a_link_that_cannot_be_followed_says_why
 - [ ] `a_sub_view_link_for_another_stage_is_not_refused`
 - [ ] `a_fixture_lab_really_does_contain_a_mode_switching_station`
 - [ ] `a_node_link_reaches_every_stage_including_the_tree_only_ones`
-- [ ] `a_station_needing_a_specimen_refuses_without_one`
+- [x] `a_station_needing_a_specimen_refuses_without_one`: `tests/window.rs`: a_link_that_cannot_be_followed_says_why
 - [ ] `a_sub_view_is_available_only_when_its_tab_is`
 - [ ] `a_sub_view_with_no_tab_is_clamped_and_reported`
 - [ ] `a_sub_view_that_has_a_tab_is_left_alone`
@@ -260,26 +262,26 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `the_system_modeler_verb_stands_alone`
 - [ ] `the_notebook_verb_needs_a_name`
 - [ ] `a_code_span_mention_is_not_extracted_as_a_link`
-- [ ] `a_link_can_set_the_follow`
-- [ ] `a_follow_link_sets_while_a_click_toggles`
+- [x] `a_link_can_set_the_follow`: `tests/window.rs`: links_reach_places_in_the_model
+- [x] `a_follow_link_sets_while_a_click_toggles`: `tests/window.rs`: links_reach_places_in_the_model
 - [ ] `a_simulate_link_parses_with_and_without_a_stop_time`
 - [ ] `the_simulate_link_and_the_slider_share_one_range`
-- [ ] `a_refused_simulate_link_leaves_the_slider_alone`
-- [ ] `a_frame_link_and_the_frame_counter_agree`
-- [ ] `a_link_can_seek_to_a_frame`
-- [ ] `a_link_can_aim_at_an_equation`
+- [x] `a_refused_simulate_link_leaves_the_slider_alone`: `tests/window.rs`: links_reach_places_in_the_model
+- [x] `a_frame_link_and_the_frame_counter_agree`: `tests/window.rs`: links_reach_places_in_the_model
+- [x] `a_link_can_seek_to_a_frame`: `tests/window.rs`: links_reach_places_in_the_model
+- [x] `a_link_can_aim_at_an_equation`: `tests/window.rs`: links_reach_places_in_the_model
 - [ ] `sub_view_slugs_are_stage_scoped`
 - [ ] `link_slugs_and_capture_names_are_the_same_vocabulary`
 - [ ] `purpose_note_hrw_links_are_valid`
 - [x] `open_resets_all_specimen_state`: `tests/window.rs`: a_late_answer_for_the_last_model_is_dropped
 - [ ] `the_diagnostic_snapshot_names_the_sub_view`
-- [ ] `leaving_a_published_view_removes_the_file`
+- [x] `leaving_a_published_view_removes_the_file`: `tests/window.rs`: the_view_on_screen_is_published
 - [ ] `republishing_the_same_view_is_a_no_op`
 - [ ] `view_published_is_null_when_no_file_was_written`
 - [ ] `an_equation_link_marks_the_incidence_row`
-- [ ] `extending_the_verb_did_not_break_the_camera_aim`
-- [ ] `a_look_link_to_the_loaded_specimen_switches_without_recompiling`
-- [ ] `a_look_link_to_a_different_specimen_still_compiles`
+- [x] `extending_the_verb_did_not_break_the_camera_aim`: `tests/window.rs`: links_reach_places_in_the_model
+- [x] `a_look_link_to_the_loaded_specimen_switches_without_recompiling`: `tests/window.rs`: a_link_waits_for_the_compile_it_needs
+- [x] `a_look_link_to_a_different_specimen_still_compiles`: `tests/window.rs`: a_link_waits_for_the_compile_it_needs
 - [ ] `a_right_click_on_a_selection_keeps_it_alive_and_copy_yields_the_text`
 - [ ] `a_copy_pushed_after_the_label_draws_is_lost`
 - [ ] `a_finished_drag_copies_and_a_plain_click_does_not`
@@ -290,14 +292,14 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `a_failed_final_stage_is_a_stop_not_a_flag`
 - [ ] `a_flagged_stop_is_where_the_tabs_land`
 - [ ] `the_emitted_capture_reports_a_flag_as_a_flag`
-- [ ] `an_opened_window_settles_instead_of_growing_every_frame`
-- [ ] `an_opened_windows_title_bar_spans_the_window`
-- [ ] `a_settings_row_does_not_swallow_the_dialog`
-- [ ] `every_floating_window_is_reachable_by_link`
+- [x] `an_opened_window_settles_instead_of_growing_every_frame`: `tests/window.rs`: every_dialog_opens_fits_and_closes (GPUI computes every size from the top down, so nothing can grow by being measured)
+- [x] `an_opened_windows_title_bar_spans_the_window`: `tests/window.rs`: every_dialog_opens_fits_and_closes
+- [x] `a_settings_row_does_not_swallow_the_dialog`: `tests/window.rs`: every_dialog_opens_fits_and_closes
+- [x] `every_floating_window_is_reachable_by_link`: `tests/window.rs`: every_dialog_opens_fits_and_closes
 - [ ] `the_default_paths_use_one_kind_of_separator`
-- [ ] `export_writes_the_loaded_compile_and_reports_the_open`
+- [x] `export_writes_the_loaded_compile_and_reports_the_open`: `tests/window.rs`: a_report_is_exported_with_its_run
 - [ ] `the_def_index_labels_only_the_stage_that_issued_it`
-- [ ] `an_export_waits_for_the_simulation_and_carries_it`
+- [x] `an_export_waits_for_the_simulation_and_carries_it`: `tests/window.rs`: a_report_is_exported_with_its_run
 - [x] `a_stage_opens_on_its_summary_and_tree_is_one_tab_away`: `tests/window.rs`: every_stage_opens_with_the_reports_sub_tabs
 - [ ] `links_into_a_stage_leave_its_summary_and_a_new_model_drops_old_summaries`
 - [ ] `a_simulation_summary_link_is_refused`
@@ -325,7 +327,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `canvas::to_screen_rect_round_trip`
 - [ ] `canvas::pan_to_center_puts_the_target_in_the_middle`
 - [ ] `canvas::centring_at_different_zooms_keeps_the_target_centred`
-- [ ] `canvas::an_aim_request_is_one_shot`
+- [x] `canvas::an_aim_request_is_one_shot`: `views/camera.rs`: only_what_is_on_screen_is_visible (`settle` takes the aim)
 - [ ] `canvas::canvas_default_requests_fit`
 - [ ] `canvas::a_wrapped_line_of_text_does_not_trigger_a_refit`
 - [ ] `canvas::a_real_resize_still_triggers_a_refit`

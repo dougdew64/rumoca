@@ -125,7 +125,7 @@ impl HrwWindow {
                     .child(
                         div()
                             .debug_selector(|| "t-end-value".into())
-                            .w(px(44.0))
+                            .w(theme::size(44.0))
                             .child(format!("{:.1}", self.session.t_end)),
                     ),
             )

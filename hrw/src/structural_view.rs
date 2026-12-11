@@ -48,6 +48,9 @@ fn usize_of(v: &Value) -> usize {
     v.as_u64().unwrap_or_default() as usize
 }
 
+/// A link back from an equation to the DAE equation it descends from.
+pub const DAE_LINK: &str = "\u{2190} in DAE";
+
 /// The heading over a singular system's unmatched equations, on both surfaces.
 pub const EQUATIONS_LEFT_OVER: &str = "The equations left over";
 /// The heading over a singular system's unmatched unknowns, on both surfaces.

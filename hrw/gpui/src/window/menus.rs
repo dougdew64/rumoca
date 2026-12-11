@@ -1,19 +1,7 @@
 //! The menu bar and its drop-downs.
 
 use super::*;
-
-/// Not ported yet; see `not_yet_item`.
-const FILE_NOT_YET: [(&str, &str); 3] = [
-    ("open-library", "Open library model\u{2026}"),
-    ("export-report", "Export compilation report"),
-    ("settings", "Settings\u{2026}"),
-];
-
-const HELP_NOT_YET: [(&str, &str); 3] = [
-    ("using-hrw", "Using HRW\u{2026}"),
-    ("about", "About HRW\u{2026}"),
-    ("snapshot", "Write diagnostic snapshot"),
-];
+use hrw::links::FloatingWindow;
 
 impl HrwWindow {
     /// A button that opens a drop-down under itself.
@@ -66,13 +54,6 @@ impl HrwWindow {
             .into_any_element()
     }
 
-    fn not_yet(entries: &[(&'static str, &'static str)]) -> Vec<gpui::AnyElement> {
-        entries
-            .iter()
-            .map(|(id, label)| not_yet_item(id, *label).into_any_element())
-            .collect()
-    }
-
     pub(super) fn menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let can_reload = self.session.asked.is_some() && !self.session.compiling;
         let mut file = vec![
@@ -82,6 +63,14 @@ impl HrwWindow {
                 Some("Ctrl+O"),
                 true,
                 |this, _, cx| this.choose_file(cx),
+                cx,
+            ),
+            Self::entry(
+                "open-library",
+                "Open library model\u{2026}",
+                None,
+                true,
+                |this, _, cx| this.show_dialog(Some(FloatingWindow::OpenLibrary), cx),
                 cx,
             ),
             Self::entry(
@@ -101,7 +90,22 @@ impl HrwWindow {
             |this, _, cx| this.point_at(hrw::asking::PointKind::Specimen, None, cx),
             cx,
         ));
-        file.extend(Self::not_yet(&FILE_NOT_YET));
+        file.push(Self::entry(
+            "export-report",
+            "Export compilation report",
+            None,
+            self.session.compiled.is_some() && !self.session.compiling,
+            |this, _, cx| this.export_report(cx),
+            cx,
+        ));
+        file.push(Self::entry(
+            "settings",
+            "Settings\u{2026}",
+            None,
+            true,
+            |this, _, cx| this.show_dialog(Some(FloatingWindow::Settings), cx),
+            cx,
+        ));
         file.push(Self::entry(
             "quit",
             "Quit",
@@ -122,6 +126,37 @@ impl HrwWindow {
             |this, _, _| this.show_source = !this.show_source,
             cx,
         )];
+        let help = vec![
+            Self::entry(
+                "using-hrw",
+                "Using HRW\u{2026}",
+                None,
+                true,
+                |this, _, cx| this.show_dialog(Some(FloatingWindow::UsingHrw), cx),
+                cx,
+            ),
+            Self::entry(
+                "about",
+                "About HRW\u{2026}",
+                None,
+                true,
+                |this, _, cx| this.show_dialog(Some(FloatingWindow::About), cx),
+                cx,
+            ),
+            Self::entry(
+                "snapshot",
+                "Write diagnostic snapshot",
+                None,
+                true,
+                |this, _, _| {
+                    this.notice = Some(match hrw::diagnostics::write_on_demand() {
+                        Ok(file) => format!("diagnostic written: {}", file.display()),
+                        Err(e) => format!("diagnostic FAILED: {e}"),
+                    });
+                },
+                cx,
+            ),
+        ];
         let title = |id, label: &'static str| {
             div()
                 .id(id)
@@ -147,11 +182,6 @@ impl HrwWindow {
             .border_color(rgb(theme::LINE))
             .child(self.dropdown(Menu::File, title("file", "File"), file, cx))
             .child(self.dropdown(Menu::View, title("view", "View"), view, cx))
-            .child(self.dropdown(
-                Menu::Help,
-                title("help", "Help"),
-                Self::not_yet(&HELP_NOT_YET),
-                cx,
-            ))
+            .child(self.dropdown(Menu::Help, title("help", "Help"), help, cx))
     }
 }

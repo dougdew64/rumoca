@@ -19,6 +19,9 @@ pub(crate) struct Camera {
     /// while the pane changes size, until the reader pans or zooms.
     fitted: bool,
     grabbed: Option<(Point<Pixels>, Point<Pixels>)>,
+    /// A place to bring to the middle when the picture is next painted, and the smallest
+    /// scale to show it at. Where the middle is, is known only then.
+    aim: Option<(f32, f32, f32)>,
 }
 
 impl Default for Camera {
@@ -29,6 +32,7 @@ impl Default for Camera {
             pane: Rc::default(),
             fitted: true,
             grabbed: None,
+            aim: None,
         }
     }
 }
@@ -49,6 +53,12 @@ impl Camera {
         margin: impl Fn(f32) -> Size<f32>,
     ) {
         self.pane.set(pane);
+        if let Some((x, y, scale)) = self.aim.take() {
+            self.fitted = false;
+            self.scale = self.scale.max(scale);
+            self.offset = point(pane.size.width / 2.0, pane.size.height / 2.0)
+                - point(px(x * self.scale), px(y * self.scale));
+        }
         if !self.fitted {
             return;
         }
@@ -149,11 +159,7 @@ impl Camera {
 
     /// Put a place in the picture in the middle of the pane, at a readable size.
     pub(crate) fn aim(&mut self, x: f32, y: f32, scale: f32) {
-        self.fitted = false;
-        self.scale = self.scale.max(scale);
-        let middle = self.pane.get().size;
-        self.offset = point(middle.width / 2.0, middle.height / 2.0)
-            - point(px(x * self.scale), px(y * self.scale));
+        self.aim = Some((x, y, scale));
     }
 }
 
@@ -196,6 +202,9 @@ mod tests {
         let mut camera = camera();
         assert_eq!(camera.visible(10, true), 0..10);
         camera.aim(500.0, 500.0, 40.0);
+        // An aim takes effect when the picture is painted, which is when its pane is known.
+        let pane = camera.pane.get();
+        camera.settle(pane, size(1000.0, 1000.0), |_| size(12.0, 12.0));
         let rows = camera.visible(1000, true);
         assert!(rows.contains(&500) && rows.len() < 12, "{rows:?}");
     }

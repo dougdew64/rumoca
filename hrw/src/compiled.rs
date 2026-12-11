@@ -141,6 +141,30 @@ impl Compiled {
         }
     }
 
+    /// Write this compile's report page, with the run it carries, to `out`; returns the
+    /// page's path. Nothing is compiled again.
+    pub fn export(
+        &self,
+        source_text: Option<&str>,
+        simulation: Option<&ReportSimulation>,
+        out: PathBuf,
+    ) -> Result<PathBuf, String> {
+        // A library model's text is its declaring file's, which the page does not name.
+        let source_text = source_text.filter(|_| self.library_text.is_none());
+        crate::compile_report::export_report(
+            &self.name(),
+            &self.path.to_string_lossy(),
+            source_text,
+            &self.stages,
+            self.sheet.as_ref(),
+            &self.captures(),
+            self.construction.as_ref(),
+            &self.references,
+            simulation,
+            Some(out),
+        )
+    }
+
     /// Everything this compile has to show (`compile_report::page_data`), with
     /// `source_text` as its source when the caller has it.
     pub fn page_data(
