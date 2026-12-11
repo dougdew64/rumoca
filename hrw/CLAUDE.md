@@ -607,8 +607,8 @@ the next phase touches — is procedure and lives there.
 > one, small and large, before telling Doug a view is ready.
 >
 > **Every function and every test of the egui window has its counterpart** (2026-12-10).
-> What is left needs Doug: his own use of it on Fedora, one Debug press with VS Code's
-> debugger, and a build and run on Windows. **Deleting egui waits for his word**; the tests
+> Doug ran it from VS Code that day, is very happy with how it looks and feels, and stepped
+> a replay to its end. What is left needs him: a build and run on Windows. **Deleting egui waits for his word**; the tests
 > marked *moves unchanged* in the list then move out of egui's files. Bring his window to a
 > view with a `follow` list in `screenshot-request.json` (the reply has no picture on Linux);
 > look at a view yourself with `shot`, which takes the same `hrw://` links, or `all`.

@@ -72,12 +72,14 @@ does it and a test there says so, or when the line says why it no longer applies
 - [x] `view.json`, the view on screen
 - [x] Live debugging: Debug on Matching, BLT, Tearing, Index reduction and Connections ▶.
   `gpui/scripts/live_proof.sh` steps the real window under `lldb` on an invisible GNOME
-  desktop. *Still for Doug: one press of Debug with VS Code's own debugger*
+  desktop. Doug stepped Index reduction to its end with VS Code's own debugger
+  (2026-12-10); what he met on the way is in `running-things.md`, *Stepping a replay*
 - [x] `examples/capture_suite`: `examples/shot.rs` with `all` draws every sub-tab a model has
 
 ### Proof that only a person or another machine can give
 
-- [ ] Doug: dragging, resizing, look and feel on Fedora
+- [x] Doug: look and feel on Fedora. 2026-12-10, from the VS Code launch entry: *"a big look
+  and feel improvement. Finally, HRW looks and feels like a real application."*
 - [ ] A build and a run on Windows
 
 ## Tests of the egui window
