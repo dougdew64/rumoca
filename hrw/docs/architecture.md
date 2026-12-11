@@ -13,9 +13,9 @@ repository.
 
 > **2026-12-11: the egui window is deleted; HRW's window is GPUI (`hrw/gpui`).** The worker,
 > the bridge, the stages, the compile captures and the report are unchanged, and the sections
-> on them describe the present. The window's own sections (§5, parts of §7 and §8) were written
-> about the egui window (`app.rs`, `App`, the `eframe` frame loop, the painter views); they are
-> condensed to what still holds, and the rest is marked as the egui window's. Where this file
+> on them describe the present. The window's own sections (§5, §7 and §8) were rewritten for
+> the GPUI window; what remains about egui is marked as the egui window's history, chiefly
+> the Windows live-trace record in §7, which GPUI has not yet repeated. Where this file
 > and the code disagree, the code is right. The GPUI window documents itself at the top of
 > `gpui/src/lib.rs` and `gpui/src/window.rs`.
 
@@ -633,8 +633,8 @@ Some views are painted on a GPUI `canvas` instead of built from elements: a mode
 5,000 equations has 25 million matrix cells, far too many for an element each. The
 painting is in `gpui/src/views/` (`matrix.rs` for Spy-plot and Incidence, `replay.rs`
 for the ▶ views); what they show is computed in `hrw/src` (`report_matrix`,
-`report_replay`) and drawn by the report too. The descriptions below say what each view
-shows; the drawing details were written for the egui window's painters and may differ.
+`report_replay`) and drawn by the report too. The descriptions below were checked against
+those files on 2026-12-11.
 
 ### Camera (`gpui/src/views/camera.rs`)
 
@@ -644,30 +644,37 @@ where those land: `screen = pane corner + offset + scale * picture`; the pointer
 position is turned back into a cell by the same arithmetic. *(The egui window's
 equivalent was `canvas.rs`.)*
 
-### BLT spy-plot (`spyplot.rs`)
+### BLT spy-plot (`spyplot.rs`; painted by `gpui/src/views/matrix.rs`)
 
 Visualizes the Block Lower Triangular (BLT) decomposition of the structural
 analysis. Each diagonal block is a group of equations that must be solved together:
 
-- **Scalar blocks** (size 1) — drawn as single cells; these can be solved
-  independently by forward substitution
-- **Coupled blocks** (size > 1) — drawn as outlined rectangles; these represent
-  algebraic loops that require an iterative solver (Newton)
+- **Scalar blocks** (size 1) — a single matched cell on the diagonal; these can be
+  solved one at a time by forward substitution
+- **Coupled blocks** (size > 1) — a shaded, outlined square around their cells; these
+  are algebraic loops that need an iterative solver (Newton)
 
-Blocks are laid out consecutively along the diagonal. Colors distinguish block types
-(blue for scalar, orange for coupled with tearing). Hover shows the block's equations
-and tearing report; click captures the block into the bridge.
+Blocks are laid out consecutively along the diagonal; matched cells are green and
+coupled blocks take the coupled colour (`colors::COUPLED_STROKE`, `colors::coupled_fill`).
+The pointer outlines the block under it and shows its tooltip — the block's equations
+and tearing report, written in Rust (`spyplot.rs`) for the window and the report alike.
+A click points HRW at the block (`blocks[i]`), which is what a question is then about.
+A block the followed variable is in is outlined in the follow colour.
 
-### Incidence matrix (`incidence_view.rs`)
+### Incidence matrix (`incidence_view.rs`; painted by `gpui/src/views/matrix.rs`)
 
 Visualizes the equation × unknown adjacency matrix — the bipartite graph that
 maximum matching runs on. Equations are rows, unknowns are columns; a filled cell
-means the equation references that unknown. The matrix uses sparse row storage with
-sorted column indices for O(log n) hit testing via `binary_search`.
+means the equation references that unknown. `incidence_view.rs` keeps it as sparse
+rows; the window finds the cell under the pointer by arithmetic on the camera
+(`Camera::units`), so a hit costs nothing however large the matrix.
 
-Level-of-detail rendering: grid lines appear at zoom ≥ 6, axis labels (with -45°
-rotation for column headers) at zoom ≥ 16. Hover shows crosshair bands highlighting
-the row and column; click captures the equation's incidence data.
+Level of detail: grid lines appear from 6 pixels per cell (`GRID_FROM`), and row and
+column names from 16 (`NAMES_FROM`, scaled with the text size). Column names are drawn
+level, not rotated, in as many lines as keep neighbours apart, each with a thin line down
+to its column. Hover lights the row and column as crossing bands; unmatched rows and
+columns carry a faint band of their own. A click points HRW at the equation's row
+(`incidence.rows[r]`).
 
 Row labels use pretty-printed equation text (e.g. `der(w) - tau / J`) instead of
 opaque index labels (`f_x[0]`). The text comes from the expression pretty-printer
@@ -678,14 +685,19 @@ matching/BLT overlay lookups, which cross-reference by name.
 
 ### Algorithm animation steppers
 
-Three animated views replay structural analysis algorithms frame by frame, built
-from trace data recorded by instrumented variants of the Rumoca phase functions.
-All three support two animation modes:
+Six ▶ views replay an algorithm step by step: Matching ▶, BLT ▶ (Tarjan), Tearing ▶,
+Reduction ▶, Connections ▶ and pre() lowering ▶ (`report_replay.rs` lists them; the
+window draws them in `gpui/src/views/replay.rs`). Their steps are the ones Rumoca took
+in the compile on screen, recorded through Rumoca's observation seams — never a re-run.
+Two modes:
 
-1. **Recorded** (default): pre-computed frames from `from_incidence` (matching,
-   tarjan) or `from_frames` (reduction) — standard play/pause/step/reset
-   controls with a speed slider.
-2. **Live debug**: frames arrive from a shared `LiveTrace<Frame>` buffer as a
+1. **Recorded** (default): the compile's captured frames, built into each animation
+   (`matching_anim::from_captured_frames`, `tarjan_anim::from_captured_frames`,
+   `tearing_anim::from_captured`, `reduction_anim::from_report`,
+   `connection_anim::from_frames`, `pre_lowering_anim::from_sites`), played with
+   Play/Pause, Reset, Back, Step and a speed slider (50 ms to 2 s a step).
+2. **Live debug**, for all but pre() lowering (`hrw::live_debug::LiveKind`):
+   frames arrive from a shared `LiveTrace<Frame>` buffer as a
    separate algorithm thread runs. Clicking the "Debug" button automatically
    arms a breakpoint on `live_trace_breakpoint` via the HRW Debugger Bridge
    extension, then spawns the algorithm thread — no manual breakpoint setup
@@ -726,10 +738,10 @@ All three support two animation modes:
    right after the click. The view cannot detect it itself; the window tells it
    (`LiveNews::Arming`).
 
-   `Finished` matters because, in the egui window, `live_rx` was never cleared
-   once `start_live` set it — `is_live()` stayed true for the animation's
-   lifetime. Gating on that alone left playback and the Debug button dead for
-   good after a single session. Disabled controls carry hover text explaining why.
+   `Finished` exists because a session's end must give the controls back: the egui
+   window once gated on whether a live channel had ever been set, which stayed true,
+   and left playback and Debug dead for good after one session. Disabled controls
+   carry hover text explaining why.
 
    **Ack handshake**: HRW does not spawn the algorithm thread immediately
    after writing the breakpoint request — the extension needs time to process
@@ -795,7 +807,8 @@ All three support two animation modes:
    Leaving it armed between runs is safe: `live_trace_breakpoint` is
    unreachable outside a live session, so an ordinary compile never reaches it.
    Three releases remain, each ending the breakpoint's reason to exist —
-   a `start_live` that failed to spawn, a specimen change, and app exit.
+   a live session that failed to start, a model change (`end_live`), and app exit
+   (`on_app_quit`), all in `gpui/src/window/debug.rs`.
 
 The `LiveTrace<F>` type (in `hrw/src/live_trace.rs`) is the
 producer half of an `mpsc` channel. `LiveTrace::new()` returns
@@ -1077,9 +1090,8 @@ Rust ownership mechanisms work together to guarantee this at compile time:
   reason about whether `LiveTrace` is thread-safe — the compiler verifies it
   structurally from its fields.
 
-- **RAII and `Drop`**: when clicking Debug replaces the old animation
-  (in the egui window, `self.cached_matching_anim = Some(Some(new_anim))`), the old
-  `MatchingAnimation` is dropped automatically. Its `Arc` clone is released; if
+- **RAII and `Drop`**: when clicking Debug replaces the old animation with a live
+  one, the old animation is dropped automatically. Its `Arc` clone is released; if
   the old algorithm thread is still running, it holds the other `Arc` clone and
   finishes normally — the `Arc` reference count manages the lifetime without
   manual cleanup.
@@ -1101,13 +1113,14 @@ strongly connected component algorithm on the dependency graph (derived from
 the matching result). Nodes are colored by DFS state (on stack, in discovered
 SCC) and edges are classified as tree/back edges.
 
-**Reduction animation** (`reduction_anim.rs`): replays the
-constrained-dummy-derivative and missing-state-derivative index reduction
-algorithms. Each frame shows the current step (begin state search, differentiate
-constraint, demote state, round complete) with before/after equation text and a
-running table of demoted states. Live mode receives the raw `Dae` (cloned from the
-worker's compilation result and stored in egui's `cached_dae` (deleted)) and spawns a thread
-running both reduction passes with a shared `LiveTrace<IndexReductionFrame>`.
+**Reduction animation** (`reduction_anim.rs`): steps through the reduction search
+Rumoca ran in this compile, one observed record at a time — the rounds, each lane's
+candidates, and each attempt's outcome, as the summary panel lists them all at once.
+The frames are `worker::preparation::index_reduction_stage`'s records; nothing is
+recomputed. Live mode (`crate::live_trace::spawn_reduction_live`) runs the real
+preparation and receives each record as Rumoca makes it, through
+`preparation_trace::set_live_listener`. *(This described 0.9.20's
+dummy-derivative passes, and a live mode on a cloned raw `Dae`, until 2026-12-11.)*
 
 **Tearing animation** (`tearing_anim.rs`): replays the greedy
 heuristic that breaks an algebraic loop open. Each frame is one decision — tear
@@ -1185,9 +1198,9 @@ is `lab::catalogue` (`CATALOGUE.md`) and the doc checkers, including the node-li
 checker (`node_link_check`). An `hrw://lab/…` link still parses, and following one
 says that labs are no longer shown. The account is in `DECISIONS.md`.
 
-### Index reduction summary (`reduction_view.rs`)
+### Index reduction summary (`reduction_view.rs`; drawn by `gpui/src/views/search.rs`)
 
-A scrollable panel (not a canvas) reading the reduction **search** Rumoca ran, grouped
+Built of elements (not a canvas), reading the reduction **search** Rumoca ran, grouped
 into rounds: each round's lane (`Direct` or `Holonomic`), its residue, the candidates
 discovered per proof boundary, and each attempt's measured outcome (`Sorted`, `Reduced`,
 `Held`, `Raised`, or a refusal). It reads `worker::preparation::index_reduction_stage`'s
@@ -1195,7 +1208,7 @@ payload — the records of the reduction solve lowering actually ran — and inv
 differentiated equations, trivial eliminations — until the 2026-11-07 sweep.)*
 
 
-### Equation sheet (`equation_sheet.rs`)
+### Equation sheet (`equation_sheet.rs`; drawn by `gpui/src/views/sheet.rs`)
 
 A readable view of the flat DAE as math, beside the raw JSON tree in the DAE stage
 (it sat under Flatten until 2026-12-04, when it moved to the stage whose data it is). Built from the typed `Dae` in the worker thread (where the typed IR
@@ -1241,14 +1254,16 @@ connect lines' numbers; the DAE sheet links the lines its equations were written
 clicking a name in the panel finds that variable. The static views are in (step 2): DAE's
 equation sheet (`equation_sheet_view::sheet_json`, with `sheet_origins` the one origins
 builder), Index reduction's search (`reduction_view::to_json`), and Spy-plot and Incidence
-(`report_matrix.rs`, offered by egui's `structural_view_offered_by_record` (deleted), the frame-free half
-of egui's availability rule). Each egui pane's sentences moved into functions or constants
-both surfaces call. The Simulation tab is in (step 3; `simulation_view.rs` computes it,
-`report_plot.rs` draws it): the trajectories and solver diagnostics, with egui's colours,
-labels and sentences (now the GPUI window's too). `hrw --report` simulates on the compile's thread right after the
+(`report_matrix.rs`, offered by `stage_view::structural_view_offered_by_record`, the
+frame-free half of the availability rule). Every pane's sentences are functions or
+constants in `hrw/src` that the page and the window both call. The Simulation tab is in
+(step 3; `simulation_view.rs` computes it, `report_plot.rs` draws it on the page and
+`gpui/src/plots.rs` in the window): the trajectories and solver diagnostics, with the
+same colours, labels and sentences. `hrw --report` simulates on the compile's thread right after the
 compile (`compile_report::simulate_for_report`), so the run integrates the retained
-preparation the stage tabs show; live HRW's export carries the run on screen, or starts
-one exactly as ▶ does and writes the page when it lands (egui's `export_after_sim` (deleted)); a run's
+preparation the stage tabs show; the window's export carries the run on screen, or starts
+one exactly as ▶ does and writes the page when it lands (`export_after_run`,
+`gpui/src/window/export.rs`); a run's
 stop time and tolerance travel on `SimData`. The replays are in (step 4;
 `report_replay.rs`): one player laid out as the window's control row, without the Debug button
 (live sessions stay in the window), and a renderer per replay — Reduction ▶, Matching ▶, BLT ▶,
@@ -1265,14 +1280,14 @@ coordinates it integrates, state selection's `FormalDerivatives` alias quotient,
 prepared system it hands on.
 
 **The Structural stage's Summary** (charter Decision 22, 2026-12-04; `structural_view.rs`,
-drawn by `structural_readable.rs` and the report): what Structural found in the system
+drawn by the window's stage page, `gpui/src/window/stage.rs`, and the report): what Structural found in the system
 Simplify left — its equations and unknowns (the derivatives of the states among them), how
 far a maximum matching got, and either the block sort or what was left over, each
 left-over equation linking back to its DAE equation through Simplify's recorded maps. It
 is the default on Structural for every model; the singular-system details follow it.
 
 **The Simplify stage's view** (charter Decision 22, 2026-12-04; `simplify_view.rs`,
-drawn by `simplify_readable.rs` and the report): what each of Rumoca's four source
+drawn by `gpui/src/views/transforms.rs` and the report): what each of Rumoca's four source
 transforms did — the equations it rewrote, before and after, paired by the owner map its
 rebuild recorded (`rumoca_phase_structural::preparation_trace::start_owner_maps`), each
 linking back to its DAE equation — and the alias classes the `Source` quotient merged.
@@ -1303,8 +1318,8 @@ with a typed provenance, and they were deleted as dead; the reasoning is at the
 
 **The traceability goes through the one source view** (2026-12-04, Doug's decision).
 A "Source Map" sub-tab used to draw a second copy of the source beside the equations;
-it was deleted, and the left-hand source links instead (egui's `LineLinks` (deleted),
-filled by egui's `source_line_links` (deleted)): while the sheet is on screen, each line that
+it was deleted, and the left-hand source links instead (the view on screen supplies
+its `source_links`, which `gpui/src/window/source.rs` draws): while the sheet is on screen, each line that
 produced equations has its number drawn as a link, clicking it lights those equations,
 and a selected equation lights the line it was written on. Flatten's readable view
 links its `connect` lines the same way.
