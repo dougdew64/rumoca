@@ -496,6 +496,19 @@ impl TreeSource {
         }
     }
 
+    pub fn identifiers(&self) -> Option<&IdentifierIndex> {
+        self.identifiers.as_ref()
+    }
+
+    pub fn declaring_classes(&self) -> &HashMap<String, String> {
+        &self.declaring_classes
+    }
+
+    /// Every definition Resolve numbered, whatever the stage.
+    pub fn definitions(&self) -> &BTreeMap<u64, DefInfo> {
+        &self.def_index
+    }
+
     pub fn def_index(&self, stage: StageKind) -> &BTreeMap<u64, DefInfo> {
         def_index_for(Some(stage), &self.def_index)
     }

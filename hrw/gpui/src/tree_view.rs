@@ -19,7 +19,7 @@ use std::sync::{Arc, LazyLock};
 
 use gpui::{
     ClipboardItem, Context, EventEmitter, FocusHandle, KeyBinding, ListHorizontalSizingBehavior,
-    MouseButton, MouseDownEvent, Pixels, Point, Render, Rgba, ScrollStrategy,
+    MouseButton, MouseDownEvent, Pixels, Point, Render, Rgba, ScrollStrategy, SharedString,
     UniformListScrollHandle, Window, actions, div, point, prelude::*, px, rgb, uniform_list,
 };
 use hrw::bridge::Seg;
@@ -57,6 +57,12 @@ pub fn keys() -> [KeyBinding; 4] {
 pub enum TreeEvent {
     /// Show this line of the model's source, counted from 1.
     ShowSource(u32),
+    /// Make this node the subject of the next question.
+    PointAt(Vec<Seg>),
+    /// The same, for the debugger: where does Rumoca set it?
+    Debug(Vec<Seg>),
+    /// Follow this variable through every stage, or stop following it.
+    Follow(String),
 }
 
 impl EventEmitter<TreeEvent> for TreeView {}
@@ -64,6 +70,7 @@ impl EventEmitter<TreeEvent> for TreeView {}
 /// A right-clicked row, and where the menu belongs.
 struct RowMenu {
     at: Point<Pixels>,
+    path: Vec<Seg>,
     details: RowDetails,
 }
 
@@ -77,6 +84,10 @@ pub struct TreeView {
     rows: Vec<Row>,
     widest: usize,
     selected: Option<Vec<Seg>>,
+    /// The followed variable; rows that mention it are marked.
+    followed: Option<String>,
+    /// The row the arrows of *Find variable* went to.
+    found: Option<Vec<Seg>>,
     menu: Option<RowMenu>,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
@@ -92,6 +103,8 @@ impl TreeView {
             rows: Vec::new(),
             widest: 0,
             selected: None,
+            followed: None,
+            found: None,
             menu: None,
             scroll: UniformListScrollHandle::new(),
             focus: cx.focus_handle(),
@@ -118,7 +131,9 @@ impl TreeView {
             value,
             self.compiled.previous_value(self.stage),
             self.compiled.trees.def_index(self.stage),
-            &self.compiled.tree_options(self.stage, None),
+            &self
+                .compiled
+                .tree_options(self.stage, self.followed.as_deref()),
             &self.open,
         );
         let width = |row: &Row| {
@@ -128,6 +143,33 @@ impl TreeView {
         self.widest = (0..self.rows.len())
             .max_by_key(|i| width(&self.rows[*i]))
             .unwrap_or(0);
+    }
+
+    /// Mark the rows that mention a variable, or none.
+    pub fn follow(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        self.followed = name;
+        self.found = None;
+        self.list_rows();
+        cx.notify();
+    }
+
+    /// Open the branches around a node, and bring it to the middle of the view.
+    pub fn reveal(&mut self, path: &[Seg], cx: &mut Context<Self>) {
+        for depth in 0..path.len() {
+            self.open.insert(path[..depth].to_vec());
+        }
+        self.list_rows();
+        if let Some(i) = self.rows.iter().position(|row| row.path == path) {
+            self.scroll.scroll_to_item(i, ScrollStrategy::Center);
+        }
+        self.found = Some(path.to_vec());
+        cx.notify();
+    }
+
+    /// The row [`reveal`](Self::reveal) last went to.
+    pub fn found_row(&self) -> Option<usize> {
+        let found = self.found.as_ref()?;
+        self.rows.iter().position(|row| row.path == *found)
     }
 
     /// Open every branch.
@@ -160,7 +202,9 @@ impl TreeView {
             self.compiled.stages.get(self.stage).value.as_ref()?,
             self.compiled.trees.def_index(self.stage),
             FIELD_HELP.for_stage(self.stage),
-            &self.compiled.tree_options(self.stage, None),
+            &self
+                .compiled
+                .tree_options(self.stage, self.followed.as_deref()),
         )
     }
 
@@ -180,6 +224,7 @@ impl TreeView {
         if matches!(row.kind, RowKind::Branch { .. }) {
             self.toggle(&row.path);
         }
+        cx.emit(TreeEvent::PointAt(row.path.clone()));
         self.selected = Some(row.path);
         cx.notify();
     }
@@ -188,7 +233,11 @@ impl TreeView {
         let Some(row) = self.rows.get(i).cloned() else {
             return;
         };
-        self.menu = self.details(&row).map(|details| RowMenu { at, details });
+        self.menu = self.details(&row).map(|details| RowMenu {
+            at,
+            path: row.path.clone(),
+            details,
+        });
         self.selected = Some(row.path);
         cx.notify();
     }
@@ -277,7 +326,9 @@ impl TreeView {
             .whitespace_nowrap()
             .cursor_pointer()
             .map(|d| {
-                if selected {
+                if self.found.as_ref() == Some(&row.path) {
+                    d.bg(theme::jump_fill())
+                } else if selected {
                     d.bg(rgb(theme::SELECTED))
                 } else if row.tracked {
                     d.bg(theme::tracked_fill())
@@ -310,6 +361,7 @@ impl TreeView {
                     .flex_none()
                     .text_color(value_colour(row))
                     .when(row.followable, |d| d.underline())
+                    .when(row.tracked, |d| d.text_color(theme::followed()))
                     .child(row.text.clone()),
             )
             .children(row.annotation.clone().map(|label| {
@@ -337,10 +389,6 @@ impl TreeView {
                     cx.notify();
                 }))
         });
-        let follow = details
-            .follow
-            .as_ref()
-            .map(|name| not_yet_item("follow", format!("Follow {name}")));
         let go_to = details
             .class
             .as_ref()
@@ -352,15 +400,54 @@ impl TreeView {
                 cx.notify();
             },
         ));
+        // An entry that asks the window for something and closes the menu.
+        let ask = |id, label: SharedString, event: TreeEvent, cx: &mut Context<Self>| {
+            menu_item(id, label, None, true).on_click(cx.listener(move |this, _, _, cx| {
+                this.menu = None;
+                cx.emit(event.clone());
+                cx.notify();
+            }))
+        };
+        let follow = details.follow.as_ref().map(|name| {
+            let bare = hrw::identifier_index::strip_der(name);
+            let verb = if self.followed.as_deref() == Some(bare) {
+                "Stop following"
+            } else {
+                "Follow"
+            };
+            let label = format!("{verb} {name}").into();
+            ask("follow", label, TreeEvent::Follow(name.clone()), cx).tooltip(tip(
+                "Follow this variable through every stage: mark it wherever it appears, and \
+                 count where it does not.",
+            ))
+        });
+        let point_at = ask(
+            "point-at",
+            "Point at this node".into(),
+            TreeEvent::PointAt(menu.path.clone()),
+            cx,
+        )
+        .tooltip(tip(
+            "Make this node the subject of your next question, then ask in the chat.",
+        ));
+        let debug = ask(
+            "debug",
+            "Show this being set (debugger)".into(),
+            TreeEvent::Debug(menu.path.clone()),
+            cx,
+        )
+        .tooltip(tip(
+            "Point at this field so Claude can arm a breakpoint where Rumoca sets it.",
+        ));
         let entries = menu_box("row-menu")
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.menu = None;
                 cx.notify();
             }))
-            .child(not_yet_item("point-at", "Point at this node"))
+            .child(point_at)
             .children(follow)
             .children(show)
-            .child(not_yet_item("debug", "Show this being set (debugger)"))
+            .child(debug)
             .children(go_to)
             .child(copy);
         gpui::deferred(

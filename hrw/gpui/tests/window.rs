@@ -646,6 +646,330 @@ fn a_large_tree_draws_only_what_is_on_screen() {
     assert!(find(cx, "tree-row:200").is_none(), "drawn below the window");
 }
 
+// ---- Asking Claude ----
+
+/// The bridge files of these tests, which are not the ones Claude reads.
+fn bridge_file(name: &str) -> Value {
+    let path = Path::new(hrw::bridge::BRIDGE_DIR).join(name);
+    assert!(
+        path.components().any(|c| c.as_os_str() == "test-run"),
+        "a test may not write the live {name}",
+    );
+    serde_json::from_str(&std::fs::read_to_string(&path).expect("it was written")).expect("JSON")
+}
+
+/// Open a model's DAE tree, with `storage` open.
+fn open_dae_tree(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> Entity<TreeView> {
+    open(view, "BouncingBall", cx);
+    click(cx, "tab:DAE");
+    click(cx, "tab:view:Tree");
+    tree_of(view, StageKind::Dae, cx)
+}
+
+/// **The whole path of a question**: point at a row, type, press Enter. The file Claude
+/// reads carries the words, the node pointed at with its value, and the stage; the bar
+/// says the same; and the field is empty for the next question.
+#[test]
+fn a_question_carries_what_is_pointed_at() {
+    let mut app = app(23);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let tree = open_dae_tree(&view, cx);
+    let row = row_of(&tree, "storage", cx);
+    click(cx, &format!("tree-row:{row}"));
+    inside(cx, "question-bar", "pointing-at", "the bar names the point");
+    let target = view.read_with(cx, |w, _| w.pointed_at().map(|p| p.target.clone()));
+    assert_eq!(target.as_deref(), Some("storage"));
+    assert_eq!(bridge_file("focus.json")["stage"], "Dae");
+
+    click(cx, "field:question");
+    cx.simulate_input("why are there two?");
+    let field = view.read_with(cx, |w, _| w.question_field());
+    let typed = field.read_with(cx, |f, _| f.text().to_owned());
+    assert_eq!(typed, "why are there two?");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+
+    let asked = bridge_file("question.json");
+    assert_eq!(asked["question"], "why are there two?");
+    let context = &asked["context"];
+    assert_eq!(context["stage"], "Dae");
+    assert_eq!(context["model"], "BouncingBall");
+    assert_eq!(context["view"]["stage_view"], "Tree");
+    let text = context.to_string();
+    assert!(
+        text.contains("continuous_equation_operations"),
+        "the node's value is there"
+    );
+    assert_eq!(field.read_with(cx, |f, _| f.text().to_owned()), "");
+    view.read_with(cx, |w, _| {
+        assert!(
+            w.notice()
+                .is_some_and(|n| n.contains("type ? in the Claude chat"))
+        );
+    });
+}
+
+/// An empty field asks nothing.
+#[test]
+fn an_empty_question_is_not_sent() {
+    let mut app = app(24);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "field:question");
+    cx.simulate_input("   ");
+    click(cx, "button:ask");
+    assert!(view.read_with(cx, |w, _| w.notice().is_none()));
+}
+
+/// A stage tab, the whole model, and the debugger's entry each point; × stops pointing,
+/// and the file says so.
+#[test]
+fn each_way_of_pointing_reaches_the_file() {
+    let mut app = app(25);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let tree = open_dae_tree(&view, cx);
+    assert_eq!(bridge_file("focus.json")["kind"], "stage");
+
+    click(cx, "menu:File");
+    click(cx, "menu-item:point-at-model");
+    assert_eq!(bridge_file("focus.json")["kind"], "specimen");
+
+    let row = row_of(&tree, "storage", cx);
+    let at = bounds(cx, &format!("tree-row:{row}")).center();
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    click(cx, "menu-item:debug");
+    assert_eq!(bridge_file("focus.json")["request"], "debug-where-set");
+    view.read_with(cx, |w, _| {
+        assert!(
+            w.notice()
+                .is_some_and(|n| n.contains("say \u{201c}debug\u{201d}"))
+        );
+    });
+
+    click(cx, "button:clear-point");
+    assert!(view.read_with(cx, |w, _| w.pointed_at().is_none()));
+    assert_eq!(bridge_file("focus.json")["kind"], "none");
+    assert!(find(cx, "pointing-at").is_none());
+}
+
+/// A point made in one stage is still that stage's after the reader moves on, and
+/// survives a recompile; another model drops it.
+#[test]
+fn a_point_keeps_its_stage_until_another_model_is_opened() {
+    let mut app = app(26);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let tree = open_dae_tree(&view, cx);
+    let row = row_of(&tree, "storage", cx);
+    click(cx, &format!("tree-row:{row}"));
+    click(cx, "tab:Log");
+    assert_eq!(bridge_file("focus.json")["stage"], "Dae");
+    cx.simulate_keystrokes("ctrl-r");
+    let again = compile("BouncingBall");
+    view.update(cx, |w, cx| w.hear(again, cx));
+    cx.run_until_parked();
+    let target = |w: &HrwWindow| w.pointed_at().map(|p| p.target.clone());
+    assert_eq!(
+        view.read_with(cx, |w, _| target(w)).as_deref(),
+        Some("storage")
+    );
+    open(&view, "CartesianPendulum", cx);
+    assert_eq!(view.read_with(cx, |w, _| target(w)), None);
+}
+
+/// Typing, moving, selecting, cutting and pasting, with letters of several bytes.
+#[test]
+fn the_text_field_edits_whole_letters() {
+    let mut app = app(27);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let field = view.read_with(cx, |w, _| w.question_field());
+    let text = |cx: &mut VisualTestContext| field.read_with(cx, |f, _| f.text().to_owned());
+    click(cx, "field:question");
+    cx.simulate_input("né λ👍🏽");
+    cx.simulate_keystrokes("backspace");
+    assert_eq!(text(cx), "né λ", "one letter, though it is eight bytes");
+    cx.simulate_keystrokes("home right right backspace");
+    assert_eq!(text(cx), "n λ");
+    cx.simulate_keystrokes("shift-right shift-right ctrl-x");
+    assert_eq!(text(cx), "n");
+    cx.simulate_keystrokes("ctrl-v ctrl-v");
+    assert_eq!(text(cx), "n λ λ");
+    cx.simulate_keystrokes("ctrl-a delete");
+    assert_eq!(text(cx), "");
+    // Text wider than the field scrolls inside it, and the field keeps its size.
+    let before = bounds(cx, "field:question");
+    cx.simulate_input(&"wide ".repeat(80));
+    cx.run_until_parked();
+    assert_eq!(bounds(cx, "field:question"), before);
+    inside(
+        cx,
+        "question-bar",
+        "button:ask",
+        "the button stays beside it",
+    );
+}
+
+// ---- Find variable ----
+
+/// Typing part of a name lists the names that have it; choosing one follows it, and each
+/// tab then counts exactly what the report counts.
+#[test]
+fn a_followed_variable_is_counted_on_every_tab() {
+    let mut app = app(28);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "CartesianPendulum", cx);
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("lam");
+    cx.run_until_parked();
+    bounds(cx, "name-list");
+    assert!(
+        find(cx, "name:vx").is_none(),
+        "only names with `lam` in them"
+    );
+    click(cx, "name:lambda");
+    assert!(find(cx, "name-list").is_none());
+    assert_eq!(
+        view.read_with(cx, |w, _| w.followed().map(str::to_owned))
+            .as_deref(),
+        Some("lambda"),
+    );
+    let page = view
+        .read_with(cx, |w, _| w.session.page.clone())
+        .expect("a page");
+    let mut counted = 0;
+    for kind in StageKind::COMPILATION {
+        let in_report = &page["follow"]["mentions"][kind.notebook_key()];
+        assert_eq!(
+            find(cx, &format!("found:{}", kind.name())).is_some(),
+            !in_report.is_null(),
+            "{}",
+            kind.name(),
+        );
+        let n = in_report["lambda"].as_array().map_or(0, Vec::len);
+        let shown = view.read_with(cx, |w, _| w.session.stage(*kind).is_some());
+        assert!(shown);
+        counted += n;
+    }
+    let status = view.read_with(cx, |w, _| w.find_status());
+    assert!(
+        status.contains(&format!("{counted} in ")),
+        "{status}, the report: {counted}"
+    );
+    inside(
+        cx,
+        "left",
+        "found-in-source",
+        "the source says how many it has",
+    );
+}
+
+/// The arrows visit the source first and then each stage's tree, opening the branches
+/// around each mention, and come round to the start.
+#[test]
+fn the_arrows_visit_every_mention_and_wrap() {
+    let mut app = app(29);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    view.update(cx, |w, cx| w.follow(Some("der(h)"), cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("f3");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.source_mark()),
+        Some(5),
+        "`Real h`, line 5"
+    );
+    let mut stages = Vec::new();
+    for _ in 0..2000 {
+        click(cx, "button:find-next");
+        let (tab, status) = view.read_with(cx, |w, _| (w.tab(), w.find_status()));
+        if status.starts_with("match 1 of") {
+            break;
+        }
+        if let Tab::Stage(kind) = tab
+            && stages.last() != Some(&kind)
+            && view.read_with(cx, |w, _| w.view(kind)) == "Tree"
+        {
+            let found = tree_of(&view, kind, cx).read_with(cx, |t, _| t.found_row());
+            let row = found.expect("the mention's row is in the tree");
+            bounds(cx, &format!("tree-row:{row}"));
+            stages.push(kind);
+        }
+    }
+    let in_order = stages.windows(2).all(|pair| {
+        let place = |k: StageKind| StageKind::COMPILATION.iter().position(|x| *x == k);
+        place(pair[0]) < place(pair[1])
+    });
+    assert!(in_order && stages.len() > 4, "{stages:?}");
+}
+
+/// A name the model does not have is refused in words, and nothing is followed.
+#[test]
+fn an_unknown_name_is_refused() {
+    let mut app = app(30);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "field:find");
+    cx.simulate_input("height");
+    cx.simulate_keystrokes("enter");
+    view.read_with(cx, |w, _| {
+        assert!(w.followed().is_none());
+        assert!(w.find_status().contains("not a variable of this model"));
+    });
+}
+
+/// A click on a variable's name in the source follows it, a second click stops; a tree
+/// row's menu does the same.
+#[test]
+fn names_can_be_clicked_to_follow_them() {
+    let mut app = app(31);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let tree = open_dae_tree(&view, cx);
+    let followed = |view: &Entity<HrwWindow>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.followed().map(str::to_owned))
+    };
+    // `Real h(start…`: the name starts 7 letters in, after the line numbers.
+    let line = bounds(cx, "source-line:5");
+    let letter = 8.4;
+    let at = point(
+        line.left() + px(8.0 + 40.0 + 12.0 + 7.5 * letter),
+        line.center().y,
+    );
+    cx.simulate_click(at, Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(followed(&view, cx).as_deref(), Some("h"));
+    cx.simulate_click(at, Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(followed(&view, cx), None);
+
+    tree.update(cx, |t, cx| t.open_all(cx));
+    cx.run_until_parked();
+    let row = tree.read_with(cx, |t, _| {
+        t.rows()
+            .iter()
+            .position(|r| r.followable)
+            .expect("a variable's name")
+    });
+    tree.update(cx, |t, cx| {
+        let path = t.rows()[row].path.clone();
+        t.reveal(&path, cx);
+    });
+    cx.run_until_parked();
+    let at = bounds(cx, &format!("tree-row:{row}")).center();
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    click(cx, "menu-item:follow");
+    assert!(followed(&view, cx).is_some());
+}
+
 // ---- A run ----
 
 /// ▶ runs the model and opens on the run's Summary, as every stage does; Plots is one
@@ -772,8 +1096,8 @@ fn menus_open_act_and_close() {
     for item in [
         "open",
         "reload",
-        "open-library",
         "point-at-model",
+        "open-library",
         "export-report",
         "settings",
         "quit",

@@ -99,7 +99,7 @@ fn every_counterpart_on_the_list_exists() {
             let Some((_, rest)) = line.split_once(&format!("`{file}`: ")) else {
                 continue;
             };
-            let name = rest.split([' ', '(']).next().unwrap_or_default();
+            let name = rest.split([' ', '(', ',']).next().unwrap_or_default();
             assert!(
                 read(&format!("gpui/{file}")).contains(&format!("fn {name}()")),
                 "{line}: no such test in gpui/{file}",

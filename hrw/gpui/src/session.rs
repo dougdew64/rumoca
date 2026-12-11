@@ -25,7 +25,7 @@ pub enum Asked {
 
 impl Asked {
     /// The identity the worker's answers carry: a file's path, or a library model's name.
-    fn id(&self) -> PathBuf {
+    pub fn id(&self) -> PathBuf {
         match self {
             Self::File(path) => path.clone(),
             Self::Library(name) => PathBuf::from(name),
@@ -203,6 +203,11 @@ impl Session {
             name, &text,
         ))));
         self.source_text = Some(text);
+    }
+
+    /// The source on screen, as text.
+    pub fn source_text(&self) -> Option<&str> {
+        self.source_text.as_deref()
     }
 
     /// Whether ▶ may start a run: compiled, lowered, and nothing going.

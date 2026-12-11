@@ -83,6 +83,7 @@ macro_rules! manifest_path {
 pub mod app;
 pub mod arch_doc;
 pub mod artifact_pane;
+pub mod asking;
 pub mod autoplay;
 pub mod bridge;
 pub mod canvas;
@@ -108,6 +109,7 @@ pub mod expr_format;
 pub mod fidelity;
 pub mod field_help;
 pub mod find_bar;
+pub mod finding;
 pub mod flatten_readable;
 pub mod flatten_view;
 /// Which pre-commit gate a change needs. Used by `examples/gate.rs`, and here

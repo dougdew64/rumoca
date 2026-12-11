@@ -2014,7 +2014,7 @@ fn parse_library_paths_empty_text() {
 /// design keeps running into, and the weaker one is the one to drop.
 #[test]
 fn a_successful_point_is_silent() {
-    let msg = status_line(
+    let msg = crate::asking::status_line(
         1,
         "equations.3.lhs",
         None,
@@ -2030,7 +2030,7 @@ fn a_successful_point_is_silent() {
 /// An instruction is not a confirmation.
 #[test]
 fn a_debug_point_still_tells_the_user_what_to_do() {
-    let msg = status_line(
+    let msg = crate::asking::status_line(
         2,
         "def_id",
         Some(bridge::AskRequest::DebugWhereSet),
@@ -2053,7 +2053,8 @@ fn a_debug_point_still_tells_the_user_what_to_do() {
 #[test]
 fn a_failed_emission_is_never_silent() {
     let err = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied");
-    let msg = status_line(1, "x", None, Err(err)).expect("failures are always reported");
+    let msg =
+        crate::asking::status_line(1, "x", None, Err(err)).expect("failures are always reported");
     assert!(
         msg.contains("not emitted"),
         "should say it was not emitted: {msg}"
@@ -7296,7 +7297,7 @@ fn app_for(name: &str) -> App {
 fn a_flagged_stage_the_pipeline_survived_is_not_a_failure() {
     // ---- 1. carried past: Structural is flagged, nothing stopped ----
     let app = app_for("Drivetrain");
-    let (flags, failure) = app.pipeline_context();
+    let (flags, failure) = crate::asking::pipeline_context(&app.stages);
     assert!(
         failure.is_none(),
         "Drivetrain simulates 501 samples; nothing stopped, so nothing may be reported \
@@ -7317,7 +7318,7 @@ fn a_flagged_stage_the_pipeline_survived_is_not_a_failure() {
 
     // ---- 2. a real stop is still a failure, and `Flagged` did not decide it ----
     let app = app_for("DimensionMismatch");
-    let (_, failure) = app.pipeline_context();
+    let (_, failure) = crate::asking::pipeline_context(&app.stages);
     let failure = failure.expect("DimensionMismatch stops: 7 stages never run");
     assert_eq!(
         failure.stage,
@@ -7332,7 +7333,7 @@ fn a_flagged_stage_the_pipeline_survived_is_not_a_failure() {
 
     // ---- 3. ran-and-retained-nothing is not never-ran ----
     let app = app_for("CartesianPendulum");
-    let (flags, failure) = app.pipeline_context();
+    let (flags, failure) = crate::asking::pipeline_context(&app.stages);
     assert!(
         failure.is_none(),
         "CartesianPendulum simulates on 2 coordinates; it has no stop",
@@ -7383,7 +7384,7 @@ fn a_failed_final_stage_is_a_stop_not_a_flag() {
             crate::worker::Outcome::Failed,
             "{name}: Solve lowering is no longer Failed, so this test measures nothing",
         );
-        let (flags, failure) = app.pipeline_context();
+        let (flags, failure) = crate::asking::pipeline_context(&app.stages);
         let failure = failure.unwrap_or_else(|| {
             panic!("{name}: Solve lowering failed and the model cannot simulate; that is a stop")
         });

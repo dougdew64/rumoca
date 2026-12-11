@@ -3,9 +3,8 @@
 use super::*;
 
 /// Not ported yet; see `not_yet_item`.
-const FILE_NOT_YET: [(&str, &str); 4] = [
+const FILE_NOT_YET: [(&str, &str); 3] = [
     ("open-library", "Open library model\u{2026}"),
-    ("point-at-model", "Point at this model"),
     ("export-report", "Export compilation report"),
     ("settings", "Settings\u{2026}"),
 ];
@@ -94,6 +93,14 @@ impl HrwWindow {
                 cx,
             ),
         ];
+        file.push(Self::entry(
+            "point-at-model",
+            "Point at this model",
+            None,
+            self.session.compiled.is_some() && !self.session.compiling,
+            |this, _, cx| this.point_at(hrw::asking::PointKind::Specimen, None, cx),
+            cx,
+        ));
         file.extend(Self::not_yet(&FILE_NOT_YET));
         file.push(Self::entry(
             "quit",

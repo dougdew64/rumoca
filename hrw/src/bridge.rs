@@ -111,10 +111,13 @@ fn strip_windows_prefix(p: &Path) -> PathBuf {
 /// `session.json`, and the same hazard sat unnoticed in `focus.json` and `stages/` for
 /// two more months. **Examples are deliberately NOT redirected**: `capture_suite` and
 /// the app itself must write the live files, and they are not compiled with `cfg(test)`.
-#[cfg(not(test))]
+///
+/// **The GPUI window's tests and examples are another crate's**, where `cfg(test)` does not
+/// reach this one. They turn on the `sandbox-bridge` feature, which redirects the same way.
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const BRIDGE_DIR: &str = crate::manifest_path!(".hrw-bridge");
 /// The bridge directory under `cargo test` — see the non-test [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub const BRIDGE_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run");
 
 /// Path to the stage-files directory (one JSON file per pipeline stage).
@@ -125,10 +128,10 @@ pub const BRIDGE_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run");
 /// evaluated). This avoids bloating the focus file with all stages' IR.
 ///
 /// Redirected under `cargo test`; see [`BRIDGE_DIR`] for why.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const STAGES_DIR: &str = crate::manifest_path!(".hrw-bridge", "stages");
 /// The stage-files directory under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub const STAGES_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run", "stages");
 
 /// HRW writes breakpoint requests here; the VS Code extension watches it.
@@ -136,21 +139,21 @@ pub const STAGES_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run", "s
 /// `pub(crate)` to match [`BREAKPOINT_ACK_FILE`]: the shutdown-release test in
 /// `app.rs` asserts on the request this path receives, and a test that rebuilt
 /// the path itself could pass while the real one moved.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub(crate) const BREAKPOINT_REQUEST_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "breakpoint-request.json");
 /// The breakpoint request under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub(crate) const BREAKPOINT_REQUEST_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "breakpoint-request.json");
 /// The extension writes this ack file after processing a request, confirming
 /// the breakpoint is registered with LLDB. HRW polls for it before spawning
 /// the algorithm thread (see `check_breakpoint_ack`).
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub(crate) const BREAKPOINT_ACK_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "breakpoint-ack.json");
 /// The breakpoint ack under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub(crate) const BREAKPOINT_ACK_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "breakpoint-ack.json");
 
@@ -167,12 +170,12 @@ pub(crate) const BREAKPOINT_ACK_FILE: &str =
 /// construction**, the same rule as `lab.md`: what persists is the *question*, in
 /// `docs/question-ledger.md`. A probe worth keeping gets promoted into `specimens/`
 /// deliberately, with a `// purpose:` line — which is the moment it stops being a probe.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const SCRATCH_SPECIMEN_DIR: &str = crate::manifest_path!(".hrw-bridge", "specimens");
 /// Scratch specimens under `cargo test` — see [`BRIDGE_DIR`]. A test wrote
 /// `ScratchProbe.mo` into the live directory on 2026-11-06, where it then showed up in
 /// HRW's specimen list as though Claude had authored it to answer something.
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub const SCRATCH_SPECIMEN_DIR: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "specimens");
 
@@ -198,10 +201,10 @@ pub fn scratch_specimens() -> Vec<PathBuf> {
 
 /// A question Doug asked from the Question Bar, **written together with the context
 /// that was live when he asked it** — see [`write_question`].
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const QUESTION_FILE: &str = crate::manifest_path!(".hrw-bridge", "question.json");
 /// The question file under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub const QUESTION_FILE: &str = crate::manifest_path!(".hrw-bridge", "test-run", "question.json");
 
 /// Fixture labs — kept, versioned, and executed by `fixture_lab_links_all_resolve`.
@@ -215,10 +218,10 @@ pub const FIXTURE_LABS_DIR: &str = crate::manifest_path!("docs", "fixture-labs")
 pub const FIXTURE_NOTEBOOKS_DIR: &str = crate::manifest_path!("docs", "fixture-labs", "notebooks");
 
 /// Notebooks Claude writes to answer one question — ephemeral, like `lab.md`.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const SCRATCH_NOTEBOOKS_DIR: &str = crate::manifest_path!(".hrw-bridge", "notebooks");
 /// Scratch notebooks under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub const SCRATCH_NOTEBOOKS_DIR: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "notebooks");
 
@@ -473,11 +476,11 @@ pub fn fixture_labs() -> Vec<PathBuf> {
 /// fields is the point: a capture-and-inspect run that navigated by its own private
 /// route would photograph a state no user gesture can produce, and then testify
 /// about it.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const SCREENSHOT_REQUEST_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "screenshot-request.json");
 /// The screenshot request under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub const SCREENSHOT_REQUEST_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "screenshot-request.json");
 
@@ -497,11 +500,11 @@ pub const SCREENSHOT_REQUEST_FILE: &str =
 /// rule `debug-state.json` already follows), `error` set whenever `image` is absent,
 /// and `notice` carrying HRW's own on-screen message — because a refused link
 /// ("no specimen loaded") leaves a perfectly healthy-looking window.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const SCREENSHOT_RESULT_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "screenshot-result.json");
 /// The screenshot reply under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub const SCREENSHOT_RESULT_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "screenshot-result.json");
 
@@ -509,10 +512,10 @@ pub const SCREENSHOT_RESULT_FILE: &str =
 ///
 /// Gitignored with the rest of `.hrw-bridge/`, which is what makes "nothing is
 /// committed" structural rather than a promise.
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const SCREENSHOTS_DIR: &str = crate::manifest_path!(".hrw-bridge", "screenshots");
 /// The screenshot directory under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub const SCREENSHOTS_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run", "screenshots");
 
 /// How long HRW lets the UI settle before shooting, when the request does not say.
@@ -2307,10 +2310,10 @@ pub(crate) fn remove_live_trace_breakpoint_to(
 /// both files. A stage with no IR (e.g., it failed or doesn't apply) has
 /// its file removed, keeping the directory in sync with the current specimen.
 /// `.hrw-bridge/view.json` — **what the pane on screen is currently showing.**
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const VIEW_FILE: &str = crate::manifest_path!(".hrw-bridge", "view.json");
 /// The published view under `cargo test` — see [`BRIDGE_DIR`].
-#[cfg(test)]
+#[cfg(any(test, feature = "sandbox-bridge"))]
 pub const VIEW_FILE: &str = crate::manifest_path!(".hrw-bridge", "test-run", "view.json");
 
 /// Publish the current view's content, or remove the file when there is none.

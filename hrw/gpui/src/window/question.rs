@@ -1,0 +1,363 @@
+//! **Asking Claude**: pointing at things, the Question Bar, and the files that carry both
+//! to the conversation. `hrw::asking` says what a question carries; this file decides when,
+//! and draws the bar.
+//!
+//! HRW causes questions and never answers them (charter Decision 19). A question typed here
+//! waits in `.hrw-bridge/question.json` until the reader types `?` in the chat.
+
+use super::*;
+use hrw::asking::{
+    Capture, PointKind, PointedAt, always_summary, emit, point_json, question_outcome,
+    stage_ir_count, status_line, take_question,
+};
+use hrw::bridge::{self, AskRequest, Seg};
+use hrw::colors::{self, rgb24};
+use hrw::diagnostics;
+use serde_json::json;
+
+/// What the Question Bar holds.
+pub(super) struct Asking {
+    pub(super) field: Entity<TextField>,
+    pointed_at: Option<PointedAt>,
+    /// One counter for points and questions, so a question's number and its context's can
+    /// be compared.
+    seq: u64,
+    /// Why the last context could not be written. Shown, because the bar would otherwise
+    /// claim something Claude does not have.
+    error: Option<String>,
+}
+
+impl Asking {
+    pub(super) fn new(cx: &mut Context<HrwWindow>) -> Self {
+        let hint = "your question \u{2014} then type ? in the chat";
+        let field = cx.new(|cx| TextField::new("question", hint, cx));
+        cx.subscribe(&field, |this, _, event: &FieldEvent, cx| {
+            if *event == FieldEvent::Submitted {
+                this.ask(cx);
+            }
+        })
+        .detach();
+        Self {
+            field,
+            pointed_at: None,
+            seq: 0,
+            error: None,
+        }
+    }
+
+    fn next_seq(&mut self) -> u64 {
+        self.seq += 1;
+        self.seq
+    }
+}
+
+impl HrwWindow {
+    /// What is pointed at, if anything.
+    pub fn pointed_at(&self) -> Option<&PointedAt> {
+        self.asking.pointed_at.as_ref()
+    }
+
+    /// Make something the subject of the next question, and write it for Claude to read.
+    /// `request` is a verb only where the gesture named one; a click names none.
+    pub fn point_at(
+        &mut self,
+        kind: PointKind,
+        request: Option<AskRequest>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.session.compiled.is_none() {
+            return;
+        }
+        let target = match &kind {
+            PointKind::Node(path) => bridge::describe_path(path),
+            PointKind::Stage => format!("stage \u{201c}{}\u{201d}", self.stage.name()),
+            _ => format!(
+                "specimen \u{201c}{}\u{201d}",
+                self.session
+                    .asked
+                    .as_ref()
+                    .map(Asked::name)
+                    .unwrap_or_default()
+            ),
+        };
+        diagnostics::record_action("point-at", format!("in {}", self.stage.name()));
+        let seq = self.asking.next_seq();
+        self.asking.pointed_at = Some(PointedAt {
+            seq,
+            target: target.clone(),
+            kind,
+            stage: Some(self.stage),
+            request,
+        });
+        self.write_context(None);
+        // Success is silent: the bar names the point. A failure, and the debugger's next
+        // step, are said.
+        let result = match &self.asking.error {
+            Some(e) => Err(std::io::Error::other(e.clone())),
+            None => Ok(PathBuf::new()),
+        };
+        self.notice = status_line(seq, &target, request, result);
+        cx.notify();
+    }
+
+    /// Stop pointing. Claude keeps the standing context only.
+    pub fn clear_point(&mut self, cx: &mut Context<Self>) {
+        if let Some(point) = self.asking.pointed_at.take() {
+            let detail = format!("{} (cleared with the Question Bar \u{d7})", point.target);
+            diagnostics::record_action("point-dropped", detail);
+        }
+        self.asking.error = None;
+        self.asking.next_seq();
+        self.write_context(None);
+        cx.notify();
+    }
+
+    /// Send the question in the field, with the context as it is now.
+    pub fn ask(&mut self, cx: &mut Context<Self>) {
+        let mut draft = self.asking.field.read(cx).text().to_owned();
+        let Some(question) = take_question(&mut draft) else {
+            return;
+        };
+        let seq = self.asking.next_seq();
+        let asked = self.write_context(Some((seq, &question)));
+        self.notice = Some(match question_outcome(seq, asked) {
+            Ok(notice) => {
+                let field = self.asking.field.clone();
+                field.update(cx, |field, cx| field.set_text("", cx));
+                notice
+            }
+            // The question stays in the field: nothing is lost but a retry.
+            Err(notice) => notice,
+        });
+        cx.notify();
+    }
+
+    /// Write `focus.json`, and `question.json` when there is a question.
+    fn write_context(&mut self, question: Option<(u64, &str)>) -> Option<std::io::Result<PathBuf>> {
+        let compiled = self.session.compiled.clone();
+        let (no_stages, no_definitions) = (Default::default(), Default::default());
+        let sub_view = self.sub_view_slug();
+        let capture = Capture {
+            specimen: compiled.as_ref().map(|c| c.path.as_path()),
+            model: compiled.as_ref().and_then(|c| c.model.as_deref()),
+            stages: compiled.as_ref().map_or(&no_stages, |c| &c.stages),
+            def_index: compiled
+                .as_ref()
+                .map_or(&no_definitions, |c| c.trees.definitions()),
+            libraries: hrw::msl_roots()
+                .iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect(),
+            stage: self.stage,
+            view: bridge::View {
+                stage_view: sub_view.as_deref(),
+                specimen_detail: self.show_source.then_some("Source"),
+                viewing_log: self.tab == Tab::Log,
+                animation: None,
+            },
+        };
+        let point = self.asking.pointed_at.as_ref();
+        let emitted = emit(capture, point, self.asking.seq, question);
+        if let Some(written) = emitted.written {
+            self.asking.error = written.err();
+        }
+        emitted.asked
+    }
+
+    /// The sub-tab on screen, when the stage has several.
+    fn sub_view_slug(&self) -> Option<String> {
+        (!self.sub_views(self.stage).is_empty()).then(|| self.view(self.stage))
+    }
+
+    /// A new compile has come in. A point that still names something is written again,
+    /// with the new values; one that no longer does is dropped, and the reader is told.
+    pub(super) fn renew_point(&mut self) {
+        let Some(point) = &self.asking.pointed_at else {
+            return;
+        };
+        let gone = match (&point.kind, point.stage, &self.session.compiled) {
+            (PointKind::Node(path), Some(stage), Some(compiled)) => {
+                let value = &compiled.stages.get(stage).value;
+                !value.as_ref().is_some_and(|v| bridge::node_exists(v, path))
+            }
+            _ => false,
+        };
+        if gone {
+            let target = point.target.clone();
+            self.asking.pointed_at = None;
+            self.notice = Some(format!(
+                "point dropped \u{2014} {target} no longer exists in the recompiled IR"
+            ));
+            diagnostics::record_action("point-dropped", target);
+        } else {
+            self.write_context(None);
+        }
+    }
+
+    /// Forget what was pointed at, when another model is opened.
+    pub(super) fn forget_point(&mut self) {
+        self.asking.pointed_at = None;
+        self.asking.error = None;
+    }
+
+    // ---- What the prompt hook and a crash file read ----
+
+    /// Keep `session.json` describing this window. Called as the window is drawn; it
+    /// writes only when something was done since the last time.
+    pub(super) fn record_session(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let compiled = self.session.compiled.as_ref();
+        let model = compiled.and_then(|c| c.model.clone());
+        let stages = compiled.map(|c| {
+            c.stages
+                .as_stage_pairs()
+                .iter()
+                .map(|(name, value)| json!({ "stage": name, "has_ir": value.is_some() }))
+                .collect::<Vec<_>>()
+        });
+        diagnostics::set_snapshot(json!({
+            "window": "gpui",
+            "specimen": self.session.asked.as_ref().map(Asked::id),
+            "model": model,
+            "left_panel_open": self.show_source,
+            "specimen_detail": "Source",
+            "stage_tab": self.stage.name(),
+            "sub_view": self.sub_view_slug(),
+            "viewing_log": self.tab == Tab::Log,
+            "compiling": self.session.compiling,
+            "navigation": [],
+            "context": {
+                "seq": self.asking.seq,
+                "pointing_at": self.asking.pointed_at.as_ref().map(point_json),
+                "last_emission_error": self.asking.error,
+                "status_line": self.notice,
+            },
+            "simulation": {
+                "running": self.session.run == Run::Going,
+                "has_data": self.plots.is_some(),
+                "t_end": self.session.t_end,
+            },
+            "stages": stages,
+            "counts": { "log_entries": self.session.log.len() },
+        }));
+        // Written before drawing, so that a death while drawing leaves a record of what
+        // was being drawn.
+        diagnostics::begin_render(format!(
+            "gpui {:?}/{} model={}",
+            self.tab,
+            self.sub_view_slug().as_deref().unwrap_or("-"),
+            model.as_deref().unwrap_or("-"),
+        ));
+        cx.on_next_frame(window, |_, _, _| diagnostics::end_render());
+        diagnostics::flush_session();
+    }
+
+    // ---- The bar ----
+
+    pub(super) fn question_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let label = |text: &'static str, colour: u32| {
+            div()
+                .w(px(88.0))
+                .flex_none()
+                .text_color(rgb(colour))
+                .child(text)
+        };
+        let row = || div().flex().items_center().gap_2().w_full();
+        let compiled = self.session.compiled.as_ref();
+        let always = always_summary(
+            compiled.and_then(|c| c.model.as_deref()),
+            self.session.asked.is_some().then_some(self.stage),
+            compiled.map_or(0, |c| stage_ir_count(&c.stages)),
+            compiled.map_or(0, |c| c.trees.definitions().len()),
+        );
+        let always_colour = rgb24(colors::CONTEXT_ALWAYS);
+        let point_colour = rgb24(colors::CONTEXT_POINT);
+        let point = self.asking.pointed_at.as_ref().map(|point| {
+            // Where it was pointed at, when that is not the tab on screen.
+            let elsewhere = point.stage.filter(|s| *s != self.stage);
+            row()
+                .debug_selector(|| "pointing-at".into())
+                .child(label("Pointing at", point_colour))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .font_family(theme::MONO)
+                        .text_color(rgb(point_colour))
+                        .child(point.target.clone()),
+                )
+                .children(elsewhere.map(|s| weak(format!("in {}", s.name())).flex_none()))
+                .when(point.request.is_some(), |r| {
+                    r.child(weak("\u{2014} for the debugger").flex_none())
+                })
+                .child(
+                    button("clear-point", "\u{d7}", true)
+                        .tooltip(tip(
+                            "Stop pointing at this \u{2014} leaves only the standing context \
+                             Claude has",
+                        ))
+                        .on_click(cx.listener(|this, _, _, cx| this.clear_point(cx))),
+                )
+        });
+        let error = self.asking.error.as_ref().map(|e| {
+            div()
+                .debug_selector(|| "context-error".into())
+                .text_color(rgb(theme::ERROR))
+                .child(format!("\u{26a0} not emitted \u{2014} {e}"))
+        });
+        div()
+            .debug_selector(|| "question-bar".into())
+            .flex_none()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .px_3()
+            .py_2()
+            .border_t_1()
+            .border_color(rgb(theme::LINE))
+            .bg(rgb(theme::PANEL))
+            .text_size(px(14.0))
+            .child(
+                row()
+                    .id("always")
+                    .tooltip(tip(
+                        "What Claude has without your pointing at anything: the model, the tab \
+                         you are on, every stage\u{2019}s result, and the definitions\u{2019} \
+                         names. Click a tree row or a stage tab to point at it.",
+                    ))
+                    .child(label("Always", always_colour))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_color(rgb(always_colour))
+                            .child(always),
+                    ),
+            )
+            .children(point)
+            .children(error)
+            .child(
+                row()
+                    .child(label("Question", theme::TEXT))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .max_w(px(760.0))
+                            .child(self.asking.field.clone()),
+                    )
+                    .child(
+                        button("ask", "Ask", true)
+                            .tooltip(tip("Write the question and the context above to \
+                                 .hrw-bridge/question.json; then type ? in the Claude chat to \
+                                 have it answered."))
+                            .on_click(cx.listener(|this, _, _, cx| this.ask(cx))),
+                    ),
+            )
+    }
+}
+
+/// The tree's own clicks, as points.
+pub(super) fn node(path: &[Seg]) -> PointKind {
+    PointKind::Node(path.to_vec())
+}

@@ -822,8 +822,12 @@ fn report_point_and_follow(out: &mut Vec<String>, ctx: &Value) {
 // THE PROCESS PROBE
 // ===========================================================================
 
-/// Whether a process named exactly `hrw` is running, or `None` where there is no
-/// probe for this OS.
+/// The names of HRW's windows, as processes.
+#[cfg(any(target_os = "linux", windows))]
+const WINDOWS: [&str; 2] = ["hrw", "hrw-gpui"];
+
+/// Whether a process named exactly `hrw` (the egui window) or `hrw-gpui` (the GPUI one)
+/// is running, or `None` where there is no probe for this OS.
 ///
 /// Exact names on both, so neither this hook (`hrw-context`) nor a test binary
 /// (`hrw-<hash>`) counts. On Linux `/proc/<pid>/comm` is the executable's name
@@ -834,16 +838,22 @@ pub fn hrw_is_running() -> Option<bool> {
     {
         let entries = std::fs::read_dir("/proc").ok()?;
         Some(entries.flatten().any(|e| {
-            std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| c.trim_end() == "hrw")
+            std::fs::read_to_string(e.path().join("comm"))
+                .is_ok_and(|c| WINDOWS.contains(&c.trim_end()))
         }))
     }
     #[cfg(windows)]
     {
         let out = std::process::Command::new("tasklist")
-            .args(["/FI", "IMAGENAME eq hrw.exe", "/NH", "/FO", "CSV"])
+            .args(["/NH", "/FO", "CSV"])
             .output()
             .ok()?;
-        Some(String::from_utf8_lossy(&out.stdout).contains("\"hrw.exe\""))
+        let running = String::from_utf8_lossy(&out.stdout);
+        Some(
+            WINDOWS
+                .iter()
+                .any(|name| running.contains(&format!("\"{name}.exe\""))),
+        )
     }
     #[cfg(not(any(target_os = "linux", windows)))]
     {

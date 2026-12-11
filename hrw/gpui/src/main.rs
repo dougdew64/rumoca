@@ -17,6 +17,10 @@ fn main() {
     // An absolute path, as the file chooser gives: the compiler's records name the file
     // by the path it was opened under.
     let first = first.map(|f| std::path::absolute(&f).unwrap_or(f));
+    // A crash writes a file that says what was on screen, and `session.json` tells Claude's
+    // prompt hook what this window is showing.
+    hrw::diagnostics::init();
+    hrw::diagnostics::record_action("session", "HRW started (GPUI window)");
     gpui_platform::application()
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx: &mut App| {

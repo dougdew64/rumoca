@@ -1,6 +1,7 @@
 //! The stage tabs, each stage's sub-tabs, and what they show.
 
 use super::*;
+use hrw::asking::PointKind;
 use hrw::error_blocks::{Block, blocks, error_of, has_content_beside_the_error};
 
 impl HrwWindow {
@@ -27,8 +28,24 @@ impl HrwWindow {
                 self.tab == Tab::Stage(kind),
                 colour,
             )
+            // While a variable is followed, how often this stage mentions it.
+            .children(self.found_in(kind).map(|n| {
+                div()
+                    .debug_selector(move || format!("found:{}", kind.name()))
+                    .text_size(px(12.0))
+                    .text_color(if n == 0 {
+                        rgb(theme::WEAK)
+                    } else {
+                        theme::followed()
+                    })
+                    .child(n.to_string())
+            }))
             .when_some(stage_hover(kind), |t, text| t.tooltip(tip(text)))
-            .on_click(cx.listener(move |this, _, _, cx| this.select(Tab::Stage(kind), cx)))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.select(Tab::Stage(kind), cx);
+                // Opening a stage makes it the subject, until a row in it is.
+                this.point_at(PointKind::Stage, None, cx);
+            }))
         });
         let simulation = StageKind::Simulation;
         let colour = match &self.session.run {

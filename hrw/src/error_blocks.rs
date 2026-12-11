@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-use crate::worker::{Stage, StageKind};
+use crate::worker::{Stage, StageBundle, StageKind};
 
 /// One thing to draw, in order.
 #[derive(Debug, Clone, PartialEq)]
@@ -124,6 +124,40 @@ pub fn blocks(error: &Value, stage: StageKind) -> Vec<Block> {
         out.push(Block::Guidance(guidance.to_owned()));
     }
     out
+}
+
+/// **The source lines a model's trouble comes from**, with why: the unknowns no equation
+/// determines, when index reduction could not rescue the system either. `(line, reason)`.
+///
+/// A model that is only high-index (its Structural tab says singular, and index reduction
+/// then succeeds) is a good model, and none of its lines is blamed.
+pub fn blamed_lines(stages: &StageBundle) -> Vec<(u32, String)> {
+    let error = |stage: &Stage| stage.value.as_ref().and_then(|v| v.get("error")).cloned();
+    if error(&stages.structural).is_none() {
+        return Vec::new();
+    }
+    let Some(error) = error(&stages.index_reduction) else {
+        return Vec::new();
+    };
+    let places = error
+        .get("unmatched_unknown_locations")
+        .and_then(Value::as_array);
+    places
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            // No place in the source means a variable the compiler made. There is no line
+            // to blame, and inventing one would be worse than silence.
+            let line = entry.pointer("/location/line").and_then(Value::as_u64)?;
+            let unknown = entry.get("unknown").and_then(Value::as_str).unwrap_or("?");
+            let why = format!(
+                "No equation determines `{unknown}`, and index reduction could not fix it \
+                 \u{2014} this model is ill-posed, not merely high-index. See the Structural and \
+                 Index Reduction tabs."
+            );
+            Some((line as u32, why))
+        })
+        .collect()
 }
 
 fn names(v: &Value) -> Vec<String> {

@@ -19,10 +19,11 @@ does it and a test there says so, or when the line says why it no longer applies
 - [x] The stage tabs, their colours and hover texts; the sub-tabs, as the report has them
 - [x] File → Open…, Reload, Quit; View → Left panel
 - [x] Simulation: ▶, stop time, tolerance, Summary, Plots
-- [ ] Simulation: the followed variable drawn gold in the plots
+- [x] Simulation: the followed variable drawn gold in the plots
 - [x] *What went wrong*, on a stage that failed or was flagged
-- [ ] Source: the lines the compiler blamed; links from source to stage views
-- [ ] The notice line (what just happened, and refusals)
+- [x] Source: the lines the compiler blamed
+- [ ] Source: line-number links to the DAE's and Flatten's equations
+- [x] The notice line (what just happened, and refusals)
 - [ ] File → Open library model…
 - [ ] File → Settings… (text scale, library paths, specimen directory)
 - [ ] Help → Using HRW…, About HRW…, Write diagnostic snapshot
@@ -33,8 +34,8 @@ does it and a test there says so, or when the line says why it no longer applies
 
 - [x] Summary, every stage
 - [x] Tree, every stage: hover texts, *Copy*, *Show in the Modelica source*
-- [ ] Tree: Point at, Follow (and the followed variable marked), Go to class, the debugger entry;
-  the count of names that can be followed
+- [x] Tree: Point at, Follow (and the followed variable marked), the debugger entry
+- [ ] Tree: Go to class
 - [ ] Instantiate: the instance view
 - [ ] Flatten: Flat equations
 - [ ] Flatten: Connections ▶
@@ -54,17 +55,19 @@ does it and a test there says so, or when the line says why it no longer applies
 
 ### Asking and finding
 
-- [ ] Point at something, and the whole model (`focus.json`)
-- [ ] Question Bar (`question.json`)
-- [ ] Find variable, follow a variable, step through where it occurs
-- [ ] Right-click menus
+- [x] Point at a tree row, a stage, the whole model (`focus.json`)
+- [ ] Point at selected text
+- [x] Question Bar (`question.json`)
+- [x] Find variable, follow a variable, step through where it occurs
+- [x] Right-click menus, in trees
 - [ ] File → Export compilation report
 
 ### What Claude and VS Code drive
 
 - [ ] `hrw://` links, every verb
 - [ ] Screenshot requests (`screenshot-request.json`)
-- [ ] The files published for Claude (`.hrw-bridge/`: stages, the view on screen, the action trail)
+- [x] The files published for Claude: the stages, the action trail, `session.json`
+- [ ] `view.json`, the view on screen
 - [ ] Live debugging: arm a breakpoint, run a phase, step it. *Proved possible 2026-12-10*:
   `gpui/scripts/live_proof.sh` steps Rumoca's matching under `lldb` on an invisible GNOME
   desktop; each step is drawn before the next stop, and a 90-second freeze does no harm
@@ -84,8 +87,8 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 
 - [ ] `a_rendered_frame_records_what_it_is_about_to_draw`
 - [ ] `the_harness_renders_hrw_and_sees_widgets`
-- [ ] `the_question_bar_is_present_in_every_state`
-- [ ] `the_question_bar_spans_the_window_above_the_status_line`
+- [x] `the_question_bar_is_present_in_every_state`: `tests/window.rs`: a_question_carries_what_is_pointed_at, each_way_of_pointing_reaches_the_file
+- [x] `the_question_bar_spans_the_window_above_the_status_line`: `tests/window.rs`: the_text_field_edits_whole_letters
 - [ ] `the_bar_shows_context_not_advice`
 - [ ] `the_three_context_categories_have_distinct_colours`
 - [ ] `a_captured_selection_is_shown_quoted_and_claims_no_stage`
@@ -97,7 +100,7 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `the_background_names_both_the_specimen_and_the_stage`
 - [ ] `the_background_names_the_stage_before_a_model_exists`
 - [ ] `a_programmatic_source_scroll_keeps_the_left_margin`
-- [ ] `the_status_bar_shows_the_notice_it_was_given`
+- [x] `the_status_bar_shows_the_notice_it_was_given`: `tests/window.rs`: a_question_carries_what_is_pointed_at
 - [ ] `the_status_bar_offers_the_idle_hint_when_there_is_no_notice`
 - [x] `the_log_view_renders_every_entry_it_holds`: `tests/window.rs`: every_log_entry_is_in_the_log
 - [ ] `an_empty_log_view_says_so_rather_than_rendering_blank`
@@ -121,23 +124,23 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `a_rendered_frame_publishes_the_current_view`
 - [x] `the_left_panel_content_never_detaches_from_the_divider`: `tests/window.rs`: panels_follow_the_divider_at_every_width
 - [x] `clicking_a_stage_tab_leaves_the_log_view`: `tests/window.rs`: every_stage_opens_with_the_reports_sub_tabs
-- [ ] `clicking_a_stage_tab_reaches_the_question_bar`
+- [x] `clicking_a_stage_tab_reaches_the_question_bar`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
 - [ ] `the_log_button_returns_without_changing_the_stage`
 
 ### `src/app/tests.rs`
 
-- [ ] `find_steps_cross_stages_and_land_in_the_tree`
-- [ ] `a_typed_name_is_found_only_if_the_model_has_it`
+- [x] `find_steps_cross_stages_and_land_in_the_tree`: `tests/window.rs`: the_arrows_visit_every_mention_and_wrap
+- [x] `a_typed_name_is_found_only_if_the_model_has_it`: `tests/window.rs`: an_unknown_name_is_refused
 - [ ] `the_empty_hint_names_only_gestures_that_are_available`
-- [ ] `reselecting_the_same_specimen_keeps_the_context_but_switching_clears_it`
+- [x] `reselecting_the_same_specimen_keeps_the_context_but_switching_clears_it`: `tests/window.rs`: a_point_keeps_its_stage_until_another_model_is_opened
 - [ ] `a_retained_point_that_no_longer_resolves_is_dropped_out_loud`
 - [ ] `every_live_debug_variant_is_recognised_while_arming`
 - [ ] `no_variant_enables_debug_without_its_data`
 - [ ] `the_arming_badge_survives_the_frame_its_ack_lands`
 - [ ] `every_point_and_follow_combination_emits_honestly`
 - [ ] `finding_does_not_lose_the_point`
-- [ ] `stage_and_specimen_captures_are_recorded_too`
-- [ ] `the_point_remembers_its_own_stage`
+- [x] `stage_and_specimen_captures_are_recorded_too`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
+- [x] `the_point_remembers_its_own_stage`: `tests/window.rs`: a_point_keeps_its_stage_until_another_model_is_opened
 - [ ] `prewarm_arms_awaits_ack_then_removes`
 - [ ] `quitting_releases_an_armed_live_breakpoint`
 - [ ] `a_finished_live_session_keeps_the_anchor_armed`
@@ -146,8 +149,8 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `a_stale_bridge_reply_claims_nothing_and_names_its_fix`
 - [ ] `a_timed_out_arm_claims_nothing_and_says_so`
 - [ ] `declaring_classes_resolves_a_component_type`
-- [ ] `clearing_the_point_emits_nothing_not_the_current_stage`
-- [ ] `set_tracked_identifier_toggles_and_strips_der`
+- [x] `clearing_the_point_emits_nothing_not_the_current_stage`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
+- [x] `set_tracked_identifier_toggles_and_strips_der`: `tests/window.rs`: names_can_be_clicked_to_follow_them
 - [ ] `source_scroll_is_armed_only_when_the_tracked_identifier_changes`
 - [ ] `read_purpose_extracts_hint`
 - [ ] `read_purpose_returns_none_for_missing_file`
@@ -167,9 +170,9 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 - [ ] `parse_library_paths_skips_blank_lines`
 - [ ] `parse_library_paths_empty_text`
 - [ ] `a_successful_point_is_silent`
-- [ ] `a_debug_point_still_tells_the_user_what_to_do`
+- [x] `a_debug_point_still_tells_the_user_what_to_do`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
 - [ ] `a_failed_emission_is_never_silent`
-- [ ] `clearing_the_point_reaches_the_file_the_hook_reads`
+- [x] `clearing_the_point_reaches_the_file_the_hook_reads`: `tests/window.rs`: each_way_of_pointing_reaches_the_file
 - [ ] `a_question_is_not_overwritten_by_a_later_click`
 - [ ] `a_question_that_was_not_written_stays_in_the_field`
 - [ ] `report_cache_invalidated_on_stage_switch`
@@ -369,13 +372,13 @@ logic that survives egui moves with that logic; check it off as *moves unchanged
 
 ### `src/find_bar.rs`
 
-- [ ] `find_bar::the_counts_are_the_reports_counts`
-- [ ] `find_bar::stepping_crosses_stages_in_pipeline_order`
-- [ ] `find_bar::the_source_comes_first`
+- [x] `find_bar::the_counts_are_the_reports_counts`: moves unchanged; it is in `src/finding.rs` now
+- [x] `find_bar::stepping_crosses_stages_in_pipeline_order`: moves unchanged; it is in `src/finding.rs` now
+- [x] `find_bar::the_source_comes_first`: moves unchanged; it is in `src/finding.rs` now
 - [ ] `find_bar::a_generated_pre_slot_is_named_generated_rather_than_declared`
 - [ ] `find_bar::the_declaring_class_is_reported_by_name`
 - [ ] `find_bar::typing_and_choosing_a_suggestion_are_reported`
-- [ ] `find_bar::new_stages_recompute_the_matches`
+- [x] `find_bar::new_stages_recompute_the_matches`: moves unchanged; it is in `src/finding.rs` now
 
 ### `src/flatten_readable.rs`
 

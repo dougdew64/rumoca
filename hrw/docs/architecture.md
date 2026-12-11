@@ -113,29 +113,29 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**103 modules, 116,517 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**105 modules, 116,642 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,691 |
-| `app.rs` | 9,141 |
-| `app/tests.rs` | 8,257 |
+| `app.rs` | 8,835 |
+| `app/tests.rs` | 8,258 |
 | `worker.rs` | 7,327 |
 | `doc_citations.rs` | 6,499 |
-| `bridge.rs` | 5,433 |
+| `bridge.rs` | 5,436 |
 | `compile_report.rs` | 4,797 |
 | `fidelity.rs` | 3,333 |
 | `ui_tests.rs` | 2,067 |
 | `equation_sheet.rs` | 1,800 |
 | `stage_summaries.rs` | 1,546 |
-| `lib.rs` | 1,528 |
+| `lib.rs` | 1,530 |
 | `diagnostics.rs` | 1,502 |
 | `matching_anim.rs` | 1,476 |
-| `context_hook.rs` | 1,405 |
+| `context_hook.rs` | 1,415 |
 | `report_sub_view.rs` | 1,391 |
 | `incidence_view.rs` | 1,341 |
 | `guide.rs` | 1,294 |
-| `tree_facts.rs` | 1,219 |
+| `tree_facts.rs` | 1,232 |
 | `reduction_view.rs` | 1,204 |
 | `connection_anim.rs` | 1,196 |
 | `playback.rs` | 1,135 |
@@ -150,15 +150,14 @@ showing 48 equations. They are derived now, and
 | `matching_ledger.rs` | 954 |
 | `worker/preparation.rs` | 944 |
 | `field_help.rs` | 916 |
-| `question_bar.rs` | 904 |
 | `reduction_anim.rs` | 893 |
 | `stage_tabs.rs` | 883 |
 | `screenshot.rs` | 837 |
 | `canvas.rs` | 793 |
 | `capture_suite.rs` | 779 |
+| `question_bar.rs` | 775 |
 | `arch_doc.rs` | 758 |
 | `equation_sheet_view.rs` | 746 |
-| `find_bar.rs` | 742 |
 | `pantelides_ladder.rs` | 740 |
 | `tree.rs` | 716 |
 | `identifier_index.rs` | 688 |
@@ -181,10 +180,13 @@ showing 48 equations. They are derived now, and
 | `stage_view.rs` | 482 |
 | `instance_tree.rs` | 480 |
 | `promote.rs` | 452 |
+| `asking.rs` | 437 |
 | `index_reduction_view.rs` | 435 |
 | `model_list.rs` | 432 |
 | `sweep_watchdog.rs` | 430 |
 | `gate_policy.rs` | 408 |
+| `finding.rs` | 402 |
+| `find_bar.rs` | 400 |
 | `simulation_view.rs` | 398 |
 | `structural_view.rs` | 383 |
 | `source_mentions.rs` | 375 |
@@ -202,6 +204,7 @@ showing 48 equations. They are derived now, and
 | `test_support.rs` | 234 |
 | `log_view.rs` | 229 |
 | `worker/test_msl.rs` | 221 |
+| `error_blocks.rs` | 220 |
 | `autoplay.rs` | 215 |
 | `simplify_readable.rs` | 200 |
 | `timing.rs` | 200 |
@@ -209,7 +212,6 @@ showing 48 equations. They are derived now, and
 | `main.rs` | 195 |
 | `report_source.rs` | 193 |
 | `compiled.rs` | 187 |
-| `error_blocks.rs` | 186 |
 | `lab.rs` | 160 |
 | `walk_breakpoints.rs` | 150 |
 | `json_read.rs` | 119 |
@@ -220,7 +222,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **116,517** |
+| **total** | **116,642** |
 <!-- END GENERATED module-sizes -->
 
 

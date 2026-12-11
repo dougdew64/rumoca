@@ -56,6 +56,11 @@ fn tint(colour: hrw::colors::Colour) -> Rgba {
     }
 }
 
+/// The followed variable, wherever it is named.
+pub fn followed() -> Rgba {
+    rgb(rgb24(colors::TRACKED_GOLD))
+}
+
 /// Behind a row that mentions the followed variable.
 pub fn tracked_fill() -> Rgba {
     tint(colors::TRACKED_FILL)

@@ -57,6 +57,15 @@ fn pictures() {
         .expect("the window is open");
     cx.run_until_parked();
 
+    // `FOLLOW=x` draws with a variable followed, and its first mention found.
+    if let Ok(name) = std::env::var("FOLLOW") {
+        let _ = window.update(&mut cx, |w, _, cx| {
+            w.follow(Some(&name), cx);
+            w.step_find(true, cx);
+        });
+        cx.run_until_parked();
+    }
+
     for wanted in tabs {
         let (stage, view) = wanted
             .split_once('/')
@@ -95,6 +104,18 @@ fn pictures() {
             })
             .expect("the window is open");
         cx.run_until_parked();
+        // A tree is drawn with something pointed at, as it usually is.
+        if view == Some("Tree")
+            && let Tab::Stage(kind) = tab
+        {
+            let _ = window.update(&mut cx, |w, _, cx| {
+                let tree = w.tree(kind, cx)?;
+                let path = tree.read(cx).rows().get(2)?.path.clone();
+                w.point_at(hrw::asking::PointKind::Node(path), None, cx);
+                Some(())
+            });
+            cx.run_until_parked();
+        }
         let picture = cx.capture_screenshot(window.into()).expect("a picture");
         let out = PathBuf::from(folder).join(format!("{}.png", wanted.replace(['/', ' '], "-")));
         picture.save(&out).expect("the picture is written");
