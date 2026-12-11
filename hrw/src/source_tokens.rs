@@ -1,7 +1,8 @@
 //! **Modelica colouring by grammar, from Rumoca's own language server.**
 //!
-//! One function, [`classify`], used by every source view: HRW's egui source pane and
-//! the report's side-by-side Flatten view. It parses the text with Rumoca's parser
+//! One function, [`classify`], used by every source view: the source panel's colours
+//! (`colour_lines`, which the window and the report both draw) and the report's
+//! side-by-side Flatten view. It parses the text with Rumoca's parser
 //! and asks Rumoca's language server for its semantic tokens
 //! (`rumoca_tool_lsp::handle_semantic_tokens`, the code the Rumoca VS Code extension
 //! colours Modelica with), so HRW colours Modelica exactly as Rumoca's editor does
@@ -337,7 +338,7 @@ pub fn colours_json(lines: &[Vec<ColourSpan>]) -> Value {
 }
 
 /// The pages' colours for each kind, generated from HRW's one palette
-/// ([`crate::colors::semantic_color`]) so the egui pane and the pages cannot differ:
+/// ([`crate::colors::semantic_color`]) so the window's source pane and the pages cannot differ:
 /// light by default, dark in a dark VS Code theme (`body.vscode-dark`) or a dark system.
 pub fn page_css() -> String {
     let mut light = String::new();

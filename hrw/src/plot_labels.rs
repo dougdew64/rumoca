@@ -9,7 +9,8 @@
 //! > simulation as I cannot hover over the time step plot and receive a tool tip which reports the
 //! > time step value at the hover point."*
 //!
-//! **The tooltip was there; it was rounding every interesting value to zero.** `egui_plot`'s
+//! **The tooltip was there; it was rounding every interesting value to zero.** The plots were
+//! drawn by `egui_plot` then (in the egui window, deleted 2026-12-11), and its
 //! [`default_label_formatter`] formats with `{:.3}` — three decimal places — so hovering the
 //! step-size line on `SingleInertia` reports `y = 0.000` for a step of `1e-4`, and every step it
 //! takes is smaller than the rounding. The same default flattens a trajectory error of `9.8e-9`
@@ -22,10 +23,12 @@
 //! # Why the logic lives here rather than in the closure
 //!
 //! `CLAUDE.md`'s rule for view code — *push logic out of the paint path into checkable data*.
-//! A label built inside a `label_formatter` closure is unreachable by any test, and
-//! `egui_kittest` cannot read a hover tooltip's pixels. These functions take plain numbers,
-//! return a `String`, and know nothing about egui, so the precision that Doug needs is pinned by
-//! [`tests`] rather than by whoever next edits the plot.
+//! A label built inside the plot's drawing code (egui's `label_formatter` closure, then) is
+//! unreachable by any test, and no window test reads a hover label's pixels. These functions
+//! take plain numbers, return a `String`, and know nothing about drawing: the simulation's page
+//! data carries their labels (`simulation_view`), and the GPUI window (`hrw/gpui/src/plots.rs`)
+//! and the report show them. So the precision that Doug needs is pinned by [`tests`] rather than
+//! by whoever next edits the plot.
 //!
 //! **The precision choices are the whole point and are asserted, not merely chosen:**
 //!
@@ -285,8 +288,10 @@ const MIN_PLOTTABLE_STEP: f64 = 1e-300;
 /// interesting ones: they are where the solver met something hard. On `BenchActuator` that is the
 /// fast electrical transient, which is the entire reason that specimen exists.
 ///
-/// `egui_plot` 0.36 has no log-scaled axis — only [`log_grid_spacer`] for the gridlines — so the
-/// transform happens here and [`log_step_tick`] turns the tick values back into step sizes.
+/// `egui_plot` 0.36, which drew the plots until 2026-12-11, has no log-scaled axis — only
+/// [`log_grid_spacer`] for the gridlines — so the transform happens here, the page data carries
+/// the transformed values, and [`log_step_tick`] turns the tick values back into step sizes (the
+/// GPUI window's plot calls it for its axis).
 ///
 /// [`log_grid_spacer`]: https://docs.rs/egui_plot/0.36.0/egui_plot/fn.log_grid_spacer.html
 pub(crate) fn log_step(h: f64) -> f64 {

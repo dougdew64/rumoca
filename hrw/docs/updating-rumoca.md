@@ -628,8 +628,10 @@ the next rebase can see which residue the toolchain now catches.
 ---
 
 **Note on commands:** run everything from the workspace root with `-p hrw`
-(`cargo build -p hrw`, `cargo test -p hrw`, `cargo run -p hrw`,
-`cargo run -p hrw --example gen_trace -- <Model>`), or `cd hrw/` first. The steps **above** still
+(`cargo build -p hrw`, `cargo test -p hrw`,
+`cargo run -p hrw --example gen_trace -- <Model>`), or `cd hrw/` first. **The window is the
+exception**: it is its own workspace on stable Rust, so run it from `hrw/gpui`
+(`cargo run -- <Model.mo>`, `cargo test`). The steps **above** still
 read `cargo build` / `cargo test` for brevity — this note sits at the end of the document, so
 "below" pointed at nothing.
 - Still manual (prose, not derived): **check the pinned base SHA and version in `CLAUDE.md`'s

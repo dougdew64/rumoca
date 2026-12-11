@@ -308,8 +308,8 @@ impl PreLoweringAnimation {
         )
     }
 
-    /// **The report's form** (Decision 20): every frame's text and the site list, from
-    /// the functions egui draws with.
+    /// **The report's form** (Decision 20): every frame's text and the site list. The
+    /// GPUI window's replay draws from it too (`hrw/gpui/src/views/replay.rs`).
     pub fn to_json(&self) -> serde_json::Value {
         serde_json::json!({
             "interval": FRAME_INTERVAL,

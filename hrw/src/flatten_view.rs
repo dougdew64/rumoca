@@ -445,7 +445,7 @@ pub const FLATTEN_VIEW_JS: &str = r#"
     };
     // The connect lines of each set, from the links Rust made.
     const linesOf = (set) => view.connects.filter((c) => c.sets.includes(set)).map((c) => c.line);
-    // **The line numbers this view links in the source panel** (egui's `LineLinks`):
+    // **The line numbers this view links in the source panel**:
     // a connect line's number lights its sets' equations here and its own line there.
     box._lineLinks = function () {
       const links = new Map();

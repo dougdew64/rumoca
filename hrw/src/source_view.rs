@@ -13,7 +13,7 @@
 //!    [`segments`] does that merge.
 //!
 //! Keeping both here leaves `modelica_lex` free of any notion of lines, links,
-//! or `egui`, and keeps the merge testable without a UI.
+//! or drawing, and keeps the merge testable without a UI.
 
 use crate::modelica_lex::{Token, TokenKind, tokenize};
 

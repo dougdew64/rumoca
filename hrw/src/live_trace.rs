@@ -90,7 +90,7 @@ impl<F: Send + 'static> LiveTrace<F> {
 
     /// Builder: add an inter-frame delay so a UI thread can render each
     /// frame before the debugger pauses all threads at the breakpoint.
-    /// Use [`Duration::from_millis(20)`] for typical egui frame rates.
+    /// [`crate::live_frame_delay`] chooses it: 20 ms running free, longer when stepped.
     pub fn with_frame_delay(mut self, delay: Duration) -> Self {
         self.frame_delay = Some(delay);
         self
@@ -460,7 +460,7 @@ mod tests {
             return; // specimen unavailable in this checkout
         };
 
-        // No frame delay: the stepped delay exists to let egui paint between
+        // No frame delay: the stepped delay exists to let the window paint between
         // frames, and there is no debugger here to hold the thread.
         let (rx, done) = spawn_structural_live(
             dae,

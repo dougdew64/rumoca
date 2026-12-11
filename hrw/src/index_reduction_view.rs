@@ -8,7 +8,7 @@
 //! solve lowering took, the states it integrates, the `FormalDerivatives` alias quotient,
 //! and the prepared system's shape. The detailed round-by-round view below it is
 //! `crate::reduction_view`; this module states the transformation in a few sentences,
-//! computed once for egui and the report (Decision 20). Rumoca's names are kept (`direct`,
+//! computed once for the window and the report (Decision 20). Rumoca's names are kept (`direct`,
 //! `holonomic`, `residue`); the stage publishes what each means.
 
 use serde_json::{Value, json};

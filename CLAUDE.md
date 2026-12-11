@@ -1,7 +1,7 @@
 # CLAUDE.md — Rumoca fork (`hrw` branch)
 
 This is **Doug's fork of Rumoca** (`dougdew64/rumoca`, upstream `CogniPilot/rumoca`). On the **`hrw`
-branch**, this workspace additionally hosts the **HRW observatory** — an egui app for *studying* this
+branch**, this workspace additionally hosts the **HRW observatory** — a GPUI app for *studying* this
 Rumoca compiler — as the workspace member **`hrw/`**.
 
 **The live branch is `hrw-rebase-0.11.0`** (the 0.11.0 rebase, in progress since 2026-11-28;

@@ -2,9 +2,12 @@
 
 **Purpose:** how pointing at selected text works, **the egui facts it rests on**, and the record of
 how it was built — eight runs, seven broken links, three tests that gave false greens.
-**Status:** reference. **Delivered 2026-09-22**; kept for the facts and the method, not the plan.
-**Read when:** touching `pointing.rs`, adding a pane that renders selectable text, or **bumping
-egui** — the four numbered facts below are what a bump would break, and each says how it fails.
+**Status:** **historical — written for the egui window, deleted on 2026-12-11.** Delivered
+2026-09-22. The egui facts below no longer bind anything: the GPUI window draws its own text
+selection (`gpui/src/selection.rs`) and offers *Point at selection* on a right click
+(`gpui/src/window/question.rs`). What carries over is `src/pointing.rs` (`PointOrigin`, a
+region declaring what it is) and the method.
+**Read when:** touching `pointing.rs`, or for how the egui version was built.
 
 ---
 

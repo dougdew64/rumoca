@@ -1,17 +1,16 @@
 //! **The compilation report's Spy-plot and Incidence views** — the page's counterparts of
 //! live HRW's custom-painted canvases (`crate::spyplot`, `crate::incidence_view`), added
-//! when Doug decided the report takes egui's tabs (2026-12-04).
+//! when Doug decided the report takes the window's tabs (egui's then, 2026-12-04).
 //!
 //! Everything the picture says is Rust's: `spyplot::Plot::to_json` and
 //! `incidence_view::IncidenceMatrix::to_report_json` give the cells, blocks, matching,
-//! labels (truncated as egui truncates them), hover text and, per followable name, what
-//! egui highlights when that name is followed. This module only lays it out: an SVG with
-//! egui's colours (from `crate::colors`), egui's level-of-detail thresholds (grid from 6
-//! px per cell, labels from `LABEL_ZOOM_THRESHOLD`), drag to pan, scroll to zoom,
-//! double-click to fit.
+//! labels (already truncated), hover text and, per followable name, what is highlighted
+//! when that name is followed. This module only lays it out: an SVG with HRW's colours
+//! (from `crate::colors`), the level-of-detail thresholds the window uses too (grid from
+//! 6 px per cell, labels from 16), drag to pan, scroll to zoom, double-click to fit.
 //!
-//! **One click differs, because it is a live feature**: egui's click captures the block or
-//! row for the bridge; the page's adds the same node (`blocks › i`, `incidence › rows › i`)
+//! **One click differs, because it is a live feature**: the window's click points at the
+//! block or row; the page's adds the same node (`blocks › i`, `incidence › rows › i`)
 //! to the question, in VS Code, through the tray (`compile_report::GATHER_JS`).
 
 use crate::colors;
@@ -22,7 +21,7 @@ fn rgba(c: Colour, alpha: f32) -> String {
     format!("rgba({r}, {g}, {b}, {:.3})", (f32::from(a) / 255.0) * alpha)
 }
 
-/// Styles for the two views, with egui's colours.
+/// Styles for the two views, with HRW's colours (`crate::colors`).
 pub fn matrix_css() -> String {
     format!(
         r#"
@@ -94,8 +93,8 @@ pub const MATRIX_JS: &str = r#"
     if (text !== undefined) e.textContent = text;
     return e;
   }
-  // egui's thresholds, in screen pixels per cell (`canvas::View::draw_grid`,
-  // `LABEL_ZOOM_THRESHOLD`).
+  // The thresholds, in screen pixels per cell: the same as the window's matrix view
+  // (`GRID_FROM`, `NAMES_FROM` in `gpui/src/views/matrix.rs`).
   const GRID_ZOOM = 6, LABEL_ZOOM = 16;
   // Asked when drawing, not when this script loads: VS Code's API is the page's to set up.
   const inVscode = () => typeof acquireVsCodeApi === 'function';
@@ -134,8 +133,9 @@ pub const MATRIX_JS: &str = r#"
     const cells = layer();
     const overlay = layer();
     const markLayer = layer();
-    // On a replay, egui paints the followed column after the frame's marks, so over
-    // them; on Incidence it paints it under the cells (`followBands`).
+    // On a replay, the followed column is painted after the frame's marks, so over
+    // them; on Incidence it is painted under the cells (`followBands`), as the window
+    // paints them.
     const followTop = layer();
     const followLayer = layer();
     const hoverLayer = layer();
@@ -232,7 +232,7 @@ pub const MATRIX_JS: &str = r#"
       zoomHint.hidden = show;
       if (show && labelScale !== scale) drawLabels();
     }
-    // egui's axis labels (`draw_matrix_axis_labels`): font 0.35 of a cell up to 14px,
+    // The axis labels (egui's layout, kept): font 0.35 of a cell up to 14px,
     // columns at -45 degrees above the matrix, rows right-aligned to its left.
     function drawLabels() {
       labelScale = scale;
@@ -323,7 +323,7 @@ pub const MATRIX_JS: &str = r#"
       if (path) window.hrwAddItem({ kind: 'node', stage_key: opts.stage, stage_name: opts.stageName, path });
     });
 
-    // ---- Find variable: what egui highlights for the followed name ----
+    // ---- Find variable: what the data highlights for the followed name ----
     box._follow = function (name) {
       followLayer.replaceChildren();
       followBands.replaceChildren();
@@ -339,7 +339,8 @@ pub const MATRIX_JS: &str = r#"
         rect(replay ? followTop : followBands, 'tracked-band', hit, 0, 1, nRows);
       }
     };
-    // A replay frame's marks (`matrix_marks::Mark::to_json`), drawn as egui paints them.
+    // A replay frame's marks (`matrix_marks::Mark::to_json`), drawn as the window paints
+    // them.
     box._marks = function (marks) {
       markLayer.replaceChildren();
       for (const k of marks) {

@@ -3,9 +3,9 @@
 //!
 //! [`emit`] writes `.hrw-bridge/focus.json` (the live context, rewritten by each point)
 //! and, when a question is asked, `question.json` beside it, both from one
-//! [`bridge::Ask`], so the two cannot disagree. The egui window's `App` and the GPUI
-//! window (`hrw/gpui`) both call it. It was `App`'s own until 2026-12-10, and its tests
-//! are still in `src/app/tests.rs`, where they drive it through `App`.
+//! [`bridge::Ask`], so the two cannot disagree. The GPUI window (`hrw/gpui`) calls it.
+//! It was the egui window's own until 2026-12-10, and moved here so both windows could
+//! share it until the egui one was deleted on 2026-12-11.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -80,7 +80,8 @@ pub enum PointKind {
     /// The first capture shape that is not part of a compile, which is why
     /// [`PointedAt::stage`] became an `Option` when it landed (for lab prose, 2026-08-30;
     /// the lab panel left HRW on 2026-12-04, and the other regions remain). **The text is
-    /// the rendered text**, as egui hands back what the pane displays.
+    /// the rendered text**: the window's selection (`hrw/gpui/src/selection.rs`) holds the
+    /// lines the pane displays.
     Selection {
         /// **Where the text came from, declared by the region that rendered it.**
         ///

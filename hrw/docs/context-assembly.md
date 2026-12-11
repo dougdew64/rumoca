@@ -290,7 +290,7 @@ self-describing `instructions` string inside `focus.json` *is* updated, so
 someone reading that file while dogfooding does not meet a third vocabulary.
 
 One incidental decision worth recording: the glyphs. Only codepoints HRW already
-renders may be used — egui ships far less than the whole of Unicode, and an
+renders may be used — egui, the window then, shipped far less than the whole of Unicode, and an
 unproven one shows as a tofu box (U+2715 did exactly that in this bar). So
 "Point at" takes 🎯 and "Follow" takes 🔎, the two already in the menu. The
 magnifier landing on "Follow" is a better fit than it was on "Capture" anyway:

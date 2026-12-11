@@ -7,13 +7,14 @@
 //! stage tabs and sub-view tabs (`DECISIONS.md`, 2026-12-04 night): each stage's
 //! outcome, note and provenance, its Summary, its value as an expandable tree, the
 //! stage-specific views and replays, the Simulation tab's run, and an embedded source
-//! panel. Only live debugging stays egui's. No window opens.
+//! panel. Only live debugging stays the window's. No window opens.
 //!
 //! # Why a report, and why it is shaped like Rumoca's
 //!
 //! Doug, 2026-12-02: a browser page in a VS Code tab gives far better text selection
-//! than egui, and keeps the question and its context in one window. Rumoca already
-//! writes its simulation results the same way (`rumoca sim --output`, built by
+//! than HRW's egui window had then, and keeps the question and its context in one
+//! window. Rumoca already writes its simulation results the same way
+//! (`rumoca sim --output`, built by
 //! `rumoca_sim::web::build_results_html_document`): the data is embedded in the page,
 //! so the file needs no server and can be kept, attached or compared. The VS Code
 //! command *HRW: Open Compilation Report* (`hrw/vscode-extension`) runs this
@@ -327,7 +328,7 @@ pub fn page_data(
         data["index_reduction_view"] = view.to_json();
     }
     // The reducer's search, round by round (`crate::reduction_view`), drawn under that
-    // summary as egui draws it.
+    // summary, as the window draws it too.
     if let Some(view) = stages
         .index_reduction
         .value
@@ -355,16 +356,17 @@ pub fn page_data(
             .is_none()
             .then_some(NOT_SIMULATED_NO_LOWERING),
     );
-    // Spy-plot and Incidence (`crate::report_matrix`), offered by the predicate live HRW's
-    // tab row uses (`App::structural_view_offered_by_record`), from the report each
-    // egui pane reads (`App::matrix_reports`: the reduced system on Index Reduction, with
+    // Spy-plot and Incidence (`crate::report_matrix`), offered by
+    // `stage_view::structural_view_offered_by_record`, from the report
+    // `stage_view::matrix_reports` picks (the reduced system on Index Reduction, with
     // the raw one beside it when both exist).
     data["matrices"] = matrices_json(stages, followable);
-    // The replays (`crate::report_replay`), each offered where egui offers its ▶ tab.
+    // The replays (`crate::report_replay`), each where the compile recorded what it plays
+    // (`replays_json` says when).
     data["replays"] = replays_json(stages, captures, followable);
     // The model's source, for the page's source panel (Doug, 2026-12-04: the report
-    // takes egui's left-hand source pane). A library model's page names no file, so it
-    // has none. The text is the caller's when it has it (live HRW's source pane, so the
+    // takes the window's left-hand source pane, egui's then). A library model's page
+    // names no file, so it has none. The text is the caller's when it has it (live HRW's source pane, so the
     // panel is the text that window showed), else the file's.
     let text = source_text
         .map(str::to_owned)
@@ -518,11 +520,11 @@ pub fn simulate_for_report(
     })
 }
 
-/// **The replays egui offers, as the page plays them**: per stage, per sub-view slug, the
-/// animation's frames (its `to_json`) with egui's frame labels. A replay is present where
-/// egui offers its tab **and** the capture builds an animation: egui offers the tab on a
-/// non-empty capture alone and, if the animation then refuses it, says so in the pane;
-/// the report has no such pane, so it offers no tab there.
+/// **The replays, as the page and the window play them**: per stage, per sub-view slug,
+/// the animation's frames (its `to_json`) with their frame labels. A replay is present
+/// where its stage offers it **and** the capture builds an animation; where the capture
+/// does not build one, there is no tab. (egui offered the tab on a non-empty capture
+/// alone and said in the pane when the animation refused it.)
 pub fn replays_json(
     stages: &StageBundle,
     captures: &ReportCaptures<'_>,
@@ -538,10 +540,9 @@ pub fn replays_json(
             .expect("an object")
             .insert(view.to_owned(), crate::report_replay::labelled(replay));
     };
-    // The structural replays, on Structural: offered by the stage half of egui's rule
-    // (`App::structural_view_available_from_stage`) and present when the compile captured
-    // frames that build an animation over the Structural incidence matrix, as egui's
-    // pane builds it.
+    // The structural replays, on Structural: offered by the stage half of the offer rule
+    // (`stage_view::structural_view_offered_by_stage`) and present when the compile
+    // captured frames that build an animation over the Structural incidence matrix.
     let structural = stages.structural.value.as_ref();
     let offered = |v: StructuralView| {
         crate::stage_view::structural_view_offered_by_stage(
@@ -597,8 +598,7 @@ pub fn replays_json(
             anim.to_json(),
         );
     }
-    // Connections ▶, on Flatten, where the compile captured connection expansion
-    // (egui: `have.connections`).
+    // Connections ▶, on Flatten, where the compile captured connection expansion.
     if !captures.connection.is_empty() {
         let anim =
             crate::connection_anim::ConnectionAnimation::from_frames(captures.connection.to_vec());
@@ -608,8 +608,7 @@ pub fn replays_json(
             anim.to_json(),
         );
     }
-    // pre() lowering ▶, on Events, where the compile lowered history operators
-    // (egui: `has_pre_lowering_trace`).
+    // pre() lowering ▶, on Events, where the compile lowered history operators.
     if !captures.pre_lowering.is_empty() {
         let anim = crate::pre_lowering_anim::PreLoweringAnimation::from_sites(
             captures.pre_lowering.to_vec(),
@@ -620,8 +619,7 @@ pub fn replays_json(
             anim.to_json(),
         );
     }
-    // Reduction ▶, on Index Reduction, where the stage published a search to step
-    // (egui: `is_index_reduction && has_reduction_search`).
+    // Reduction ▶, on Index Reduction, where the stage published a search to step.
     if let Some(value) = stages.index_reduction.value.as_ref()
         && value["search"].as_array().is_some_and(|a| !a.is_empty())
         && let Some(anim) = crate::reduction_anim::ReductionAnimation::from_report(value)
@@ -645,12 +643,12 @@ const NO_INCIDENCE: &str = "(no incidence data in this report)";
 const NO_BEFORE_INCIDENCE: &str = "(no before incidence data)";
 const NO_AFTER_INCIDENCE: &str = "(no after incidence data)";
 
-/// **Spy-plot and Incidence for Structural and Index Reduction**, as each egui pane
-/// would draw them. A stage's entry has `spy` and `incidence` exactly when egui offers
-/// those tabs; each is the view's Rust form, or `{ "absent": <egui's sentence> }` when the
-/// tab is offered and its report has nothing to draw, as egui says then. On Index
-/// Reduction with both systems published, `split` holds the Before half egui draws beside
-/// the reduced one.
+/// **Spy-plot and Incidence for Structural and Index Reduction**, for the page and the
+/// window to draw. A stage's entry has `spy` and `incidence` exactly when
+/// `stage_view::structural_view_offered_by_record` offers those tabs; each is the view's
+/// Rust form, or `{ "absent": <a sentence> }` when the tab is offered and its report has
+/// nothing to draw. On Index Reduction with both systems published, `split` holds the
+/// Before half drawn beside the reduced one.
 pub fn matrices_json(stages: &StageBundle, followable: &[String]) -> serde_json::Value {
     use crate::stage_view::StructuralView;
     let mut out = serde_json::Map::new();
@@ -690,7 +688,7 @@ pub fn matrices_json(stages: &StageBundle, followable: &[String]) -> serde_json:
                     "incidence".into(),
                     incidence(after, NO_AFTER_INCIDENCE, followable),
                 );
-                // **No column follows in Before**, as in egui: a followed name is a
+                // **No column follows in Before**: a followed name is a
                 // name in the reduced model, and a column index belongs to one matrix.
                 entry.insert(
                     "before_incidence".into(),
@@ -732,15 +730,16 @@ pub fn source_panel_json(file: &str, text: &str) -> serde_json::Value {
     })
 }
 
-/// **Each stage's sub-view tabs, as live HRW draws them** (Doug, 2026-12-04: the report
-/// takes egui's tabs). Each tab is `{view, label, hover}`: `view` is the sub-view's slug
-/// (`stage_view::*_view_name`, the name `hrw://` links and captures use), `label` and
-/// `hover` are what egui's tab says (`stage_view::*_view_label`). A stage with fewer than
-/// two tabs has no row, as in egui, where a lone tab would offer a choice that does not
-/// exist; such a stage shows its pane directly.
+/// **Each stage's sub-view tabs** (Doug, 2026-12-04: the report takes the window's tabs,
+/// egui's then; the GPUI window now reads its sub-tabs from this list). Each tab is
+/// `{view, label, hover}`: `view` is the sub-view's slug (`stage_view::*_view_name`, the
+/// name `hrw://` links and captures use), `label` and `hover` are what the tab says
+/// (`stage_view::*_view_label`). A stage with fewer than two tabs has no row, where a
+/// lone tab would offer a choice that does not exist; such a stage shows its pane
+/// directly.
 ///
-/// **A sub-view is listed where the page has its data**: every egui tab has a report
-/// form (live debugging aside), and a replay is listed where [`replays_json`] built one.
+/// **A sub-view is listed where the page has its data**: every tab has a report form
+/// (live debugging aside), and a replay is listed where [`replays_json`] built one.
 pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
     use crate::stage_view::*;
     let has = |key: &str| !data[key].is_null();
@@ -763,7 +762,7 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
         })),
     ));
     // Flatten: Flat equations, Connections ▶ where the compile captured connection
-    // expansion, Tree — egui's row (`flatten_row_ui`).
+    // expansion, Tree.
     let mut row = Vec::new();
     if has("flatten_view") {
         let v = FlattenView::FlatEquations;
@@ -783,7 +782,7 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
     }
     row.push(tree());
     rows.push((StageKind::Flatten, row));
-    // On the sheet's presence, as egui's row (`dae_row_ui`: `have.equation_sheet`).
+    // DAE: Equations on the sheet's presence, then Tree.
     rows.push((
         StageKind::Dae,
         readable(has("sheet").then(|| {
@@ -803,7 +802,7 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
         })),
     ));
     // Events: Tree, then pre() lowering ▶ where the compile lowered history operators —
-    // egui's row (`events_row_ui`), which opens on Tree.
+    // a row that opens on Tree.
     if !data["replays"]["events"][events_view_name(EventsView::PreLowering)].is_null() {
         let v = EventsView::PreLowering;
         rows.push((
@@ -818,7 +817,7 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
             ],
         ));
     }
-    // Structural and Index Reduction share egui's row, in egui's order.
+    // Structural and Index Reduction share one row, in the order below.
     for (stage, key) in [
         (StageKind::Structural, "structural_view"),
         (StageKind::IndexReduction, "index_reduction_view"),
@@ -852,8 +851,7 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
         row.push(tree());
         rows.push((stage, row));
     }
-    // **Summary first, on every stage that has one** (Doug, 2026-12-04), as egui's rows
-    // draw it; a stage with no row of its own gets `Summary | Tree`. Structural and Index
+    // **Summary first, on every stage that has one** (Doug, 2026-12-04); a stage with no row of its own gets `Summary | Tree`. Structural and Index
     // Reduction carry theirs in the row above.
     for &stage in StageKind::COMPILATION {
         if matches!(stage, StageKind::Structural | StageKind::IndexReduction)
@@ -1370,7 +1368,7 @@ a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
 .dc-summary details { margin: 0.3rem 0; }
 .sv-rewrite { margin: 0.3rem 0 0.3rem 1rem; }
 .mx-heading { font-weight: 600; margin: 0.4rem 0 0.2rem; }
-/* The equation sheet (`equation_sheet_view`), laid out as egui draws it. */
+/* The equation sheet (`equation_sheet_view`). */
 .sheet p { margin: 0.2rem 0; }
 .sheet .rv-weak { opacity: 0.65; }
 .sheet .sh-header { font-weight: 600; }
@@ -1391,7 +1389,7 @@ a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
 .sheet .sh-why { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.65; }
 .mx-heading.before { color: #d14343; } .mx-heading.after { color: #2e9d57; }
 .mx-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
-/* The reducer's search (`reduction_view`), laid out as egui draws it. */
+/* The reducer's search (`reduction_view`). */
 .rv p { margin: 0.25rem 0; }
 .rv .rv-weak { opacity: 0.65; }
 .rv .rv-warn { color: #c98a00; }
@@ -1414,8 +1412,8 @@ a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
 .sv-rewrite .sv-before { opacity: 0.65; }
 h1 { font-size: 1.4rem; margin: 0.5rem 0 0.2rem; }
 .meta { opacity: 0.75; font-size: 0.9em; margin-bottom: 1rem; }
-/* The frame (Doug, 2026-12-04: egui's layout): the source panel on the left, the stage
-   tabs, sub-view tabs and pane on the right. */
+/* The frame (Doug, 2026-12-04: the window's layout, egui's then): the source panel on
+   the left, the stage tabs, sub-view tabs and pane on the right. */
 .frame { display: grid; grid-template-columns: var(--side-w, 32%) 0.9rem minmax(0, 1fr); align-items: stretch; }
 .frame.no-side { grid-template-columns: minmax(0, 1fr); }
 .frame.no-side > .source-panel, .frame.no-side > .splitter { display: none; }
@@ -1600,12 +1598,12 @@ const JS: &str = r#"
   if (window.ResizeObserver) new ResizeObserver(barsHeight).observe(bars);
   barsHeight();
 
-  // ---- The frame: egui's layout (Doug, 2026-12-04) ----
+  // ---- The frame: the window's layout (Doug, 2026-12-04, egui's then) ----
   //
   // The source on the left (`report_source`, live HRW's left-hand pane), and on the
-  // right the stage tabs, the chosen stage's sub-view tabs (`data.tabs`, egui's own
-  // names and order, from `compile_report::sub_view_tabs`), and its pane. One stage
-  // and one sub-view at a time, as in egui.
+  // right the stage tabs, the chosen stage's sub-view tabs (`data.tabs`, the names and
+  // order from `compile_report::sub_view_tabs`, which the GPUI window reads too), and
+  // its pane. One stage and one sub-view at a time, as in the window.
   const frame = el('div', 'frame');
   root.append(frame);
   const side = el('aside', 'source-panel');
@@ -1660,7 +1658,7 @@ const JS: &str = r#"
   const panel = window.hrwSourcePanel(side, data.source_panel || null, data.follow || {});
   const stageTabs = el('nav', 'stage-tabs');
   stageTabs.setAttribute('role', 'tablist');
-  // egui's View → Left panel.
+  // The window's View → Left panel.
   const sideToggle = el('button', 'side-toggle', 'Source');
   sideToggle.title = 'Show or hide the source panel (live HRW: View → Left panel)';
   sideToggle.classList.add('on');
@@ -1682,8 +1680,8 @@ const JS: &str = r#"
     return box;
   }
 
-  // **The reducer's search** (`reduction_view::to_json`): every sentence is the egui
-  // pane's own, from the same Rust; this lays them out as egui does.
+  // **The reducer's search** (`reduction_view::to_json`): every sentence comes from
+  // that Rust, which the window's search view draws too; this lays them out.
   function drawReduction(rv) {
     const box = el('div', 'rv');
     for (const p of rv.problems) box.append(el('p', 'rv-warn', '\u26a0 ' + p));
@@ -1749,7 +1747,7 @@ const JS: &str = r#"
     return box;
   }
 
-  // *Find variable* in the search's unmatched lists, by egui's rule: the name itself
+  // *Find variable* in the search's unmatched lists, by the window's rule: the name itself
   // or its leading token, never a substring (`a.v` must not light `a.vx`).
   function markNames(container) {
     for (const n of container.querySelectorAll('.rv-name')) {
@@ -1758,7 +1756,7 @@ const JS: &str = r#"
     }
   }
 
-  // **Spy-plot and Incidence** (`report_matrix`), as egui's panes draw them: on Index
+  // **Spy-plot and Incidence** (`report_matrix`): on Index
   // Reduction with both systems, the raw system's half beside the reduced one.
   function drawMatrices(body, stage, kind) {
     const m = data.matrices[stage.key];
@@ -1787,8 +1785,8 @@ const JS: &str = r#"
     one(right, m.incidence, m.path);
   }
 
-  // **The DAE's equation sheet** (`equation_sheet_view::sheet_json`): every sentence is
-  // egui's, from the same Rust. A click on an equation selects it in place, shows what
+  // **The DAE's equation sheet** (`equation_sheet_view::sheet_json`): every sentence
+  // comes from that Rust, which the window's sheet draws too. A click on an equation selects it in place, shows what
   // it was made from and lights the source lines it was written on; the flat equation's
   // link goes back to Flatten (charter Decision 22: back, never forward). The source
   // panel's linked line numbers light the equations written on that line.
@@ -1860,7 +1858,8 @@ const JS: &str = r#"
     box._relight = function () {
       if (selected !== null && rows.has(selected)) panel.light(rows.get(selected)._eq.source_lines);
     };
-    // The source panel's line numbers that link here (egui's `source_line_links`).
+    // The source panel's line numbers that link here (the sheet's `line_links`, which
+    // the window's source panel links too).
     box._lineLinks = function () {
       const links = new Map();
       for (const l of sh.line_links) {
@@ -1877,7 +1876,8 @@ const JS: &str = r#"
       }
       return links;
     };
-    // *Find variable*: egui's tokens for the followed name, and its row in the table.
+    // *Find variable*: the sheet's tokens for the followed name (`sh.follow`), and its
+    // row in the table.
     box._follow = function (name) {
       followSpans = (name && own(sh.follow, name)) || {};
       for (const row of rows.values()) drawRow(row._eq);
@@ -1933,7 +1933,7 @@ const JS: &str = r#"
       window.hrwDrawFlattenView(view, data.flatten_view, { paths: true, source: panel });
       d._flattenView = view;
     },
-    // DAE: the equation sheet, as egui draws it (`equation_sheet_view::sheet_json`).
+    // DAE: the equation sheet (`equation_sheet_view::sheet_json`).
     EquationSheet(body, stage, d) {
       const box = drawSheet(data.sheet);
       body.append(box);
@@ -1974,7 +1974,8 @@ const JS: &str = r#"
           box.append(d);
         }
       }
-      // As egui: the classes the quotient found and left alone, with Rumoca's reason.
+      // As in the window: the classes the quotient found and left alone, with Rumoca's
+      // reason.
       if (sv.unchanged.length) {
         { const h = el('p'); h.append(el('strong', null, sv.unchanged_heading)); box.append(h); }
         for (const line of sv.unchanged) box.append(el('div', null, line));
@@ -1982,7 +1983,7 @@ const JS: &str = r#"
       body.append(box);
     },
     // Structural: what it found (`structural_view`); Index reduction: what it did
-    // (`index_reduction_view`). One slug, as in egui, where both stages share the row.
+    // (`index_reduction_view`). One slug, where both stages share the row.
     Summary(body, stage) {
       // **Every stage's Summary** (Doug, 2026-12-04): Structural and Index Reduction
       // draw their own below; Simulation's is its run's; the rest are `stage_summaries`.
@@ -2036,7 +2037,7 @@ const JS: &str = r#"
         body.append(el('div', 'empty', stage.not_reached ? 'not reached' : 'no value'));
         return;
       }
-      // The stage's narrative is its Summary tab, as in egui.
+      // The stage's narrative is its Summary tab, not part of the tree.
       const tree = node(null, stage.value, []);
       tree.classList.add('tree');
       body.append(tree);
@@ -2047,7 +2048,7 @@ const JS: &str = r#"
 
   const stageEls = {};
   let shown = null;
-  // **The Simulation tab**, after the compilation stages as in egui: the run this report
+  // **The Simulation tab**, after the compilation stages as in the window: the run this report
   // carries (`simulation_view::to_json`). Its dot says whether it ran, failed or was not
   // run.
   const sim = data.simulation || { simulated: false, not_run: 'This report was written without a simulation run.' };
@@ -2082,7 +2083,7 @@ const JS: &str = r#"
       el('span', 'provenance', stage.provenance));
     d.append(head);
     if (stage.note) d.append(el('div', 'note', stage.note));
-    // The sub-view row, only when egui would draw one (two or more tabs).
+    // The sub-view row, only when there are two or more tabs.
     const row = stage.simulation
       ? (sim.summary ? [{ view: 'Summary', label: data.summary_label }, { view: 'Plots', label: data.plots_label }]
         : [{ view: 'Plots', label: data.plots_label }])
@@ -2120,7 +2121,7 @@ const JS: &str = r#"
         b.classList.toggle('on', b.dataset.view === name);
         b.setAttribute('aria-selected', String(b.dataset.view === name));
       }
-      // The source panel's links belong to the view on screen (egui's `LineLinks`).
+      // The source panel's links belong to the view on screen, as in the window.
       if (shown === stage.key) linkSource();
     };
     d._current = () => view;
@@ -2741,7 +2742,7 @@ pub(crate) mod tests {
         );
 
         // **Every stage opens on its Summary** (Doug, 2026-12-04), in the report as in
-        // egui: on a compile that reached every stage, each row starts with Summary, and
+        // the window: on a compile that reached every stage, each row starts with Summary, and
         // the Simulation tab carries its run's.
         for &kind in StageKind::COMPILATION {
             assert_eq!(
@@ -3292,18 +3293,19 @@ pub(crate) mod tests {
         );
     }
 
-    /// **The page takes egui's layout** (Doug, 2026-12-04): one stage at a time under
-    /// stage tabs, the first failed stage shown first; a sub-view row only where egui
-    /// draws one, with egui's labels in egui's order (`stage_view::*_view_label`, the
-    /// functions egui's rows call); each sub-view drawn when first chosen; and the
-    /// source panel hidden and shown by its toggle. Must-fire: a page still stacking its
-    /// stages would show more than one, and one without rows would find no sub-tabs.
+    /// **The page takes the window's layout** (Doug, 2026-12-04, egui's then): one stage
+    /// at a time under stage tabs, the first failed stage shown first; a sub-view row
+    /// only where a stage has two or more tabs, with the labels and order of
+    /// [`sub_view_tabs`] (`stage_view::*_view_label`; the GPUI window reads the same
+    /// list); each sub-view drawn when first chosen; and the source panel hidden and
+    /// shown by its toggle. Must-fire: a page still stacking its stages would show more
+    /// than one, and one without rows would find no sub-tabs.
     #[test]
     #[cfg_attr(
         not(target_os = "linux"),
         ignore = "needs headless Chromium, installed on the Linux machine"
     )]
-    fn the_page_shows_one_stage_under_egui_tabs() {
+    fn the_page_shows_one_stage_under_stage_tabs() {
         let mut data = follow_fixture();
         data["flatten_view"] = crate::flatten_view::FlattenView::default().to_json();
         data["stages"][7]["outcome"] = serde_json::json!("failed");
@@ -3318,7 +3320,7 @@ pub(crate) mod tests {
         );
         assert!(
             roster.get("parse").is_none(),
-            "no row where egui draws none: a lone Tree tab offers no choice"
+            "no row for a lone Tree tab, which offers no choice"
         );
         let page = render_html(&data);
         let driver = r#"<script>
@@ -3343,7 +3345,7 @@ pub(crate) mod tests {
           sub[1].click(); await wait(20);
           const body = (v) => document.querySelector(`#stage-flatten .sub[data-view="${v}"]`);
           out.after_tree = { flat: body('FlatEquations').hidden, tree: body('Tree').hidden };
-          // Leaving and coming back finds the same sub-view, as egui's viewport keeps it.
+          // Leaving and coming back finds the same sub-view, as the window keeps it.
           document.querySelector('.stage-tab[data-stage="parse"]').click(); await wait(20);
           document.querySelector('.stage-tab[data-stage="flatten"]').click(); await wait(20);
           out.kept = document.querySelector('#stage-flatten .sub-tabs button.on').textContent;
@@ -3382,7 +3384,7 @@ pub(crate) mod tests {
         assert_eq!(
             out["flatten_on"],
             serde_json::json!(["Flat equations"]),
-            "the first tab, as in egui"
+            "the first tab, as in the window"
         );
         assert_eq!(out["view_drawn"], true);
         assert_eq!(
@@ -3398,11 +3400,11 @@ pub(crate) mod tests {
         assert_eq!(out["side_back"], true);
     }
 
-    /// **Index reduction's Summary carries the reducer's search, as egui draws it**: on
-    /// Drivetrain's real record (the notebook trace), the page draws one section per
-    /// round with egui's own headers (`reduction_view::to_json`, from the methods the
-    /// egui pane calls), opens the first and the last, and marks the followed name in the
-    /// unmatched lists by egui's rule.
+    /// **Index reduction's Summary carries the reducer's search**: on Drivetrain's real
+    /// record (the notebook trace), the page draws one section per round with the
+    /// headers `reduction_view::to_json` composes (the data the window's search view
+    /// reads too), opens the first and the last, and marks the followed name in the
+    /// unmatched lists by the window's rule (the name or its leading token).
     #[test]
     #[cfg_attr(
         not(target_os = "linux"),
@@ -3451,7 +3453,7 @@ pub(crate) mod tests {
         assert_eq!(
             out["open"],
             serde_json::json!([true, false, false, false, false, true]),
-            "the first and the last open, as in egui"
+            "the first and the last open, as the data says"
         );
         assert_eq!(out["verdict"], "Admitted \u{2014} sorted");
         assert!(
@@ -3464,18 +3466,18 @@ pub(crate) mod tests {
         );
     }
 
-    /// **Spy-plot and Incidence draw as egui's panes do**, on Drivetrain's real Index
-    /// Reduction record: the tabs egui offers (`App::structural_view_offered_by_record`)
-    /// in egui's order; Incidence split into the raw and reduced systems; hovering a
-    /// block shows the Rust-composed tooltip egui shows; labels appear only once zoomed
-    /// to egui's threshold; a click adds the block's node to the question in VS Code;
-    /// and *Find variable* outlines the blocks egui outlines for the followed name.
+    /// **Spy-plot and Incidence draw on the page**, on Drivetrain's real Index
+    /// Reduction record: the tabs `stage_view::structural_view_offered_by_record` offers,
+    /// in the row's order; Incidence split into the raw and reduced systems; hovering a
+    /// block shows the Rust-composed tooltip; labels appear only once zoomed past the
+    /// label threshold; a click adds the block's node to the question in VS Code; and
+    /// *Find variable* outlines the blocks the data names for the followed name.
     #[test]
     #[cfg_attr(
         not(target_os = "linux"),
         ignore = "needs headless Chromium, installed on the Linux machine"
     )]
-    fn the_matrices_draw_as_egui_draws_them() {
+    fn the_matrices_draw_on_the_page() {
         let record: serde_json::Value = serde_json::from_str(include_str!(
             "../docs/specimen-notebook/Drivetrain/trace/index_reduction.json"
         ))
@@ -3490,7 +3492,7 @@ pub(crate) mod tests {
         let m = &data["matrices"]["index_reduction"];
         assert!(
             m["split"].is_object(),
-            "both systems published, so egui splits"
+            "both systems published, so the view splits"
         );
         let followed_blocks = m["spy"]["follow"]["load.a"].clone();
         assert!(followed_blocks.as_array().is_some_and(|b| !b.is_empty()));
@@ -3552,7 +3554,7 @@ pub(crate) mod tests {
         assert_eq!(
             out["tabs"],
             serde_json::json!(["Spy-plot", "Incidence", "Tree"]),
-            "egui's order, without Summary here (no index_reduction_view in this data)"
+            "the row's order, without Summary here (no index_reduction_view in this data)"
         );
         assert_eq!(
             out["incidence_headings"],
@@ -3561,7 +3563,7 @@ pub(crate) mod tests {
         assert_eq!(out["incidence_frames"], 2);
         assert_eq!(
             out["labels_at_fit"], false,
-            "122 rows fit below egui's label threshold"
+            "122 rows fit below the label threshold"
         );
         assert_eq!(out["tip_hidden"], false);
         assert_eq!(
@@ -3578,22 +3580,22 @@ pub(crate) mod tests {
         assert_eq!(
             out["tracked"],
             followed_blocks.as_array().unwrap().len(),
-            "the blocks egui outlines for the followed name"
+            "the blocks the data names for the followed name"
         );
     }
 
-    /// **The DAE's equation sheet behaves as egui's** (`equation_sheet_view`): the
-    /// Equations tab where egui offers it; a click selects an equation in place, shows
+    /// **The DAE's equation sheet behaves on the page** (`equation_sheet_view`): the
+    /// Equations tab where the sheet exists; a click selects an equation in place, shows
     /// what it was made from and lights its source line; the flat equation's link goes
     /// back to Flatten and lights that equation there; a source line's linked number
-    /// lights the equations written on it; *Find variable* marks the tokens egui marks;
-    /// and a variable's name finds it.
+    /// lights the equations written on it; *Find variable* marks the followed name's
+    /// tokens (not the same letter inside other names); and a variable's name finds it.
     #[test]
     #[cfg_attr(
         not(target_os = "linux"),
         ignore = "needs headless Chromium, installed on the Linux machine"
     )]
-    fn the_equation_sheet_behaves_as_egui_does() {
+    fn the_equation_sheet_behaves_on_the_page() {
         use crate::equation_sheet::{
             ClassifiedVariable, EquationCategory, EquationSheet, FormattedEquation, SourceLine,
         };
@@ -3699,16 +3701,16 @@ pub(crate) mod tests {
             out["header"],
             crate::equation_sheet_view::header_line(&sheet)
         );
-        assert_eq!(out["links"], serde_json::json!(["3"]), "egui's line link");
+        assert_eq!(out["links"], serde_json::json!(["3"]), "the sheet's link");
         assert_eq!(out["selected"], serde_json::json!(["0"]));
         assert_eq!(out["origin_shown"], true);
         assert_eq!(out["lit_after_eq"], serde_json::json!(["3"]));
-        assert_eq!(out["deselected"], 0, "a second click deselects, as in egui");
+        assert_eq!(out["deselected"], 0, "a second click deselects");
         assert_eq!(out["lit_eqs"], serde_json::json!(["0"]));
         assert_eq!(
             out["marked"],
             serde_json::json!(["h"]),
-            "egui's token, not the h in other names"
+            "the name's own token, not the h in other names"
         );
         assert_eq!(out["var_marked"], true);
         assert_eq!(out["found"], "h");
@@ -3720,7 +3722,7 @@ pub(crate) mod tests {
         assert_eq!(out["flat_lit"], serde_json::json!(["1"]));
     }
 
-    /// **The Simulation tab draws as egui's pane does**: the tab after the compilation
+    /// **The Simulation tab draws on the page**: the tab after the compilation
     /// stages; the settings the run used; the trajectory plot and, below *Solver
     /// diagnostics*, the step-size and order plots; a step's hover is its Rust label; the
     /// legend hides a curve; *Find variable* draws the followed series gold and three wide;
@@ -3730,7 +3732,7 @@ pub(crate) mod tests {
         not(target_os = "linux"),
         ignore = "needs headless Chromium, installed on the Linux machine"
     )]
-    fn the_simulation_tab_draws_as_egui_does() {
+    fn the_simulation_tab_draws_on_the_page() {
         use crate::plot_labels::StepRow;
         let steps = vec![
             StepRow {
@@ -3827,7 +3829,7 @@ pub(crate) mod tests {
         assert_eq!(out["curves"], 2);
         assert_eq!(
             out["curves_hidden"], 1,
-            "the legend hides a curve, as egui's does"
+            "the legend hides a curve, as the window's does"
         );
         assert_eq!(out["gold"], 1, "the followed series, three wide");
         assert_eq!(out["tip"], label, "the step's Rust label");
@@ -3861,16 +3863,16 @@ pub(crate) mod tests {
         assert!(out["dot"].as_str().unwrap().contains("none"));
     }
 
-    /// **Reduction ▶ replays the reducer's search as egui does**, on Drivetrain's real
-    /// record: the tab sits after Summary, as in egui; the player opens on the frame
-    /// before the search; Step and Back move one record, each frame's text the one egui
-    /// shows (`ReductionAnimation::frame_text`); and Play runs to the last frame and stops.
+    /// **Reduction ▶ replays the reducer's search**, on Drivetrain's real record: the
+    /// tab sits after Summary; the player opens on the frame before the search; Step and
+    /// Back move one record, each frame's text the one Rust composes
+    /// (`ReductionAnimation::frame_text`); and Play runs to the last frame and stops.
     #[test]
     #[cfg_attr(
         not(target_os = "linux"),
         ignore = "needs headless Chromium, installed on the Linux machine"
     )]
-    fn the_reduction_replay_plays_as_egui_does() {
+    fn the_reduction_replay_plays_the_search() {
         let record: serde_json::Value = serde_json::from_str(include_str!(
             "../docs/specimen-notebook/Drivetrain/trace/index_reduction.json"
         ))
@@ -3936,7 +3938,7 @@ pub(crate) mod tests {
                 "Incidence",
                 "Tree"
             ]),
-            "egui's order"
+            "the row's order"
         );
         assert_eq!(out["first"], first);
         assert_eq!(out["label"], format!("Frame 1/{n}"));
@@ -3959,9 +3961,9 @@ pub(crate) mod tests {
         assert_eq!(out["playing"], "\u{25b6} Play", "and stopped there");
     }
 
-    /// **Matching ▶ replays the compile's own matching search as egui does**, on
-    /// Drivetrain's real compile (its captured frames, not a re-run): the tab where egui
-    /// offers it; each frame's step text and matched count egui shows; the pairing drawn
+    /// **Matching ▶ replays the compile's own matching search**, on Drivetrain's real
+    /// compile (its captured frames, not a re-run): the tab where Structural offers it;
+    /// each frame's step text and matched count from Rust; the pairing drawn
     /// with Rust's pair marks under the step's marks; and the canvas kept across frames.
     #[test]
     #[ignore = "compiles Drivetrain against the MSL (slow)"]
@@ -4065,9 +4067,9 @@ pub(crate) mod tests {
         );
     }
 
-    /// **BLT ▶ replays the compile's own SCC search as egui does**, on RcCircuit's real
-    /// compile (a system with a full matching, where egui offers the tab): the tab in
-    /// egui's order; each frame's text egui shows; every node of a closed block coloured,
+    /// **BLT ▶ replays the compile's own SCC search**, on RcCircuit's real compile (a
+    /// system with a full matching, where Structural offers the tab): the tab in the
+    /// row's order; each frame's text from Rust; every node of a closed block coloured,
     /// and only those, as `scc_membership` assigns them.
     #[test]
     #[ignore = "compiles RcCircuit against the MSL (slow)"]
@@ -4146,7 +4148,7 @@ pub(crate) mod tests {
                 "BLT \u{25b6}",
                 "Tree"
             ]),
-            "egui's order (no Summary: this data carries no structural_view; Tearing ▶ \
+            "the row's order (no Summary: this data carries no structural_view; Tearing ▶ \
              only where a block was torn)"
         );
         assert_eq!(
@@ -4164,9 +4166,9 @@ pub(crate) mod tests {
         );
     }
 
-    /// **Tearing ▶ replays the compile's own tearing as egui does**, on TwoLoops' real
-    /// compile (two coupled blocks): offered where egui offers it; one frame per captured
-    /// record across both blocks; each frame's step line and solve sequence as egui
+    /// **Tearing ▶ replays the compile's own tearing**, on TwoLoops' real compile (two
+    /// coupled blocks): offered where Structural offers it; one frame per captured
+    /// record across both blocks; each frame's step line and solve sequence as Rust
     /// composes them.
     #[test]
     #[ignore = "compiles TwoLoops (slow)"]
@@ -4236,10 +4238,10 @@ pub(crate) mod tests {
         assert_eq!(out["rows"], frame["sequence"].as_array().unwrap().len());
     }
 
-    /// **Connections ▶ and pre() lowering ▶ replay the compile's captures as egui does**,
-    /// on ThresholdCounter's real compile (it lowers `edge`, `change` and `pre`): each tab
-    /// in egui's row and place; one frame per captured connection step, and an opening
-    /// frame plus one per lowered node; each frame's text the one egui composes.
+    /// **Connections ▶ and pre() lowering ▶ replay the compile's captures**, on
+    /// ThresholdCounter's real compile (it lowers `edge`, `change` and `pre`): each tab
+    /// in its row and place; one frame per captured connection step, and an opening
+    /// frame plus one per lowered node; each frame's text the one Rust composes.
     #[test]
     #[ignore = "compiles ThresholdCounter (slow)"]
     fn the_connection_and_pre_lowering_replays_play_the_compiles_captures() {
@@ -4291,7 +4293,7 @@ pub(crate) mod tests {
                 serde_json::json!("Tree"),
                 serde_json::json!("pre() lowering \u{25b6}")
             ],
-            "egui's row, Tree first"
+            "Events' row, Tree first"
         );
         let page = render_html(&data);
         let driver = r#"<script>
@@ -4314,7 +4316,7 @@ pub(crate) mod tests {
         let result = drive_page(&page, "", driver);
         let out: serde_json::Value = serde_json::from_str(&result)
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
-        assert_eq!(out["events_on"], "Tree", "Events opens on Tree, as in egui");
+        assert_eq!(out["events_on"], "Tree", "Events opens on Tree");
         assert_eq!(out["pre_heading"], pre["frames"][1]["heading"]);
         let first = &connections["frames"][0];
         assert_eq!(

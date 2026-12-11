@@ -1,10 +1,11 @@
 //! The window: the model's source on the left, what the compiler did on the right.
 //!
-//! **How GPUI draws**, for a reader who knows egui or Qt. `render` is called when the
+//! **How GPUI draws**, for a reader who knows Qt. `render` is called when the
 //! state changed (`cx.notify()`), and returns a *description* of the whole window. GPUI
 //! computes every position and size from that description, with CSS flexbox rules, and
 //! only then draws. So nothing here reads a size back from the frame before, which is
-//! what egui's panels do, and what made the egui left panel's width so hard to fix.
+//! what the panels of HRW's egui window (deleted 2026-12-11) did, and what made that
+//! window's left panel width so hard to fix.
 //!
 //! **The layout rule that matters:** the divider decides the left panel's width, and the
 //! panel's contents fit themselves into it. `min_w_0` says a panel may be narrower than
@@ -217,7 +218,7 @@ pub struct HrwWindow {
 
 /// The left panel's width in a window `window` wide: the reader's fraction, kept inside
 /// the two minimums. Computed every time and never stored, so a narrow window cannot
-/// overwrite the reader's own split (egui's defect of 2026-08-16).
+/// overwrite the reader's own split (the egui window's defect of 2026-08-16).
 pub fn left_width(split: f32, window: f32) -> f32 {
     let widest = (window - DIVIDER - MIN_PANEL).max(0.0);
     (split * window).min(widest).max(MIN_PANEL.min(widest))

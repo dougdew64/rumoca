@@ -2,8 +2,8 @@
 //!
 //! # Architecture: why a worker thread?
 //!
-//! egui (the immediate-mode UI framework) calls `update()` every frame at ~60fps.
-//! Each call must return in under ~16ms or the UI stutters. But compiling a
+//! The window (GPUI, `hrw/gpui`) draws on its UI thread, and anything that thread waits
+//! for freezes the window: a frame at ~60fps leaves ~16ms. But compiling a
 //! Modelica model through Rumoca's pipeline (parse → resolve → flatten → structural
 //! analysis → index reduction → initialization → events → solve lowering) takes
 //! hundreds of milliseconds, and simulation can take seconds. So all compiler and
@@ -11,7 +11,7 @@
 //! UI thread via `mpsc` channels (message passing, no shared mutable state).
 //!
 //! Charter §4.4 / Decision 6: compilation runs on a worker thread, results
-//! returned over a channel. The egui `update()` loop never blocks and never
+//! returned over a channel. The window's UI thread never blocks and never
 //! calls into the compiler directly. Breakpoints for studying a phase belong
 //! here (in `compile`), never in the paint path.
 //!
@@ -27,9 +27,10 @@
 //! rx.try_recv() ◄── FromWorker::Compiled   │ (final result)
 //! ```
 //!
-//! The UI polls `rx.try_recv()` each frame (non-blocking). The worker calls
-//! `ctx.request_repaint()` after sending a result so the UI wakes up even if
-//! the user isn't interacting.
+//! The worker calls the window's `wake` (given to [`Worker::spawn_waking`]) after
+//! sending each result; the window then takes every waiting result with
+//! `try_recv()` (non-blocking), so it hears the worker even if the user isn't
+//! interacting. `hrw/gpui/src/window.rs`'s `HrwWindow::new` is the receiving side.
 //!
 //! # The Rumoca Session
 //!
@@ -239,8 +240,8 @@ pub struct SimData {
     ///
     /// The step-size-on-a-log-axis and order plots it feeds were built for a specific
     /// reported failure — Doug, 2026-09-25, could not verify a single one of lecture 1's
-    /// solver claims because egui_plot's three-place default rendered a 1e-4 step as
-    /// `0.000`.
+    /// solver claims because egui_plot's three-place default (in the egui window,
+    /// deleted 2026-12-11) rendered a 1e-4 step as `0.000`.
     pub solver_steps: Vec<crate::plot_labels::StepRow>,
     /// The stop time this run integrated to — **what the run used**, which live HRW's
     /// slider may since have left. The report states it.
@@ -266,15 +267,17 @@ impl SimData {
     ///
     /// **Until this existed, HRW plotted that silently.** `hrw/src/` contained no
     /// finiteness check of any kind, so the pane drew an infinity, `egui_plot`'s
-    /// auto-bounds did whatever they do with one, and nothing said why the picture
+    /// auto-bounds (the egui window's, deleted 2026-12-11) did whatever they do with
+    /// one, and nothing said why the picture
     /// looked wrong. That is the absence rule pointed at the plot: a trajectory HRW
     /// cannot faithfully draw must be *reported*, not quietly rendered.
     ///
     /// # Why it is data rather than a check inside the painter
     ///
     /// `CLAUDE.md` requires computation to move **out** of the paint path into
-    /// checkable data when these files are touched — the painter is one of the two
-    /// surfaces `egui_kittest` cannot reach, and Doug edits it. A `Vec` a test can
+    /// checkable data when these files are touched — a test of the window can find a
+    /// drawn element by name but cannot read what a plot painted, and Doug edits the
+    /// painting code. A `Vec` a test can
     /// read is the difference between a guard that is verified and one that is hoped
     /// for.
     pub fn non_finite_series(&self) -> Vec<(String, usize)> {
@@ -369,7 +372,7 @@ impl SimData {
 /// Split a plotted trajectory into contiguous segments, breaking it where the
 /// value **jumps discontinuously** — a state reinitialized at an event (the ball's
 /// velocity flips at a bounce). Returns half-open index ranges into `values`;
-/// the caller draws one polyline per range so egui never interpolates a *sloped*
+/// the caller draws one polyline per range so the plot never interpolates a *sloped*
 /// line across the jump ("discontinuities render as discontinuities").
 ///
 /// # Algorithm
@@ -1642,10 +1645,10 @@ pub struct Worker {
 }
 
 impl Worker {
-    /// [`Self::spawn`] for any window: `wake` is called, on the worker's thread, each
-    /// time a message is ready to be taken with [`Self::try_recv`]. The worker's one tie
-    /// to a UI toolkit was egui's repaint request; the GPUI window (charter v1.24) passes
-    /// its own.
+    /// Start the worker: `wake` is called, on the worker's thread, each time a message
+    /// is ready to be taken with [`Self::try_recv`]. That call is the worker's only tie
+    /// to a UI toolkit; the GPUI window (charter v1.24) passes one that wakes its UI
+    /// thread (until 2026-12-11 the egui window passed its repaint request).
     pub fn spawn_waking(wake: impl Fn() + Send + 'static) -> Worker {
         // Two independent channels: requests flow UI→worker, results flow worker→UI.
         let (tx_req, rx_req) = mpsc::channel::<ToWorker>();

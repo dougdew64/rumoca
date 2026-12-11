@@ -21,7 +21,7 @@ the Rumoca entries changed.
 | project | file with | baseline |
 |---|---|---|
 | **Rumoca** | [CogniPilot/rumoca](https://github.com/CogniPilot/rumoca) | `0.9.20`, `hrw` branch cut from upstream `8cdc7419` |
-| **egui** | [emilk/egui](https://github.com/emilk/egui) | `0.35.0`, as pinned by `hrw/Cargo.toml` |
+| **egui** | [emilk/egui](https://github.com/emilk/egui) | `0.35.0`, as `hrw/Cargo.toml` pinned it until HRW's egui window was deleted on 2026-12-11; HRW no longer uses egui |
 
 **Entries added from 2026-11-03 carry their own baseline, because the rebase moved it.** The
 `W*` entries were found on `v0.10.0` (branch `hrw-rebase-0.10.0`) rather than `0.9.20`, so the
@@ -1344,11 +1344,13 @@ read, not executed. Do that before filing.
 
 ### Workaround in HRW
 
-`[profile.dev.package.egui] debug-assertions = false` in the workspace `Cargo.toml`, which
-compiles the diagnostic out for that one package: depth 24 drops from ~266 GB to 954,537 bytes
-and the cost becomes flat in depth. Guarded by
+`[profile.dev.package.egui] debug-assertions = false` in the workspace `Cargo.toml` compiled
+the diagnostic out for that one package: depth 24 dropped from ~266 GB to 954,537 bytes and
+the cost became flat in depth. It was guarded by
 `doc_citations::egui_debug_id_diagnostics_stay_off_in_dev_builds`; the rationale is in
-[`DECISIONS.md`](../DECISIONS.md), 2026-09-02.
+[`DECISIONS.md`](../DECISIONS.md), 2026-09-02. **HRW no longer uses egui (its window was
+deleted on 2026-12-11)**, so the workaround and its guard went with it; the bug itself is
+egui's and is unaffected.
 
 ---
 

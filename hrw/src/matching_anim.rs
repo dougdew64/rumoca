@@ -407,8 +407,9 @@ impl MatchingAnimation {
     }
 
     /// **The report's form** (Decision 20): the matrix it replays over, every frame's
-    /// text and marks, the goal sentence, and for each followable name the column egui
-    /// highlights when it is followed (`tracked_column`, egui's rule).
+    /// text and marks, the goal sentence, and for each followable name the column
+    /// highlighted when it is followed (`tracked_column`'s rule). The GPUI window's
+    /// replay (`hrw/gpui/src/views/replay.rs`) draws from this too.
     pub fn to_json(&self, followable: &[String]) -> serde_json::Value {
         serde_json::json!({
             "interval": FRAME_INTERVAL,

@@ -85,7 +85,7 @@ pub struct Inputs {
     pub prompt: Option<String>,
     /// The time the message was sent.
     pub now: SystemTime,
-    /// Whether a process named `hrw` was running at `now`; `None` when this OS has no
+    /// Whether HRW's window (`hrw-gpui`) was running at `now`; `None` when this OS has no
     /// probe (see [`hrw_is_running`]).
     pub hrw_running: Option<bool>,
 }
@@ -822,17 +822,19 @@ fn report_point_and_follow(out: &mut Vec<String>, ctx: &Value) {
 // THE PROCESS PROBE
 // ===========================================================================
 
-/// The names of HRW's windows, as processes.
+/// The name of HRW's window, as a process: the GPUI window (`hrw/gpui`).
 #[cfg(any(target_os = "linux", windows))]
-const WINDOWS: [&str; 2] = ["hrw", "hrw-gpui"];
+const WINDOWS: [&str; 1] = ["hrw-gpui"];
 
-/// Whether a process named exactly `hrw` (the egui window) or `hrw-gpui` (the GPUI one)
-/// is running, or `None` where there is no probe for this OS.
+/// Whether a process named exactly `hrw-gpui` (HRW's window) is running, or `None`
+/// where there is no probe for this OS. `hrw` itself is not looked for: since the egui
+/// window was deleted on 2026-12-11 it only writes pages (`--report`, `--guide`) and
+/// exits, so it running does not mean HRW's window is open.
 ///
 /// Exact names on both, so neither this hook (`hrw-context`) nor a test binary
 /// (`hrw-<hash>`) counts. On Linux `/proc/<pid>/comm` is the executable's name
-/// (truncated at 15 bytes, which `hrw` is well inside). On Windows `tasklist` is the
-/// equivalent of the script's `Get-Process -Name hrw`.
+/// (truncated at 15 bytes, which `hrw-gpui` is inside). On Windows `tasklist` is the
+/// equivalent of `Get-Process -Name hrw-gpui`.
 pub fn hrw_is_running() -> Option<bool> {
     #[cfg(target_os = "linux")]
     {

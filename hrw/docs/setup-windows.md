@@ -2,11 +2,11 @@
 
 **Purpose:** every step from a bare Windows box to a running HRW, including the live-trace
 debugger setup.
-**Status:** procedure, **written for the egui window, deleted on 2026-12-11.** HRW's window is
-now GPUI (`hrw/gpui`), which has not yet been built or run on Windows: the toolchain, the
-library (step 3) and the bridge steps still apply; the launch configs and the debugger notes
-name egui entries that no longer exist. Verified on Windows 11 with the MSVC toolchain, for
-egui.
+**Status:** procedure. Verified on Windows 11 with the MSVC toolchain **for the egui window**,
+which was deleted on 2026-12-11. **HRW's window is now GPUI (`hrw/gpui`), and it has not yet
+been built or run on Windows.** Steps 1-4, 7 and 8 do not depend on the window. Steps 5, 6, 9
+and *Using it* now name the GPUI window and its launch entry, which are tested on Linux only;
+on Windows, treat them as untried. Notes that describe the egui window are marked as such.
 **Read when:** setting up a new machine, or when something that used to work stops. Steps 1-5
 get a running app; **steps 6-8 are needed only for live trace debugging**, which is the
 feature with real environmental requirements.
@@ -52,10 +52,9 @@ checking it out gives old code on an old Rumoca. `hrw-rebase-0.10.4` is the prev
 [`../.gitattributes`](../.gitattributes) pins `eol=lf` for everything under `hrw/`, because
 Git for Windows ships `core.autocrlf=true` in its **system** config
 (`C:/Program Files/Git/etc/gitconfig`) and a CRLF checkout breaks the tests that read
-repository files as exact text. If a clone predates that file, the symptom is two failures —
-`lab_catalogue_is_current` and `app_does_not_regrow_its_field_count`, the second of which
-**reports a false reason** (*"the App struct must be closed by a `}` at column 0"*, when the
-struct is fine and the line is `}\r`). The repair:
+repository files as exact text. If a clone predates that file, the symptom is tests that read
+files failing, such as `lab_catalogue_is_current`, sometimes **for a false reason** (in 2026-08
+an egui-era test said a struct was not closed by `}`, when the line was `}\r`). The repair:
 
 ```powershell
 git config core.autocrlf false
@@ -136,11 +135,20 @@ broken build rather than a test-isolation problem.
 
 ## 5. Run
 
+HRW's window is its own cargo workspace, `hrw/gpui`, on **stable** Rust: its
+`rust-toolchain.toml` overrides the workspace's nightly pin, and rustup picks the toolchain by
+folder, so **run cargo from inside `hrw/gpui`**:
+
 ```powershell
-cargo run -p hrw
+cd hrw\gpui
+cargo run -- ..\specimens\CartesianPendulum.mo   # or `cargo run` and open a model from the window
 ```
 
-Add `--half` to open at half screen width, for working side by side with VS Code.
+**Not yet tried on Windows** (written from Linux, 2026-12-11). If GPUI needs anything more on
+Windows than the MSVC Build Tools of step 1, it is not recorded here yet.
+
+`cargo run -p hrw` from the repository root no longer opens a window: `hrw` only writes pages
+(`--report --file <Model.mo>`, `--guide`).
 
 ---
 
@@ -155,9 +163,9 @@ invisible from the source.**
 
 | Extension | Id | Why |
 |-----------|-----|-----|
-| C/C++ | `ms-vscode.cpptools` | **Required.** Provides the `cppvsdbg` adapter — the working debug config on windows-msvc. Install the base extension only, *not* the Extension Pack. |
+| CodeLLDB | `vadimcn.vscode-lldb` | **Required.** Every launch entry is a CodeLLDB (`lldb`) config, with Rust-aware formatters. |
 | rust-analyzer | `rust-lang.rust-analyzer` | Language support — **and it needs one per-machine step, below** |
-| CodeLLDB | `vadimcn.vscode-lldb` | *Optional.* The alternative adapter, with Rust-aware formatters. Retained; see the caveat below. |
+| C/C++ | `ms-vscode.cpptools` | *No longer used by a launch entry.* It provided `cppvsdbg`, the egui window's working debug config on windows-msvc; that entry went with egui. |
 
 **rust-analyzer runs under the *stable* toolchain here, not the pinned nightly.** The
 workspace `.vscode/settings.json` sets `RUSTUP_TOOLCHAIN=stable` in the analyzer's environment
@@ -173,17 +181,17 @@ rustup component add rust-src --toolchain stable
 Without it the analyzer works but cannot open `std`. `check_machine` warns when it is missing.
 Builds and the debugger are unaffected — they still see the nightly pin.
 
-**Use the `Debug HRW Observatory (cppvsdbg)` launch config.** Verified 2026-07-28: breakpoints
-in the path-dep `crates/rumoca-*` bind and fire, and live-trace stepping advances the animation
-with plain **F10** — no Debug Console aliases needed. That last point was a surprise:
-all-threads stepping was assumed to be a CodeLLDB feature, when in fact **LLDB defaults to
-stepping one thread and must be told otherwise**, while the Visual Studio debugger already runs
-all threads on a step.
+**Use the `Debug HRW (GPUI window)` launch config** (CodeLLDB; tested on Linux only). It builds
+`hrw-gpui` in `hrw/gpui`, so cargo picks that folder's stable toolchain.
 
-If you use CodeLLDB instead, type `ns` / `si` / `so` in the Debug Console rather than pressing
-F10/F11, or the animation will not advance. A note in `launch.json` records CodeLLDB
-mis-binding breakpoints in path-dep crates; **that note is unverified** — it predates the
-discovery of Rumoca's compile cache, which produces a near-identical symptom (see
+*History, from the egui window (deleted 2026-12-11):* its working Windows config was
+`cppvsdbg`. Verified 2026-07-28, breakpoints in the path-dep `crates/rumoca-*` bound and fired
+under it, and live-trace stepping advanced the animation with plain **F10**, because the Visual
+Studio debugger runs all threads on a step while **LLDB defaults to stepping one thread**. Its
+CodeLLDB entry defined `ns` / `si` / `so` Debug Console aliases for all-threads stepping; the
+GPUI entry does not define them. A note in its `launch.json` said CodeLLDB mis-bound
+breakpoints in path-dep crates; **that note was never verified** — it predates the discovery
+of Rumoca's compile cache, which produces a near-identical symptom (see
 [`architecture.md`](architecture.md) §§ 4-5).
 
 ## 7. The HRW Debugger Bridge extension
@@ -257,7 +265,7 @@ and since 2026-08-30 `.gitignore` re-includes it, so both arrive with a checkout
 
 **But the hook is a BUILT binary since 2026-11-26**, `target/debug/hrw-context` (source
 `src/bin/hrw-context.rs`, logic in `src/context_hook.rs`), so it exists only after step 4's
-`cargo build -p hrw`, which builds it alongside the app. It replaced a PowerShell script that
+`cargo build -p hrw`, which builds it alongside `hrw`'s page writer. It replaced a PowerShell script that
 could not run on Linux. Before the first build every prompt carries a tagged *"THE HOOK DID NOT
 RUN"* line instead of HRW's context — loud, not silent.
 
@@ -323,21 +331,21 @@ it or drop it if that trade stops being worth it.
 
 ## 9. Launch
 
-Open **the repository root** as the VS Code folder (not `hrw/`), and launch **"Debug HRW
-Observatory"** from the launch-configuration dropdown.
+Open **the repository root** as the VS Code folder (not `hrw/`), and launch **"Debug HRW (GPUI
+window)"** from the launch-configuration dropdown.
 
 > **Launch from the dropdown, not from rust-analyzer's "Debug" CodeLens.** The CodeLens builds
-> its own configuration and ignores `launch.json`, so it gets neither the GPU backend override
-> nor the stepping aliases — live trace will crash or misbehave under it.
+> its own configuration and ignores `launch.json`, so it would build in the wrong folder, with
+> Rumoca's nightly rather than `hrw/gpui`'s stable toolchain.
 
-`.vscode/launch.json` carries settings that are not optional:
+The entry sets `RUST_BACKTRACE=1`; panic output goes to the debuggee's stderr — the
+**integrated terminal**, not the Debug Console.
 
-| Setting | Why |
-|---------|-----|
-| `WGPU_BACKEND=gl` | A D3D12 device does not survive the long pauses live trace depends on. Without this, HRW dies with exit code 101 and an `egui-wgpu` staging-buffer panic. |
-| `_NO_DEBUG_HEAP=1` | Windows switches the CRT to the validating debug heap under a debugger, making sessions ~100x slower. |
-| `RUST_BACKTRACE=1` | Panic output goes to the debuggee's stderr — the **integrated terminal**, not the Debug Console. |
-| `initCommands` aliases | All-threads stepping (below). |
+*The egui window's entries also set `WGPU_BACKEND=gl` (a D3D12 device did not survive live
+trace's long pauses: exit code 101 and an `egui-wgpu` staging-buffer panic), `_NO_DEBUG_HEAP=1`
+(the CRT's debug heap made sessions ~100x slower under a debugger) and the stepping aliases.
+The GPUI entry sets none of them; whether Windows needs any again is unknown until the GPUI
+window is run there.*
 
 Note these files are force-added: the repo root's `.gitignore` excludes `.vscode/`, so new
 files there need `git add -f` to be tracked.
@@ -379,15 +387,16 @@ this one is what actually happened.)*
    junction:
    `ln -sfn "$PWD" ~/.vscode/extensions/dougdew64.hrw-debugger-bridge-0.1.0`.
 
-5. **Debugging:** use the **CodeLLDB** config, *"Debug HRW Observatory (lldb — see note)"* —
-   step 6's `cppvsdbg` is Windows-only. Two traps found on the first launch:
+5. **The window and debugging:** `cargo run -- <Model.mo>` from `hrw/gpui` (step 5), and the
+   **CodeLLDB** config *"Debug HRW (GPUI window)"* (step 9). Stepping a replay under it works
+   on Linux: [`running-things.md`](running-things.md), *Stepping a replay in the GPUI window, on
+   Linux*. `hrw/gpui` builds for Wayland only; its `Cargo.toml` says what X11 would need. Two
+   traps found on the first launch (2026-11-26, the egui window's entry):
    - **Start VS Code from a shell that has `~/.cargo/bin` on `PATH`.** A VS Code opened before
      rustup was installed keeps its old environment through *Reload Window*; quit it entirely.
-   - **The config's cargo args must include `-p hrw`** (fixed in `launch.json`). Without it the
-     workspace-wide build enables `input-gamepad`, whose `libudev-sys` fails here for want of
-     libudev headers — and on Windows it silently debugged a differently-featured binary.
-
-   HRW launches under it; **live trace stepping (`ns`/`si`/`so`) is not yet tried on Linux.**
+   - **A workspace-wide build enables `input-gamepad`**, whose `libudev-sys` fails without
+     libudev headers (`systemd-devel`), which is why the egui entry built with `-p hrw`. The GPUI
+     entry builds `hrw-gpui` in its own workspace.
 
 **Not yet done on Linux:** `scripts/oracle.wls`, which needs a Wolfram kernel — the plan is to
 reach the Windows machine's, [`remote-wolfram.md`](remote-wolfram.md).
@@ -400,23 +409,17 @@ It now also recognises any machine's root by shape (`names_a_workspace_root`).
 
 ## Using it
 
-1. Launch under the debugger, load a specimen, open the Structural Analysis or Index Reduction
-   tab.
-2. Open a **Matching**, **Tarjan**, or **Reduction** animation view and click **Debug**.
+1. Launch *Debug HRW (GPUI window)*, load a specimen, and open a stage tab with a replay
+   (a ▶ view).
+2. Click the replay's **Debug**.
 3. Execution stops at the anchor with `frame_index = 18446744073709551615` (`usize::MAX`) —
    the startup gate, before any algorithm work.
-4. **Continue (F5)** advances one algorithm step per press, and the animation follows.
-5. To step through Rumoca's code *and* keep the animation live under CodeLLDB, type these in
-   the **Debug Console** rather than pressing F10/F11:
+4. **Continue (F5)** advances one algorithm step per press, and the view follows.
 
-   | Alias | Equivalent |
-   |-------|-----------|
-   | `ns` | `thread step-over -m all-threads` |
-   | `si` | `thread step-in -m all-threads` |
-   | `so` | `thread step-out -m all-threads` |
-
-   VS Code's step buttons move only the selected thread, which freezes the UI thread and
-   leaves the animation stale.
+On Linux, two things look like failures and are not:
+[`running-things.md`](running-things.md), *Stepping a replay in the GPUI window, on Linux*.
+*(The egui window's CodeLLDB entry had `ns` / `si` / `so` aliases for stepping all threads
+through Rumoca's code; the GPUI entry has none, so F10/F11 step one thread.)*
 
 ## If something goes wrong
 
@@ -425,17 +428,18 @@ It now also recognises any machine's root by shape (`names_a_workspace_root`).
 | Debug button does nothing; "HRW Bridge" channel silent | Extension not built or not installed (step 7) |
 | Breakpoint lands in an unrelated crate during startup | The anchor has been folded onto another empty function — see [`architecture.md`](architecture.md) §1. Do not simplify `live_trace_breakpoint`. |
 | Locals show `<optimized out>` | The crate under study needs `opt-level = 0` in the workspace `Cargo.toml` |
-| Visuals freeze, HRW exits with code 101 | GPU device loss — confirm `WGPU_BACKEND=gl` is in effect and that you launched from the dropdown |
+| Visuals freeze, HRW exits with code 101 | In the egui window this was GPU device loss, cured by `WGPU_BACKEND=gl`. Not yet seen with the GPUI window. |
 | Specimens fail to compile | MSL not staged (step 3) |
 | Tests fail intermittently, or hang | Missing `--test-threads=1` |
-| A feature behaves as it did *before* a change you know landed | **The running HRW is holding `hrw.exe`, so the last build never relinked.** See below. |
+| A feature behaves as it did *before* a change you know landed | **The running HRW is holding its executable, so the last build never relinked.** See below. |
 
 ### `Access is denied. (os error 5)` — a stale binary that looks current
 
-**Windows locks a running executable.** With HRW open, `cargo build -p hrw` compiles
-everything, fails at the *link* step with `Access is denied. (os error 5)`, and leaves the
-**previous `hrw.exe` in place**. The library and the whole test suite still build, so
-`cargo test` passes against code the running app does not contain.
+**Windows locks a running executable.** With HRW open, a build compiles everything, fails at
+the *link* step with `Access is denied. (os error 5)`, and leaves the **previous executable in
+place**. The library and the whole test suite still build, so `cargo test` passes against code
+the running app does not contain. *(Met with the egui window's `hrw.exe`; the GPUI window's is
+`hrw/gpui/target/debug/hrw-gpui.exe`, which should behave the same.)*
 
 **This is the trap:** the failure is one line at the end of a long build, and everything else
 about the run looks healthy.
@@ -447,8 +451,8 @@ found in the code, which is the signature of this rather than of a defect.
 **So when a symptom does not match the source, check the binary before reading the code:**
 
 ```powershell
-Get-Item target/debug/hrw.exe | Select-Object LastWriteTime   # older than your edit?
-Get-Process hrw | Select-Object Id, StartTime                 # started before that build?
+Get-Item hrw/gpui/target/debug/hrw-gpui.exe | Select-Object LastWriteTime   # older than your edit?
+Get-Process hrw-gpui | Select-Object Id, StartTime                          # started before that build?
 ```
 
 Close HRW, rebuild, confirm the timestamp moved, and only then start diagnosing.

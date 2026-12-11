@@ -554,9 +554,9 @@ const GOAL: &str = "Goal: tear as few variables as possible \u{2014} each tear i
 /// The solve sequence's heading, on both surfaces.
 const SEQUENCE_HEADING: &str = "Solve sequence so far";
 impl TearingAnimation {
-    /// **The report's form** (Decision 20): every frame's step line (icon, egui's colour,
-    /// text), the state under it, and the block's run-plan sentence, from the functions
-    /// egui's pane draws with.
+    /// **The report's form** (Decision 20): every frame's step line (icon, colour, text),
+    /// the state under it, and the block's run-plan sentence. The GPUI window's replay
+    /// draws from it too (`hrw/gpui/src/views/replay.rs`).
     pub fn to_json(&self) -> serde_json::Value {
         serde_json::json!({
             "interval": FRAME_INTERVAL,

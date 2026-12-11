@@ -2,8 +2,9 @@
 //! drag to resize.
 //!
 //! **Why an app draws these at all.** Windows, macOS and KDE put a frame around every
-//! window. GNOME on Wayland does not: it expects each app to draw its own. egui's
-//! window library does that behind the scenes; GPUI reports that a frame is needed
+//! window. GNOME on Wayland does not: it expects each app to draw its own. The window
+//! library of HRW's first window (egui's, deleted 2026-12-11) did that behind the
+//! scenes; GPUI reports that a frame is needed
 //! (`Decorations::Client`) and leaves the drawing to the app. The first version of
 //! this trial missed that, so its window could be neither resized nor closed.
 //!

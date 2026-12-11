@@ -406,9 +406,11 @@ impl ReductionView {
 
     /// Parts of the payload this parser could not read.
     ///
-    /// Public and separate from the rendering for the reason `Plot::problems` is:
-    /// `egui_kittest` cannot reach a custom-painted cell, so what a test *can* reach
-    /// has to be the data. Nothing here is in the paint path.
+    /// Public and separate from the rendering: the window's tests
+    /// (`hrw/gpui/tests/window.rs`) find a drawn element by name and where it is, not
+    /// what it says, so what a test *can* check has to be the data. Nothing here is in
+    /// the paint path. (Written when `egui_kittest`, in the egui window deleted
+    /// 2026-12-11, could not reach a custom-painted cell.)
     #[must_use]
     pub fn problems(&self) -> &[String] {
         &self.problems
@@ -445,10 +447,10 @@ impl ReductionView {
         }
     }
 
-    /// **The report's form** (Decision 20): every sentence the egui pane draws, from the
-    /// same methods, with what the page needs to style it as egui does. Rounds open on
-    /// arrival are marked `open`, by the rule egui uses (`ROUNDS_OPEN_BY_DEFAULT` and the
-    /// last round).
+    /// **The report's form** (Decision 20): every sentence of the search, from the
+    /// same methods, with what a page needs to style it. The GPUI window draws the
+    /// search from this too (`hrw/gpui/src/views/search.rs`). Rounds open on arrival are
+    /// marked `open` (`ROUNDS_OPEN_BY_DEFAULT` and the last round).
     pub fn to_json(&self) -> Value {
         let size = |s: &Option<SystemSize>| {
             s.as_ref().map(|s| {
@@ -758,7 +760,7 @@ mod tests {
     }
 
     /// **The three absence sentences say what happened, on both surfaces**: read from
-    /// `to_json`, whose strings egui draws too. No round ran; a refused system has no
+    /// `to_json`, whose strings the window draws too. No round ran; a refused system has no
     /// reduced side; a round that found no candidate attempted nothing — each a real
     /// state, and none of them a failure the reader should infer from an empty table.
     #[test]
@@ -934,12 +936,14 @@ mod tests {
     /// Rumoca numbers rounds within a lane pass and restarts the counter when a lane is
     /// re-entered, so `CartesianPendulum`'s three records all read round 1. This pins
     /// that the grouping keeps them as three distinct rounds — the regression guard for
-    /// an `id_salt` of `(number, lane)`, which gave the first and third the **same egui
-    /// id** and one collapsing header driving two sections.
+    /// an `id_salt` of `(number, lane)`, which in the egui window (deleted 2026-12-11)
+    /// gave the first and third the **same egui id** and one collapsing header driving
+    /// two sections. The GPUI window keys its open rounds by position
+    /// (`hrw/gpui/src/views/search.rs`), so it needs the three to stay three as well.
     ///
-    /// It cannot assert the id itself: `egui_kittest` sees the accessibility tree and a
-    /// collision there is two nodes sharing state, not a missing node. What is checkable
-    /// is the shape that makes a collision possible, which is this.
+    /// It could not assert the id itself: `egui_kittest` saw the accessibility tree, and
+    /// a collision there was two nodes sharing state, not a missing node. What is
+    /// checkable is the shape that makes a collision possible, which is this.
     #[test]
     fn three_rounds_numbered_one_stay_three_rounds() {
         let v = report(

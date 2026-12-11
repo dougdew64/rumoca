@@ -243,11 +243,11 @@ indicator), in both single-thread and all-threads mode. The root cause was WSL2'
 implementation. Development moved to native Windows, where the debugger uses Windows debug
 APIs and the deadlock does not occur.
 
-**Stepping on Windows.** VS Code's F10/F11 step only the *selected* thread, which freezes the
-egui UI thread and leaves the animation stale — live trace then gives you nothing that replay
-does not. Use the all-threads aliases from `.vscode/launch.json`, typed in the Debug Console:
-`ns` (step over), `si` (step in), `so` (step out). Continue (F5) already runs all threads,
-which is why it advances the animation.
+**Stepping.** Under CodeLLDB, VS Code's F10/F11 step only the *selected* thread, which freezes
+the UI thread and leaves the animation stale — live trace then gives you nothing that replay
+does not. Continue (F5) runs all threads, which is why it advances the animation; use it under
+*Debug HRW (GPUI window)*. *(The egui window's launch entries defined all-threads aliases —
+`ns`, `si`, `so` — typed in the Debug Console; the GPUI entry has none.)*
 
 Live trace on Windows has several other environmental requirements — a linker-folding hazard
 in the anchor itself, the build profile, and the GPU backend. See

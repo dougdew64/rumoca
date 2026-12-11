@@ -135,9 +135,9 @@ impl RunTearing {
 ///
 /// Constructed from the structural report JSON by `Plot::from_report`. Owns
 /// all its strings (no lifetime dependency on the report `Value`), so the
-/// borrow on the app's structural data is released immediately after construction.
-/// This is important because egui's immediate-mode rendering needs to borrow
-/// the app mutably for interaction while the plot is being drawn.
+/// borrow on the structural data is released immediately after construction.
+/// That mattered in the egui window (deleted 2026-12-11), whose immediate-mode
+/// rendering borrowed the app mutably for interaction while the plot was drawn.
 pub struct Plot {
     // Total dimension: the number of matched equation-unknown pairs.
     // The spy-plot is an n x n grid.
@@ -146,8 +146,9 @@ pub struct Plot {
     // Count of coupled blocks (algebraic loops) — shown in the caption.
     coupled_count: usize,
     /// What the report contained that this parser could not read. Surfaced in
-    /// [`caption`](Self::caption), because **this canvas is one of the three surfaces
-    /// `egui_kittest` cannot reach** (`docs/tech-debt.md`) — so its correctness rests
+    /// [`caption`](Self::caption), because **a painted canvas is a surface a window test
+    /// cannot read** (`egui_kittest` could not, `docs/tech-debt.md`; the GPUI window's
+    /// tests find elements by name) — so its correctness rests
     /// on the parsed data being checkable, and on a problem being impossible to
     /// render without.
     problems: Vec<String>,
@@ -346,8 +347,8 @@ impl Plot {
         )
     }
 
-    /// The caption without egui's hover-and-click hint, which the report words for its
-    /// own click.
+    /// The caption without [`Self::caption`]'s hover-and-click hint, which the report
+    /// words for its own click.
     pub fn caption_text(&self) -> String {
         let caveat = if self.problems.is_empty() {
             String::new()
@@ -372,7 +373,7 @@ impl Plot {
 }
 
 /// One line of a block's hover text. The lines are composed once (`tooltip_lines`) and
-/// drawn by egui's tooltip and by the compilation report's (Decision 20).
+/// drawn by the window's hover text and by the compilation report's (Decision 20).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TipLine {
     Strong(String),
@@ -453,9 +454,10 @@ fn tooltip_lines(block: &Block) -> Vec<TipLine> {
 
 impl Plot {
     /// **The report's form** (Decision 20): the diagonal blocks with their hover text,
-    /// the axis labels truncated as egui truncates them, the caption egui shows without
-    /// its click hint, and for each followable name the blocks egui outlines in gold
-    /// when that name is followed (`identifier_index::same_variable`, egui's rule).
+    /// the axis labels truncated, the caption without its click hint, and for each
+    /// followable name the blocks outlined when that name is followed
+    /// (`identifier_index::same_variable`'s rule). The GPUI window draws the spy plot
+    /// from this too (`hrw/gpui/src/views/matrix.rs`).
     pub fn to_json(&self, followable: &[String]) -> Value {
         let mut cols = Vec::with_capacity(self.n);
         let mut rows = Vec::with_capacity(self.n);

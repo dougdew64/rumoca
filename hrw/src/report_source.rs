@@ -1,14 +1,13 @@
-//! **The compilation report's source panel** — the page's counterpart of live HRW's
-//! left-hand source pane (`crate::specimen_source`), decided by Doug on 2026-12-04: the
-//! report takes egui's layout, with an embedded source panel so an exported report stands
-//! on its own.
+//! **The compilation report's source panel** — the page's counterpart of the window's
+//! left-hand source pane (`gpui/src/window/source.rs`), decided by Doug on 2026-12-04:
+//! the report takes the window's layout (egui's then), with an embedded source panel so
+//! an exported report stands on its own.
 //!
-//! As in egui, this is the only place the page draws the model's source, and the stage
-//! views reach into it rather than carrying copies: the view on screen gives the panel
-//! the lines its selection lights and the line numbers that link back into it (egui's
-//! `LineLinks`). The number rather than the statement is the link, because the
-//! statement's names are links already: each follows its variable, as a click on a name
-//! does in egui.
+//! As in the window, this is the only place the page draws the model's source, and the
+//! stage views reach into it rather than carrying copies: the view on screen gives the
+//! panel the lines its selection lights and the line numbers that link back into it.
+//! The number rather than the statement is the link, because the statement's names are
+//! links already: each follows its variable, as a click on a name does in the window.
 //!
 //! `window.hrwSourcePanel(box, panel, follow)` draws `panel` (`compile_report::
 //! source_panel_json`: the file's name, lines and colouring) into `box` and returns the

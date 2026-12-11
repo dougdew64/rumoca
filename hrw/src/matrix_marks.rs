@@ -9,7 +9,7 @@ use crate::colors::Colour;
 use serde_json::{Value, json};
 
 /// One mark, in matrix coordinates (row = equation, column = unknown). `alpha` multiplies
-/// the colour, as egui's `gamma_multiply` does.
+/// the colour's opacity (as egui's `gamma_multiply` did in the window deleted 2026-12-11).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Mark {
     /// A band across a whole row.

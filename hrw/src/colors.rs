@@ -193,8 +193,9 @@ pub fn syntax_color(kind: crate::modelica_lex::TokenKind, dark_mode: bool) -> Op
 }
 
 /// The colour for a kind of Rumoca's semantic tokens (`crate::source_tokens`), or
-/// `None` for the default text colour. **The one palette for source colouring**: HRW's
-/// egui source pane uses it, and the report's and guide's pages get CSS generated from
+/// `None` for the default text colour. **The one palette for source colouring**: the
+/// window's source pane uses it (`hrw/gpui/src/theme.rs`), and the report's and guide's
+/// pages get CSS generated from
 /// it (`source_tokens::page_css`), so the views cannot colour Modelica differently.
 ///
 /// The kinds the lexer also knows reuse [`syntax_color`] exactly, so text that does not
@@ -236,8 +237,8 @@ const GOLDEN_RATIO: f32 = 0.618_034;
 /// event, keeps one colour because the colour depends only on the variable's number.
 ///
 /// **The golden-ratio hue trick**: each step of 0.618 round the colour wheel lands far from
-/// every hue already used, so there is no palette to run out of. (The egui plots coloured
-/// curves this way, and the values are still theirs.)
+/// every hue already used, so there is no palette to run out of. (The egui window's plots,
+/// deleted 2026-12-11, coloured curves this way, and the values are still theirs.)
 pub fn series_color(i: usize) -> Colour {
     let (saturation, value) = (0.85, 0.5);
     let hue = (i as f32 * GOLDEN_RATIO).fract() * 6.0;
