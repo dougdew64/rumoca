@@ -17,7 +17,7 @@ call words like *this*, which take their meaning from what is being pointed at, 
 **Built with Claude Code.** HRW is more than 100,000 lines of Rust, built by one developer
 working with Claude Code.
 
-![HRW compiling and simulating a Cartesian pendulum](docs/images/egui-compile-and-simulate.png)
+![HRW compiling and simulating a Cartesian pendulum](docs/images/gpui-compile-and-simulate.png)
 *A pendulum written in x–y coordinates, compiled and simulated. The tabs along the top are
 Rumoca's stages, from Parse to Simulation; below the plot are the solver's step size and order.*
 
@@ -145,10 +145,9 @@ window builds, runs and tests from `hrw/gpui` (`cargo run`, `cargo test`).
 <!-- ============================================================================
      CAPTURES — read before shooting anything.
 
-     The two screenshots above (docs/images/) were taken by Doug on 2026-12-09:
-     CartesianPendulum in the egui window (deleted 2026-12-11; Doug is retaking
-     the first in the GPUI window) with x and y plotted, and its exported report in
-     VS Code beside the chat, after asking "What did index reduction do for this
+     The two screenshots above (docs/images/) were taken by Doug:
+     CartesianPendulum in the GPUI window with x and y plotted (2026-12-11), and
+     its exported report in VS Code beside the chat (2026-12-09), after asking "What did index reduction do for this
      equation?" about row 4 of the After incidence. Nothing checks a screenshot
      against the current UI, and Claude cannot regenerate one, so RETAKE them
      when the views they show change. (Captures used to be taken at fixture-lab
