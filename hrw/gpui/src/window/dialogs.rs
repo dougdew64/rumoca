@@ -427,7 +427,7 @@ const USING_HRW: [(&str, &str); 7] = [
     ),
     (
         "Find a variable",
-        "Type a name in Find variable, or click one in the source. It is marked everywhere, \
+        "Click in Find variable and choose a name, or click one in the source. It is marked everywhere, \
          each stage tab shows how often it occurs there, and \u{2190} and \u{2192} (F3) go \
          through the places.",
     ),
@@ -439,9 +439,11 @@ const USING_HRW: [(&str, &str); 7] = [
          conversation, never here.",
     ),
     (
-        "Compare stages",
-        "Claude has every stage\u{2019}s whole result from each compile, so you can ask what \
-         one stage changed from the one before.",
+        "See what a stage changed",
+        "In the Tree of Resolve and of Typecheck, a green value is one that stage filled in or \
+         changed. HRW has no view that compares two stages. Ask Claude instead, who can read \
+         every stage\u{2019}s whole result: for example, \u{201c}What did Typecheck change from \
+         Instantiate?\u{201d}",
     ),
     (
         "Replay an algorithm",
