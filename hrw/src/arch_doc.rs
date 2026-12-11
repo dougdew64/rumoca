@@ -170,8 +170,7 @@ fn end_marker(name: &str) -> String {
 /// Replace the text between one region's markers with `body`.
 ///
 /// HTML comments as markers because Markdown renderers drop them: the document
-/// reads the same on GitHub and in HRW's own `egui_commonmark` panel as it would
-/// without them.
+/// reads the same on GitHub and in any Markdown viewer as it would without them.
 fn replace_region(doc: &str, name: &str, body: &str) -> Result<String, String> {
     let begin = begin_marker(name);
     let end = end_marker(name);

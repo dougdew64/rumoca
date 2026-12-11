@@ -8,13 +8,16 @@ exists (§11 — `long-runs.md` is the matching *how*).
 
 How the observatory works, for a reader who knows Rust basics but hasn't read the HRW source.
 
-> **2026-12-11: the egui window is deleted; HRW's window is GPUI (`hrw/gpui`).** Much of this
-> file was written about the egui window (`app.rs`, `App`, the `eframe` frame loop, the painter
-> views). Those passages are kept as history until someone rewrites them; where they and the
-> code disagree, the code is right. The GPUI window documents itself at the top of
-> `gpui/src/lib.rs` and `gpui/src/window.rs`. The worker, the bridge, the stages, the compile
-> captures and the report are unchanged. Written as onboarding material and as documentation for an
-upstream PR to the Rumoca repository.
+Written as onboarding material and as documentation for an upstream PR to the Rumoca
+repository.
+
+> **2026-12-11: the egui window is deleted; HRW's window is GPUI (`hrw/gpui`).** The worker,
+> the bridge, the stages, the compile captures and the report are unchanged, and the sections
+> on them describe the present. The window's own sections (§5, parts of §7 and §8) were written
+> about the egui window (`app.rs`, `App`, the `eframe` frame loop, the painter views); they are
+> condensed to what still holds, and the rest is marked as the egui window's. Where this file
+> and the code disagree, the code is right. The GPUI window documents itself at the top of
+> `gpui/src/lib.rs` and `gpui/src/window.rs`.
 
 ## Scope of maintenance — settled 2026-08-23, do not re-litigate
 
@@ -22,7 +25,7 @@ upstream PR to the Rumoca repository.
 to be touched without Claude's help — and as documentation for the upstream audience above. It was
 *written* as onboarding material; it is *maintained* as a reference.
 
-**What is machine-checked:** the three generated regions (`architecture_regions_are_current`), the
+**What is machine-checked:** the generated regions (`architecture_regions_are_current`), the
 stage roster against `StageKind`, that every pipeline stage is named in the prose, every cited file
 path, and — since 2026-08-23 — **every cited code symbol** (`qualified_citations_resolve`). That
 last one exists because a paragraph here described a mechanism *deleted on 2026-08-04* and nothing
@@ -68,16 +71,16 @@ API exposes phase *results* but not the algorithms' *process*.
 hrw/
 ├── src/
 │   ├── lib.rs          # Module registration (the library crate)
-│   ├── main.rs         # Binary entry point (eframe launcher + WSLg workaround)
-│   ├── app.rs          # The eframe::App — UI layout, tab bar, panel routing
+│   ├── main.rs         # `hrw --report` / `hrw --guide`: writes pages; opens no window
 │   ├── worker.rs       # Background-thread compilation & simulation
+│   ├── compiled.rs     # A finished compile, and the page data window and report share
+│   ├── compile_report.rs  # The compilation report, a VS Code page
+│   ├── live_debug.rs   # Live debugging of a replay, for the window
 │   ├── bridge.rs       # Claude Code integration — JSON focus-file emitter
 │   ├── colors.rs       # Shared color constants (theme-aware palette)
 │   ├── expr_format.rs  # Modelica expression pretty-printer (precedence-aware)
-│   ├── tree.rs         # Generic serde-value tree inspector widget
-│   ├── canvas.rs       # Reusable pan/zoom scaffold for custom-painted views
-│   ├── spyplot.rs      # BLT (Block Lower Triangular) spy-plot painter
-│   ├── incidence_view.rs  # Incidence matrix (equation × unknown) painter
+│   ├── spyplot.rs      # BLT (Block Lower Triangular) spy-plot data
+│   ├── incidence_view.rs  # Incidence matrix (equation × unknown) data
 │   ├── matching_anim.rs   # Animated matching stepper (augmenting-path replay)
 │   ├── tarjan_anim.rs     # Animated Tarjan SCC stepper (BLT discovery replay)
 │   ├── reduction_anim.rs  # Animated index-reduction stepper (step-by-step replay)
@@ -89,6 +92,12 @@ hrw/
 │   ├── log_view.rs          # Timestamped compilation/simulation log panel
 │   ├── field_help.rs        # Build-time-embedded IR field documentation
 │   └── arch_doc.rs          # The derived numbers in this document (see below)
+├── gpui/               # HRW's window: a cargo workspace of its own, on stable Rust
+│   ├── src/
+│   │   ├── main.rs     # `cargo run -- <Model.mo>` from hrw/gpui
+│   │   └── window.rs   # The window: panels, tabs, menus
+│   ├── examples/shot.rs   # Draws any tab or `hrw://` link to a PNG, with no screen
+│   └── tests/window.rs    # The window's tests
 ├── specimens/          # Modelica source files (the inputs)
 ├── examples/
 │   ├── gen_trace.rs    # Headless: writes a specimen's durable compilation trace
@@ -99,12 +108,13 @@ hrw/
 ```
 
 That tree names the modules worth introducing, not all of them; the complete list
-with sizes is the generated table below.
+of `src/`'s modules with sizes is the generated table below (`gpui/` is not in it).
 
 **Why a library + binary split?** Rust binaries can't be depended on by other
-targets. All modules live in the library crate (`lib.rs`), so both the GUI binary
-(`main.rs`) and headless tools (`gen_trace`, `gen_field_help`) share one
-implementation of the compilation pipeline.
+targets. All modules live in the library crate (`lib.rs`), so the window
+(`gpui/`, which depends on `hrw` by path), the page writer (`main.rs`) and headless
+tools (`gen_trace`, `gen_field_help`) share one implementation of the compilation
+pipeline.
 
 ### Module sizes
 
@@ -119,55 +129,55 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**83 modules, 83,718 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**83 modules, 83,767 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,720 |
-| `worker.rs` | 7,311 |
-| `doc_citations.rs` | 5,843 |
-| `bridge.rs` | 5,220 |
-| `compile_report.rs` | 4,798 |
+| `worker.rs` | 7,314 |
+| `doc_citations.rs` | 5,846 |
+| `bridge.rs` | 5,222 |
+| `compile_report.rs` | 4,800 |
 | `fidelity.rs` | 3,333 |
 | `equation_sheet.rs` | 1,799 |
 | `stage_summaries.rs` | 1,546 |
 | `links/tests.rs` | 1,520 |
-| `diagnostics.rs` | 1,479 |
-| `context_hook.rs` | 1,415 |
+| `diagnostics.rs` | 1,484 |
+| `context_hook.rs` | 1,417 |
 | `guide.rs` | 1,294 |
-| `lib.rs` | 1,242 |
-| `matching_anim.rs` | 1,233 |
-| `tree_facts.rs` | 1,144 |
+| `lib.rs` | 1,243 |
+| `matching_anim.rs` | 1,234 |
+| `tree_facts.rs` | 1,147 |
 | `survey.rs` | 1,114 |
 | `flatten_view.rs` | 1,084 |
-| `incidence_view.rs` | 1,038 |
-| `reduction_view.rs` | 1,028 |
+| `incidence_view.rs` | 1,042 |
+| `reduction_view.rs` | 1,032 |
 | `instance_view.rs` | 991 |
 | `dae_expr_format.rs` | 971 |
 | `matching_ledger.rs` | 954 |
+| `links.rs` | 944 |
 | `worker/preparation.rs` | 944 |
-| `links.rs` | 942 |
 | `connection_anim.rs` | 924 |
 | `field_help.rs` | 916 |
 | `tearing_anim.rs` | 871 |
-| `tarjan_anim.rs` | 816 |
-| `spyplot.rs` | 784 |
-| `reduction_anim.rs` | 773 |
+| `tarjan_anim.rs` | 818 |
+| `spyplot.rs` | 786 |
+| `reduction_anim.rs` | 774 |
 | `pantelides_ladder.rs` | 740 |
 | `playback.rs` | 704 |
 | `identifier_index.rs` | 688 |
 | `expr_format.rs` | 672 |
-| `asking.rs` | 659 |
+| `asking.rs` | 660 |
 | `live_trace.rs` | 654 |
-| `arch_doc.rs` | 632 |
+| `arch_doc.rs` | 631 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
-| `plot_labels.rs` | 586 |
-| `simplify_view.rs` | 535 |
+| `plot_labels.rs` | 591 |
+| `simplify_view.rs` | 536 |
 | `source_view.rs` | 522 |
 | `pre_lowering_anim.rs` | 521 |
 | `node_link_check.rs` | 520 |
-| `source_tokens.rs` | 502 |
+| `source_tokens.rs` | 503 |
 | `instance_tree.rs` | 480 |
 | `stage_view.rs` | 461 |
 | `promote.rs` | 452 |
@@ -175,19 +185,19 @@ showing 48 equations. They are derived now, and
 | `finding.rs` | 415 |
 | `gate_policy.rs` | 408 |
 | `index_reduction_view.rs` | 404 |
-| `simulation_view.rs` | 396 |
+| `simulation_view.rs` | 397 |
 | `live_debug.rs` | 395 |
-| `report_replay.rs` | 391 |
+| `report_replay.rs` | 393 |
 | `structural_view.rs` | 386 |
-| `source_mentions.rs` | 375 |
+| `source_mentions.rs` | 376 |
 | `dae_counts.rs` | 367 |
-| `report_matrix.rs` | 366 |
-| `colors.rs` | 357 |
+| `report_matrix.rs` | 367 |
+| `colors.rs` | 358 |
 | `error_blocks.rs` | 343 |
-| `equation_sheet_view.rs` | 332 |
+| `equation_sheet_view.rs` | 331 |
 | `models.rs` | 317 |
 | `machine_policy.rs` | 311 |
-| `report_plot.rs` | 308 |
+| `report_plot.rs` | 310 |
 | `equation_text.rs` | 301 |
 | `report.rs` | 265 |
 | `test_support.rs` | 234 |
@@ -195,18 +205,18 @@ showing 48 equations. They are derived now, and
 | `worker/test_msl.rs` | 221 |
 | `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
-| `report_source.rs` | 193 |
+| `report_source.rs` | 192 |
 | `lab.rs` | 160 |
 | `walk_breakpoints.rs` | 150 |
-| `pointing.rs` | 124 |
+| `pointing.rs` | 122 |
 | `json_read.rs` | 119 |
 | `matrix_marks.rs` | 114 |
 | `log_view.rs` | 107 |
-| `stage_hovers.rs` | 79 |
+| `stage_hovers.rs` | 80 |
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **83,718** |
+| **total** | **83,767** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -235,21 +245,22 @@ showing 48 equations. They are derived now, and
                                         │ mpsc channels
                                         ▼
                          ┌─────────────────────────────────┐
-                         │          UI thread (App)         │
+                         │   UI thread (GPUI window, gpui/) │
                          │                                  │
-                         │  drain_worker()  ◄── poll rx     │
+                         │  woken by the worker; Session    │
+                         │  reads rx and hears each message │
                          │       │                          │
-                         │       ▼ store in Stage fields    │
+                         │       ▼ stores the stages        │
                          │                                  │
-                         │  ui() ──► tab bar (StageKind)    │
+                         │  render ──► tab bar (StageKind)  │
                          │          center panel:           │
                          │            tree / spy-plot /     │
                          │            incidence / reduction │
                          │            / eq sheet / plot /   │
                          │            log                   │
                          │                                  │
-                         │  click ──► bridge::emit_focus()  │
-                         │            writes focus.json     │
+                         │  click ──► bridge files          │
+                         │            (focus.json, …)       │
                          └─────────────────────────────────┘
 ```
 
@@ -260,7 +271,7 @@ showing 48 equations. They are derived now, and
 
 ### Why a separate thread?
 
-egui calls `update()` every frame at ~60 fps. Each call must return in under
+The window draws a frame at up to ~60 fps, and drawing must never wait more than
 ~16 ms. Compiling a Modelica model takes hundreds of milliseconds; simulation
 can take seconds. So all compiler and solver work runs on a dedicated **worker
 thread**, communicating with the UI via `std::sync::mpsc` channels — message
@@ -275,9 +286,11 @@ Two channels, one in each direction:
 | UI → Worker | `Sender<ToWorker>` | Commands: Compile, Simulate, SetLibraries, OpenDef, SetTracing |
 | Worker → UI | `Sender<FromWorker>` | Results: Log, CompileProgress, Compiled, Simulated, DefOpened, LibrariesLoaded |
 
-The UI polls `rx.try_recv()` each frame (non-blocking) inside `App::drain_worker()`.
-The worker calls `ctx.request_repaint()` after sending a result, so the UI wakes
-up even if the user isn't interacting.
+The worker is started with `Worker::spawn_waking(wake)`, and calls `wake` after
+sending each result, so the window wakes even if the user isn't interacting. The
+window then takes the messages with `Worker::try_recv` (non-blocking) and hands
+each to the `Session` (`gpui/src/session.rs`). *(The egui window polled each frame
+and was woken by `ctx.request_repaint()`.)*
 
 ### The `Worker` struct
 
@@ -288,15 +301,15 @@ pub struct Worker {
 }
 ```
 
-Owned by `App`. The actual compilation state (`Session`, loaded libraries, etc.)
+Owned by the window's `Session` (`gpui/src/session.rs`). The actual compilation state (`Session`, loaded libraries, etc.)
 lives in `WorkerState` on the worker thread — the UI never touches it.
 
 ### Progressive streaming
 
 Compilation doesn't wait until every stage finishes before reporting. All stages
 are grouped in a `StageBundle` struct. After each stage completes, the worker sends
-a clone of the bundle via `FromWorker::CompileProgress`; the UI assigns it directly
-to `App.stages` so tabs update in real time:
+a clone of the bundle via `FromWorker::CompileProgress`; the window stores it
+so tabs update in real time:
 
 ```
 parse completes    → send CompileProgress { parse: Some(...), resolve: None, ... }
@@ -436,12 +449,11 @@ allow storing the intermediate. The result is `SimData` — a plain struct with
 the BDF integrator: time `t`, step size `h`, and BDF order `k` at each internal
 solver step). `SimData` carries no Rumoca types into the UI.
 
-The simulation pane renders two linked plots when solver diagnostics are available:
-a **trajectory plot** (state variables vs time) and a **solver diagnostics plot**
-(step size `h(t)` and BDF order `k(t)` vs time). The two plots share a synchronized
-time axis via egui_plot's `link_axis`, so panning/zooming one updates the other.
-The diagnostics panel only appears for models solved with the BDF integrator (stiff
-models); RK45-solved models show only the trajectory plot.
+The simulation pane (`gpui/src/plots.rs`) draws three plots on one shared time
+axis, so panning/zooming one moves all three: the **trajectories** (variables vs
+time), and below them the solver's **step size** `h(t)` and **BDF order** `k(t)`.
+The data comes from `simulation_view::to_json`, which the report draws too. When a
+run has no solver diagnostics (an RK45-solved model, say), the pane says so instead.
 
 ### Output capture (`OutputCapture`)
 
@@ -518,62 +530,26 @@ lets the generic tree inspector render any stage without knowing its Rust type.
 
 ## 5. The UI shell
 
-**File:** `app.rs`
+**Files:** `gpui/src/window.rs` and the files beside it in `gpui/src/window/` (one per
+panel: `menus`, `source`, `stage`, `run`, `links`, `question`, `debug`, …). The window is a
+cargo workspace of its own, on stable Rust, and depends on `hrw` by path. **It draws what
+`hrw` computes and computes nothing itself**: a view's data is built in `hrw/src` first,
+usually as the page data the compilation report draws too (`hrw::compiled`).
 
-### Immediate-mode UI
+### How GPUI draws
 
-egui is **immediate-mode**: every frame, `App::ui()` rebuilds the entire UI from
-scratch — buttons, labels, panels, trees, plots, everything. There is no retained
-widget tree that persists between frames. All durable state lives in the `App`
-struct's fields. A click is detected the same frame the button is drawn:
-
-```rust
-if ui.button("Run").clicked() {
-    self.worker.send(ToWorker::Simulate { ... });
-}
-```
-
-### The `App` struct
-
-`App` holds all application state, in field groups marked by
-`// ---- N. Title ----` comments inside the struct.
-
-**Generated — rewritten by `cargo run -p hrw --example gen_architecture`.** Read from
-those comments, so the table cannot describe a structure the struct no longer has. It
-did: the hand-written version of this list still carried a **Bridge** group that had
-been extracted into its own state struct and lacked the **Breakpoint pre-warm** group
-added after it, while the *count* stayed accidentally correct at 15 — the shape of
-error a total is powerless to catch.
-
-*(The egui window's `App` field groups were listed here; the window was deleted on 2026-12-11.)*
-
-**The field count is ratcheted, not counted here.** `App` went 105 → 57 fields during
-the UI pause, and a field-count test (deleted with egui) holds it there:
-raising the bound requires the reasoning in the same commit. That test owns the number,
-so this document does not repeat it.
-
-Three groups need more than a title:
-
-- **Current selection + compilation results** holds a `StageBundle` — every compilation
-  stage in one struct — plus the model name and `def_index`. `StageBundle::get()`
-  *panics* on `Simulation`, which is why anything running stages must use
-  `StageKind::COMPILATION` rather than `ALL`.
-- **Cached structural views** are `Option<Option<T>>`: the outer layer is cache state,
-  the inner one the parse result. They exist to keep structural-report JSON out of the
-  per-frame path, and are invalidated on `Compiled` and when switching between
-  Structural and IndexReduction (tracked by `StageViewCaches::built_for`, in
-  `stage_caches.rs`).
-- **Deferred live debug spawn** is the breakpoint ack handshake, described in full under
-  [§7](#algorithm-animation-steppers) — four cooperating layers, none of them optional.
+`render` is called when the state changed (`cx.notify()`), and returns a description of the
+whole window; GPUI lays it out with flexbox rules and only then draws. Durable state lives in
+`HrwWindow`'s fields; the worker and the compile are in its `Session`
+(`gpui/src/session.rs`), which draws nothing and is tested without a window. The top of
+`gpui/src/window.rs` explains this for a reader who knows Qt.
 
 ### Panel layout
 
-HRW has **one layout** since 2026-12-04 (`DECISIONS.md`, *one layout*): the three UI
-modes — Lab, Specimen and Debug — went, with the labs and the model list. The left panel
-shows the loaded model's **Source** (or its **Purpose** note, `SpecimenDetail`), and
-**View → Left panel** hides it to give the stage views the full width (`left_panel_open`),
-which was all Debug mode had been. Models are opened from **File → Open…** and **File →
-Open library model…**; **File → Reload** recompiles.
+HRW has **one layout** since 2026-12-04 (`DECISIONS.md`, *one layout*). The left panel shows
+the loaded model's **Source** (or its **Purpose** note), and **View → Left panel** (Ctrl+B)
+hides it to give the stage views the full width. Models are opened from **File → Open…** and
+**File → Open library model…**; **File → Reload** recompiles.
 
 ```
 ┌───────────────────────┬──────────────────────────────────┐
@@ -585,72 +561,43 @@ Open library model…**; **File → Reload** recompiles.
 └───────────────────────┴──────────────────────────────────┘
 ```
 
-Panels are added in **top → bottom → left → center** order. In egui,
-each panel claims space from what remains, so order determines layout.
-The `CentralPanel` automatically fills whatever space the left panel
-doesn't claim.
+A divider sets the left panel's width, and each panel fits its contents into the width it is
+given.
 
 ### Navigation links (`hrw://`)
 
-Lab and narrative markdown can contain `hrw://` links that trigger in-app
-navigation when clicked.
-
-**The verb list lives on the `HrwLink` enum in `app.rs`, not here.** This section
-enumerated three verbs — `load/<Specimen>`, `stage/<Stage>`,
-`load/<Specimen>/<Stage>` — and there were eleven by 2026-09-04, so the list was
-wrong for most of its life and gave a confident answer while being so. That is the
-stale-exhaustive-list failure `CLAUDE.md` names, and the fix is a pointer: each
-variant carries its own URL form and the reasoning for it, `parse_hrw_link` is the
-one parser, and `describe` reconstructs the canonical string for the action trail.
-
-Three per-variant questions are asked exhaustively by the compiler rather than by
-anyone remembering — `requires_specimen`, `leaves_hrw` and `describe` all match
-without a `_ =>` arm, each because a silent default had already cost a defect.
-
-Link handling uses `egui_commonmark`'s `add_link_hook` / `get_link_hook` API.
-Before rendering markdown, `register_hrw_hooks` registers all `hrw://` URLs
-found in the text as link hooks. After rendering, `drain_hrw_hooks` checks
-which hooks were clicked and returns the first triggered `HrwLink` action.
-The dispatch code then calls `open()`, sets the stage, or both.
-
-For `LoadAndSwitch` links, the stage switch is deferred via `pending_stage`
-because `open()` starts an async compilation — the stage can only be applied
-after the `Compiled` message arrives in `drain_worker`.
+Notes and Claude's requests can carry `hrw://` links. **The verb list lives on the `HrwLink`
+enum in `src/links.rs`, not here**: each variant carries its own URL form, `parse_hrw_link` is
+the one parser, and `describe` reconstructs the canonical string for the action trail. (This
+section once enumerated three verbs when there were eleven — the stale-exhaustive-list failure
+`CLAUDE.md` names.) `gpui/src/window/links.rs` takes the window there: a link that names a tab
+of a model still compiling becomes a `Goal` that waits for the compile, and what turns out not
+to exist is said in the status line.
 
 ### Field help (tooltips)
 
-Generic field help (doc-comment text from `field_help.json`) is delivered as
-**hover tooltips** on tree nodes. Hovering any IR field in the tree inspector
-shows its doc comment instantly — no panel navigation needed. For deeper,
-specimen-specific explanations, the Claude bridge capture + "explain" chat
-shortcut remains available.
+Field help (doc-comment text from `field_help.json`) is a **hover tooltip** on the tree
+inspector's fields (`gpui/src/tree_view.rs`).
 
-### Tab bar mechanics
+### Tab bar
 
-Each stage tab uses `selectable_label` (not `selectable_value`) because tabs
-must be conditionally suppressed during compilation — a stage that hasn't been
-reached yet is disabled. The tab label is color-coded:
+One tab per stage of `StageKind::COMPILATION`, plus Log and Simulation, coloured by the stage's
+outcome (`theme::outcome`): red for `Failed`, amber for `Flagged`, green for a stage that
+produced a value. The `▶` button runs a simulation without switching the viewed tab.
 
-- **Green** — stage completed successfully
-- **Red** — stage failed (the phase returned an error)
-- **Neutral** — not yet reached or not yet compiled
-
-When compilation finishes, the tab auto-selects the furthest successful stage.
-
-### The play button
-
-The `▶` button in the tab bar runs a simulation **without** switching the viewed
-stage. This lets the user watch the log while simulation runs in the background.
-It dispatches `ToWorker::Simulate` and sets `simulating = true`.
+*History: until 2026-12-11 this section described the egui window — `app.rs`'s `App` struct
+and its generated field-group table, egui's immediate mode, `egui_commonmark` link hooks and
+panel ordering. That account is in `git show 830b60d04:hrw/docs/architecture.md`.*
 
 
 ## 6. The generic tree inspector
 
-**File:** `tree.rs`
+**Files:** `src/tree_facts.rs` (which rows there are, what each says and what can be done
+with it) and `gpui/src/tree_view.rs` (which only draws them). *(The egui window's was
+`tree.rs`.)*
 
 The charter mandates **one generic serde-value tree inspector** for all pipeline
-stages — not per-stage bespoke widgets. This is implemented as a recursive
-function that renders any `serde_json::Value`:
+stages — not per-stage bespoke widgets. It shows any `serde_json::Value`:
 
 - **Objects** → collapsible nodes (keys as labels)
 - **Arrays** → indexed child lists
@@ -665,8 +612,8 @@ This path is captured into the bridge focus file.
 
 ### Cross-stage diff highlighting
 
-The `prev` parameter carries the previous stage's IR at the same JSON path. When a
-leaf value differs from `prev` (e.g., a `def_id` going from `null` to a real integer
+The tree also holds the previous stage's IR (`Compiled::previous_value`). When a
+leaf value differs from it at the same JSON path (e.g., a `def_id` going from `null` to a real integer
 between Parse and Resolve), it is painted **green**. This makes it visually obvious
 what each compiler phase changed — the "what did Resolve actually do?" question
 answered at a glance.
@@ -676,36 +623,26 @@ answered at a glance.
 The tree recognizes fields named `def_id`, `type_def_id`, and `base_def_id` and
 annotates them inline with the resolved class name (e.g., `type_def_id: 27579 →
 model Modelica.Mechanics.Rotational.Components.Inertia`). Right-clicking offers
-**↪ Go to *Class*** (the item is labelled with the class's name), which pushes a
-`NavEntry` onto the navigation stack and renders the target class in the same generic
-tree. The Question Bar's class link in the Following row does the same.
+**Go to *Class*** (the item is labelled with the class's name), which shows the target
+class in the same generic tree.
 
 
 ## 7. Custom-painted views
 
-Three views use egui's low-level `Painter` API instead of the generic tree.
+Some views are painted on a GPUI `canvas` instead of built from elements: a model of
+5,000 equations has 25 million matrix cells, far too many for an element each. The
+painting is in `gpui/src/views/` (`matrix.rs` for Spy-plot and Incidence, `replay.rs`
+for the ▶ views); what they show is computed in `hrw/src` (`report_matrix`,
+`report_replay`) and drawn by the report too. The descriptions below say what each view
+shows; the drawing details were written for the egui window's painters and may differ.
 
-### Canvas scaffold (`canvas.rs`)
+### Camera (`gpui/src/views/camera.rs`)
 
-A reusable pan/zoom camera shared by the spy-plot and incidence views. It maintains
-a persistent transform (offset + zoom) and handles:
-
-- **Pan** — drag to scroll
-- **Zoom** — scroll wheel, zooming about the pointer position (sensitivity controlled
-  by `SCROLL_ZOOM_SENSITIVITY`, clamped to `MIN_ZOOM`..`MAX_ZOOM`)
-- **Fit to content** — on first draw, automatically fits the data bounds into the
-  available screen space (with `FIT_MARGIN` breathing room)
-
-The canvas maps between two coordinate spaces:
-
-- **World space** — logical coordinates (e.g., cell `(3, 7)` in the matrix)
-- **Screen space** — pixel coordinates on the egui widget
-
-`View::to_screen(world_pos)` and `View::to_world(screen_pos)` convert between them.
-`View::cell_rect(col, row)` maps a grid cell, `View::hovered_cell(response, n_cols,
-n_rows)` resolves the hover pointer to a cell index (shared by spy-plot and incidence),
-and `View::draw_grid(painter, n_cols, n_rows, color)` draws grid lines with a built-in
-zoom guard.
+Panning and zooming for the views that paint a picture larger than their pane. A
+picture is laid out in its own units (one matrix cell is 1 by 1), and the camera says
+where those land: `screen = pane corner + offset + scale * picture`; the pointer's
+position is turned back into a cell by the same arithmetic. *(The egui window's
+equivalent was `canvas.rs`.)*
 
 ### BLT spy-plot (`spyplot.rs`)
 
@@ -757,26 +694,18 @@ All three support two animation modes:
 
    **That delay is two-tier** (`crate::live_frame_delay`, 2026-08-08):
    **150 ms when a breakpoint is armed**, 20 ms when none is. The sleep is the
-   only window in which egui can draw the frame just sent — after it,
-   `cppvsdbg` freezes every thread including the UI's — and 20 ms is barely one
+   only window in which the window can draw the frame just sent — after it, the
+   debugger freezes every thread including the UI's — and 20 ms is barely one
    60 Hz vsync interval, so the paint completed only sometimes. Measured
    stepping `ProportionalLoop`: in step at frames 3 and 12, **one frame behind
-   at frame 11** (`docs/ideas.md` #73). The short delay is kept for unstepped
+   at frame 11** (`docs/ideas.md` #73; measured in the egui window). The short delay is kept for unstepped
    runs because nothing pauses there, so it is pure wall-clock: 150 ms would
    make a thousand-frame `Drivetrain` trace sleep for two and a half minutes.
 
-   All animation controls sit on **one row**, built by `animation_controls`:
-
-   ```text
-   [Play/Pause] [Reset] [Back] [Step] | Frame n/m | Speed: [====] | [Debug]  Live (done)
-   ```
-
-   Playback first, then the frame/speed group, then a divider, then the live
-   debug controls. The Debug button is rendered by `animation_controls` rather
-   than by the caller so the row stays together; it cannot arm a session itself
-   (that needs the bridge, the model name, and `pending_live_debug`), so it
-   returns its click and `app.rs` calls egui's `start_live_debug` (deleted). The handshake
-   polling moved to egui's `live_debug_poll` (deleted), which renders nothing.
+   All animation controls, playback and Debug, sit on **one row**
+   (`gpui/src/views/replay.rs`). The view cannot arm a session itself, so Debug
+   asks the window, and `gpui/src/window/debug.rs` runs the handshake and passes
+   each step back to the view; `hrw::live_debug` does the work without the window.
 
    **Controls are enabled and disabled, never shown and hidden.** A control that
    vanishes gives no clue that the action exists or why it is unavailable, and
@@ -794,14 +723,13 @@ All three support two animation modes:
    `Arming` is the state the booleans could not express. The breakpoint
    handshake takes several frames, and throughout them the view still holds the
    *recorded* animation — so `is_live()` is false and the controls stayed live
-   right after the click. The animations cannot detect it themselves; `arming`
-   is passed in from egui's `is_arming` (deleted), which checks whether `pending_live_debug`
-   names this view's algorithm.
+   right after the click. The view cannot detect it itself; the window tells it
+   (`LiveNews::Arming`).
 
-   `Finished` matters because `live_rx` is never cleared once `start_live` sets
-   it — `is_live()` stays true for the animation's lifetime. Gating on that
-   alone left playback and the Debug button dead for good after a single
-   session. Disabled controls carry hover text explaining why.
+   `Finished` matters because, in the egui window, `live_rx` was never cleared
+   once `start_live` set it — `is_live()` stayed true for the animation's
+   lifetime. Gating on that alone left playback and the Debug button dead for
+   good after a single session. Disabled controls carry hover text explaining why.
 
    **Ack handshake**: HRW does not spawn the algorithm thread immediately
    after writing the breakpoint request — the extension needs time to process
@@ -823,10 +751,10 @@ All three support two animation modes:
    first Continue (F5) releases the gate and the algorithm starts from step
    zero — no steps are missed.
 
-   **Breakpoint pre-warm** (egui's `tick_prewarm` (deleted), `Prewarm` in `app.rs`): the
+   **Breakpoint pre-warm** (`warm_debugger`, in `gpui/src/window/debug.rs`): the
    *first* breakpoint requested in a given source file costs far more than
    later ones, because the debugger must resolve that file to a compilation
-   unit and load its line table. For `hrw.exe` — a 21 MB `.text` section with a
+   unit and load its line table. For the egui window's `hrw.exe` — a 21 MB `.text` section with a
    correspondingly large PDB — that cold resolution takes well over a second,
    comfortably longer than the 500 ms startup gate. The observable symptom was
    sharp: the first Debug click of a session missed its breakpoint entirely and
@@ -889,8 +817,8 @@ Live mode uses `LiveTrace::new()` + `.with_frame_delay(crate::live_frame_delay(a
 which adds a sleep after each push (so the UI thread can render before the
 debugger pauses all threads) and calls `live_trace_breakpoint` — a dedicated
 `#[inline(never)]` function that the debugger resolves unambiguously. This is
-the upstreamable observability API. The delay is passed in by `app.rs` rather
-than chosen by the animation, because only the app knows whether the breakpoint
+the upstreamable observability API. The delay is chosen by `hrw::live_debug` rather
+than by the animation, because only the caller knows whether the breakpoint
 handshake was *acked* — and `#71`'s rule is that a timeout is not an ack.
 
 ### Live trace debugging on Windows
@@ -903,9 +831,12 @@ profile all cooperating. Most of that is invisible from the source, so it is
 written down here.
 
 Everything below was diagnosed on 2026-07-27 while porting from WSL2 to native
-Windows. The setup lives in `.vscode/launch.json`, `.vscode/tasks.json`, and the
-workspace `Cargo.toml`; `hrw/README.md` is the step-by-step version for a fresh
-clone.
+Windows, **with the egui window** (deleted 2026-12-11). The GPUI window has not yet
+been run on Windows, so §§3-4 (the GPU backend, the debug adapter) are that window's
+record, not a known fact about GPUI; §1, §2 and §5 are about the build and Rumoca
+and still hold. The setup lives in `.vscode/launch.json` and the workspace
+`Cargo.toml`; [`setup-windows.md`](setup-windows.md) is the step-by-step version for
+a fresh clone.
 
 #### 1. The anchor must never compile to an empty body
 
@@ -992,7 +923,7 @@ created.
 
 #### 3. The GPU backend and long pauses
 
-A debugger freezes **every** thread, including the egui UI thread, and live
+A debugger freezes **every** thread, including the UI thread, and live
 trace pauses are long by design — the whole point is to sit and study. A D3D12
 device does not reliably survive that. On resume the next paint fails and
 egui-wgpu panics on the main thread, killing HRW with exit code 101:
@@ -1009,11 +940,11 @@ sizing bug. Because the panic is on the main thread, the process exits rather
 than losing a worker — which is why the symptom was "visuals froze, then HRW
 died", not a stack trace in HRW code.
 
-The launch configs set `WGPU_BACKEND=gl`, which resolves it. The scope is
-deliberate: the hazard exists only under a debugger, so normal `cargo run -p hrw`
-keeps the faster default backend. Note that rust-analyzer's "Debug" CodeLens
-builds its own configuration and will **not** pick this up — launch live trace
-sessions from the launch-configuration dropdown.
+The egui window's launch configs set `WGPU_BACKEND=gl`, which resolved it, and only
+under the debugger, so a normal run kept the faster default backend. The GPUI entry,
+*Debug HRW (GPUI window)*, does not set it. Launch from the launch-configuration
+dropdown either way: rust-analyzer's "Debug" CodeLens builds its own configuration
+and ignores `launch.json`.
 
 Panic output goes to the debuggee's stderr, which under CodeLLDB is the
 integrated terminal, **not** the Debug Console. Looking in the wrong pane makes
@@ -1036,10 +967,11 @@ threads on a step already.**
 
 | Adapter | Config | All-threads stepping |
 |---------|--------|----------------------|
-| **cppvsdbg** *(preferred)* | *Debug HRW Observatory (cppvsdbg)* | Default — plain **F10 / F11** |
-| lldb (CodeLLDB) | *Debug HRW Observatory* | Needs `ns` / `si` / `so` in the Debug Console |
+| cppvsdbg | *Debug HRW Observatory (cppvsdbg)* — the egui window's, deleted | Default — plain **F10 / F11** |
+| lldb (CodeLLDB) | *Debug HRW Observatory* — the egui window's, deleted | Needs `ns` / `si` / `so` in the Debug Console |
+| lldb (CodeLLDB) | ***Debug HRW (GPUI window)*** — the only HRW window entry today | Defines no aliases; Continue (F5) steps a replay |
 
-The LLDB aliases, if you use that config:
+The LLDB aliases the egui entry defined:
 
 | Alias | Command |
 |-------|---------|
@@ -1053,8 +985,8 @@ real wall-clock time.)
 
 **Verified 2026-07-28 under cppvsdbg**, end to end: breakpoints in
 `crates/rumoca-phase-dae` bound and fired, and live-trace stepping of index
-reduction advanced the animation with plain F10 — no aliases involved. Doug uses
-cppvsdbg going forward.
+reduction advanced the animation with plain F10 — no aliases involved. Doug used
+cppvsdbg from then until the egui window was deleted.
 
 **A standing caution about the CodeLLDB finding.** `launch.json` records that
 CodeLLDB mis-binds breakpoints in path-dep `crates/rumoca-*`, pointing them at
@@ -1115,9 +1047,9 @@ observable part of it. `examples/compile_timing.rs` reproduces the table.
 | Breakpoint looks verified but never fires, and the code definitely runs | Line-table entry dropped at `opt-level` above 0 — add the crate to §2 |
 | Breakpoint in a *compiler phase* never fires, but one in `rumoca-phase-structural` does | Rumoca's **compile cache** (§5) — the phase only runs on the first compile of that model per process |
 | Breakpoint in HRW's own code will not bind at all | Fixed 2026-07-28 — `hrw` now has an `opt-level = 0` override (§2) |
-| Visuals freeze, then exit code 101, nothing in the Debug Console | GPU device loss after a long pause (§3); look in the terminal |
+| Visuals freeze, then exit code 101, nothing in the Debug Console | In the egui window: GPU device loss after a long pause (§3); look in the terminal |
 | First Debug click misses, second works | Cold line-table resolution — fixed by the pre-warm |
-| Stepping works but the animation does not advance | Single-thread stepping; use `ns`/`si`/`so` (§4) |
+| Stepping works but the animation does not advance | Single-thread stepping (§4): F10/F11 under CodeLLDB step one thread; use Continue (F5) |
 
 **Why re-running the algorithm (clicking Debug again) is safe — a Rust ownership lesson.**
 The Debug button spawns a new algorithm thread that re-runs the algorithm.
@@ -1146,7 +1078,7 @@ Rust ownership mechanisms work together to guarantee this at compile time:
   structurally from its fields.
 
 - **RAII and `Drop`**: when clicking Debug replaces the old animation
-  (`self.cached_matching_anim = Some(Some(new_anim))`), the old
+  (in the egui window, `self.cached_matching_anim = Some(Some(new_anim))`), the old
   `MatchingAnimation` is dropped automatically. Its `Arc` clone is released; if
   the old algorithm thread is still running, it holds the other `Arc` clone and
   finishes normally — the `Arc` reference count manages the lifetime without
@@ -1297,13 +1229,13 @@ no DefId); Typecheck builds the type tables and re-points every component's type
 them, and changes nothing else in the tree on any specimen. A refused Typecheck shows
 Instantiate's tree (`worker.rs`), so its summary states only the refusal.
 
-**The report takes egui's layout** (Doug, 2026-12-04; `compile_report.rs`,
+**The report takes the window's layout** (Doug, 2026-12-04, when the window was egui's; `compile_report.rs`,
 `report_source.rs`). The page is the source panel on the left — live HRW's left-hand pane,
 the only place the page draws the source — and, on the right, stage tabs, the chosen stage's
 sub-view tabs and its pane: one stage and one sub-view at a time. The tabs are
 `compile_report::sub_view_tabs`, derived in `render_html` from the views the data carries;
 labels and hovers come from `stage_view::*_view_label` and the `*_HOVER` constants, which
-egui's rows call too, and a stage with one tab has no row, as in egui. As in egui, the view
+the window's rows call too, and a stage with one tab has no row, as in the window. As in the window, the view
 on screen gives the panel its line links and lit lines (Flatten's flat equations link the
 connect lines' numbers; the DAE sheet links the lines its equations were written on), and
 clicking a name in the panel finds that variable. The static views are in (step 2): DAE's
@@ -1313,17 +1245,17 @@ builder), Index reduction's search (`reduction_view::to_json`), and Spy-plot and
 of egui's availability rule). Each egui pane's sentences moved into functions or constants
 both surfaces call. The Simulation tab is in (step 3; `simulation_view.rs` computes it,
 `report_plot.rs` draws it): the trajectories and solver diagnostics, with egui's colours,
-labels and sentences. `hrw --report` simulates on the compile's thread right after the
+labels and sentences (now the GPUI window's too). `hrw --report` simulates on the compile's thread right after the
 compile (`compile_report::simulate_for_report`), so the run integrates the retained
 preparation the stage tabs show; live HRW's export carries the run on screen, or starts
 one exactly as ▶ does and writes the page when it lands (egui's `export_after_sim` (deleted)); a run's
 stop time and tolerance travel on `SimData`. The replays are in (step 4;
-`report_replay.rs`): one player laid out as egui's control row, without the Debug button
-(live sessions stay egui-only), and a renderer per replay — Reduction ▶, Matching ▶, BLT ▶,
+`report_replay.rs`): one player laid out as the window's control row, without the Debug button
+(live sessions stay in the window), and a renderer per replay — Reduction ▶, Matching ▶, BLT ▶,
 Tearing ▶, Connections ▶ and pre() lowering ▶ — each fed by its animation's `to_json`, whose
-frame text (and, for the matrix replays, `matrix_marks::Mark`s) egui's pane now draws from
+frame text (and, for the matrix replays, `matrix_marks::Mark`s) the window's pane draws from
 too. The export takes `ReportCaptures`, so every replay plays the run the stages came from,
-and each is offered where egui offers its tab (`compile_report::replays_json`).
+and each is offered where the window offers its tab (`compile_report::replays_json`).
 
 **The Index reduction stage's summary** (charter Decision 22, 2026-12-04;
 `index_reduction_view.rs`, drawn above the detailed search and in the report): what the
@@ -1450,18 +1382,25 @@ on the platform, never in HRW.)*
 3. **`screenshot-request.json` / `screenshot-result.json` / `screenshots/*.png`** —
    capture and inspect, below.
 
-### Capture and inspect (`screenshot.rs`)
+### Show and inspect (`gpui/src/window/requests.rs`, `gpui/examples/shot.rs`)
 
-Claude asks HRW to photograph its own window; HRW writes a PNG and a result file
-saying what was on screen.
+Claude asks HRW's running window to go somewhere, and HRW writes a result file saying
+what was followed and what is on screen. **Two tools now, where the egui window had one:**
 
-**The problem it closes.** Roughly half of HRW is painter-drawn — the incidence
-matrix, the spy plot, the Tarjan graph, the four animations, and every tab row — and
-`egui_kittest` cannot see any of it, because an accessibility tree has no entry for a
-shape on a canvas. Until this existed, **Doug looking at the window was the only
-instrument** for that half, and the ledger in `tech-debt.md` records the bill: nine of
-his ten findings in the 08-16 section were things visibly wrong on screen, each of
-them sitting in a green tree until he ran the app.
+- **`screenshot-request.json`** brings Doug's running window to a view: HRW follows the
+  request's `hrw://` links as clicks on them would and replies in
+  `screenshot-result.json`. **The reply has no picture**: on Linux a program cannot
+  photograph its own window through GPUI.
+- **`cargo run --example shot -- <Model.mo> <folder> <w>x<h> <tab or link>…`**, from
+  `hrw/gpui`, draws any tab, `hrw://` link or `all` to a PNG with no screen. This is how
+  Claude looks at a view.
+
+**The problem it closes.** Roughly half of HRW is painted — the incidence matrix, the spy
+plot, the replays, and every tab row — and a test that finds elements by name cannot see
+a shape on a canvas. Until the capture existed (in the egui window), **Doug looking at the
+window was the only instrument** for that half, and the ledger in `tech-debt.md` records
+the bill: nine of his ten findings in the 08-16 section were things visibly wrong on
+screen, each of them sitting in a green tree until he ran the app.
 
 **Request:**
 
@@ -1476,47 +1415,28 @@ them sitting in a green tree until he ran the app.
 
 `seq` is required and must increase; HRW seeds its "already answered" mark from the
 **result** file at startup, so a request left on disk is not re-honoured on the next
-launch. `follow` is dispatched through **egui's `dispatch_hrw_link` (deleted)** — the same
-function a clicked link goes through — one link per settle interval, exactly as
-autoplay dispatches a beat. A capture that navigated by its own private route could
-photograph a state no user gesture produces, and would then testify about it.
+launch. `follow` goes through the same code a clicked link goes through
+(`gpui/src/window/links.rs`). A capture that navigated by its own private route could
+show a state no user gesture produces, and would then testify about it.
 
-**Reply:** the PNG's path and its *measured* size, the `showing` block from the same
-`view_context` a capture uses, the current specimen and stage, HRW's on-screen
-`notice`, and `error`. Every request gets a reply, **including the ones that fail** —
-a malformed request, an unparseable link, a compile that never ends, a backend that
-never delivers, a failed write. All five leave a window that looks entirely healthy,
-so silence would let Claude find the *previous* request's PNG and read it as this
-one's answer. `notice` is load-bearing for the same reason: a link HRW refuses leaves
-a healthy-looking window and an on-screen message that no photograph can show.
+**Reply:** what was followed, the `showing` block (what is on screen), the current
+specimen and stage, HRW's on-screen `notice`, and `error`. Every request gets a reply,
+**including the ones that fail** — a malformed request, an unparseable link, a compile
+that never ends, a failed write. All of them leave a window that looks entirely healthy,
+so silence would let Claude read the *previous* request's reply as this one's answer.
+`notice` is load-bearing for the same reason: a link HRW refuses leaves a healthy-looking
+window and an on-screen message.
 
 **Not image-snapshot testing.** Nothing is committed, no reference image exists, and
 no test asserts on a pixel — the 2026-08-01 decision against golden images stands.
 The difference is the consumer: a golden-image test compares today's pixels with
-yesterday's and fails on a font update; this hands one photograph to a reader.
+yesterday's and fails on a font update; this hands one picture to a reader.
 
-**The capture suite** (`screenshot.rs`'s companion, `capture_suite.rs` + the example of the same
-name) is the one standing use of this channel: the complement of
-egui's `every_offered_sub_view_has_something_to_draw` (deleted), walking the same product of specimens,
-canvas stages and sub-views. The test says *the pane finds data*; the suite says *the pane drew
-it*. The runner checks everything with a number — no `error`, the view reported is the one asked
-for, the PNG decodes at the size claimed — and leaves the one question none of those answers, *is
-anything drawn and can it be read*, to the reader. **Availability is asked of the app, never
-computed**; a view the app declines answers with a notice and is recorded as refused.
+**The window polls for requests on a timer** (`LOOK_EVERY`, 250 ms) as a task on its own
+thread, and reads the file only when it has changed. *(The egui window needed a waker
+thread for this, because egui does not paint an idle window; its PNG capture,
+`screenshot.rs`, and its capture suite went with it on 2026-12-11.)*
 
-It is a **survey, not a gate**: nothing asserts pixel equality, so it is run deliberately — after a
-rebase, after touching a painter, after a stage re-model. `ideas.md` #91 holds the costs of
-widening it from one specimen to four.
-
-**A waker thread, because egui does not paint an idle window.** The poll runs in
-`frame_ui`, and a Claude-driven capture is precisely the case where nobody is touching
-the mouse — the first live request sat unnoticed, with the last frame logged fourteen
-seconds before it arrived. `request_repaint_after` was rejected: every frame here
-writes the session file to disk, so a 4 Hz heartbeat means four disk writes a second
-forever. The thread instead does one `stat` per interval and wakes the UI **only when
-the request file changes**, never reading it — the UI thread's poll stays the single
-reader, so a spurious wake costs one frame and cannot produce a second opinion about
-what the request says.
 
 ### Span-ascent (source provenance)
 
@@ -1580,7 +1500,7 @@ and has its own release cycle.
 
 ### Reload
 
-**File → Reload** (egui's `reload_model` (deleted); the model list's right-click **Recompile**
+**File → Reload** (Ctrl+R; in the egui window also the model list's right-click **Recompile**
 until the list went on 2026-12-04) re-runs the full compilation pipeline on the
 loaded model, which is necessary after arming a breakpoint —
 the first compilation already completed before the breakpoint was set.
@@ -1626,12 +1546,12 @@ a failure it did not witness. Same principle as the bridge's `focus.json`; see
 **Why the backtrace is the less useful half.** A message and backtrace say
 *where* the process died; they rarely say *why the app was there*. Reconstructing
 that from a sentence describing what the user clicked is the expensive part —
-and every field of it already lives in `App`. egui's `diagnostic_snapshot` (deleted) carries
-the specimen, model, stage tab, detail view, navigation stack, the assembled
-noun (what is pointed at, what is followed, the sequence counters, the last
-emission error), the live-trace arming state, which animation is on screen and
-at which frame, which stage IRs exist, and a few counts. The field list is
-literally the 2026-07-28 debugging session's findings turned into code.
+and every field of it already lives in the window's state. The window's `snapshot`
+(`gpui/src/window/question.rs`, given to `diagnostics::set_snapshot`) carries the
+specimen, model, stage tab, sub-view, navigation, what is pointed at, the sequence
+counter and last emission error, the live-trace arming state, the simulation's state,
+which stage IRs exist, and a few counts. The field list began as the 2026-07-28
+debugging session's findings turned into code (egui's `diagnostic_snapshot`).
 
 **Two files, because there are two kinds of death:**
 
@@ -1643,8 +1563,8 @@ literally the 2026-07-28 debugging session's findings turned into code.
 
 `session.json` exists for the deaths that run **no hook at all** — a stack
 overflow, a driver `SIGSEGV`, a hard kill. It survives them because it was
-already on disk. Rust's `exit code 101` *is* a panic, so the egui-wgpu class of
-failure is covered by the hook.
+already on disk. Rust's `exit code 101` *is* a panic, so a failure like the egui window's
+egui-wgpu crash is covered by the hook.
 
 **Startup rotates it to `previous-session.json`.** Without that, the file
 defeats its own purpose: the natural response to a hookless death is to launch
@@ -2139,11 +2059,16 @@ more than several missing checks.
 ## 12. Build and run
 
 ```sh
-# Build and run the observatory
-cargo run -p hrw
+# Run the window (its own workspace, on stable Rust: run cargo from that folder)
+cd hrw/gpui && cargo run -- ../specimens/BouncingBall.mo
 
-# Run the test suite
+# The window's tests, and a picture of a view with no screen (also from hrw/gpui)
+cargo test
+cargo run --example shot -- ../specimens/BouncingBall.mo /tmp/shots 1280x800 Structural
+
+# From the workspace root: hrw's test suite, and its page writer
 cargo test -p hrw
+cargo run -p hrw -- --report --file hrw/specimens/BouncingBall.mo --open
 
 # Regenerate field help after a Rumoca pin bump
 cargo run -p hrw --example gen_field_help
@@ -2157,13 +2082,15 @@ cargo run -p hrw --example gen_architecture
 
 The `-p hrw` flag scopes to the HRW workspace member, avoiding a full workspace
 build (which would pull in all Rumoca crates, including platform-specific ones
-like `libudev-sys` that may not be needed).
+like `libudev-sys` that may not be needed). VS Code's launch entry for the window
+is *Debug HRW (GPUI window)*.
 
 ### What in this document is generated
 
-Three regions, marked by `<!-- BEGIN GENERATED … -->` comments and rewritten by
-`gen_architecture`: the **stage roster** (§4), the **module sizes** (§2), and the
-**`App` field groups** (§5). The generator lives in `hrw::arch_doc` rather than in the
+Two regions, marked by `<!-- BEGIN GENERATED … -->` comments and rewritten by
+`gen_architecture`: the **stage roster** (§4) and the **module sizes** (§2). (A third,
+the egui window's **`App` field groups** in §5, went with that window on 2026-12-11.)
+The generator lives in `hrw::arch_doc` rather than in the
 example, so `architecture_regions_are_current` checks the same code that writes the
 file — the same split, for the same reason, as `gen_lab_catalogue` and
 `hrw::lab::catalogue`. A missing marker is an error rather than a silent no-op, or a
@@ -2241,20 +2168,21 @@ asked), the bridge writes a context-rich focus file that an AI assistant can rea
 and reason over. This keeps the app simple and makes every question answerable,
 not just anticipated ones.
 
-### Why immediate-mode (egui) instead of retained-mode?
+### Why GPUI (and egui before it)?
 
-The charter chose egui for: native builds only (no WASM), Rust-native (no FFI),
-fast iteration (layout is code, not XML), and seamless integration with the
-CodeLLDB debugger (Rust-aware value formatters make IR legible while
-single-stepping a phase). The trade-off is that the entire UI is rebuilt every
-frame — but for an inspector app with modest widget counts, this is well within
-the 16 ms budget.
+The charter (Decision 6) asks for a native Rust window: native builds only (no
+WASM), Rust-native (no FFI), layout as code, and the CodeLLDB debugger with its
+Rust-aware value formatters, which make IR legible while single-stepping a phase.
+egui met that until v1.24 (2026-12-10), when Doug chose GPUI after using a trial of
+each, for look and feel, and because egui's layout had made him hold back requests
+for UI changes (`CHARTER.md`, Decision 6; `DECISIONS.md`, 2026-12-10). GPUI follows
+current stable Rust, so the window is a cargo workspace of its own (`hrw/gpui`).
 
-### Why a standalone Rust/egui app — and why it works so well
+### Why a standalone Rust app — and why it works so well
 
-HRW benefits from a fortunate convergence of three design choices that reinforce
-each other: Rumoca's compiler architecture, Rust's ownership system, and egui's
-immediate-mode rendering. Understanding how they fit together explains why the
+HRW benefits from a fortunate convergence of design choices that reinforce
+each other: Rumoca's compiler architecture, Rust's ownership system, and (as
+first built) egui's immediate-mode rendering. Understanding how they fit together explains why the
 observatory is implementable at all, and why the alternatives (e.g. a VS Code
 extension) would be significantly harder.
 
@@ -2290,7 +2218,8 @@ This is why the live stepping feature was implementable in a single session rath
 than requiring weeks of careful concurrent programming. The language eliminated
 the entire class of bugs that would otherwise dominate the effort.
 
-**egui's immediate-mode rendering.** Custom-painted views (incidence matrices,
+**egui's immediate-mode rendering** *(the egui window, deleted 2026-12-11; GPUI's
+`canvas` plays the same part now, painting from the same page data)*. Custom-painted views (incidence matrices,
 spy plots, matching animations, Tarjan graph visualizations) are straightforward
 because egui's `Painter` API is just "draw a rectangle here, draw text there" —
 there's no retained scene graph to synchronize with changing data. When a new

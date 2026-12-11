@@ -9,7 +9,7 @@
 //! `rumoca_phase_structural::preparation_trace::start_owner_maps`, added 2026-12-04), and
 //! each rewritten equation before and after; plus the alias quotient's classes. This module
 //! turns that into sentences, readable alias classes and before/after pairs, computed once
-//! for egui (`crate::simplify_readable`) and the report alike (charter Decision 20).
+//! for the window and the report alike (charter Decision 20).
 //!
 //! **Nothing is inferred.** A rewritten equation is paired with the one it rewrote by the
 //! recorded map, never by position; when a transform recorded no map, its equations are
@@ -361,7 +361,8 @@ impl SimplifyView {
 
     /// The report's form.
     pub fn to_json(&self) -> Value {
-        // Every heading and sentence is composed here, so the page draws egui's words.
+        // Every heading and sentence is composed here, so the page and the window draw
+        // the same words.
         json!({
             "nothing": (!self.has_rewrites()).then_some(NOTHING_REWRITTEN),
             "classes_heading": self.classes_heading(),

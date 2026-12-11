@@ -469,8 +469,7 @@ fn not_in_this_window(label: &str) -> gpui::Div {
         .border_color(rgb(theme::LINE))
         .text_color(rgb(theme::WEAK))
         .child(format!(
-            "The {label} view is not in this window yet. The compilation report and the egui \
-             window have it."
+            "The {label} view is not in this window yet. The compilation report has it."
         ))
 }
 

@@ -447,7 +447,8 @@ pub fn fixture_labs() -> Vec<PathBuf> {
 ///
 /// This channel does not replace his judgement. It removes the **mechanical** half —
 /// is the tab there, did the link land, is the pane empty — from the set of things
-/// only he can check, which is the same argument that bought `egui_kittest`.
+/// only he can check, which is the same argument that bought `egui_kittest` for the
+/// egui window (deleted 2026-12-11) and window tests for the GPUI one.
 ///
 /// **This is not image-snapshot testing**, which `Cargo.toml` rules out and this does
 /// not re-open: nothing is committed, no reference image exists, and no test asserts
@@ -1169,8 +1170,9 @@ pub enum Focus<'a> {
     /// key path, which is why [`Ask::stage`] is `None` for one of these and why
     /// [`crate::question_bar::PointedAt::stage`] became an `Option` the same day.
     ///
-    /// **`text` is what the pane RENDERED**, markdown stripped — that is what egui can
-    /// hand back, and Doug ruled it sufficient. It is enough to answer *"what does this
+    /// **`text` is what the pane RENDERED**, markdown stripped — that is what the window
+    /// can hand back (egui then, the GPUI window's selection now), and Doug ruled it
+    /// sufficient. It is enough to answer *"what does this
     /// mean?"*; for *"improve this paragraph"* Claude locates the source itself. Nothing in
     /// that source marks who wrote a passage: the markers that did were retired on
     /// 2026-08-31 (`DECISIONS.md`), and this doc named them as live until 2026-11-08.

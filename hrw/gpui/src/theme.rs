@@ -70,7 +70,7 @@ pub fn window_font() -> gpui::Font {
 
 /// A stage tab's colour: red only where the pipeline stopped, amber for a problem the
 /// compiler recovered from, green for a result, and weak where there is none yet. The
-/// rule is the egui tab row's (`hrw`'s `stage_tabs::tab_color`).
+/// rule is the one the egui window's tab row used (that window was deleted 2026-12-11).
 pub fn outcome(outcome: Outcome, has_value: bool) -> Rgba {
     rgb(match outcome {
         Outcome::Failed => ERROR,
@@ -117,7 +117,7 @@ pub fn token(class: &str) -> Option<Rgba> {
         .map(|colour| rgb(rgb24(colour)))
 }
 
-/// A log line's colour, as the egui log view colours it.
+/// A log line's colour, from `hrw::colors` (the colours the egui window's log view used).
 pub fn log(level: LogLevel) -> Rgba {
     rgb(match level {
         LogLevel::Info => TEXT,

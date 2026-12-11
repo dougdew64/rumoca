@@ -93,7 +93,7 @@ pub struct IncidenceMatrix {
     blt_blocks: Vec<BltOverlay>,
 }
 
-/// The hover text's headings, shared by egui's tooltip and the report's.
+/// The hover text's headings, shared by the window's hover text and the report's.
 const TIP_FILLED: &str = "incidence entry (equation references this unknown)";
 const TIP_EMPTY: &str = "empty (no reference)";
 pub(crate) const TIP_ROW: &str = "equation (row)";
@@ -380,8 +380,10 @@ impl IncidenceMatrix {
     ///
     /// The equation sheet was first because Doug was standing in front of it. This is
     /// second because it is **the pane nothing else can reach**: a custom `Painter` view
-    /// is invisible to `egui_kittest`'s accessibility tree, so before this the only way
-    /// to know what the incidence matrix showed was for Doug to describe it. It is also
+    /// was invisible to `egui_kittest`'s accessibility tree (in the egui window, deleted
+    /// 2026-12-11; the GPUI window's tests find elements by name and cannot read a
+    /// painted cell either), so before this the only way to know what the incidence
+    /// matrix showed was for Doug to describe it. It is also
     /// the object `matching.md`, `blt-ordering.md` and `tearing.md` all teach on.
     ///
     /// # Rows, not cells
@@ -446,9 +448,10 @@ impl IncidenceMatrix {
 
     /// **The report's form** (Decision 20): the matrix as [`Self::to_bridge_json`]
     /// publishes it, plus what the page draws that the bridge does not need — the axis
-    /// labels truncated as egui truncates them, the caption without egui's click hint,
-    /// the hover text's headings (egui's own), and for each followable name the column
-    /// egui highlights when it is followed (`Self::column_index`, egui's rule).
+    /// labels truncated, the caption without the hover-and-click hint, the hover text's
+    /// headings, and for each followable name the column highlighted when it is followed
+    /// (`Self::column_index`'s rule). The GPUI window draws the matrix from this too
+    /// (`hrw/gpui/src/views/matrix.rs`).
     pub fn to_report_json(&self, followable: &[String]) -> serde_json::Value {
         let mut out = self.to_bridge_json();
         out["caption"] = serde_json::json!(self.caption_text());
@@ -502,8 +505,8 @@ impl IncidenceMatrix {
         )
     }
 
-    /// The caption without egui's hover-and-click hint, which the report words for its
-    /// own click.
+    /// The caption without [`Self::caption`]'s hover-and-click hint, which the report
+    /// words for its own click.
     pub fn caption_text(&self) -> String {
         let nnz: usize = self.rows.iter().map(|r| r.len()).sum();
         let total = self.n_eq * self.n_var;
@@ -967,7 +970,8 @@ mod bridge_json_tests {
     /// Added by the 2026-08-15 sweep, which found `to_bridge_json` had **no test at
     /// all** — one grep hit, its own definition. That is a reporter with nothing
     /// proving it reports, and it is the publisher for the pane *nothing else can
-    /// reach*: a custom `Painter` view is invisible to `egui_kittest`, so if this
+    /// reach*: a custom-painted view was invisible to `egui_kittest` and is to the GPUI
+    /// window's tests, which find elements by name, so if this
     /// silently emitted an empty matrix Claude would read it as "this model has no
     /// incidence" and say so with confidence.
     ///

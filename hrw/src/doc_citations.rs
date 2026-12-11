@@ -2731,8 +2731,9 @@ mod tests {
     ///
     /// # Why bold is the rule that matters, and how it was isolated
     ///
-    /// Blue text and the hover underline are `egui_commonmark`'s defaults, so nothing
-    /// had to be styled — **something was suppressing them**. `the-concepts` wrapped its
+    /// Blue text and the hover underline were `egui_commonmark`'s defaults (it rendered
+    /// labs in the egui window, deleted 2026-12-11), so nothing had to be styled —
+    /// **something was suppressing them**. `the-concepts` wrapped its
     /// route links as `**[text](url)**` and rendered them in the body colour; every
     /// other lab's links are plain and rendered blue.
     ///
@@ -3305,8 +3306,9 @@ mod tests {
     ///
     /// A bold span legitimately wraps across lines, so a per-line parity check is noise —
     /// most of this corpus would fail it. A span crossing a blank line is a different
-    /// matter: `egui_commonmark` ends the paragraph, so the marker renders as literal
-    /// asterisks and every emphasis after it in that paragraph is inverted.
+    /// matter: Markdown ends the paragraph there (`egui_commonmark` did, when the egui
+    /// window rendered labs), so the marker renders as literal asterisks and every
+    /// emphasis after it in that paragraph is inverted.
     ///
     /// # What it caught
     ///
@@ -4317,9 +4319,10 @@ mod tests {
     ///
     /// # The same defect twice, eleven months apart in file type only
     ///
-    /// A lab is rendered *inside HRW*, and a link egui does not recognise is handed to
-    /// **`open_url`** — the OS browser. So a relative path that reads perfectly in an
-    /// editor becomes, on click, Chrome being asked to fetch `../upstream-issues.md`.
+    /// A lab was rendered *inside HRW* (in the egui window, until labs left HRW on
+    /// 2026-12-04), and a link egui did not recognise was handed to **`open_url`** — the
+    /// OS browser. So a relative path that reads perfectly in an editor became, on click,
+    /// Chrome being asked to fetch `../upstream-issues.md`.
     ///
     /// - **2026-07-30** — eighteen links to `.nb` notebooks opened the browser, which does
     ///   nothing useful with a Wolfram notebook. Fixed by adding the `hrw://notebook/`
@@ -4367,8 +4370,8 @@ mod tests {
         }
         assert!(
             bad.is_empty(),
-            "{} lab link(s) name a path rather than a verb. A lab is rendered inside \
-             HRW, so a link egui does not recognise is handed to the OS BROWSER — which \
+            "{} lab link(s) name a path rather than a verb. A lab was rendered inside \
+             HRW, where a link the window did not recognise went to the OS BROWSER — which \
              cannot open a local file and will not try. Use `hrw://doc/<name>.md` for a \
              document under `hrw/docs/`, `hrw://notebook/<name>.nb` for a Wolfram \
              notebook, or `hrw://lab/<name>` for another lab. `http(s)://` is fine: the \

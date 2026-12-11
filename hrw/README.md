@@ -91,15 +91,19 @@ chapter of the guide ([`docs/guide/`](docs/guide/)), when a question needs more 
 
 ## Getting started
 
-**[`docs/setup-windows.md`](docs/setup-windows.md)** — from a bare Windows box to a running
-app, and on to live-trace debugging; its last section covers Linux (Fedora). The short version:
+**[`docs/setup-windows.md`](docs/setup-windows.md)** — from a bare machine to a running app,
+and on to live-trace debugging; its last section covers Linux (Fedora). HRW's window is
+GPUI, so far built and run on Linux only. The short version:
 
-```powershell
+```sh
 git clone https://github.com/dougdew64/rumoca.git && cd rumoca && git checkout hrw-rebase-0.11.0
 # (not `hrw`: that branch is frozen before the 0.10.4 rebase)
 # stage MSL 4.1.0 into hrw/vendor/msl/  — a fresh clone has none; see the setup guide
-cargo run -p hrw
+cd hrw/gpui    # the window is its own workspace, on stable Rust
+cargo run -- ../specimens/CartesianPendulum.mo
 ```
+
+In VS Code, the launch entry is *Debug HRW (GPUI window)*.
 
 ## Documentation
 
@@ -119,7 +123,8 @@ whether it is live.
 
 ```
 hrw/
-├── src/               # The application
+├── src/               # HRW's shared Rust: the worker, every view's data, the report and guide writer
+├── gpui/              # HRW's window (GPUI), a cargo workspace of its own on stable Rust
 ├── examples/          # Tools run with `cargo run -p hrw --example …`: the gate, trace generation, sweeps
 ├── tests/             # Integration tests
 ├── specimens/         # Modelica models, authored in Wolfram System Modeler
@@ -132,7 +137,8 @@ hrw/
 └── .hrw-bridge/       # Gitignored — runtime scratch: reports, the Claude bridge, debugger state
 ```
 
-Build, run, and test from the **workspace root** with `-p hrw`, or from `hrw/` directly.
+Build and test `hrw` from the **workspace root** with `-p hrw`, or from `hrw/` directly. The
+window builds, runs and tests from `hrw/gpui` (`cargo run`, `cargo test`).
 
 ---
 
@@ -140,7 +146,8 @@ Build, run, and test from the **workspace root** with `-p hrw`, or from `hrw/` d
      CAPTURES — read before shooting anything.
 
      The two screenshots above (docs/images/) were taken by Doug on 2026-12-09:
-     CartesianPendulum in egui with x and y plotted, and its exported report in
+     CartesianPendulum in the egui window (deleted 2026-12-11; Doug is retaking
+     the first in the GPUI window) with x and y plotted, and its exported report in
      VS Code beside the chat, after asking "What did index reduction do for this
      equation?" about row 4 of the After incidence. Nothing checks a screenshot
      against the current UI, and Claude cannot regenerate one, so RETAKE them

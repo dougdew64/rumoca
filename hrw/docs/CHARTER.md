@@ -390,13 +390,13 @@ A lecture is an ordinary document, read outside the observatory. It has no depen
 
 **"Context" stays the word for what the bar holds.** The question's context is what `focus.json` and `question.json` carry and what the hook reports; only the container is renamed. Quotations of Doug that say "context bar" are not rewritten, and dated records keep the name they were written under.
 
-**Decision 20 — The conversation is the center; everything built is designed for VS Code (adopted v1.20, December 2, 2026).** Doug learns by asking questions, and the conversation with Claude in VS Code is where they are answered. So anything built for his learning, such as reports, views, labs, or a context channel, is designed to work inside VS Code, where that conversation is: it shows in a VS Code tab or editor, and it can hand Claude exactly what he is looking at. HRW's native egui window is kept while it is useful, and is not the default home for new work.
+**Decision 20 — The conversation is the center; everything built is designed for VS Code (adopted v1.20, December 2, 2026).** Doug learns by asking questions, and the conversation with Claude in VS Code is where they are answered. So anything built for his learning, such as reports, views, labs, or a context channel, is designed to work inside VS Code, where that conversation is: it shows in a VS Code tab or editor, and it can hand Claude exactly what he is looking at. HRW's native window (egui then, GPUI since v1.24) is kept while it is useful, and is not the default home for new work.
 
 Doug, after the first question asked from a compilation report: *"It has taken me a while to come to terms with what now seems obvious: you are the center of gravity of my learning experience, not HRW. Anything which we create needs to be designed to work within VS Code, where you are."*
 
 **What it extends.** Decision 19 named VS Code as the hub where questions are answered. This decision moves what *causes* the questions there too, so that a question, its context and its answer share one window.
 
-**What it does not change.** Accuracy (Decision 7) binds every view wherever it is drawn, and every view still observes the run that simulates. Nor does it retire the egui window by decree: an egui pane goes only when its VS Code counterpart has proven better in use.
+**What it does not change.** Accuracy (Decision 7) binds every view wherever it is drawn, and every view still observes the run that simulates. Nor does it retire the native window by decree (egui then, GPUI since v1.24): a native pane goes only when its VS Code counterpart has proven better in use.
 
 **Decision 21 — HRW is an explanatory layer atop Rumoca's facts (adopted v1.22, December 4, 2026).**
 
@@ -413,7 +413,7 @@ Doug:
 
 **The boundary, by example.** *"These three DAE equations were added by DAE construction from bindings"* is upper-layer: each carries Rumoca's own `binding_equation` origin. *"DAE equation 40 came from flat equation 37"*, inferred from order and matching spans, would plant a fact in the lower layer that Rumoca never recorded — a fiction, however often the inference happens to be right — and the answer is to have DAE construction record it.
 
-**Whom it serves.** The layer serves Doug in the reports and in egui, and it serves Claude: the same derived structure that makes a view teach is what lets an answer in the conversation be precise. So it is designed to be read by both — a statement Claude computes for a view is one Claude can cite.
+**Whom it serves.** The layer serves Doug in the reports and in the native window (egui then, GPUI since v1.24), and it serves Claude: the same derived structure that makes a view teach is what lets an answer in the conversation be precise. So it is designed to be read by both — a statement Claude computes for a view is one Claude can cite.
 
 **What it extends and what it narrows.** It extends Decision 7: a derived view already had to declare itself as derived; this decision says such views are the point. It narrows Decision 19, whose test read as forbidding explanation in HRW, and clarifies Decision 8, whose ban on inference stands — beside the artifact, never instead of it. **It does not loosen accuracy in any way**: a false statement in the upper layer teaches something false exactly as a fiction in the lower one does.
 
@@ -468,6 +468,8 @@ Codegen and templates (the MiniJinja rendering path) is studied when web deploym
 Definition of done for every specimen: compiles and runs equivalently in both System Modeler and Rumoca. Two disciplines follow. First, write to the portable Modelica subset — no Wolfram-flavored conveniences; Rumoca is tested against MSL 4.1.0 and is younger than System Modeler, and the constraint is a feature, forcing the modeling toward the standard's core semantics. Second, fix the comparison protocol before the first comparison: identical solver tolerances, identical initial conditions, explicit `experiment` annotations, and an agreed agreement metric (relative error on state trajectories; event-time differences). Sharper cross-checks are available through the Wolfram `SystemModel*` family — linearizing the same specimen in both toolchains and comparing A-matrices beats eyeballing trajectories, and exercises the Wolfram Language goal simultaneously.
 
 ### 4.4 The observatory
+
+*(Written for the egui window. Since v1.24 the window is GPUI, and the egui window was deleted on December 11, 2026, so the `egui_graphs` and `egui_plot` panes named below are history.)*
 
 Shape follows the pipeline: a file picker over the System Modeler export directory; a pipeline panel with one stage per phase, each exposing its IR to a generic serde-value tree inspector (the single highest-value widget — one inspector, pointed at every stage); an egui_graphs pane (petgraph-backed; hierarchical layout) for connection and dependency structure; custom-painter views for the bipartite matching and BLT spy plot; and an egui_plot pane fed by simulation buffers (immediate mode matches the step-and-render loop; ring-buffer or decimate for dense stiff output; linked axes for stacked state plots).
 

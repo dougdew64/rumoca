@@ -19,7 +19,7 @@
 //! | [`theme`] | colours, all from `hrw::colors`, and fonts |
 //! | [`widgets`] | button, menu item, slider, tooltip |
 //!
-//! How GPUI works, for a reader who knows egui or Qt, is at the top of [`window`].
+//! How GPUI works, for a reader who knows Qt, is at the top of [`window`].
 
 pub mod frame;
 pub mod markdown;

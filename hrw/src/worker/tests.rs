@@ -4520,8 +4520,8 @@ fn simulate_specimen_headless_produces_trajectories() {
 ///
 /// They were kept rather than deleted because they were built for a reported
 /// failure — Doug, 2026-09-25, could not verify one of lecture 1's solver
-/// claims, because egui_plot's three-place default rendered a 1e-4 step as
-/// `0.000`. The step size is on a log axis for the same reason.
+/// claims, because egui_plot's three-place default (in the egui window, deleted
+/// 2026-12-11) rendered a 1e-4 step as `0.000`. The step size is on a log axis for the same reason.
 ///
 /// # What this asserts, and what would otherwise pass
 ///

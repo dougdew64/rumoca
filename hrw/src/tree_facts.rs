@@ -5,10 +5,11 @@
 //! (charter §4.4). Everything it can say beyond the value itself arrives in
 //! [`TreeOptions`], and the functions here combine the two.
 //!
-//! These lived in the egui tree (`crate::tree`) and in `App` until 2026-12-10. They were
-//! moved unchanged, so that both windows ask the same functions and the answers outlive
-//! egui. [`TreeSource`] gathers a compile's inputs to them, and [`visible_rows`] lists
-//! the rows of a tree that is partly open; the GPUI window (`hrw/gpui`) uses both.
+//! These lived in the egui window's tree and its app state until 2026-12-10. They were
+//! moved unchanged, so that both windows asked the same functions and the answers outlived
+//! egui (deleted 2026-12-11). [`TreeSource`] gathers a compile's inputs to them, and
+//! [`visible_rows`] lists the rows of a tree that is partly open; the GPUI window
+//! (`hrw/gpui`) uses both.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -104,11 +105,13 @@ pub struct TreeOptions<'a> {
     pub path_equations: Option<&'a crate::equation_text::Rendered>,
     /// Scroll this node into view and open everything above it, for one frame.
     ///
-    /// The "jump to the followed identifier" control. Set for a single frame:
-    /// forcing the ancestors open also *stores* that state in egui, so once the
-    /// jump has happened the headers stay open on their own and the user can
-    /// collapse them again. Held longer, it would pin the scroll and take the
-    /// headers out of the user's hands — the complaint that sank "Reveal
+    /// The egui window's "jump to the followed identifier" control (that window was
+    /// deleted 2026-12-11; nothing in this crate or the GPUI window reads this field
+    /// now, which keeps its own found row in `hrw/gpui/src/tree_view.rs`). It was set
+    /// for a single frame: forcing the ancestors open also *stored* that state in egui,
+    /// so once the jump had happened the headers stayed open on their own and the user
+    /// could collapse them again. Held longer, it would have pinned the scroll and taken
+    /// the headers out of the user's hands — the complaint that sank "Reveal
     /// identifiers" as a mode.
     pub jump_to: Option<&'a [Seg]>,
     /// The row a node link pointed at, washed in [`colors::JUMP_FILL`] so it is

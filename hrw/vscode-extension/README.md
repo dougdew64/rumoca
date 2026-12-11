@@ -118,7 +118,7 @@ can never tear.
 |---|---|
 | Debug button does nothing, "HRW Bridge" channel silent | Not built or not installed — the steps above |
 | Channel says *"No .hrw-bridge directory found"* | The workspace folder is wrong. **Open the repository root, not `hrw/`** |
-| Breakpoint arms but never hits | Wrong launch config — use **`Debug HRW Observatory (cppvsdbg)`**, and launch it from the dropdown rather than rust-analyzer's Debug CodeLens |
+| Breakpoint arms but never hits | Wrong launch config — use **`Debug HRW (GPUI window)`**, and launch it from the dropdown rather than rust-analyzer's Debug CodeLens |
 | Locals show `<optimized out>` | The crate under study needs `opt-level = 0` in the workspace `Cargo.toml` |
 
 ## Developing it
@@ -140,7 +140,7 @@ asserts on literals it built itself — which is what the untestable layer force
 ## Further reading
 
 - 👤 [`../docs/setup-windows.md`](../docs/setup-windows.md) — the full machine setup; this
-  extension is steps 7 and 8
+  extension is step 7
 - 👤 [`../docs/architecture.md`](../docs/architecture.md) §8 — how live trace works end to
   end, and why each launch-config setting is not optional
 - [`../docs/debug-set-sites.md`](../docs/debug-set-sites.md) — the table mapping an IR field

@@ -1,8 +1,9 @@
-//! **The compilation report's Simulation tab** — the page's counterpart of live HRW's
-//! `App::simulation_pane`, from `simulation_view::to_json` (Doug, 2026-12-04: the report
-//! takes egui's tabs, Simulation included).
+//! **The compilation report's Simulation tab** — the page's counterpart of the window's
+//! Simulation tab (`gpui/src/window/run.rs`, `gpui/src/plots.rs`), from
+//! `simulation_view::to_json` (Doug, 2026-12-04: the report takes the window's tabs,
+//! egui's then, Simulation included).
 //!
-//! Laid out as egui lays it out: the trajectory plot, then *Solver diagnostics* — the step
+//! Laid out as the window lays it out: the trajectory plot, then *Solver diagnostics* — the step
 //! size on a log axis and the BDF order, each step held flat over the interval it covered
 //! and an overshoot's discarded tail dashed (`plot_labels::run_drawings`) — or the note
 //! that the backend reports no steps. The three plots share one x span and one y-axis
@@ -13,8 +14,8 @@
 //! trajectory's, which follows `plot_labels::trajectory_label`'s format, published as
 //! decimal places.
 //!
-//! What egui has that the page does not is live: the stop-time slider and tolerance menu
-//! start runs; the page states what its run used.
+//! What the window has that the page does not is live: the stop-time slider, the
+//! tolerance menu and ▶ start runs; the page states what its run used.
 
 /// Styles for the tab.
 pub const PLOT_CSS: &str = r#"
@@ -43,7 +44,7 @@ pub const PLOT_CSS: &str = r#"
 "#;
 
 /// The drawing script: `window.hrwDrawSimulation(box, sim)`; `box._follow(name)` draws the
-/// followed series as egui does (gold, three pixels wide).
+/// followed series as the window does (gold, three pixels wide).
 pub const PLOT_JS: &str = r#"
 (function () {
   'use strict';
@@ -75,7 +76,8 @@ pub const PLOT_JS: &str = r#"
     const a = Math.abs(v);
     return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(1) : String(+v.toPrecision(6));
   };
-  // egui's shared y-axis width (`SIM_Y_AXIS_WIDTH`), so the plots' x axes line up.
+  // One y-axis width for every plot (the window's is `LEFT` in `gpui/src/plots.rs`,
+  // 64 too), so the plots' x axes line up.
   const LEFT = 64, RIGHT = 12, TOP = 8, BOTTOM = 26;
 
   window.hrwDrawSimulation = function (box, sim) {
@@ -160,7 +162,7 @@ pub const PLOT_JS: &str = r#"
         tip.style.top = Math.min(py + 14, b.height - tip.offsetHeight - 4) + 'px';
       });
       holder.addEventListener('mouseleave', () => { tip.hidden = true; for (const q of plots) q.cursorAt(null); });
-      // The x axes move together, as egui's linked axes do.
+      // The x axes move together, as the window's plots share one time axis.
       holder.addEventListener('wheel', (ev) => {
         ev.preventDefault();
         const b = holder.getBoundingClientRect();

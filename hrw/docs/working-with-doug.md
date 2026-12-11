@@ -95,7 +95,7 @@ paragraph was written about.
 
 ### The background he brings
 
-**Decades of C, C++ and Java. New to Rust, and had never written egui code.** He understands
+**Decades of C, C++ and Java. New to Rust and to GPUI** (and had never written egui code, HRW's first UI). He understands
 systems programming deeply — threads, memory, build systems — so the gap is never concepts,
 it is **idiom**.
 
@@ -106,8 +106,8 @@ C++ standard it arrived in and the one place the translation is loose, live in
 [`rust-for-cpp-readers.md`](rust-for-cpp-readers.md) — **that file is their one home; do not
 rebuild a table here.** The shape of it: `Option` ≈ `std::optional`, `Result` ≈ `std::expected`,
 a data-carrying `enum` ≈ `std::variant`, static traits ≈ **concepts**, `dyn` ≈ `virtual`.
-**Lifetimes have no analogue and are the one genuinely new thing.** For egui's immediate mode,
-the contrast is **no retained widget tree**, against Qt.
+**Lifetimes have no analogue and are the one genuinely new thing.** For GPUI, the window's
+UI since 2026-12-10, the top of `gpui/src/window.rs` explains it for a reader who knows Qt.
 
 *(This said `trait` → "a Java interface" and contrasted egui with "Swing/Qt" until 2026-11-07 —
 seven weeks after `CLAUDE.md` and `rust-for-cpp-readers.md` moved to C++, so two files on the
@@ -153,7 +153,7 @@ idea lands, and a beginner reading six threads keeps none.
 
 **Note the asymmetry that makes this cheap to get wrong:** detail costs Claude nothing to add
 and costs Doug attention to filter, so the pressure is always toward more. Being new to
-Modelica compilers is *not* the same as the Rust/egui gap above — there the gap is idiom and
+Modelica compilers is *not* the same as the Rust/GPUI gap above — there the gap is idiom and
 he can be given the terse idiomatic answer. **Here he lacks the concepts, so terseness has to
 buy simplicity rather than density.**
 
@@ -281,7 +281,7 @@ lost by not recording the comparison**, which is why the rule costs nothing.
 are part of "done":
 
 1. **Tests** covering the new or changed behaviour.
-2. **Comments** that bridge C++/Java understanding to Rust/egui idiom, saying what *and why*.
+2. **Comments** that bridge C++/Java understanding to Rust/GPUI idiom, saying what *and why*.
 3. **`architecture.md`** updated when module structure, data flow or a design decision moves.
 
 **The source is itself a learning artifact.** Doug, 2026-07-28, correcting a framing that had
@@ -295,10 +295,10 @@ never license leaving code unclear.
 Purely cosmetic work — label spacing, positioning — is time not spent on the mission; flag it
 and suggest redirecting. Doug caught himself doing exactly this and named it.
 
-**When BUILDING, prefer Rust/egui over VS Code *extension* code — a rule about where Claude builds
+**When BUILDING, prefer Rust (`hrw/src`, and the GPUI window; egui until 2026-12-11) over VS Code *extension* code — a rule about where Claude builds
 reliably, and NEVER about where a feature belongs.** The deep-link effort took five commits and
 several approaches and failed; VS Code extension work here is fragile and reduces Claude to
-guess-and-check, while Rust/egui work is where Claude is effective. The breakpoint bridge stays,
+guess-and-check, while Rust work is where Claude is effective. The breakpoint bridge stays,
 and extension code is written only where editor integration genuinely requires it.
 
 **RESCOPED 2026-11-07, because its old wording pointed the wrong way.** It said *"new functionality

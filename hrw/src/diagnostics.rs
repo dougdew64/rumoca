@@ -5,8 +5,8 @@
 //! from Explorer there is frequently no stderr anyone reads. Twice now that has
 //! cost real diagnostic time — a panic on clicking an identifier, and an
 //! `exit code 101` from egui-wgpu's staging buffer during a long debugger
-//! pause. Both were eventually solved, but only because the failure happened to
-//! be re-creatable; a crash in the paint path or one depending on window state
+//! pause (both in the egui window, deleted 2026-12-11). Both were eventually
+//! solved, but only because the failure happened to be re-creatable; a crash in the paint path or one depending on window state
 //! would have left nothing but a description of what was clicked.
 //!
 //! This module writes that evidence to disk instead.
@@ -23,7 +23,8 @@
 //!
 //! A panic message and backtrace say **where** the process died. They rarely say
 //! **why the app was there.** Reconstructing that from a user's sentence is the
-//! expensive part, and every field of it already lives in `App`:
+//! expensive part, and every field of it already lives in the window's state
+//! (`HrwWindow::snapshot`, in `hrw/gpui/src/window/question.rs`):
 //!
 //! - the assembled noun — what was pointed at, what was being followed;
 //! - the specimen, model, stage tab and detail view;
@@ -37,8 +38,9 @@
 //!
 //! 1. **`crash-<utc>.json`** — written from a panic hook. Complete: panic
 //!    message, location, backtrace, app snapshot, recent actions, log tail.
-//!    Rust's `exit code 101` is a panic, so this covers the egui-wgpu class of
-//!    failure as well as our own bugs. **The newest three are kept**; see
+//!    Rust's `exit code 101` is a panic, so this covers a renderer's panic (the
+//!    egui-wgpu class of failure, then; the GPUI window also draws with wgpu) as
+//!    well as our own bugs. **The newest three are kept**; see
 //!    [`MAX_CRASH_FILES`]. **Not written under `cargo test`** — see
 //!    [`write_crash_file`], which explains why that mattered.
 //! 2. **`crashes.log`** — one line per crash, appended forever and never
@@ -101,9 +103,9 @@
 //!
 //! ## Design constraints worth knowing before editing
 //!
-//! - **A panic hook cannot borrow `App`.** It is `'static + Send + Sync` and
-//!   runs on whichever thread panicked. So the app pushes a snapshot into a
-//!   global here each frame, and the hook reads that global.
+//! - **A panic hook cannot borrow the window.** It is `'static + Send + Sync` and
+//!   runs on whichever thread panicked. So the window pushes a snapshot into a
+//!   global here each time it draws, and the hook reads that global.
 //! - **The hook must never panic**, or the process aborts and we lose the file
 //!   we were trying to write. Every step is fallible-and-ignored: `try_lock`
 //!   rather than `lock` (a panic *while the app holds the lock* would otherwise
@@ -152,7 +154,7 @@ impl Event {
     }
 }
 
-/// Everything the panic hook needs, reachable without touching `App`.
+/// Everything the panic hook needs, reachable without touching the window.
 struct Diag {
     build: Value,
     /// The most recent per-frame app snapshot. `None` before the first frame —
@@ -332,12 +334,13 @@ pub fn record_log(level: &str, message: &str) {
     with_diag(|d| push_capped(&mut d.log, event, MAX_LOG));
 }
 
-/// Replace the app-state snapshot. Called every frame from `ui()`.
+/// Replace the app-state snapshot. Called each time the window draws (the GPUI
+/// window's `record_session`, from `render`).
 ///
-/// Every frame, not throttled: the whole value of the snapshot is that it
+/// Every draw, not throttled: the whole value of the snapshot is that it
 /// describes the state *at the instant of the crash*, and a stale one would
 /// misdirect exactly when it matters most. The cost is a few dozen small
-/// allocations per frame, which is far below what an egui frame already spends
+/// allocations per draw, which is far below what a draw already spends
 /// laying out text.
 pub fn set_snapshot(snapshot: Value) {
     with_diag(|d| d.snapshot = Some(snapshot));
@@ -763,8 +766,10 @@ fn build_info() -> Value {
         "target_os": std::env::consts::OS,
         "target_arch": std::env::consts::ARCH,
         // The graphics backend override. `WGPU_BACKEND=gl` is what stopped
-        // egui-wgpu losing its device during long debugger pauses, so its
-        // presence or absence is load-bearing for a whole class of crash.
+        // egui-wgpu (the egui window's renderer, deleted 2026-12-11) losing its
+        // device during long debugger pauses, so its presence or absence was
+        // load-bearing for a whole class of crash. The GPUI window also draws
+        // with wgpu on Linux, so it is still recorded.
         "wgpu_backend": std::env::var("WGPU_BACKEND").unwrap_or_else(|_| "<unset>".to_owned()),
     })
 }

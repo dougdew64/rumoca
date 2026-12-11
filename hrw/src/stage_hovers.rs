@@ -1,8 +1,9 @@
 //! **What each stage tab says it is**, on hover: one text per stage, read by every
 //! window that has a tab row.
 //!
-//! The texts lived in the egui tab row's drawing code until 2026-12-10, where the GPUI
-//! window (charter v1.24) could not read them; they were moved here unchanged.
+//! The texts lived in the egui window's tab row drawing code until 2026-12-10, where the
+//! GPUI window (charter v1.24) could not read them; they were moved here unchanged, and
+//! the egui window was deleted on 2026-12-11.
 
 use crate::worker::StageKind;
 

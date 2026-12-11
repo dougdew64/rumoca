@@ -48,9 +48,9 @@ pub struct LabStation {
     pub heading: String,
     /// Byte offset of the heading's line start, **in the text it was parsed from**.
     ///
-    /// The pane splits the document here and lets egui compute the scroll position from
-    /// the resulting cursor — see `LabState::render_split`, which also carries why a byte
-    /// offset cannot be turned into a pixel position by arithmetic.
+    /// The egui window's lab pane split the document here to scroll to a station; HRW
+    /// stopped showing labs on 2026-12-04 and that window was deleted on 2026-12-11, so
+    /// no pane reads this now.
     ///
     /// Offsets are measured against the **stripped** text (`lab::strip_html_comments`),
     /// which is what the pane renders. `lab::tests_comment_stripping::offsets_are_measured_against_the_stripped_text`

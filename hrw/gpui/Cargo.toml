@@ -1,5 +1,5 @@
 # HRW's native window, drawn with GPUI (charter Decision 6, v1.24; `hrw/DECISIONS.md`,
-# 2026-12-10). It replaces the egui window one view at a time.
+# 2026-12-10). It replaced the egui window, which was deleted on 2026-12-11.
 #
 # **A workspace of its own, on purpose.** GPUI follows current stable Rust and does not
 # build on the nightly the Rumoca workspace pins, so this one has its own
@@ -19,7 +19,7 @@ gpui = "0.3.0"
 # Wayland only on Linux: the `x11` feature also needs Fedora's libxkbcommon-x11-devel.
 gpui_platform = { version = "0.3.0", features = ["wayland"] }
 futures = "0.3"
-# Already built for HRW's egui window; the notes are Markdown.
+# HRW itself uses it too (for its pages); the notes are Markdown.
 pulldown-cmark = { version = "0.13", default-features = false }
 serde_json = "1"
 unicode-segmentation = "1"

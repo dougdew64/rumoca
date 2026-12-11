@@ -1,7 +1,7 @@
 //! **What went wrong, as a list of things to draw.** A stage that refused leaves an
 //! `error` object in its value; [`blocks`] turns it into headings, facts and diagnostics.
-//! The egui window (`crate::error_summary`) and the GPUI window (`hrw/gpui`) both draw
-//! this list, so they cannot describe one failure differently.
+//! The GPUI window (`hrw/gpui/src/window/stage.rs`) draws this list; until 2026-12-11 the
+//! egui window drew it too, so the two could not describe one failure differently.
 //!
 //! Nothing is synthesised: a key the compiler did not write makes no block.
 

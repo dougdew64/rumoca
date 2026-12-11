@@ -88,7 +88,7 @@ pub struct Lane {
 /// # A pure function, deliberately
 ///
 /// `Lanes::upto` takes frames and a cursor and returns data. Nothing here touches
-/// `egui`, so the interesting part is testable without a harness — the response to
+/// drawing, so the interesting part is testable without a harness — the response to
 /// custom-painted views being the least reachable surface in the project
 /// (`CLAUDE.md`: *move a computation out before adding one in*).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -344,8 +344,8 @@ impl ConnectionAnimation {
         })
     }
 
-    /// **The report's form** (Decision 20): every frame's text and its lanes so far, from
-    /// the functions egui draws with.
+    /// **The report's form** (Decision 20): every frame's text and its lanes so far. The
+    /// GPUI window's replay draws from it too (`hrw/gpui/src/views/replay.rs`).
     pub fn to_json(&self) -> serde_json::Value {
         use serde_json::json;
         json!({

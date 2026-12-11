@@ -4,9 +4,11 @@
 that were true but unrecorded, and would otherwise survive only in a commit message.
 **Status:** running log, appended as findings appear. Not authority for anything; each entry
 points at where the fact actually lives.
-**Read when:** writing a UI test (the harness facts change how you write one), **restructuring
+**Read when:** **restructuring
 code** (the mechanics section is hazards that already cost time), or looking for work the pause
 turned up but did not do.
+**The harness facts (H-rows) are about `egui_kittest` and the egui window, both deleted on
+2026-12-11.** They are history; the GPUI window's tests are `gpui/tests/window.rs`.
 
 **Append a finding the moment it is found, not at the end of a chunk.** The ones worth having
 are exactly the ones that feel too small to write down — a commit message records them where

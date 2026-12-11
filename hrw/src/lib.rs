@@ -456,14 +456,15 @@ pub fn byte_offset_to_line(source: &str, byte_offset: usize) -> u32 {
 /// breakpoint anchor, when a human is stepping the session in a debugger.
 ///
 /// **This is a race against the compositor, and 20 ms was losing it.** The sleep
-/// is the *only* window in which egui can draw the frame that was just sent:
+/// is the *only* time in which HRW's window can draw the frame that was just sent:
 /// once `live_trace_breakpoint` is reached, `cppvsdbg` freezes every thread
 /// including the UI's, so whatever is on screen at that instant stays there for
 /// as long as the user is stopped. A 60 Hz vsync interval is **16.7 ms**, so a
-/// 20 ms budget gave egui barely one frame period to wake, drain the channel and
+/// 20 ms budget gave the window barely one frame period to wake, drain the channel and
 /// complete a paint — starting from wherever it happened to be in its own cycle.
 ///
-/// **Measured 2026-08-08** (`docs/ideas.md` #73): stepping `ProportionalLoop`,
+/// **Measured 2026-08-08** (`docs/ideas.md` #73), in the egui window (deleted
+/// 2026-12-11; the GPUI window has the same race): stepping `ProportionalLoop`,
 /// the screen was in step at frames 3 and 12 and **one frame behind at frame
 /// 11**. An intermittent lag is worse than a constant one, because a lab cannot
 /// describe it and a learner reads it as their own mistake.
@@ -647,7 +648,7 @@ mod tests_live_delay {
     /// 150 ms rather than merely pinning the number someone happened to pick.
     const VSYNC_60HZ: std::time::Duration = std::time::Duration::from_micros(16_667);
 
-    /// **A stepped session must give egui several frame periods, not one**
+    /// **A stepped session must give the window several frame periods, not one**
     /// (`docs/ideas.md` #73).
     ///
     /// The sleep in `LiveTrace::push` is the only window in which the frame just
@@ -666,7 +667,7 @@ mod tests_live_delay {
         let stepped = super::live_frame_delay(true);
         assert!(
             stepped >= VSYNC_60HZ * 4,
-            "a stepped frame delay of {stepped:?} leaves egui too little room to \
+            "a stepped frame delay of {stepped:?} leaves the window too little room to \
              finish a paint before the anchor freezes the UI thread; it must clear \
              several 60 Hz vsync intervals ({VSYNC_60HZ:?} each)"
         );

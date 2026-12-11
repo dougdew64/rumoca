@@ -244,10 +244,10 @@ pub(crate) fn flatten_view_name(v: FlattenView) -> &'static str {
 }
 
 /// **The label each sub-view's tab carries, in live HRW and in the compilation report**
-/// (Doug, 2026-12-04: the report takes egui's tabs, with the same names in the same
-/// order). One function per stage beside its `*_view_name` slug, so a label cannot be
-/// spelled one way in egui's row and another on the page. A trailing ▶ means the view
-/// animates.
+/// (Doug, 2026-12-04: the report takes the window's tabs, then egui's, with the same
+/// names in the same order). One function per stage beside its `*_view_name` slug, so a
+/// label cannot be spelled one way in the window's row and another on the page. A
+/// trailing ▶ means the view animates.
 pub(crate) fn structural_view_label(v: StructuralView) -> &'static str {
     match v {
         StructuralView::Summary => "Summary",

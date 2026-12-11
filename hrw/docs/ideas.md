@@ -3945,7 +3945,7 @@ The lab is an utterance Claude composes; HRW supplies the exact noun. What earns
 #### Label which kind of learning a diagnostic offers
 
 Some of what is learnable here is about **HRW and Rust** — why materialising ten IR trees
-costs 7 GB is an engineering lesson, not a modelling one. Doug is learning Rust and egui too
+costs 7 GB is an engineering lesson, not a modelling one. Doug is learning Rust and GPUI too (egui when written)
 ([[user_role]]), so that is not worthless. But **say which kind it is at the outset**, so a
 week does not disappear into allocator behaviour when the goal was Pantelides.
 
@@ -6042,8 +6042,9 @@ and the matching animation is a matrix that wants width. Dragging to the 15 % fl
 
 - **The divider is draggable, 15–75 %** (`SplitState`, `#59`). A scene where the reader mostly
   watches can run at 15/85 today.
-- **`main.rs --half`** sizes HRW to half-width, full-height, and exists for exactly this
-  side-by-side arrangement.
+- **`main.rs --half`** sized HRW to half-width, full-height, for exactly this side-by-side
+  arrangement. *(Both this and `SplitState` were the egui window's, deleted 2026-12-11; the
+  GPUI window has a draggable divider and no `--half`.)*
 - **The lab is a Markdown file.** Reading it outside HRW is possible — but `hrw://` links stop
   working, which is precisely what `#73` and the breakpoint links just made load-bearing.
 
@@ -6185,7 +6186,7 @@ this project.
 - **Do not record your own navigation.** The classic history bug: Back pushes a new entry and
   Forward becomes unreachable. Needs an explicit suppression flag, and a test for it.
 - **Ships with a headless test.** This is behaviour, not config, and every part of it is reachable
-  from `egui_kittest` — assert that a jump then Back restores stage *and* sub-view, that Forward
+  from the window's tests (`gpui/tests/window.rs`; `egui_kittest` when written) — assert that a jump then Back restores stage *and* sub-view, that Forward
   returns, and that Back at the start is disabled rather than absent.
 
 ### The lab-navigation case is NOT this, and was solved without it (2026-08-17)
@@ -6812,7 +6813,7 @@ metric the overview rule replaces a line budget with. `connect-expansion` had th
 
 **What is missing.** The 2026-09-22 work made every *text* HRW draws a referent: highlight it,
 right-click, *"Point at selection"*. Graphics are not covered, because the gesture rests on a text
-selection — `pointing::region` asks egui for the selected characters, and a spy-plot cell, an
+selection — the window supplies the selected characters (egui did when written; `gpui/src/selection.rs` now), and a spy-plot cell, an
 incidence mark, a canvas node or a plotted curve has none. Today a question about one of those is
 still described in words, which is the friction the text work removed everywhere else.
 
@@ -7218,7 +7219,7 @@ Doug alone**, for now (he corrected "folks" the same day).
   specimen, generating its report and a **walk-through** (an ordered list of stops, each a stage
   and path in that report with a sentence or two), and the answer is **kept in the guide under a
   disclosure triangle at the passage asked about**, as answers accumulate in the ila textbook.
-- **HRW, the egui app, experiments.** Change a model and watch the compiler respond: step an
+- **HRW's window experiments** (the egui app when this was raised; GPUI since 2026-12-10). Change a model and watch the compiler respond: step an
   algorithm, set a breakpoint in a phase (Decision 6: *"Your model, their phase, your breakpoint"*),
   and, eventually, compare two compiles of a model and its variant side by side, which HRW lacks.
   It evolves **later**, once the guide shows what the lab must answer (Doug, 2026-12-03).

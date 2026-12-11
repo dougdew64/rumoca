@@ -144,7 +144,8 @@ fn enclosing_paths(name: &str) -> Vec<&str> {
 }
 
 /// A mention placed on its line, for drawing: 1-based line, and the offsets
-/// within that line in bytes (egui) and UTF-16 units (the pages' JavaScript).
+/// within that line in bytes (the GPUI window's source panel) and UTF-16 units (the
+/// pages' JavaScript).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlacedMention {
     /// Byte offset of the mention in the file, as in [`SourceMention::start`].
@@ -337,7 +338,7 @@ mod tests {
     }
 
     #[test]
-    fn placing_counts_utf16_for_the_pages_and_bytes_for_egui() {
+    fn placing_counts_utf16_for_the_pages_and_bytes_for_the_window() {
         let text = "a \u{2192} R\nR.p\n";
         let mentions = vec![
             SourceMention {

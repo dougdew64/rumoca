@@ -128,7 +128,7 @@ what Julia/SciML, CasADi or a code generator would be doing.
 
 - **The interoperability framing names computational consumers**: Julia/SciML, Python/JAX/
   CasADi/PyTorch, embedded targets, WASM. **Not GUIs.** So mission alignment is real, and it
-  does *not* by itself argue for merging an egui app into their repository. **The deliverable
+  does *not* by itself argue for merging a GUI app (HRW's window, egui then and GPUI now) into their repository. **The deliverable
   ordering above stands** — HRW remains the item with a maintenance cost attached.
 - Alignment of *mission* is not agreement about *scope*. It makes the conversation easy to
   start; it does not pre-decide where it ends.

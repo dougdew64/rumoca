@@ -410,12 +410,13 @@ impl TarjanAnimation {
         (closed, notes)
     }
 
-    /// **The report's form** (Decision 20): the graph as egui lays it out
-    /// (`equation_world_pos`, the dependency edges, labels truncated as egui truncates
-    /// them), and per frame its text and its state — each node's closed block
-    /// (`scc_membership`) or whether it is on the stack, the node being visited, and the
-    /// edge the step is on, in egui's colour for it. For each followable name, the nodes
-    /// egui rings in gold (`equation_mentions`, egui's rule).
+    /// **The report's form** (Decision 20): the graph's layout (`equation_world_pos`,
+    /// the dependency edges, labels truncated), and per frame its text and its state —
+    /// each node's closed block (`scc_membership`) or whether it is on the stack, the
+    /// node being visited, and the edge the step is on, in its colour. For each
+    /// followable name, the nodes ringed when it is followed (`equation_mentions`'s
+    /// rule). The GPUI window's replay draws the graph from this too
+    /// (`hrw/gpui/src/views/replay.rs`).
     pub fn to_json(&self, followable: &[String]) -> serde_json::Value {
         use serde_json::json;
         let [r, g, b, _] = crate::colors::ANIM_EXPLORE.parts();
@@ -784,8 +785,9 @@ mod tests {
 
     /// **Each node is mapped to the component that closed over it.**
     ///
-    /// Could not be written before `scc_membership` left `draw_graph`: the map
-    /// was built inside the painter, and `egui_kittest` cannot reach a canvas.
+    /// Could not be written before `scc_membership` left the egui window's
+    /// painter: the map was built there, and `egui_kittest` could not reach a canvas
+    /// (nor can the GPUI window's tests, which find elements by name).
     /// It decides what colour every node is drawn in, so a wrong map is a wrong
     /// picture with nothing on screen admitting it.
     #[test]

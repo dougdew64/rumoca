@@ -266,8 +266,9 @@ impl ReductionAnimation {
 
     /// **One frame's text**, composed once (charter Decision 20): live HRW draws it, and
     /// the compilation report receives it (`to_json`). `heading` is the record's line (or
-    /// the opening frame's), `strong` whether egui draws it bold, `details` the weak lines
-    /// under it, `running` the line under those.
+    /// the opening frame's), `strong` whether the report draws it bold (the GPUI window
+    /// does not read it), `details` the weak lines under it, `running` the line under
+    /// those.
     pub(crate) fn frame_text(&self, cursor: usize) -> FrameText {
         let record = match self.playback.frames().get(cursor) {
             Some(ReductionStep::Record(record)) => Some(record),
@@ -289,7 +290,7 @@ impl ReductionAnimation {
                     // Absent rather than zero: a size nobody published is not a size of 0.
                     _ => "The payload carries no size for the raw system.".to_owned(),
                 });
-                // The opening frame's size line is a plain label in egui, not weak.
+                // The opening frame's size line is plain text, not weak.
                 text.details_weak = self.before.is_none();
             }
             Some(record) => {
@@ -347,7 +348,7 @@ impl ReductionAnimation {
     }
 
     /// **The report's form** (Decision 20): every frame's text, from [`Self::frame_text`],
-    /// and the frame interval egui starts at.
+    /// and the frame interval playback starts at.
     pub fn to_json(&self) -> Value {
         serde_json::json!({
             "interval": FRAME_INTERVAL,

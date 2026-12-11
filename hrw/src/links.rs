@@ -347,7 +347,8 @@ pub enum HrwLink {
     ///
     /// `CLAUDE.md`'s *Claude can now look at the window* records the screenshot
     /// instrument as **the only one that sees the painter-drawn half of HRW** — tab
-    /// rows, matrices, animations — which `egui_kittest` cannot see at all. It drives
+    /// rows, matrices, animations — which `egui_kittest` could not see at all (in the
+    /// egui window, deleted 2026-12-11). It drives
     /// HRW by writing `hrw://` links to `.hrw-bridge/screenshot-request.json`, which go
     /// through the same `dispatch_hrw_link` a click does.
     ///
@@ -422,9 +423,10 @@ impl FloatingWindow {
         Self::ALL.into_iter().find(|w| w.slug() == slug)
     }
 
-    /// **The title egui paints, which is also the handle a test identifies it by.**
-    /// `egui::Window::new(title)` keys its area on the title, so this is the one string
-    /// that must match the call site — hence a single home for it.
+    /// **The title the window paints on the dialog** (`hrw/gpui/src/window/dialogs.rs`).
+    /// In the egui window (deleted 2026-12-11) it was also the handle a test identified it
+    /// by, since `egui::Window::new(title)` keyed its area on the title; the GPUI window's
+    /// tests find a dialog by `dialog:<slug>` instead.
     pub fn title(self) -> &'static str {
         match self {
             Self::Settings => "Settings",

@@ -1,16 +1,18 @@
 //! **The compilation report's replays** — the page's counterparts of live HRW's ▶ views
-//! (Doug, 2026-12-04: the report takes egui's tabs; the replays are step 4).
+//! (Doug, 2026-12-04: the report takes the window's tabs, egui's then; the replays are
+//! step 4).
 //!
-//! One player for all of them, laid out as egui's shared control row
-//! (`crate::animation_controls`): ▶ Play / ⏸ Pause, ⏮ Reset, ◀ Back, Step ▶, the frame
-//! label (`crate::frame_label`, sent per frame from Rust), and the speed in milliseconds,
-//! starting at the view's own interval. **Without egui's Debug button**: a live session
-//! drives a real run from a breakpoint, which is a live feature the report does not have.
+//! One player for all of them, laid out as the window's replay control row (egui's
+//! then, `gpui/src/views/replay.rs` now): ▶ Play / ⏸ Pause, ⏮ Reset, ◀ Back, Step ▶, the
+//! frame label (`crate::frame_label`, sent per frame from Rust), and the speed in
+//! milliseconds, starting at the view's own interval. **Without the window's Debug
+//! button**: a live session drives a real run from a breakpoint, which is a live feature
+//! the report does not have.
 //!
 //! Each replay's frames are composed in Rust (each animation's `to_json`), and a renderer
 //! here draws one frame; the player owns the cursor.
 
-/// The frame labels egui shows for a replay of `n` frames (`crate::frame_label`).
+/// The frame labels for a replay of `n` frames (`crate::frame_label`).
 pub fn frame_labels(n: usize) -> Vec<String> {
     (0..n)
         .map(|i| crate::frame_label(i, n, crate::LiveState::Idle))
@@ -163,9 +165,9 @@ pub const REPLAY_JS: &str = r#"
     return e;
   }
 
-  // **BLT ▶'s graph** (`tarjan_anim::to_json`), drawn once in `keep` as egui lays it out —
-  // nodes on egui's grid, the dependency edges faint — with pan and zoom as on egui's
-  // canvas (drag, scroll, double-click to fit). `_frame(f)` colours it for one frame.
+  // **BLT ▶'s graph** (`tarjan_anim::to_json`), drawn once in `keep` as the data lays it
+  // out — nodes on `tarjan_anim`'s grid, the dependency edges faint — with pan and zoom
+  // (drag, scroll, double-click to fit). `_frame(f)` colours it for one frame.
   function graph(r, keep) {
     const frame = el('div', 'rp-graph');
     keep.append(frame);
@@ -247,7 +249,7 @@ pub const REPLAY_JS: &str = r#"
       }
       Array.from(labels.children).forEach((t, i) => { t.style.fill = hit.has(i) ? r.tracked_color : ''; });
     };
-    // *Find variable*: egui's gold ring on each node whose equation mentions the name.
+    // *Find variable*: a ring, as in the window, on each node whose equation mentions the name.
     frame._follow = function (name) { followed = name; if (current) frame._frame(current); };
     frame.classList.add('mx');
     return frame;
@@ -272,7 +274,7 @@ pub const REPLAY_JS: &str = r#"
       if (!keep._graph) keep._graph = graph(r, keep);
       keep._graph._frame(f);
     },
-    // **Tearing ▶** (`tearing_anim`): the step in egui's colour, the goal, what is torn
+    // **Tearing ▶** (`tearing_anim`): the step in its Rust-chosen colour, the goal, what is torn
     // and causal so far, the solve sequence, and the run-plan sentence.
     TearingAnim(r, i, into) {
       const f = r.frames[i];

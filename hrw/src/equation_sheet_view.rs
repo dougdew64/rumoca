@@ -1,17 +1,16 @@
 //! The **equation sheet** pane — the flattened model's equations and its
 //! variable classification, rendered from [`crate::equation_sheet::EquationSheet`].
 //!
-//! Split out of `app.rs` (see `docs/app-split-plan.md`). The pane renders and
-//! *reports*; it owns no policy. Both of its clickable surfaces — an equation
-//! row and a variable name — come back to `App` as a single [`SheetClick`],
-//! because egui delivers a press to one widget per frame, so two could never
-//! be reported together.
+//! Split out of the egui window's `app.rs` (see `docs/app-split-plan.md`; that window
+//! was deleted on 2026-12-11). What is here is the sheet's words and its page data
+//! ([`sheet_json`]); the GPUI window draws the sheet from that data
+//! (`hrw/gpui/src/views/sheet.rs`), and so does the compilation report.
 
 use crate::equation_sheet::EquationSheet;
 
 /// **What DAE construction made each equation from** (charter Decision 22), as the sheet
 /// shows it: the transformation's summary above the equations, and under the selected
-/// equation its input. Built by `App` from `crate::dae_construction::DaeConstruction`
+/// equation its input. Built by [`sheet_origins`] from `crate::dae_construction::DaeConstruction`
 /// and the flat equations' printed text; `None` when no construction trace was captured.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct SheetOrigins {
@@ -124,11 +123,11 @@ fn utf16(text: &str, byte: usize) -> usize {
     text[..byte].encode_utf16().count()
 }
 
-/// **The report's form of the sheet** (Decision 20): every sentence the egui pane draws,
+/// **The report's form of the sheet** (Decision 20): every sentence the sheet shows,
 /// from the same functions; each equation's lexical colouring
 /// (`source_tokens::colour_lines`); and, for each followable name, the identifier tokens
-/// egui highlights when it is followed (`source_view::identifier_is`, egui's rule), by
-/// equation, as UTF-16 spans.
+/// highlighted when it is followed (`source_view::identifier_is`, the rule the window's
+/// `source_view::name_ranges` also uses), by equation, as UTF-16 spans.
 pub(crate) fn sheet_json(
     sheet: &EquationSheet,
     origins: Option<&SheetOrigins>,

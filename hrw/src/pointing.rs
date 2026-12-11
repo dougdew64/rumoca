@@ -13,24 +13,22 @@
 //! the call site*, not one inferred afterwards from whichever stage tab happened to be showing —
 //! which is what `view.stage_view` gives, and which `tech-debt.md` records as an open defect.
 //!
-//! # The one non-obvious constraint
+//! # The egui window's one non-obvious constraint, and why the GPUI window does not have it
 //!
-//! **The text must be grabbed when the menu OPENS, never when the item is chosen.** egui clears a
-//! label selection on `any_pressed() && !any_hovered`; clicking a menu item is a press on the
-//! menu, so the selection dies at that press — before the item's `clicked()` fires at release.
-//! `Popup::context_menu` opens on `secondary_clicked()` (mouse-up), and nothing is pressed
-//! between the right-click and the menu appearing, so the selection is still live there.
+//! In the egui window (deleted 2026-12-11), **the text had to be grabbed when the menu OPENED,
+//! never when the item was chosen.** egui clears a label selection on
+//! `any_pressed() && !any_hovered`; clicking a menu item is a press on the menu, so the selection
+//! died at that press — before the item's `clicked()` fired at release. A test of that window
+//! pinned it, and went with it.
 //!
-//! All of that is pinned by
-//! `app::tests::a_right_click_on_a_selection_keeps_it_alive_and_copy_yields_the_text`, negative
-//! control included. **Re-run it at any egui bump**; the button this replaces exists in its
-//! awkward mouse-down form precisely because an assumption of this kind was wrong once.
+//! The GPUI window keeps the selection itself (`hrw/gpui/src/selection.rs`, a GPUI global), so
+//! its *Point at* reads the text when the item is chosen (`point_at_selection`, in
+//! `hrw/gpui/src/window/question.rs`), and the region it names is the text area the selection
+//! is in.
 //!
-//! # Render and report
+//! # What is here
 //!
-//! This module never touches `App` state. It reports what the reader did and `App` performs it —
-//! the fourth instance of that pattern here, and the reason the copy plumbing can stay in one
-//! place instead of being spread across every pane that wants to be pointed at.
+//! Only the origins: this module draws nothing and holds no window state.
 
 use crate::worker::StageKind;
 

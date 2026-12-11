@@ -1,8 +1,9 @@
 # Tech-debt plan — splitting `app.rs`, then the sweep's findings
 
 **Purpose:** the ordered plan for reducing `app.rs`, and the tech-debt work queued behind it.
-**Status:** live plan, opened 2026-08-19. **Read when:** starting any of this work, or tempted to
-add to `app.rs`.
+**Status:** opened 2026-08-19. **`app.rs` was the egui window's, and went with it on
+2026-12-11**, so the split itself is history. **Still live: §3b**, the rules for the queued
+`worker.rs` refactor (goal: bugs). **Read when:** starting that work.
 
 > **Two views this document discusses in detail no longer exist.** `alias_anim` and `ic_plan_anim`
 > were deleted on **2026-11-04**, along with `StructuralView::AliasAnim`, `InitView`,

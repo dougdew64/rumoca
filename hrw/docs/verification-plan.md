@@ -299,6 +299,10 @@ on a global mutex regardless, and going parallel would save about two seconds.
 
 ### 2. Headless UI testing with `egui_kittest` — the big one — CAPABILITY LANDED 2026-08-01
 
+> **Since 2026-12-11 this item is history.** `egui_kittest` and its tests went with the egui
+> window. The GPUI window's headless tests are `gpui/tests/window.rs` (they find drawn elements
+> by name and click them), and `gpui/examples/shot.rs` draws any view to a picture.
+
 **The item that attacks the actual bottleneck.** Doug is the sole verifier of 11,939 lines,
 and his attention-per-expectation is the scarce resource
 (`docs/ideas.md` #49).

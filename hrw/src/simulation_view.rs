@@ -1,12 +1,12 @@
 //! **The Simulation tab's content, computed once for live HRW and the compilation report**
-//! (charter Decision 20; Doug, 2026-12-04: the report takes egui's tabs, Simulation
-//! included).
+//! (charter Decision 20; Doug, 2026-12-04: the report takes the window's tabs, egui's
+//! then, Simulation included).
 //!
-//! Live HRW draws the trajectories and solver diagnostics with `egui_plot`
-//! (`App::simulation_pane`); the report draws them from [`to_json`]. The sentences either
-//! surface shows — the non-finite warning, the no-diagnostics note, the hover labels — are
-//! here or in `crate::plot_labels`, and both surfaces call them. What differs is what is
-//! live: egui's stop-time slider and tolerance menu start runs, and the report, which
+//! Both surfaces draw the trajectories and solver diagnostics from [`to_json`]: the
+//! report in `crate::report_plot`, the GPUI window in `gpui/src/plots.rs`. The sentences
+//! either surface shows — the non-finite warning, the no-diagnostics note, the hover
+//! labels — are here or in `crate::plot_labels`. What differs is what is live: the
+//! window's stop-time slider, tolerance menu and ▶ start runs, and the report, which
 //! starts nothing, states the settings its run used.
 //!
 //! **The report's run is a real one.** `hrw --report` compiles and then simulates on the
@@ -61,8 +61,8 @@ pub(crate) const STEP_AXIS: &str = "step size h  (log)";
 /// The BDF-order plot's y-axis label and series name, on both surfaces.
 pub(crate) const ORDER_AXIS: &str = "BDF order k";
 
-/// The report's legend heading over `n` trajectories. (egui's legend is its plot
-/// library's, which needs no heading.)
+/// The legend heading over `n` trajectories, on both surfaces. (It began as the report's
+/// alone: egui's legend was its plot library's, which needed no heading.)
 pub(crate) fn legend_heading(n: usize) -> String {
     format!(
         "{n} variable{} \u{2014} click a name to hide or show its curve",
@@ -106,7 +106,8 @@ pub(crate) fn x_span(data: &SimData) -> Option<(f64, f64)> {
     (lo.is_finite() && hi.is_finite() && lo < hi).then_some((lo, hi))
 }
 
-/// What the report's run used, in place of egui's controls.
+/// What the run used. The report shows it in place of the window's controls; the window
+/// shows it too, on the Simulation tab's Summary.
 pub(crate) fn settings_sentence(t_end: f64, tolerance: Option<f64>) -> String {
     format!(
         "Simulated to t = {t_end}, with {}.",
@@ -181,7 +182,7 @@ pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
 }
 
 /// A value for the page: finite as a number, otherwise `null` (JSON has no infinity),
-/// which the page leaves out of the curve, as egui_plot does.
+/// which the page leaves out of the curve, as the window does.
 fn finite(v: f64) -> Value {
     if v.is_finite() { json!(v) } else { Value::Null }
 }
@@ -190,15 +191,15 @@ fn finite(v: f64) -> Value {
 /// there is none (the compile stopped before solve lowering, say).
 ///
 /// - `settings`, `error`, `non_finite`: sentences, as above.
-/// - `times`, and per series its `name`, egui's `color` (`colors::series_color`), its
+/// - `times`, and per series its `name`, its `color` (`colors::series_color`), its
 ///   `values`, and the `segments` it is drawn in (broken at discontinuities when the model
-///   has them, `worker::discontinuity_segments`, as egui does).
+///   has them, `worker::discontinuity_segments`).
 /// - `x_span`, and `diagnostics`: per step its interval and hover label
 ///   (`plot_labels::solver_step_label`), and the drawn runs of step size (on a log axis,
 ///   `plot_labels::log_step`) and BDF order (`plot_labels::run_drawings`); or `null` and
 ///   the note, when the backend reported no steps.
 /// - `label`: the trajectory hover's format (`plot_labels::trajectory_label`), as decimal
-///   places, so the page prints exactly what egui prints.
+///   places, so the page prints exactly what the window prints.
 pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
     let Some(sim) = sim else {
         return json!({
@@ -302,9 +303,9 @@ mod tests {
         }
     }
 
-    /// **The run's data, with egui's sentences**: the settings the run used, the
-    /// non-finite warning egui shows (and the value itself left out of the curve), egui's
-    /// series colours, and each step's hover label from `plot_labels`.
+    /// **The run's data, with its sentences**: the settings the run used, the
+    /// non-finite warning (and the value itself left out of the curve), the series
+    /// colours, and each step's hover label from `plot_labels`.
     #[test]
     fn a_run_carries_its_settings_sentences_and_labels() {
         let steps = vec![
@@ -344,7 +345,7 @@ mod tests {
             j["series"][0]["color"],
             crate::colors::series_color(0).hex()
         );
-        // The page's words are egui's: the axes, and a legend sentence counting what it draws.
+        // The page's words are Rust's: the axes, and a legend sentence counting what it draws.
         assert_eq!(j["legend"], legend_heading(2));
         assert_eq!(j["diagnostics"]["step_axis"], STEP_AXIS);
         assert_eq!(j["diagnostics"]["order_axis"], ORDER_AXIS);

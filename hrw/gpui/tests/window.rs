@@ -174,8 +174,8 @@ fn check_panels(cx: &mut VisualTestContext, expected: f32, when: &str) {
     );
 }
 
-/// **The August 2026 defect, asked of this window.** In egui the left panel's contents
-/// pushed it away from the divider. Here no window width and no divider position may.
+/// **The August 2026 defect, asked of this window.** In the egui window (deleted
+/// 2026-12-11) the left panel's contents pushed it away from the divider. Here no window width and no divider position may.
 #[test]
 fn panels_follow_the_divider_at_every_width() {
     let mut app = app(0);
@@ -195,8 +195,8 @@ fn panels_follow_the_divider_at_every_width() {
     }
 }
 
-/// The reader's split survives a trip through a tiny window (egui's defect of
-/// 2026-08-16).
+/// The reader's split survives a trip through a tiny window (the egui window's defect
+/// of 2026-08-16).
 #[test]
 fn a_tiny_window_does_not_teach_the_divider_a_new_split() {
     let mut app = app(1);
