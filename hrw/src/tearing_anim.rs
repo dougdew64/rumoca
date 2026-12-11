@@ -385,6 +385,23 @@ impl Animated for TearingAnimation {
     fn seek(&mut self, n: usize) -> bool {
         self.playback.seek(n)
     }
+
+    fn sync_live(&mut self) {
+        self.playback.sync_live();
+    }
+
+    fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
+        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+        let bf = self.playback.frames().get(i)?;
+        let names = self.blocks.get(bf.block).cloned().unwrap_or_default();
+        let (icon, color, summary) = step_style(bf, &names);
+        let t = running_text(bf, &names);
+        Some(serde_json::json!({
+            "icon": icon, "color": hex(color), "heading": summary,
+            "torn": t.torn, "causal": t.causal, "sequence": t.sequence,
+            "run_plan": names.run_plan,
+        }))
+    }
 }
 
 /// Look a block-local index back up, degrading to the index itself rather than
@@ -639,16 +656,7 @@ impl TearingAnimation {
             "goal": GOAL,
             "goal_color": hex(crate::colors::ANIM_EXPLORE),
             "sequence_heading": SEQUENCE_HEADING,
-            "frames": self.playback.frames().iter().map(|bf| {
-                let names = self.blocks.get(bf.block).cloned().unwrap_or_default();
-                let (icon, color, summary) = step_style(bf, &names);
-                let t = running_text(bf, &names);
-                serde_json::json!({
-                    "icon": icon, "color": hex(color), "heading": summary,
-                    "torn": t.torn, "causal": t.causal, "sequence": t.sequence,
-                    "run_plan": names.run_plan,
-                })
-            }).collect::<Vec<_>>(),
+            "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
     }
 }

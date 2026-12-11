@@ -358,7 +358,7 @@ fn main() {
 
     // **The VS Code CLI, resolved the way HRW resolves it — not the way a shell does.**
     //
-    // `hrw://doc/<name>` spawns `hrw::app::VSCODE_CLI` to put a document in front of
+    // `hrw://doc/<name>` spawns `hrw::links::VSCODE_CLI` to put a document in front of
     // Doug. On 2026-08-31 that spawn failed with "program not found" on a machine where
     // typing `code` in any shell worked, because Rust's `Command` does not consult
     // `PATHEXT` and the CLI on `PATH` is `code.cmd`. The check that had "verified" it ran
@@ -368,7 +368,7 @@ fn main() {
     // predicts what `CreateProcess` will do. **Advisory, not blocking** — a machine with
     // no VS Code can still run every gate; only doc links stop working, and the notice
     // HRW shows points back here.
-    let cli = hrw::app::VSCODE_CLI;
+    let cli = hrw::links::VSCODE_CLI;
     let found = std::env::var_os("PATH").and_then(|p| {
         std::env::split_paths(&p)
             .map(|dir| dir.join(cli))

@@ -124,6 +124,8 @@ pub mod instance_tree;
 pub mod instance_view;
 pub mod json_read;
 pub mod lab;
+pub mod links;
+pub mod live_debug;
 pub mod live_trace;
 pub mod log_view;
 pub mod machine_policy;

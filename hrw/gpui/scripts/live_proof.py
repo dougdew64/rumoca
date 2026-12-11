@@ -9,9 +9,12 @@ import lldb
 
 def run(debugger, *_):
     target = debugger.GetSelectedTarget()
-    anchor = target.BreakpointCreateByName("live_trace_breakpoint", "live_proof")
-    if anchor.GetNumLocations() == 0:
-        anchor = target.BreakpointCreateByRegex("live_trace::live_trace_breakpoint")
+    # By file and line, as VS Code sets it: that needs line numbers in HRW's library,
+    # which setting it by the function's name would not notice.
+    source = os.path.realpath("../src/live_trace.rs")
+    with open(source, encoding="utf-8") as lines:
+        line = next(i for i, text in enumerate(lines, 1) if "LAST_FRAME_INDEX.store(" in text)
+    anchor = target.BreakpointCreateByLocation(source, line)
     print(f"anchor: {anchor.GetNumLocations()} location(s)", file=sys.stderr, flush=True)
     debugger.SetAsync(False)
     info = lldb.SBLaunchInfo([os.environ["MODEL"]])

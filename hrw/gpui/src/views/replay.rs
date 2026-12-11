@@ -18,6 +18,7 @@ use super::camera::Camera;
 use super::matrix::{Mark, Picture, Shows, element, pointed_out};
 use super::*;
 use crate::widgets::{SliderState, button, slider, tip};
+use hrw::LiveState;
 
 /// The time between steps can be set from 50 ms to 2 s.
 const INTERVAL: (f64, f64) = (50.0, 2000.0);
@@ -36,9 +37,43 @@ enum Scene {
     Reduction,
 }
 
+impl Scene {
+    fn new(slug: &str, data: &Value) -> Option<Self> {
+        Some(match slug {
+            "MatchingAnim" => Self::Matching {
+                picture: Box::new(Picture::replay(data)),
+                pair: items(&data["pair_marks"])
+                    .iter()
+                    .filter_map(Mark::new)
+                    .collect(),
+            },
+            "TarjanAnim" => Self::Graph(Box::new(Graph::new(data))),
+            "TearingAnim" => Self::Tearing,
+            "Connections" => Self::Connections,
+            "PreLowering" => Self::PreLowering,
+            "Animate" => Self::Reduction,
+            _ => return None,
+        })
+    }
+
+    /// The algorithm's name, as a question to Claude gives it.
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Matching { .. } => "matching",
+            Self::Graph(_) => "tarjan",
+            Self::Tearing => "tearing",
+            Self::Connections => "connection_expansion",
+            Self::PreLowering => "pre_lowering",
+            Self::Reduction => "reduction",
+        }
+    }
+}
+
 pub struct Replay {
+    slug: String,
     data: Value,
     scene: Scene,
+    live: LiveState,
     cursor: usize,
     /// Milliseconds between steps.
     interval: f64,
@@ -51,24 +86,11 @@ impl Replay {
     /// `slug` names the view; `data` is its replay in the page data.
     pub fn new(slug: &str, data: &Value) -> Option<Self> {
         data.as_object()?;
-        let scene = match slug {
-            "MatchingAnim" => Scene::Matching {
-                picture: Box::new(Picture::replay(data)),
-                pair: items(&data["pair_marks"])
-                    .iter()
-                    .filter_map(Mark::new)
-                    .collect(),
-            },
-            "TarjanAnim" => Scene::Graph(Box::new(Graph::new(data))),
-            "TearingAnim" => Scene::Tearing,
-            "Connections" => Scene::Connections,
-            "PreLowering" => Scene::PreLowering,
-            "Animate" => Scene::Reduction,
-            _ => return None,
-        };
         let seconds = data["interval"].as_f64().unwrap_or(0.5);
         let mut this = Self {
-            scene,
+            scene: Scene::new(slug, data)?,
+            slug: slug.to_owned(),
+            live: LiveState::Idle,
             cursor: 0,
             interval: (seconds * 1000.0).clamp(INTERVAL.0, INTERVAL.1),
             speed: SliderState::default(),
@@ -166,28 +188,32 @@ impl Replay {
     // ---- Drawing ----
 
     fn controls(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        // While a live run goes, the debugger decides the step.
+        let free = !self.live.is_busy();
         let (playing, last) = (self.is_playing(), self.cursor + 1 >= self.len());
-        let can_back = !playing && self.cursor > 0;
-        let can_step = !playing && !last;
+        let can_back = free && !playing && self.cursor > 0;
+        let can_step = free && !playing && !last;
         let play = if playing {
             button("play", "\u{23f8} Pause", true)
                 .on_click(cx.listener(|this, _, _, cx| this.pause(cx)))
         } else {
-            button("play", "\u{25b6} Play", true)
-                .on_click(cx.listener(|this, _, _, cx| this.play(cx)))
+            button("play", "\u{25b6} Play", free).when(free, |b| {
+                b.on_click(cx.listener(|this, _, _, cx| this.play(cx)))
+            })
         };
-        let reset =
-            button("reset", "\u{23ee} Reset", true).on_click(cx.listener(|this, _, _, cx| {
+        let reset = button("reset", "\u{23ee} Reset", free).when(free, |b| {
+            b.on_click(cx.listener(|this, _, _, cx| {
                 this.pause(cx);
                 this.seek(0, cx);
-            }));
+            }))
+        });
         let back = button("back", "\u{25c0} Back", can_back)
             .when(can_back, |b| {
                 b.on_click(cx.listener(|this, _, _, cx| {
                     this.seek(this.cursor.saturating_sub(1), cx);
                 }))
             })
-            .when(!playing && !can_back, |b| {
+            .when(free && !playing && !can_back, |b| {
                 b.tooltip(tip("Already at the first frame"))
             });
         let step = button("step", "Step \u{25b6}", can_step)
@@ -196,7 +222,7 @@ impl Replay {
                     this.seek(this.cursor + 1, cx);
                 }))
             })
-            .when(!playing && last, |b| {
+            .when(free && !playing && last, |b| {
                 b.tooltip(tip("Already at the last frame"))
             });
         let speed = slider(
@@ -222,13 +248,51 @@ impl Replay {
             .child(reset)
             .child(back)
             .child(step)
-            .child(div().px_2().child(text(&self.data["labels"][self.cursor])))
+            .child(div().px_2().child(self.label()))
             .child(
                 together()
                     .child("Speed")
                     .child(speed)
                     .child(format!("{:.0} ms", self.interval)),
             )
+            .children(self.debug(cx))
+            .children(self.live.badge().map(|(words, colour)| {
+                div()
+                    .debug_selector(|| "live-badge".into())
+                    .text_color(rgb(hrw::colors::rgb24(colour)))
+                    .child(words)
+            }))
+    }
+
+    /// The steps of a live run are counted as they come, so its label has no total yet.
+    /// Until it starts, the recorded steps are still on screen, and are labelled as such.
+    fn label(&self) -> String {
+        let of = match self.live {
+            LiveState::Arming => LiveState::Idle,
+            live => live,
+        };
+        hrw::frame_label(self.cursor, self.len(), of)
+    }
+
+    /// *Debug*, on a replay whose phase can be run again under the debugger.
+    fn debug(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let kind = LiveKind::of_view(&self.slug)?;
+        let free = !self.live.is_busy();
+        Some(
+            button("debug", "Debug", free)
+                .tooltip(tip(if free {
+                    "Run this phase again, stopping in VS Code at every step: Continue (F5) \
+                     goes to the next. HRW must have been started by VS Code\u{2019}s debugger."
+                } else {
+                    "This phase is being run live"
+                }))
+                .when(free, |b| {
+                    b.on_click(cx.listener(move |this, _, _, cx| {
+                        this.pause(cx);
+                        cx.emit(ViewEvent::Debug(kind));
+                    }))
+                }),
+        )
     }
 
     /// The step's headline: its sign, and what happened, in the step's colour if it has one.
@@ -464,6 +528,50 @@ impl StageView for Replay {
         Some((self.cursor, self.len(), self.is_playing()))
     }
 
+    fn shown(&self) -> Option<Shown> {
+        Some(Shown {
+            which: self.scene.name(),
+            step: self.cursor,
+            steps: self.len(),
+            live: self.live,
+            says: (!self.is_empty()).then(|| hrw::report_replay::frame_context(self.frame())),
+        })
+    }
+
+    fn live(&mut self, news: LiveNews, cx: &mut Context<Self>) {
+        match news {
+            LiveNews::Arming => {
+                self.playing = None;
+                self.live = LiveState::Arming;
+            }
+            LiveNews::NotStarted => self.live = LiveState::Idle,
+            LiveNews::Started(opening) => {
+                if let Some(scene) = Scene::new(&self.slug, &opening) {
+                    self.scene = scene;
+                }
+                self.data = opening;
+                self.cursor = 0;
+                self.live = LiveState::Running;
+                let followed = self.followed.take();
+                self.follow(followed.as_deref(), cx);
+            }
+            LiveNews::Steps(steps) => {
+                if let Some(frames) = self.data["frames"].as_array_mut() {
+                    frames.extend(steps);
+                }
+                self.cursor = self.len().saturating_sub(1);
+                self.settle();
+            }
+            LiveNews::Finished(steps) => {
+                self.data["frames"] = Value::Array(steps);
+                self.cursor = self.len().saturating_sub(1);
+                self.live = LiveState::Finished;
+                self.settle();
+            }
+        }
+        cx.notify();
+    }
+
     /// A step, counted from 1 as the label counts.
     fn show_row(&mut self, row: usize, cx: &mut Context<Self>) {
         self.pause(cx);
@@ -481,11 +589,13 @@ impl Render for Replay {
             .flex_col()
             .gap_2()
             .text_size(px(14.0));
-        if self.is_empty() {
-            let why = self.data["no_frames"].as_str().unwrap_or("No frames yet");
-            return page.child(dim(why.to_owned()));
+        if self.is_empty() && self.live == LiveState::Idle {
+            return page.child(dim(self.label()));
         }
         let page = page.child(self.controls(cx));
+        if self.is_empty() {
+            return page;
+        }
         let canvas_under = |page: gpui::Div, words: gpui::Div, canvas: gpui::AnyElement| {
             page.child(words)
                 .child(div().flex_1().min_h_0().w_full().child(canvas))

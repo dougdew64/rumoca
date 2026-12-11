@@ -89,7 +89,7 @@ impl HrwWindow {
             stage: Some(self.stage),
             request,
         });
-        self.write_context(None);
+        self.write_context(None, cx);
         // Success is silent: the bar names the point. A failure, and the debugger's next
         // step, are said.
         let result = match &self.asking.error {
@@ -108,7 +108,7 @@ impl HrwWindow {
         }
         self.asking.error = None;
         self.asking.next_seq();
-        self.write_context(None);
+        self.write_context(None, cx);
         cx.notify();
     }
 
@@ -119,7 +119,7 @@ impl HrwWindow {
             return;
         };
         let seq = self.asking.next_seq();
-        let asked = self.write_context(Some((seq, &question)));
+        let asked = self.write_context(Some((seq, &question)), cx);
         self.notice = Some(match question_outcome(seq, asked) {
             Ok(notice) => {
                 let field = self.asking.field.clone();
@@ -133,10 +133,15 @@ impl HrwWindow {
     }
 
     /// Write `focus.json`, and `question.json` when there is a question.
-    fn write_context(&mut self, question: Option<(u64, &str)>) -> Option<std::io::Result<PathBuf>> {
+    fn write_context(
+        &mut self,
+        question: Option<(u64, &str)>,
+        cx: &App,
+    ) -> Option<std::io::Result<PathBuf>> {
         let compiled = self.session.compiled.clone();
         let (no_stages, no_definitions) = (Default::default(), Default::default());
         let sub_view = self.sub_view_slug();
+        let shown = self.view_on_screen().and_then(|view| view.shown(cx));
         let capture = Capture {
             specimen: compiled.as_ref().map(|c| c.path.as_path()),
             model: compiled.as_ref().and_then(|c| c.model.as_deref()),
@@ -153,7 +158,13 @@ impl HrwWindow {
                 stage_view: sub_view.as_deref(),
                 specimen_detail: self.show_source.then_some("Source"),
                 viewing_log: self.tab == Tab::Log,
-                animation: None,
+                animation: shown.map(|shown| bridge::AnimationView {
+                    which: shown.which,
+                    frame: shown.step,
+                    frame_count: shown.steps,
+                    live_state: shown.live.name(),
+                    frame_context: shown.says,
+                }),
             },
         };
         let point = self.asking.pointed_at.as_ref();
@@ -171,7 +182,7 @@ impl HrwWindow {
 
     /// A new compile has come in. A point that still names something is written again,
     /// with the new values; one that no longer does is dropped, and the reader is told.
-    pub(super) fn renew_point(&mut self) {
+    pub(super) fn renew_point(&mut self, cx: &App) {
         let Some(point) = &self.asking.pointed_at else {
             return;
         };
@@ -190,7 +201,7 @@ impl HrwWindow {
             ));
             diagnostics::record_action("point-dropped", target);
         } else {
-            self.write_context(None);
+            self.write_context(None, cx);
         }
     }
 
@@ -230,6 +241,10 @@ impl HrwWindow {
                 "pointing_at": self.asking.pointed_at.as_ref().map(point_json),
                 "last_emission_error": self.asking.error,
                 "status_line": self.notice,
+            },
+            "live_trace": {
+                "breakpoint_armed": self.breakpoint().0,
+                "awaiting_ack": self.breakpoint().1,
             },
             "simulation": {
                 "running": self.session.run == Run::Going,

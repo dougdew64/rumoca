@@ -115,6 +115,13 @@ fn pictures() {
             });
             cx.run_until_parked();
         }
+        // `LIVE=1` presses a replay's Debug, with no VS Code there to answer.
+        if std::env::var_os("LIVE").is_some()
+            && let Some(kind) = view.and_then(hrw::live_debug::LiveKind::of_view)
+        {
+            let _ = window.update(&mut cx, |w, _, cx| w.debug(kind, cx));
+            cx.run_until_parked();
+        }
         // A tree is drawn with something pointed at, as it usually is.
         if view == Some("Tree")
             && let Tab::Stage(kind) = tab

@@ -113,46 +113,47 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**105 modules, 116,653 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**107 modules, 117,121 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,691 |
-| `app.rs` | 8,835 |
 | `app/tests.rs` | 8,258 |
+| `app.rs` | 8,029 |
 | `worker.rs` | 7,327 |
 | `doc_citations.rs` | 6,499 |
 | `bridge.rs` | 5,436 |
-| `compile_report.rs` | 4,797 |
+| `compile_report.rs` | 4,791 |
 | `fidelity.rs` | 3,333 |
 | `ui_tests.rs` | 2,067 |
 | `equation_sheet.rs` | 1,800 |
 | `stage_summaries.rs` | 1,546 |
-| `lib.rs` | 1,530 |
+| `lib.rs` | 1,532 |
 | `diagnostics.rs` | 1,502 |
-| `matching_anim.rs` | 1,476 |
+| `matching_anim.rs` | 1,483 |
 | `context_hook.rs` | 1,415 |
 | `report_sub_view.rs` | 1,391 |
 | `incidence_view.rs` | 1,341 |
 | `guide.rs` | 1,294 |
 | `tree_facts.rs` | 1,232 |
+| `connection_anim.rs` | 1,204 |
 | `reduction_view.rs` | 1,204 |
-| `connection_anim.rs` | 1,196 |
-| `playback.rs` | 1,135 |
+| `playback.rs` | 1,143 |
 | `survey.rs` | 1,120 |
 | `flatten_view.rs` | 1,116 |
 | `sub_view_rows.rs` | 1,108 |
-| `tarjan_anim.rs` | 1,066 |
+| `tarjan_anim.rs` | 1,068 |
+| `tearing_anim.rs` | 992 |
 | `instance_view.rs` | 991 |
-| `tearing_anim.rs` | 984 |
 | `dae_expr_format.rs` | 971 |
 | `spyplot.rs` | 966 |
 | `matching_ledger.rs` | 954 |
 | `worker/preparation.rs` | 944 |
 | `field_help.rs` | 916 |
-| `reduction_anim.rs` | 893 |
+| `reduction_anim.rs` | 900 |
 | `stage_tabs.rs` | 883 |
 | `screenshot.rs` | 837 |
+| `links.rs` | 807 |
 | `canvas.rs` | 793 |
 | `capture_suite.rs` | 779 |
 | `question_bar.rs` | 775 |
@@ -165,8 +166,8 @@ showing 48 equations. They are derived now, and
 | `expr_format.rs` | 672 |
 | `live_trace.rs` | 654 |
 | `instance_anatomy.rs` | 650 |
+| `pre_lowering_anim.rs` | 618 |
 | `plot_labels.rs` | 617 |
-| `pre_lowering_anim.rs` | 610 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
 | `specimen_source.rs` | 594 |
@@ -188,9 +189,10 @@ showing 48 equations. They are derived now, and
 | `finding.rs` | 402 |
 | `find_bar.rs` | 400 |
 | `simulation_view.rs` | 398 |
+| `live_debug.rs` | 395 |
+| `report_replay.rs` | 391 |
 | `structural_view.rs` | 383 |
 | `source_mentions.rs` | 375 |
-| `report_replay.rs` | 371 |
 | `dae_counts.rs` | 367 |
 | `report_matrix.rs` | 366 |
 | `colors.rs` | 360 |
@@ -209,9 +211,9 @@ showing 48 equations. They are derived now, and
 | `simplify_readable.rs` | 200 |
 | `timing.rs` | 200 |
 | `matrix_marks.rs` | 196 |
+| `compiled.rs` | 195 |
 | `main.rs` | 195 |
 | `report_source.rs` | 193 |
-| `compiled.rs` | 187 |
 | `lab.rs` | 160 |
 | `walk_breakpoints.rs` | 150 |
 | `json_read.rs` | 119 |
@@ -222,7 +224,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `ui_state.rs` | 65 |
 | `bin/hrw-context.rs` | 48 |
-| **total** | **116,653** |
+| **total** | **117,121** |
 <!-- END GENERATED module-sizes -->
 
 

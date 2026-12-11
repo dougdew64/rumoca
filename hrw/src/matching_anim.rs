@@ -331,6 +331,21 @@ impl Animated for MatchingAnimation {
         }))
     }
 
+    fn sync_live(&mut self) {
+        self.playback.sync_live();
+    }
+
+    fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
+        let frame = self.playback.frames().get(i)?;
+        let t = self.frame_text(frame);
+        Some(serde_json::json!({
+            "icon": t.icon, "heading": t.step, "matched": t.matched,
+            "complete": t.complete, "unmatched": t.unmatched,
+            "match_eq": frame.match_eq,
+            "marks": self.step_marks(frame).iter().map(Mark::to_json).collect::<Vec<_>>(),
+        }))
+    }
+
     /// Seek is delegated to [`Playback`], so all eight views agree on what a frame
     /// index means and on refusing an out-of-range one.
     fn seek(&mut self, n: usize) -> bool {
@@ -530,15 +545,7 @@ impl MatchingAnimation {
             // pair of a frame's `match_eq`, then draws the frame's `marks` (the step) over
             // them — the order `frame_marks` paints them in.
             "pair_marks": pair_marks(0, 0).iter().map(Mark::to_json).collect::<Vec<_>>(),
-            "frames": self.playback.frames().iter().map(|frame| {
-                let t = self.frame_text(frame);
-                serde_json::json!({
-                    "icon": t.icon, "heading": t.step, "matched": t.matched,
-                    "complete": t.complete, "unmatched": t.unmatched,
-                    "match_eq": frame.match_eq,
-                    "marks": self.step_marks(frame).iter().map(Mark::to_json).collect::<Vec<_>>(),
-                })
-            }).collect::<Vec<_>>(),
+            "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
     }
 

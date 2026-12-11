@@ -1250,6 +1250,269 @@ fn every_replay_draws_every_step() {
     assert!(drawn.iter().eq(all), "{drawn:?}");
 }
 
+// ---- Live debugging ----
+
+/// Answer a request for a breakpoint as the VS Code extension does, with `reply`.
+fn vs_code_replies(reply: &str) {
+    let folder = Path::new(hrw::bridge::BRIDGE_DIR);
+    std::fs::write(folder.join("breakpoint-ack.json"), reply).expect("a reply");
+}
+
+const ARMED: &str = r#"{"breakpointPresent": true}"#;
+const NOT_ARMED: &str = r#"{"breakpointPresent": false, "reason": "breakpoints are off"}"#;
+
+/// Let the window's timers run while a live run goes on its own thread.
+fn until(
+    cx: &mut VisualTestContext,
+    what: &str,
+    mut done: impl FnMut(&mut VisualTestContext) -> bool,
+) {
+    let started = std::time::Instant::now();
+    while !done(cx) {
+        assert!(started.elapsed().as_secs() < 120, "still waiting: {what}");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(25));
+        cx.run_until_parked();
+    }
+}
+
+fn live_state(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> hrw::LiveState {
+    view.read_with(cx, |w, cx| w.shown(cx))
+        .expect("a replay")
+        .live
+}
+
+/// What every step of the replay on screen says, from the last back to the first.
+fn headings(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> Vec<Value> {
+    let shown =
+        |cx: &mut VisualTestContext| view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
+    let steps = shown(cx).steps;
+    while shown(cx).step + 1 < steps {
+        click(cx, "button:step");
+    }
+    let mut said = Vec::new();
+    loop {
+        let now = shown(cx);
+        said.push(now.says.expect("a step")["heading"].clone());
+        if now.step == 0 {
+            return said;
+        }
+        click(cx, "button:back");
+    }
+}
+
+/// A live run takes the steps the compile recorded, each is drawn as it comes, the
+/// reader cannot move while it goes, and can afterwards.
+#[test]
+fn a_live_run_shows_the_steps_the_compile_took() {
+    let mut app = app(50);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    for (model, stage, slug) in [
+        ("NonlinearLoop", "Structural", "MatchingAnim"),
+        ("NonlinearLoop", "Structural", "TarjanAnim"),
+        ("NonlinearLoop", "Structural", "TearingAnim"),
+        ("CartesianPendulum", "Index reduction", "Animate"),
+    ] {
+        open(&view, model, cx);
+        click(cx, &format!("tab:{stage}"));
+        click(cx, &format!("tab:view:{slug}"));
+        let recorded = headings(&view, cx);
+        click(cx, "button:debug");
+        assert_eq!(live_state(&view, cx), hrw::LiveState::Arming, "{slug}");
+        bounds(cx, "live-badge");
+        vs_code_replies(ARMED);
+        until(cx, "the run starts", |cx| {
+            live_state(&view, cx) == hrw::LiveState::Running
+        });
+        assert!(view.read_with(cx, |w, _| w.breakpoint().0));
+        assert_eq!(
+            view.read_with(cx, |w, _| w.notice().map(str::to_owned)),
+            None
+        );
+        // Steps arrive one by one, and the newest is the one on screen.
+        let mut seen = std::collections::BTreeSet::new();
+        until(cx, "the run ends", |cx| {
+            let shown = view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
+            assert!(shown.steps == 0 || shown.step + 1 == shown.steps);
+            seen.insert(shown.steps);
+            inside(cx, "right", "replay-controls", slug);
+            if shown.live == hrw::LiveState::Running {
+                let before = shown.step;
+                click(cx, "button:back");
+                let after = view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
+                assert!(after.step >= before, "the debugger decides the step");
+            }
+            shown.live == hrw::LiveState::Finished
+        });
+        let live = headings(&view, cx);
+        assert!(
+            seen.len() >= live.len(),
+            "{slug}: {seen:?} of {}",
+            live.len()
+        );
+        // Reduction's recording opens with the system before the search, which is not a
+        // step the search took.
+        let opening = usize::from(slug == "Animate");
+        assert_eq!(live, recorded[..recorded.len() - opening], "{slug}");
+        bounds(cx, "live-badge");
+        assert!(
+            view.read_with(cx, |w, _| w.breakpoint().0),
+            "the breakpoint stays for the next run"
+        );
+    }
+}
+
+/// When VS Code sets no breakpoint the run still goes, and the reader is told why it will
+/// not stop.
+#[test]
+fn a_run_that_will_not_stop_says_why() {
+    let mut app = app(51);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "NonlinearLoop", cx);
+    click(cx, "tab:Structural");
+    click(cx, "tab:view:TearingAnim");
+    click(cx, "button:debug");
+    vs_code_replies(NOT_ARMED);
+    until(cx, "the run ends", |cx| {
+        live_state(&view, cx) == hrw::LiveState::Finished
+    });
+    view.read_with(cx, |w, _| {
+        assert!(
+            w.notice()
+                .is_some_and(|n| n.contains("breakpoints are off"))
+        );
+        assert!(!w.breakpoint().0);
+    });
+}
+
+/// Opening another model while a run goes takes the breakpoint away, and the new model's
+/// replay is its own. One run at a time.
+#[test]
+fn another_model_ends_a_live_run() {
+    let mut app = app(52);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "NonlinearLoop", cx);
+    click(cx, "tab:Structural");
+    click(cx, "tab:view:MatchingAnim");
+    click(cx, "button:debug");
+    vs_code_replies(ARMED);
+    until(cx, "the run starts", |cx| {
+        live_state(&view, cx) == hrw::LiveState::Running
+    });
+    click(cx, "tab:view:TarjanAnim");
+    click(cx, "button:debug");
+    view.read_with(cx, |w, _| {
+        assert!(w.notice().is_some_and(|n| n.contains("Structural")));
+    });
+    open(&view, "CartesianPendulum", cx);
+    assert_eq!(bridge_file("breakpoint-request.json")["action"], "remove");
+    assert!(!view.read_with(cx, |w, _| w.breakpoint().0));
+    click(cx, "tab:Structural");
+    click(cx, "tab:view:MatchingAnim");
+    let steps = view
+        .read_with(cx, |w, cx| w.shown(cx))
+        .expect("a replay")
+        .steps;
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    let after = view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
+    assert_eq!((after.steps, after.live), (steps, hrw::LiveState::Idle));
+}
+
+/// Leaving HRW takes the breakpoint out of VS Code.
+#[test]
+fn quitting_takes_the_breakpoint_away() {
+    let mut app = app(55);
+    app.executor().allow_parking();
+    {
+        let (view, cx) = app.add_window_view(|window, cx| HrwWindow::new(None, window, cx));
+        vs_code_replies(NOT_ARMED);
+        until(cx, "the warming ends", |cx| {
+            !view.read_with(cx, |w, _| w.breakpoint().1)
+        });
+        open(&view, "NonlinearLoop", cx);
+        click(cx, "tab:Structural");
+        click(cx, "tab:view:MatchingAnim");
+        click(cx, "button:debug");
+        vs_code_replies(ARMED);
+        until(cx, "the breakpoint", |cx| {
+            view.read_with(cx, |w, _| w.breakpoint().0)
+        });
+        assert_ne!(bridge_file("breakpoint-request.json")["action"], "remove");
+    }
+    app.quit();
+    assert_eq!(bridge_file("breakpoint-request.json")["action"], "remove");
+}
+
+/// A question asked at a step carries the step and what it says.
+#[test]
+fn a_question_at_a_step_carries_the_step() {
+    let mut app = app(53);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "CartesianPendulum", cx);
+    click(cx, "tab:Structural");
+    click(cx, "tab:view:MatchingAnim");
+    click(cx, "button:step");
+    click(cx, "button:step");
+    let field = view.read_with(cx, |w, _| w.question_field());
+    field.update(cx, |field, cx| field.set_text("why this one?", cx));
+    view.update(cx, |w, cx| w.ask(cx));
+    let shown = view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
+    let animation = bridge_file("question.json")["context"]["view"]["animation"].clone();
+    assert_eq!(animation["which"], "matching", "{animation}");
+    assert_eq!(animation["frame"], 2);
+    assert_eq!(animation["frame_count"], shown.steps);
+    let text = animation.to_string();
+    let heading = shown.says.expect("a step")["heading"].to_string();
+    assert!(text.contains(&heading), "{text}");
+    assert!(
+        !text.contains("color"),
+        "how it is drawn is no part of it: {text}"
+    );
+}
+
+/// Connection expansion runs live on the compiler's own thread. Starting the window has
+/// VS Code set the breakpoint once and take it away.
+#[test]
+fn connections_run_live_on_the_compiler_thread() {
+    let mut app = app(54);
+    app.executor().allow_parking();
+    let file = specimen("RcCircuit");
+    let (view, cx) = app.add_window_view(|window, cx| HrwWindow::new(Some(file), window, cx));
+    resize(cx, 1280.0, 900.0);
+    assert!(
+        view.read_with(cx, |w, _| w.breakpoint().1),
+        "asked at the start"
+    );
+    vs_code_replies(ARMED);
+    until(cx, "the answer", |cx| {
+        !view.read_with(cx, |w, _| w.breakpoint().1)
+    });
+    assert_eq!(bridge_file("breakpoint-request.json")["action"], "remove");
+    assert!(!view.read_with(cx, |w, _| w.breakpoint().0));
+    until(cx, "the page", |cx| {
+        view.read_with(cx, |w, _| w.session.page.is_some())
+    });
+    click(cx, "tab:Flatten");
+    click(cx, "tab:view:Connections");
+    let recorded = headings(&view, cx);
+    click(cx, "button:debug");
+    vs_code_replies(NOT_ARMED);
+    until(cx, "the run ends", |cx| {
+        live_state(&view, cx) == hrw::LiveState::Finished
+    });
+    assert_eq!(headings(&view, cx), recorded);
+}
+
 // ---- A run ----
 
 /// ▶ runs the model and opens on the run's Summary, as every stage does; Plots is one

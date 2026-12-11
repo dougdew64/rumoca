@@ -31,7 +31,7 @@ use crate::worker::StageKind;
 /// On the Index Reduction tab, comparative views (SpyPlot, Incidence) render
 /// in a Before/After split; Summary, Animate, and Tree are full-width.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum StructuralView {
+pub enum StructuralView {
     Summary,
     SpyPlot,
     Incidence,
@@ -92,7 +92,7 @@ impl StructuralView {
 /// Flatten they showed DAE construction's 97 equations for Drivetrain where Flatten made
 /// 94, and sorted variables into states and algebraics, which Flatten never does.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum FlattenView {
+pub enum FlattenView {
     /// The equations Flatten made beside the tree it is given, the report's Flatten view
     /// (added 2026-12-04 for parity; the default, as it is the report's first sight). It
     /// was `Source`, with the model's source as a column, until the left-hand source took
@@ -123,7 +123,7 @@ impl FlattenView {
 /// sheet. It went the same day (Doug's "one source view"): the left-hand source links its
 /// lines to the sheet instead (`App::source_line_links`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum DaeView {
+pub enum DaeView {
     Equations,
     Tree,
 }
@@ -150,7 +150,7 @@ pub(crate) fn dae_view_name(v: DaeView) -> &'static str {
 /// per-stage system (tabs, diffs, stage files, capture, notebook) to say
 /// something that belongs beside what is already here.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum EventsView {
+pub enum EventsView {
     #[default]
     Tree,
     PreLowering,
@@ -174,7 +174,7 @@ pub(crate) fn events_view_name(v: EventsView) -> &'static str {
 /// compilation report draws), or the raw IR tree. Added 2026-12-04 for parity with the
 /// report; the readable view is the default, as it is the report's first sight.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum InstantiateView {
+pub enum InstantiateView {
     #[default]
     Anatomy,
     Tree,
@@ -191,7 +191,7 @@ impl InstantiateView {
 /// the view the compilation report draws), or the raw tree. Added 2026-12-04 under charter
 /// Decision 22; the readable view is the default.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum SimplifyView {
+pub enum SimplifyView {
     #[default]
     Transforms,
     Tree,

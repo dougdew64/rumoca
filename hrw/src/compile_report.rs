@@ -529,12 +529,6 @@ pub fn replays_json(
     followable: &[String],
 ) -> serde_json::Value {
     use crate::stage_view::{StructuralView, structural_view_name};
-    let with_labels = |mut replay: serde_json::Value| {
-        let n = replay["frames"].as_array().map_or(0, Vec::len);
-        replay["labels"] = serde_json::json!(crate::report_replay::frame_labels(n));
-        replay["no_frames"] = serde_json::json!(crate::frame_label(0, 0, crate::LiveState::Idle));
-        replay
-    };
     let mut out = serde_json::Map::new();
     // A replay under its stage and its sub-view's slug (`stage_view::*_view_name`).
     let mut put = |stage: StageKind, view: &str, replay: serde_json::Value| {
@@ -542,7 +536,7 @@ pub fn replays_json(
             .or_insert_with(|| serde_json::json!({}))
             .as_object_mut()
             .expect("an object")
-            .insert(view.to_owned(), with_labels(replay));
+            .insert(view.to_owned(), crate::report_replay::labelled(replay));
     };
     // The structural replays, on Structural: offered by the stage half of egui's rule
     // (`App::structural_view_available_from_stage`) and present when the compile captured

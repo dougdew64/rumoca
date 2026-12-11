@@ -79,6 +79,14 @@ pub trait Animated {
     /// a live session has arrived — a real state, not a failure.
     fn current_frame_context(&self) -> Option<Value>;
 
+    /// Take in the frames a live session has delivered since the last call.
+    fn sync_live(&mut self);
+
+    /// Frame `i` as the page data has it: one entry of the replay's `frames`. `None` past
+    /// the end. A live session sends its frames to the GPUI window with this, one at a
+    /// time; the recorded replay is all of them.
+    fn frame_json(&self, i: usize) -> Option<Value>;
+
     /// Jump to frame `n`, for `hrw://…/frame/<n>`. `false` when the frame does not
     /// exist, so the caller can say so instead of landing somewhere plausible.
     ///

@@ -117,6 +117,21 @@
       "preLaunchTask": "cargo build -p hrw"
     },
     {
+      // **HRW's GPUI window** (hrw/gpui, a workspace of its own, so `--manifest-path`).
+      // Debug on a replay view sets the breakpoint; Continue (F5) goes to the next step.
+      // Tested on Linux only.
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug HRW (GPUI window)",
+      "cargo": {
+        "args": ["build", "--manifest-path", "${workspaceFolder}/hrw/gpui/Cargo.toml", "--bin=hrw-gpui"],
+        "filter": { "name": "hrw-gpui", "kind": "bin" }
+      },
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "env": { "RUST_BACKTRACE": "1" }
+    },
+    {
       "type": "lldb",
       "request": "launch",
       "name": "Debug HRW Observatory (lldb — see note)",
