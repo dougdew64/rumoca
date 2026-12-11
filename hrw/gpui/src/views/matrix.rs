@@ -49,7 +49,6 @@ struct Block {
 #[derive(Debug, Clone)]
 pub(crate) enum Mark {
     Row(usize, Rgba),
-    Column(usize, Rgba),
     Cell(usize, usize, f32, Rgba),
     Dot(usize, usize, f32, Rgba),
     Stroke(usize, usize, f32, Rgba),
@@ -62,7 +61,6 @@ impl Mark {
         let real = |key: &str| v[key].as_f64().unwrap_or(0.0) as f32;
         Some(match v["k"].as_str()? {
             "row" => Self::Row(r, colour),
-            "col" => Self::Column(c, colour),
             "cell" => Self::Cell(r, c, real("inset"), colour),
             "marker" => Self::Dot(r, c, real("radius"), colour),
             "stroke" => Self::Stroke(r, c, real("w"), colour),
@@ -74,7 +72,6 @@ impl Mark {
     pub(crate) fn moved(&self, row: usize, column: usize) -> Self {
         match self.clone() {
             Self::Row(_, c) => Self::Row(row, c),
-            Self::Column(_, c) => Self::Column(column, c),
             Self::Cell(_, _, inset, c) => Self::Cell(row, column, inset, c),
             Self::Dot(_, _, radius, c) => Self::Dot(row, column, radius, c),
             Self::Stroke(_, _, width, c) => Self::Stroke(row, column, width, c),
@@ -427,7 +424,6 @@ impl Picture {
         for mark in &self.marks {
             match mark {
                 Mark::Row(r, c) => window.paint_quad(fill(row_band(*r), *c)),
-                Mark::Column(column, c) => window.paint_quad(fill(column_band(*column), *c)),
                 Mark::Cell(r, column, inset, c) => {
                     window.paint_quad(fill(cell(*r, *column, *inset), *c));
                 }

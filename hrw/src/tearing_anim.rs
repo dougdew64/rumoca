@@ -50,8 +50,6 @@
 //! yields **up to two passes** under different tear priorities, only one of
 //! which is adopted, which `TearingStep::PlanSelected` names.
 
-use eframe::egui;
-
 use rumoca_phase_structural::{StructuralRecord, TearingRecord, TearingStep};
 
 use crate::playback::{Animated, Playback};
@@ -300,52 +298,6 @@ impl TearingAnimation {
     pub fn is_empty(&self) -> bool {
         self.playback.is_empty()
     }
-
-    /// Render the controls, the step line, and the running state.
-    ///
-    /// Returns `true` on the frame the Debug button is clicked.
-    #[must_use]
-    pub fn ui(&mut self, ui: &mut egui::Ui, arming: bool, debug_enabled: bool) -> bool {
-        self.playback.sync_live();
-        let live = self.playback.live_state(arming);
-
-        if self.playback.is_empty() && !arming {
-            ui.label(EMPTY);
-            ui.weak(EMPTY_NOTE);
-            return false;
-        }
-
-        let dt = ui.input(|i| i.stable_dt) as f64;
-        if self.playback.tick(dt, live) {
-            ui.ctx().request_repaint();
-        }
-
-        let debug_clicked =
-            crate::animation_controls(ui, self.playback.controls(), live, debug_enabled);
-
-        if self.playback.frames().is_empty() {
-            ui.add_space(4.0);
-            ui.label("Waiting for first frame from debugger\u{2026}");
-            ui.ctx().request_repaint();
-            return debug_clicked;
-        }
-
-        if let Some(bf) = self.playback.current() {
-            let names = self.blocks.get(bf.block).cloned().unwrap_or_default();
-            ui.add_space(4.0);
-            render_step(ui, bf, &names);
-            ui.add_space(8.0);
-            render_running_state(ui, bf, &names);
-            // The search above is the structural phase's; say so when the run
-            // replaced its result (see `BlockNames::run_plan`).
-            if let Some(sentence) = &names.run_plan {
-                ui.add_space(8.0);
-                ui.label(egui::RichText::new(sentence).color(ui.visuals().warn_fg_color));
-            }
-        }
-
-        debug_clicked
-    }
 }
 
 impl Animated for TearingAnimation {
@@ -391,13 +343,12 @@ impl Animated for TearingAnimation {
     }
 
     fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
-        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
         let bf = self.playback.frames().get(i)?;
         let names = self.blocks.get(bf.block).cloned().unwrap_or_default();
         let (icon, color, summary) = step_style(bf, &names);
         let t = running_text(bf, &names);
         Some(serde_json::json!({
-            "icon": icon, "color": hex(color), "heading": summary,
+            "icon": icon, "color": color.hex(), "heading": summary,
             "torn": t.torn, "causal": t.causal, "sequence": t.sequence,
             "run_plan": names.run_plan,
         }))
@@ -420,7 +371,10 @@ fn step_summary(bf: &BlockFrame, names: &BlockNames) -> String {
 
 /// Icon, colour and summary. Icons are only ever codepoints this app already
 /// renders elsewhere.
-fn step_style(bf: &BlockFrame, names: &BlockNames) -> (&'static str, egui::Color32, String) {
+fn step_style(
+    bf: &BlockFrame,
+    names: &BlockNames,
+) -> (&'static str, crate::colors::Colour, String) {
     match &bf.frame.step {
         TearingStep::BlockStart {
             equations,
@@ -551,46 +505,6 @@ fn step_style(bf: &BlockFrame, names: &BlockNames) -> (&'static str, egui::Color
     }
 }
 
-fn render_step(ui: &mut egui::Ui, bf: &BlockFrame, names: &BlockNames) {
-    let (icon, color, summary) = step_style(bf, names);
-    ui.horizontal_wrapped(|ui| {
-        ui.label(egui::RichText::new(icon).size(16.0));
-        ui.label(egui::RichText::new(&summary).color(color).strong());
-    });
-}
-
-/// Goal line plus the running state — what has been torn, and how much of the
-/// block that has made causal. This is the "am I winning?" panel: a good tear
-/// is one that buys many causal assignments.
-fn render_running_state(ui: &mut egui::Ui, bf: &BlockFrame, names: &BlockNames) {
-    let text = running_text(bf, names);
-    ui.label(
-        egui::RichText::new(GOAL)
-            .italics()
-            .color(crate::colors::ANIM_EXPLORE),
-    );
-    ui.add_space(4.0);
-    ui.label(text.torn);
-    ui.label(text.causal);
-    if text.sequence.is_empty() {
-        return;
-    }
-    ui.add_space(6.0);
-    ui.label(egui::RichText::new(SEQUENCE_HEADING).strong());
-    egui::Grid::new("tearing_causal_grid")
-        .num_columns(3)
-        .spacing([10.0, 2.0])
-        .striped(true)
-        .show(ui, |ui| {
-            for [number, equation, unknown] in &text.sequence {
-                ui.label(number);
-                ui.label(egui::RichText::new(equation).monospace());
-                ui.label(egui::RichText::new(unknown).monospace());
-                ui.end_row();
-            }
-        });
-}
-
 /// The state under the step, composed once for both surfaces (Decision 20).
 struct RunningText {
     torn: String,
@@ -639,22 +553,15 @@ const GOAL: &str = "Goal: tear as few variables as possible \u{2014} each tear i
      unknown the nonlinear solver must iterate on.";
 /// The solve sequence's heading, on both surfaces.
 const SEQUENCE_HEADING: &str = "Solve sequence so far";
-/// The pane's sentences when nothing was torn, shared with the report.
-const EMPTY: &str = "No algebraic loops in this model \u{2014} nothing to tear.";
-/// See [`EMPTY`].
-const EMPTY_NOTE: &str =
-    "Every BLT block is 1x1, so the system solves as a straight sequence of assignments.";
-
 impl TearingAnimation {
     /// **The report's form** (Decision 20): every frame's step line (icon, egui's colour,
     /// text), the state under it, and the block's run-plan sentence, from the functions
     /// egui's pane draws with.
     pub fn to_json(&self) -> serde_json::Value {
-        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
         serde_json::json!({
             "interval": FRAME_INTERVAL,
             "goal": GOAL,
-            "goal_color": hex(crate::colors::ANIM_EXPLORE),
+            "goal_color": crate::colors::ANIM_EXPLORE.hex(),
             "sequence_heading": SEQUENCE_HEADING,
             "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
@@ -867,32 +774,9 @@ mod tests {
         assert_eq!(anim.live_state(false), crate::LiveState::Idle);
     }
 
-    /// **The empty pane says why it is empty, on screen** — the half of the test above
-    /// that `doc_citations::every_absence_message_a_pane_shows_is_named_by_a_test`
-    /// found uncovered on 2026-11-07. Rendered through the real `ui`, so the claim is
-    /// the label a reader sees, not a string that happens to appear in the source.
-    #[test]
-    fn a_model_with_no_loops_says_so_on_screen() {
-        use egui_kittest::kittest::Queryable;
-        let mut anim = TearingAnimation {
-            playback: Playback::recorded(Vec::new(), FRAME_INTERVAL),
-            blocks: Vec::new(),
-        };
-        let harness = egui_kittest::Harness::new_ui(|ui| {
-            let _ = anim.ui(ui, false, true);
-        });
-        harness.get_by_label("No algebraic loops in this model \u{2014} nothing to tear.");
-        assert!(
-            harness.query_by_label_contains("Debug").is_none(),
-            "a model with nothing to tear offers no session to step through",
-        );
-    }
-
     /// **"Nothing torn yet" while the tear set is empty, and the names once it is not.**
-    /// The running state is per-frame, so both halves are one cursor position apart.
     #[test]
     fn the_running_state_names_what_has_been_torn() {
-        use egui_kittest::kittest::Queryable;
         let start = bf(
             TearingStep::BlockStart {
                 ordinal: 0,
@@ -902,10 +786,7 @@ mod tests {
             &[],
             &[],
         );
-        let harness =
-            egui_kittest::Harness::new_ui(|ui| render_running_state(ui, &start, &names()));
-        harness.get_by_label("Nothing torn yet.");
-
+        assert_eq!(running_text(&start, &names()).torn, "Nothing torn yet.");
         let torn = bf(
             TearingStep::Torn {
                 variable: 1,
@@ -915,9 +796,7 @@ mod tests {
             &[1],
             &[],
         );
-        let harness = egui_kittest::Harness::new_ui(|ui| render_running_state(ui, &torn, &names()));
-        assert!(harness.query_by_label("Nothing torn yet.").is_none());
-        harness.get_by_label("Torn so far (1): error");
+        assert_eq!(running_text(&torn, &names()).torn, "Torn so far (1): error");
     }
 
     /// End to end on a real coupled block: the compile must find

@@ -11,32 +11,9 @@
   // CodeLLDB's Rust-aware formatters are what make inspecting Rumoca IR values
   // while single-stepping a phase legible — the whole point of the observatory.
   //
-  // Every setting below is explained in docs/architecture.md § Live trace
-  // debugging on Windows. Do not drop one without reading it.
-  // cppvsdbg is listed FIRST: VS Code picks the first entry by default, and
-  // it is the verified-working adapter on windows-msvc (2026-07-28) for both
-  // path-dep breakpoints and live-trace stepping. Kept in sync with the
-  // workspace-root .vscode/launch.json. See hrw/docs/architecture.md §4.
+  // The egui window's entries went with it on 2026-12-11.
   "version": "0.2.0",
   "configurations": [
-    {
-      // Microsoft's Visual Studio debugger (requires ms-vscode.cpptools).
-      // Secondary/cross-check adapter — it reads PDB natively and reports moved
-      // breakpoints honestly. No Cargo integration, hence the explicit program
-      // path and the preLaunchTask.
-      "type": "cppvsdbg",
-      "request": "launch",
-      "name": "Debug HRW Observatory (cppvsdbg)",
-      "program": "${workspaceFolder}/../target/debug/hrw.exe",
-      "args": [],
-      "cwd": "${workspaceFolder}/..",
-      "environment": [
-        { "name": "_NO_DEBUG_HEAP", "value": "1" },
-        { "name": "RUST_BACKTRACE", "value": "1" },
-        { "name": "WGPU_BACKEND", "value": "gl" }
-      ],
-      "preLaunchTask": "cargo build -p hrw"
-    },
     {
       // **HRW's GPUI window** (hrw/gpui, a workspace of its own). Cargo must run IN that
       // folder: its rust-toolchain.toml chooses stable Rust, which GPUI needs, and
@@ -54,41 +31,6 @@
       "args": [],
       "cwd": "${workspaceFolder}",
       "env": { "RUST_BACKTRACE": "1" }
-    },
-    {
-      "type": "lldb",
-      "request": "launch",
-      "name": "Debug HRW Observatory",
-      // `-p hrw` matches the workspace-root copy, where it is required (see the
-      // note there); from hrw/ cargo already selects this package.
-      "cargo": {
-        "args": ["build", "-p", "hrw", "--bin=hrw"],
-        "filter": { "name": "hrw", "kind": "bin" }
-      },
-      "args": [],
-      "cwd": "${workspaceFolder}",
-      // All-threads stepping aliases for live trace. VS Code's F10/F11 step only
-      // the selected thread, which freezes the egui UI thread and leaves the
-      // animation stale. Type these in the Debug Console instead:
-      //   ns = step over    si = step in    so = step out
-      "initCommands": [
-        "command alias ns thread step-over -m all-threads",
-        "command alias si thread step-in -m all-threads",
-        "command alias so thread step-out -m all-threads"
-      ],
-      "env": {
-        // Windows switches the CRT to the validating debug heap under a
-        // debugger, making sessions ~100x slower.
-        "_NO_DEBUG_HEAP": "1",
-        // Panic output goes to the debuggee's stderr — the integrated terminal
-        // under CodeLLDB, NOT the Debug Console.
-        "RUST_BACKTRACE": "1",
-        // A D3D12 device does not survive the long pauses live trace depends on;
-        // the next paint then fails and egui-wgpu panics on the main thread
-        // (exit code 101). Scoped to debugging — normal runs keep the default
-        // backend.
-        "WGPU_BACKEND": "gl"
-      }
     },
     {
       "type": "lldb",

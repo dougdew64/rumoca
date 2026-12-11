@@ -37,11 +37,7 @@
 //! - **Click** a block to capture it into the bridge focus file for Claude.
 //! - **Pan/zoom** via the shared `Canvas` scaffold (drag to pan, scroll to zoom).
 
-use eframe::egui;
 use serde_json::Value;
-
-use crate::bridge::Seg;
-use crate::canvas::Canvas;
 
 // One BLT block positioned on the diagonal.
 //
@@ -373,175 +369,6 @@ impl Plot {
             caveat,
         )
     }
-
-    // Hit-test: which block contains the world cell (col, row)?
-    //
-    // Only diagonal blocks are drawn and interactive. Off-diagonal cells
-    // (between blocks) return None — they are empty space in the BLT form.
-    // The linear scan is fine because block counts are small (typically < 50).
-    fn block_at(&self, col: usize, row: usize) -> Option<&Block> {
-        self.blocks.iter().find(|b| {
-            let in_range = |i: usize| i >= b.start && i < b.start + b.size;
-            in_range(col) && in_range(row)
-        })
-    }
-
-    /// Draw the BLT spy-plot and handle hover/click interaction.
-    ///
-    /// This is the main rendering function, called each frame by the app.
-    /// It uses the shared `Canvas` for pan/zoom and coordinate transforms.
-    ///
-    /// Sets `capture` to a bridge key-path (`blocks[i]`) when the user clicks
-    /// a block, enabling the bridge to write a focus file for that block.
-    pub fn ui(
-        &self,
-        ui: &mut egui::Ui,
-        canvas: &mut Canvas,
-        capture: &mut Option<Vec<Seg>>,
-        tracked: Option<&str>,
-    ) {
-        // World bounds: an n x n grid starting at origin, with headroom above
-        // for angled column labels (visible at zoom >= 16).
-        let n = self.n as f32;
-        let label_headroom = 1.0_f32;
-        let matrix_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(n, n));
-        let bounds = egui::Rect::from_min_max(
-            egui::pos2(matrix_rect.min.x, matrix_rect.min.y - label_headroom),
-            matrix_rect.max,
-        );
-        // `canvas.show` allocates the drawing area, applies pan/zoom input,
-        // and returns the interaction response, coordinate transform, and painter.
-        let (response, view, painter) = canvas.show(ui, bounds);
-
-        let visuals = ui.visuals();
-        // Draw a background rectangle for the entire matrix area, so the plot
-        // stands out from the panel background (especially in dark mode).
-        painter.rect_filled(
-            view.to_screen_rect(matrix_rect),
-            egui::CornerRadius::ZERO,
-            visuals.extreme_bg_color,
-        );
-
-        let hovered: Option<&Block> = view
-            .hovered_cell(&response, self.n, self.n)
-            .and_then(|(col, row)| self.block_at(col, row));
-
-        // Color palette:
-        // - Green: matched diagonal cells (the eq-unknown pairing).
-        // - Orange fill (semi-transparent): coupled block background.
-        // - Orange stroke: coupled block outline (thicker when hovered).
-        let matched_color = crate::colors::OK_GREEN;
-        let coupled_fill = crate::colors::coupled_fill();
-        let coupled_stroke = crate::colors::COUPLED_STROKE;
-        let grid = visuals
-            .weak_text_color()
-            .gamma_multiply(crate::colors::GRID_ALPHA);
-
-        view.draw_grid(&painter, self.n, self.n, grid);
-
-        // --- Draw each block ---
-        for block in &self.blocks {
-            let is_hovered = hovered.is_some_and(|h| h.report_index == block.report_index);
-            let block_world = egui::Rect::from_min_size(
-                egui::pos2(block.start as f32, block.start as f32),
-                egui::vec2(block.size as f32, block.size as f32),
-            );
-            let block_screen = view.to_screen_rect(block_world);
-
-            if block.coupled {
-                // Shade the whole k×k coupled region; the matched diagonal on top.
-                painter.rect_filled(block_screen, egui::CornerRadius::ZERO, coupled_fill);
-                painter.rect_stroke(
-                    block_screen,
-                    egui::CornerRadius::ZERO,
-                    egui::Stroke::new(if is_hovered { 2.5 } else { 1.5 }, coupled_stroke),
-                    egui::StrokeKind::Inside,
-                );
-            }
-
-            for i in 0..block.size {
-                let cell = view.cell_rect(block.start + i, block.start + i);
-                painter.rect_filled(
-                    cell.shrink(view.zoom() * 0.12),
-                    egui::CornerRadius::ZERO,
-                    matched_color,
-                );
-            }
-
-            if is_hovered && !block.coupled {
-                painter.rect_stroke(
-                    block_screen,
-                    egui::CornerRadius::ZERO,
-                    egui::Stroke::new(2.0, matched_color),
-                    egui::StrokeKind::Outside,
-                );
-            }
-        }
-
-        // --- Tracked identifier block highlight ---
-        if let Some(name) = tracked {
-            for block in &self.blocks {
-                if block
-                    .unknowns
-                    .iter()
-                    .any(|u| crate::identifier_index::same_variable(u, name))
-                {
-                    let block_world = egui::Rect::from_min_size(
-                        egui::pos2(block.start as f32, block.start as f32),
-                        egui::vec2(block.size as f32, block.size as f32),
-                    );
-                    let block_screen = view.to_screen_rect(block_world);
-                    painter.rect_stroke(
-                        block_screen,
-                        egui::CornerRadius::ZERO,
-                        egui::Stroke::new(2.5, crate::colors::TRACKED_GOLD),
-                        egui::StrokeKind::Outside,
-                    );
-                }
-            }
-        }
-
-        // --- Axis labels (equation names on left, unknown names on top) ---
-        let labels_visible = view.zoom() >= crate::LABEL_ZOOM_THRESHOLD;
-        if labels_visible {
-            let mut col_labels = Vec::with_capacity(self.n);
-            let mut row_labels = Vec::with_capacity(self.n);
-            for block in &self.blocks {
-                col_labels.extend(block.unknowns.iter().cloned());
-                row_labels.extend(block.equations.iter().cloned());
-            }
-            crate::draw_matrix_axis_labels(ui, &painter, view, &col_labels, &row_labels, 20, 20);
-        }
-
-        let canvas_rect = response.rect;
-
-        // --- Hover tooltip + click-to-capture ---
-        // Only active when the pointer is over a diagonal block (not empty space).
-        if let Some(block) = hovered {
-            if response.clicked() {
-                // Build the bridge capture path: blocks[<index>].
-                // This key-path addresses the block in the structural report JSON,
-                // so Claude can look up its equations, unknowns, and tearing info.
-                *capture = Some(vec![
-                    Seg::Key("blocks".to_owned()),
-                    Seg::Index(block.report_index),
-                ]);
-            }
-            // `on_hover_ui` shows an egui tooltip near the cursor.
-            response.on_hover_ui(|ui| block_tooltip(ui, block));
-        }
-
-        if !labels_visible {
-            let hint_pos = canvas_rect.left_bottom() + egui::vec2(4.0, -18.0);
-            ui.painter().text(
-                hint_pos,
-                egui::Align2::LEFT_BOTTOM,
-                "Zoom in to see row and column labels",
-                egui::FontId::proportional(11.0),
-                ui.visuals().weak_text_color(),
-            );
-        }
-    }
 }
 
 /// One line of a block's hover text. The lines are composed once (`tooltip_lines`) and
@@ -624,29 +451,6 @@ fn tooltip_lines(block: &Block) -> Vec<TipLine> {
     out
 }
 
-// Render the tooltip content for a hovered block, from `tooltip_lines`.
-fn block_tooltip(ui: &mut egui::Ui, block: &Block) {
-    for line in tooltip_lines(block) {
-        match line {
-            TipLine::Strong(t) => {
-                ui.strong(t);
-            }
-            TipLine::Weak(t) => {
-                ui.label(egui::RichText::new(t).weak());
-            }
-            TipLine::Mono(t) => {
-                ui.label(egui::RichText::new(t).monospace());
-            }
-            TipLine::Separator => {
-                ui.separator();
-            }
-            TipLine::Space => ui.add_space(4.0),
-        }
-    }
-    ui.add_space(4.0);
-    ui.weak("click to point at this block, then ask in the chat");
-}
-
 impl Plot {
     /// **The report's form** (Decision 20): the diagonal blocks with their hover text,
     /// the axis labels truncated as egui truncates them, the caption egui shows without
@@ -697,6 +501,20 @@ impl Plot {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Plot {
+        // Hit-test: which block contains the world cell (col, row)?
+        //
+        // Only diagonal blocks are drawn and interactive. Off-diagonal cells
+        // (between blocks) return None — they are empty space in the BLT form.
+        // The linear scan is fine because block counts are small (typically < 50).
+        fn block_at(&self, col: usize, row: usize) -> Option<&Block> {
+            self.blocks.iter().find(|b| {
+                let in_range = |i: usize| i >= b.start && i < b.start + b.size;
+                in_range(col) && in_range(row)
+            })
+        }
+    }
     use serde_json::json;
 
     /// Blocks lay out consecutively along the diagonal; `block_at` maps a

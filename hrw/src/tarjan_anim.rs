@@ -15,13 +15,10 @@
 
 use std::collections::HashSet;
 
-use eframe::egui;
-
 use rumoca_phase_structural::{
     MatchingRecord, StructuralRecord, TarjanRecord, TarjanStepRecord as TarjanStep,
 };
 
-use crate::canvas::Canvas;
 use crate::incidence_view::IncidenceMatrix;
 use crate::playback::{Animated, Playback};
 use crate::truncate_label;
@@ -46,9 +43,9 @@ const NODE_LABEL_MAX_CHARS: usize = 12;
 /// call it, so they cannot disagree about where an equation is — a link that aimed at a
 /// position the renderer did not use would land near-but-wrong, which is worse than not
 /// aiming at all because nothing on screen says it missed.
-pub fn equation_world_pos(i: usize, n_nodes: usize) -> egui::Pos2 {
+pub fn equation_world_pos(i: usize, n_nodes: usize) -> (f32, f32) {
     let cols = grid_cols(n_nodes);
-    egui::pos2((i % cols) as f32 + 0.5, (i / cols) as f32 + 0.5)
+    ((i % cols) as f32 + 0.5, (i / cols) as f32 + 0.5)
 }
 
 /// Columns in the square-ish grid the nodes are laid out on.
@@ -303,20 +300,6 @@ impl TarjanAnimation {
         })
     }
 
-    /// Aim this view's camera at equation `i`, if it exists.
-    ///
-    /// Out-of-range indices are ignored rather than clamped: a lab naming an equation
-    /// this model does not have is a **bug in the lab**, and silently aiming somewhere
-    /// plausible would hide it. Returns whether the aim was taken, so the caller can
-    /// tell "aimed" from "that equation is not here".
-    pub fn aim_at_equation(&self, canvas: &mut Canvas, i: usize) -> bool {
-        if i >= self.n_nodes {
-            return false;
-        }
-        canvas.request_center_on(equation_world_pos(i, self.n_nodes));
-        true
-    }
-
     pub fn is_empty(&self) -> bool {
         self.playback.is_empty()
     }
@@ -371,7 +354,6 @@ impl Animated for TarjanAnimation {
     fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
         use serde_json::json;
         let frame = self.playback.frames().get(i)?;
-        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
         let (icon, heading) = step_description(&frame.step, &self.node_names);
         let (closed, notes) = self.progress(frame);
         let on_stack: HashSet<usize> = frame.stack.iter().copied().collect();
@@ -390,7 +372,7 @@ impl Animated for TarjanAnimation {
             | TarjanStep::BackEdge { from, to }
             | TarjanStep::Return { from, to } => Some(json!({
                 "from": from, "to": to,
-                "color": hex(step_edge_color(&frame.step)),
+                "color": step_edge_color(&frame.step).hex(),
             })),
             _ => None,
         };
@@ -406,36 +388,6 @@ impl Animated for TarjanAnimation {
 }
 
 impl TarjanAnimation {
-    /// What the graph is showing, in words.
-    ///
-    /// Companion to `matching_anim::render_running_state`, added for the same
-    /// reason: the picture is only legible once you know what the algorithm is
-    /// *for*, and where it has got to.
-    ///
-    /// Both numbers come from the frame's own snapshot, so they track the
-    /// algorithm rather than the final block structure. The **stack depth** is
-    /// the one worth watching: Tarjan closes a component only when the stack
-    /// unwinds back to a node whose lowlink never fell below its own index, so
-    /// a deep stack means "still inside something that might be one big block".
-    fn render_running_state(&self, ui: &mut egui::Ui, frame: &TarjanRecord) {
-        let (closed, notes) = self.progress(frame);
-        ui.add_space(2.0);
-        ui.horizontal_wrapped(|ui| {
-            ui.weak("Goal:");
-            ui.weak(GOAL);
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.label(
-                egui::RichText::new(closed)
-                    .strong()
-                    .color(crate::colors::ANIM_PATH_FOUND),
-            );
-            for note in notes {
-                ui.weak(note);
-            }
-        });
-    }
-
     /// The progress line, composed once for both surfaces: the blocks closed, then the
     /// weak notes beside it (the stack, the largest block so far).
     fn progress(&self, frame: &TarjanRecord) -> (String, Vec<String>) {
@@ -466,26 +418,25 @@ impl TarjanAnimation {
     /// egui rings in gold (`equation_mentions`, egui's rule).
     pub fn to_json(&self, followable: &[String]) -> serde_json::Value {
         use serde_json::json;
-        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
-        let [r, g, b, _] = crate::colors::ANIM_EXPLORE.to_srgba_unmultiplied();
+        let [r, g, b, _] = crate::colors::ANIM_EXPLORE.parts();
         json!({
             "interval": FRAME_INTERVAL,
             "goal": GOAL,
             "nodes": (0..self.n_nodes).map(|i| {
-                let p = equation_world_pos(i, self.n_nodes);
+                let (x, y) = equation_world_pos(i, self.n_nodes);
                 json!({
-                    "x": p.x, "y": p.y,
+                    "x": x, "y": y,
                     "label": self.node_names.get(i).map_or_else(|| "?".to_owned(), |n| truncate_label(n, NODE_LABEL_MAX_CHARS)),
                     "name": self.node_names.get(i),
                 })
             }).collect::<Vec<_>>(),
             "grid": [grid_cols(self.n_nodes), self.n_nodes.div_ceil(grid_cols(self.n_nodes))],
             "edges": self.adj.iter().enumerate().flat_map(|(from, deps)| deps.iter().map(move |&to| [from, to])).collect::<Vec<_>>(),
-            "palette": crate::colors::SCC_PALETTE.iter().map(|&c| hex(c)).collect::<Vec<_>>(),
+            "palette": crate::colors::SCC_PALETTE.iter().map(|c| c.hex()).collect::<Vec<_>>(),
             "stack_fill": format!("rgba({r},{g},{b},0.7)"),
-            "visit_stroke": hex(crate::colors::ANIM_PATH_FOUND),
-            "closed_color": hex(crate::colors::ANIM_PATH_FOUND),
-            "tracked_color": hex(crate::colors::TRACKED_GOLD),
+            "visit_stroke": crate::colors::ANIM_PATH_FOUND.hex(),
+            "closed_color": crate::colors::ANIM_PATH_FOUND.hex(),
+            "tracked_color": crate::colors::TRACKED_GOLD.hex(),
             "label_zoom": crate::NODE_LABEL_ZOOM_THRESHOLD,
             "follow": followable.iter().filter_map(|name| {
                 let nodes: Vec<usize> = (0..self.n_nodes).filter(|&i| self.equation_mentions(i, Some(name))).collect();
@@ -514,172 +465,11 @@ impl TarjanAnimation {
         };
         self.rows.get(eq).is_some_and(|cols| cols.contains(&col))
     }
-
-    /// Returns `true` on the frame the Debug button is clicked — the caller
-    /// owns the bridge state needed to actually arm a session.
-    #[must_use]
-    pub fn ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        canvas: &mut Canvas,
-        tracked: Option<&str>,
-        arming: bool,
-        debug_enabled: bool,
-    ) -> bool {
-        self.playback.sync_live();
-        let live = self.playback.live_state(arming);
-
-        // Nothing to show at all — no recorded frames and no live session.
-        if self.playback.is_empty() && !arming {
-            ui.label("No Tarjan trace available.");
-            return false;
-        }
-
-        let dt = ui.input(|i| i.stable_dt) as f64;
-        if self.playback.tick(dt, live) {
-            ui.ctx().request_repaint();
-        }
-
-        // --- Controls ---
-        let debug_clicked =
-            crate::animation_controls(ui, self.playback.controls(), live, debug_enabled);
-
-        // A session is starting or the debugger is parked at the startup gate,
-        // so no frames have arrived. The controls above stay rendered (disabled)
-        // rather than the whole row vanishing until the first Continue.
-        if self.playback.frames().is_empty() {
-            ui.add_space(4.0);
-            ui.label("Waiting for first frame from debugger\u{2026}");
-            ui.ctx().request_repaint();
-            return debug_clicked;
-        }
-
-        // --- Step description ---
-        if let Some(frame) = self.playback.current() {
-            ui.horizontal(|ui| {
-                let (icon, desc) = step_description(&frame.step, &self.node_names);
-                ui.label(egui::RichText::new(icon).size(16.0));
-                ui.label(desc);
-            });
-            self.render_running_state(ui, frame);
-        }
-
-        ui.add_space(4.0);
-
-        // --- Dependency graph visualization ---
-        self.draw_graph(ui, canvas, tracked);
-
-        debug_clicked
-    }
-
-    fn draw_graph(&self, ui: &mut egui::Ui, canvas: &mut Canvas, tracked: Option<&str>) {
-        // Lay out nodes in a grid arrangement.
-        let cols = grid_cols(self.n_nodes);
-        let grid_rows = self.n_nodes.div_ceil(cols);
-        let bounds = egui::Rect::from_min_size(
-            egui::pos2(-1.0, -1.0),
-            egui::vec2(cols as f32 + 2.0, grid_rows as f32 + 2.0),
-        );
-        let (_response, view, painter) = canvas.show(ui, bounds);
-
-        let visuals = ui.visuals();
-        let bg = visuals.extreme_bg_color;
-        painter.rect_filled(view.to_screen_rect(bounds), egui::CornerRadius::ZERO, bg);
-
-        let Some(frame) = self.playback.current() else {
-            return;
-        };
-
-        let on_stack: HashSet<usize> = frame.stack.iter().copied().collect();
-        let in_scc = scc_membership(self.n_nodes, &frame.sccs_so_far);
-
-        let scc_colors = crate::colors::SCC_PALETTE;
-
-        // Same function the camera aims with — see `equation_world_pos`.
-        let node_pos = |i: usize| equation_world_pos(i, self.n_nodes);
-
-        // Draw edges (dependency arrows).
-        let edge_color = visuals.weak_text_color().gamma_multiply(0.3);
-        for (from, deps) in self.adj.iter().enumerate() {
-            for &to in deps {
-                let p1 = view.to_screen(node_pos(from));
-                let p2 = view.to_screen(node_pos(to));
-                painter.line_segment([p1, p2], egui::Stroke::new(1.0, edge_color));
-            }
-        }
-
-        // Highlight the current step's edge.
-        match &frame.step {
-            TarjanStep::ExploreEdge { from, to }
-            | TarjanStep::TreeEdge { from, to }
-            | TarjanStep::BackEdge { from, to }
-            | TarjanStep::Return { from, to } => {
-                let p1 = view.to_screen(node_pos(*from));
-                let p2 = view.to_screen(node_pos(*to));
-                let color = step_edge_color(&frame.step);
-                painter.line_segment([p1, p2], egui::Stroke::new(2.5, color));
-            }
-            _ => {}
-        }
-
-        // Draw nodes.
-        let node_radius = view.zoom() * 0.3;
-        let font = egui::FontId::proportional((view.zoom() * 0.2).min(14.0));
-        // Iterate `in_scc` rather than `0..n_nodes`: it is built as
-        // `vec![None; self.n_nodes]` directly above, so the bounds are the same
-        // by construction — and indexing a second collection by a range index is
-        // what `needless_range_loop` warns about.
-        for (i, scc_of_node) in in_scc.iter().enumerate() {
-            let center = view.to_screen(node_pos(i));
-            let fill = if let Some(scc_idx) = *scc_of_node {
-                scc_colors[scc_idx % scc_colors.len()]
-            } else if on_stack.contains(&i) {
-                crate::colors::ANIM_EXPLORE.gamma_multiply(0.7)
-            } else {
-                visuals.widgets.inactive.bg_fill
-            };
-            let stroke_color = match &frame.step {
-                TarjanStep::Visit(v) if *v == i => crate::colors::ANIM_PATH_FOUND,
-                _ => visuals.widgets.inactive.fg_stroke.color,
-            };
-            painter.circle(
-                center,
-                node_radius,
-                fill,
-                egui::Stroke::new(1.5, stroke_color),
-            );
-            let is_tracked_node = self.equation_mentions(i, tracked);
-            if is_tracked_node {
-                painter.circle_stroke(
-                    center,
-                    node_radius + 2.0,
-                    egui::Stroke::new(2.5, crate::colors::TRACKED_GOLD),
-                );
-            }
-            if view.zoom() >= crate::NODE_LABEL_ZOOM_THRESHOLD {
-                let label = self.node_names.get(i).map_or_else(
-                    || "?".to_owned(),
-                    |n| truncate_label(n, NODE_LABEL_MAX_CHARS),
-                );
-                painter.text(
-                    center + egui::vec2(0.0, node_radius + view.zoom() * 0.12),
-                    egui::Align2::CENTER_TOP,
-                    label,
-                    font.clone(),
-                    if is_tracked_node {
-                        crate::colors::TRACKED_GOLD
-                    } else {
-                        visuals.text_color().gamma_multiply(0.8)
-                    },
-                );
-            }
-        }
-    }
 }
 
 /// The colour of the edge a step is on, on both surfaces: a back edge (a cycle found) in
 /// the failure colour, a tree edge in the found-path colour, the rest in exploration.
-fn step_edge_color(step: &TarjanStep) -> egui::Color32 {
+fn step_edge_color(step: &TarjanStep) -> crate::colors::Colour {
     match step {
         TarjanStep::BackEdge { .. } => crate::colors::ANIM_FAIL,
         TarjanStep::TreeEdge { .. } => crate::colors::ANIM_PATH_FOUND,
@@ -781,45 +571,18 @@ mod tests {
     fn equation_positions_tile_a_square_grid() {
         // 9 nodes -> 3 columns.
         assert_eq!(grid_cols(9), 3);
-        assert_eq!(equation_world_pos(0, 9), egui::pos2(0.5, 0.5));
-        assert_eq!(equation_world_pos(2, 9), egui::pos2(2.5, 0.5));
-        assert_eq!(equation_world_pos(3, 9), egui::pos2(0.5, 1.5));
-        assert_eq!(equation_world_pos(8, 9), egui::pos2(2.5, 2.5));
+        assert_eq!(equation_world_pos(0, 9), (0.5, 0.5));
+        assert_eq!(equation_world_pos(2, 9), (2.5, 0.5));
+        assert_eq!(equation_world_pos(3, 9), (0.5, 1.5));
+        assert_eq!(equation_world_pos(8, 9), (2.5, 2.5));
 
         // 10 nodes -> 4 columns (ceil(sqrt(10)) = 4), so the grid is ragged.
         assert_eq!(grid_cols(10), 4);
-        assert_eq!(equation_world_pos(4, 10), egui::pos2(0.5, 1.5));
+        assert_eq!(equation_world_pos(4, 10), (0.5, 1.5));
 
         // A single node must not divide by zero.
         assert_eq!(grid_cols(1), 1);
-        assert_eq!(equation_world_pos(0, 1), egui::pos2(0.5, 0.5));
-    }
-
-    /// Aiming past the end is refused, not clamped.
-    ///
-    /// A lab naming an equation the model does not have is a bug *in the lab*.
-    /// Clamping would aim somewhere plausible and hide it; refusing surfaces it, and
-    /// the caller turns the `false` into a visible notice.
-    #[test]
-    fn aiming_past_the_last_equation_is_refused() {
-        let anim = TarjanAnimation {
-            playback: Playback::recorded(Vec::new(), FRAME_INTERVAL),
-            n_nodes: 4,
-            node_names: vec!["a".into(), "b".into(), "c".into(), "d".into()],
-            rows: vec![Vec::new(); 4],
-            unknown_names: Vec::new(),
-            adj: vec![Vec::new(); 4],
-        };
-        let mut canvas = Canvas::default();
-        assert!(
-            anim.aim_at_equation(&mut canvas, 3),
-            "the last equation is aimable"
-        );
-        assert!(
-            !anim.aim_at_equation(&mut canvas, 4),
-            "one past the end is not"
-        );
-        assert!(!anim.aim_at_equation(&mut canvas, 999));
+        assert_eq!(equation_world_pos(0, 1), (0.5, 0.5));
     }
 
     use serde_json::json;
@@ -902,21 +665,6 @@ mod tests {
     fn tarjan_animation_from_captured_frames_produces_frames() {
         let anim = recorded_animation();
         assert!(!anim.is_empty());
-    }
-
-    /// A recorded animation must report that no live session is running, so the
-    /// Debug button and the playback controls stay enabled — see
-    /// `recorded_animation_reports_no_live_session` in `matching_anim` for the
-    /// full account, **including the correction**: this used to say
-    /// `live_debug_lifecycle` depends on it, and that function no longer exists.
-    #[test]
-    fn recorded_animation_reports_no_live_session() {
-        let anim = recorded_animation();
-        assert_eq!(
-            anim.live_state(false),
-            crate::LiveState::Idle,
-            "a recorded animation has no live session running",
-        );
     }
 
     #[test]

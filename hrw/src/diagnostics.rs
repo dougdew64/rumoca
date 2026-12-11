@@ -413,29 +413,6 @@ impl Drop for DiagTestGuard {
     }
 }
 
-/// The key of the current in-flight record, for tests that must prove the app set it.
-#[cfg(test)]
-pub(crate) fn in_flight_key_for_test() -> Option<String> {
-    with_diag(|d| d.in_flight.as_ref().map(|f| f.key.clone())).flatten()
-}
-
-/// The kinds of the actions recorded so far, oldest first — for tests that must prove
-/// a gesture was **recorded**, not merely performed.
-///
-/// Recording is what makes `session.json` move: [`flush_session`] is a no-op without
-/// it, and `session.json` is the file the `[hrw-context]` hook reads. So *"was an
-/// action recorded?"* is the testable form of *"will Claude see this change?"*.
-#[cfg(test)]
-pub(crate) fn action_kinds_for_test() -> Vec<String> {
-    with_diag(|d| d.actions.iter().map(|e| e.kind.clone()).collect()).unwrap_or_default()
-}
-
-/// Whether `session.json` is due to be rewritten at the end of this frame.
-#[cfg(test)]
-pub(crate) fn session_dirty_for_test() -> bool {
-    with_diag(|d| d.session_dirty).unwrap_or(false)
-}
-
 /// Record what this frame is about to render, **before** it renders it.
 ///
 /// Call at the top of the frame, after [`set_snapshot`]. Writes only when `key`

@@ -4,7 +4,7 @@
 //!
 //! **Two ways keys arrive.** Editing keys (←, Backspace, Ctrl+V) are *actions*, bound in
 //! [`keys`]. Ordinary typing is not: the desktop sends finished text, because one letter
-//! may take several key presses (é), or a whole input method (漢字). It asks and tells the
+//! may take several key presses (é), or a whole input method (as Chinese is typed). It asks and tells the
 //! field about its text through [`EntityInputHandler`], counting in UTF-16 units, so that
 //! trait's methods convert to and from the bytes Rust strings are indexed by.
 

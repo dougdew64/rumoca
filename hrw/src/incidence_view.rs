@@ -37,11 +37,8 @@
 //! - Crosshair bands highlight the hovered row and column.
 //! - Axis labels appear when zoomed in enough (zoom >= 16).
 
-use eframe::egui;
 use serde_json::Value;
 
-use crate::bridge::Seg;
-use crate::canvas::Canvas;
 use crate::str_vec;
 
 /// A parsed incidence matrix ready for rendering, with matching and BLT overlays.
@@ -88,8 +85,6 @@ pub struct IncidenceMatrix {
     // For each equation row, the column index of the matched unknown (the
     // transversal). `None` if the equation is unmatched (rank deficiency).
     matched_col: Vec<Option<usize>>,
-    // For each unknown column, whether it is matched by any equation.
-    col_matched: Vec<bool>,
     // Total number of matched pairs (= structural rank).
     n_matched: usize,
     // --- BLT block boundaries ---
@@ -220,7 +215,6 @@ impl IncidenceMatrix {
 
         // --- Parse matching overlay ---
         let mut matched_col = vec![None; n_eq];
-        let mut col_matched = vec![false; n_var];
         let mut n_matched = 0;
         if let Some(matching) = report.get("matching").and_then(Value::as_array) {
             for m in matching {
@@ -239,7 +233,6 @@ impl IncidenceMatrix {
                     .unwrap_or("(unnamed)");
                 if let (Some(&r), Some(&c)) = (eq_index.get(eq_name), var_index.get(var_name)) {
                     matched_col[r] = Some(c);
-                    col_matched[c] = true;
                     n_matched += 1;
                 } else {
                     // **`n_matched` IS the structural rank** — `caption` reports rank
@@ -376,7 +369,6 @@ impl IncidenceMatrix {
             unknown_names,
             rows,
             matched_col,
-            col_matched,
             n_matched,
             blt_blocks,
         })
@@ -496,27 +488,6 @@ impl IncidenceMatrix {
         &self.problems
     }
 
-    /// Render the caption above the canvas, **with the problems if there are any**.
-    ///
-    /// One method rather than two calls at each site, because the emphasis is the
-    /// point: the caption is drawn `weak` (dim grey), and a warning in dim grey is a
-    /// warning nobody reads. When anything failed to resolve, the caption switches to
-    /// the error colour and every problem is listed under it.
-    ///
-    /// **The caller must not be able to render the caption and forget the problems**,
-    /// which is exactly what happened when both were available separately: the two
-    /// call sites in `app.rs` had `ui.weak(mat.caption())` and nothing else.
-    pub fn caption_ui(&self, ui: &mut egui::Ui) {
-        if self.problems.is_empty() {
-            ui.weak(self.caption());
-            return;
-        }
-        ui.colored_label(ui.visuals().error_fg_color, self.caption());
-        for p in &self.problems {
-            ui.colored_label(ui.visuals().error_fg_color, format!("  \u{26a0} {p}"));
-        }
-    }
-
     /// One-line summary shown above the canvas.
     ///
     /// **Leads with a warning when anything failed to resolve.** The rank it reports
@@ -591,17 +562,6 @@ impl IncidenceMatrix {
         &self.rows
     }
 
-    // Does equation `row` reference unknown `col`?
-    //
-    // Uses binary search on the sorted column-index list for O(log n) lookup.
-    // This is called per-frame for the hovered cell, so it needs to be fast.
-    fn cell_at(&self, col: usize, row: usize) -> bool {
-        if row >= self.n_eq || col >= self.n_var {
-            return false;
-        }
-        self.rows[row].binary_search(&col).is_ok()
-    }
-
     /// Draw the incidence matrix and handle hover/click interaction.
     ///
     /// Uses the shared `Canvas` for pan/zoom. The rendering has several
@@ -613,260 +573,6 @@ impl IncidenceMatrix {
         self.unknown_names
             .iter()
             .position(|n| crate::identifier_index::same_variable(n, name))
-    }
-
-    pub fn ui(
-        &self,
-        ui: &mut egui::Ui,
-        canvas: &mut Canvas,
-        capture: &mut Option<Vec<Seg>>,
-        highlighted_row: Option<usize>,
-        highlighted_col: Option<usize>,
-    ) {
-        // Bounds include the label anchor region above the matrix (labels sit
-        // at y = -0.6). The fit_vertical_bias (0.1) reserves 10% of the view
-        // height above the bounds, giving the angled column labels room.
-        let label_headroom = 1.0_f32;
-        let matrix_rect = egui::Rect::from_min_size(
-            egui::Pos2::ZERO,
-            egui::vec2(self.n_var as f32, self.n_eq as f32),
-        );
-        let bounds = egui::Rect::from_min_max(
-            egui::pos2(matrix_rect.min.x, matrix_rect.min.y - label_headroom),
-            matrix_rect.max,
-        );
-        let (response, view, painter) = canvas.show(ui, bounds);
-
-        let visuals = ui.visuals();
-        painter.rect_filled(
-            view.to_screen_rect(matrix_rect),
-            egui::CornerRadius::ZERO,
-            visuals.extreme_bg_color,
-        );
-
-        let hovered_cell = view.hovered_cell(&response, self.n_var, self.n_eq);
-
-        let cell_color = crate::colors::INCIDENCE_CELL;
-        let hover_color = crate::colors::INCIDENCE_HOVER;
-        let grid = visuals
-            .weak_text_color()
-            .gamma_multiply(crate::colors::GRID_ALPHA);
-
-        view.draw_grid(&painter, self.n_var, self.n_eq, grid);
-
-        // Crosshair bands: highlight the full row and column of the hovered cell
-        // with a faint colored band. This visual cue helps the user trace which
-        // equation (row) and which unknown (column) the cursor is on, even in
-        // large matrices where cell coordinates are hard to count.
-        if let Some((hc, hr)) = hovered_cell {
-            let row_band = egui::Rect::from_min_size(
-                egui::pos2(0.0, hr as f32),
-                egui::vec2(self.n_var as f32, 1.0),
-            );
-            let col_band = egui::Rect::from_min_size(
-                egui::pos2(hc as f32, 0.0),
-                egui::vec2(1.0, self.n_eq as f32),
-            );
-            let band_color = hover_color.gamma_multiply(0.12);
-            painter.rect_filled(
-                view.to_screen_rect(row_band),
-                egui::CornerRadius::ZERO,
-                band_color,
-            );
-            painter.rect_filled(
-                view.to_screen_rect(col_band),
-                egui::CornerRadius::ZERO,
-                band_color,
-            );
-        }
-
-        // --- Persistent highlight from equation sheet cross-link ---
-        if let Some(hr) = highlighted_row
-            && hr < self.n_eq
-        {
-            let band = egui::Rect::from_min_size(
-                egui::pos2(0.0, hr as f32),
-                egui::vec2(self.n_var as f32, 1.0),
-            );
-            let highlight_color = crate::colors::INCIDENCE_HOVER.gamma_multiply(0.25);
-            painter.rect_filled(
-                view.to_screen_rect(band),
-                egui::CornerRadius::ZERO,
-                highlight_color,
-            );
-        }
-
-        // --- Persistent column highlight from tracked identifier ---
-        if let Some(hc) = highlighted_col
-            && hc < self.n_var
-        {
-            let band = egui::Rect::from_min_size(
-                egui::pos2(hc as f32, 0.0),
-                egui::vec2(1.0, self.n_eq as f32),
-            );
-            let highlight_color = crate::colors::TRACKED_FILL;
-            painter.rect_filled(
-                view.to_screen_rect(band),
-                egui::CornerRadius::ZERO,
-                highlight_color,
-            );
-        }
-
-        // --- Unmatched row/column bands (rank deficiency) ---
-        // Draw faint red bands behind unmatched rows and columns so rank
-        // deficiency is visible spatially, not just as a count in the caption.
-        let unmatched_band = crate::colors::UNMATCHED_BAND.gamma_multiply(0.15);
-        for (row, mc) in self.matched_col.iter().enumerate() {
-            if mc.is_none() {
-                let band = egui::Rect::from_min_size(
-                    egui::pos2(0.0, row as f32),
-                    egui::vec2(self.n_var as f32, 1.0),
-                );
-                painter.rect_filled(
-                    view.to_screen_rect(band),
-                    egui::CornerRadius::ZERO,
-                    unmatched_band,
-                );
-            }
-        }
-        for (col, &matched) in self.col_matched.iter().enumerate() {
-            if !matched {
-                let band = egui::Rect::from_min_size(
-                    egui::pos2(col as f32, 0.0),
-                    egui::vec2(1.0, self.n_eq as f32),
-                );
-                painter.rect_filled(
-                    view.to_screen_rect(band),
-                    egui::CornerRadius::ZERO,
-                    unmatched_band,
-                );
-            }
-        }
-
-        // Draw filled cells (the incidence entries).
-        for (row, cols) in self.rows.iter().enumerate() {
-            for &col in cols {
-                let is_hovered = hovered_cell == Some((col, row));
-                let color = if is_hovered { hover_color } else { cell_color };
-                let rect = view.cell_rect(col, row).shrink(view.zoom() * 0.08);
-                painter.rect_filled(rect, egui::CornerRadius::ZERO, color);
-            }
-        }
-
-        // --- Matched-pair markers (the transversal) ---
-        // Draw a distinct marker on each matched (row, col) cell so the
-        // learner sees which unknown each equation "owns."
-        let matched_color = crate::colors::MATCHED_MARKER;
-        for (row, mc) in self.matched_col.iter().enumerate() {
-            if let Some(col) = *mc {
-                let rect = view.cell_rect(col, row);
-                let center = rect.center();
-                let r = view.zoom() * 0.2;
-                painter.circle_filled(center, r, matched_color);
-            }
-        }
-
-        // --- BLT block boundaries ---
-        // Draw outlines around each BLT block's equations and unknowns,
-        // connecting the incidence matrix visually to the spy-plot's blocks.
-        let blt_stroke_color = crate::colors::BLT_BOUNDARY;
-        for block in &self.blt_blocks {
-            if block.eq_indices.is_empty() || block.var_indices.is_empty() {
-                continue;
-            }
-            let row_min = *block.eq_indices.iter().min().unwrap();
-            let row_max = *block.eq_indices.iter().max().unwrap();
-            let col_min = *block.var_indices.iter().min().unwrap();
-            let col_max = *block.var_indices.iter().max().unwrap();
-            let block_world = egui::Rect::from_min_max(
-                egui::pos2(col_min as f32, row_min as f32),
-                egui::pos2(col_max as f32 + 1.0, row_max as f32 + 1.0),
-            );
-            let width = if block.coupled { 2.5 } else { 1.5 };
-            painter.rect_stroke(
-                view.to_screen_rect(block_world),
-                egui::CornerRadius::ZERO,
-                egui::Stroke::new(width, blt_stroke_color),
-                egui::StrokeKind::Inside,
-            );
-        }
-
-        // Axis labels — only drawn when zoomed in far enough that they won't
-        // overlap (zoom >= 16 means each cell is at least 16px wide).
-        let labels_visible = view.zoom() >= crate::LABEL_ZOOM_THRESHOLD;
-        if labels_visible {
-            crate::draw_matrix_axis_labels(
-                ui,
-                &painter,
-                view,
-                &self.unknown_names,
-                &self.equation_texts,
-                20,
-                30,
-            );
-        }
-
-        let canvas_rect = response.rect;
-
-        // Tooltip and click-to-capture. The capture path addresses the equation's
-        // row in the incidence data: `incidence.rows[<row_index>]`.
-        if let Some((col, row)) = hovered_cell {
-            let filled = self.cell_at(col, row);
-            if response.clicked() {
-                *capture = Some(vec![
-                    Seg::Key("incidence".to_owned()),
-                    Seg::Key("rows".to_owned()),
-                    Seg::Index(row),
-                ]);
-            }
-            response.on_hover_ui(|ui| {
-                self.cell_tooltip(ui, col, row, filled);
-            });
-        }
-
-        if !labels_visible {
-            let hint_pos = canvas_rect.left_bottom() + egui::vec2(4.0, -18.0);
-            ui.painter().text(
-                hint_pos,
-                egui::Align2::LEFT_BOTTOM,
-                "Zoom in to see row and column labels",
-                egui::FontId::proportional(11.0),
-                ui.visuals().weak_text_color(),
-            );
-        }
-    }
-
-    fn cell_tooltip(&self, ui: &mut egui::Ui, col: usize, row: usize, filled: bool) {
-        ui.strong(if filled { TIP_FILLED } else { TIP_EMPTY });
-        ui.separator();
-        ui.label(egui::RichText::new(TIP_ROW).weak());
-        let eq_text = self
-            .equation_texts
-            .get(row)
-            .map(String::as_str)
-            .unwrap_or("?");
-        let eq_name = self
-            .equation_names
-            .get(row)
-            .map(String::as_str)
-            .unwrap_or("?");
-        ui.label(egui::RichText::new(eq_text).monospace());
-        if eq_text != eq_name {
-            ui.label(egui::RichText::new(eq_name).weak().small());
-        }
-        ui.add_space(4.0);
-        ui.label(egui::RichText::new(TIP_COL).weak());
-        ui.label(
-            egui::RichText::new(
-                self.unknown_names
-                    .get(col)
-                    .map(String::as_str)
-                    .unwrap_or("?"),
-            )
-            .monospace(),
-        );
-        ui.add_space(4.0);
-        ui.weak("click to point at this equation\u{2019}s incidence, then ask in the chat");
     }
 }
 
@@ -892,22 +598,22 @@ mod tests {
     }
 
     #[test]
-    fn parse_and_hit_test() {
+    fn each_row_holds_the_unknowns_it_mentions() {
         let mat = IncidenceMatrix::from_report(&sample_report()).expect("matrix");
         assert_eq!(mat.n_eq, 3);
         assert_eq!(mat.n_var, 3);
 
-        assert!(mat.cell_at(0, 0));
-        assert!(mat.cell_at(1, 0));
-        assert!(!mat.cell_at(2, 0));
+        assert!(mat.rows[0].contains(&0));
+        assert!(mat.rows[0].contains(&1));
+        assert!(!mat.rows[0].contains(&2));
 
-        assert!(!mat.cell_at(0, 1));
-        assert!(mat.cell_at(1, 1));
-        assert!(mat.cell_at(2, 1));
+        assert!(!mat.rows[1].contains(&0));
+        assert!(mat.rows[1].contains(&1));
+        assert!(mat.rows[1].contains(&2));
 
-        assert!(mat.cell_at(0, 2));
-        assert!(!mat.cell_at(1, 2));
-        assert!(mat.cell_at(2, 2));
+        assert!(mat.rows[2].contains(&0));
+        assert!(!mat.rows[2].contains(&1));
+        assert!(mat.rows[2].contains(&2));
     }
 
     #[test]
@@ -1009,19 +715,10 @@ mod tests {
     }
 
     #[test]
-    fn col_matched_tracks_matched_columns() {
-        let mat = IncidenceMatrix::from_report(&report_with_matching()).unwrap();
-        assert!(mat.col_matched[0]); // der(x) matched
-        assert!(mat.col_matched[1]); // y matched
-        assert!(!mat.col_matched[2]); // z unmatched
-    }
-
-    #[test]
     fn no_matching_field_yields_all_unmatched() {
         let mat = IncidenceMatrix::from_report(&sample_report()).unwrap();
         assert_eq!(mat.n_matched, 0);
         assert!(mat.matched_col.iter().all(|m| m.is_none()));
-        assert!(mat.col_matched.iter().all(|&m| !m));
     }
 
     #[test]

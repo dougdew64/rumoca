@@ -82,7 +82,7 @@ pub fn outcome(outcome: Outcome, has_value: bool) -> Rgba {
 
 /// A colour of HRW's that has transparency.
 pub fn tint(colour: hrw::colors::Colour) -> Rgba {
-    let [r, g, b, a] = colour.to_srgba_unmultiplied();
+    let [r, g, b, a] = colour.parts();
     let part = |v: u8| f32::from(v) / 255.0;
     Rgba {
         r: part(r),

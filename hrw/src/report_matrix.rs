@@ -15,10 +15,10 @@
 //! to the question, in VS Code, through the tray (`compile_report::GATHER_JS`).
 
 use crate::colors;
-use eframe::egui::Color32;
+use crate::colors::Colour;
 
-fn rgba(c: Color32, alpha: f32) -> String {
-    let [r, g, b, a] = c.to_srgba_unmultiplied();
+fn rgba(c: Colour, alpha: f32) -> String {
+    let [r, g, b, a] = c.parts();
     format!("rgba({r}, {g}, {b}, {:.3})", (f32::from(a) / 255.0) * alpha)
 }
 

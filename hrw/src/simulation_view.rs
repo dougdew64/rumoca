@@ -58,7 +58,6 @@ pub(crate) const DIAGNOSTICS_HEADING: &str = "Solver diagnostics";
 
 /// The step-size plot's y-axis label, and its series name, on both surfaces.
 pub(crate) const STEP_AXIS: &str = "step size h  (log)";
-pub(crate) const STEP_SERIES: &str = "step size h";
 /// The BDF-order plot's y-axis label and series name, on both surfaces.
 pub(crate) const ORDER_AXIS: &str = "BDF order k";
 
@@ -181,10 +180,6 @@ pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
     out
 }
 
-fn hex(c: eframe::egui::Color32) -> String {
-    format!("#{:06x}", crate::colors::rgb24(c))
-}
-
 /// A value for the page: finite as a number, otherwise `null` (JSON has no infinity),
 /// which the page leaves out of the curve, as egui_plot does.
 fn finite(v: f64) -> Value {
@@ -239,7 +234,7 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
             };
             json!({
                 "name": name,
-                "color": hex(crate::colors::series_color(i)),
+                "color": crate::colors::series_color(i).hex(),
                 "values": values.iter().copied().map(finite).collect::<Vec<_>>(),
                 "segments": segments,
             })
@@ -263,8 +258,8 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
             "order": runs(&|r| r.order as f64),
             "step_axis": STEP_AXIS,
             "order_axis": ORDER_AXIS,
-            "step_color": hex(crate::colors::SOLVER_STEP_SIZE),
-            "order_color": hex(crate::colors::SOLVER_BDF_ORDER),
+            "step_color": crate::colors::SOLVER_STEP_SIZE.hex(),
+            "order_color": crate::colors::SOLVER_BDF_ORDER.hex(),
         })
     });
     json!({
@@ -283,7 +278,7 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
             "t_decimals": crate::plot_labels::TRAJECTORY_T_DECIMALS,
             "value_decimals": crate::plot_labels::TRAJECTORY_VALUE_DECIMALS,
         },
-        "tracked_color": hex(crate::colors::TRACKED_GOLD),
+        "tracked_color": crate::colors::TRACKED_GOLD.hex(),
     })
 }
 
@@ -345,7 +340,10 @@ mod tests {
             j["series"][1]["values"],
             serde_json::json!([1.0, null, 3.0])
         );
-        assert_eq!(j["series"][0]["color"], hex(crate::colors::series_color(0)));
+        assert_eq!(
+            j["series"][0]["color"],
+            crate::colors::series_color(0).hex()
+        );
         // The page's words are egui's: the axes, and a legend sentence counting what it draws.
         assert_eq!(j["legend"], legend_heading(2));
         assert_eq!(j["diagnostics"]["step_axis"], STEP_AXIS);

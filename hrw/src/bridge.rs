@@ -508,12 +508,6 @@ pub const SCREENSHOT_RESULT_FILE: &str =
 pub const SCREENSHOT_RESULT_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "screenshot-result.json");
 
-/// Where the PNGs land, one per honoured request, named by `seq`.
-///
-/// Gitignored with the rest of `.hrw-bridge/`, which is what makes "nothing is
-/// committed" structural rather than a promise.
-#[cfg(not(any(test, feature = "sandbox-bridge")))]
-pub const SCREENSHOTS_DIR: &str = crate::manifest_path!(".hrw-bridge", "screenshots");
 /// The screenshot directory under `cargo test` — see [`BRIDGE_DIR`].
 #[cfg(any(test, feature = "sandbox-bridge"))]
 pub const SCREENSHOTS_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run", "screenshots");
@@ -672,15 +666,6 @@ pub fn last_answered_screenshot() -> Option<u64> {
         .as_u64()
 }
 
-/// The PNG a given request's shot is written to.
-#[must_use]
-pub fn screenshot_path(seq: u64) -> PathBuf {
-    // Zero-padded so a directory listing sorts in request order rather than
-    // lexicographically — `10.png` before `2.png` is a small thing that makes a
-    // sequence of shots read wrongly.
-    Path::new(SCREENSHOTS_DIR).join(format!("shot-{seq:04}.png"))
-}
-
 /// The image half of a [`ShotResult`]: where it landed and how big it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShotImage {
@@ -777,53 +762,6 @@ fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
-}
-
-/// Write `rgba` as a PNG at `path`, creating [`SCREENSHOTS_DIR`] if needed.
-///
-/// `rgba` is **straight** (not premultiplied) 8-bit RGBA, row by row from the top —
-/// the conversion from egui's premultiplied `Color32` happens in `screenshot.rs`,
-/// which owns the egui types. This function deliberately knows nothing about egui, so
-/// the bridge module stays the file protocol and nothing else.
-///
-/// # Errors
-///
-/// Returns the io error from creating the directory or writing the file, and an
-/// `InvalidData` error when `rgba` is not exactly `width * height * 4` bytes — a
-/// mismatch there would otherwise produce a PNG that decodes to garbage or a panic
-/// inside the encoder.
-pub fn write_png(path: &Path, width: usize, height: usize, rgba: &[u8]) -> std::io::Result<()> {
-    let expected = width
-        .checked_mul(height)
-        .and_then(|px| px.checked_mul(4))
-        .ok_or_else(|| {
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!("screenshot dimensions overflow: {width}x{height}"),
-            )
-        })?;
-    if rgba.len() != expected {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            format!(
-                "screenshot is {} bytes, but {width}x{height} RGBA needs {expected}",
-                rgba.len()
-            ),
-        ));
-    }
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let file = fs::File::create(path)?;
-    let mut encoder = png::Encoder::new(
-        std::io::BufWriter::new(file),
-        u32::try_from(width).unwrap_or(u32::MAX),
-        u32::try_from(height).unwrap_or(u32::MAX),
-    );
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_depth(png::BitDepth::Eight);
-    let mut writer = encoder.write_header().map_err(std::io::Error::other)?;
-    writer.write_image_data(rgba).map_err(std::io::Error::other)
 }
 
 /// Absolute path to `live_trace_breakpoint`, resolved at compile time so the
@@ -1977,11 +1915,6 @@ pub fn write_question(ask: &Ask, question: &Question) -> std::io::Result<PathBuf
     result
 }
 
-/// The document [`write_question`] writes, without the file I/O, for tests.
-pub fn build_question_for_test(ask: &Ask, question: &Question) -> Value {
-    build_question(ask, question)
-}
-
 fn build_question(ask: &Ask, question: &Question) -> Value {
     let now_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -2100,12 +2033,6 @@ pub fn parse_breakpoint_ack(text: &str) -> BreakpointAck {
     }
 }
 
-/// Check whether the extension has acknowledged the last breakpoint request,
-/// consuming the ack file if it exists.
-pub fn check_breakpoint_ack() -> BreakpointAck {
-    check_breakpoint_ack_at(std::path::Path::new(BREAKPOINT_ACK_FILE))
-}
-
 /// [`check_breakpoint_ack`] against an arbitrary path, so a test can exercise the
 /// consume-and-delete behaviour without touching the live bridge directory.
 pub(crate) fn check_breakpoint_ack_at(path: &Path) -> BreakpointAck {
@@ -2180,35 +2107,6 @@ pub(crate) fn find_live_trace_line() -> std::io::Result<(std::path::PathBuf, usi
     Ok((file, stmt + 1))
 }
 
-/// Arm a breakpoint on `live_trace_breakpoint` for live algorithm stepping.
-///
-/// Writes a breakpoint request to `.hrw-bridge/breakpoint-request.json`.
-/// The VS Code extension processes it, registers the breakpoint with LLDB,
-/// and writes an ack file. The caller should poll `check_breakpoint_ack()`
-/// before spawning the algorithm thread.
-///
-/// Clears any stale ack file first so that only a fresh ack from *this*
-/// request triggers the spawn.
-///
-/// # Returns the request it wrote, and that is not a convenience
-///
-/// **The file cannot be read back, because it does not stay there.** `.hrw-bridge/`
-/// is watched by a live VS Code extension that *consumes* a request — reads it,
-/// acts, `unlinkSync`s it, writes an ack — so any code verifying what was written
-/// by re-opening the path is racing a filesystem watcher on a file it does not own.
-///
-/// The test did exactly that and never failed, because its read landed microseconds
-/// after its write. That is a flake with a long fuse, not a passing test, and the
-/// fuse is lit only on a machine where the extension is installed. Returning the
-/// value removes the race rather than narrowing it: the same move as
-/// `Plot::problems()` and `IncidenceMatrix::problems()` — **push the checkable data
-/// out of the I/O path instead of testing through it.**
-///
-/// Both in-app call sites ignore the value, so this is additive.
-pub fn arm_live_trace_breakpoint(specimen: Option<&str>) -> std::io::Result<serde_json::Value> {
-    arm_live_trace_breakpoint_to(Path::new(BREAKPOINT_REQUEST_FILE), specimen)
-}
-
 /// [`arm_live_trace_breakpoint`], writing to `request_path`.
 ///
 /// # This exists so that NO TEST EVER ARMS A REAL BREAKPOINT
@@ -2263,24 +2161,6 @@ fn write_breakpoint_request_to(path: &Path, request: &serde_json::Value) -> std:
     let text = serde_json::to_string_pretty(request)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
     fs::write(path, text)
-}
-
-/// Remove the `live_trace_breakpoint` breakpoint.
-///
-/// **Not called when a live session ends**, which is the opposite of what it
-/// was written for. It existed to prevent a SIGSTOP signal when the algorithm
-/// thread exited under LLDB; that call site is **deleted** (`docs/ideas.md`
-/// #74). `cppvsdbg` will not re-bind a location whose breakpoint left its
-/// active set within the same debug session, so releasing the anchor at the end
-/// of a run made the *next* Debug press arm a breakpoint that never bound.
-///
-/// It remains in use for the three events that end the breakpoint's reason to
-/// exist: a session that failed to spawn, a specimen change, and app exit.
-///
-/// Returns the request it wrote, for the same reason as
-/// [`arm_live_trace_breakpoint`] — see that function's docs.
-pub fn remove_live_trace_breakpoint() -> std::io::Result<serde_json::Value> {
-    remove_live_trace_breakpoint_to(Path::new(BREAKPOINT_REQUEST_FILE))
 }
 
 /// [`remove_live_trace_breakpoint`], writing to `request_path`.
@@ -5098,12 +4978,6 @@ mod view_file_tests {
 mod screenshot_protocol_tests {
     use super::*;
 
-    fn temp_png_path(name: &str) -> PathBuf {
-        // A temp path rather than `screenshot_path`, which names the live bridge
-        // directory and would overwrite a photograph the running app just took.
-        std::env::temp_dir().join(format!("hrw-shot-test-{name}.png"))
-    }
-
     fn a_view() -> View<'static> {
         View {
             stage_view: Some("Summary"),
@@ -5193,71 +5067,6 @@ mod screenshot_protocol_tests {
         assert!(err.contains("centre"), "{err}");
     }
 
-    /// **The photograph must be a readable PNG**, which is the entire point of the
-    /// dependency: Claude's own file reader accepts PNG and not the uncompressed
-    /// formats that would have needed no crate at all.
-    ///
-    /// Decoded with `png`'s own reader rather than compared byte-for-byte against a
-    /// stored file: a byte comparison would pin the encoder's compression choices,
-    /// which is the brittleness that ruled out image snapshots in the first place.
-    #[test]
-    fn write_png_round_trips_through_a_decoder() {
-        let path = temp_png_path("round-trip");
-        let _ = fs::remove_file(&path);
-        // Two rows of two, deliberately asymmetric so a transposed or mirrored write
-        // cannot pass: row-major from the TOP is the contract.
-        let pixels: Vec<u8> = vec![
-            255, 0, 0, 255, // top-left: red
-            0, 255, 0, 255, // top-right: green
-            0, 0, 255, 255, // bottom-left: blue
-            10, 20, 30, 128, // bottom-right: translucent dark
-        ];
-        write_png(&path, 2, 2, &pixels).expect("the PNG should write");
-
-        let decoder = png::Decoder::new(std::io::BufReader::new(
-            fs::File::open(&path).expect("the file exists"),
-        ));
-        let mut reader = decoder.read_info().expect("a valid PNG header");
-        let info = reader.info();
-        assert_eq!((info.width, info.height), (2, 2));
-        assert_eq!(info.color_type, png::ColorType::Rgba);
-        assert_eq!(info.bit_depth, png::BitDepth::Eight);
-        let mut out = vec![0; reader.output_buffer_size().unwrap()];
-        let frame = reader.next_frame(&mut out).expect("one frame");
-        assert_eq!(
-            &out[..frame.buffer_size()],
-            &pixels[..],
-            "the decoded pixels must be the ones written, in the order written"
-        );
-
-        let _ = fs::remove_file(&path);
-    }
-
-    /// A byte count that does not match the dimensions is refused **before** the
-    /// encoder sees it.
-    ///
-    /// Not defensive clutter: `width`, `height` and the buffer arrive from three
-    /// different places in `collect_screenshot` (the event's `ColorImage::size` and
-    /// a conversion over its pixels), and a PNG written from a mismatched trio
-    /// decodes to garbage or panics inside the encoder — either of which would be
-    /// discovered by a reader looking at a corrupted photograph and wondering what
-    /// the app had done.
-    #[test]
-    fn write_png_refuses_a_buffer_that_does_not_match_its_dimensions() {
-        let path = temp_png_path("mismatch");
-        let _ = fs::remove_file(&path);
-        let err = write_png(&path, 2, 2, &[0; 12]).expect_err("12 bytes is not 2x2 RGBA");
-        assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
-        assert!(
-            err.to_string().contains("needs 16"),
-            "the error should say what was expected: {err}"
-        );
-        assert!(
-            !path.exists(),
-            "and must not leave a truncated file behind to be read as the photograph"
-        );
-    }
-
     /// **A reply with no image says so, in the field a reader checks.**
     ///
     /// The failure mode this closes: the previous request's PNG is still on disk, so
@@ -5331,31 +5140,6 @@ mod screenshot_protocol_tests {
             doc["image"]["path"]
                 .as_str()
                 .is_some_and(|p| p.ends_with("shot-0010.png"))
-        );
-    }
-
-    /// The PNG name sorts in request order.
-    #[test]
-    fn screenshot_paths_sort_in_request_order() {
-        let mut names: Vec<String> = [2u64, 10, 1]
-            .iter()
-            .map(|seq| {
-                screenshot_path(*seq)
-                    .file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .into_owned()
-            })
-            .collect();
-        names.sort();
-        assert_eq!(
-            names,
-            vec![
-                "shot-0001.png".to_string(),
-                "shot-0002.png".to_string(),
-                "shot-0010.png".to_string()
-            ],
-            "a lexicographic listing must read as the sequence it is"
         );
     }
 

@@ -172,15 +172,6 @@ pub fn mention_hover(name: &str, via: Option<&str>) -> String {
     }
 }
 
-/// A stage's count as the report words it: "3 found", "none found", "no IR".
-pub fn count_label(count: Option<usize>) -> String {
-    match count {
-        None => "no IR".to_owned(),
-        Some(0) => "none found".to_owned(),
-        Some(n) => format!("{n} found"),
-    }
-}
-
 /// The hover on every count, the same caveat the report's chips carry.
 pub const COUNT_HOVER: &str = "Places this stage\u{2019}s IR refers to the variable: by name, or, in the DAE, by \
      its number in the variables table. Other numbered references (such as the DAE\u{2019}s \
@@ -302,8 +293,6 @@ mod tests {
         assert_eq!(find.count_for(StageKind::Flatten), Some(Some(2)));
         assert_eq!(find.count_for(StageKind::Dae), Some(None), "no IR");
         assert_eq!(find.status(), "3 found in 2 stage(s)");
-        assert_eq!(count_label(Some(0)), "none found");
-        assert_eq!(count_label(None), "no IR");
     }
 
     /// Where a name comes from, said differently for each place: a `pre` value carries the

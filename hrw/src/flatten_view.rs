@@ -131,42 +131,10 @@ pub fn equation_note(view: &FlattenView, e: &FlatEquation) -> String {
     }
 }
 
-/// What a click lights: equations by index and source lines by number.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Lit {
-    pub equations: Vec<usize>,
-    pub lines: Vec<u32>,
-}
-
 impl FlattenView {
     /// The right column's heading.
     pub fn title(&self) -> String {
         format!("What Flatten makes: {} equations", self.equations.len())
-    }
-
-    /// **What clicking a `connect` line, or an equation of a set, lights**: every
-    /// equation of the given sets, and every `connect` line belonging to the first of
-    /// them. The relation is Rust's ([`build`] linked each to its sets); the report's
-    /// script applies the same rule through the links it was given.
-    pub fn lit_by_sets(&self, sets: &[usize]) -> Lit {
-        Lit {
-            equations: self
-                .equations
-                .iter()
-                .filter(|e| e.set.is_some_and(|s| sets.contains(&s)))
-                .map(|e| e.index)
-                .collect(),
-            lines: sets
-                .first()
-                .map(|first| {
-                    self.connects
-                        .iter()
-                        .filter(|c| c.sets.contains(first))
-                        .map(|c| c.line)
-                        .collect()
-                })
-                .unwrap_or_default(),
-        }
     }
 }
 

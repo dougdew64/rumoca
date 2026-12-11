@@ -80,16 +80,11 @@ macro_rules! manifest_path {
     };
 }
 
-pub mod app;
 pub mod arch_doc;
-pub mod artifact_pane;
 pub mod asking;
 pub mod autoplay;
 pub mod bridge;
-pub mod canvas;
-pub mod capture_suite;
 pub mod colors;
-pub mod compile_caches;
 pub mod compile_report;
 pub mod compiled;
 pub mod connection_anim;
@@ -104,13 +99,10 @@ pub mod equation_sheet;
 pub mod equation_sheet_view;
 pub mod equation_text;
 pub mod error_blocks;
-pub mod error_summary;
 pub mod expr_format;
 pub mod fidelity;
 pub mod field_help;
-pub mod find_bar;
 pub mod finding;
-pub mod flatten_readable;
 pub mod flatten_view;
 /// Which pre-commit gate a change needs. Used by `examples/gate.rs`, and here
 /// rather than there so the decision is reachable by a test.
@@ -119,7 +111,6 @@ pub mod guide;
 pub mod identifier_index;
 pub mod incidence_view;
 pub mod index_reduction_view;
-pub mod instance_anatomy;
 pub mod instance_tree;
 pub mod instance_view;
 pub mod json_read;
@@ -132,11 +123,8 @@ pub mod machine_policy;
 pub mod matching_anim;
 pub mod matching_ledger;
 pub mod matrix_marks;
-pub mod matrix_panes;
-pub mod model_list;
 pub mod modelica_lex;
 pub mod models;
-pub mod nav_view;
 pub mod node_link_check;
 /// The acceptance ladder for `docs/ideas.md` #83 (general Pantelides). All five
 /// rungs pass on v0.10.4, none `#[ignore]`d (they were, until it landed). Test-only,
@@ -147,7 +135,6 @@ pub mod plot_labels;
 pub mod pointing;
 pub mod pre_lowering_anim;
 pub mod promote;
-pub mod question_bar;
 pub mod reduction_anim;
 pub mod reduction_view;
 pub mod report;
@@ -155,25 +142,16 @@ pub mod report_matrix;
 pub mod report_plot;
 pub mod report_replay;
 pub mod report_source;
-pub mod report_sub_view;
-pub mod screenshot;
-pub mod simplify_readable;
 pub mod simplify_view;
 pub mod simulation_view;
 pub mod source_mentions;
 pub mod source_tokens;
 pub mod source_view;
-pub mod specimen_purpose;
-pub mod specimen_source;
 pub mod spyplot;
-pub mod stage_caches;
 pub mod stage_hovers;
 pub mod stage_summaries;
-pub mod stage_tabs;
 pub mod stage_view;
-pub mod structural_readable;
 pub mod structural_view;
-pub mod sub_view_rows;
 pub mod survey;
 pub mod sweep_watchdog;
 pub mod tarjan_anim;
@@ -181,24 +159,15 @@ pub mod tearing_anim;
 #[cfg(test)]
 pub mod test_support;
 pub mod timing;
-pub mod tree;
 pub mod tree_facts;
-pub mod ui_state;
 pub mod worker;
 
 /// Headless UI tests (`docs/verification-plan.md` item 2). Test-only: the
 /// harness is a dev-dependency and nothing here ships in the binary.
-#[cfg(test)]
-pub(crate) mod ui_tests;
 /// The Instantiate walk's line breakpoints (`.vscode/launch.json`) still stop on the
 /// statements they name. Test-only.
 #[cfg(test)]
 mod walk_breakpoints;
-
-/// Minimum zoom level at which matrix axis labels (equation/unknown names)
-/// are drawn. Below this threshold the labels would overlap and become
-/// unreadable. Used by spyplot, incidence, and matching views.
-pub const LABEL_ZOOM_THRESHOLD: f32 = 16.0;
 
 /// Minimum zoom level at which node labels are drawn in graph views
 /// (e.g. Tarjan SCC). Graph nodes are larger than matrix cells, so
@@ -582,7 +551,7 @@ impl LiveState {
     }
 
     /// Status badge text and colour, or `None` when there is nothing to say.
-    pub fn badge(self) -> Option<(&'static str, eframe::egui::Color32)> {
+    pub fn badge(self) -> Option<(&'static str, crate::colors::Colour)> {
         match self {
             LiveState::Idle => None,
             LiveState::Arming => Some(("Arming\u{2026}", colors::ANIM_EXPLORE)),
@@ -591,41 +560,6 @@ impl LiveState {
         }
     }
 }
-
-/// Hover text for a gesture that starts or stops **following** an identifier.
-///
-/// ## Why the hover names the verb, and admits the side effect
-///
-/// Left-click means different things on different surfaces: **follow** where the
-/// clickable thing is a name (the specimen source, the variable grid), **point
-/// at** where it is a node (trees, stage tabs, incidence rows, spy blocks). The
-/// split is not arbitrary — a source token has no IR address, so "point at" is
-/// not even expressible there — but until you have clicked, nothing tells you
-/// which you are about to get. The Question Bar answers that afterwards; this
-/// answers it beforehand.
-///
-/// The wording also admits that the click **sends** something. Doug's
-/// observation (2026-07-28): "point at" reads like a gesture with no
-/// consequence, yet every left-click here writes `focus.json` and changes what
-/// Claude has. Renaming to "select" would misdescribe it in the other
-/// direction — selection is expected to be free, local and private, and this is
-/// none of those. So the verbs stay and the gesture says what it will do. See
-/// `docs/context-assembly.md`.
-pub fn follow_hover(name: &str, following_now: bool) -> String {
-    if following_now {
-        format!("Stop following {name} \u{2014} removes it from the context Claude has")
-    } else {
-        format!("Follow {name} \u{2014} sends it to Claude now, and highlights it in every stage")
-    }
-}
-
-/// Hover text for a gesture that **points at** a node.
-///
-/// Companion to [`follow_hover`] — see its docs for why these say "sends".
-/// A `const` rather than a function because, unlike following, pointing at
-/// names no target: the row under the cursor is the target.
-pub const POINT_AT_HOVER: &str =
-    "Point at this \u{2014} sends it to Claude now as the subject of your next question";
 
 /// Label for the frame counter.
 ///
@@ -651,202 +585,6 @@ pub fn frame_label(cursor: usize, n_frames: usize, live: LiveState) -> String {
         format!("Frame {} \u{00b7} live", cursor + 1)
     } else {
         format!("Frame {}/{}", cursor + 1, n_frames)
-    }
-}
-
-/// The shared animation control row.
-///
-/// Layout, left to right:
-///
-/// ```text
-/// [Play/Pause] [Reset] [Back] [Step] | Frame n/m | Speed: [====] | [Debug]  Live (done)
-/// ```
-///
-/// Playback first, then the frame/speed group, then a divider, then the live
-/// debug controls. The Debug button lives here rather than in the caller so
-/// that every animation control sits on one row; it reports its click through
-/// the return value, since arming a session needs app state this function has
-/// no access to.
-///
-/// Every control is always rendered. While a live session is in flight
-/// (`LiveState::is_busy`) the playback controls are *disabled*, not removed —
-/// the debugger owns the cursor, but the user can still see what exists and,
-/// via the disabled-hover text, why it is unavailable.
-///
-/// Returns `true` on the frame the Debug button is clicked.
-#[must_use]
-pub fn animation_controls(
-    ui: &mut eframe::egui::Ui,
-    playback: crate::playback::PlaybackControls<'_>,
-    live: LiveState,
-    debug_enabled: bool,
-) -> bool {
-    use eframe::egui;
-    // Destructured once, so the body reads exactly as before. The bundle exists
-    // to fix the *call site*: this used to take `cursor`, `playing`, `elapsed`
-    // and `interval` as four separate `&mut` arguments — two of them adjacent
-    // bools — so transposing a pair compiled silently and misbehaved at runtime.
-    // Same reasoning as `TreeActions` and `TreeOptions`.
-    let crate::playback::PlaybackControls {
-        cursor,
-        playing,
-        elapsed,
-        interval,
-        n_frames,
-    } = playback;
-    let busy = live.is_busy();
-    let mut debug_clicked = false;
-    // Explains every disabled control in the row.
-    const BUSY_HINT: &str = "Unavailable during a live debug session \u{2014} the debugger drives the \
-         animation. Continue (F5) in VS Code to advance a step.";
-
-    ui.horizontal(|ui| {
-        // Play/Pause. Kept in place while busy so the row does not reflow.
-        if *playing {
-            if ui
-                .add_enabled(!busy, egui::Button::new("\u{23f8} Pause"))
-                .on_disabled_hover_text(BUSY_HINT)
-                .clicked()
-            {
-                *playing = false;
-            }
-        } else if ui
-            .add_enabled(!busy, egui::Button::new("\u{25b6} Play"))
-            .on_disabled_hover_text(BUSY_HINT)
-            .clicked()
-        {
-            if *cursor + 1 >= n_frames {
-                *cursor = 0;
-            }
-            *playing = true;
-            *elapsed = 0.0;
-        }
-
-        if ui
-            .add_enabled(!busy, egui::Button::new("\u{23ee} Reset"))
-            .on_disabled_hover_text(BUSY_HINT)
-            .clicked()
-        {
-            *cursor = 0;
-            *playing = false;
-        }
-
-        // Back/Step are additionally bounded by the cursor position, and are
-        // disabled during timed playback so the two cannot fight over the cursor.
-        let stepping_enabled = !busy && !*playing;
-        if ui
-            .add_enabled(
-                stepping_enabled && *cursor > 0,
-                egui::Button::new("\u{25c0} Back"),
-            )
-            .on_disabled_hover_text(if busy {
-                BUSY_HINT
-            } else {
-                "Already at the first frame"
-            })
-            .clicked()
-        {
-            *cursor = cursor.saturating_sub(1);
-        }
-        if ui
-            .add_enabled(
-                stepping_enabled && *cursor + 1 < n_frames,
-                egui::Button::new("Step \u{25b6}"),
-            )
-            .on_disabled_hover_text(if busy {
-                BUSY_HINT
-            } else {
-                "Already at the last frame"
-            })
-            .clicked()
-        {
-            *cursor += 1;
-        }
-
-        ui.separator();
-        ui.label(frame_label(*cursor, n_frames, live));
-
-        ui.separator();
-        ui.add_enabled_ui(!busy, |ui| {
-            ui.label("Speed:");
-            let mut speed_ms = (*interval * 1000.0) as i32;
-            if ui
-                .add(egui::Slider::new(&mut speed_ms, 50..=2000).suffix("ms"))
-                .changed()
-            {
-                *interval = speed_ms as f64 / 1000.0;
-            }
-        });
-
-        // --- Live debug: the Debug button, then the status badge ---
-        ui.separator();
-        debug_clicked = ui
-            .add_enabled(debug_enabled, egui::Button::new("Debug"))
-            .on_hover_text(
-                "Start live debug session \u{2014} arms a breakpoint on \
-                 live_trace_breakpoint, then step with Continue (F5)",
-            )
-            // When it is disabled and not busy, the only remaining reason is
-            // that this algorithm has no data to run against yet.
-            .on_disabled_hover_text(if busy {
-                "A live debug session is already in progress"
-            } else {
-                "No data for this algorithm yet \u{2014} compile a specimen first"
-            })
-            .clicked();
-
-        if let Some((text, color)) = live.badge() {
-            ui.label(egui::RichText::new(text).color(color).strong());
-        }
-    });
-
-    debug_clicked
-}
-
-/// Draw column (unknown) labels rotated -45° above the matrix,
-/// and row (equation) labels to the left. Shared between the
-/// incidence and matching views.
-pub fn draw_matrix_axis_labels(
-    ui: &eframe::egui::Ui,
-    painter: &eframe::egui::Painter,
-    view: canvas::View,
-    col_labels: &[String],
-    row_labels: &[String],
-    col_max_chars: usize,
-    row_max_chars: usize,
-) {
-    use eframe::egui;
-    let visuals = ui.visuals();
-    let font_size = (view.zoom() * 0.35).min(14.0);
-    let font = egui::FontId::proportional(font_size);
-    let label_color = visuals.text_color().gamma_multiply(0.7);
-    let angle = -std::f32::consts::FRAC_PI_4;
-    let col_gap_px = font_size * 1.6;
-    for (col, name) in col_labels.iter().enumerate() {
-        let cell_top = view.to_screen(egui::pos2(col as f32 + 0.5, 0.0));
-        let anchor = egui::pos2(cell_top.x, cell_top.y - col_gap_px);
-        let galley = painter.layout_no_wrap(
-            truncate_label(name, col_max_chars),
-            font.clone(),
-            label_color,
-        );
-        let mut shape = egui::epaint::TextShape::new(anchor, galley, label_color);
-        shape.angle = angle;
-        shape.override_text_color = Some(label_color);
-        painter.add(shape);
-    }
-    let row_gap_px = font_size * 0.5;
-    let unclipped = ui.painter();
-    for (row, name) in row_labels.iter().enumerate() {
-        let cell_left = view.to_screen(egui::pos2(0.0, row as f32 + 0.5));
-        let pos = egui::pos2(cell_left.x - row_gap_px, cell_left.y);
-        unclipped.text(
-            pos,
-            egui::Align2::RIGHT_CENTER,
-            truncate_label(name, row_max_chars),
-            font.clone(),
-            label_color,
-        );
     }
 }
 
@@ -1035,47 +773,6 @@ mod tests_playback {
 
 #[cfg(test)]
 mod tests {
-    /// A gesture must say what it will do, and admit that it sends something.
-    ///
-    /// Doug, 2026-07-28: left-click means "follow" on some surfaces and
-    /// "point at" on others, and nothing told him which until after he clicked.
-    /// He also noted that "point at" reads like a gesture with no consequence,
-    /// while every left-click here writes `focus.json`. Both fixes live in
-    /// these strings, so both are pinned here.
-    #[test]
-    fn gesture_hovers_name_the_verb_and_admit_the_send() {
-        let start = follow_hover("emf.phi", false);
-        assert!(
-            start.starts_with("Follow emf.phi"),
-            "must lead with the verb: {start}"
-        );
-        assert!(
-            start.contains("sends it to Claude"),
-            "must admit the side effect: {start}"
-        );
-
-        let stop = follow_hover("emf.phi", true);
-        assert!(
-            stop.starts_with("Stop following"),
-            "the toggle must be legible: {stop}"
-        );
-        assert!(
-            stop.contains("removes it"),
-            "must say what it takes away: {stop}"
-        );
-
-        assert!(POINT_AT_HOVER.starts_with("Point at"), "{POINT_AT_HOVER}");
-        assert!(
-            POINT_AT_HOVER.contains("sends it to Claude"),
-            "{POINT_AT_HOVER}"
-        );
-
-        // The two verbs must stay distinguishable — the whole point is that a
-        // reader can tell which gesture they are about to make.
-        assert_ne!(start, POINT_AT_HOVER);
-        assert!(!POINT_AT_HOVER.contains("Follow"));
-    }
-
     use super::*;
     use serde_json::json;
 

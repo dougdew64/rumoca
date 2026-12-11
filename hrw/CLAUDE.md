@@ -4,7 +4,9 @@
 **Status:** authority. **The one file to read at session start.**
 **Read when:** every session, first.
 
-Rust/egui observatory for studying the Rumoca Modelica compiler.
+Rust observatory for studying the Rumoca Modelica compiler: a GPUI window (`gpui/`), and
+reports and a guide drawn as VS Code pages. The egui window it began with was deleted on
+2026-12-11 (`DECISIONS.md`).
 **[`docs/README.md`](docs/README.md) is the document index** — every file, its purpose, and
 whether it is live. Go there rather than guessing.
 
@@ -49,7 +51,7 @@ how he learns, which nothing else in this repository carries. The short form:
   scenario selection and coverage (ISO 34502), acceptance criteria, the safety case (UL 4600) —
   and the programme carries it, with the standards for **robots** (ISO 10218, ISO/TS 15066,
   ANSI/A3 R15.08) beside the automotive ones. Cite standards from that roster, not from here.
-- **Decades of C/C++/Java, new to Rust and egui — and TRANSLATE TO CONTEMPORARY C++, not Java**
+- **Decades of C/C++/Java, new to Rust and GPUI — and TRANSLATE TO CONTEMPORARY C++, not Java**
   *(2026-09-20; he is ramping up on C++17/20/23 and no longer writes Java)*. The gap is *idiom*,
   not concepts, and modern C++ is the closer target: `Option` ≈ `std::optional`, `Result` ≈
   `std::expected`, data-carrying `enum` ≈ `std::variant`, static traits ≈ **concepts**, `dyn`
@@ -112,8 +114,8 @@ pointer — which is why the name appears here in plain text: it is history, not
 exists to replace it — so there was no session to offer, and a Debug button that arms a breakpoint
 and reports nothing is a false affordance. **It is not a precedent for the surviving four**, each of
 which re-runs a phase that still exists and must not be "fixed". `docs/tech-debt.md` carries the
-account, and `playback::tests_animated_contract::only_the_views_with_a_live_path_report_a_live_session`
-is what forced the choice rather than leaving a stub.
+account, and a test in egui's window (deleted 2026-12-11) is what forced the choice rather than
+leaving a stub.
 
 **AND THE FOURTH WAY, WHICH IS THE ONE TO REACH FOR FIRST: INSTRUMENT RUMOCA INSTEAD OF DELETING
 THE PATH** *(2026-11-04)*. `PendingLiveDebug::Reduction` — the example named two paragraphs up as
@@ -186,15 +188,13 @@ current list as the boundary.
 test** (added 2026-08-01). The Context Bar showed three true things and silently omitted a
 fourth — the background — for weeks, because **a partial report leaves no gap where the
 missing part was**: everything on screen was correct. Doug caught it; nothing could have.
-Retrofitting the existing panes is logged in [`docs/tech-debt.md`](docs/tech-debt.md) ("UI
-testing debt"), which also records what `egui_kittest` genuinely cannot reach — **two
-surfaces**: `incidence_view.rs` cells and `spyplot.rs`. The animations *are* testable.
-**Not growing the debt is free.**
+The window's tests (`gpui/tests/window.rs`) find drawn elements by name and click them;
+`gpui/examples/shot.rs` draws any view to a picture. **Not growing the debt is free.**
 
 **WHEN A NULL RESULT IS ABOUT TO BECOME "THIS CANNOT BE TESTED", CHECK WHETHER EVERY PROBE WAS
 AIMED AT THE SAME LEVEL.** Three null results inside one widget became a property of the widget and
 stopped anyone looking for eight days; a claim about the **pixels** was read as a claim about the
-**panes**, and `matrix_panes.rs` had six tests available the whole time it was filed as untestable.
+**panes**, and egui's `matrix_panes.rs` had six tests available the whole time it was filed as untestable.
 **A wrong *negative* is the error nobody catches, because acting on it means not looking.**
 
 **AND THE CHEAPEST DRESS IT WEARS IS A FILTERED GREP** *(2026-09-04)*. Claude reported that the
@@ -205,16 +205,10 @@ Doug had nothing followed at the time, so the screen agreed. **A second filter i
 the thing you seek and the word you chose share a line**, which for a binding is usually false —
 so grep the symbol alone and read the hits, or grep the file.
 
-**Two scroll-area rules, each with a test that carries its own account:** a scroll axis is a claim
-about how a widget negotiates size with its **parent**
-(`ui_tests::the_left_panel_content_never_detaches_from_the_divider`), and **never nest a vertical
-scroll area inside one** — the parent owns the scrolling and the height (`playback::tests_layout`).
-
-**AND A STANDING LIMIT ON WHAT CLAUDE CAN VERIFY AT ALL, which is not a fact about scroll areas.**
-Both of those were **reported by Doug, not caught by a test**, and neither is visible to
-`egui_kittest` — **a clipped child is still in the accessibility tree**, so a widget can be
-correct in the tree and wrong on the screen. **Where that is true, his report *is* the
-verification**, and there is no test to write instead.
+**A STANDING LIMIT ON WHAT CLAUDE CAN VERIFY AT ALL.** In the egui window two layout defects were
+**reported by Doug, not caught by a test**: a clipped child is still found by a test that looks
+elements up, so a widget can be correct to the test and wrong on the screen. Look at a picture
+(`shot`) as well, and **where only the screen can show it, his report *is* the verification.**
 
 **SO MINE THE REPORT FOR ITS CONSTRAINING NOUN BEFORE REACHING FOR A MECHANISM** *(2026-09-04)*.
 An autoplay flash was chased through a plausible and interesting cause — two document halves
@@ -437,7 +431,7 @@ VS Code (the hub), System Modeler and Wolfram Desktop answer them; the conversat
 fails.** A text-only answer looks finished even when a pane would have shown the thing — Doug gets
 a good answer and neither of us notices. So **when an answer wants a pane, drive HRW there**
 through the request channel (a `follow` list of `hrw://` links in `screenshot-request.json`)
-rather than describing the click. **The link forms are `app.rs`'s `parse_hrw_link`, which is the
+rather than describing the click. **The link forms are `links.rs`'s `parse_hrw_link`, which is the
 roster** — read the match rather than any count here. The recorded instance is 2026-09-02, an
 answer that said *"worth asking System Modeler"* when `hrw://systemmodeler/` exists.
 **Describing an action HRW can perform is still the tell.**
@@ -508,28 +502,28 @@ constructs whose behaviour Claude would have to guess at.
 **Scenario 2 — he edits the visualizations himself.** *"I will likely make changes to the code by
 myself and then request that you comprehend, improve and test the code which I've written."* Those
 files are therefore held to **human** comprehension, Doug specifically — decades of C/C++/Java, new
-to Rust and egui. The surface: **`canvas.rs`, `incidence_view.rs`, `matching_anim.rs`,
-`tarjan_anim.rs`, `spyplot.rs`**, plus any new custom-painted view. Four rules follow:
+to Rust and GPUI. The surface: **the GPUI window, `gpui/`**, which he means to write himself (it
+was egui's five painter files until the egui window went on 2026-12-11). Four rules follow:
 
 - **The barrier is idiom, not length.** A linear sequence of paint calls is the *easy* kind of code
   for a C++ programmer; closures capturing state, iterator chains, `impl Trait` and borrow-checker
-  dances around `&mut Ui` are not. **Prefer the plain form even when idiomatic Rust is terser**, and
-  comment the egui idiom where it appears.
+  dances around a borrowed `Context` are not. **Prefer the plain form even when idiomatic Rust is
+  terser**, and explain each GPUI idea once, where it first appears.
 - **Keep geometry named and single-sourced** — `tarjan_anim::equation_world_pos` is the pattern, so
   drawing and camera-aiming cannot disagree about where a thing sits.
-- **These are the least-testable files in the project**, and `egui_kittest` cannot reach
-  `incidence_view.rs` cells or `spyplot.rs` — **exactly the code he will edit.** So **push logic out
-  of the paint path into checkable data**, as `Plot::problems()` and `IncidenceMatrix::problems()`
-  do. **When touching these files, move a computation out before adding one in.**
+- **Painting is the hardest part to test, and it is the code he will edit.** So **push logic out
+  of the paint path into checkable data in shared Rust**, as `Plot::problems()` and
+  `IncidenceMatrix::problems()` do. **When touching the window, move a computation out before adding
+  one in.**
 - **This binds as files are touched, never as a campaign.** *(Confirmed live 2026-09-01 — Doug: "I
   do expect to make edits to some of the visualization logic." It is no longer the hypothetical
-  "eventually" of 2026-08-05. **Some**, though: the five files are the measured surface, not a list
-  he has committed to, so a campaign would still be Claude rewriting files nobody asked about.)*
+  "eventually" of 2026-08-05. **Some**, though: a campaign would still be Claude rewriting files
+  nobody asked about.)*
 
 **AND SCENARIO 2 IS THE ONE COUNTERWEIGHT TO CHARTER DECISION 12(b), which is worth stating so a
 later session does not apply the wrong one here.** Everywhere else, code is refactored for
-**Claude's** comprehension and never for a human's. **In these five files a human reader binds** —
-Doug specifically, new to Rust and egui. Applying 12(b) here produces terser idiomatic Rust that
+**Claude's** comprehension and never for a human's. **In the window a human reader binds** —
+Doug specifically, new to Rust and GPUI. Applying 12(b) here produces terser idiomatic Rust that
 serves nobody, because the person who has to read it is the one who cannot.
 
 **The `crates/rumoca-*` instrumentation is not covered by any of this** and stays under
@@ -594,25 +588,23 @@ the next phase touches — is procedure and lives there.
 > earliest, and Doug's *"fine for now"* on Stage A settled its *ordering within the programme*,
 > not its position in this queue.
 >
-> ### ⟶ IN FLIGHT: GPUI REPLACES EGUI, ONE VIEW AT A TIME (charter v1.24, 2026-12-10)
+> ### ⟶ HRW'S WINDOW IS GPUI, AND EGUI IS GONE (charter v1.24; deleted 2026-12-11)
 >
-> **Build no new egui view.** egui gets fixes only, and is deleted when the GPUI window is
-> complete. The window draws what HRW computes and computes nothing itself; a view's data
-> still goes in shared Rust first. Where this file says egui is Doug's native tool, or prefers
-> egui for building, read GPUI. Evidence, build rules and what is unproved: `DECISIONS.md`,
-> 2026-12-10. **What is ported and what is not:
-> [`docs/gpui-port.md`](docs/gpui-port.md)**, the one list; egui goes only when every line is
-> checked. The window is `hrw/gpui`, a workspace of its own: run `cargo run -- <Model.mo>`
-> from there. `cargo run --example shot` draws any tab to a picture with no screen; look at
-> one, small and large, before telling Doug a view is ready.
+> **The window is `hrw/gpui`**, a workspace of its own on stable Rust: run `cargo run --
+> <Model.mo>` from there, or VS Code's *Debug HRW (GPUI window)*. It draws what HRW computes
+> and computes nothing itself; a view's data goes in shared Rust (`hrw/src`) first.
+> `cargo run --example shot` draws any tab, `hrw://` link or `all` to a picture with no
+> screen; look at one, small and large, before telling Doug a view is ready. Bring his window
+> to a view with a `follow` list in `screenshot-request.json` (the reply has no picture on
+> Linux). `hrw` itself (`src/main.rs`) now only writes pages: `--report` and `--guide`.
 >
-> **Every function and every test of the egui window has its counterpart** (2026-12-10).
-> Doug ran it from VS Code that day, is very happy with how it looks and feels, and stepped
-> a replay to its end. What is left needs him: a build and run on Windows. **His order (2026-12-10): he tests the window in
-> detail from 2026-12-11, we fix each defect he finds, and only then is egui deleted.** The tests
-> marked *moves unchanged* in the list then move out of egui's files. Bring his window to a
-> view with a `follow` list in `screenshot-request.json` (the reply has no picture on Linux);
-> look at a view yourself with `shot`, which takes the same `hrw://` links, or `all`.
+> **egui was deleted on 2026-12-11**, after Doug tested the window in detail (*"The gpui UI
+> seems to be working correctly"*) and every function and test of egui's had a counterpart
+> (the checklist, `docs/gpui-port.md`, went with it; the commit before the deletion, `830b60d04`, has both).
+> Tests of shared logic moved out of egui's files first. Where an older note here or in
+> `docs/` names an egui file, a `ui.` call or `egui_kittest`, it describes the window that
+> was. **Not yet done: a build and a run on Windows**; Doug uses Windows only for the oracle,
+> which needs no HRW window (2026-12-11).
 >
 > ### ⟶ NEXT: REPORT PARITY — THE FIRST PASS OVER EVERY STAGE IS DONE (Doug, 2026-12-04)
 >
@@ -621,32 +613,33 @@ the next phase touches — is procedure and lives there.
 > wherever the relation is not recorded. Readable views: Instantiate, Flatten, DAE,
 > Simplify, Structural, Index reduction. Summaries above the tree (`stage_summaries.rs`):
 > Parse, Resolve, Typecheck, Initialization, Events, Solve lowering. **Report parity was
-> decided the same night (`DECISIONS.md`, 2026-12-04 night): the report takes egui's stage
-> tabs and sub-view tabs, same names and order, and an embedded source panel; only live
-> debugging stays egui-only.** Done: the frame and source panel (step 1); the static views —
+> decided the same night (`DECISIONS.md`, 2026-12-04 night): the report takes the window's
+> stage tabs and sub-view tabs, same names and order, and an embedded source panel; only live
+> debugging stays in the window.** Done: the frame and source panel (step 1); the static views —
 > DAE's equation sheet, the reducer's search, Spy-plot, Incidence (step 2); the Simulation
 > tab, with every report carrying a real run (step 3); the six replays (step 4). **Report
-> parity is done**: every egui tab and sub-view is in the report, except live debugging.
+> parity is done**: every tab and sub-view is in the report, except live debugging. The GPUI
+> window takes its tabs and their data from the report's.
 > The long-range goal stays: an animated Pantelides view a reader with basic calculus can
 > follow; aggregates serve understanding of a stage, visualizations will be needed for the
 > algorithms. Lessons so far: `docs/visualizing-rumoca.md`.
 >
 > **The two surfaces have different readers (Doug, 2026-12-04).** *"VS Code is where I will
-> ask questions and learn. Egui is where I will use HRW as a person who understands Rumoca
+> ask questions and learn. Egui [now the GPUI window] is where I will use HRW as a person who understands Rumoca
 > and who is attempting to experiment with compilation and simulation for models of
 > interest."* So a summary may use Rumoca's terms without explaining them; the
 > explanation happens in the conversation, from an exported report. That is why report
 > parity matters, and why the views keep Rumoca's own names.
 >
-> ### ⟶ THE REPORT FOR RAMP-UP, EGUI AFTER IT — charter v1.20, Decision 20, narrowed 2026-12-03
+> ### ⟶ THE REPORT FOR RAMP-UP, THE WINDOW AFTER IT — charter v1.20, Decision 20, narrowed 2026-12-03
 >
-> **While Doug ramps up, new views go into the compilation report**, a VS Code tab; egui
-> stays his tool for after ramp-up and is not retired.
+> **While Doug ramps up, new views go into the compilation report**, a VS Code tab; the window
+> (egui then, GPUI since 2026-12-10) stays his tool for after ramp-up.
 > `hrw --report --file <Model.mo>` (`src/compile_report.rs`) writes one self-contained page;
 > the bridge extension's *HRW: Open Compilation Report* runs it and shows it, and
 > the page's `+` and *Add to question* gather items into a tray that reaches the next prompt
 > through the hook, once (`report-items.json`; values looked up in Rust from the JSON beside
-> the page). Since report parity (box above) it has egui's stage and sub-view tabs and an
+> the page). Since report parity (box above) it has the window's stage and sub-view tabs and an
 > embedded source panel. **A report can carry a walk-through** (`--walk <file.json>`,
 > `compile_report::Walk`): stops Claude writes in answer to a question, each a stage and path
 > checked to resolve before the page is written, stepped with ◀ ▶; `--open` shows it in a
@@ -657,7 +650,7 @@ the next phase touches — is procedure and lives there.
 > (2026-12-03): `chromium-browser --headless --no-sandbox --screenshot=<png> file://<page>`
 > renders a static view, and Doug still verifies interaction inside the VS Code webview.
 > **Doug's decisions of 2026-12-03 narrow this to the ramp-up period** (`DECISIONS.md`,
-> *live HRW stays egui; the Question Bar stays*): after ramp-up live HRW, in egui, is his main
+> *live HRW stays egui; the Question Bar stays*): after ramp-up live HRW, in its window, is his main
 > tool, with *File → Export compilation report* for long discussions and the **Question Bar
 > kept** for single questions. A view that exists in both is drawn twice but **computed once,
 > in shared Rust**. Following works like the report's *Find variable* and is not context
@@ -773,7 +766,7 @@ the next phase touches — is procedure and lives there.
 > as the compiler's verdict** — **five** HRW defects were that mistake.
 >
 > **The fifth: the banner was fixed on 11-04 and the TAB STAYED RED**, a stage outcome being that
-> fact's second home. `Flagged` is amber, not red (`stage_tabs::tab_color`), and
+> fact's second home. `Flagged` is amber, not red (the window's `theme::outcome`), and
 > `note_is_error`'s other callers followed on 2026-11-07 — two keep it on purpose, and
 > `docs/tech-debt.md`'s 11-05 entry says which and why.
 >
@@ -874,7 +867,7 @@ the next phase touches — is procedure and lives there.
 >
 > **The OOM arc is closed.** egui's debug-only `Id` map is O(2^depth) in nesting; HRW aborted at a
 > 94 GB commit. Account in [`DECISIONS.md`](DECISIONS.md) and [`docs/upstream-issues.md`](docs/upstream-issues.md)
-> **E1**; the guard is `doc_citations::egui_debug_id_diagnostics_stay_off_in_dev_builds`.
+> **E1**. HRW no longer uses egui (2026-12-11), so its guard went with it.
 >
 > **Two things are owed.** **E1 is written and NOT FILED** — Doug's call, and its measurements are
 > all against `0.35.0`, so re-run the reproducer on egui `master` before filing rather than trusting
@@ -977,15 +970,16 @@ the next phase touches — is procedure and lives there.
 > the provoke-questions rules and the one-lab-at-a-time rule are all in
 > [`docs/fixture-labs/README.md`](docs/fixture-labs/README.md); read it before touching a lab.
 >
-> **REFACTORING IS QUEUED, NOT IN FLIGHT: `app.rs` then `worker.rs`, with bug discovery as the
-> stated goal** — Doug's standing order, 2026-08-21, unworked since. The seam heuristic, why the
+> **REFACTORING IS QUEUED, NOT IN FLIGHT: `worker.rs`, with bug discovery as the stated goal**
+> — Doug's standing order, 2026-08-21, which named `app.rs` first; that file went with egui on
+> 2026-12-11. The seam heuristic, why the
 > goal changes it, and the column-read audit are in
 > [`docs/app-split-plan.md`](docs/app-split-plan.md) §3b.
 >
 > **THE ONE UNVERIFIABLE CLAIM LEFT IN `connect-expansion.md` Act 1** is there because **Flatten →
 > Connections has no `view.json` publisher**, and it is the only pane that shows connection sets.
-> Publishing it is: give its data type a `to_bridge_json`, then one arm in
-> `App::publish_current_view`.
+> Publishing it is: give its data type a `to_bridge_json`, then one arm in the window's
+> `publish_view` (`gpui/src/window/question.rs`).
 >
 > ## Open questions a lab session may hit
 >
@@ -1056,21 +1050,19 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
   appears, the mechanism belongs on Claude's side.**
 - **A `crates/` change costs Doug one full MSL re-parse on his next launch**, because the artifact
   cache key hashes the whole tree. `hrw/` edits are free. Say so when proposing one.
-- **CLAUDE CAN NOW LOOK AT THE WINDOW — use it** *(2026-11-04)*. Launch HRW, write
-  `.hrw-bridge/screenshot-request.json` with an increasing `seq`, a `why`, and `follow` (a list of
-  `hrw://` links), then read `.hrw-bridge/screenshot-result.json` and the PNG it names. The links
-  go through `dispatch_hrw_link`, the same path a click takes. **This is the only instrument that
-  sees the painter-drawn half of HRW** — matrices, graphs, animations, every tab row — which
-  `egui_kittest` cannot see at all, and which until now only Doug could check. On its first run it
-  confirmed three of that day's fixes that the suite could only confirm indirectly.
+- **CLAUDE CAN LOOK AT THE WINDOW — use it.** `gpui/examples/shot.rs` draws any tab, `hrw://`
+  link or `all` to a PNG with no screen (`cargo run --example shot -- <Model.mo> <folder>
+  <w>x<h> <tab or link>…`, from `hrw/gpui`); read the picture. In Doug's running window,
+  `.hrw-bridge/screenshot-request.json` (an increasing `seq`, a `why`, and `follow`, a list of
+  `hrw://` links) follows the links as a click would and `screenshot-result.json` says what
+  happened, **with no picture on Linux** (GPUI cannot photograph a live Wayland window).
   - **Read `notice` and `error` in the result, every time.** A refused link leaves a window that
-    looks entirely healthy, and a failed shot leaves the *previous* request's PNG on disk.
+    looks entirely healthy.
   - **`hrw://window/settings|using-hrw|about` opens a floating window** *(2026-11-05)*. Until then
     every verb was a route to a **pane**, and the three menu-driven windows had none — so three
     Settings layout defects were fixed in two days without Claude once looking at the dialog. A
     layout question is about the screen; this is what reaches it. `FloatingWindow::ALL` is the
     roster and `every_floating_window_is_reachable_by_link` fails by name for a fourth.
-  - **HRW must be closed before the gate**, which relinks `hrw.exe`; the runner says so.
   - **NEVER ASK DOUG WHETHER HRW IS OPEN — run the gate and let it answer** *(2026-11-05)*. The
     hook's `HRW IS RUNNING` line is a `Get-Process` taken at **prompt submit**, and a session
     typically spends many minutes working before it gets to the gate. Relaying that line as a
@@ -1087,13 +1079,6 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
     defect."* The rule had not held, so the hook line was changed: it now reads *"HRW WAS
     RUNNING at HH:MM:SS, when this message was sent"*, and says outright never to skip or
     postpone the gate on it. **Never decide not to gate from that line — try the gate.**
-  - **`cargo run -p hrw --example capture_suite [specimen] [pane|window]`** walks every canvas
-    sub-view of a specimen against a *running* HRW and writes `.hrw-bridge/capture-suite.md`. It
-    is the complement of `every_offered_sub_view_has_something_to_draw` and a **survey, not a
-    gate** — run it after a rebase, after touching a painter, after a stage re-model. Its first
-    run found three defects; `ideas.md` #91 holds the costs of widening it past one specimen.
-  - **`region: "pane"` for a pane, the default window for chrome.** The first defect this found
-    was a *tab row*, which a crop would have cut out.
 
 ## Where things live
 
@@ -1158,8 +1143,8 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
 *(What the charter settles — Rumoca linked as a library and never shelled out to, native builds
 only, no WASM — is Decisions 4, 5 and 6. **Read them there.** What follows is craft.)*
 
-- **The egui `update()` loop never blocks and never calls the compiler or solver directly.**
-  Compilation and simulation run on a worker thread, results returned over a channel.
+- **The window never blocks and never calls the compiler or solver directly.** Compilation and
+  simulation run on a worker thread, results returned over a channel.
 - **One generic serde-value tree inspector** pointed at every stage's IR — not per-stage bespoke
   tree widgets.
 - **A new pipeline stage must be wired into ALL per-stage systems, and the roster is
@@ -1171,7 +1156,7 @@ only, no WASM — is Decisions 4, 5 and 6. **Read them there.** What follows is 
   **Four are now checked, and each fails by name**: `arch_doc::the_stage_roster_matches_stagekind`
   (`architecture.md`'s pipeline table — written after `Dae` joined `StageKind::ALL` on 2026-08-03
   and the document went on describing a ten-stage pipeline), `bridge::focus_json_stage_files_match_constant`,
-  `stage_tabs::no_compilation_stage_is_missing_from_the_tab_roster`, and
+  the window's `every_stage_opens_with_the_reports_sub_tabs`, and
   `worker::manifest_stage_rosters_match_the_pipeline` for the notebook trace. **Add a stage, run the
   gate, and let the failures enumerate the work** — that is more reliable than any list in this
   file, including this one.

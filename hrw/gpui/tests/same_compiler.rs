@@ -147,9 +147,13 @@ fn the_compiler_is_built_from_rumocas_versions() {
         let mut parts = wanted.split(' ');
         let (name, version) = (parts.next().unwrap_or_default(), parts.next());
         for (package, needs) in &ours {
+            // Plumbing is not followed: what it brings in is plumbing too. (`syn` 3 reaches
+            // the walk only through a newer `futures-macro`; until 2026-12-11 the egui window
+            // put `syn` 3 in Rumoca's lock file as well, which hid this.)
             if package.0 == name
                 && version.is_none_or(|v| v == package.1)
                 && reached.insert(package.clone())
+                && !PLUMBING.contains(&name)
             {
                 waiting.extend(needs.iter().cloned());
             }

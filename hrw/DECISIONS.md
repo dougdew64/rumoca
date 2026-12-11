@@ -6718,3 +6718,46 @@ and the window on Windows with the compiler included (the trial without it type-
 - **The list compared every egui test with this window** and found four things to fix: a library
   model compiling said "No model is open", its source did not name or open at its declaration,
   a followed variable's class was not a link, and Transforms had no way back to the DAE.
+
+<!-- The egui window was deleted on 2026-12-11; these files went with it. -->
+<!-- historical: hrw/src/app.rs -->
+<!-- historical: src/canvas.rs -->
+<!-- historical: src/find_bar.rs -->
+<!-- historical: src/report_sub_view.rs -->
+<!-- historical: src/specimen_source.rs -->
+
+## 2026-12-11 — the egui window is deleted
+
+Doug, after testing the GPUI window in detail: *"The gpui UI seems to be working correctly."*
+Windows was the last unchecked line of the port list; he uses Windows only for the System
+Modeler oracle now, which needs no HRW window, so the window was deleted without it.
+
+- **What went**: `app.rs` and its tests, `ui_tests.rs`, every file that only drew egui, egui's
+  parts of the files that also hold shared logic, the `capture_suite` example (which
+  photographed the running egui window; `gpui/examples/shot.rs all` replaced it), the egui
+  launch entries, and the `eframe`, `egui_plot`, `egui_commonmark`, `egui_kittest`, `rfd` and
+  `png` dependencies. About 34,000 lines. `830b60d04` is the last commit with egui in it.
+- **How the cut was made**: a throwaway reachability pass over every item, from what the GPUI
+  window, the examples, the hook and `hrw --report/--guide` use. An item was removed only if it
+  was reachable while egui existed and is not now. The compiler and the tests found the rest.
+- **What moved instead of going**: the tests marked *moves unchanged* in `gpui-port.md`, to the
+  files that hold their logic (the link tests to `src/links/tests.rs`); the Structural tab rule
+  egui's `App` held (`stage_view::structural_view_offered_by_*`, `matrix_reports`); the link
+  extractor (`links::hrw_links_in_order`); and the matrix captions, into `compile_report.rs`.
+- **`colors::Colour` is HRW's own type** now, not egui's `Color32`. Translucent colours are
+  stored unmultiplied, which is what every remaining reader wanted. `series_color` keeps egui's
+  golden-ratio hues, computed in place.
+- **Tests that only checked egui's drawing went**, each with a counterpart in the GPUI window's
+  tests (the port list said which). Tests of a shared rule that egui happened to hold were
+  rewritten against the rule: the equation sheet's family heading, the Simplify sentence, the
+  tearing running state, the tree's field help, the lab sub-view check.
+- **Guards that read egui's source were pointed at the window, or retired.** The source scans now
+  include `gpui/src`; the "no animation re-runs a phase" guard reads the report and the window.
+  Retired: the `App` field-count ratchet, the scroll-area rules, the stranded-sub-view clamp, the
+  live-gate pairing, and the absence-message scan, which knew only egui's widget calls.
+- **`hrw` is now only the pages**: `hrw --report` and `hrw --guide`. Run without them it says how
+  to open the window.
+- **Documents**: the history files are tagged `historical:` for the files they name; the
+  architecture notes and the Windows setup guide say at the top that they were written for egui.
+  Comments in shared code that say *"as egui draws it"* describe what was the reference, and are
+  left for a later pass.

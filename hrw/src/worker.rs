@@ -62,8 +62,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 use rumoca_ir_ast::StoredDefinition;
 use std::thread;
 
-use eframe::egui;
-
 // --- Rumoca crate imports (the upstream API surface) ---
 // These are the crates HRW calls into. When Rumoca upstream changes an API,
 // the breakage will show up in these imports and their call sites below.
@@ -596,6 +594,17 @@ pub struct Stage {
 /// them through these rather than by struct literal so a new field cannot be
 /// forgotten at one site.
 impl Stage {
+    /// The structured error payload Rumoca supplied, if this stage carries one.
+    ///
+    /// Both `Failed` (via `err_with_details`) and `Flagged` (via `recovered`)
+    /// may embed one under `"error"`. **F9 asks whether it is there at all**: a
+    /// stage that failed with nothing but a formatted string has lost the
+    /// spans, labels and counts Rumoca actually reported.
+    #[cfg(test)]
+    pub(crate) fn error_json(&self) -> Option<&serde_json::Value> {
+        self.value.as_ref()?.get("error")
+    }
+
     /// Stage succeeded and produced an IR tree to display.
     pub(crate) fn ok(value: serde_json::Value) -> Self {
         Stage {
@@ -789,16 +798,6 @@ impl Stage {
         self.note
             .as_deref()
             .is_some_and(|n| n.starts_with(NOT_REACHED_PREFIX))
-    }
-
-    /// The structured error payload Rumoca supplied, if this stage carries one.
-    ///
-    /// Both `Failed` (via `err_with_details`) and `Flagged` (via `recovered`)
-    /// may embed one under `"error"`. **F9 asks whether it is there at all**: a
-    /// stage that failed with nothing but a formatted string has lost the
-    /// spans, labels and counts Rumoca actually reported.
-    pub fn error_json(&self) -> Option<&serde_json::Value> {
-        self.value.as_ref()?.get("error")
     }
 }
 
@@ -1643,21 +1642,6 @@ pub struct Worker {
 }
 
 impl Worker {
-    /// Spawn the worker thread and return a `Worker` handle for the UI.
-    ///
-    /// Creates two `mpsc` channels (one for each direction), spawns a named OS
-    /// thread, and moves one end of each channel into it. The `ctx` (egui
-    /// `Context`) is cloned into the thread so it can call `request_repaint()`
-    /// to wake the UI whenever a result is ready.
-    ///
-    /// `move || { ... }` — this is a *move closure*: it takes ownership of
-    /// `rx_req`, `tx_res`, and `ctx`, moving them into the new thread. After
-    /// this point the spawning thread cannot access those values — Rust's
-    /// ownership system guarantees no data races.
-    pub fn spawn(ctx: egui::Context) -> Worker {
-        Self::spawn_waking(move || ctx.request_repaint())
-    }
-
     /// [`Self::spawn`] for any window: `wake` is called, on the worker's thread, each
     /// time a message is ready to be taken with [`Self::try_recv`]. The worker's one tie
     /// to a UI toolkit was egui's repaint request; the GPUI window (charter v1.24) passes

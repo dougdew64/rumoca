@@ -25,7 +25,7 @@ A debugger must be attached, and the bridge extension must be alive. They are in
 one machine had the first without the second for twelve days: the Debug button looked completely
 normal and nothing ever stopped.
 
-1. Launch HRW under Debug HRW Observatory (cppvsdbg) (F5), not from a terminal.
+1. Launch HRW under *Debug HRW (GPUI window)* (F5), not from a terminal.
 2. Open the HRW Bridge output channel in VS Code.
 
 **Expected:** the channel's first lines read `HRW Debugger Bridge activated` and

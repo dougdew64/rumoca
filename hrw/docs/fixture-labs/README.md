@@ -651,7 +651,7 @@ He is not the instrument.**
 
 ## Running one
 
-**Open the lab's file here, run HRW (`cargo run -p hrw`), and follow its stations.** That is the
+**Open the lab's file here, run HRW (`cargo run` in `hrw/gpui`), and follow its stations.** That is the
 whole of it. *(Until 2026-12-04 HRW showed the lab itself, in Lab mode; that mode is gone.)*
 
 **THERE IS NO SESSION DISCIPLINE, AND THERE ARE NO OBLIGATIONS ON DOUG HERE** *(his ruling,

@@ -438,3 +438,6 @@ The metric from `docs/tech-debt.md`: **who caught it?**
 
 If, a month from now, Doug is still the one finding *"the tree node is not highlighted"*, this
 plan did not work.
+
+<!-- The egui window was deleted on 2026-12-11; these files went with it. -->
+<!-- historical: src/ui_tests.rs -->

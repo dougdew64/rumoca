@@ -896,3 +896,47 @@ pub fn open_with_os(path: &Path) -> std::io::Result<()> {
         .spawn()
         .map(|_| ())
 }
+
+/// Every `hrw://` URL in the text, in document order, duplicates included.
+///
+/// Split out of [`extract_hrw_links`] on 2026-09-03 so `node_link_check` (then
+/// `answer_check`) could track the
+/// current specimen across a document. The rejection rules are the interesting part and
+/// they are not obvious, so they live here once rather than in both callers.
+pub(crate) fn hrw_links_in_order(text: &str) -> Vec<String> {
+    let mut links = Vec::new();
+    for cap in text.match_indices("hrw://") {
+        let start = cap.0;
+        let rest = &text[start..];
+        // A backtick ends a URL too: `hrw://notebook/` written in a **code span** is
+        // prose *about* the verb, not a link. Without it the extractor captured the
+        // backtick as part of the name and registered a hook that could never fire —
+        // found 2026-07-30 by the fixture file-reference test, which duly reported a
+        // notebook named "`" as missing.
+        let end = rest
+            .find([')', ' ', '\n', '"', '>', '`'])
+            .unwrap_or(rest.len());
+        let url = &rest[..end];
+        // **A METAVARIABLE IS NOT A LINK.** `hrw://lab/<name>` and `hrw://src/<workspace
+        // path>` are prose *describing* the verb, and a bare `hrw://tour/` written in a
+        // sentence names nothing at all. Both extract as real URLs and fail the reference
+        // checkers — which at least fails loudly, but for a document that is correct.
+        //
+        // Bitten **three times**: twice on 2026-08-31 and again on 2026-09-01, when a
+        // sentence explaining the rename contained `hrw://tour/` and
+        // `lab_citations_name_a_real_lab_and_a_real_station` reported a lab named "".
+        // The `<` case is the placeholder; the trailing-slash case is the bare verb.
+        // An ellipsis is a placeholder for the same reason `<` is: `hrw://stage/
+        // Structural/Tree/node/…` in prose names no node. Added 2026-09-03, when
+        // the node-link checker reached the one in `matching.md` and correctly called it a
+        // path that resolves to nothing.
+        if url.contains('<') || url.contains('\u{2026}') || url.ends_with('/') {
+            continue;
+        }
+        links.push(url.to_owned());
+    }
+    links
+}
+
+#[cfg(test)]
+mod tests;

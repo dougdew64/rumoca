@@ -456,3 +456,204 @@ pub fn always_summary(
     parts.push(format!("{def_count} DefIds"));
     parts.join(" \u{00b7} ")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A successful point says nothing in the status bar.
+    ///
+    /// The Question Bar names the point persistently; a second, transient
+    /// description of the same thing could only go stale and disagree with it.
+    /// Two places claiming to describe what Claude has is the failure mode this
+    /// design keeps running into, and the weaker one is the one to drop.
+    #[test]
+    fn a_successful_point_is_silent() {
+        let msg = crate::asking::status_line(
+            1,
+            "equations.3.lhs",
+            None,
+            Ok(PathBuf::from("/tmp/focus.json")),
+        );
+        assert_eq!(
+            msg, None,
+            "the Question Bar states this; the status bar must not repeat it"
+        );
+    }
+
+    /// A failure must still be stated. This is the one case the Question Bar
+    /// cannot cover alone — it renders the point either way, so silence would
+    /// leave it describing context that was never written.
+    #[test]
+    fn a_failed_emission_is_never_silent() {
+        let err = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied");
+        let msg = crate::asking::status_line(1, "x", None, Err(err))
+            .expect("failures are always reported");
+        assert!(
+            msg.contains("not emitted"),
+            "should say it was not emitted: {msg}"
+        );
+        assert!(msg.contains("denied"), "should carry the cause: {msg}");
+    }
+
+    /// **The emitted file says `pipeline_flags` and not `pipeline_failure`** for a compile
+    /// that was flagged and finished.
+    ///
+    /// Separate from the test above because that one checks the *producer* and this one the
+    /// *document*, and the defect lived in the join between them: `failure_context` was
+    /// correct about there being something to report and wrong about what it was, and
+    /// `build` then wrapped it in a note asserting a stop. **A reporter is checked at the
+    /// artefact it emits**, which here is the JSON Claude is actually handed.
+    #[test]
+    #[cfg_attr(
+        not(feature = "slow-tests"),
+        ignore = "compiles specimens; run with --features slow-tests"
+    )]
+    #[cfg(feature = "slow-tests")]
+    fn the_emitted_capture_reports_a_flag_as_a_flag() {
+        let crate::worker::FromWorker::Compiled { stages, .. } =
+            crate::worker::test_msl::compile_specimen_shared("Drivetrain")
+        else {
+            panic!("expected Compiled for Drivetrain");
+        };
+        let (flags, failure) = pipeline_context(&stages);
+        let no_definitions = BTreeMap::new();
+        let ask = Ask {
+            seq: 1,
+            request: None,
+            specimen: None,
+            model: Some("Drivetrain"),
+            stage: Some(StageKind::Structural),
+            libraries: Vec::new(),
+            def_index: &no_definitions,
+            parse_value: None,
+            resolve_value: None,
+            focus: Focus::Stage,
+            view: bridge::View {
+                stage_view: None,
+                specimen_detail: None,
+                viewing_log: false,
+                animation: None,
+            },
+            failure,
+            flags,
+        };
+        let doc = bridge::build_for_test(&ask);
+
+        assert!(
+            doc.get("pipeline_failure").is_none(),
+            "nothing stopped, so the file must not claim a stage stopped it: {}",
+            doc["pipeline_failure"],
+        );
+        let flags = doc.get("pipeline_flags").expect(
+            "a flagged stage must still be reported -- silence would hide the singular system",
+        );
+        let stages = flags["stages"]
+            .as_array()
+            .expect("`stages` is a list so more than one flag can be carried");
+        assert!(
+            stages
+                .iter()
+                .any(|s| s["stage"] == serde_json::json!(StageKind::Structural.name())),
+            "Structural is the flagged stage and must be named: {stages:?}",
+        );
+        assert!(
+            stages
+                .iter()
+                .any(|s| s["error"]["unmatched_unknowns"].is_array()),
+            "the diagnosis must survive the reframing -- the unmatched unknowns and their \
+             source locations are the half of this section that was always correct",
+        );
+        let note = flags["note"].as_str().unwrap_or_default();
+        assert!(
+            note.contains("CONTINUED"),
+            "the note is what carried the false claim, so it is what must say the compile \
+             continued: {note:?}",
+        );
+    }
+
+    /// **A selection records no stage, and the bar claims none.** Text pointed at in
+    /// the source or a purpose note is not in a compile phase, so naming one would invent
+    /// a fact — which Doug ruled out with *"Accuracy is a requirement. No shortcuts. Add
+    /// types as necessary to ensure accuracy."* (This was about lab prose until the lab
+    /// panel left HRW on 2026-12-04.)
+    #[test]
+    fn a_selection_point_has_no_stage() {
+        let point = PointedAt {
+            seq: 7,
+            target: "connect(src.p, R.p);".to_owned(),
+            kind: PointKind::Selection {
+                origin: crate::pointing::PointOrigin::SpecimenSource,
+            },
+            stage: None,
+            request: None,
+        };
+        assert!(
+            point.stage.is_none(),
+            "a selection is not in a compile phase, so naming one would invent a fact",
+        );
+    }
+
+    /// **The Always row states only what is true, and states the standing facts even
+    /// when they are zero.**
+    ///
+    /// `App::stage` always holds *some* `StageKind`, so the obvious rendering prints
+    /// `Parse` on a fresh launch — naming a phase that has not run, about a specimen
+    /// that does not exist. **Making a pane unconditional is exactly when it starts
+    /// inventing**, because it suddenly has frames to fill that it never had before.
+    ///
+    /// The counts go the other way: they are reported *as zeroes* rather than omitted,
+    /// because the row's claim is "this is what Claude has without you clicking", and
+    /// a row that fell silent when the answer was none would be reporting nothing
+    /// instead of reporting none.
+    #[test]
+    fn always_summary_states_only_what_is_true() {
+        let nothing = always_summary(None, None, 0, 0);
+        assert!(
+            !nothing.contains("Parse"),
+            "no specimen is loaded, so naming a stage claims a phase ran: {nothing:?}",
+        );
+        assert!(
+            nothing.contains("0 stage IRs") && nothing.contains("0 DefIds"),
+            "the standing counts are the row's whole point and must be stated at zero, \
+             not omitted: {nothing:?}",
+        );
+
+        let loaded = always_summary(Some("RcCircuit"), Some(StageKind::Parse), 4, 38855);
+        // **"tab", because the stage is the tab's** (2026-11-07): the bar spans the
+        // window now, so its position no longer says the stage came from the tab row.
+        assert!(
+            loaded.contains("RcCircuit \u{00b7} Parse tab"),
+            "a loaded specimen names its model and the tab's stage: {loaded:?}",
+        );
+
+        // Mid-compile: a stage is selected but no model name has arrived yet.
+        let compiling = always_summary(None, Some(StageKind::Flatten), 1, 12);
+        assert!(
+            compiling.contains("Flatten tab"),
+            "the stage is real even before the model name lands: {compiling:?}",
+        );
+    }
+
+    /// **Only a real question is sent, and only a sent question clears the field.**
+    #[test]
+    fn a_question_is_trimmed_and_an_empty_one_is_not_sent() {
+        let mut draft = "   why is this singular?  ".to_owned();
+        assert_eq!(
+            take_question(&mut draft),
+            Some("why is this singular?".to_owned())
+        );
+        assert!(
+            draft.is_empty(),
+            "a sent question clears the field for the next one"
+        );
+
+        let mut blank = "   ".to_owned();
+        assert_eq!(
+            take_question(&mut blank),
+            None,
+            "whitespace is not a question"
+        );
+        assert_eq!(blank, "   ", "and refusing it leaves the field as it was");
+    }
+}

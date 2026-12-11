@@ -299,26 +299,6 @@ impl IndexReductionView {
         out
     }
 
-    /// Draw the summary and the kept reductions, in egui, above the detailed search
-    /// (`crate::reduction_view`).
-    pub(crate) fn ui(&self, ui: &mut eframe::egui::Ui) {
-        for line in self.summary() {
-            ui.label(line);
-        }
-        if !self.kept.is_empty() {
-            ui.add_space(4.0);
-            ui.strong(KEPT_HEADING);
-            for k in &self.kept {
-                ui.horizontal(|ui| {
-                    ui.label(eframe::egui::RichText::new(&k.excerpt).monospace());
-                    ui.weak(k.where_line());
-                });
-            }
-        }
-        ui.add_space(8.0);
-        ui.separator();
-    }
-
     /// The report's form.
     pub fn to_json(&self) -> Value {
         json!({
@@ -410,26 +390,15 @@ mod tests {
         );
     }
 
-    /// **The pane shows the summary and each kept reduction's source equation.**
+    /// **The summary says how many equations the matching left over**, and the search and
+    /// each kept reduction's source equation are the report's `search_json`.
     #[test]
-    fn the_pane_shows_the_summary_and_the_kept_reductions() {
-        use egui_kittest::Harness;
-        use egui_kittest::kittest::Queryable;
+    fn the_summary_says_what_was_left_over() {
         let view = IndexReductionView {
             given_equations: 5,
             given_left_over: 1,
-            kept: vec![KeptReduction {
-                lane: "direct".to_owned(),
-                excerpt: "phi_a = ratio*phi_b".to_owned(),
-                place: "IdealGear.mo, line 16".to_owned(),
-            }],
             ..Default::default()
         };
-        let mut h = Harness::builder()
-            .with_size(eframe::egui::Vec2::new(1200.0, 800.0))
-            .build_ui_state(|ui, v: &mut IndexReductionView| v.ui(ui), view);
-        h.run_steps(2);
-        assert!(h.query_by_label_contains("left 1 over").is_some());
-        assert!(h.query_by_label("phi_a = ratio*phi_b").is_some());
+        assert!(view.summary()[0].contains("left 1 over"));
     }
 }

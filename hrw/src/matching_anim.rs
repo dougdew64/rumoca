@@ -14,11 +14,8 @@
 //!
 //! Controls: play/pause, step forward/back, reset, speed slider.
 
-use eframe::egui;
-
 use rumoca_phase_structural::{MatchingRecord, MatchingStep, StructuralRecord};
 
-use crate::canvas::Canvas;
 use crate::incidence_view::IncidenceMatrix;
 use crate::matrix_marks::Mark;
 use crate::playback::{Animated, Playback};
@@ -236,67 +233,6 @@ impl MatchingAnimation {
     pub fn is_empty(&self) -> bool {
         self.playback.is_empty()
     }
-
-    /// Render the animation controls and the annotated incidence matrix.
-    ///
-    /// Returns `true` on the frame the Debug button is clicked — the caller
-    /// owns the bridge state needed to actually arm a session.
-    #[must_use]
-    pub fn ui(
-        &mut self,
-        ui: &mut egui::Ui,
-        canvas: &mut Canvas,
-        tracked: Option<&str>,
-        arming: bool,
-        debug_enabled: bool,
-    ) -> bool {
-        // In live mode, sync new frames from the channel receiver.
-        self.playback.sync_live();
-        let live = self.playback.live_state(arming);
-
-        // Nothing to show at all — no recorded frames and no live session.
-        if self.playback.is_empty() && !arming {
-            ui.label("No matching trace available.");
-            return false;
-        }
-
-        let dt = ui.input(|i| i.stable_dt) as f64;
-        if self.playback.tick(dt, live) {
-            ui.ctx().request_repaint();
-        }
-
-        // --- Controls ---
-        let debug_clicked =
-            crate::animation_controls(ui, self.playback.controls(), live, debug_enabled);
-
-        // A session is starting or the debugger is parked at the startup gate,
-        // so no frames have arrived. The controls above stay rendered (disabled)
-        // rather than the whole row vanishing until the first Continue.
-        if self.playback.frames().is_empty() {
-            ui.add_space(4.0);
-            ui.label("Waiting for first frame from debugger\u{2026}");
-            ui.ctx().request_repaint();
-            return debug_clicked;
-        }
-
-        // --- Step description ---
-        if let Some(frame) = self.playback.current() {
-            ui.horizontal(|ui| {
-                let (icon, desc) =
-                    step_description(&frame.step, &self.equation_names, &self.unknown_names);
-                ui.label(egui::RichText::new(icon).size(16.0));
-                ui.label(desc);
-            });
-            self.render_running_state(ui, frame);
-        }
-
-        ui.add_space(4.0);
-
-        // --- Animated incidence matrix ---
-        self.draw_matrix(ui, canvas, tracked);
-
-        debug_clicked
-    }
 }
 
 impl Animated for MatchingAnimation {
@@ -354,42 +290,6 @@ impl Animated for MatchingAnimation {
 }
 
 impl MatchingAnimation {
-    /// What the matrix is showing, in words.
-    ///
-    /// The step line says what just happened; this says **where the algorithm
-    /// stands**, and states the goal once so the picture is legible rather than
-    /// decorative. Doug, 2026-07-29: the text-only reduction and `pre()` replays
-    /// turned out more useful than expected — *"the text only playbacks provide
-    /// useful summaries of what I will find if I decide to step through the
-    /// algorithm code"* — and he asked for the same beside the visual ones.
-    ///
-    /// The counts come from the frame's own `match_eq` snapshot, so they are the
-    /// state *at this frame*, not the final result. Watching "3 of 8" climb is
-    /// the content of an augmenting-path algorithm; the final number says
-    /// nothing about how it got there.
-    fn render_running_state(&self, ui: &mut egui::Ui, frame: &MatchingRecord) {
-        let text = self.frame_text(frame);
-        ui.add_space(2.0);
-        ui.horizontal_wrapped(|ui| {
-            ui.weak("Goal:");
-            ui.weak(GOAL);
-        });
-        ui.horizontal_wrapped(|ui| {
-            ui.label(
-                egui::RichText::new(&text.matched)
-                    .strong()
-                    .color(if text.complete {
-                        crate::colors::ANIM_PATH_FOUND
-                    } else {
-                        crate::colors::ANIM_EXPLORE
-                    }),
-            );
-            if let Some(phrase) = &text.unmatched {
-                ui.weak(phrase);
-            }
-        });
-    }
-
     /// **One frame's text**, composed once for both surfaces (Decision 20).
     fn frame_text(&self, frame: &MatchingRecord) -> MatchingText {
         let matched = frame.match_eq.iter().filter(|m| m.is_some()).count();
@@ -413,20 +313,6 @@ impl MatchingAnimation {
             complete: matched == self.n_eq,
             unmatched: unmatched_phrase(&unmatched, UNMATCHED_NAMES_SHOWN),
         }
-    }
-
-    /// **What one frame draws over the matrix** (`matrix_marks`): the partial matching —
-    /// each pair's cell filled and marked — then the step's own highlight.
-    pub(crate) fn frame_marks(&self, frame: &MatchingRecord) -> Vec<Mark> {
-        let mut marks: Vec<Mark> = frame
-            .match_eq
-            .iter()
-            .enumerate()
-            .filter_map(|(row, mc)| mc.map(|col| pair_marks(row, col)))
-            .flatten()
-            .collect();
-        marks.extend(self.step_marks(frame));
-        marks
     }
 
     /// The step's own highlight, without the partial matching under it.
@@ -524,7 +410,6 @@ impl MatchingAnimation {
     /// text and marks, the goal sentence, and for each followable name the column egui
     /// highlights when it is followed (`tracked_column`, egui's rule).
     pub fn to_json(&self, followable: &[String]) -> serde_json::Value {
-        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
         serde_json::json!({
             "interval": FRAME_INTERVAL,
             "goal": GOAL,
@@ -536,8 +421,8 @@ impl MatchingAnimation {
             "cols": self.unknown_names.iter().map(|u| crate::truncate_label(u, 20)).collect::<Vec<_>>(),
             "rows": self.equation_names.iter().map(|e| crate::truncate_label(e, 20)).collect::<Vec<_>>(),
             "tip": { "row": crate::incidence_view::TIP_ROW, "col": crate::incidence_view::TIP_COL },
-            "complete_color": hex(crate::colors::ANIM_PATH_FOUND),
-            "progress_color": hex(crate::colors::ANIM_EXPLORE),
+            "complete_color": crate::colors::ANIM_PATH_FOUND.hex(),
+            "progress_color": crate::colors::ANIM_EXPLORE.hex(),
             "follow": followable.iter().filter_map(|name| {
                 self.tracked_column(name).map(|c| (name.clone(), serde_json::json!(c)))
             }).collect::<serde_json::Map<_, _>>(),
@@ -566,105 +451,6 @@ impl MatchingAnimation {
         self.unknown_names
             .iter()
             .position(|u| crate::identifier_index::same_variable(u, name))
-    }
-
-    fn draw_matrix(&self, ui: &mut egui::Ui, canvas: &mut Canvas, tracked: Option<&str>) {
-        let label_headroom = 1.0_f32;
-        let matrix_rect = egui::Rect::from_min_size(
-            egui::Pos2::ZERO,
-            egui::vec2(self.n_var as f32, self.n_eq as f32),
-        );
-        let bounds = egui::Rect::from_min_max(
-            egui::pos2(matrix_rect.min.x, matrix_rect.min.y - label_headroom),
-            matrix_rect.max,
-        );
-        let (response, view, painter) = canvas.show(ui, bounds);
-
-        let visuals = ui.visuals();
-        painter.rect_filled(
-            view.to_screen_rect(matrix_rect),
-            egui::CornerRadius::ZERO,
-            visuals.extreme_bg_color,
-        );
-
-        let grid = visuals
-            .weak_text_color()
-            .gamma_multiply(crate::colors::GRID_ALPHA);
-        view.draw_grid(&painter, self.n_var, self.n_eq, grid);
-
-        let cell_color = crate::colors::INCIDENCE_CELL.gamma_multiply(0.4);
-
-        // Draw incidence cells (dimmed — the animation overlays are the focus).
-        for (row, cols) in self.rows.iter().enumerate() {
-            for &col in cols {
-                let rect = view.cell_rect(col, row).shrink(view.zoom() * 0.08);
-                painter.rect_filled(rect, egui::CornerRadius::ZERO, cell_color);
-            }
-        }
-
-        let Some(frame) = self.playback.current() else {
-            return;
-        };
-
-        // The frame's marks (`frame_marks`): the partial matching, then the step.
-        for mark in self.frame_marks(frame) {
-            mark.paint(&painter, view, (self.n_eq, self.n_var));
-        }
-
-        // A let-chain: both conditions in one `if`, which is the shape rustc and clippy
-        // want here. Reads as "if something is tracked AND this matrix has a column for
-        // it" — the C/Java `if (a != null && ...)`, except each binding is usable in the
-        // body. Painted after the frame's marks, so the band lies over them.
-        if let Some(name) = tracked
-            && let Some(col) = self.tracked_column(name)
-        {
-            Mark::Col {
-                col,
-                color: crate::colors::TRACKED_FILL,
-                alpha: 1.0,
-            }
-            .paint(&painter, view, (self.n_eq, self.n_var));
-        }
-
-        if view.zoom() >= crate::LABEL_ZOOM_THRESHOLD {
-            crate::draw_matrix_axis_labels(
-                ui,
-                &painter,
-                view,
-                &self.unknown_names,
-                &self.equation_names,
-                20,
-                20,
-            );
-        }
-
-        // Cell tooltip — shows full equation and variable names on hover.
-        let hovered_cell = view.hovered_cell(&response, self.n_var, self.n_eq);
-        if let Some((col, row)) = hovered_cell {
-            response.on_hover_ui(|ui| {
-                ui.label(egui::RichText::new(crate::incidence_view::TIP_ROW).weak());
-                ui.label(
-                    egui::RichText::new(
-                        self.equation_names
-                            .get(row)
-                            .map(String::as_str)
-                            .unwrap_or("?"),
-                    )
-                    .monospace(),
-                );
-                ui.add_space(4.0);
-                ui.label(egui::RichText::new(crate::incidence_view::TIP_COL).weak());
-                ui.label(
-                    egui::RichText::new(
-                        self.unknown_names
-                            .get(col)
-                            .map(String::as_str)
-                            .unwrap_or("?"),
-                    )
-                    .monospace(),
-                );
-            });
-        }
     }
 }
 
@@ -881,11 +667,10 @@ fn step_description(
 mod tests {
     use super::*;
 
-    /// **Each step's highlight, as egui paints it**: the kind, colour, alpha and order of
-    /// the marks `step_marks` gives every `MatchingStep`, and that a frame draws its pairs
-    /// first and the step over them.
+    /// **Each step's highlight**: the kind, colour, alpha and order of the marks
+    /// `step_marks` gives every `MatchingStep`.
     #[test]
-    fn each_step_marks_what_egui_paints() {
+    fn each_step_has_its_own_marks() {
         use crate::colors::{ANIM_EXPLORE, ANIM_FAIL, ANIM_PATH_FOUND, MATCHED_MARKER};
         let anim = MatchingAnimation::from_captured_frames(
             &IncidenceMatrix::from_report(&sample_report()).unwrap(),
@@ -1006,18 +791,6 @@ mod tests {
                 color: ANIM_FAIL,
                 width: 2.0
             }]
-        );
-        // A frame: its pair first, then the step over it.
-        let frame = record(MatchingStep::TryEquation(1));
-        let all = anim.frame_marks(&frame);
-        assert_eq!(&all[..2], &pair_marks(0, 0)[..]);
-        assert_eq!(
-            all[2],
-            Mark::Row {
-                row: 1,
-                color: ANIM_EXPLORE,
-                alpha: 0.2
-            }
         );
     }
     use serde_json::json;
@@ -1181,29 +954,6 @@ mod tests {
         let anim = recorded_animation();
         assert!(!anim.is_empty());
         assert!(anim.position().1 > 3); // at least TryEquation + Explore + Assign per eq
-    }
-
-    /// A recorded animation must report that no live session is running, so the
-    /// Debug button and the playback controls stay enabled.
-    ///
-    /// `LiveState::is_busy` gates both, so a view that reported `Running` over
-    /// recorded frames would be permanently inert. That is the property this
-    /// holds, and it is per-view on purpose: `alias_anim` and `ic_plan_anim`
-    /// hardcode `Idle`, and `connection_anim`'s did too **after it had a live
-    /// path**, which is the kind of stub this catches.
-    ///
-    /// **It does NOT guard `live_done`, and its previous doc claimed it did.**
-    /// That version said the flag fed `live_debug_lifecycle`'s breakpoint-cleanup
-    /// safety net and that being `false` here once made the net inert. The
-    /// function is gone and the net was deliberately deleted (`docs/ideas.md`
-    /// #74) — and measured 2026-08-20, this test **passes** with
-    /// `Playback::recorded` flipped to `false`, because `live_state` decides
-    /// from `is_live()` before it ever reads the flag. The one test that fails
-    /// is `playback::tests::a_recorded_animation_reports_no_running_session`.
-    #[test]
-    fn recorded_animation_reports_no_live_session() {
-        let anim = recorded_animation();
-        assert_eq!(anim.live_state(false), crate::LiveState::Idle);
     }
 
     #[test]

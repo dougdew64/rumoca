@@ -151,18 +151,21 @@ pub fn no_purpose(model: Option<&str>, opened: Option<&Path>) -> Vec<String> {
     }
 }
 
-/// Library folders written one to a line.
-pub fn library_roots(text: &str) -> Vec<PathBuf> {
-    text.lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(PathBuf::from)
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A specimen's first `// purpose:` comment: the phenomenon it was written to show.
+    fn read_purpose(path: &Path) -> Option<String> {
+        let text = std::fs::read_to_string(path).ok()?;
+        text.lines().find_map(|line| {
+            line.trim_start()
+                .strip_prefix("// purpose:")
+                .map(str::trim)
+                .filter(|hint| !hint.is_empty())
+                .map(str::to_owned)
+        })
+    }
 
     /// A scratch specimen is listed first and found by name; one that has a curated
     /// specimen's name is left out, and said.
@@ -217,5 +220,98 @@ mod tests {
         assert!(!some.is_empty() && some.len() < all.len());
         assert!(count.starts_with(&format!("{} of ", some.len())));
         assert!(library_matching("no such model anywhere").0.is_empty());
+    }
+
+    #[test]
+    fn read_purpose_extracts_hint() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let path = dir.join("specimens/BouncingBall.mo");
+        let purpose = read_purpose(&path);
+        assert!(
+            purpose.is_some(),
+            "BouncingBall should have a // purpose: comment"
+        );
+        let text = purpose.unwrap();
+        assert!(!text.is_empty());
+        assert!(
+            text.to_lowercase().contains("event"),
+            "purpose should mention events: {text}"
+        );
+    }
+
+    #[test]
+    fn read_purpose_returns_none_for_missing_file() {
+        let purpose = read_purpose(Path::new("/nonexistent/specimen.mo"));
+        assert!(purpose.is_none());
+    }
+
+    #[test]
+    fn every_specimen_has_a_purpose_comment() {
+        let dir = std::path::PathBuf::from(format!("{}/specimens", env!("CARGO_MANIFEST_DIR")));
+        let entries: Vec<_> = std::fs::read_dir(&dir)
+            .expect("read specimens dir")
+            .filter_map(|e| e.ok())
+            .filter(|e| e.path().extension().is_some_and(|ext| ext == "mo"))
+            .collect();
+        assert!(!entries.is_empty(), "no .mo files found in specimens/");
+        for entry in entries {
+            let path = entry.path();
+            let name = path.file_stem().unwrap().to_str().unwrap();
+            assert!(
+                read_purpose(&path).is_some(),
+                "specimen {name} is missing a // purpose: comment"
+            );
+        }
+    }
+
+    /// **A path offered back to the user is spelled their platform's way.** Doug, 2026-11-05:
+    /// *"there is this specimens directory path which uses both back slashes and forward
+    /// slashes: `C:\Users\dougd\source\repos\rumoca\hrw/specimens`."*
+    ///
+    /// Both defaults are built by appending a literal to `CARGO_MANIFEST_DIR`, which Cargo
+    /// spells natively — so a `"/..."` literal produced a mixed path on Windows and a
+    /// correct one everywhere else. **Nothing malfunctioned**, because Windows accepts both;
+    /// the defect is that the Settings dialog puts these strings in editable fields, so they
+    /// are not merely shown but proposed.
+    ///
+    /// **This cannot fail on Linux or macOS**, where the literal and the separator already
+    /// agree, and that is precisely why it is worth pinning: the whole defect is invisible
+    /// on the platforms most likely to run CI, and visible only on the one Doug uses.
+    #[test]
+    fn the_default_paths_use_one_kind_of_separator() {
+        let foreign = if std::path::MAIN_SEPARATOR == '/' {
+            '\\'
+        } else {
+            '/'
+        };
+        for (name, value) in [
+            ("SPECIMEN_DIR", SPECIMEN_DIR),
+            ("msl_roots", crate::manifest_path!("vendor", "msl")),
+            // Since 2026-11-07: the bridge paths, which reach `focus.json` (`stages.dir`)
+            // and the log. `doc_citations::no_manifest_path_mixes_separators` covers the
+            // rest by source scan; these are checked by value.
+            ("bridge::BRIDGE_DIR", bridge::BRIDGE_DIR),
+            ("bridge::STAGES_DIR", bridge::STAGES_DIR),
+            ("bridge::QUESTION_FILE", bridge::QUESTION_FILE),
+            ("bridge::VIEW_FILE", bridge::VIEW_FILE),
+            (
+                "diagnostics::DIAGNOSTICS_DIR",
+                crate::diagnostics::DIAGNOSTICS_DIR,
+            ),
+        ] {
+            assert!(
+                !value.contains(foreign),
+                "{name} mixes separators -- it contains {foreign:?} on a platform whose \
+                 separator is {:?}: {value}",
+                std::path::MAIN_SEPARATOR,
+            );
+            // Non-vacuity: a constant with no separator at all would satisfy the check above
+            // while being nothing like a path.
+            assert!(
+                value.contains(std::path::MAIN_SEPARATOR),
+                "{name} has no {:?} in it, so the check above proved nothing: {value}",
+                std::path::MAIN_SEPARATOR,
+            );
+        }
     }
 }

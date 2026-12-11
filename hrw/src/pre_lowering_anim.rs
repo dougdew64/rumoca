@@ -70,7 +70,6 @@
 //! category, not a re-execution presented as the compile. The seam live stepping
 //! would need is recruited by its own `unbuilt:` tag in `docs/tech-debt.md`.
 
-use eframe::egui;
 use serde_json::Value;
 
 use crate::LiveState;
@@ -82,16 +81,6 @@ use crate::playback::{Animated, Playback};
 /// here is one node of an expansion, three at most, and it reads as a stream
 /// rather than as a choice being made.
 const FRAME_INTERVAL: f64 = 0.45;
-
-/// What the pane says when the model uses no history operator.
-///
-/// **Named rather than inlined so a test can pin it.**
-/// `doc_citations::every_absence_message_a_pane_shows_is_named_by_a_test`
-/// exists because a pane that says the wrong thing when it has nothing to show
-/// is well-formed and invisible to every other check — so the sentence is as
-/// much a claim as a number is, and `the_empty_pane_says_what_is_absent`
-/// holds this one.
-const EMPTY_MESSAGE: &str = "No history operators in this model.";
 
 /// One MLS §3.7.5 history-operator site, and the expression nodes it produced.
 ///
@@ -234,64 +223,6 @@ impl PreLoweringAnimation {
         )
     }
 
-    /// Draw the view.
-    pub fn ui(&mut self, ui: &mut egui::Ui) {
-        if self.sites.is_empty() {
-            ui.label(EMPTY_MESSAGE);
-            ui.weak(EMPTY_NOTE);
-            return;
-        }
-
-        let live = LiveState::Idle;
-        let dt = ui.input(|i| i.stable_dt) as f64;
-        if self.playback.tick(dt, live) {
-            ui.ctx().request_repaint();
-        }
-        let _ = crate::animation_controls(ui, self.playback.controls(), live, false);
-
-        ui.add_space(4.0);
-        self.render_current(ui);
-        ui.add_space(8.0);
-        self.render_all_sites(ui);
-    }
-
-    /// The site under the cursor, with the current step marked.
-    fn render_current(&self, ui: &mut egui::Ui) {
-        let Some(text) = self.frame_text(self.playback.cursor()) else {
-            return;
-        };
-        ui.horizontal_wrapped(|ui| {
-            ui.colored_label(text.color, text.icon);
-            ui.label(egui::RichText::new(&text.headline).strong());
-        });
-        for line in &text.details {
-            ui.weak(line);
-        }
-        ui.add_space(4.0);
-        for (term, current) in &text.terms {
-            let rich = egui::RichText::new(term).monospace();
-            if *current {
-                ui.colored_label(text.color, rich);
-            } else {
-                ui.weak(rich);
-            }
-        }
-    }
-
-    /// Every site, so the cursor's position is legible against the whole run.
-    fn render_all_sites(&self, ui: &mut egui::Ui) {
-        let (heading, lines) = self.all_sites_text(self.playback.cursor());
-        ui.label(egui::RichText::new(heading).strong());
-        for (line, current) in lines {
-            let text = egui::RichText::new(line).monospace();
-            if current {
-                ui.colored_label(crate::colors::ANIM_PATH_FOUND, text);
-            } else {
-                ui.weak(text);
-            }
-        }
-    }
-
     /// **One frame's text**, composed once for both surfaces (Decision 20): the opening
     /// frame's summary, or the site's headline, its details, and its terms with the
     /// current one marked. `None` for a frame that shows nothing.
@@ -380,10 +311,9 @@ impl PreLoweringAnimation {
     /// **The report's form** (Decision 20): every frame's text and the site list, from
     /// the functions egui draws with.
     pub fn to_json(&self) -> serde_json::Value {
-        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
         serde_json::json!({
             "interval": FRAME_INTERVAL,
-            "current_color": hex(crate::colors::ANIM_PATH_FOUND),
+            "current_color": crate::colors::ANIM_PATH_FOUND.hex(),
             "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
     }
@@ -392,17 +322,12 @@ impl PreLoweringAnimation {
 /// One frame's text, as both surfaces show it (`PreLoweringAnimation::frame_text`).
 struct SiteText {
     icon: &'static str,
-    color: egui::Color32,
+    color: crate::colors::Colour,
     headline: String,
     details: Vec<String>,
     /// Each term, and whether it is the frame's current one.
     terms: Vec<(String, bool)>,
 }
-
-/// The note under [`EMPTY_MESSAGE`], shared with the report.
-const EMPTY_NOTE: &str = "Nothing here uses pre(), edge() or change(), so DAE construction had \
-     no event history to lower. A model with no when-clause reaching backwards in time is the \
-     common case.";
 
 impl Animated for PreLoweringAnimation {
     fn which(&self) -> &'static str {
@@ -467,12 +392,11 @@ impl Animated for PreLoweringAnimation {
 
     fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
         self.playback.frames().get(i)?;
-        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
         let (sites_heading, sites) = self.all_sites_text(i);
         let t = self.frame_text(i);
         Some(serde_json::json!({
             "icon": t.as_ref().map(|t| t.icon),
-            "color": t.as_ref().map(|t| hex(t.color)),
+            "color": t.as_ref().map(|t| t.color.hex()),
             "heading": t.as_ref().map(|t| t.headline.clone()),
             "details": t.as_ref().map(|t| t.details.clone()).unwrap_or_default(),
             "terms": t.as_ref().map(|t| t.terms.clone()).unwrap_or_default(),
@@ -579,27 +503,6 @@ mod tests {
         assert!(
             anim.current_frame_context().is_none(),
             "no frame means no context, which the trait defines as a real state",
-        );
-    }
-
-    /// **The empty pane names what is absent, and names it correctly.**
-    ///
-    /// A pane with nothing to show still makes a claim, and this one is easy to
-    /// get wrong in a way nothing else would catch: the old placeholder said
-    /// `pre()` lowering was *being rebuilt*, which was true of HRW and read as a
-    /// statement about the compiler. The sentence must say that **the model** has
-    /// no history operator — not that the view has no data, and not that Rumoca
-    /// did not lower one.
-    #[test]
-    fn the_empty_pane_says_what_is_absent() {
-        assert_eq!(
-            EMPTY_MESSAGE, "No history operators in this model.",
-            "the absence message is a claim about the model",
-        );
-        assert!(
-            !EMPTY_MESSAGE.contains("rebuilt") && !EMPTY_MESSAGE.contains("not built"),
-            "an absence message must not describe HRW's own state: a reader \
-             cannot tell that apart from a claim about the compiler",
         );
     }
 

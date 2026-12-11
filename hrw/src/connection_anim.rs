@@ -39,8 +39,6 @@
 //! the worker re-runs flatten with an observer attached at compile time, so
 //! these frames come from a real run of the real pass.
 
-use eframe::egui;
-
 use rumoca_phase_flatten::connections::trace::{ConnectionFrame, ConnectionStep};
 
 use crate::playback::{Animated, Playback};
@@ -317,156 +315,6 @@ impl ConnectionAnimation {
         })
     }
 
-    /// Render the controls, the step line, and the running state.
-    ///
-    /// Returns `true` on the frame the Debug button is clicked — the same contract as
-    /// every other animated view, so `app.rs` owns the arming and this owns the row.
-    #[must_use]
-    pub fn ui(&mut self, ui: &mut egui::Ui, arming: bool, debug_enabled: bool) -> bool {
-        // **First, always.** Frames arrive on the worker thread; nothing else moves
-        // them into the playback, and `tick` only advances a *recorded* cursor. Omit
-        // this and a live session behaves exactly as Doug saw it: the breakpoint
-        // fires, Continue re-fires it, and the animation never moves — because the
-        // channel fills while the view redraws the same frame it started on.
-        //
-        // Before the empty check too, since a live session's first frames arrive
-        // before anything else has put a frame in `frames`.
-        self.playback.sync_live();
-
-        // **Empty is not the same as not-yet-live.** A live session begins with no
-        // frames at all — the worker is waiting at the startup gate for the reader to
-        // arrive — so bailing out on `is_empty` alone would hide the controls exactly
-        // when the reader needs to see the session is armed.
-        if self.playback.is_empty() && !self.playback.is_live() && !arming {
-            ui.label(EMPTY);
-            ui.weak(EMPTY_NOTE);
-            return false;
-        }
-
-        let live = self.live_state(arming);
-        let dt = ui.input(|i| i.stable_dt) as f64;
-        if self.playback.tick(dt, live) {
-            ui.ctx().request_repaint();
-        }
-        let debug_clicked =
-            crate::animation_controls(ui, self.playback.controls(), live, debug_enabled);
-
-        ui.add_space(4.0);
-        self.render_current(ui);
-        ui.add_space(8.0);
-        self.render_running_state(ui);
-        debug_clicked
-    }
-
-    fn render_current(&self, ui: &mut egui::Ui) {
-        let Some(text) = self.frame_text(self.playback.cursor()) else {
-            return;
-        };
-        ui.horizontal_wrapped(|ui| {
-            ui.label(egui::RichText::new(text.icon).size(16.0));
-            ui.label(
-                egui::RichText::new(&text.heading)
-                    .color(text.color)
-                    .strong(),
-            );
-        });
-        if !text.variables.is_empty() {
-            ui.add_space(4.0);
-            // No nested scroll: the pane already scrolls. See `render_lanes`.
-            for v in &text.variables {
-                ui.label(egui::RichText::new(v).monospace());
-            }
-        }
-        // **The equations themselves, not just how many.** Doug, 2026-08-15, after
-        // stepping this replay: *"it is underwhelming… mostly a text-based log of
-        // results"* — and the sharpest instance was here, where the rule the whole view
-        // exists to teach was rendered as an integer. A flow set of three producing "1
-        // equation" says nothing; producing `flow sum equation: C.n.i + src.n.i + gnd.p.i
-        // = 0` **is** Kirchhoff's law. These are Rumoca's rendered origins, read back
-        // from the model after the generating call — not text this view composed.
-        if !text.equations.is_empty() {
-            ui.add_space(4.0);
-            for e in &text.equations {
-                ui.label(
-                    egui::RichText::new(e)
-                        .monospace()
-                        .color(crate::colors::MATCHED_MARKER),
-                );
-            }
-        }
-    }
-
-    /// Goal line plus the two running totals: sets closed, equations made.
-    fn render_running_state(&self, ui: &mut egui::Ui) {
-        let Some(text) = self.frame_text(self.playback.cursor()) else {
-            return;
-        };
-        ui.label(
-            egui::RichText::new(GOAL)
-                .italics()
-                .color(crate::colors::ANIM_EXPLORE),
-        );
-        ui.add_space(4.0);
-        ui.label(text.progress);
-        ui.add_space(8.0);
-        self.render_lanes(ui);
-    }
-
-    /// The sets built so far, **one column per kind**.
-    ///
-    /// This is the answer to "the pane never shows that the variables are divided
-    /// into potential, flow and stream sets": stepping now fills two columns side by
-    /// side, and a set's equations appear beneath it as it pays out. A thin renderer
-    /// over [`Lanes`], which is where the only logic lives.
-    fn render_lanes(&self, ui: &mut egui::Ui) {
-        let lanes = lanes_text(&Lanes::upto(self.playback.frames(), self.playback.cursor()));
-        if lanes.is_empty() {
-            return;
-        }
-        ui.separator();
-        ui.label(
-            egui::RichText::new(LANES_INTRO)
-                .italics()
-                .color(crate::colors::ANIM_EXPLORE),
-        );
-        ui.add_space(4.0);
-        ui.columns(lanes.len(), |cols| {
-            for (col, lane) in cols.iter_mut().zip(&lanes) {
-                col.label(
-                    egui::RichText::new(&lane.heading)
-                        .strong()
-                        .color(lane.color),
-                );
-                // **No inner ScrollArea, and no height cap.** `connection_anim_ui` already
-                // wraps this whole view in a vertical `ScrollArea`, so a second one nested
-                // inside it did two harmful things and no useful one: it capped each lane at
-                // 240pt — about three sets — and it captured the mouse wheel, so scrolling
-                // over a lane moved the lane instead of the pane. Doug, 2026-08-16: *"the
-                // connection sets lists are not using all available vertical space… showing
-                // only three connection sets per list."* The parent scrolls; the lane just
-                // renders. A tall model makes a tall pane, which is the honest result.
-                for set in &lane.sets {
-                    col.add_space(4.0);
-                    col.label(egui::RichText::new(&set.heading).strong());
-                    for v in &set.variables {
-                        col.label(egui::RichText::new(v).monospace());
-                    }
-                    if set.equations.is_empty() {
-                        col.label(egui::RichText::new(NOT_YET).weak().italics());
-                    } else {
-                        for e in &set.equations {
-                            col.label(
-                                egui::RichText::new(e)
-                                    .monospace()
-                                    .color(crate::colors::MATCHED_MARKER),
-                            );
-                        }
-                    }
-                }
-            }
-        });
-    }
-
     /// **One frame's text**, composed once for both surfaces (Decision 20): the step line,
     /// the set's variables or the equations it generated, and the progress line.
     fn frame_text(&self, cursor: usize) -> Option<FrameText> {
@@ -500,14 +348,13 @@ impl ConnectionAnimation {
     /// the functions egui draws with.
     pub fn to_json(&self) -> serde_json::Value {
         use serde_json::json;
-        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
         json!({
             "interval": FRAME_INTERVAL,
             "goal": GOAL,
             "lanes_intro": LANES_INTRO,
             "not_yet": NOT_YET,
-            "explore_color": hex(crate::colors::ANIM_EXPLORE),
-            "equation_color": hex(crate::colors::MATCHED_MARKER),
+            "explore_color": crate::colors::ANIM_EXPLORE.hex(),
+            "equation_color": crate::colors::MATCHED_MARKER.hex(),
             "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
     }
@@ -516,7 +363,7 @@ impl ConnectionAnimation {
 /// One frame's text, as both surfaces show it (`ConnectionAnimation::frame_text`).
 struct FrameText {
     icon: &'static str,
-    color: egui::Color32,
+    color: crate::colors::Colour,
     heading: String,
     variables: Vec<String>,
     equations: Vec<String>,
@@ -526,7 +373,7 @@ struct FrameText {
 /// One lane (a kind of connection set) as both surfaces show it.
 struct LaneText {
     heading: String,
-    color: egui::Color32,
+    color: crate::colors::Colour,
     sets: Vec<SetText>,
 }
 
@@ -573,14 +420,8 @@ const LANES_INTRO: &str = "Connection sets so far \u{2014} one column per kind. 
 /// reached, and said rather than left blank — an empty gap reads as "this set produced
 /// nothing", which is a different claim.
 const NOT_YET: &str = "  (equations not generated yet)";
-/// The pane's sentences when the model has no connections, shared with the report.
-const EMPTY: &str = "No connections in this model.";
-/// See [`EMPTY`].
-const EMPTY_NOTE: &str = "Nothing to expand \u{2014} every equation in the flat model was \
-     written by hand, not generated from a connect().";
-
 /// Colour per connection kind, so the two columns are distinguishable at a glance.
-fn kind_color(kind: &str) -> egui::Color32 {
+fn kind_color(kind: &str) -> crate::colors::Colour {
     match kind {
         "flow" => crate::colors::EQ_CAT_FLOW_SUM,
         "potential" => crate::colors::EQ_CAT_CONNECTION,
@@ -641,14 +482,13 @@ impl Animated for ConnectionAnimation {
 
     fn frame_json(&self, i: usize) -> Option<serde_json::Value> {
         use serde_json::json;
-        let hex = |c: egui::Color32| format!("#{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
         let t = self.frame_text(i)?;
         let lanes = lanes_text(&Lanes::upto(self.playback.frames(), i));
         Some(json!({
-            "icon": t.icon, "color": hex(t.color), "heading": t.heading,
+            "icon": t.icon, "color": t.color.hex(), "heading": t.heading,
             "variables": t.variables, "equations": t.equations, "progress": t.progress,
             "lanes": lanes.iter().map(|l| json!({
-                "heading": l.heading, "color": hex(l.color),
+                "heading": l.heading, "color": l.color.hex(),
                 "sets": l.sets.iter().map(|s| json!({
                     "heading": s.heading, "variables": s.variables, "equations": s.equations,
                 })).collect::<Vec<_>>(),
@@ -665,7 +505,7 @@ fn step_summary(frame: &ConnectionFrame) -> String {
 
 /// Icon, colour and summary. Icons are only ever codepoints this app already
 /// renders elsewhere.
-fn step_style(frame: &ConnectionFrame) -> (&'static str, egui::Color32, String) {
+fn step_style(frame: &ConnectionFrame) -> (&'static str, crate::colors::Colour, String) {
     match &frame.step {
         ConnectionStep::Start { connect_statements } => (
             "\u{1f3ac}",
@@ -770,29 +610,6 @@ fn step_style(frame: &ConnectionFrame) -> (&'static str, egui::Color32, String) 
 #[cfg(test)]
 mod tests {
 
-    /// **A model with no connections says so**: egui's pane draws its two sentences. (The
-    /// report offers Connections ▶ only where connection expansion was captured.)
-    #[test]
-    fn no_connections_is_stated() {
-        use egui_kittest::Harness;
-        use egui_kittest::kittest::Queryable;
-        let mut h = Harness::builder()
-            .with_size(egui::Vec2::new(900.0, 400.0))
-            .build_ui_state(
-                |ui, anim: &mut ConnectionAnimation| {
-                    let _ = anim.ui(ui, false, false);
-                },
-                ConnectionAnimation::from_frames(Vec::new()),
-            );
-        h.run_steps(2);
-        assert!(h.query_by_label("No connections in this model.").is_some());
-        assert!(
-            h.query_by_label_contains(
-                "Nothing to expand \u{2014} every equation in the flat model was"
-            )
-            .is_some()
-        );
-    }
     use super::*;
 
     fn frame(step: ConnectionStep, sets: usize, eqs: usize) -> ConnectionFrame {
@@ -1105,100 +922,3 @@ mod lane_tests {
         assert_eq!(Lanes::upto(&[], 0).set_count(), 0);
     }
 }
-
-#[cfg(test)]
-mod live_session_tests {
-    use super::*;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
-
-    fn frame(n: usize) -> ConnectionFrame {
-        ConnectionFrame {
-            step: ConnectionStep::Start {
-                connect_statements: n,
-            },
-            sets_so_far: 0,
-            equations_so_far: 0,
-        }
-    }
-
-    /// **A live session's frames reach the animation, and the cursor follows them.**
-    ///
-    /// The defect this exists for, reported by Doug on 2026-08-15 the first time the
-    /// Connections Debug button was used: *"a breakpoint is set on live_trace.rs:173.
-    /// That breakpoint is hit. When I click continue, I hit the breakpoint again. But
-    /// the connections animation does not advance."*
-    ///
-    /// The worker half was correct — frames were being pushed and the anchor was
-    /// firing. `ConnectionAnimation::ui` simply never called `Playback::sync_live`,
-    /// which is the only thing that moves frames out of the channel; `tick` advances
-    /// a *recorded* cursor and nothing else. Every other animated view called it as
-    /// the first statement of `ui`, and this one was written without it.
-    ///
-    /// **The failure is silent and looks like a debugger problem**, which is what
-    /// makes it worth a test: the breakpoint behaves perfectly, so the natural
-    /// suspicion falls on the anchor, the adapter or the frame delay — none of which
-    /// are at fault.
-    #[test]
-    fn live_frames_reach_the_animation_and_move_the_cursor() {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let done = Arc::new(AtomicBool::new(false));
-        let mut anim = ConnectionAnimation::start_live(rx, Arc::clone(&done));
-
-        tx.send(frame(1)).expect("send");
-        tx.send(frame(2)).expect("send");
-        anim.playback.sync_live();
-
-        assert!(!anim.is_empty(), "frames pushed by the worker must arrive");
-        let published = anim.to_bridge_json();
-        assert_eq!(
-            published["n_frames"].as_u64(),
-            Some(2),
-            "both frames must be drained, not just the first",
-        );
-        assert_eq!(
-            published["cursor_frame"].as_u64(),
-            Some(2),
-            "the cursor jumps to the newest arrival \u{2014} that is what makes a \
-             debugger step visibly advance the view",
-        );
-
-        // A second stop delivers more, and the cursor keeps up.
-        tx.send(frame(3)).expect("send");
-        anim.playback.sync_live();
-        assert_eq!(anim.to_bridge_json()["cursor_frame"].as_u64(), Some(3));
-    }
-
-    /// The session ending is reported, so the controls come back.
-    ///
-    /// Without it a finished live session leaves playback disabled for good —
-    /// `docs/ideas.md` #74's defect, which cost a session to diagnose once already.
-    #[test]
-    fn a_finished_live_session_reports_itself() {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let done = Arc::new(AtomicBool::new(false));
-        let mut anim = ConnectionAnimation::start_live(rx, Arc::clone(&done));
-        tx.send(frame(1)).expect("send");
-        anim.playback.sync_live();
-
-        assert_eq!(anim.live_state(false), crate::LiveState::Running);
-        done.store(true, Ordering::Release);
-        assert_eq!(
-            anim.live_state(false),
-            crate::LiveState::Finished,
-            "the worker signals completion; the view must notice",
-        );
-    }
-}
-
-// **The layout check that used to live here now covers every view it applies
-// to**, in `playback::tests_layout`. It enforces the same two things for this
-// file and derives its roster from `app.rs` rather than naming one module, which
-// is what let the identical defect sit unnoticed in `alias_anim` and
-// `ic_plan_anim`. Its doc comment carries the history — Doug's report, the two
-// magic heights, and what only he can verify.
-//
-// **This file must still not spell the type followed by a path separator**, in a
-// comment or anywhere else: the check reads it, and the first draft of the
-// original matched its own explanation four lines below the paragraph warning
-// about exactly that.

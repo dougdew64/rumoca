@@ -484,4 +484,52 @@ mod tests {
         assert_eq!(view.transforms[2].rewritten[0].dae_owner, None);
         assert!(view.summary().join("\n").contains("recorded no map"));
     }
+
+    /// **A Simplify that rewrote nothing says so** rather than leaving the view blank, and
+    /// one that rewrote something does not.
+    #[test]
+    fn a_simplify_that_rewrote_nothing_says_so() {
+        let view = SimplifyView {
+            transforms: vec![Transform {
+                name: "quotient_aliases".to_owned(),
+                meaning: "merges aliases".to_owned(),
+                changed: true,
+                recorded: true,
+                equations: (2, Some(2)),
+                rewritten: vec![Rewritten {
+                    owner: 1,
+                    // A row that is not the owner ordinal, as after a family: the
+                    // label must name the row (`f_x[3]`), never `f_x[1]`.
+                    row: Some(3),
+                    dae_owner: Some(1),
+                    before: "0 = R.i - src.i".to_owned(),
+                    after: "0 = L.i + L.i".to_owned(),
+                }],
+            }],
+            classes: vec![AliasClass {
+                representative: "L.i".to_owned(),
+                members: vec![("src.i".to_owned(), true)],
+                retained_states: Vec::new(),
+            }],
+            unchanged: Vec::new(),
+            to_dae: Some(vec![0, 1]),
+        };
+        let mut idle = view.clone();
+        idle.transforms[0].changed = false;
+        idle.transforms[0].rewritten.clear();
+        idle.classes.clear();
+        assert_eq!(idle.to_json()["nothing"], NOTHING_REWRITTEN);
+
+        let busy = view.to_json();
+        assert!(busy["nothing"].is_null());
+        assert_eq!(
+            busy["transforms"][0]["heading"],
+            "quotient_aliases: the 1 equations it rewrote"
+        );
+        assert_eq!(
+            busy["classes"][0]["heading"],
+            "L.i stands for 1 other variable"
+        );
+        assert_eq!(busy["classes_note"], CLASSES_NOTE);
+    }
 }

@@ -3,7 +3,7 @@ name = "hrw"
 version = "0.1.0"
 edition = "2024"
 # `src/bin/hrw-context.rs` is the second binary (the prompt hook), so `cargo run -p hrw`
-# needs to be told which one is the app.
+# needs to be told which one is the app (reports and the guide; the window is `gpui/`).
 default-run = "hrw"
 
 # **Clippy is DENIED here as of 2026-08-01**, after clearing 75 warnings
@@ -26,10 +26,8 @@ default-run = "hrw"
 [lints.clippy]
 all = { level = "deny", priority = -1 }
 
-# HRW is an egui UI crate: deeply-nested builder/handler closures and multi-arg
-# widget fns are idiomatic. It deliberately does NOT inherit Rumoca's internal
-# complexity budget (SPEC_0021 clippy.toml / workspace.lints) — those govern the
-# compiler crates, not a UI.
+# HRW deliberately does NOT inherit Rumoca's internal complexity budget (SPEC_0021
+# clippy.toml / workspace.lints), which governs the compiler crates.
 excessive_nesting = "allow"
 too_many_arguments = "allow"
 
@@ -76,9 +74,6 @@ notebook-check = []
 [dependencies]
 libc = "0.2"
 anyhow = "1.0.103"
-eframe = "0.35.0"
-egui_commonmark = { version = "0.24", default-features = false }  # Markdown rendering for tour/narrative panels
-egui_plot = "0.36"  # Arc 7: plot sim trajectories (0.36 targets egui 0.35; egui_plot versions are offset)
 # Rumoca, in-workspace via PATH deps (HRW now lives in the Rumoca fork as a
 # workspace member — `hrw/`). Path deps track the checked-out tree, enabling
 # atomic phase+render changes and instrumentation. The former upstream pin was
@@ -114,16 +109,6 @@ rumoca-phase-solve = { path = "../crates/rumoca-phase-solve" }  # its preparatio
 rumoca-ir-solve = { path = "../crates/rumoca-ir-solve" }  # the lowered SolveProblem's typed initialization plan
 rumoca-solver = { path = "../crates/rumoca-solver" }  # the integrator's accepted-step records (MeStepRecord)
 rumoca-sim = { path = "../crates/rumoca-sim" }  # prepare_runtime_observed + simulate_prepared_runtime_with_optional_step_records
-# **Capture-and-inspect** (`screenshot.rs`): HRW photographs its own window on
-# request and Claude reads the PNG back. Already in `Cargo.lock` transitively — the
-# wgpu backend's own image handling pulls it — so naming it directly adds no crate to
-# the build, only the right to call it.
-#
-# **PNG and not a simpler format on purpose.** An uncompressed BMP or PPM needs no
-# dependency at all, and was the first idea; Claude's own file reader does not accept
-# either, so the photograph would have been unreadable by the one consumer it exists
-# for.
-png = "0.18.1"
 # **The guide's Markdown parser** (`src/guide.rs`; approved by Doug 2026-12-03,
 # `docs/ideas.md` #94). Chapters are written in Markdown and rendered to VS Code pages,
 # so code links can be checked and math typeset. Already in `Cargo.lock` at this
@@ -134,36 +119,11 @@ serde = "1"
 serde_json = "1.0.150"
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
-# The native file dialog behind File → Open… (Doug, 2026-12-04: the model list was
-# replaced by "a regular file dialog"). On Linux it goes through the desktop's XDG
-# portal; the dialog runs on its own thread so the egui loop never blocks.
-rfd = "0.18.0"
 
 [dev-dependencies]
 # `examples/instantiate_walk.rs` calls resolve directly, as Rumoca's phase tests do,
 # so a debugger can stop inside Instantiate with no compile cache in the way.
 rumoca-phase-resolve = { path = "../crates/rumoca-phase-resolve" }
-# **Headless UI testing** (`docs/verification-plan.md` item 2, approved by Doug
-# 2026-08-01). egui's official harness: renders without a window and lets a test
-# query the widget tree by label and role, then assert.
-#
-# It attacks the project's standing asymmetry — ~12,000 lines of UI verified
-# almost entirely by Doug walking fixture tours, which makes his attention the
-# scarce resource. This converts the *mechanical* half of that (did the click
-# select the node? is the panel empty after a mode switch?) so his attention
-# goes only where judgement is required.
-#
-# **Dev-dependency only; nothing ships in the binary.** `accesskit` was already
-# in the lock file via eframe, so the groundwork was present.
-#
-# **Default features only — `snapshot` and `wgpu` are deliberately NOT enabled.**
-# Image snapshot testing asserts on pixels, needs a GPU in the test path, and is
-# brittle; the plan rules it out explicitly. Note the consequence: the
-# painter-drawn views (incidence matrix, spy plot, Tarjan graph, matching
-# animation) are invisible to an accessibility-tree harness, so they remain the
-# fixture tours' job.
-egui_kittest = { version = "0.35", default-features = false }
-
 # **HRW inherits no workspace lints, and that was invisible until 2026-08-05.**
 #
 # `[workspace.lints]` denies seven things, and the Rumoca crates are held to all of

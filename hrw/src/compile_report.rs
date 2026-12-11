@@ -544,10 +544,10 @@ pub fn replays_json(
     // pane builds it.
     let structural = stages.structural.value.as_ref();
     let offered = |v: StructuralView| {
-        crate::app::App::structural_view_offered_by_stage(
+        crate::stage_view::structural_view_offered_by_stage(
             v,
             false,
-            crate::app::App::note_says_singular(stages.structural.note.as_deref()),
+            crate::stage_view::note_says_singular(stages.structural.note.as_deref()),
         )
     };
     let incidence = structural.and_then(crate::incidence_view::IncidenceMatrix::from_report);
@@ -635,6 +635,16 @@ pub fn replays_json(
     serde_json::Value::Object(out)
 }
 
+// What the matrix views say around a matrix, and instead of one that is missing.
+const BEFORE_HEADING: &str = "Before (raw DAE)";
+const AFTER_HEADING: &str = "After (reduced)";
+const SPY_BEFORE_NOTE: &str =
+    "Spy-plot unavailable (structurally singular \u{2014} no BLT decomposition)";
+const NO_SPY: &str = "(the structural report has no BLT blocks to plot)";
+const NO_INCIDENCE: &str = "(no incidence data in this report)";
+const NO_BEFORE_INCIDENCE: &str = "(no before incidence data)";
+const NO_AFTER_INCIDENCE: &str = "(no after incidence data)";
+
 /// **Spy-plot and Incidence for Structural and Index Reduction**, as each egui pane
 /// would draw them. A stage's entry has `spy` and `incidence` exactly when egui offers
 /// those tabs; each is the view's Rust form, or `{ "absent": <egui's sentence> }` when the
@@ -642,16 +652,16 @@ pub fn replays_json(
 /// Reduction with both systems published, `split` holds the Before half egui draws beside
 /// the reduced one.
 pub fn matrices_json(stages: &StageBundle, followable: &[String]) -> serde_json::Value {
-    use crate::matrix_panes as panes;
     use crate::stage_view::StructuralView;
     let mut out = serde_json::Map::new();
     for stage in [StageKind::Structural, StageKind::IndexReduction] {
         if stages.get(stage).value.is_none() {
             continue;
         }
-        let (after, before) = crate::app::App::matrix_reports(stages, stage);
-        let offered =
-            |v| crate::app::App::structural_view_offered_by_record(stages, stage, v) == Some(true);
+        let (after, before) = crate::stage_view::matrix_reports(stages, stage);
+        let offered = |v| {
+            crate::stage_view::structural_view_offered_by_record(stages, stage, v) == Some(true)
+        };
         let reduced = stage == StageKind::IndexReduction;
         let absent = |text: &str| serde_json::json!({ "absent": text });
         let mut entry = serde_json::Map::new();
@@ -664,7 +674,7 @@ pub fn matrices_json(stages: &StageBundle, followable: &[String]) -> serde_json:
                 "spy".into(),
                 after
                     .and_then(crate::spyplot::Plot::from_report)
-                    .map_or_else(|| absent(panes::NO_SPY), |p| p.to_json(followable)),
+                    .map_or_else(|| absent(NO_SPY), |p| p.to_json(followable)),
             );
         }
         let split = reduced && after.is_some() && before.is_some();
@@ -678,18 +688,18 @@ pub fn matrices_json(stages: &StageBundle, followable: &[String]) -> serde_json:
             if split {
                 entry.insert(
                     "incidence".into(),
-                    incidence(after, panes::NO_AFTER_INCIDENCE, followable),
+                    incidence(after, NO_AFTER_INCIDENCE, followable),
                 );
                 // **No column follows in Before**, as in egui: a followed name is a
                 // name in the reduced model, and a column index belongs to one matrix.
                 entry.insert(
                     "before_incidence".into(),
-                    incidence(before, panes::NO_BEFORE_INCIDENCE, &[]),
+                    incidence(before, NO_BEFORE_INCIDENCE, &[]),
                 );
             } else {
                 entry.insert(
                     "incidence".into(),
-                    incidence(after, panes::NO_INCIDENCE, followable),
+                    incidence(after, NO_INCIDENCE, followable),
                 );
             }
         }
@@ -697,9 +707,9 @@ pub fn matrices_json(stages: &StageBundle, followable: &[String]) -> serde_json:
             entry.insert(
                 "split".into(),
                 serde_json::json!({
-                    "before_heading": panes::BEFORE_HEADING,
-                    "after_heading": panes::AFTER_HEADING,
-                    "spy_before_note": panes::SPY_BEFORE_NOTE,
+                    "before_heading": BEFORE_HEADING,
+                    "after_heading": AFTER_HEADING,
+                    "spy_before_note": SPY_BEFORE_NOTE,
                     "before_path": ["before"],
                 }),
             );
@@ -3546,10 +3556,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             out["incidence_headings"],
-            serde_json::json!([
-                crate::matrix_panes::BEFORE_HEADING,
-                crate::matrix_panes::AFTER_HEADING
-            ])
+            serde_json::json!([BEFORE_HEADING, AFTER_HEADING])
         );
         assert_eq!(out["incidence_frames"], 2);
         assert_eq!(

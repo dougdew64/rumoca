@@ -408,3 +408,7 @@ click-anywhere gesture, source navigation, the declaring-class answer, and never
 replying with silence. Nothing here changes what tracking *highlights*. But every
 view Phase 4 wires up is one more source of hits for the compound capture, so
 finishing Phase 4 first makes the Context Bar richer when it arrives.
+
+<!-- The egui window was deleted on 2026-12-11; these files went with it. -->
+<!-- historical: src/find_bar.rs -->
+<!-- historical: src/question_bar.rs -->

@@ -102,7 +102,6 @@ type RegionFn = fn() -> Result<String, String>;
 const REGIONS: &[(&str, RegionFn)] = &[
     ("pipeline-stages", pipeline_stages_table),
     ("module-sizes", module_sizes_table),
-    ("app-field-groups", app_field_groups_table),
 ];
 
 /// Minimum number of `.rs` files under `src/` a healthy scan finds.
@@ -424,103 +423,6 @@ fn thousands(n: usize) -> String {
 // Fact family 3 — the `App` field groups
 // ---------------------------------------------------------------------------
 
-/// One `// ---- N. Title ----` header inside `pub struct App`.
-pub struct FieldGroup {
-    /// The header's number, which is **not** its position: the numbering has gaps
-    /// where a group was extracted into its own state struct.
-    pub number: usize,
-    /// The header's title.
-    pub title: String,
-}
-
-/// The `App` struct's field-group headers, in declaration order.
-///
-/// Parsed out of `app.rs` because there is nothing else to read — the groups are
-/// comments, not code. **The struct is delimited exactly as
-/// `doc_citations::app_does_not_regrow_its_field_count` delimits it**, on
-/// `"\npub struct App {"` and the closing `"\n}\n"`, so the two agree about what
-/// the struct is; `the_working_tree_is_checked_out_with_lf_endings` is what keeps
-/// that split honest under CRLF.
-pub fn app_field_groups() -> Result<Vec<FieldGroup>, String> {
-    let path = Path::new(crate::manifest_path!("src", "app.rs"));
-    let src = std::fs::read_to_string(path)
-        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-
-    let body = src
-        .split_once("\npub struct App {")
-        .ok_or_else(|| "app.rs must declare `pub struct App`".to_owned())?
-        .1
-        .split_once("\n}\n")
-        .ok_or_else(|| {
-            "the App struct must be closed by a `}` at column 0 (or the tree is CRLF — \
-             see doc_citations::the_working_tree_is_checked_out_with_lf_endings)"
-                .to_owned()
-        })?
-        .0;
-
-    let groups: Vec<FieldGroup> = body
-        .lines()
-        .filter_map(|line| {
-            let header = line
-                .trim()
-                .strip_prefix("// ---- ")?
-                .strip_suffix(" ----")?;
-            let (num, title) = header.split_once(". ")?;
-            Some(FieldGroup {
-                number: num.trim().parse().ok()?,
-                title: title.trim().to_owned(),
-            })
-        })
-        .collect();
-
-    if groups.is_empty() {
-        return Err(format!(
-            "found no `// ---- N. Title ----` group headers in {} — the convention moved, \
-             so this generator describes a structure that no longer exists",
-            path.display(),
-        ));
-    }
-    Ok(groups)
-}
-
-fn app_field_groups_table() -> Result<String, String> {
-    let groups = app_field_groups()?;
-    let n = groups.len();
-
-    // Gaps are a fact about the struct, so they are reported rather than tidied
-    // away: each one is a group that was extracted into its own state struct
-    // during the UI pause, and a reader comparing this table with the source
-    // would otherwise wonder which of the two had lost a row.
-    let highest = groups.iter().map(|g| g.number).max().unwrap_or(0);
-    let missing: Vec<String> = (1..=highest)
-        .filter(|i| !groups.iter().any(|g| g.number == *i))
-        .map(|i| i.to_string())
-        .collect();
-
-    let mut s = String::new();
-    if missing.is_empty() {
-        let _ = writeln!(s, "**{n} groups**, numbered 1–{highest}.\n");
-    } else {
-        let _ = writeln!(
-            s,
-            "**{n} groups**, numbered 1–{highest} with {} unused — a number is retired when \
-             its group is extracted into its own state struct, and the surviving numbers stay \
-             put so they keep matching the comments in `app.rs`.\n",
-            if missing.len() == 1 {
-                format!("**{}**", missing[0])
-            } else {
-                format!("**{}**", missing.join(", "))
-            }
-        );
-    }
-    let _ = writeln!(s, "| # | group |");
-    let _ = writeln!(s, "|---|---|");
-    for g in &groups {
-        let _ = writeln!(s, "| {} | {} |", g.number, g.title);
-    }
-    Ok(s.trim_end().to_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -704,44 +606,16 @@ mod tests {
             rows.windows(2).all(|w| w[0].lines >= w[1].lines),
             "rows must be largest-first for the table to be stable"
         );
-        let app = rows
+        let worker = rows
             .iter()
-            .find(|r| r.file == "app.rs")
-            .expect("app.rs must be found");
-        // **The floor is deliberately loose, and it had been tightened one step too
-        // far.** It read `> 5_000` with the message *"`app.rs` is a five-figure
-        // file"*, which stopped being true the moment its 5,613 test lines left for
-        // `app/tests.rs` — the assertion still passed at 6,639, so the *message* was
-        // the part that went stale, silently. A tight floor here would fire on the
-        // split doing its job rather than on the thing this actually guards: a read
-        // that returns a truncated file.
+            .find(|r| r.file == "worker.rs")
+            .expect("worker.rs must be found");
+        // **The floor is deliberately loose**: it guards a read that returns a truncated
+        // file, and a tight one would fire on an ordinary refactor instead.
         assert!(
-            app.lines > 1_000,
-            "app.rs runs to thousands of lines even with its tests in `app/tests.rs`; \
-             {} suggests a truncated read",
-            app.lines
-        );
-    }
-
-    /// The field-group parse finds the headers, and reports the numbering gap
-    /// rather than renumbering around it.
-    #[test]
-    fn app_field_groups_are_parsed_with_their_numbering() {
-        let groups = app_field_groups().expect("parse app.rs");
-        assert!(groups.len() >= 10, "found only {} groups", groups.len());
-        assert_eq!(
-            groups.first().map(|g| g.number),
-            Some(1),
-            "the first group is numbered 1"
-        );
-        assert!(
-            groups.iter().all(|g| !g.title.is_empty()),
-            "a group header with no title means the parse, not the source"
-        );
-        // Numbers are strictly increasing even where they skip.
-        assert!(
-            groups.windows(2).all(|w| w[0].number < w[1].number),
-            "group numbers must ascend in declaration order"
+            worker.lines > 1_000,
+            "worker.rs runs to thousands of lines; {} suggests a truncated read",
+            worker.lines
         );
     }
 

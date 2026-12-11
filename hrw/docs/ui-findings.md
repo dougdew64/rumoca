@@ -93,3 +93,6 @@ if it is a feature, `DECISIONS.md` if it was decided. **It is not deleted here**
 disposition column is updated to say where it went. A findings log that empties out loses the
 record of what was looked at and consciously left alone, which is the half a later session most
 needs.
+
+<!-- The egui window was deleted on 2026-12-11; these files went with it. -->
+<!-- historical: src/ui_tests.rs -->

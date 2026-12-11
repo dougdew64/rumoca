@@ -226,7 +226,7 @@ fn main() {
         // binds to the parser.
         println!(
             "  frame {n:>4}  {line}\n              {}",
-            hrw::app::frame_link("Structural", "MatchingAnim", n),
+            hrw::links::frame_link("Structural", "MatchingAnim", n),
         );
         shown += 1;
     }

@@ -218,7 +218,7 @@ pub fn check(
     for (i, line) in text.lines().enumerate() {
         let expects_absent = line.contains(EXPECTS_NO_NODE);
 
-        for url in crate::app::hrw_links_in_order(line) {
+        for url in crate::links::hrw_links_in_order(line) {
             if let Some(model) = load_target(&url) {
                 specimen = Some(model.to_owned());
                 continue;
@@ -326,7 +326,7 @@ mod tests {
     #[test]
     fn every_sub_viewed_stage_is_listed() {
         for stage in StageKind::ALL {
-            let accepts = crate::app::SubView::from_slug(*stage, "Tree").is_some();
+            let accepts = crate::links::SubView::from_slug(*stage, "Tree").is_some();
             let listed = STAGES_WITH_SUB_VIEWS.contains(&stage.slug());
             assert_eq!(
                 accepts,

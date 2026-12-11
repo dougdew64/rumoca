@@ -2,7 +2,11 @@
 
 **Purpose:** every step from a bare Windows box to a running HRW, including the live-trace
 debugger setup.
-**Status:** procedure. Verified on Windows 11 with the MSVC toolchain.
+**Status:** procedure, **written for the egui window, deleted on 2026-12-11.** HRW's window is
+now GPUI (`hrw/gpui`), which has not yet been built or run on Windows: the toolchain, the
+library (step 3) and the bridge steps still apply; the launch configs and the debugger notes
+name egui entries that no longer exist. Verified on Windows 11 with the MSVC toolchain, for
+egui.
 **Read when:** setting up a new machine, or when something that used to work stops. Steps 1-5
 get a running app; **steps 6-8 are needed only for live trace debugging**, which is the
 feature with real environmental requirements.
@@ -82,7 +86,7 @@ Get it either by copying `hrw/vendor/` from a machine that already has it, or by
 the v4.1.0 release from
 [modelica/ModelicaStandardLibrary](https://github.com/modelica/ModelicaStandardLibrary/releases)
 and arranging it as above. **The directory names include the version and are matched
-literally** — see the library list in [`../src/app.rs`](../src/app.rs).
+literally** — see `msl_roots` in `../src/lib.rs`.
 
 ## 4. Build and test
 

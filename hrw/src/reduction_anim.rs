@@ -54,7 +54,6 @@
 //! the shape it drew was not the shape of the search. The implementation is in git
 //! history, which is the right place for the record of an algorithm Rumoca used to run.
 
-use eframe::egui;
 use serde_json::Value;
 
 use crate::LiveState;
@@ -265,52 +264,6 @@ impl ReductionAnimation {
             .or(self.opening_residue)
     }
 
-    /// Draw the stepper. Returns whether the Debug button was clicked.
-    pub fn ui(&mut self, ui: &mut egui::Ui, arming: bool, debug_enabled: bool) -> bool {
-        // **First, always.** Frames arrive on the worker thread and nothing else moves
-        // them into the playback; `tick` only advances a *recorded* cursor. Omitting this
-        // is what Doug reported on 2026-11-04 — the breakpoint fires in the real
-        // reduction, Continue re-fires it, and the pane never moves, because the channel
-        // fills while the view redraws the frame it started on.
-        //
-        // `connection_anim::ui` carries the same line and a comment saying it had
-        // happened before. **I wrote this function without it anyway**, which is what a
-        // rule living only next door to the code it governs costs — see
-        // `playback::tests_animated_contract::every_live_capable_view_drains_its_channel`,
-        // which is the version that cannot be skipped.
-        self.playback.sync_live();
-
-        // **Empty is not the same as not-yet-live.** A live session begins with no frames
-        // at all — the worker is waiting at the startup gate for the reader to arrive — so
-        // bailing out on `is_empty` alone hides the controls exactly when the reader needs
-        // to see the session is armed. The second half of the same report.
-        if self.playback.is_empty() && !self.playback.is_live() && !arming {
-            // **Reached only by an empty `search` log**, and that is a stage that RAN: a
-            // stage that was not reached has no `search` key, so `from_report` returns
-            // `None` and this view never exists. Every specimen that reaches the stage
-            // records at least one step (measured from the committed traces,
-            // 2026-11-07). This said *"The stage was not reached"* until then, which is
-            // the one case that cannot get here.
-            ui.label(EMPTY);
-            ui.weak(EMPTY_NOTE);
-            return false;
-        }
-
-        let live = self.live_state(arming);
-        let dt = ui.input(|i| i.stable_dt) as f64;
-        if self.playback.tick(dt, live) {
-            ui.ctx().request_repaint();
-        }
-        let debug_clicked =
-            crate::animation_controls(ui, self.playback.controls(), live, debug_enabled);
-
-        ui.add_space(4.0);
-        self.render_current(ui);
-        ui.add_space(8.0);
-        self.render_running_state(ui);
-        debug_clicked
-    }
-
     /// **One frame's text**, composed once (charter Decision 20): live HRW draws it, and
     /// the compilation report receives it (`to_json`). `heading` is the record's line (or
     /// the opening frame's), `strong` whether egui draws it bold, `details` the weak lines
@@ -401,42 +354,6 @@ impl ReductionAnimation {
             "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
     }
-
-    /// The frame under the cursor, in words (`frame_text`).
-    fn render_current(&self, ui: &mut egui::Ui) {
-        let text = self.frame_text(self.playback.cursor());
-        // The opening frame (no icon): a bold heading and its size line, unspaced.
-        if text.icon.is_empty() {
-            ui.label(egui::RichText::new(&text.heading).strong());
-            for line in &text.details {
-                if text.details_weak {
-                    ui.weak(line);
-                } else {
-                    ui.label(line);
-                }
-            }
-            return;
-        }
-        ui.horizontal_wrapped(|ui| {
-            ui.label(egui::RichText::new(&text.icon).size(16.0));
-            let heading = egui::RichText::new(&text.heading);
-            ui.label(if text.strong {
-                heading.strong()
-            } else {
-                heading
-            });
-        });
-        for line in &text.details {
-            ui.add_space(2.0);
-            // No nested scroll area: the pane already scrolls.
-            ui.weak(line);
-        }
-    }
-
-    /// What has accumulated by this frame.
-    fn render_running_state(&self, ui: &mut egui::Ui) {
-        ui.weak(self.frame_text(self.playback.cursor()).running);
-    }
 }
 
 /// One frame of the search as both surfaces show it ([`ReductionAnimation::frame_text`]).
@@ -449,12 +366,6 @@ pub(crate) struct FrameText {
     pub(crate) details_weak: bool,
     pub(crate) running: String,
 }
-
-/// The pane's sentences when the search log is empty, shared with the report.
-const EMPTY: &str = "No reduction search in this report.";
-/// See [`EMPTY`].
-const EMPTY_NOTE: &str = "The search log is empty, so there is no step to show \u{2014} the \
-     stage tab's note says what the stage reported.";
 
 /// An icon, whether the line is the frame's headline, and the line itself.
 ///
@@ -705,24 +616,6 @@ mod tests {
         assert_eq!(anim.n_records(), 0);
     }
 
-    /// **The empty pane's words, rendered** — and they must not claim the stage was
-    /// skipped, because an empty log comes from a stage that ran (a stage that did not
-    /// has no `search` key, and `from_report` gives `None`). The message said *"The
-    /// stage was not reached"* until 2026-11-07.
-    #[test]
-    fn an_empty_log_says_so_without_claiming_the_stage_was_skipped() {
-        use egui_kittest::kittest::Queryable;
-        let mut anim = ReductionAnimation::from_report(&report(json!([]))).expect("an animation");
-        let harness = egui_kittest::Harness::new_ui(|ui| {
-            let _ = anim.ui(ui, false, true);
-        });
-        harness.get_by_label("No reduction search in this report.");
-        assert!(
-            harness.query_by_label_contains("not reached").is_none(),
-            "an empty log is from a stage that ran",
-        );
-    }
-
     /// **Every frame describes itself, including the opening one.**
     ///
     /// The behavioural half of
@@ -808,26 +701,6 @@ mod tests {
     fn an_unknown_record_kind_is_named() {
         let (_, _, summary) = step_style(&json!({ "kind": "teleported" }));
         assert!(summary.contains("teleported"), "{summary}");
-    }
-
-    /// **A recorded run reports no live session**, which is the playback's answer and
-    /// not a hardcoded one.
-    ///
-    /// *Named `the_view_is_never_live` until 2026-11-04, when `watch_prepare_for_solve`
-    /// made a live session possible. The assertion is unchanged and the name was not: a
-    /// recorded cursor is still `Idle`, but the **view** is no longer never-live, and a
-    /// test whose name says otherwise is the kind of stale claim nothing else would
-    /// catch.*
-    ///
-    /// `start_live` is deliberately not exercised here. It spawns a thread that waits
-    /// at `LiveTrace::wait_for_debugger` and then runs a real reduction, which is a
-    /// debugger-attached path rather than a unit-testable one — `CLAUDE.md`'s standing
-    /// limit on what Claude can verify applies, and Doug pressing Debug is the
-    /// verification.
-    #[test]
-    fn a_recorded_run_reports_no_live_session() {
-        let anim = ReductionAnimation::from_report(&report(log())).expect("an animation");
-        assert!(matches!(anim.live_state(false), LiveState::Idle));
     }
 
     /// **The stepper reads a real compile**, with every frame describing itself.
