@@ -391,6 +391,18 @@ you the code was clean **in a shape it will not ship in**.
 - **`docs/compiler-phases/` is refreshed at the REBASE, not at every change** — steps 6 and 7 of
   [`updating-rumoca.md`](updating-rumoca.md), which own that procedure.
 
+## Stepping a replay in the GPUI window, on Linux
+
+Start *Debug HRW (GPUI window)*, press Debug on a replay, and Continue (F5) once per step.
+Two things look like failures and are not (both met and reproduced 2026-12-10):
+
+- **GNOME says HRW is not responding.** A breakpoint freezes the whole program, and GNOME
+  asks after 5 seconds. Choose **Wait**: *Force Quit* is the preselected button and really
+  kills HRW. **Doug keeps GNOME's check on; do not turn it off or offer to again.**
+- **"Exception: signal SIGSTOP", in `Poller::wait_impl`.** That is VS Code's Pause. Its
+  Continue button becomes Pause while HRW runs, so one press after the last step pauses
+  HRW. Continue goes on as normal.
+
 ## Reading a debugger stop
 
 **WHEN DOUG IS AT A BREAKPOINT, READ `hrw/.hrw-bridge/debug-state.json`** *(built 2026-08-08,

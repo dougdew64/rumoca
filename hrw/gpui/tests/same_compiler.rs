@@ -57,6 +57,28 @@ fn a_debugger_can_stop_in_every_rumoca_crate() {
     assert!(checked > 25, "HRW and Rumoca's crates, not {checked}");
 }
 
+/// VS Code builds this window with this folder's Rust. rustup chooses the toolchain by the
+/// folder cargo runs in, and from the repository root that is Rumoca's nightly, which is
+/// too old to build GPUI (2026-12-10: the first press of Debug stopped there).
+#[test]
+fn vs_code_builds_this_window_from_its_own_folder() {
+    for (file, folder) in [
+        ("../../.vscode/launch.json", "${workspaceFolder}/hrw/gpui"),
+        ("../.vscode/launch.json", "${workspaceFolder}/gpui"),
+    ] {
+        let text = std::fs::read_to_string(here(file)).expect(file);
+        let (_, entry) = text
+            .split_once("\"name\": \"Debug HRW (GPUI window)\"")
+            .unwrap_or_else(|| panic!("{file} has no entry for this window"));
+        // The `cargo` part of the entry, which ends where its filter begins.
+        let (cargo, _) = entry.split_once("\"filter\"").expect("a filter");
+        assert!(
+            cargo.contains(&format!("\"cwd\": \"{folder}\"")),
+            "{file}: cargo must run in {folder}",
+        );
+    }
+}
+
 type Package = (String, String, String);
 
 /// The packages a lock file pins, as (name, version, source), with their dependencies.
