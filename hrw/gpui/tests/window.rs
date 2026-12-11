@@ -319,10 +319,9 @@ fn every_stage_opens_with_the_reports_sub_tabs() {
             inside(cx, "right", &name, kind.name());
             click(cx, &name);
             assert_eq!(view.read_with(cx, |w, _| w.view(*kind)), slug);
-            assert_eq!(
-                find(cx, "not-yet").is_some(),
-                !["Summary", "Tree"].contains(&slug.as_str()),
-                "{} {slug}: a view is drawn, or says it is not here yet",
+            assert!(
+                find(cx, "not-yet").is_none(),
+                "{} {slug} is drawn",
                 kind.name(),
             );
             if slug == "Tree" {
@@ -968,6 +967,287 @@ fn names_can_be_clicked_to_follow_them() {
     cx.run_until_parked();
     click(cx, "menu-item:follow");
     assert!(followed(&view, cx).is_some());
+}
+
+// ---- The stage views ----
+
+/// A model with connections between its parts, which the compiler needs the library for.
+fn compile_with_library(model: &str) -> FromWorker {
+    let file = specimen(model);
+    deep(move || hrw::worker::compile_specimen(&file, hrw::msl_roots())).expect("the library")
+}
+
+fn open_with_library(view: &Entity<HrwWindow>, model: &str, cx: &mut VisualTestContext) {
+    let answer = compile_with_library(model);
+    view.update(cx, |w, cx| w.open(Asked::File(specimen(model)), cx));
+    view.update(cx, |w, cx| w.hear(answer, cx));
+    cx.run_until_parked();
+}
+
+/// An equation of the DAE shows what it was made from and lights the source line it was
+/// written on; the line's number leads back to it; and its flat equation is a click away.
+#[test]
+fn the_equation_sheet_goes_both_ways() {
+    let mut app = app(32);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "tab:DAE");
+    click(cx, "tab:view:EquationSheet");
+    inside(cx, "right", "sheet", "the sheet");
+    click(cx, "equation:0");
+    bounds(cx, "made-from");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.lit_lines().to_vec()),
+        [8],
+        "`der(h) = v;`"
+    );
+    click(cx, "link:flat-equation");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Flatten));
+        assert_eq!(w.view(StageKind::Flatten), "FlatEquations");
+    });
+    bounds(cx, "flat:0");
+
+    click(cx, "tab:DAE");
+    click(cx, "line-number:9");
+    assert_eq!(view.read_with(cx, |w, _| w.lit_lines().to_vec()), [9]);
+    assert!(find(cx, "made-from").is_none(), "the old selection is gone");
+
+    // A variable's name in the table follows it.
+    click(cx, "variable:v");
+    let followed = view.read_with(cx, |w, _| w.followed().map(str::to_owned));
+    assert_eq!(followed.as_deref(), Some("v"));
+}
+
+/// Each group of flat equations is complete: the rows the report lists are the rows here,
+/// a part of the tree lights the equations it became, and a `connect` line its sets.
+#[test]
+fn flattens_equations_light_from_the_tree_and_from_the_source() {
+    let mut app = app(33);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1600.0, 1000.0);
+    open_with_library(&view, "RcCircuit", cx);
+    click(cx, "tab:Flatten");
+    click(cx, "tab:view:FlatEquations");
+    inside(cx, "right", "flat-equations", "the view");
+    inside(cx, "flat-equations", "parts", "its tree");
+    let page = view
+        .read_with(cx, |w, _| w.session.page.clone())
+        .expect("a page");
+    let flatten = &page["flatten_view"];
+    let connect = &flatten["connects"][0];
+    let line = connect["line"].as_u64().expect("a line");
+    click(cx, &format!("line-number:{line}"));
+    assert_eq!(
+        view.read_with(cx, |w, _| w.lit_lines().to_vec()),
+        [line as u32],
+    );
+    // Clicking one equation of a set lights every `connect` of the set.
+    let of_set = flatten["equations"]
+        .as_array()
+        .and_then(|all| all.iter().find(|e| e["set"] == connect["sets"][0]))
+        .expect("an equation of that set");
+    click(cx, &format!("flat:{}", of_set["index"]));
+    let lit = view.read_with(cx, |w, _| w.lit_lines().to_vec());
+    let lines: Vec<u32> = flatten["connects"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| {
+            let sets = c["sets"].as_array().cloned().unwrap_or_default();
+            sets.contains(&of_set["set"])
+        })
+        .map(|c| c["line"].as_u64().unwrap_or(0) as u32)
+        .collect();
+    assert_eq!(lit, lines);
+    let part = flatten["tree"]["children"][0]["path"]
+        .as_str()
+        .expect("a part");
+    click(cx, &format!("count:{part}"));
+    assert!(view.read_with(cx, |w, _| w.lit_lines().is_empty()));
+}
+
+/// The instance tree opens, a click shows that instance's card, and Simplify's and Index
+/// reduction's sections fold.
+#[test]
+fn instances_transforms_and_the_search_open() {
+    let mut app = app(34);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1600.0, 1000.0);
+    open_with_library(&view, "RcCircuit", cx);
+    click(cx, "tab:Instantiate");
+    click(cx, "tab:view:Anatomy");
+    inside(cx, "right", "instances", "the view");
+    let page = view
+        .read_with(cx, |w, _| w.session.page.clone())
+        .expect("a page");
+    assert!(find(cx, "instance:R.p").is_none(), "closed at first");
+    click(cx, "open-instance:R");
+    click(cx, "instance:R.p");
+    inside(cx, "instances", "card", "the card");
+
+    click(cx, "tab:Simplify");
+    click(cx, "tab:view:Transforms");
+    let heading = page["simplify_view"]["classes"][0]["heading"].as_str();
+    let heading = heading.expect("RcCircuit has aliases").to_owned();
+    let before = bounds(cx, "transforms");
+    click(cx, &format!("fold:{heading}"));
+    assert_eq!(bounds(cx, "transforms"), before);
+
+    open(&view, "CartesianPendulum", cx);
+    click(cx, "tab:Index reduction");
+    assert!(
+        find(cx, "search").is_some(),
+        "the search is under the Summary"
+    );
+    bounds(cx, "round:0");
+}
+
+/// The matrices: the pointer names the cell it is on, the wheel zooms about it, a double
+/// click shows the whole again, and a click points at that equation's row.
+#[test]
+fn a_matrix_is_explored_with_the_pointer() {
+    let mut app = app(35);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "CartesianPendulum", cx);
+    click(cx, "tab:Structural");
+    click(cx, "tab:view:Incidence");
+    let pane = bounds(cx, "picture:incidence");
+    inside(cx, "right", "picture:incidence", "the matrix");
+    // Five equations: somewhere in the middle of the pane is a cell.
+    cx.simulate_mouse_move(pane.center(), None, Modifiers::default());
+    cx.run_until_parked();
+    assert!(
+        find(cx, "pointed-out").is_some(),
+        "the pointer says what it is on"
+    );
+    cx.simulate_click(pane.center(), Modifiers::default());
+    cx.run_until_parked();
+    let target = view.read_with(cx, |w, _| w.pointed_at().map(|p| p.target.clone()));
+    let target = target.expect("something is pointed at");
+    assert!(target.starts_with("incidence.rows["), "{target}");
+    let page = view
+        .read_with(cx, |w, _| w.session.compiled.clone())
+        .expect("a compile");
+    let row = page.stages.structural.value.as_ref().expect("a report");
+    assert!(
+        row["incidence"]["rows"][4].is_object(),
+        "the address is the report's own"
+    );
+
+    click(cx, "tab:Index reduction");
+    for slug in ["SpyPlot", "Incidence"] {
+        click(cx, &format!("tab:view:{slug}"));
+        inside(cx, "right", "matrix", slug);
+    }
+}
+
+/// ▶ plays to the end and stops there; the buttons step; and what cannot be done is
+/// disabled.
+#[test]
+fn a_replay_plays_and_steps() {
+    let mut app = app(36);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "CartesianPendulum", cx);
+    click(cx, "tab:Structural");
+    click(cx, "tab:view:MatchingAnim");
+    let page = view
+        .read_with(cx, |w, _| w.session.page.clone())
+        .expect("a page");
+    let steps = page["replays"]["structural"]["MatchingAnim"]["frames"]
+        .as_array()
+        .map_or(0, Vec::len);
+    assert!(steps > 5);
+    let at = |cx: &mut VisualTestContext| {
+        view.update(cx, |w, cx| w.replay_position(cx))
+            .expect("a replay is on screen")
+    };
+    assert_eq!(at(cx), (0, steps, false));
+    click(cx, "button:back");
+    assert_eq!(at(cx).0, 0, "there is nothing before the first step");
+    click(cx, "button:step");
+    click(cx, "button:step");
+    assert_eq!(at(cx).0, 2);
+    click(cx, "button:back");
+    assert_eq!(at(cx).0, 1);
+    click(cx, "button:play");
+    assert!(at(cx).2);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    let on_the_way = at(cx).0;
+    assert!(
+        on_the_way > 1 && on_the_way < steps - 1,
+        "{on_the_way} of {steps}"
+    );
+    click(cx, "button:play");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(5));
+    cx.run_until_parked();
+    assert_eq!(at(cx), (on_the_way, steps, false), "paused");
+    click(cx, "button:play");
+    for _ in 0..steps {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(500));
+        cx.run_until_parked();
+    }
+    assert_eq!(
+        at(cx),
+        (steps - 1, steps, false),
+        "it stops at the last step"
+    );
+    // Another tab and back: the same step.
+    click(cx, "button:back");
+    click(cx, "tab:DAE");
+    click(cx, "tab:Structural");
+    assert_eq!(at(cx).0, steps - 2);
+    click(cx, "button:reset");
+    assert_eq!(at(cx).0, 0);
+}
+
+/// Every kind of replay there is draws each of its steps inside the pane.
+#[test]
+fn every_replay_draws_every_step() {
+    let mut app = app(37);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1000.0, 800.0);
+    let mut drawn = std::collections::BTreeSet::new();
+    for model in [
+        "RcCircuit",
+        "NonlinearLoop",
+        "ThresholdCounter",
+        "CartesianPendulum",
+    ] {
+        open_with_library(&view, model, cx);
+        let page = view
+            .read_with(cx, |w, _| w.session.page.clone())
+            .expect("a page");
+        for kind in StageKind::COMPILATION {
+            let replays = page["replays"][kind.notebook_key()].as_object();
+            for (slug, replay) in replays.into_iter().flatten() {
+                click(cx, &format!("tab:{}", kind.name()));
+                click(cx, &format!("tab:view:{slug}"));
+                let steps = replay["frames"].as_array().map_or(0, Vec::len);
+                for _ in 1..steps.min(40) {
+                    click(cx, "button:step");
+                }
+                inside(cx, "right", "replay", slug);
+                drawn.insert(slug.clone());
+            }
+        }
+    }
+    let all = [
+        "Animate",
+        "Connections",
+        "MatchingAnim",
+        "PreLowering",
+        "TarjanAnim",
+        "TearingAnim",
+    ];
+    assert!(drawn.iter().eq(all), "{drawn:?}");
 }
 
 // ---- A run ----

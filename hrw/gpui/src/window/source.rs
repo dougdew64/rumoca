@@ -250,10 +250,14 @@ impl HrwWindow {
         });
 
         let blamed = line.blamed.clone();
+        // A line number that leads into the view on screen, and what it would show there.
+        let links = self.view_on_screen().map(|view| view.source_links(cx));
+        let link = links.and_then(|l| l.into_iter().find(|(line, _)| *line == number));
+        let lit = self.lit_lines().contains(&number);
         div()
             .debug_selector(move || format!("source-line:{number}"))
             .min_w_full()
-            .when(self.source_mark == Some(number), |row| {
+            .when(lit || self.source_mark == Some(number), |row| {
                 row.bg(theme::jump_fill())
             })
             .flex()
@@ -266,12 +270,27 @@ impl HrwWindow {
                     .w(px(40.0))
                     .flex_none()
                     .text_right()
-                    .text_color(rgb(if blamed.is_some() {
-                        theme::ERROR
-                    } else {
-                        theme::WEAK
+                    .debug_selector(move || format!("line-number:{number}"))
+                    .text_color(rgb(match (&blamed, &link) {
+                        (Some(_), _) => theme::ERROR,
+                        (None, Some(_)) => theme::QUOTED,
+                        (None, None) => theme::WEAK,
                     }))
-                    .when_some(blamed, |n, why| n.tooltip(tip(why)))
+                    .when(link.is_some(), |n| {
+                        n.cursor_pointer()
+                            .hover(|n| n.underline())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                // Cleared first: the view lights its own lines in answer.
+                                this.source_mark = None;
+                                let key = (this.stage, this.view(this.stage));
+                                if let Some(view) = this.drawn.get(&key) {
+                                    view.open_source_line(number, cx);
+                                }
+                            }))
+                    })
+                    .when_some(blamed.or(link.map(|(_, title)| title)), |n, why| {
+                        n.tooltip(tip(why))
+                    })
                     .child(number.to_string()),
             )
             .child(div().flex_none().child(text))

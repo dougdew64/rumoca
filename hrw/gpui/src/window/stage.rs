@@ -289,16 +289,30 @@ impl HrwWindow {
                 .into_any_element();
         }
         let errors = self.what_went_wrong(kind, cx);
+        let search = (kind == StageKind::IndexReduction)
+            .then(|| self.search(cx))
+            .flatten();
         match view.as_str() {
             "Summary" => page_of()
                 .child(heading)
                 .children(note)
                 .children(paragraphs(self.summary(kind)))
                 .children(self.below_summary(kind))
+                .children(search)
                 .children(errors)
                 .into_any_element(),
             "Tree" => self.tree_body(kind, note, errors, tree),
             _ => {
+                if let Some(drawn) = self.stage_view(kind, &view, cx) {
+                    let element = drawn.element();
+                    return div()
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .overflow_hidden()
+                        .child(element)
+                        .into_any_element();
+                }
                 let offered = self.sub_views(kind);
                 let label = offered.into_iter().find(|(slug, ..)| *slug == view);
                 let label = label.map_or(view, |(_, label, _)| label);
@@ -309,6 +323,17 @@ impl HrwWindow {
                     .into_any_element()
             }
         }
+    }
+
+    /// The reducer's search, made the first time it is shown.
+    fn search(&mut self, cx: &mut Context<Self>) -> Option<Entity<Search>> {
+        if self.search.is_none() {
+            let search = Search::new(&self.session.page.as_ref()?["reduction_view"])?;
+            let search = cx.new(|_| search);
+            views::ViewHandle::follow(&search, self.followed(), cx);
+            self.search = Some(search);
+        }
+        self.search.clone()
     }
 
     /// The tree fills what the note and the error leave. Where the error is all the stage

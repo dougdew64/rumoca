@@ -141,6 +141,12 @@ impl HrwWindow {
         for tree in self.trees.values() {
             tree.update(cx, |tree, cx| tree.follow(name.clone(), cx));
         }
+        for view in self.drawn.values() {
+            view.follow(name.as_deref(), cx);
+        }
+        if let Some(search) = &self.search {
+            views::ViewHandle::follow(search, name.as_deref(), cx);
+        }
         if let Some(plots) = &self.plots {
             plots.update(cx, |plots, cx| plots.follow(name, cx));
         }

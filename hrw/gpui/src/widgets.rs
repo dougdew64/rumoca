@@ -125,6 +125,37 @@ pub fn tab(
         .child(label.into())
 }
 
+/// Text that leads somewhere.
+pub fn link(id: &'static str, label: impl Into<SharedString>) -> Stateful<Div> {
+    div()
+        .id(id)
+        .debug_selector(move || format!("link:{id}"))
+        .cursor_pointer()
+        .text_color(rgb(theme::QUOTED))
+        .hover(|d| d.underline())
+        .child(label.into())
+}
+
+/// The heading of something that folds. Give it `.on_click(…)`.
+pub fn fold(heading: impl Into<SharedString>, open: bool) -> Stateful<Div> {
+    let heading = heading.into();
+    let selector = format!("fold:{heading}");
+    div()
+        .id(heading.clone())
+        .debug_selector(move || selector)
+        .flex()
+        .gap_1()
+        .cursor_pointer()
+        .child(
+            div()
+                .w(px(14.0))
+                .flex_none()
+                .text_color(rgb(theme::WEAK))
+                .child(if open { "\u{25be}" } else { "\u{25b8}" }),
+        )
+        .child(div().min_w_0().child(heading))
+}
+
 /// The square of a check box. The row it sits in takes the click.
 pub fn checkbox(on: bool) -> Div {
     div()
@@ -141,6 +172,27 @@ pub fn checkbox(on: bool) -> Div {
                 .bg(rgb(theme::SELECTED))
                 .child(div().size(px(7.0)).rounded_xs().bg(rgb(0xffffff)))
         })
+}
+
+/// A box of text beside the pointer, over everything else and inside the window.
+pub fn beside(at: Point<Pixels>, content: Div) -> Div {
+    div().child(gpui::deferred(
+        gpui::anchored()
+            .position(at + gpui::point(px(14.0), px(14.0)))
+            .snap_to_window()
+            .child(
+                content
+                    .max_w(px(520.0))
+                    .px_2()
+                    .py_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(rgb(theme::HOVER))
+                    .bg(rgb(theme::RAISED))
+                    .text_color(rgb(theme::TEXT))
+                    .text_size(px(14.0)),
+            ),
+    ))
 }
 
 /// Text shown while the pointer rests on something: `.tooltip(tip("…"))`.

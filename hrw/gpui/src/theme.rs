@@ -32,6 +32,24 @@ pub const MONO: &str = "Noto Sans Mono";
 #[cfg(not(target_os = "windows"))]
 pub const SANS: &str = "Noto Sans";
 
+/// The window's font, and where to look for a sign it does not have (🎬, ⚠).
+///
+/// The fonts are named because GPUI finds one by itself but may not be able to draw it:
+/// Fedora's colour emoji are in a format (COLRv1) its text engine skips, and each comes out
+/// blank. It also refuses a font without ordinary letters, which rules out Noto Emoji.
+/// Where none of these is installed a sign is blank, and the words beside it say the same.
+pub fn window_font() -> gpui::Font {
+    let signs = if cfg!(target_os = "windows") {
+        vec!["Segoe UI Emoji".to_owned(), "Segoe UI Symbol".to_owned()]
+    } else {
+        vec!["Symbola".to_owned(), "Adwaita Mono".to_owned()]
+    };
+    gpui::Font {
+        fallbacks: Some(gpui::FontFallbacks::from_fonts(signs)),
+        ..gpui::font(SANS)
+    }
+}
+
 /// A stage tab's colour: red only where the pipeline stopped, amber for a problem the
 /// compiler recovered from, green for a result, and weak where there is none yet. The
 /// rule is the egui tab row's (`hrw`'s `stage_tabs::tab_color`).
@@ -45,7 +63,7 @@ pub fn outcome(outcome: Outcome, has_value: bool) -> Rgba {
 }
 
 /// A colour of HRW's that has transparency.
-fn tint(colour: hrw::colors::Colour) -> Rgba {
+pub fn tint(colour: hrw::colors::Colour) -> Rgba {
     let [r, g, b, a] = colour.to_srgba_unmultiplied();
     let part = |v: u8| f32::from(v) / 255.0;
     Rgba {
@@ -93,6 +111,23 @@ pub fn log(level: LogLevel) -> Rgba {
     })
 }
 
+/// A CSS colour from the page data: `rgba(66, 158, 245, 0.5)`, or `#rrggbb`.
+pub fn css(text: &str) -> Rgba {
+    let parts = text
+        .strip_prefix("rgba(")
+        .and_then(|rest| rest.strip_suffix(')'))
+        .map(|parts| parts.split(',').filter_map(|p| p.trim().parse().ok()));
+    match parts.map(|p| p.collect::<Vec<f32>>()).as_deref() {
+        Some([r, g, b, a]) => Rgba {
+            r: r / 255.0,
+            g: g / 255.0,
+            b: b / 255.0,
+            a: *a,
+        },
+        _ => from_hex(text),
+    }
+}
+
 /// A `#rrggbb` colour from the page data; the default text colour if it is not one.
 pub fn from_hex(text: &str) -> Rgba {
     text.strip_prefix('#')
@@ -131,5 +166,8 @@ mod tests {
     fn page_colours_are_read() {
         assert_eq!(from_hex("#0b5a82"), rgb(SELECTED));
         assert_eq!(from_hex("blue"), rgb(TEXT));
+        assert_eq!(css("rgba(255, 0, 51, 1.000)"), rgb(0xff0033));
+        assert_eq!(css("rgba(255,0,51,0.250)").a, 0.25);
+        assert_eq!(css("#ff0033"), rgb(0xff0033));
     }
 }

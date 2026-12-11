@@ -104,6 +104,17 @@ fn pictures() {
             })
             .expect("the window is open");
         cx.run_until_parked();
+        // `STEP=12` draws a replay at its 12th step.
+        if let Some(step) = std::env::var("STEP").ok().and_then(|s| s.parse().ok()) {
+            let _ = window.update(&mut cx, |w, _, cx| {
+                if let (Tab::Stage(kind), Some(view)) = (tab, view)
+                    && let Some(view) = w.stage_view(kind, view, cx)
+                {
+                    view.show_row(step, cx);
+                }
+            });
+            cx.run_until_parked();
+        }
         // A tree is drawn with something pointed at, as it usually is.
         if view == Some("Tree")
             && let Tab::Stage(kind) = tab

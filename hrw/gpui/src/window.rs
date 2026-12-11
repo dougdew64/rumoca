@@ -51,6 +51,7 @@ use crate::session::{Asked, PageJob, Run, Session};
 use crate::text_field::{self, FieldEvent, TextField};
 use crate::theme;
 use crate::tree_view::{self, TreeEvent, TreeView};
+use crate::views::{self, ViewEvent, ViewHandle, search::Search};
 use crate::widgets::{
     SliderState, button, checkbox, menu_box, menu_item, not_yet_item, slider, tab, tip,
 };
@@ -150,6 +151,12 @@ pub struct HrwWindow {
     /// Each stage's tree, made when it is first looked at and kept, so its open branches
     /// are as the reader left them.
     trees: HashMap<StageKind, Entity<TreeView>>,
+    /// Each sub-tab's view, made when it is first looked at. Dropped with the page it draws.
+    drawn: HashMap<(StageKind, String), Box<dyn ViewHandle>>,
+    /// Index reduction's search, which is part of that stage's Summary.
+    search: Option<Entity<Search>>,
+    /// Source lines a view lit, counted from 1.
+    lit_lines: Vec<u32>,
     /// Whether *What went wrong* is unfolded.
     show_errors: bool,
     log_rows: Vec<LogRow>,
@@ -227,6 +234,9 @@ impl HrwWindow {
             source_scroll: UniformListScrollHandle::new(),
             source_mark: None,
             trees: HashMap::new(),
+            drawn: HashMap::new(),
+            search: None,
+            lit_lines: Vec::new(),
             show_errors: true,
             log_rows: Vec::new(),
             log_entries_taken: 0,
@@ -269,6 +279,7 @@ impl HrwWindow {
         self.log_rows.clear();
         self.log_entries_taken = 0;
         self.log_longest = 0;
+        self.drop_views();
         self.session.open(asked);
         cx.notify();
     }
@@ -319,6 +330,7 @@ impl HrwWindow {
                     this.notice = Some(format!("The stages were not written: {problem}"));
                 }
                 this.session.accept_page(&of, page);
+                this.drop_views();
                 cx.notify();
             });
         })
@@ -378,6 +390,77 @@ impl HrwWindow {
         .detach();
         self.trees.insert(kind, tree.clone());
         Some(tree)
+    }
+
+    /// Forget the views of the last page.
+    fn drop_views(&mut self) {
+        self.drawn.clear();
+        self.search = None;
+        self.lit_lines.clear();
+    }
+
+    /// The view a sub-tab shows, made the first time it is asked for; `None` when this
+    /// window does not have it.
+    pub fn stage_view(
+        &mut self,
+        kind: StageKind,
+        slug: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<&dyn ViewHandle> {
+        let key = (kind, slug.to_owned());
+        if !self.drawn.contains_key(&key) {
+            let page = self.session.page.clone()?;
+            let view = views::make(kind, slug, &page, cx, Self::hear_view)?;
+            view.follow(self.followed(), cx);
+            self.drawn.insert(key.clone(), view);
+        }
+        self.drawn.get(&key).map(|view| view.as_ref())
+    }
+
+    /// The view on screen, if it is one.
+    fn view_on_screen(&self) -> Option<&dyn ViewHandle> {
+        let Tab::Stage(kind) = self.tab else {
+            return None;
+        };
+        self.drawn.get(&(kind, self.view(kind))).map(|v| v.as_ref())
+    }
+
+    /// The source lines the view on screen lit.
+    pub fn lit_lines(&self) -> &[u32] {
+        match self.view_on_screen() {
+            Some(_) => &self.lit_lines,
+            None => &[],
+        }
+    }
+
+    /// Where the replay on screen stands: its step from 0, how many there are, and whether
+    /// it is playing.
+    pub fn replay_position(&mut self, cx: &mut Context<Self>) -> Option<(usize, usize, bool)> {
+        self.view_on_screen()?.position(cx)
+    }
+
+    /// Do what a view asks for.
+    fn hear_view(&mut self, event: &ViewEvent, cx: &mut Context<Self>) {
+        match event {
+            ViewEvent::Follow(name) => self.toggle_follow(name, cx),
+            ViewEvent::PointAt(path) => self.point_at(question::node(path), None, cx),
+            ViewEvent::LightSource(lines) => {
+                self.lit_lines.clone_from(lines);
+                if let Some(first) = lines.first() {
+                    self.scroll_source_to(*first);
+                }
+                cx.notify();
+            }
+            ViewEvent::ShowFlatEquation(row) => {
+                let (kind, slug) = (StageKind::Flatten, "FlatEquations");
+                self.show(Tab::Stage(kind), Some(slug), cx);
+                if let Some(view) = self.stage_view(kind, slug, cx) {
+                    let row = *row;
+                    // `view` borrows this window, so it is shown its row from here.
+                    view.show_row(row, cx);
+                }
+            }
+        }
     }
 
     /// Show a tab, and one of its sub-tabs by slug.
@@ -604,7 +687,7 @@ impl Render for HrwWindow {
             .flex_col()
             .bg(rgb(theme::BACKGROUND))
             .text_color(rgb(theme::TEXT))
-            .font_family(theme::SANS)
+            .font(theme::window_font())
             .text_size(px(15.0))
             .child(self.menu_bar(cx))
             .child(panels)
