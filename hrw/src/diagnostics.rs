@@ -754,7 +754,7 @@ fn push_capped(queue: &mut VecDeque<Event>, event: Event, cap: usize) {
 /// live files at all.** Tests still exercise the real write path, one directory over.
 fn dir() -> PathBuf {
     let base = PathBuf::from(DIAGNOSTICS_DIR);
-    if cfg!(test) {
+    if cfg!(any(test, feature = "sandbox-bridge")) {
         base.join("test-run")
     } else {
         base

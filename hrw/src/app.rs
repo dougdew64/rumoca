@@ -2640,7 +2640,7 @@ impl App {
         request: Option<bridge::AskRequest>,
         focus: Focus<'a>,
     ) -> Ask<'a> {
-        let (flags, failure) = self.pipeline_context();
+        let (flags, failure) = crate::asking::pipeline_context(&self.stages);
         Ask {
             seq,
             request,
@@ -2658,94 +2658,7 @@ impl App {
         }
     }
 
-    /// Every abnormal stage, split into **what stopped the pipeline** and **what it was
-    /// carried past** (ideas #45 step 3; re-shaped 2026-11-05).
-    ///
-    /// # The defect this replaced, and it was three
-    ///
-    /// This returned a single `PipelineFailure`, chosen as the first stage with
-    /// [`Stage::note_is_error`] — which is `outcome != Ok`. Measured on `Drivetrain`'s
-    /// real capture, the emitted file told Claude the pipeline **failed at Structural**,
-    /// while that same object's `downstream_not_reached` was `[]` and the model
-    /// simulates 501 samples. **Six corpus specimens are in that class.**
-    ///
-    /// 1. **A flag was reported as a failure.** Fixed by splitting the return.
-    /// 2. **The discriminator was the outcome label, which does not decide it.**
-    ///    `DimensionMismatch`'s Typecheck is `Flagged` and *does* stop the pipeline;
-    ///    `Drivetrain`'s Structural is `Flagged` and does not. So the test is the
-    ///    measured tail — did anything after it actually not run.
-    /// 3. **"Not reached" was read off `value.is_none()`, a different fact.**
-    ///    See [`Stage::says_not_reached`]: `OverDeterminedShaft`'s Flatten is empty
-    ///    *because nothing was retained*, and `CartesianPendulum`'s Initialization
-    ///    produces no IR while Events and Solve lowering after it both do. The old code
-    ///    therefore listed Initialization as never reached, in a compile that finished.
-    ///
-    /// # Why both halves can be non-empty
-    ///
-    /// A flag before a genuine stop was previously reported *as* the stop, naming the
-    /// wrong stage and calling a recovery a failure in one move. Scanning every stage
-    /// and classifying each on its own tail reports both.
-    ///
-    /// Each half is absent rather than present-and-empty, so "nothing was flagged" stays
-    /// distinguishable from "the field was not populated".
-    fn pipeline_context(
-        &self,
-    ) -> (
-        Vec<bridge::FlaggedStage<'_>>,
-        Option<bridge::PipelineFailure<'_>>,
-    ) {
-        let mut flags = Vec::new();
-        let mut failure = None;
-        // `COMPILATION`, not `ALL`: `ALL` ends with `Simulation`, which is a tab rather
-        // than a compilation stage, and `StageBundle::get()` panics on it.
-        for kind in StageKind::COMPILATION.iter().copied() {
-            let stage = self.stages.get(kind);
-            if !stage.note_is_error() {
-                continue;
-            }
-            let note = stage.note.as_deref().unwrap_or("");
-            let error = stage.value.as_ref().and_then(|v| v.get("error"));
-            // **The stages after this one that say they never ran** — their own note,
-            // not their emptiness. See `Stage::says_not_reached` for the two specimens
-            // that make those different facts.
-            let not_reached: Vec<&'static str> = StageKind::COMPILATION
-                .iter()
-                .copied()
-                .skip_while(|&k| k != kind)
-                .skip(1)
-                .filter(|&k| self.stages.get(k).says_not_reached())
-                .map(StageKind::name)
-                .collect();
-            // **A `Failed` stage is a stop without needing a tail** (2026-11-07). The tail
-            // decides a `Flagged` stage, whose label does not; but `Failed` already means
-            // *the pipeline stopped here*, and the last compilation stage has no tail to
-            // measure. Solve lowering's refusal of `IncompatibleConnect` and `TwiceDefined`
-            // was filed as a flag -- under a note telling Claude the compile continued and
-            // not to present it as why the model does not work. See
-            // `a_failed_final_stage_is_a_stop_not_a_flag`.
-            if not_reached.is_empty() && stage.outcome != Outcome::Failed {
-                flags.push(bridge::FlaggedStage {
-                    stage: kind.name(),
-                    note,
-                    error,
-                });
-            } else {
-                // The first stage with nothing running after it is the stop. Later
-                // abnormal stages are inside the tail it caused, so scanning ends here
-                // rather than reporting consequences as further problems.
-                failure = Some(bridge::PipelineFailure {
-                    stage: kind.name(),
-                    note,
-                    error,
-                    not_reached,
-                });
-                break;
-            }
-        }
-        (flags, failure)
-    }
-
-    /// [`Self::pipeline_context`]'s failure half, for the four `Ask` literals that do
+    /// [`crate::asking::pipeline_context`]'s failure half, for the four `Ask` literals that do
     /// not go through `base_ask`.
     ///
     /// **A pair of thin wrappers rather than a binding inserted into four scopes.** They
@@ -2753,12 +2666,12 @@ impl App {
     /// which is a click, not once per frame. The two cannot disagree because they are
     /// the same function; splitting the computation instead is what would let them.
     fn failure_context(&self) -> Option<bridge::PipelineFailure<'_>> {
-        self.pipeline_context().1
+        crate::asking::pipeline_context(&self.stages).1
     }
 
-    /// [`Self::pipeline_context`]'s flags half. See [`Self::failure_context`].
+    /// [`crate::asking::pipeline_context`]'s flags half. See [`Self::failure_context`].
     fn flags_context(&self) -> Vec<bridge::FlaggedStage<'_>> {
-        self.pipeline_context().0
+        crate::asking::pipeline_context(&self.stages).0
     }
 
     /// Put a split measurement in the log view.
@@ -2835,7 +2748,7 @@ impl App {
         self.context.point_error = result.as_ref().err().map(std::string::ToString::to_string);
         // `None` on success: the Question Bar already names the point, and it
         // does so persistently. See `status_line`.
-        self.set_notice(status_line(seq, &target, None, result));
+        self.set_notice(crate::asking::status_line(seq, &target, None, result));
     }
 
     /// What HRW is showing, for the capture.
@@ -2931,7 +2844,7 @@ impl App {
     /// apart from a complete one. Either way it names the stages Rumoca **flagged and
     /// carried past**, so a recovery is recorded as one.
     ///
-    /// **Read from [`Self::pipeline_context`], the same split `focus.json` carries**, so
+    /// **Read from [`crate::asking::pipeline_context`], the same split `focus.json` carries**, so
     /// the trail and the capture cannot disagree. Until 2026-11-07 this scanned for the
     /// first [`Stage::note_is_error`] and wrote *"FAILED at Structural"* for the six
     /// corpus specimens that are flagged at Structural and simulate. It now says
@@ -2939,7 +2852,7 @@ impl App {
     /// `Failed`: `DimensionMismatch`'s Typecheck is `Flagged` and stops the pipeline.
     fn compile_outcome(&self) -> String {
         let model = self.model.as_deref().unwrap_or("<unnamed>");
-        let (flags, failure) = self.pipeline_context();
+        let (flags, failure) = crate::asking::pipeline_context(&self.stages);
         let flagged = if flags.is_empty() {
             String::new()
         } else {
@@ -3924,31 +3837,7 @@ impl App {
             "navigation": self.nav.iter().map(|n| n.name.clone()).collect::<Vec<_>>(),
             "context": {
                 "seq": self.context.context_seq,
-                "pointing_at": self.context.pointed_at.as_ref().map(|p| json!({
-                    "seq": p.seq,
-                    "target": p.target,
-                    "kind": match &p.kind {
-                        PointKind::Node(path) => format!("node {}", bridge::describe_path(path)),
-                        PointKind::Stage => "stage".to_owned(),
-                        PointKind::Specimen => "specimen".to_owned(),
-                        // Named with its lab, because "lab passage" alone would
-                        // leave the hook reporting a quotation with no document.
-                        // **The origin says where, so the bar does not have to guess.**
-                        // It read "lab passage in X" for everything, including a string
-                        // the lab did not contain and text from Claude's answer.
-                        PointKind::Selection { origin, .. } => {
-                            format!("selection from {}", origin.describe())
-                        }
-                    },
-                    // Null for a lab passage, which is not in a stage. Stated rather
-                    // than filled with whichever tab happened to be selected.
-                    "stage": p.stage.map(StageKind::name),
-                    // A declared verb's slug, or null. **This was `format!("{:?}", …)`**,
-                    // which the compiler cannot flag once the field is an `Option`: it
-                    // would have written the strings `"None"` and `"Some(DebugWhereSet)"`
-                    // into the file Claude reads after a crash.
-                    "request": p.request.map(bridge::AskRequest::as_str),
-                })),
+                "pointing_at": self.context.pointed_at.as_ref().map(crate::asking::point_json),
                 "last_emission_error": self.context.point_error,
                 "status_line": self.notice,
             },
@@ -4062,7 +3951,7 @@ impl App {
                 failure: self.failure_context(),
                 flags: self.flags_context(),
             };
-            status_line(seq, &target, request, bridge::write(&ask))
+            crate::asking::status_line(seq, &target, request, bridge::write(&ask))
         } else {
             let stage_value = self.current_stage().value.clone();
             match &stage_value {
@@ -4084,7 +3973,7 @@ impl App {
                     });
                     self.context.point_error =
                         result.as_ref().err().map(std::string::ToString::to_string);
-                    status_line(seq, &target, request, result)
+                    crate::asking::status_line(seq, &target, request, result)
                 }
                 None => Some("(no IR for this stage to point at)".to_owned()),
             }
@@ -4650,48 +4539,6 @@ impl App {
             }
             None => {}
         }
-    }
-}
-
-/// A notice for the status bar after a bridge write — **only when something
-/// needs saying**.
-///
-/// ## Why success is silent now
-///
-/// The status bar used to confirm every capture ("captured equations.3.lhs —
-/// now ask me about it in the chat"). The Question Bar makes that redundant, and
-/// worse than redundant: the bar states the point *persistently and by name*,
-/// while the status line stated it once and then went stale, so the two could
-/// disagree about what Claude had. Two places claiming to describe the same
-/// thing is exactly the failure this design keeps hitting — a transient
-/// confirmation is the weaker of the two, so it goes.
-///
-/// A failure still returns text, because a failure is precisely the case the
-/// Question Bar cannot show on its own: it renders the point either way, and
-/// silence would leave it describing context that was never written. (The bar
-/// *also* flags it via `point_error`; this is the second, transient channel for
-/// the moment it happens.)
-///
-/// `debug-where-set` still speaks on success, because it asks the user to do
-/// something next — say "debug" in the chat — and an instruction is not a
-/// confirmation.
-fn status_line(
-    seq: u64,
-    target: &str,
-    // The enum, not a string. This took `&str` until 2026-11-07, which is how one
-    // caller came to pass the literal `"explain"` — a presumed verb the compiler could
-    // not see, because any string type-checks. Typed, a caller can only pass a verb a
-    // gesture declared, or none.
-    request: Option<bridge::AskRequest>,
-    result: std::io::Result<std::path::PathBuf>,
-) -> Option<String> {
-    match result {
-        Err(e) => Some(format!("\u{26a0} not emitted \u{2014} {e}")),
-        Ok(_) if request == Some(bridge::AskRequest::DebugWhereSet) => Some(format!(
-            "🐞 pointing at  {target}  for the debugger \u{2014} say \u{201c}debug\u{201d} \
-             in chat and I'll set the breakpoint  (context #{seq})"
-        )),
-        Ok(_) => None,
     }
 }
 
@@ -6130,55 +5977,7 @@ impl App {
     /// that is the stage whose failure means "unrescuable". Both name the same unknown
     /// here, but the reduced system is the one actually stuck.
     fn compute_problem_lines(&mut self) {
-        self.problem_lines.clear();
-        let structural_failed = self
-            .stages
-            .structural
-            .value
-            .as_ref()
-            .is_some_and(|v| v.get("error").is_some());
-        if !structural_failed {
-            return;
-        }
-        // Index reduction succeeding means high-index at worst, never ill-posed.
-        let Some(err) = self
-            .stages
-            .index_reduction
-            .value
-            .as_ref()
-            .and_then(|v| v.get("error"))
-        else {
-            return;
-        };
-        let Some(locs) = err
-            .get("unmatched_unknown_locations")
-            .and_then(|v| v.as_array())
-        else {
-            return;
-        };
-        for entry in locs {
-            // No source provenance means a manufactured or solver-vector variable.
-            // There is no line to blame, and inventing one would be worse than silence.
-            let Some(line) = entry
-                .get("location")
-                .and_then(|l| l.get("line"))
-                .and_then(serde_json::Value::as_u64)
-            else {
-                continue;
-            };
-            let unknown = entry
-                .get("unknown")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or("?");
-            self.problem_lines.push((
-                line as u32,
-                format!(
-                    "No equation determines `{unknown}`, and index reduction could not fix \
-                     it \u{2014} this model is ill-posed, not merely high-index. See the \
-                     Structural and Index Reduction tabs."
-                ),
-            ));
-        }
+        self.problem_lines = crate::error_blocks::blamed_lines(&self.stages);
     }
 
     /// Point the current stage's sub-view selector at `sub`, if one was requested.
@@ -6529,117 +6328,21 @@ impl App {
         &mut self,
         question: Option<(u64, &str)>,
     ) -> Option<std::io::Result<std::path::PathBuf>> {
-        // (A resolved `this` was computed here and written beside the question until
-        // 2026-11-07, when Doug removed the resolver — see `question_bar`.)
-        let Some(point) = self.context.pointed_at.clone() else {
-            // Following with nothing pointed at is a normal state; emit the
-            // thread on its own rather than withholding context.
-            let ask = Ask {
-                seq: self.context.context_seq,
-                // NOT `Focus::Stage`. See `Focus::Nothing`.
-                request: None,
-                specimen: self.selected.as_deref(),
-                model: self.model.as_deref(),
-                stage: Some(self.stage),
-                libraries: self.library_strings(),
-                def_index: self.def_index_for(Some(self.stage)),
-                parse_value: self.stages.parse.value.as_ref(),
-                resolve_value: self.stages.resolve.value.as_ref(),
-                focus: Focus::Nothing,
-                view: self.view_context(),
-                failure: self.failure_context(),
-                flags: self.flags_context(),
-            };
-            let written = bridge::write(&ask);
-            let asked = question
-                .map(|(seq, text)| bridge::write_question(&ask, &bridge::Question { seq, text }));
-            self.context.point_error = written.err().map(|e| e.to_string());
-            return asked;
-        };
-
-        // Rebuild whichever shape was captured. Handling only `Node` here would
-        // silently drop stage and specimen captures on the next follow-change,
-        // reintroducing the disagreement between bar and file.
-        // **A selection is emitted before the stage lookup, because it has no
-        // stage.** Everything below rebuilds a capture out of some stage's IR; a
-        // selection is the one point that is not in a compile at all.
-        if let PointKind::Selection { origin } = &point.kind {
-            let ask = Ask {
-                seq: point.seq,
-                request: point.request,
-                specimen: self.selected.as_deref(),
-                model: self.model.as_deref(),
-                // Genuinely none. The reader was looking at text, not at a phase.
-                stage: None,
-                libraries: self.library_strings(),
-                def_index: self.def_index_for(None),
-                parse_value: self.stages.parse.value.as_ref(),
-                resolve_value: self.stages.resolve.value.as_ref(),
-                focus: Focus::Selection {
-                    origin,
-                    text: &point.target,
-                },
-                view: self.view_context(),
-                failure: self.failure_context(),
-                flags: self.flags_context(),
-            };
-            let written = bridge::write(&ask);
-            let asked = question
-                .map(|(seq, text)| bridge::write_question(&ask, &bridge::Question { seq, text }));
-            self.context.point_error = written.err().map(|e| e.to_string());
-            return asked;
-        }
-
-        // Every remaining shape is a location in a stage's IR, so a stage is required
-        // and its absence is a bug rather than a state — the three IR capture sites all
-        // record one.
-        let Some(point_stage) = point.stage else {
-            self.context.point_error =
-                Some("capture recorded no stage, so it cannot be re-emitted".to_owned());
-            return None;
-        };
-        let stage_value = self.stages.get(point_stage).value.clone();
-        let focus = match (&point.kind, &stage_value) {
-            (PointKind::Node(key_path), Some(value)) => Focus::Node {
-                key_path: key_path.clone(),
-                stage_value: value,
-            },
-            // The stage's IR is not available, so the node cannot be described.
-            // Skip re-emission rather than dropping the point: the file still
-            // holds what Claude has, and the bar still describes that file, so
-            // the two stay in agreement. Discarding the capture here would
-            // destroy deliberate context over a transient condition — a
-            // recompile clears the point through `reset`, which is the place
-            // that knows the old IR is genuinely gone.
-            (PointKind::Node(_), None) => return None,
-            (PointKind::Stage, _) => Focus::Stage,
-            (PointKind::Specimen, _) => Focus::Specimen,
-            // Returned above, before the stage lookup this match sits inside.
-            (PointKind::Selection { .. }, _) => return None,
-        };
-        let ask = Ask {
-            seq: point.seq,
-            request: point.request,
+        let capture = crate::asking::Capture {
             specimen: self.selected.as_deref(),
             model: self.model.as_deref(),
-            // The stage the capture was MADE in, not the one now on screen.
-            // A bar reading "Structural" for a point captured in Flatten would
-            // be describing context Claude does not have.
-            stage: point.stage,
+            stages: &self.stages,
+            def_index: &self.def_index,
             libraries: self.library_strings(),
-            def_index: self.def_index_for(point.stage),
-            parse_value: self.stages.parse.value.as_ref(),
-            resolve_value: self.stages.resolve.value.as_ref(),
-            focus,
+            stage: self.stage,
             view: self.view_context(),
-            failure: self.failure_context(),
-            flags: self.flags_context(),
         };
-        let written = bridge::write(&ask);
-        let asked = question
-            .map(|(seq, text)| bridge::write_question(&ask, &bridge::Question { seq, text }));
-        self.context.point_error = written.err().map(|e| e.to_string());
-        asked
+        let seq = self.context.context_seq;
+        let emitted = crate::asking::emit(capture, self.context.pointed_at.as_ref(), seq, question);
+        if let Some(written) = emitted.written {
+            self.context.point_error = written.err();
+        }
+        emitted.asked
     }
 
     /// Collect the text egui copied for us, into the slot a *"Point at selection"* will use.
@@ -7399,22 +7102,13 @@ impl App {
     pub(crate) fn ask_question(&mut self, question: String) {
         let seq = self.context.next_seq();
         let outcome = self.emit_context_with(Some((seq, &question)));
-        let failure = match outcome {
-            Some(Ok(_)) => {
-                self.notify(format!(
-                    "Question #{seq} written \u{2014} type ? in the Claude chat to have it answered"
-                ));
-                return;
+        match crate::asking::question_outcome(seq, outcome) {
+            Ok(notice) => self.notify(notice),
+            Err(notice) => {
+                self.context.question_draft = question;
+                self.notify(notice);
             }
-            Some(Err(e)) => format!("it could not be written: {e}"),
-            None => "the context could not be assembled, because the pointed-at stage's IR \
-                     is missing"
-                .to_owned(),
-        };
-        self.context.question_draft = question;
-        self.notify(format!(
-            "\u{26a0} Question not sent \u{2014} {failure}. It is still in the field."
-        ));
+        }
     }
 
     /// Follow `name`, whether or not it was already followed — for a **link**.

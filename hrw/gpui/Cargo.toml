@@ -20,8 +20,12 @@ gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["wayland"] }
 futures = "0.3"
 serde_json = "1"
+unicode-segmentation = "1"
 
 [dev-dependencies]
+# The same HRW, writing its bridge files where no one reads them (`bridge::BRIDGE_DIR`):
+# a test must never replace the question or the context Claude is about to read.
+hrw = { path = "..", features = ["sandbox-bridge"] }
 gpui = { version = "0.3.0", features = ["test-support"] }
 gpui_platform = { version = "0.3.0", features = ["test-support"] }
 # Real font measurement for layout tests; GPUI's test default gives every letter one width.

@@ -55,6 +55,9 @@ too_many_arguments = "allow"
 # for the fix that actually shortens them.
 [features]
 slow-tests = []
+# The bridge files go to `.hrw-bridge/test-run/`, as under `cargo test`. For the tests and
+# examples of `hrw/gpui`, so they can never write what Claude reads (`bridge::BRIDGE_DIR`).
+sandbox-bridge = []
 # The notebook content-currency check, on its own gate.
 #
 # It cannot join `slow-tests`, for two reasons measured 2026-08-15. It must give

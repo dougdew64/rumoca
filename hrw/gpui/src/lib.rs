@@ -11,6 +11,7 @@
 //! | [`window`] | the window: panels, tabs, menus, and what each shows |
 //! | [`plots`] | the simulation's three linked plots |
 //! | [`tree_view`] | a stage's result as a tree; the best file to read first |
+//! | [`text_field`] | a line to type in |
 //! | [`frame`] | title bar and resize edges, where the desktop draws none |
 //! | [`theme`] | colours, all from `hrw::colors`, and fonts |
 //! | [`widgets`] | button, menu item, slider, tooltip |
@@ -20,6 +21,7 @@
 pub mod frame;
 pub mod plots;
 pub mod session;
+pub mod text_field;
 pub mod theme;
 pub mod tree_view;
 pub mod widgets;

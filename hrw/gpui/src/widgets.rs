@@ -112,6 +112,8 @@ pub fn tab(
         .id(id)
         .debug_selector(move || selector)
         .flex_none()
+        .flex()
+        .gap_1()
         .px_2()
         .py_0p5()
         .rounded_md()

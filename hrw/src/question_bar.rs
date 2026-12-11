@@ -81,6 +81,8 @@ use std::collections::BTreeMap;
 
 use eframe::egui;
 
+use crate::asking::always_summary;
+pub(crate) use crate::asking::{PointKind, PointedAt, stage_ir_count, take_question};
 use crate::bridge::{self, Seg};
 use crate::worker::{DefInfo, StageBundle, StageKind};
 
@@ -140,79 +142,6 @@ impl QuestionBarState {
     }
 }
 
-/// The last deliberate capture, retained so the Question Bar can state it and so
-/// re-emission preserves it.
-///
-/// `stage` is the stage the capture was **made** in, not the one currently on
-/// screen. They diverge as soon as the user switches tabs, and the bar must
-/// report the former — anything else describes context Claude does not have.
-#[derive(Clone)]
-pub(crate) struct PointedAt {
-    /// Stamp from the shared context counter — comparable against
-    /// `track_seq`, which is stamped from the same source.
-    pub(crate) seq: u64,
-    /// Human-readable description, exactly as emitted.
-    pub(crate) target: String,
-    /// Which of the three capture shapes this was.
-    ///
-    /// **All three must be recorded, not just `Node`.** Only node captures were
-    /// retained at first, so clicking a stage tab — which emits a *stage*
-    /// capture — rewrote `focus.json` while the bar went on displaying the
-    /// previous node. The bar and the file disagreed, which is precisely the
-    /// drift its governing rule forbids.
-    pub(crate) kind: PointKind,
-    /// The stage the capture was made in — **`None` for a capture that is not in a
-    /// stage at all.**
-    ///
-    /// It was a bare `StageKind` until 2026-08-30, when lab passages became
-    /// capturable and there was no honest value to put here. **The shortcut was to
-    /// store whichever stage happened to be selected**, and it would have put a false
-    /// claim into `focus.json` and `session.json` — *"pointed at in Parse"* about a
-    /// sentence of prose. Doug, on being shown the choice: *"Accuracy is a requirement.
-    /// No shortcuts. Add types as necessary to ensure accuracy."*
-    pub(crate) stage: Option<StageKind>,
-    /// The verb a gesture **declared**, if any — `None` for an ordinary point.
-    ///
-    /// **An `Option` for exactly the reason `stage` above is one**, and the same ruling
-    /// governs it: storing a default would put a claim into `focus.json` that nobody
-    /// made. Until 2026-11-07 this was a bare `AskRequest` that every capture path except
-    /// the debugger's filled with `Explain`, so the bar showed `(explain)` beside every
-    /// noun and Claude received every question pre-labelled as a request for an
-    /// explanation. Doug: *"The context bar is not supposed to presume verbs… Unless I
-    /// select something like a context menu item which explicitly declares a verb, no
-    /// verbs should be associated with my context nouns."* See [`bridge::AskRequest`].
-    pub(crate) request: Option<bridge::AskRequest>,
-}
-
-/// What a capture pointed at, kept so the focus can be rebuilt when the
-/// followed identifier changes.
-#[derive(Clone)]
-pub(crate) enum PointKind {
-    /// A specific IR node, addressed from the stage root.
-    Node(Vec<Seg>),
-    /// A whole stage's IR.
-    Stage,
-    /// The specimen as a whole.
-    Specimen,
-    /// **Selected text**, pointed at from a region's context menu.
-    ///
-    /// The first capture shape that is not part of a compile, which is why
-    /// [`PointedAt::stage`] became an `Option` when it landed (for lab prose, 2026-08-30;
-    /// the lab panel left HRW on 2026-12-04, and the other regions remain). **The text is
-    /// the rendered text**, as egui hands back what the pane displays.
-    Selection {
-        /// **Where the text came from, declared by the region that rendered it.**
-        ///
-        /// It was a bare lab label until 2026-09-22. The 🎯 press copies whatever is selected
-        /// anywhere in the window and then named whichever lab was open, so a selection made in
-        /// a *stage pane* arrived looking exactly like lab prose — and a selection made in
-        /// Claude's answer document emitted `file: hrw/docs/fixture-labs/✨ Answer.md`, a path
-        /// that has never existed. **An origin cannot be wrong about which region drew it**,
-        /// because the region declares it.
-        origin: crate::pointing::PointOrigin,
-    },
-}
-
 /// What the Question Bar was asked to do, for `App` to perform.
 ///
 /// The **fourth instance** of the render-and-report pattern, after
@@ -245,22 +174,6 @@ pub(crate) enum QuestionBarPress {
 // A rule that picks one referent is confidently wrong whenever Doug means another, and
 // neither side notices. So "this" is not resolved anywhere in HRW: the question carries the
 // whole context, and Claude asks when the referent is unclear. Do not reintroduce a resolver.
-
-/// Take a submitted question out of the draft: trimmed, and `None` if nothing is left.
-///
-/// The draft is cleared **only** on a real submission, so pressing Enter in an empty
-/// field does nothing rather than sending a blank question, and a question that is
-/// sent leaves the field ready for the next. Split out of [`question_row`] so the rule
-/// is testable without a `Ui`.
-pub(crate) fn take_question(draft: &mut String) -> Option<String> {
-    let question = draft.trim();
-    if question.is_empty() {
-        return None;
-    }
-    let question = question.to_owned();
-    draft.clear();
-    Some(question)
-}
 
 /// The bar's question row: the **Text** field and an **Ask** button.
 ///
@@ -447,15 +360,6 @@ pub(crate) const BAR_MARGIN: f32 = 6.0;
 /// and the text below.
 pub(crate) const QUESTION_GAP: f32 = 8.0;
 
-/// How many stages have produced an IR — the count the Always row reports.
-pub(crate) fn stage_ir_count(stages: &StageBundle) -> usize {
-    stages
-        .as_stage_pairs()
-        .iter()
-        .filter(|(_, v)| v.is_some())
-        .count()
-}
-
 /// The **background**: specimen and stage, always context, always shown.
 ///
 /// `docs/context-assembly.md`: *"Specimen and stage are always context, so they are
@@ -475,40 +379,7 @@ pub(crate) fn stage_ir_count(stages: &StageBundle) -> usize {
 ///
 /// *(It named the open lab too, from 2026-08-30 until the lab panel left HRW on
 /// 2026-12-04.)*
-/// What the **Always** row says, as a string, so the wording is testable without a
-/// frame.
 ///
-/// Split out of the painter on 2026-08-30 for the reason `working-with-doug.md` gives
-/// for the animation views: **move a computation out before adding one in.** Every
-/// claim this row makes — that a stage ran — is now checkable
-/// directly, and the painter is a label.
-pub(crate) fn always_summary(
-    model: Option<&str>,
-    stage: Option<StageKind>,
-    stage_ir_count: usize,
-    def_count: usize,
-) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    // **"<stage> tab"** (2026-11-07): the stage is the one selected in the tab row, and
-    // since the bar spans the window its position no longer says so. The words must.
-    match (model, stage) {
-        (Some(model), Some(stage)) => {
-            parts.push(format!("{model} \u{00b7} {} tab", stage.name()));
-        }
-        // Mid-compile, or a compile that yielded no model name: still name the stage.
-        (None, Some(stage)) => parts.push(format!("{} tab", stage.name())),
-        // No specimen. A stage name here would be a claim that a phase ran.
-        (Some(model), None) => parts.push(model.to_owned()),
-        (None, None) => {}
-    }
-    // **Always present, including as zeroes.** They are the standing context Claude
-    // reads without being pointed at anything, and a row that omitted them when empty
-    // would be reporting nothing rather than reporting none.
-    parts.push(format!("{stage_ir_count} stage IRs"));
-    parts.push(format!("{def_count} DefIds"));
-    parts.join(" \u{00b7} ")
-}
-
 /// The **Always** row: everything Claude has without you clicking anything.
 ///
 /// # It was two things in two places until 2026-08-30, and Doug found both halves

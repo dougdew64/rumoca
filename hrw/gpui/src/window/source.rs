@@ -1,15 +1,44 @@
-//! The left panel: the model's source, coloured.
+//! The left panel: the model's source. It is coloured, the names of the model's variables
+//! can be clicked to follow them, the followed one is marked, and a line the compiler
+//! blames is numbered in red.
 
 use super::*;
+use gpui::{FontWeight, InteractiveText, combine_highlights};
+use hrw::compiled::Compiled;
+use hrw::finding::{mention_hover, source_count_label};
+use hrw::source_mentions::{PlacedMention, SOURCE_COUNT_HOVER, place};
+use hrw::source_view::SourceHighlight;
 
-/// One source line, ready to draw: its text, and byte ranges with their colours.
+/// A line's text, and byte ranges with their colours.
 pub type ColouredLine = (SharedString, Vec<(Range<usize>, HighlightStyle)>);
+
+/// One source line, ready to draw.
+struct SourceLine {
+    text: SharedString,
+    colours: Vec<(Range<usize>, HighlightStyle)>,
+    /// The names that are variables of the model, and which variable each is.
+    variables: Vec<(Range<usize>, String)>,
+    /// Why the compiler blames this line, if it does.
+    blamed: Option<String>,
+}
 
 /// The source, prepared once when it changes rather than each time it is drawn.
 pub(super) struct PreparedSource {
+    /// What it was prepared from, to notice when that is replaced.
     of: Arc<Value>,
-    lines: Arc<Vec<ColouredLine>>,
+    compiled: Option<Arc<Compiled>>,
+    lines: Arc<Vec<SourceLine>>,
     longest: usize,
+    /// Where the followed variable is mentioned.
+    mentions: Arc<Vec<PlacedMention>>,
+}
+
+fn same<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (None, None) => true,
+        _ => false,
+    }
 }
 
 impl HrwWindow {
@@ -18,30 +47,70 @@ impl HrwWindow {
             self.source = None;
             return;
         };
+        let compiled = &self.session.compiled;
         if self
             .source
             .as_ref()
-            .is_some_and(|s| Arc::ptr_eq(&s.of, panel))
+            .is_some_and(|s| Arc::ptr_eq(&s.of, panel) && same(&s.compiled, compiled))
         {
             return;
         }
-        let lines: Vec<ColouredLine> = panel["lines"]
+        let identifiers = compiled.as_ref().and_then(|c| c.trees.identifiers());
+        let words = self.session.source_text().map(SourceHighlight::lexed);
+        let blamed = compiled
+            .as_ref()
+            .map(|c| hrw::error_blocks::blamed_lines(&c.stages))
+            .unwrap_or_default();
+        let lines: Vec<SourceLine> = panel["lines"]
             .as_array()
             .into_iter()
             .flatten()
             .enumerate()
-            .map(|(i, line)| coloured(line.as_str().unwrap_or_default(), &panel["colours"][i]))
+            .map(|(i, line)| {
+                let line = line.as_str().unwrap_or_default();
+                let (text, colours) = coloured(line, &panel["colours"][i]);
+                let number = i as u32 + 1;
+                let variables = match (identifiers, &words) {
+                    (Some(known), Some(words)) => known
+                        .clickable_spans(number, line, words.line(i))
+                        .into_iter()
+                        .map(|(start, end, name)| (start..end, name))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                let blamed = blamed.iter().find(|(line, _)| *line == number);
+                SourceLine {
+                    text,
+                    colours,
+                    variables,
+                    blamed: blamed.map(|(_, why)| why.clone()),
+                }
+            })
             .collect();
         self.source = Some(PreparedSource {
             of: panel.clone(),
+            compiled: compiled.clone(),
             longest: (0..lines.len())
-                .max_by_key(|i| lines[*i].0.chars().count())
+                .max_by_key(|i| lines[*i].text.chars().count())
                 .unwrap_or(0),
             lines: Arc::new(lines),
+            mentions: Arc::default(),
         });
+        self.prepare_mentions();
     }
 
-    pub(super) fn source_panel(&self) -> impl IntoElement + use<> {
+    /// Place the followed variable's mentions on their lines.
+    pub(super) fn prepare_mentions(&mut self) {
+        let placed = match self.session.source_text() {
+            Some(text) if self.followed().is_some() => place(text, &self.find.state.source),
+            _ => Vec::new(),
+        };
+        if let Some(source) = &mut self.source {
+            source.mentions = Arc::new(placed);
+        }
+    }
+
+    pub(super) fn source_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let name = match &self.session.source {
             Some(Ok(panel)) => panel["file"].as_str().unwrap_or_default().to_owned(),
             _ => "Source".to_owned(),
@@ -52,28 +121,37 @@ impl HrwWindow {
                 .text_color(rgb(theme::ERROR))
                 .child(problem.clone())
                 .into_any_element(),
-            (_, Some(source)) => {
-                let lines = source.lines.clone();
-                let mark = self.source_mark;
-                uniform_list("source", lines.len(), move |range, _, _| {
-                    range
-                        .map(|i| source_row(i, &lines[i], mark == Some(i as u32 + 1)))
-                        .collect()
-                })
-                .track_scroll(&self.source_scroll)
-                .with_width_from_item(Some(source.longest))
-                .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
-                .size_full()
-                .font_family(theme::MONO)
-                .text_size(px(14.0))
-                .into_any_element()
-            }
+            (_, Some(source)) => uniform_list(
+                "source",
+                source.lines.len(),
+                cx.processor(|this, range: Range<usize>, _, cx| {
+                    range.map(|i| this.source_row(i, cx)).collect::<Vec<_>>()
+                }),
+            )
+            .track_scroll(&self.source_scroll)
+            .with_width_from_item(Some(source.longest))
+            .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
+            .size_full()
+            .font_family(theme::MONO)
+            .text_size(px(14.0))
+            .into_any_element(),
             _ => div()
                 .p_3()
                 .text_color(rgb(theme::WEAK))
                 .child("No model is open. File \u{2192} Open\u{2026} chooses one.")
                 .into_any_element(),
         };
+        let state = &self.find.state;
+        let found = self.followed().filter(|_| state.source_known).map(|name| {
+            div()
+                .id("found-in-source")
+                .debug_selector(|| "found-in-source".into())
+                .min_w_0()
+                .truncate()
+                .text_color(theme::followed())
+                .tooltip(tip(SOURCE_COUNT_HOVER))
+                .child(source_count_label(name, &state.source))
+        });
         div()
             .size_full()
             .flex()
@@ -83,13 +161,16 @@ impl HrwWindow {
                     .debug_selector(|| "source-name".into())
                     .flex_none()
                     .w_full()
-                    .truncate()
+                    .flex()
+                    .gap_3()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
                     .px_3()
                     .py_1()
                     .border_b_1()
                     .border_color(rgb(theme::LINE))
-                    .text_color(rgb(theme::WEAK))
-                    .child(name),
+                    .child(weak(name).flex_none())
+                    .children(found),
             )
             .child(
                 div()
@@ -101,30 +182,101 @@ impl HrwWindow {
                     .child(body),
             )
     }
-}
 
-fn source_row(i: usize, (text, colours): &ColouredLine, marked: bool) -> gpui::Div {
-    div()
-        .debug_selector(move || format!("source-line:{}", i + 1))
-        .min_w_full()
-        .when(marked, |row| row.bg(theme::jump_fill()))
-        .flex()
-        .gap_3()
-        .px_2()
-        .whitespace_nowrap()
-        .child(
-            div()
-                .w(px(40.0))
-                .flex_none()
-                .text_right()
-                .text_color(rgb(theme::WEAK))
-                .child((i + 1).to_string()),
+    fn source_row(&self, i: usize, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let Some(source) = &self.source else {
+            return div().into_any_element();
+        };
+        let line = &source.lines[i];
+        let number = i as u32 + 1;
+
+        // Three layers of styling on one piece of text: its colours, an underline under
+        // each variable, and a wash behind the followed one.
+        let underlined = line.variables.iter().map(|(range, _)| {
+            let underline = gpui::UnderlineStyle {
+                thickness: px(1.0),
+                color: Some(rgb(theme::WEAK).into()),
+                wavy: false,
+            };
+            let style = HighlightStyle {
+                underline: Some(underline),
+                ..Default::default()
+            };
+            (range.clone(), style)
+        });
+        let mentions: Vec<&PlacedMention> = source
+            .mentions
+            .iter()
+            .filter(|m| m.line == number)
+            .collect();
+        let washed = mentions.iter().map(|m| {
+            let mut wash = theme::tracked_fill();
+            // Fainter where it names a component the variable belongs to.
+            wash.a *= if m.via.is_some() { 1.0 } else { 2.2 };
+            let style = HighlightStyle {
+                background_color: Some(wash.into()),
+                font_weight: m.via.is_none().then_some(FontWeight::BOLD),
+                ..Default::default()
+            };
+            (m.start_byte..m.end_byte, style)
+        });
+        let styled: Vec<_> = combine_highlights(line.colours.clone(), underlined).collect();
+        let styled: Vec<_> = combine_highlights(styled, washed).collect();
+
+        let (ranges, names): (Vec<_>, Vec<_>) = line.variables.iter().cloned().unzip();
+        let hovers: Vec<(Range<usize>, String)> = mentions
+            .iter()
+            .map(|m| {
+                let name = self.followed().unwrap_or_default();
+                let range = m.start_byte..m.end_byte;
+                (range, mention_hover(name, m.via.as_deref()))
+            })
+            .chain(line.variables.iter().map(|(range, name)| {
+                let text = format!("Click to follow {name} through every stage");
+                (range.clone(), text)
+            }))
+            .collect();
+        let this = cx.entity();
+        let text = InteractiveText::new(
+            ("source-text", i),
+            StyledText::new(line.text.clone()).with_highlights(styled),
         )
-        .child(
-            div()
-                .flex_none()
-                .child(StyledText::new(text.clone()).with_highlights(colours.clone())),
-        )
+        .on_click(ranges, move |clicked, _, cx| {
+            this.update(cx, |this, cx| this.toggle_follow(&names[clicked], cx));
+        })
+        .tooltip(move |at, window, cx| {
+            let (_, text) = hovers.iter().find(|(range, _)| range.contains(&at))?;
+            Some(tip(text.clone())(window, cx))
+        });
+
+        let blamed = line.blamed.clone();
+        div()
+            .debug_selector(move || format!("source-line:{number}"))
+            .min_w_full()
+            .when(self.source_mark == Some(number), |row| {
+                row.bg(theme::jump_fill())
+            })
+            .flex()
+            .gap_3()
+            .px_2()
+            .whitespace_nowrap()
+            .child(
+                div()
+                    .id(("line-number", i))
+                    .w(px(40.0))
+                    .flex_none()
+                    .text_right()
+                    .text_color(rgb(if blamed.is_some() {
+                        theme::ERROR
+                    } else {
+                        theme::WEAK
+                    }))
+                    .when_some(blamed, |n, why| n.tooltip(tip(why)))
+                    .child(number.to_string()),
+            )
+            .child(div().flex_none().child(text))
+            .into_any_element()
+    }
 }
 
 /// A source line and its colours. **The page data counts in UTF-16 units** (it is made

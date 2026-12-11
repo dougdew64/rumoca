@@ -51,6 +51,13 @@ struct Curve {
     values: Vec<Option<f64>>,
 }
 
+/// A curve as it goes to the screen.
+struct Drawn {
+    lines: Vec<Line>,
+    colour: Rgba,
+    width: Pixels,
+}
+
 /// Which of the three plots. Its position here is its index in `Plots`' arrays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Panel {
@@ -93,6 +100,8 @@ pub struct Plots {
     /// Each panel's vertical span, when the reader chose one.
     y: [Option<Span>; 3],
     pointer: Option<(Panel, Point<Pixels>)>,
+    /// The curve drawn over the others, in gold: the followed variable's.
+    followed: Option<String>,
     grabbed: Option<(Panel, Point<Pixels>, Span, Span)>,
     areas: [Rc<Cell<Bounds<Pixels>>>; 3],
 }
@@ -240,9 +249,26 @@ impl Plots {
             x: full_x,
             y: [None; 3],
             pointer: None,
+            followed: None,
             grabbed: None,
             areas: Default::default(),
         })
+    }
+
+    /// Draw one variable's curve in gold, over the rest. It is shown even if it was hidden.
+    pub fn follow(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        if let Some(i) = self.curves[0]
+            .iter()
+            .position(|c| Some(c.name.as_ref()) == name.as_deref())
+        {
+            self.shown[i] = true;
+        }
+        self.followed = name;
+        cx.notify();
+    }
+
+    fn is_followed(&self, curve: &Curve) -> bool {
+        self.followed.as_deref() == Some(curve.name.as_ref())
     }
 
     fn visible(&self, panel: Panel) -> Vec<&Curve> {
@@ -363,10 +389,19 @@ impl Plots {
     fn panel(&self, panel: Panel, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let area = self.areas[panel as usize].clone();
         let (x, y) = (self.x, self.y_span(panel));
-        let lines: Vec<(Vec<Line>, Rgba)> = self
-            .visible(panel)
+        let mut curves = self.visible(panel);
+        curves.sort_by_key(|c| self.is_followed(c)); // last is on top
+        let lines: Vec<Drawn> = curves
             .into_iter()
-            .map(|c| (c.lines.clone(), c.colour))
+            .map(|c| Drawn {
+                lines: c.lines.clone(),
+                colour: if self.is_followed(c) {
+                    theme::followed()
+                } else {
+                    c.colour
+                },
+                width: px(if self.is_followed(c) { 3.0 } else { 1.6 }),
+            })
             .collect();
         div()
             .id(panel.name())
@@ -438,6 +473,7 @@ impl Plots {
                 .enumerate()
                 .map(|(i, (curve, on))| {
                     let selector = format!("legend:{}", curve.name);
+                    let followed = self.is_followed(curve);
                     div()
                         .id(("legend", i))
                         .debug_selector(move || selector)
@@ -447,7 +483,11 @@ impl Plots {
                         .px_2()
                         .rounded_md()
                         .border_1()
-                        .border_color(rgb(theme::LINE))
+                        .border_color(if followed {
+                            theme::followed()
+                        } else {
+                            rgb(theme::LINE)
+                        })
                         .cursor_pointer()
                         .text_color(rgb(if *on { theme::TEXT } else { theme::WEAK }))
                         .child(div().size(px(9.0)).rounded_full().bg(if *on {
@@ -645,7 +685,7 @@ fn paint(
     area: Bounds<Pixels>,
     x: Span,
     y: Span,
-    curves: &[(Vec<Line>, Rgba)],
+    curves: &[Drawn],
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -693,9 +733,14 @@ fn paint(
         window.paint_quad(fill(line, grid));
     }
     window.with_content_mask(Some(ContentMask { bounds: area }), |window| {
-        for (lines, colour) in curves {
+        for Drawn {
+            lines,
+            colour,
+            width,
+        } in curves
+        {
             for dashed in [false, true] {
-                let mut path = PathBuilder::stroke(px(1.6));
+                let mut path = PathBuilder::stroke(*width);
                 if dashed {
                     path = path.dash_array(&[px(3.0), px(3.0)]);
                 }
