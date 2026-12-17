@@ -178,12 +178,23 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
     let compiled = crate::compiled::Compiled::from_message(result)
         .map_err(|_| "the worker returned no compilation result".to_owned())?;
     let model = compiled.model.clone().unwrap_or_else(|| source.clone());
-    // The Simulation tab's run, on this thread right after the compile.
-    let simulation = simulate_for_report(&args.target, &model, &compiled.stages);
     let walk = match &args.walk {
         Some(file) => Some(read_walk(file)?),
         None => None,
     };
+    // The Simulation tab's run, on this thread right after the compile: to the walk's
+    // stop time when it names one, as a tour of a long run needs.
+    let t_end = walk
+        .as_ref()
+        .and_then(|w| w.t_end)
+        .unwrap_or(crate::worker::DEFAULT_SIM_T_END);
+    if !crate::simulation_view::SIM_T_END_RANGE.contains(&t_end) {
+        return Err(format!(
+            "the walk's t_end {t_end} is outside the stop times a run accepts ({:?})",
+            crate::simulation_view::SIM_T_END_RANGE
+        ));
+    }
+    let simulation = simulate_for_report(&args.target, &model, &compiled.stages, t_end);
     let out = args.out.clone().or_else(|| {
         let stem = args
             .walk
@@ -497,7 +508,7 @@ pub fn export_report_with_walk(
 pub const NOT_SIMULATED_NO_LOWERING: &str =
     "Not simulated: the compile did not reach solve lowering, so there is nothing to integrate.";
 
-/// **Simulate what a report compiled**, headlessly, to the default stop time with the
+/// **Simulate what a report compiled**, headlessly, to `t_end` (the default, or a walk's) with the
 /// model's own tolerance. Called on the compile's thread right after the compile, so the run
 /// integrates the preparation the stage tabs show (the retained runtime,
 /// `worker::simulate`). `None` when the compile did not reach solve lowering.
@@ -505,9 +516,9 @@ pub fn simulate_for_report(
     target: &Target,
     model: &str,
     stages: &StageBundle,
+    t_end: f64,
 ) -> Option<crate::simulation_view::ReportSimulation> {
     stages.solve_lowering.value.as_ref()?;
-    let t_end = crate::worker::DEFAULT_SIM_T_END;
     let result = match target {
         Target::File(file) => {
             crate::worker::simulate_specimen(file, model, t_end, crate::msl_roots())
@@ -1200,6 +1211,11 @@ pub struct Walk {
     pub title: String,
     #[serde(default)]
     pub question: Option<String>,
+    /// The stop time the report's run uses, when the walk has plot stops that need a
+    /// longer run than the default (`worker::DEFAULT_SIM_T_END`). Read by `--report`;
+    /// the guide's cached runs use the default.
+    #[serde(default)]
+    pub t_end: Option<f64>,
     pub stops: Vec<WalkStop>,
 }
 
@@ -1216,8 +1232,33 @@ pub struct WalkStop {
     /// rather than a row of the raw tables. Only on a `flatten` stop with no `path`.
     #[serde(default)]
     pub tree: Option<String>,
-    /// Prose: blank lines separate paragraphs, `code` and **bold** are marked.
+    /// The Simulation tab's plots, set up for this stop: which curves, over which times.
+    /// Only on a `simulation` stop with no `path`. See [`PlotStop`].
+    #[serde(default)]
+    pub plot: Option<PlotStop>,
+    /// Prose: blank lines separate paragraphs, `code` and **bold** are marked. Two
+    /// further marks are resolved against the report before the page is written
+    /// ([`crate::walk_marks`]): `{{expression}}` is a number read from the run, and
+    /// `[[src: text]]` links the one source line holding `text`.
     pub text: String,
+    /// The explanation behind the stop — the mathematics or physics of what `text` points
+    /// at — shown beneath it, open, and collapsible. The same marks as `text`.
+    #[serde(default)]
+    pub why: Option<String>,
+}
+
+/// **A plot stop**: the curves to show and the time window, so the y-axis fits the
+/// curves the stop is about (Doug, 2026-12-17: one y-axis for 22 variables of very
+/// different sizes shows none of them). `from` and `to` are expressions
+/// ([`crate::walk_marks`]), so a window can follow an event the run located — `"first(low.rho_dollars >= 1) - 0.1"` — rather than a time typed in that goes
+/// stale when the model changes.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct PlotStop {
+    pub show: Vec<String>,
+    #[serde(default)]
+    pub from: Option<String>,
+    #[serde(default)]
+    pub to: Option<String>,
 }
 
 /// Whether the page's tree (`TreeNode::to_json`) has a node at `path`.
@@ -1254,8 +1295,50 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
     if walk.stops.is_empty() {
         problems.push("the walk has no stops".to_owned());
     }
+    // What the prose's marks are resolved against (`walk_marks`): the run, and the
+    // source's lines.
+    let run = crate::walk_marks::Run::from_report(&data["simulation"]);
+    let source: Option<Vec<String>> = data["source_panel"]["lines"].as_array().map(|lines| {
+        lines
+            .iter()
+            .map(|l| l.as_str().unwrap_or_default().to_owned())
+            .collect()
+    });
+    let prose = |text: &str, problems: &mut Vec<String>, stop: usize| {
+        crate::walk_marks::render(text, run.as_ref(), source.as_deref()).unwrap_or_else(|errors| {
+            problems.extend(errors.into_iter().map(|e| format!("stop {stop}: {e}")));
+            String::new()
+        })
+    };
     for (i, stop) in walk.stops.iter().enumerate() {
         let path: Vec<String> = stop.path.iter().map(path_step).collect();
+        if stop.stage == "simulation" {
+            // The Simulation tab is not one of the compile's stages: a stop there is a
+            // plot stop, checked against the run.
+            match plot_stop(stop, run.as_ref()) {
+                Ok(plot) => {
+                    let html = prose(&stop.text, &mut problems, i + 1);
+                    let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
+                    stops.push(serde_json::json!({
+                        "stage": "simulation",
+                        "stage_name": "Simulation",
+                        "path": [],
+                        "plot": plot,
+                        "html": html,
+                        "why_html": why,
+                    }));
+                }
+                Err(problem) => problems.push(format!("stop {}: {problem}", i + 1)),
+            }
+            continue;
+        }
+        if stop.plot.is_some() {
+            problems.push(format!(
+                "stop {}: a plot stop is a `simulation` stop",
+                i + 1
+            ));
+            continue;
+        }
         let Some(stage) = stage_in(data, &stop.stage) else {
             problems.push(format!(
                 "stop {}: no stage `{}` in the report",
@@ -1290,12 +1373,16 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
                 continue;
             }
         }
+        let stage_name = stage["name"].clone();
+        let html = prose(&stop.text, &mut problems, i + 1);
+        let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
         stops.push(serde_json::json!({
             "stage": stop.stage,
-            "stage_name": stage["name"],
+            "stage_name": stage_name,
             "path": path,
             "tree": stop.tree,
-            "html": prose_html(&stop.text),
+            "html": html,
+            "why_html": why,
         }));
     }
     if !problems.is_empty() {
@@ -1310,6 +1397,48 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
         "stops": stops,
     });
     Ok(())
+}
+
+/// **A plot stop, checked against the run**: every curve it shows is a variable of the
+/// run, and its window, evaluated (`walk_marks::evaluate`), is a non-empty span that
+/// overlaps the run. Returns what the page needs: `{show, from, to}` with the window as
+/// numbers.
+fn plot_stop(
+    stop: &WalkStop,
+    run: Option<&crate::walk_marks::Run>,
+) -> Result<serde_json::Value, String> {
+    let plot = stop
+        .plot
+        .as_ref()
+        .ok_or("a `simulation` stop needs a `plot`")?;
+    if !stop.path.is_empty() || stop.tree.is_some() {
+        return Err("a plot stop has no `path` or `tree`".to_owned());
+    }
+    let run = run.ok_or("the report has no successful run to plot")?;
+    let (start, end) = run.span().ok_or("the run has no samples")?;
+    if plot.show.is_empty() {
+        return Err("a plot stop shows at least one curve".to_owned());
+    }
+    let missing: Vec<&str> = plot
+        .show
+        .iter()
+        .filter(|name| !run.has(name))
+        .map(String::as_str)
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!("no variable {missing:?} in the run"));
+    }
+    let at = |expression: &Option<String>, default: f64| match expression {
+        None => Ok(default),
+        Some(e) => crate::walk_marks::evaluate(e, run).map_err(|error| format!("`{e}`: {error}")),
+    };
+    let (from, to) = (at(&plot.from, start)?, at(&plot.to, end)?);
+    if from >= to || to <= start || from >= end {
+        return Err(format!(
+            "the window {from} to {to} is empty or outside the run ({start} to {end})"
+        ));
+    }
+    Ok(serde_json::json!({ "show": plot.show, "from": from, "to": to }))
 }
 
 /// Prose to HTML, safely: everything is escaped first, then blank lines become
@@ -1376,7 +1505,7 @@ fn embeddable_json(data: &serde_json::Value) -> String {
     data.to_string().replace('<', "\\u003c")
 }
 
-pub(crate) fn escape_html(text: &str) -> String {
+pub fn escape_html(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -1546,6 +1675,9 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .walk .walk-where { font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.8; }
 .walk .walk-prose { max-height: 30vh; overflow: auto; }
 .walk .walk-prose p { margin: 0.35rem 0; }
+.walk .walk-why { margin-top: 0.4rem; padding-left: 0.6rem; border-left: 2px solid var(--vscode-panel-border, #8886); }
+.walk .walk-why summary { cursor: pointer; opacity: 0.8; }
+.walk a.walk-src { text-decoration: none; border-bottom: 1px dotted currentColor; }
 .follow .label { font-weight: 600; }
 .follow input { min-width: 16rem; }
 .follow-status { opacity: 0.8; font-size: 0.9em; }
@@ -2427,7 +2559,7 @@ const JS: &str = r#"
   let walkAt = -1;
   const walkView = {};
   if (walk) {
-    const panel = el('div', 'walk');
+    const walkPanel = el('div', 'walk');
     const head = el('div', 'walk-head');
     walkView.prev = el('button', null, '\u25c0');
     walkView.prev.title = 'Previous stop';
@@ -2437,19 +2569,43 @@ const JS: &str = r#"
     head.append(el('span', 'walk-title', walk.title), walkView.prev, walkView.next, walkView.status);
     walkView.where = el('div', 'walk-where');
     walkView.prose = el('div', 'walk-prose');
-    panel.append(head, walkView.where, walkView.prose);
-    bars.append(panel);
+    walkPanel.append(head, walkView.where, walkView.prose);
+    bars.append(walkPanel);
 
     function showStop(i) {
       walkAt = (i + walk.stops.length) % walk.stops.length;
       const stop = walk.stops[walkAt];
       walkView.status.textContent = `Stop ${walkAt + 1} of ${walk.stops.length}`;
       const tree = typeof stop.tree === 'string';
-      walkView.where.textContent = `${stop.stage_name}: ` + (tree
+      const plot = stop.plot;
+      walkView.where.textContent = `${stop.stage_name}: ` + (plot
+        ? `${plot.show.join(', ')}, t = ${+plot.from.toPrecision(6)} to ${+plot.to.toPrecision(6)}`
+        : tree
         ? `the tree > ${stop.tree || '(root)'}`
         : stop.path.length ? stop.path.join(' > ') : '(whole stage)');
       walkView.prose.innerHTML = stop.html;
+      // The explanation behind the stop, beneath it: open, and the reader may close it.
+      if (stop.why_html) {
+        const why = el('details', 'walk-why');
+        why.open = true;
+        why.append(el('summary', null, 'Why'));
+        const body = el('div');
+        body.innerHTML = stop.why_html;
+        why.append(body);
+        walkView.prose.append(why);
+      }
       for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
+      if (plot) {
+        // The Simulation tab's plots, showing only the stop's curves over its window.
+        const stage = select('simulation', 'Plots');
+        const box = stage && stage.querySelector('.sim');
+        if (box && box._show) box._show(plot.show, plot.from, plot.to);
+        if (stage) {
+          stage.scrollIntoView({ block: 'start' });
+          window.scrollBy(0, -bars.offsetHeight - 8);
+        }
+        return;
+      }
       if (tree) {
         // A node of the instance tree: open Flatten, bring its view under the bars,
         // and let the view expand the tree down to the node (`_revealTree`).
@@ -2479,6 +2635,15 @@ const JS: &str = r#"
     walkView.prose.innerHTML = walk.question_html || '';
     walkView.next.addEventListener('click', () => showStop(walkAt + 1));
     walkView.prev.addEventListener('click', () => showStop(walkAt < 0 ? -1 : walkAt - 1));
+    // A source link in the prose (`walk_marks`, `[[src: …]]`): light its line in the
+    // source panel, shown if it was hidden.
+    walkView.prose.addEventListener('click', (ev) => {
+      const link = ev.target.closest('a.walk-src');
+      if (!link) return;
+      ev.preventDefault();
+      showSide(true);
+      panel.light([Number(link.dataset.line)]);
+    });
   }
 
   // ---- Gathering items for a question ----
@@ -4808,6 +4973,170 @@ pub(crate) mod tests {
         assert_eq!(
             out["status3"], "Stop 2 of 2",
             "back from the first wraps to the last"
+        );
+    }
+
+    /// A report's data with a run and a source, for plot stops: `n` rises through 1 at
+    /// t = 2 (an event, sampled before and after) and `big` dwarfs it.
+    fn plot_fixture() -> serde_json::Value {
+        let mut data = follow_fixture();
+        let sim = crate::simulation_view::ReportSimulation {
+            result: Ok(crate::worker::SimData {
+                times: vec![0.0, 1.0, 2.0, 2.0, 3.0],
+                names: vec!["n".to_owned(), "big".to_owned()],
+                data: vec![vec![0.1, 0.5, 0.99, 1.0, 1.5], vec![500.0; 5]],
+                n_states: 1,
+                is_state: vec![true, false],
+                state_coordinate: vec![None, None],
+                has_discontinuities: false,
+                solver_steps: Vec::new(),
+                t_end: 3.0,
+                tolerance: None,
+                termination: None,
+            }),
+            settings: None,
+        };
+        data["simulation"] = crate::simulation_view::to_json(Some(&sim), None);
+        data["source_panel"] =
+            source_panel_json("M.mo", "model M\n  der(n) = n;\n  big = 500;\nend M;\n");
+        data
+    }
+
+    /// **A plot stop is checked against the run, and so are the numbers and source
+    /// links in any stop's prose** (Doug, 2026-12-17: a narrated tour of a run). The
+    /// window may follow an event the run located; every curve must be the run's; and a
+    /// refusal names each stop and each mark that failed.
+    #[test]
+    fn a_plot_stop_is_checked_against_the_run() {
+        let mut data = plot_fixture();
+        let good = walk_of(serde_json::json!([
+            { "stage": "simulation",
+              "plot": { "show": ["n"], "from": "first(n >= 1) - 1", "to": "end" },
+              "text": "It crosses 1 at t = {{first(n >= 1)}}.",
+              "why": "Because [[src: der(n) = n]]." },
+            { "stage": "flatten", "path": ["variables", "x"],
+              "text": "Peak {{max(n):.1}}." },
+        ]));
+        attach_walk(&mut data, &good).expect("every stop resolves");
+        let stop = &data["walk"]["stops"][0];
+        assert_eq!(
+            stop["plot"],
+            serde_json::json!({ "show": ["n"], "from": 1.0, "to": 3.0 })
+        );
+        assert_eq!(stop["html"], "<p>It crosses 1 at t = 2.</p>");
+        assert!(
+            stop["why_html"]
+                .as_str()
+                .unwrap()
+                .contains("data-line=\"2\"")
+        );
+        assert_eq!(data["walk"]["stops"][1]["html"], "<p>Peak 1.5.</p>");
+
+        let bad = walk_of(serde_json::json!([
+            { "stage": "simulation", "plot": { "show": ["n", "gone"] }, "text": "a" },
+            { "stage": "simulation", "plot": { "show": ["n"], "from": "5" }, "text": "b" },
+            { "stage": "simulation", "text": "no plot" },
+            { "stage": "flatten", "path": ["variables", "x"], "plot": { "show": ["n"] }, "text": "c" },
+            { "stage": "flatten", "path": ["variables", "x"], "text": "{{first(n > 9)}} [[src: n]]" },
+        ]));
+        let error = attach_walk(&mut plot_fixture(), &bad).unwrap_err();
+        for says in [
+            "stop 1: no variable [\"gone\"]",
+            "stop 2: the window 5 to 3",
+            "stop 3: a `simulation` stop needs a `plot`",
+            "stop 4: a plot stop is a `simulation` stop",
+            "stop 5: `{{first(n > 9)}}`: `n` is never > 9",
+            "stop 5: `[[src: n]]`: on 2 lines",
+        ] {
+            assert!(error.contains(says), "{says}\nin:\n{error}");
+        }
+        let mut no_run = follow_fixture();
+        let error = attach_walk(
+            &mut no_run,
+            &walk_of(serde_json::json!([
+                { "stage": "simulation", "plot": { "show": ["n"] }, "text": "a" }
+            ])),
+        )
+        .unwrap_err();
+        assert!(error.contains("no successful run"), "{error}");
+    }
+
+    /// **A plot stop on the page**, in real Chromium: ▶ opens the Simulation tab's plots
+    /// with only the stop's curves on (the legend says so), the window set, and the
+    /// vertical span fitted to them — `n` fills the plot rather than lying flat under
+    /// `big`. The Why is shown open beneath the prose, and its source link lights its
+    /// line. Must-fire: a stop that set up nothing leaves every one of these unchanged.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_page_walks_to_a_plot_stop() {
+        let mut data = plot_fixture();
+        let walk = walk_of(serde_json::json!([
+            { "stage": "simulation",
+              "plot": { "show": ["n"], "from": "1", "to": "3" },
+              "text": "Watch `n`.",
+              "why": "It grows: [[src: der(n) = n]]." },
+        ]));
+        attach_walk(&mut data, &walk).unwrap();
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const panel = document.querySelector('.walk');
+          panel.querySelector('button[title="Next stop"]').click(); await wait(50);
+          out.where = panel.querySelector('.walk-where').textContent;
+          const sim = document.querySelector('.sim');
+          out.visible = !!sim && sim.offsetParent !== null;
+          out.off = [...document.querySelectorAll('.sim-legend-items span.off')].map((s) => s.dataset.name);
+          out.on = [...document.querySelectorAll('.sim-legend-items span:not(.off)')].map((s) => s.dataset.name);
+          // The y-axis labels of the trajectory plot: fitted to n (0.1 to 1.5), not to 500.
+          const plot = sim.querySelector('.sim-plot');
+          out.y_labels = [...plot.querySelectorAll('.axis text')].map((t) => t.textContent);
+          // The x axis starts at the window, not at the run's start.
+          const why = panel.querySelector('details.walk-why');
+          out.why_open = !!why && why.open;
+          const link = panel.querySelector('a.walk-src');
+          link.click(); await wait(20);
+          const lit = document.querySelector('.sp-line.lit');
+          out.lit = lit ? lit.textContent : null;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["where"], "Simulation: n, t = 1 to 3");
+        assert_eq!(out["visible"], true, "the plots are on screen");
+        assert_eq!(out["on"], serde_json::json!(["n"]));
+        assert_eq!(out["off"], serde_json::json!(["big"]));
+        let labels: Vec<&str> = out["y_labels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v.as_str())
+            .collect();
+        assert!(labels.contains(&"1"), "n's scale: {labels:?}");
+        assert!(
+            !labels.iter().any(|l| l.starts_with("500")),
+            "not big's: {labels:?}"
+        );
+        // Fitted to n inside the window (0.5 to 1.5), not over the whole run, where n
+        // starts at 0.1 and the axis would reach down to 0.
+        assert!(!labels.contains(&"0"), "fitted to the window: {labels:?}");
+        assert!(
+            labels.first() == Some(&"1"),
+            "the time axis starts at the window: {labels:?}"
+        );
+        assert_eq!(out["why_open"], true);
+        assert!(
+            out["lit"]
+                .as_str()
+                .is_some_and(|l| l.contains("der(n) = n")),
+            "the source link lit its line: {}",
+            out["lit"]
         );
     }
 
