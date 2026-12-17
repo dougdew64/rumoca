@@ -62,15 +62,7 @@ impl AliasPlan {
 /// This is the solve path's quotient: with a [`crate::preparation_trace`] scope
 /// open it records the classes it finds and every refusal.
 pub fn quotient_aliases(model: &dae::Dae) -> Result<Option<dae::Dae>, StructuralError> {
-    if crate::preparation_trace::capturing() {
-        // `report_in` derives the classes with the same functions the plan
-        // below uses, on the same input; it is how this crate names a quotient.
-        crate::preparation_trace::emit(crate::preparation_trace::PreparationEvent::AliasQuotient {
-            scope: QuotientScope::Source,
-            report: report::report_in(model, QuotientScope::Source),
-        });
-    }
-    quotient_aliases_observed(model, &mut super::observation::AmbientReduction)
+    quotient_aliases_observed(model, &mut super::observation::AmbientReduction, true)
 }
 
 /// [`quotient_aliases`] paired with the owned records of every class it left
@@ -82,16 +74,25 @@ pub fn inspect_quotient_aliases(
     super::ReductionReport,
 ) {
     let mut recorder = super::observation::ReductionRecorder::default();
-    let result = quotient_aliases_observed(model, &mut recorder);
+    let result = quotient_aliases_observed(model, &mut recorder, false);
     let report = recorder.finish(result.is_err());
     (result, report)
 }
 
+/// `traced` records the applied quotient in an open [`crate::preparation_trace`]
+/// scope, as [`quotient_aliases`] does.
 fn quotient_aliases_observed(
     model: &dae::Dae,
     observer: &mut impl super::observation::ReductionObserver,
+    traced: bool,
 ) -> Result<Option<dae::Dae>, StructuralError> {
-    let plan = model.inspect(|view| derive_plan_observed(view, QuotientScope::Source, observer));
+    let plan = model.inspect(|view| {
+        let derived = derive_quotient(view, QuotientScope::Source);
+        if traced {
+            derived.trace(view, QuotientScope::Source);
+        }
+        derived.observe_refusals(QuotientScope::Source, observer)
+    });
     if plan.is_empty() {
         return Ok(None);
     }
@@ -128,18 +129,11 @@ pub fn quotient_formal_aliases(
     else {
         return Ok(prepared);
     };
-    if crate::preparation_trace::capturing() {
-        crate::preparation_trace::emit(crate::preparation_trace::PreparationEvent::AliasQuotient {
-            scope: QuotientScope::FormalDerivatives,
-            report: report::report_in(dae, QuotientScope::FormalDerivatives),
-        });
-    }
     let plan = dae.inspect(|view| {
-        derive_plan_observed(
-            view,
-            QuotientScope::FormalDerivatives,
-            &mut super::observation::AmbientReduction,
-        )
+        let scope = QuotientScope::FormalDerivatives;
+        let derived = derive_quotient(view, scope);
+        derived.trace(view, scope);
+        derived.observe_refusals(scope, &mut super::observation::AmbientReduction)
     });
     if plan.is_empty() {
         return Ok(prepared);
@@ -160,30 +154,71 @@ pub(super) fn derive_plan(view: dae::DaeView<'_>) -> AliasPlan {
 
 /// Derive one application of the quotient, reporting every class it leaves
 /// unchanged and why.
+#[cfg(test)]
 fn derive_plan_observed(
     view: dae::DaeView<'_>,
     scope: QuotientScope,
     observer: &mut impl super::observation::ReductionObserver,
 ) -> AliasPlan {
+    derive_quotient(view, scope).observe_refusals(scope, observer)
+}
+
+/// One application of the quotient: every class it considered with its
+/// representative or the reason it stays unchanged, and the plan those
+/// representatives produce — the plan the rebuild applies.
+pub(super) struct DerivedQuotient {
+    classes: Vec<(AliasClass, Result<u32, AliasRefusal>)>,
+    plan: AliasPlan,
+}
+
+impl DerivedQuotient {
+    /// Report every class unchanged to `observer`, in class order, and yield the
+    /// plan to apply.
+    fn observe_refusals(
+        self,
+        scope: QuotientScope,
+        observer: &mut impl super::observation::ReductionObserver,
+    ) -> AliasPlan {
+        for (class, chosen) in &self.classes {
+            if let Err(reason) = chosen {
+                observer.observe(super::observation::ReductionEvent::AliasClassUnchanged {
+                    scope,
+                    members: &class.members,
+                    reason: *reason,
+                });
+            }
+        }
+        self.plan
+    }
+
+    /// Record this application in an open [`crate::preparation_trace`] scope. The
+    /// report is read from this derivation's plan, the one the rebuild applies, so
+    /// the trace cannot describe a different quotient from the one that ran.
+    fn trace(&self, view: dae::DaeView<'_>, scope: QuotientScope) {
+        if crate::preparation_trace::capturing() {
+            crate::preparation_trace::emit_alias_quotient(scope, report::report_of(view, self));
+        }
+    }
+}
+
+/// Derive one application of the quotient admitted by `scope`.
+fn derive_quotient(view: dae::DaeView<'_>, scope: QuotientScope) -> DerivedQuotient {
     let members = member_facts(view);
-    let classes = alias_classes(view, &members, scope);
     let mut plan = AliasPlan {
         substitutions: vec![None; view.variable_count()],
         definitions: BTreeMap::new(),
     };
-    for class in &classes {
-        match representative(class, &members) {
-            Ok(representative) => quotient_class(class, representative, &members, &mut plan),
-            Err(reason) => {
-                observer.observe(super::observation::ReductionEvent::AliasClassUnchanged {
-                    scope,
-                    members: &class.members,
-                    reason,
-                })
+    let classes = alias_classes(view, &members, scope)
+        .into_iter()
+        .map(|class| {
+            let chosen = representative(&class, &members);
+            if let Ok(representative) = chosen {
+                quotient_class(&class, representative, &members, &mut plan);
             }
-        }
-    }
-    plan
+            (class, chosen)
+        })
+        .collect();
+    DerivedQuotient { classes, plan }
 }
 
 /// Every alias class of `view` admitted by `scope`.

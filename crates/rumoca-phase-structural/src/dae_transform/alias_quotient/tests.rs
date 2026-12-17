@@ -492,3 +492,71 @@ fn a_retained_manifold_expression_is_replayed_onto_the_quotient() {
         );
     });
 }
+
+/// **The traced report is the plan the quotient applied** (`hrw/docs/tech-debt.md`,
+/// 2026-11-28 #3): each member the report names eliminated is one the plan substitutes,
+/// onto the same representative with the same sign, the plan substitutes no other, and
+/// the class the plan refused is reported unchanged with its reason.
+#[test]
+fn the_traced_report_names_the_plan_the_quotient_applied() {
+    // a = -c and c = -b quotient onto a; x = d is refused (d is seeded, x a state).
+    let source = fixture(&[
+        &[(A, false), (C, false)],
+        &[(C, false), (B, false)],
+        &[(X, false), (D, true)],
+    ]);
+    let (result, events) = crate::preparation_trace::capture(|| quotient_aliases(&source));
+    assert!(matches!(result, Ok(Some(_))), "a = b = -c is quotiented");
+    let reports = events
+        .iter()
+        .filter_map(|event| match event {
+            crate::preparation_trace::PreparationEvent::AliasQuotient { report, chart, .. } => {
+                assert_eq!(*chart, None, "a source quotient prepares no chart");
+                Some(report)
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let [report] = reports.as_slice() else {
+        panic!("one quotient ran, so one is recorded: {reports:?}");
+    };
+    let name = |ordinal: u32| {
+        source.inspect(|view| {
+            let id = view.variable_id(ordinal as usize).unwrap();
+            view.variable(id).unwrap().name().to_string()
+        })
+    };
+    let plan = source.inspect(derive_plan);
+    let applied = (0..plan.substitutions.len() as u32)
+        .filter_map(|member| {
+            let substitution = plan.substitutions[member as usize]?;
+            Some((
+                name(member),
+                name(substitution.representative),
+                substitution.negated,
+            ))
+        })
+        .collect::<BTreeSet<_>>();
+    let mut reported = BTreeSet::new();
+    let mut refused = Vec::new();
+    for class in &report.classes {
+        match class {
+            AliasClassReport::Quotiented {
+                representative,
+                eliminated,
+                ..
+            } => reported.extend(
+                eliminated
+                    .iter()
+                    .map(|member| (member.name.clone(), representative.clone(), member.negated)),
+            ),
+            AliasClassReport::Unchanged { members, reason } => refused.push((members, *reason)),
+        }
+    }
+    assert_eq!(applied.len(), 2, "b and c are substituted: {applied:?}");
+    assert_eq!(reported, applied);
+    assert_eq!(
+        refused,
+        [(&vec![name(X), name(D)], AliasRefusal::AnchorIsNotState)]
+    );
+}
