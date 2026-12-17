@@ -22,6 +22,7 @@ pub const PLOT_CSS: &str = r#"
 .sim p { margin: 0.25rem 0; }
 .sim .sim-error { color: #d14343; font-family: var(--vscode-editor-font-family, ui-monospace, monospace); white-space: pre-wrap; }
 .sim .sim-warn { color: #d14343; }
+.sim .sim-stop { font-weight: 600; }
 .sim .sim-heading { font-weight: 600; margin-top: 0.75rem; }
 .sim .sim-plot { position: relative; border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px;
   margin: 0.25rem 0 0.5rem; cursor: crosshair; user-select: none; }
@@ -90,6 +91,7 @@ pub const PLOT_JS: &str = r#"
     }
     box.append(el('p', 'rv-weak', sim.settings));
     if (sim.non_finite) box.append(el('p', 'sim-warn', sim.non_finite));
+    if (sim.termination) box.append(el('p', 'sim-stop', sim.termination));
     const times = sim.times;
     const span = sim.x_span || [times[0], times[times.length - 1]];
     const view = { x0: span[0], x1: span[1] };

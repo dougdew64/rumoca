@@ -249,7 +249,17 @@ pub struct SimData {
     /// The tolerance override this run used; `None` when the model's own (or the solver
     /// default) applied.
     pub tolerance: Option<f64>,
+    /// **Rumoca's record of a `terminate()` that ended the run** — when, and the model's
+    /// message — or `None` when the run went to its stop time. Rumoca counts a terminate as
+    /// a normal end, not an error, so without this the run looks finished at `t_end` while
+    /// its samples stop early: Doug, 2026-12-17, scrolled a 300 s run to an empty plot,
+    /// because VoidFeedback terminates at about 72.6 s.
+    pub termination: Option<SimTermination>,
 }
+
+/// Rumoca's record of a run a model ended with `terminate()`, re-exported so the window
+/// can name it without depending on the solver crate.
+pub use rumoca_solver::SimTermination;
 
 impl SimData {
     /// Variables carrying a non-finite value, with how many samples are affected.
@@ -2606,6 +2616,15 @@ impl WorkerState {
             ),
         );
 
+        if let Some(stop) = &res.termination {
+            log(
+                LogLevel::Info,
+                format!(
+                    "the model called terminate() at t = {}: {}",
+                    stop.time, stop.message
+                ),
+            );
+        }
         log(
             LogLevel::Info,
             format!("done ({:.1}ms total)", t0.elapsed().as_secs_f64() * 1000.0),
@@ -2635,6 +2654,7 @@ impl WorkerState {
             solver_steps: solver_steps_from_integrator(solver_steps.as_deref()),
             t_end,
             tolerance: tolerance_override,
+            termination: res.termination,
         })
     }
 

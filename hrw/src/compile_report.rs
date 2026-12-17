@@ -3932,6 +3932,7 @@ pub(crate) mod tests {
                 solver_steps: steps.clone(),
                 t_end: 1.0,
                 tolerance: None,
+                termination: None,
             }),
             settings: None,
         };

@@ -106,6 +106,19 @@ pub(crate) fn x_span(data: &SimData) -> Option<(f64, f64)> {
     (lo.is_finite() && hi.is_finite() && lo < hi).then_some((lo, hi))
 }
 
+/// **A run the model ended with `terminate()`, said where the plots are**: when, and the
+/// model's own message. `None` when the run went to its stop time. Rumoca counts a
+/// terminate as a normal end, so nothing else on either surface would say why the curves
+/// stop short of the stop time.
+pub(crate) fn termination_sentence(data: &SimData) -> Option<String> {
+    let stop = data.termination.as_ref()?;
+    Some(format!(
+        "The model called terminate() at t = {}, before the stop time {}, so the run ends \
+         there: \u{201c}{}\u{201d}",
+        stop.time, data.t_end, stop.message
+    ))
+}
+
 /// What the run used. The report shows it in place of the window's controls; the window
 /// shows it too, on the Simulation tab's Summary.
 pub(crate) fn settings_sentence(t_end: f64, tolerance: Option<f64>) -> String {
@@ -147,6 +160,7 @@ pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
         data.names.len(),
         states,
     )];
+    out.extend(termination_sentence(data));
     let steps = &data.solver_steps;
     if steps.is_empty() {
         out.push(NO_DIAGNOSTICS.to_owned());
@@ -190,7 +204,7 @@ fn finite(v: f64) -> Value {
 /// **The Simulation tab's data for the report.** `not_run` is why there is no run, when
 /// there is none (the compile stopped before solve lowering, say).
 ///
-/// - `settings`, `error`, `non_finite`: sentences, as above.
+/// - `settings`, `error`, `non_finite`, `termination`: sentences, as above.
 /// - `times`, and per series its `name`, its `color` (`colors::series_color`), its
 ///   `values`, and the `segments` it is drawn in (broken at discontinuities when the model
 ///   has them, `worker::discontinuity_segments`).
@@ -208,6 +222,10 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
         });
     };
     let settings = match &sim.result {
+        // A terminated run did not simulate to its stop time, so it is not said to.
+        Ok(data) if data.termination.is_some() => {
+            Some(failed_settings_sentence(data.t_end, data.tolerance))
+        }
         Ok(data) => Some(settings_sentence(data.t_end, data.tolerance)),
         Err(_) => sim
             .settings
@@ -268,6 +286,7 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
         "settings": settings,
         "summary": summary_lines(data),
         "non_finite": non_finite_sentence(data),
+        "termination": termination_sentence(data),
         "times": data.times,
         "legend": legend_heading(series.len()),
         "series": series,
@@ -300,7 +319,56 @@ mod tests {
             solver_steps: steps,
             t_end: 1.0,
             tolerance: Some(1e-6),
+            termination: None,
         }
+    }
+
+    /// **A run the model ended with `terminate()` says so**, with the time and the model's
+    /// message, in the summary and above the plots; and its settings no longer claim it
+    /// simulated to the stop time. A run that went the whole way says nothing of the kind.
+    #[test]
+    fn a_terminated_run_says_where_and_why_it_stopped() {
+        let mut stopped = data(Vec::new());
+        stopped.t_end = 300.0;
+        stopped.termination = Some(crate::worker::SimTermination {
+            time: 72.5,
+            message: "three times its starting power".to_owned(),
+        });
+        let sim = ReportSimulation {
+            result: Ok(stopped.clone()),
+            settings: None,
+        };
+        let j = to_json(Some(&sim), None);
+        let said = j["termination"].as_str().expect("the stop is said");
+        assert!(said.contains("t = 72.5") && said.contains("three times its starting power"));
+        assert!(
+            said.contains("300"),
+            "beside the stop time it fell short of: {said}"
+        );
+        assert!(
+            j["settings"]
+                .as_str()
+                .unwrap()
+                .starts_with("Asked to simulate to t = 300"),
+            "not \"Simulated to\": {}",
+            j["settings"]
+        );
+        assert_eq!(summary_lines(&stopped)[1], said, "the summary says it too");
+
+        let whole = to_json(
+            Some(&ReportSimulation {
+                result: Ok(data(Vec::new())),
+                settings: None,
+            }),
+            None,
+        );
+        assert!(whole["termination"].is_null());
+        assert!(
+            whole["settings"]
+                .as_str()
+                .unwrap()
+                .starts_with("Simulated to")
+        );
     }
 
     /// **The run's data, with its sentences**: the settings the run used, the
