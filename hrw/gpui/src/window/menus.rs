@@ -55,7 +55,7 @@ impl HrwWindow {
     }
 
     pub(super) fn menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let can_reload = self.session.asked.is_some() && !self.session.compiling;
+        let can_reload = self.can_reload();
         let mut file = vec![
             Self::entry(
                 "open",

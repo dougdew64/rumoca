@@ -2,7 +2,7 @@
 //! and nothing here carries a link out: each window does that in its own way.
 //!
 //! These were in `App` until 2026-12-10, when the GPUI window (`hrw/gpui`) needed them
-//! too. Their tests are still in `src/app/tests.rs`.
+//! too. Their tests are in `src/links/tests.rs`.
 
 use std::path::Path;
 
@@ -367,9 +367,9 @@ pub enum HrwLink {
     /// A `hrw://settings` would have been shorter and would have left the other two
     /// windows exactly as unreachable — the shape this repository keeps paying for, an
     /// exhaustive-list-written-when-there-was-one-thing. [`FloatingWindow::ALL`] is the
-    /// roster, `requires_specimen` and `leaves_hrw` match on it exhaustively, and
-    /// `every_floating_window_is_reachable_by_link` fails by name for a fourth window
-    /// that forgets to join.
+    /// roster, `requires_specimen` matches on the link exhaustively, and the
+    /// window's `every_dialog_opens_fits_and_closes` (`gpui/tests/window.rs`) opens each
+    /// by its link, so a window that forgets to join fails by name.
     ///
     /// **Opening only, never closing.** Same decision as [`Self::ArmBreakpoint`]: a
     /// toggle makes the second click of a two-link sequence undo the first, and a
@@ -380,7 +380,7 @@ pub enum HrwLink {
 /// **HRW's floating windows, as a roster** — every window opened from the menu bar
 /// rather than laid out in a panel.
 ///
-/// Exists so [`HrwLink::OpenWindow`] can name one. The three are chrome rather than
+/// Exists so [`HrwLink::OpenWindow`] can name one. They are chrome rather than
 /// views of a model, which is why they were the last thing in HRW unreachable by a link
 /// and therefore invisible to the screenshot instrument.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

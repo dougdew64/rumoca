@@ -439,6 +439,17 @@ enum CompileTarget<'a> {
     Library(&'a str),
 }
 
+impl CompileTarget<'_> {
+    /// The path every reply about this target carries: the file, or the qualified
+    /// name as a path. The window matches replies (and log lines) to its model by it.
+    fn id(&self) -> PathBuf {
+        match self {
+            CompileTarget::File(p) => p.to_path_buf(),
+            CompileTarget::Library(n) => PathBuf::from(n),
+        }
+    }
+}
+
 /// A resolved compile target: where the source is, and what to call the model.
 struct Located {
     uri: String,
@@ -1305,6 +1316,15 @@ pub struct LogEntry {
     /// Maintained by [`make_log`] from the `StageStart`/`StageEnd` stream itself, so
     /// no call site passes it and none can get it wrong.
     pub depth: u8,
+    /// The model the worker was working on when it wrote this: the path a reply about
+    /// it carries (`CompileProgress`, `Compiled`, `Simulated` — a file, or a library
+    /// model's qualified name as a path). `None` for a line about no model.
+    ///
+    /// **Why the entry says (2026-12-16).** A compile keeps logging after the reader
+    /// has opened another model, and the window cleared its log on opening it, so the
+    /// old compile's lines landed under the new model's name. With this the window
+    /// keeps only lines about the model on screen.
+    pub model: Option<PathBuf>,
 }
 
 /// Severity / category of a log entry. The UI uses this to pick colours and
@@ -1601,6 +1621,16 @@ fn panicked_compile(path: PathBuf, note: &str) -> FromWorker {
     }
 }
 
+impl PanicReply {
+    /// The model the panicking request was about, as its reply names it.
+    fn model(&self) -> Option<PathBuf> {
+        match self {
+            Self::Compiled(path) | Self::Simulated(path) => Some(path.clone()),
+            Self::Libraries | Self::DefTree(_) | Self::Silent(_) => None,
+        }
+    }
+}
+
 /// Turn a caught panic into the answer its request is owed.
 fn panic_response(reply: PanicReply, note: &str) -> Option<FromWorker> {
     match reply {
@@ -1723,6 +1753,7 @@ impl Worker {
                                 level: LogLevel::Error,
                                 message: note.clone(),
                                 depth: 0,
+                                model: reply.model(),
                             }));
                             state = WorkerState::new();
                             panic_response(reply, &note)
@@ -2037,9 +2068,11 @@ fn memoised_by_fingerprint<T: Clone>(
 
 /// Build a logging closure that wraps `emit` with elapsed-time tracking.
 /// Both `compile()` and `simulate()` use the same pattern: a local closure
-/// that attaches a timestamp to each log entry.
+/// that attaches a timestamp to each log entry, and the model it is about
+/// ([`LogEntry::model`]).
 fn make_log<'a>(
     t0: &'a std::time::Instant,
+    model: PathBuf,
     emit: &'a impl Fn(FromWorker),
 ) -> impl Fn(LogLevel, String) + 'a {
     // **Nesting is derived, not declared.** Every entry between a `StageStart` and
@@ -2080,6 +2113,7 @@ fn make_log<'a>(
             level,
             message: msg,
             depth: depth.get(),
+            model: Some(model.clone()),
         }));
         if level == LogLevel::StageStart {
             depth.set(depth.get().saturating_add(1));
@@ -2224,7 +2258,7 @@ impl WorkerState {
     ) -> Result<SimData, String> {
         use std::time::Instant;
         let t0 = Instant::now();
-        let log = make_log(&t0, emit);
+        let log = make_log(&t0, target.id(), emit);
 
         log(LogLevel::Info, format!("simulating {model} to t={t_end}"));
 
@@ -2903,7 +2937,7 @@ impl WorkerState {
     ) -> FromWorker {
         use std::time::Instant;
         let t0 = Instant::now();
-        let log = make_log(&t0, emit);
+        let log = make_log(&t0, target.id(), emit);
 
         // **This run shows this run's traces, and no others.**
         //
@@ -3035,10 +3069,7 @@ impl WorkerState {
         // then discarded as stale: the log showed the work happening, no stage
         // ever landed, and the spinner span forever. The worker was inconsistent
         // with itself, and only the success path was wrong.
-        let report_path = match target {
-            CompileTarget::File(p) => p.to_path_buf(),
-            CompileTarget::Library(n) => PathBuf::from(n),
-        };
+        let report_path = target.id();
         // **Read from disk, not from `source`, and this is not an oversight.**
         //
         // Rumoca stores source-root documents with **empty content** —
@@ -5970,8 +6001,8 @@ fn incidence_to_json<'dae>(
     //
     // **And through the row's OWNER, since 2026-12-09.** An `EquationRef` is a
     // scalar row, not an equation index, so `continuous_equation(eq.0)` was the
-    // same mistake one level down: a structured family (or an array residual)
-    // owns several rows, and every row after it no longer matches its equation's
+    // same mistake one level down: a structured family owns several rows, and
+    // every row after it no longer matches its equation's
     // index. CartesianPendulum's prepared system lost the text of its four
     // `$state_coordinates` rows that way, and ArrayFamily's every row.
     let eq_text = |eq: &rumoca_phase_structural::EquationRef| {

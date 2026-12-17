@@ -6,26 +6,63 @@
 //! element for each is out of the question, so the picture is one `canvas` that paints the
 //! cells on screen, and the pointer's position is turned back into a cell by arithmetic
 //! (`Camera::units`).
+//!
+//! **The painting calls**, met here first:
+//! - `window.paint_quad(fill(bounds, colour))` paints a rectangle; `outline(…)` paints only
+//!   its border, and `.corner_radii(r)` rounds it (a square with radius half its side is a
+//!   circle).
+//! - `window.text_system().shape_line(text, size, runs, None)` lays out one line of text
+//!   and says how wide it is; `.paint(at, …)` then draws it. Shaping is how a width is
+//!   measured before anything is drawn.
+//! - `window.with_content_mask(Some(ContentMask { bounds }), |window| …)` clips: whatever
+//!   the closure paints outside `bounds` is not shown, so a picture never spills over the
+//!   pane around it.
 
 use gpui::{
-    Bounds, ContentMask, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Rgba,
-    ScrollEvent, Size, TextAlign, TextRun, Window, canvas, div, fill, font, outline, point, px,
-    rgb, size,
+    Bounds, ContentMask, MouseButton, Pixels, Point, Rgba, ShapedLine, Size, TextAlign, TextRun,
+    Window, canvas, div, fill, font, outline, point, px, rgb, size,
 };
 use hrw::bridge::Seg;
 use hrw::colors;
 
-use super::camera::Camera;
+use super::camera::{Camera, pan_and_zoom};
 use super::*;
 
-/// Cells get a grid from this many pixels across, and names from this many.
 /// The least height a picture is drawn in, at the normal text size.
 pub(crate) const LEAST_PICTURE: f32 = 200.0;
-const GRID_FROM: f32 = 6.0;
-const NAMES_FROM: f32 = 16.0;
+/// Cells get grid lines from this many screen pixels across, and names from this many
+/// (times the text size). They are Rust's, so the report's matrices change at the same
+/// sizes.
+const GRID_FROM: f32 = hrw::report_matrix::GRID_FROM;
+const NAMES_FROM: f32 = hrw::report_matrix::NAMES_FROM;
+/// The names' text size, in pixels at the normal text size.
 const NAME_SIZE: f32 = 11.0;
 /// The height of one line of column names.
 const LEVEL: f32 = 14.0;
+/// Column names stand in at most this many lines; past that, neighbours may touch.
+const MOST_LEVELS: usize = 12;
+/// The least room between two column names on one line, in pixels.
+const NAME_SPACING: f32 = 10.0;
+/// The room left beside the names, in pixels; and the margin when no names are drawn.
+const NAME_GAP: f32 = 16.0;
+const NO_NAMES_MARGIN: f32 = 12.0;
+/// A filled cell is drawn this far in from each side, in cells, so neighbours stay apart.
+const CELL_INSET: f32 = 0.08;
+/// The dot on a matched cell: its radius, in cells.
+const MATCH_DOT: f32 = 0.2;
+/// The spy-plot's diagonal cells are drawn this far in from each side, in cells.
+const DIAGONAL_INSET: f32 = 0.12;
+/// Outline widths, in pixels: a scalar block, and a coupled, hovered or followed one.
+const THIN: f32 = 1.5;
+const THICK: f32 = 2.5;
+/// A hovered or followed spy-plot block is outlined this far outside it, in cells.
+const RING: f32 = 0.04;
+/// How strong the replay's pattern is under a frame's marks, and the bands of Incidence.
+const REPLAY_PATTERN: f32 = 0.4;
+const UNMATCHED_BAND: f32 = 0.15;
+const HOVER_BAND: f32 = 0.12;
+/// A link to an equation shows its cell at least this many pixels across.
+const AIM_SCALE: f32 = 24.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -45,8 +82,8 @@ struct Block {
     tip: Vec<(String, String)>,
 }
 
-/// One mark of a replay's frame.
-#[derive(Debug, Clone)]
+/// One mark of a replay's frame, as `hrw::matrix_marks::Mark::to_json` writes it.
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Mark {
     Row(usize, Rgba),
     Cell(usize, usize, f32, Rgba),
@@ -79,6 +116,15 @@ impl Mark {
     }
 }
 
+/// How wide the widest names are on screen, in pixels, at one text size.
+#[derive(Default)]
+struct NameWidths {
+    /// The text size they were measured at; `None` before the first measurement.
+    text: Option<f32>,
+    rows: f32,
+    columns: f32,
+}
+
 /// One painted matrix.
 pub struct Picture {
     kind: Kind,
@@ -94,6 +140,8 @@ pub struct Picture {
     outlines: Vec<(Bounds<f32>, bool)>,
     row_names: Vec<SharedString>,
     column_names: Vec<SharedString>,
+    /// Measured before the margin is made, and used again to draw the names in it.
+    name_widths: NameWidths,
     /// The equation and the unknown in full, for the pointer.
     equations: Vec<(String, String)>,
     unknowns: Vec<String>,
@@ -115,8 +163,6 @@ pub struct Picture {
 impl Picture {
     fn new(kind: Kind, m: &Value, path: Vec<Seg>) -> Self {
         let spy = kind == Kind::Spy;
-        let rows = number(if spy { &m["n"] } else { &m["n_equations"] });
-        let columns = number(if spy { &m["n"] } else { &m["n_unknowns"] });
         let equations = items(&m["equations"]);
         let indices = |v: &Value| items(v).iter().map(number).collect::<Vec<_>>();
         let cells: Vec<(Vec<usize>, Option<usize>)> = equations
@@ -126,12 +172,14 @@ impl Picture {
                 (indices(&e["unknown_columns"]), matched)
             })
             .collect();
-        let mut unmatched = vec![kind == Kind::Incidence; columns];
-        for column in cells.iter().filter_map(|(_, matched)| *matched) {
-            if let Some(unmatched) = unmatched.get_mut(column) {
-                *unmatched = false;
-            }
-        }
+        // Each row is painted from its entry in `equations`, so there are never more rows
+        // than entries. A spy-plot has none: it is painted from its blocks.
+        let rows = if spy {
+            number(&m["n"])
+        } else {
+            number(&m["n_equations"]).min(cells.len())
+        };
+        let columns = number(if spy { &m["n"] } else { &m["n_unknowns"] });
         let outlines = items(&m["blt_blocks"]).iter().filter_map(|b| {
             let (r, c) = (indices(&b["equations"]), indices(&b["unknowns"]));
             let (r0, r1) = (*r.iter().min()? as f32, *r.iter().max()? as f32 + 1.0);
@@ -157,11 +205,12 @@ impl Picture {
             columns,
             caption: m["caption"].as_str().map(str::to_owned),
             problems: strings(&m["problems"]),
-            unmatched_columns: (0..columns).filter(|c| unmatched[*c]).collect(),
+            unmatched_columns: unmatched_columns(kind, columns, &cells),
             blocks: blocks.collect(),
             outlines: outlines.collect(),
             row_names: names("rows"),
             column_names: names("cols"),
+            name_widths: NameWidths::default(),
             equations: if replay {
                 let names = strings(&m["equation_names"]).into_iter();
                 names.map(|name| (name, String::new())).collect()
@@ -196,6 +245,21 @@ impl Picture {
         self.marks = marks;
     }
 
+    /// The column lit for the followed variable: Incidence's and a replay's `follow` give
+    /// each name its column. `None` when nothing is followed, or the name has no column.
+    fn followed_column(&self) -> Option<usize> {
+        let name = self.followed.as_deref()?;
+        self.follow[name].as_u64().map(|c| c as usize)
+    }
+
+    /// The spy-plot blocks lit for the followed variable, by their place in `blocks`.
+    fn followed_blocks(&self) -> Vec<usize> {
+        match self.followed.as_deref() {
+            Some(name) => items(&self.follow[name]).iter().map(number).collect(),
+            None => Vec::new(),
+        }
+    }
+
     fn block_at(&self, row: usize, column: usize) -> Option<&Block> {
         let inside = |b: &&Block, i: usize| (b.start..b.start + b.size).contains(&i);
         self.blocks
@@ -227,7 +291,8 @@ impl Picture {
         Some(path)
     }
 
-    /// What the pointer shows for a cell, as `(kind, text)` lines.
+    /// What the pointer shows for a cell, as `(kind, text)` lines: the lines the report's
+    /// matrix shows (`hrw::report_matrix`'s `tipFor`).
     pub fn says((row, column): (usize, usize), of: &Self) -> Vec<(String, String)> {
         if of.kind == Kind::Spy {
             return of
@@ -246,17 +311,19 @@ impl Picture {
         let unknown = of.unknowns.get(column).map_or("?", String::as_str);
         let mut out = Vec::new();
         if of.kind == Kind::Incidence {
-            let filled = of.cells[row].0.contains(&column);
+            let filled = of.cells.get(row).is_some_and(|(c, _)| c.contains(&column));
             out.push(line(
                 "strong",
                 &said(if filled { "filled" } else { "empty" }),
             ));
+            out.push(line("separator", ""));
         }
         out.push(line("weak", &said("row")));
         out.push(line("mono", shown));
         if !label.is_empty() && label != *shown {
             out.push(line("weak", &label));
         }
+        out.push(line("space", ""));
         out.push(line("weak", &said("col")));
         out.push(line("mono", unknown));
         out
@@ -269,31 +336,48 @@ impl Picture {
         };
         self.aimed = Some(row);
         let column = matched.unwrap_or(0) as f32;
-        self.camera.aim(column + 0.5, row as f32 + 0.5, 24.0);
+        self.camera.aim(column + 0.5, row as f32 + 0.5, AIM_SCALE);
         true
     }
 
     // ---- Painting ----
 
+    /// Measure the widest row name and column name, once for each text size. The margin
+    /// is made from these widths, and the names are then drawn in it, so the two agree.
+    fn measure_names(&mut self, window: &Window) {
+        if self.name_widths.text == Some(self.text) {
+            return;
+        }
+        let text = self.text;
+        let widest = |names: &[SharedString]| {
+            let width = |name: &SharedString| {
+                f32::from(shape_name(name, rgb(theme::WEAK), text, window).width)
+            };
+            names.iter().map(width).fold(0.0, f32::max)
+        };
+        self.name_widths = NameWidths {
+            text: Some(text),
+            rows: widest(&self.row_names),
+            columns: widest(&self.column_names),
+        };
+    }
+
     /// The room the names need: rows' to the left, columns' in lines above.
     fn margin(&self, scale: f32) -> Size<f32> {
         if scale < NAMES_FROM * self.text {
-            return size(12.0, 12.0);
+            return size(NO_NAMES_MARGIN, NO_NAMES_MARGIN);
         }
-        let longest = |names: &[SharedString]| {
-            let letters = names.iter().map(|n| n.chars().count()).max().unwrap_or(0);
-            letters as f32 * NAME_SIZE * self.text * 0.56
-        };
-        let levels = levels(longest(&self.column_names), scale);
+        let levels = levels(self.name_widths.columns, scale);
         size(
-            longest(&self.row_names) + 16.0,
-            levels as f32 * LEVEL * self.text + 16.0,
+            self.name_widths.rows + NAME_GAP,
+            levels as f32 * LEVEL * self.text + NAME_GAP,
         )
     }
 
     fn paint(&mut self, pane: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let whole = size(self.columns as f32, self.rows as f32);
         self.text = theme::scale(window);
+        self.measure_names(window);
         let mut camera = self.camera.clone();
         camera.settle(pane, whole, |scale| self.margin(scale));
         self.camera = camera;
@@ -334,8 +418,8 @@ impl Picture {
             (area, area.size.width / 2.0)
         };
 
-        window.paint_quad(fill(camera.area(0.0, 0.0, wide, high), rgb(0x161616)));
-        let unmatched = band(theme::tint(colors::UNMATCHED_BAND), 0.15);
+        window.paint_quad(fill(camera.area(0.0, 0.0, wide, high), rgb(theme::CANVAS)));
+        let unmatched = band(theme::tint(colors::UNMATCHED_BAND), UNMATCHED_BAND);
         if self.kind == Kind::Incidence {
             for r in rows.clone().filter(|r| self.cells[*r].1.is_none()) {
                 window.paint_quad(fill(row_band(r), unmatched));
@@ -351,8 +435,7 @@ impl Picture {
         if let Some(row) = self.aimed {
             window.paint_quad(fill(row_band(row), theme::jump_fill()));
         }
-        let followed = self.followed.as_ref().map(|name| &self.follow[name]);
-        let followed_column = followed.and_then(Value::as_u64).map(|c| c as usize);
+        let followed_column = self.followed_column();
         // On a replay the followed column goes over the frame's marks; here, under them.
         if self.kind == Kind::Incidence
             && let Some(c) = followed_column
@@ -362,12 +445,12 @@ impl Picture {
         if self.kind == Kind::Incidence
             && let Some((r, c)) = hovered
         {
-            let cross = band(theme::tint(colors::INCIDENCE_HOVER), 0.12);
+            let cross = band(theme::tint(colors::INCIDENCE_HOVER), HOVER_BAND);
             window.paint_quad(fill(row_band(r), cross));
             window.paint_quad(fill(column_band(c), cross));
         }
         if camera.scale >= GRID_FROM {
-            let line = rgb(0x2c2c2c);
+            let line = rgb(theme::GRID);
             let one = px(1.0);
             for c in columns.start..=columns.end {
                 let mut area = camera.area(c as f32, 0.0, 0.0, high);
@@ -382,12 +465,16 @@ impl Picture {
         }
 
         if self.kind == Kind::Spy {
-            self.paint_blocks(hovered, followed, &rows, window);
+            self.paint_blocks(hovered, &rows, window);
             return;
         }
         let plain = band(
             theme::tint(colors::INCIDENCE_CELL),
-            if self.kind == Kind::Replay { 0.4 } else { 1.0 },
+            if self.kind == Kind::Replay {
+                REPLAY_PATTERN
+            } else {
+                1.0
+            },
         );
         let lit = theme::tint(colors::INCIDENCE_HOVER);
         for r in rows.clone() {
@@ -397,14 +484,14 @@ impl Picture {
                 } else {
                     plain
                 };
-                window.paint_quad(fill(cell(r, *c, 0.08), colour));
+                window.paint_quad(fill(cell(r, *c, CELL_INSET), colour));
             }
         }
         if self.kind == Kind::Incidence {
             let marker = theme::tint(colors::MATCHED_MARKER);
             for r in rows.clone() {
                 if let Some(c) = self.cells[r].1 {
-                    let (area, radius) = dot(r, c, 0.2);
+                    let (area, radius) = dot(r, c, MATCH_DOT);
                     window.paint_quad(fill(area, marker).corner_radii(radius));
                 }
             }
@@ -413,12 +500,9 @@ impl Picture {
             let (at, of) = (area.origin, area.size);
             let area = camera.area(at.x, at.y, of.width, of.height);
             let colour = theme::tint(colors::BLT_BOUNDARY);
+            let width = if *coupled { THICK } else { THIN };
             window.paint_quad(
-                outline(area, colour, gpui::BorderStyle::Solid).border_widths(px(if *coupled {
-                    2.5
-                } else {
-                    1.5
-                })),
+                outline(area, colour, gpui::BorderStyle::Solid).border_widths(px(width)),
             );
         }
         for mark in &self.marks {
@@ -448,7 +532,6 @@ impl Picture {
     fn paint_blocks(
         &self,
         hovered: Option<(usize, usize)>,
-        followed: Option<&Value>,
         rows: &Range<usize>,
         window: &mut Window,
     ) {
@@ -465,10 +548,11 @@ impl Picture {
             if block.coupled {
                 let area = boxed(block, 0.0);
                 window.paint_quad(fill(area, theme::tint(colors::coupled_fill())));
-                window.paint_quad(outline(area, coupled, solid).border_widths(px(1.5)));
+                window.paint_quad(outline(area, coupled, solid).border_widths(px(THIN)));
             }
             for i in block.start..block.start + block.size {
-                let mut area = camera.area(i as f32 + 0.12, i as f32 + 0.12, 0.76, 0.76);
+                let (at, side) = (i as f32 + DIAGONAL_INSET, 1.0 - 2.0 * DIAGONAL_INSET);
+                let mut area = camera.area(at, at, side, side);
                 area.size.width = area.size.width.max(px(1.0));
                 area.size.height = area.size.height.max(px(1.0));
                 window.paint_quad(fill(area, matched));
@@ -476,12 +560,12 @@ impl Picture {
         }
         if let Some(block) = hovered.and_then(|(r, c)| self.block_at(r, c)) {
             let colour = if block.coupled { coupled } else { matched };
-            window.paint_quad(outline(boxed(block, 0.04), colour, solid).border_widths(px(2.5)));
+            window.paint_quad(outline(boxed(block, RING), colour, solid).border_widths(px(THICK)));
         }
-        for i in followed.map(items).unwrap_or_default() {
-            if let Some(block) = self.blocks.get(number(i)) {
-                let area = boxed(block, 0.04);
-                window.paint_quad(outline(area, theme::followed(), solid).border_widths(px(2.5)));
+        for i in self.followed_blocks() {
+            if let Some(block) = self.blocks.get(i) {
+                let area = boxed(block, RING);
+                window.paint_quad(outline(area, theme::followed(), solid).border_widths(px(THICK)));
             }
         }
     }
@@ -490,28 +574,12 @@ impl Picture {
     /// as keep neighbours apart, each with a thin line down to its column.
     fn paint_names(&self, window: &mut Window, cx: &mut App) {
         let camera = &self.camera;
-        let shape = |name: &SharedString, followed: bool, window: &Window| {
-            let colour = if followed {
-                theme::followed()
-            } else {
-                rgb(theme::WEAK)
-            };
-            let run = TextRun {
-                len: name.len(),
-                font: font(theme::SANS),
-                color: colour.into(),
-                ..Default::default()
-            };
-            window
-                .text_system()
-                .shape_line(name.clone(), px(NAME_SIZE * self.text), &[run], None)
-        };
         let line_height = px(LEVEL * self.text);
         for r in camera.visible(self.rows, true) {
             let Some(name) = self.row_names.get(r) else {
                 continue;
             };
-            let line = shape(name, false, window);
+            let line = shape_name(name, rgb(theme::WEAK), self.text, window);
             let edge = camera.at(0.0, r as f32 + 0.5);
             let at = point(edge.x - line.width - px(6.0), edge.y - line_height / 2.0);
             // A name that cannot be drawn leaves the matrix itself intact.
@@ -519,15 +587,21 @@ impl Picture {
         }
         let columns = camera.visible(self.columns, false);
         let names = self.column_names.get(columns.clone()).unwrap_or_default();
-        let followed = self.followed.as_ref().map(|name| &self.follow[name]);
-        let followed = followed.and_then(Value::as_u64).map(|c| c as usize);
+        let followed = self.followed_column();
         let lines: Vec<_> = names
             .iter()
             .zip(columns.clone())
-            .map(|(name, c)| shape(name, followed == Some(c), window))
+            .map(|(name, c)| {
+                let colour = if followed == Some(c) {
+                    theme::followed()
+                } else {
+                    rgb(theme::WEAK)
+                };
+                shape_name(name, colour, self.text, window)
+            })
             .collect();
-        let widest = lines.iter().map(|l| f32::from(l.width)).fold(0.0, f32::max);
-        let levels = levels(widest, camera.scale);
+        // The same count of lines the margin made room for.
+        let levels = levels(self.name_widths.columns, camera.scale);
         // From left to right the names step down, so a name runs over columns whose own
         // names and lines are below it. Where a new flight of steps begins, a line does pass
         // a name; the lines are drawn first, and each name on its own ground over them.
@@ -554,10 +628,42 @@ impl Picture {
     }
 }
 
+/// The columns no equation is matched with. Only Incidence shows them; for the other
+/// kinds there are none.
+fn unmatched_columns(
+    kind: Kind,
+    columns: usize,
+    cells: &[(Vec<usize>, Option<usize>)],
+) -> Vec<usize> {
+    if kind != Kind::Incidence {
+        return Vec::new();
+    }
+    let mut matched = vec![false; columns];
+    for column in cells.iter().filter_map(|(_, matched)| *matched) {
+        if let Some(matched) = matched.get_mut(column) {
+            *matched = true;
+        }
+    }
+    (0..columns).filter(|c| !matched[*c]).collect()
+}
+
+/// A row or column name, laid out at the names' size and ready to paint.
+fn shape_name(name: &SharedString, colour: Rgba, text: f32, window: &Window) -> ShapedLine {
+    let run = TextRun {
+        len: name.len(),
+        font: font(theme::SANS),
+        color: colour.into(),
+        ..Default::default()
+    };
+    window
+        .text_system()
+        .shape_line(name.clone(), px(NAME_SIZE * text), &[run], None)
+}
+
 /// How many lines column names need so that two on one line never touch: a name is
 /// `widest` pixels at most, and neighbours on one line are `levels` columns apart.
 fn levels(widest: f32, scale: f32) -> usize {
-    (((widest + 10.0) / scale).ceil() as usize).clamp(1, 12)
+    (((widest + NAME_SPACING) / scale).ceil() as usize).clamp(1, MOST_LEVELS)
 }
 
 /// Something that shows a [`Picture`]: the pointer moves it, and asks it what it is over.
@@ -567,6 +673,12 @@ pub(crate) trait Shows: Sized + 'static {
     fn clicked(&mut self, _subject: Vec<Seg>, _cx: &mut Context<Self>) {}
 }
 
+/// Where a picture's camera and pointer are, for [`pan_and_zoom`].
+fn lens<V: Shows>(this: &mut V, which: usize) -> Option<(&mut Camera, &mut Option<Point<Pixels>>)> {
+    let picture = this.picture(which)?;
+    Some((&mut picture.camera, &mut picture.pointer))
+}
+
 /// The element that paints a picture and takes the pointer for it.
 pub(crate) fn element<V: Shows>(
     name: &'static str,
@@ -574,43 +686,13 @@ pub(crate) fn element<V: Shows>(
     cx: &mut Context<V>,
 ) -> impl IntoElement + use<V> {
     let this = cx.entity();
-    div()
+    let picture = div()
         .id((name, which))
         .debug_selector(move || format!("picture:{name}"))
         .size_full()
-        .cursor_grab()
-        .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
-            if let Some(picture) = this.picture(which) {
-                let wheel = event.delta.pixel_delta(px(20.0)).y;
-                picture.camera.zoom(event.position, wheel);
-                cx.stop_propagation();
-                cx.notify();
-            }
-        }))
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
-                if let Some(picture) = this.picture(which) {
-                    if event.click_count == 2 {
-                        picture.camera.fit();
-                    } else {
-                        picture.camera.grab(event.position);
-                    }
-                    cx.notify();
-                }
-            }),
-        )
-        .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
-            if let Some(picture) = this.picture(which) {
-                picture.pointer = Some(event.position);
-                if event.pressed_button != Some(MouseButton::Left) {
-                    picture.camera.release();
-                } else {
-                    picture.camera.drag(event.position);
-                }
-                cx.notify();
-            }
-        }))
+        .cursor_grab();
+    pan_and_zoom(picture, which, lens::<V>, cx)
+        // A press and release in one place is a click on the cell there.
         .on_mouse_up(
             MouseButton::Left,
             cx.listener(move |this, event: &gpui::MouseUpEvent, _, cx| {
@@ -625,12 +707,6 @@ pub(crate) fn element<V: Shows>(
                 }
             }),
         )
-        .on_hover(cx.listener(move |this, inside: &bool, _, cx| {
-            if !*inside && let Some(picture) = this.picture(which) {
-                picture.pointer = None;
-                cx.notify();
-            }
-        }))
         .child(
             canvas(
                 |_, _, _| {},
@@ -654,6 +730,7 @@ pub(crate) fn pointed_out(picture: &Picture) -> Option<gpui::AnyElement> {
     (!lines.is_empty()).then(|| {
         let lines = lines.into_iter().map(|(kind, text)| {
             div()
+                .when(kind.contains("strong"), |d| d.font_weight(FontWeight::BOLD))
                 .when(kind.contains("weak"), |d| d.text_color(rgb(theme::WEAK)))
                 .when(kind.contains("mono"), |d| d.font_family(theme::MONO))
                 .when(kind.contains("space"), |d| d.h(theme::size(4.0)))
@@ -716,13 +793,6 @@ impl Matrix {
             this.notes.push(note);
         }
         shown.then_some(this)
-    }
-
-    /// How large a cell of the first picture is on screen, and what the pointer is over.
-    pub fn looking_at(&self) -> Option<(f32, Option<(usize, usize)>)> {
-        let (_, picture) = self.pictures.first()?;
-        let under = picture.pointer.and_then(|at| picture.under(at));
-        Some((picture.camera.scale, under))
     }
 }
 
@@ -820,5 +890,184 @@ impl Render for Matrix {
                     .to_owned(),
             ))
             .children(pointed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::views::fixture;
+
+    /// A model whose Structural tab has a spy-plot with three blocks, an incidence matrix
+    /// and Matching ▶: every kind of picture.
+    const MODEL: &str = "MixedLoop";
+
+    fn incidence(page: &Value) -> Picture {
+        let m = &page["matrices"]["structural"]["incidence"];
+        assert!(
+            m["equations"].is_array(),
+            "Structural has an incidence matrix"
+        );
+        Picture::new(Kind::Incidence, m, Vec::new())
+    }
+
+    fn spy(page: &Value) -> Picture {
+        let m = &page["matrices"]["structural"]["spy"];
+        assert!(m["blocks"].is_array(), "Structural has a spy-plot");
+        Picture::new(Kind::Spy, m, Vec::new())
+    }
+
+    /// A picture painted into a pane: the camera knows where it is.
+    fn shown(mut picture: Picture) -> Picture {
+        let pane = Bounds::new(point(px(0.0), px(0.0)), size(px(600.0), px(600.0)));
+        let whole = size(picture.columns as f32, picture.rows as f32);
+        picture
+            .camera
+            .settle(pane, whole, |_| size(NO_NAMES_MARGIN, NO_NAMES_MARGIN));
+        picture
+    }
+
+    /// The middle of a cell, on the screen.
+    fn middle(picture: &Picture, row: usize, column: usize) -> Point<Pixels> {
+        picture.camera.at(column as f32 + 0.5, row as f32 + 0.5)
+    }
+
+    /// Every mark HRW writes for Matching ▶ (`matrix_marks::Mark::to_json`, in the pair
+    /// marks and in each frame) is read, none dropped for a kind this file does not know.
+    #[test]
+    fn every_mark_the_writer_draws_is_read() {
+        let page = fixture::page(MODEL);
+        let replay = &page["replays"]["structural"]["MatchingAnim"];
+        let mut written: Vec<&Value> = items(&replay["pair_marks"]).iter().collect();
+        for frame in items(&replay["frames"]) {
+            written.extend(items(&frame["marks"]));
+        }
+        assert!(written.len() > 2, "the replay has marks to read");
+        for mark in &written {
+            let read = Mark::new(mark).unwrap_or_else(|| panic!("unread mark {mark}"));
+            let (r, col) = (number(&mark["r"]), number(&mark["col"]));
+            let at = match read {
+                Mark::Row(r, _) => (r, col),
+                Mark::Cell(r, c, ..) | Mark::Dot(r, c, ..) | Mark::Stroke(r, c, ..) => (r, c),
+            };
+            assert_eq!(at, (r, col), "{mark} lands in its own cell");
+        }
+        let moved = Mark::new(written[0]).expect("a pair mark").moved(3, 4);
+        assert!(matches!(moved, Mark::Cell(3, 4, ..) | Mark::Dot(3, 4, ..)));
+    }
+
+    /// A picture never has more rows than it has equations to paint them from.
+    #[test]
+    fn rows_are_never_more_than_their_equations() {
+        let m = serde_json::json!({
+            "n_equations": 3, "n_unknowns": 2,
+            "equations": [{ "unknown_columns": [0] }],
+        });
+        assert_eq!(Picture::new(Kind::Incidence, &m, Vec::new()).rows, 1);
+    }
+
+    /// The pointer's cell is the cell painted under it, and its words are the cell's.
+    #[test]
+    fn the_pointer_names_the_cell_under_it() {
+        let page = fixture::page(MODEL);
+        let picture = shown(incidence(&page));
+        assert_eq!(
+            picture.rows,
+            number(&page["matrices"]["structural"]["incidence"]["n_equations"])
+        );
+        let (row, column) = (picture.rows - 1, picture.columns - 1);
+        assert_eq!(
+            picture.under(middle(&picture, row, column)),
+            Some((row, column))
+        );
+        assert_eq!(
+            picture.under(point(px(-5.0), px(-5.0))),
+            None,
+            "off the pane"
+        );
+        let row = (0..picture.rows)
+            .rfind(|r| !picture.cells[*r].0.is_empty())
+            .expect("a row uses an unknown");
+        let filled = picture.cells[row].0[0];
+        let said = Picture::says((row, filled), &picture);
+        assert_eq!(said[0].1, text(&picture.says["filled"]));
+        let unknown = picture.unknowns[filled].clone();
+        assert_eq!(said.last().map(|(_, t)| t.clone()), Some(unknown));
+        let path = picture.subject((row, filled)).expect("a row is pointed at");
+        assert_eq!(path.last(), Some(&Seg::Index(row)));
+    }
+
+    /// The columns shown unmatched are exactly those no equation is matched with.
+    #[test]
+    fn unmatched_columns_are_the_ones_no_row_took() {
+        let page = fixture::page(MODEL);
+        let picture = incidence(&page);
+        let taken: Vec<usize> = picture.cells.iter().filter_map(|(_, m)| *m).collect();
+        for c in 0..picture.columns {
+            assert_eq!(
+                picture.unmatched_columns.contains(&c),
+                !taken.contains(&c),
+                "{c}"
+            );
+        }
+        let cells = vec![(vec![0, 1], Some(1))];
+        assert_eq!(unmatched_columns(Kind::Incidence, 3, &cells), vec![0, 2]);
+        assert!(unmatched_columns(Kind::Replay, 3, &cells).is_empty());
+    }
+
+    /// The spy-plot answers only inside a block, and pointing names that block.
+    #[test]
+    fn a_spy_plot_points_at_its_blocks() {
+        let page = fixture::page(MODEL);
+        let picture = shown(spy(&page));
+        let block = &picture.blocks[0];
+        let (start, index) = (block.start, block.index);
+        assert_eq!(
+            picture.under(middle(&picture, start, start)),
+            Some((start, start))
+        );
+        let path = picture.subject((start, start)).expect("a block");
+        assert_eq!(
+            path[path.len() - 2..],
+            [Seg::Key("blocks".into()), Seg::Index(index)]
+        );
+        if picture.rows > 1 && picture.blocks.iter().all(|b| b.size == 1) {
+            assert_eq!(
+                picture.under(middle(&picture, 0, 1)),
+                None,
+                "between blocks"
+            );
+        }
+    }
+
+    /// A followed name lights the column, or the blocks, the page data gives it.
+    #[test]
+    fn a_followed_name_lights_what_the_writer_said() {
+        let page = fixture::page(MODEL);
+        let mut picture = incidence(&page);
+        let follow = picture.follow.as_object().expect("a follow map").clone();
+        let (name, column) = follow.iter().next().expect("a followable name");
+        picture.follow(Some(name));
+        assert_eq!(
+            picture.followed_column(),
+            column.as_u64().map(|c| c as usize)
+        );
+        picture.follow(None);
+        assert_eq!(picture.followed_column(), None);
+
+        let mut picture = spy(&page);
+        let follow = picture.follow.as_object().expect("a follow map").clone();
+        let (name, blocks) = follow.iter().next().expect("a followable name");
+        picture.follow(Some(name));
+        let expected: Vec<usize> = items(blocks).iter().map(number).collect();
+        assert_eq!(picture.followed_blocks(), expected);
+    }
+
+    /// Column names take as many lines as keep neighbours apart, within the limit.
+    #[test]
+    fn column_names_take_enough_lines() {
+        assert_eq!(levels(0.0, 100.0), 1);
+        assert_eq!(levels(50.0, 20.0), 3, "60 px of name over 20 px columns");
+        assert_eq!(levels(10_000.0, 16.0), MOST_LEVELS);
     }
 }

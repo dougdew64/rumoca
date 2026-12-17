@@ -1,8 +1,9 @@
 # Plan — making the environment verify more, so Doug verifies less
 
 **Purpose:** the items that make the toolchain catch what Doug currently catches by hand.
-**Status:** **live plan.** Update it as items land; delete it when all six are complete and
-their conventions have moved into `CLAUDE.md` and `tech-debt.md`.
+**Status:** **historical** (since 2026-12-16): all six items landed, and item 2's harness went with
+the egui window on 2026-12-11. Kept for the reasoning. *(It said: live plan; delete it when all six
+are complete and their conventions have moved into `CLAUDE.md` and `tech-debt.md`.)*
 **Read when:** picking up the pause, or when tempted to add a plan item — the ordering rule is
 *what makes the rest cheaper*, not what is biggest.
 

@@ -359,7 +359,7 @@ pub const REPLAY_JS: &str = r#"
         into.append(t);
       }
     },
-    // **Matching ▶** (`matching_anim::frame_text`, `frame_marks`): the step, the goal,
+    // **Matching ▶** (`matching_anim::frame_text`, and `matrixFrame` above): the step, the goal,
     // how much is matched, and the matrix with the partial matching and the step marked.
     MatchingAnim(r, i, into, keep) {
       const f = r.frames[i];

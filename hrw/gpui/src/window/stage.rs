@@ -96,12 +96,12 @@ impl HrwWindow {
     /// are the report's. Empty where the stage has only one view.
     pub fn sub_views(&self, kind: StageKind) -> Vec<(String, String, Option<String>)> {
         if kind == StageKind::Simulation {
-            let has_plots = self.plots.is_some();
-            return [("Summary", true), ("Plots", has_plots)]
-                .into_iter()
-                .filter(|_| has_plots)
-                .map(|(name, _)| (name.to_owned(), name.to_owned(), None))
-                .collect();
+            // A run without plots has only its summary, so no sub-tabs.
+            if self.plots.is_none() {
+                return Vec::new();
+            }
+            let tab = |name: &str| (name.to_owned(), name.to_owned(), None);
+            return vec![tab("Summary"), tab("Plots")];
         }
         let Some(page) = &self.session.page else {
             return Vec::new();

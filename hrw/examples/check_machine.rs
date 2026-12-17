@@ -33,8 +33,10 @@
 //!   without it every Bash call prompts — indistinguishable from a hang during an
 //!   unattended run. Since 2026-08-30 `.gitignore` re-includes it, so it travels, and
 //!   what is checked here is that its *contents* are intact rather than that it exists.
-//! - **A locked `hrw.exe`** — the gate cannot relink while HRW runs, and after a
-//!   `clippy --all-targets` that failure is permanent rather than transient.
+//! - **A locked `hrw-gpui.exe` or `hrw.exe`** — HRW's window (`hrw/gpui`) and its page
+//!   writer. The gate cannot relink a binary that is running, and after a
+//!   `clippy --all-targets` that failure is permanent rather than transient. Windows
+//!   only: off Windows neither file exists, and Linux replaces a running binary.
 //! - **The parsed-artifact cache** — per machine and keyed on a fingerprint of
 //!   `crates/`, so a first compile re-parses the whole MSL. Advisory: it predicts a
 //!   slow gate, which should not be diagnosed as a hang.
@@ -101,7 +103,7 @@ impl Report {
     }
 }
 
-/// Is `hrw.exe` held open by a running HRW?
+/// Is this binary (`hrw-gpui.exe`, `hrw.exe`) held open by a running HRW?
 ///
 /// **Tests the actual failure rather than a proxy for it.** Asking whether a process
 /// named `hrw` exists would need `tasklist` parsing and would still not answer the
@@ -198,21 +200,32 @@ fn main() {
         );
     }
 
-    let exe = repo.join("target").join("debug").join("hrw.exe");
-    if binary_is_locked(&exe) {
-        r.line(
-            Verdict::Fail,
+    // HRW's window is its own workspace's binary; `hrw.exe` only writes pages now, but
+    // the gate still relinks it, and a report being written holds it.
+    let binaries = [
+        (
+            repo.join("hrw")
+                .join("gpui")
+                .join("target")
+                .join("debug")
+                .join("hrw-gpui.exe"),
+            "hrw-gpui.exe not locked",
+            "HRW's window is running and holds its binary; the gate cannot relink it",
+            "close HRW's window before a code gate (docs/running-things.md)",
+        ),
+        (
+            repo.join("target").join("debug").join("hrw.exe"),
             "hrw.exe not locked",
-            "HRW is running and holds the binary; the gate cannot relink it",
-            "close HRW, or run the two gate targets separately (CLAUDE.md, Running things)",
-        );
-    } else {
-        r.line(
-            Verdict::Pass,
-            "hrw.exe not locked",
-            "the full gate can build the binary",
-            "",
-        );
+            "something holds hrw.exe (HRW writing a report?); the gate cannot relink it",
+            "wait for the report to finish, or find the holder",
+        ),
+    ];
+    for (exe, label, problem, fix) in &binaries {
+        if binary_is_locked(exe) {
+            r.line(Verdict::Fail, label, problem, fix);
+        } else {
+            r.line(Verdict::Pass, label, "the gate can build the binary", "");
+        }
     }
 
     match sleep_ruling() {

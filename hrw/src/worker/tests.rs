@@ -1186,6 +1186,29 @@ fn a_structural_row_carries_its_owner_not_its_number() {
     );
 }
 
+/// **Each Structural row a family owns carries the family's text.** ArrayFamily's
+/// analysed system is one family of 8 rows; until 2026-12-16 the capture rendered
+/// residual equations only, so its Structural rows had no text while the same rows in
+/// the prepared system (`incidence_to_json`) did.
+#[test]
+fn a_structural_row_a_family_owns_carries_the_familys_text() {
+    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("ArrayFamily") else {
+        panic!("expected Compiled");
+    };
+    let structural = stages.structural.value.as_ref().expect("structural");
+    let rows = structural["incidence"]["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 8);
+    for row in rows {
+        let text = row["equation_text"]
+            .as_str()
+            .unwrap_or_else(|| panic!("no text: {row}"));
+        assert!(
+            text.starts_with("0 = ") && text.contains(" for <domain "),
+            "a family's rendering, as the DAE tab shows it: {row}"
+        );
+    }
+}
+
 /// **The prepared system's matrix reads whole, family rows included.**
 ///
 /// CartesianPendulum's solve lowering adds `$state_coordinates` families (rows
@@ -5581,6 +5604,22 @@ fn no_hrw_replay_is_logged_as_a_phase() {
         );
     }
     assert_eq!(depth, 0, "{depth} phase bracket(s) left unclosed");
+}
+
+/// **Every line a compile logs names the model it is about**, by the path its
+/// `Compiled` reply carries, so the window can drop a line from a compile it no longer
+/// shows (`gpui/src/session.rs`, `the_log_is_only_for_the_model_on_screen`).
+#[test]
+fn every_line_a_compile_logs_names_its_model() {
+    let logs = compile_specimen_logs_shared("SingleInertia");
+    assert!(!logs.is_empty(), "the compile logged nothing");
+    let path = PathBuf::from(format!(
+        "{}/specimens/SingleInertia.mo",
+        env!("CARGO_MANIFEST_DIR")
+    ));
+    for e in &logs {
+        assert_eq!(e.model.as_ref(), Some(&path), "{:?}", e.message);
+    }
 }
 
 /// **A compile leaves nothing in the buffer — with tracing actually on.**

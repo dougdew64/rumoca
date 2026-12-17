@@ -16,10 +16,13 @@
 //! | [`frame`] | title bar and resize edges, where the desktop draws none |
 //! | [`markdown`] | notes, drawn from their Markdown |
 //! | [`selection`] | selecting text with the mouse |
+//! | [`settings`] | the text size and the libraries, kept between sessions. No drawing |
 //! | [`theme`] | colours, all from `hrw::colors`, and fonts |
 //! | [`widgets`] | button, menu item, slider, tooltip |
 //!
-//! How GPUI works, for a reader who knows Qt, is at the top of [`window`].
+//! How GPUI works, for a reader who knows Qt, is at the top of [`window`]. The GPUI ideas
+//! used everywhere (entities, events, long lists, the `.when` helpers, `impl IntoElement +
+//! use<>`) are explained in [`tree_view`], and a task (`cx.spawn`) in `HrwWindow::new`.
 
 pub mod frame;
 pub mod markdown;

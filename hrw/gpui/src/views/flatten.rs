@@ -6,8 +6,7 @@
 use std::collections::{HashMap, HashSet};
 
 use gpui::{
-    ListAlignment, ListState, ScrollStrategy, UniformListScrollHandle, Window, div, list, px, rgb,
-    uniform_list,
+    ListAlignment, ListState, UniformListScrollHandle, Window, div, list, px, rgb, uniform_list,
 };
 
 use super::*;
@@ -86,6 +85,12 @@ pub struct FlatEquations {
     chosen: Option<String>,
     lit: HashSet<usize>,
     followed: Option<String>,
+    /// The equations' rows, drawn by `list`. **`list` is `uniform_list` (see
+    /// `tree_view.rs`) for rows of different heights**: a group's heading is shorter than
+    /// an equation, and a long equation wraps. It still draws only the rows on screen, but
+    /// it must measure each row to know where the next one goes, and the `ListState`
+    /// remembers those heights and where the list is scrolled to. The view keeps it, so
+    /// the place survives a redraw; `remeasure_items` is how a row says it changed height.
     list: ListState,
     tree_scroll: UniformListScrollHandle,
 }
@@ -365,31 +370,6 @@ impl FlatEquations {
                     ),
                 ),
         )
-    }
-
-    /// Open the tree down to a part, and choose it: for a link that names one.
-    pub fn reveal_part(&mut self, path: &str, cx: &mut Context<Self>) {
-        // `a.b.c` is inside `a.b`, which is inside `a`, which is inside the root.
-        let mut inside = String::new();
-        self.open.insert(String::new());
-        for name in path.split('.') {
-            if !inside.is_empty() {
-                inside.push('.');
-            }
-            inside.push_str(name);
-            self.open.insert(inside.clone());
-        }
-        let mut rows = Vec::new();
-        if let Some(tree) = &self.tree {
-            tree.rows(0, &self.open, &mut rows);
-        }
-        let Some(i) = rows.iter().position(|(_, part)| part.path == path) else {
-            return;
-        };
-        let equations = rows[i].1.equations.clone();
-        self.tree_scroll.scroll_to_item(i, ScrollStrategy::Center);
-        self.chosen = Some(path.to_owned());
-        self.light(equations, cx);
     }
 }
 

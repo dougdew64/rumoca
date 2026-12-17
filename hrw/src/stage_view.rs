@@ -12,8 +12,9 @@
 //! and the right size for the first move under a plan whose previous attempt cut a
 //! 530-line span and produced 179 errors.
 //!
-//! `Viewport` itself stays in `app.rs` for now: `sub_view_name_for` takes a `&Viewport`,
-//! so moving the names without the struct would only invert the coupling.
+//! `Viewport` stayed in `app.rs` then, and went with it on 2026-12-11. Since then this
+//! file also holds the Structural tab rule and the sub-view labels both windows' tabs
+//! use (moved from the egui window's `App` before it was deleted).
 //!
 //! # The vocabulary is deliberate, not derived
 //!
@@ -120,7 +121,7 @@ impl FlattenView {
 ///
 /// **There was a `SourceMap` beside it** — a second copy of the source next to the
 /// sheet. It went the same day (Doug's "one source view"): the left-hand source links its
-/// lines to the sheet instead (`App::source_line_links`).
+/// lines to the sheet instead (in the egui window then, `App::source_line_links`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DaeView {
     Equations,

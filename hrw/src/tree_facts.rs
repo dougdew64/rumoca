@@ -30,16 +30,10 @@ pub struct ClassIr {
     pub definitions: BTreeMap<u64, DefInfo>,
 }
 
-/// What the tree knows, and how it should present itself.
-///
-/// Bundled for the same reason as `TreeActions` — these would otherwise be
-/// three more positional arguments on an already-long signature.
+/// What the tree knows about a stage's rows, bundled so the functions here take one
+/// argument rather than six. [`TreeSource::options`] builds it.
 #[derive(Default, Clone, Copy)]
 pub struct TreeOptions<'a> {
-    /// Whether HRW is holding selected text, which decides if the row menu offers
-    /// *"Point at selection"* beside *"Point at this node"*. See
-    /// `TreeActions::point_at_selection` for why the item lives in this menu at all.
-    pub holding_selection: bool,
     /// The identifier being tracked, highlighted wherever it is mentioned.
     pub tracked: Option<&'a str>,
     /// Every variable name in the compiled model.
@@ -103,28 +97,14 @@ pub struct TreeOptions<'a> {
     /// string — so `row_hover` labels it. Built by `equation_text` from the typed IR while
     /// the worker still holds it, never re-derived from the JSON on screen.
     pub path_equations: Option<&'a crate::equation_text::Rendered>,
-    /// Scroll this node into view and open everything above it, for one frame.
-    ///
-    /// The egui window's "jump to the followed identifier" control (that window was
-    /// deleted 2026-12-11; nothing in this crate or the GPUI window reads this field
-    /// now, which keeps its own found row in `hrw/gpui/src/tree_view.rs`). It was set
-    /// for a single frame: forcing the ancestors open also *stored* that state in egui,
-    /// so once the jump had happened the headers stayed open on their own and the user
-    /// could collapse them again. Held longer, it would have pinned the scroll and taken
-    /// the headers out of the user's hands — the complaint that sank "Reveal
-    /// identifiers" as a mode.
-    pub jump_to: Option<&'a [Seg]>,
-    /// The row a node link pointed at, washed in [`colors::JUMP_FILL`] so it is
-    /// findable after the scroll.
-    ///
-    /// Distinct from `jump_to`, which lasts one frame and only scrolls. Highlighting on
-    /// that alone would flash for a single frame; this outlives it.
-    pub highlight: Option<&'a [Seg]>,
+    // The egui window's `holding_selection`, `jump_to` and `highlight` went on
+    // 2026-12-16: nothing read them after that window was deleted. The GPUI window
+    // keeps its found and pointed-at rows itself (`hrw/gpui/src/tree_view.rs`).
 }
 
 /// What a row *is*: its rendered equation, its field's documentation, and where it was
 /// declared. Empty when nothing is known. [`row_hover`] adds what can be done with it.
-pub fn row_documentation(
+fn row_documentation(
     doc: Option<&String>,
     declared_at: Option<u32>,
     equation: Option<&str>,
@@ -432,7 +412,6 @@ impl TreeSource {
                 _ => None,
             }),
             path_equations: Some(&stages.get(stage).rendered),
-            ..Default::default()
         }
     }
 

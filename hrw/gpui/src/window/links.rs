@@ -215,7 +215,7 @@ impl HrwWindow {
                 let shown = self.stage_view(stage, view, cx);
                 match shown.map(|v| (v, v.position(cx))) {
                     Some((view, Some((_, steps, _)))) if step < steps => {
-                        view.show_row(step + 1, cx);
+                        view.seek_step(step, cx);
                         None
                     }
                     Some((_, Some((_, steps, _)))) => Some(format!(

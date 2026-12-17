@@ -27,14 +27,19 @@ impl HrwWindow {
         if self.session.run == Run::Going
             || self.session.ran.is_none() && self.session.can_simulate()
         {
+            let mut unwritten = None;
             if self.session.run != Run::Going {
                 self.session.simulate();
-                self.write_run(None);
+                unwritten = self.write_run(None);
             }
             self.export_after_run = true;
-            self.notice = Some(format!(
+            let waiting = format!(
                 "Simulating {name} for its report; the report is written when the run ends"
-            ));
+            );
+            self.notice = Some(match unwritten {
+                Some(problem) => both(problem, Some(waiting)),
+                None => waiting,
+            });
             return;
         }
         hrw::diagnostics::record_action("export-report", name.clone());

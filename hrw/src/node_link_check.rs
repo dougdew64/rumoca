@@ -183,7 +183,7 @@ pub const STAGES_WITH_SUB_VIEWS: &[&str] = &[
 
 /// The stage and node path a `node` link addresses, if the link is one.
 ///
-/// **Both arms of the real grammar**, which `App::parse_hrw_link` spells as
+/// **Both arms of the real grammar**, which `links::parse_hrw_link` spells as
 /// `["stage", s, view, "node", path]` and `["stage", s, "node", path]`. Handling only
 /// the second silently examined 4 of the labs' 14 node links, and the non-vacuity guard
 /// on `every_lab_node_link_lands_on_a_real_node` is what said so — a checker that looks

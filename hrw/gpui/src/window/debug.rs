@@ -2,10 +2,9 @@
 //! again, and draws each step as the reader steps the debugger. `hrw::live_debug` does the
 //! work; this file decides when, and gives the steps to the view.
 //!
-//! **The waiting is a task.** `cx.spawn` runs an `async` block on the window's own thread.
-//! Each `.await` on a timer gives the thread back to drawing, so the loops below never hold
-//! it, and the window's state can be used between the waits with no lock. While VS Code has
-//! the program stopped, this thread is stopped too; it goes on where it was.
+//! **The waiting is a task** (`cx.spawn`, explained in `HrwWindow::new`). Each `.await`
+//! on a timer gives the thread back to drawing, so the loops below never hold it. While VS
+//! Code has the program stopped, this thread is stopped too; it goes on where it was.
 
 use std::time::Duration;
 

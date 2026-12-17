@@ -136,18 +136,6 @@ impl Instances {
         cx.notify();
     }
 
-    /// Choose a component by its path in the model, such as `R.p`.
-    pub fn choose_path(&mut self, path: &str, cx: &mut Context<Self>) -> bool {
-        let found = self.view["components"].as_object().and_then(|all| {
-            let found = all.values().find(|c| c["path"] == path)?;
-            found["id"].as_u64()
-        });
-        if let Some(id) = found {
-            self.choose(Chosen::Component(id), cx);
-        }
-        found.is_some()
-    }
-
     // ---- The tree ----
 
     fn tree_row(&self, i: usize, row: &Row, cx: &mut Context<Self>) -> AnyElement {

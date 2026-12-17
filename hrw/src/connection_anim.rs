@@ -148,9 +148,11 @@ impl Lanes {
     }
 
     /// Total sets across all lanes — the number the replay's own `Complete` frame
-    /// reports, recomputed here only to be *compared* against it.
+    /// reports, recomputed here only to be *compared* against it (by tests: no view
+    /// shows it).
+    #[cfg(test)]
     #[must_use]
-    pub fn set_count(&self) -> usize {
+    pub(crate) fn set_count(&self) -> usize {
         self.lanes.iter().map(|l| l.sets.len()).sum()
     }
 }
@@ -164,7 +166,7 @@ impl ConnectionAnimation {
     /// Build from frames recorded during compilation.
     pub fn from_frames(frames: Vec<ConnectionFrame>) -> Self {
         Self {
-            playback: Playback::recorded(frames, FRAME_INTERVAL),
+            playback: Playback::recorded(frames),
         }
     }
 
@@ -191,7 +193,7 @@ impl ConnectionAnimation {
         done: std::sync::Arc<std::sync::atomic::AtomicBool>,
     ) -> Self {
         Self {
-            playback: Playback::live(rx, done, FRAME_INTERVAL),
+            playback: Playback::live(rx, done),
         }
     }
 
@@ -430,10 +432,6 @@ fn kind_color(kind: &str) -> crate::colors::Colour {
 }
 
 impl Animated for ConnectionAnimation {
-    fn which(&self) -> &'static str {
-        "connection_expansion"
-    }
-
     fn position(&self) -> (usize, usize) {
         self.playback.position()
     }
@@ -761,7 +759,6 @@ mod tests {
         );
         assert_eq!(ctx["sets_so_far"], 1);
         assert_eq!(ctx["equations_so_far"], 2);
-        assert_eq!(anim.which(), "connection_expansion");
     }
 
     /// A frame that is not a set carries no membership rather than an empty

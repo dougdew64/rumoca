@@ -115,8 +115,8 @@ pub struct TearingAnimation {
 /// and labelled as a block of three. Tearing is *about* which variables in a
 /// block get torn, so a block with a member missing does not merely look
 /// smaller — it makes the tear look like a different choice over a different
-/// system. The caller (`App::structural_unavailable`) already knows how to say
-/// a tearing animation is not available.
+/// system. On `None` the caller (`compile_report`'s replays) offers no Tearing ▶ tab,
+/// and the window takes its tabs from the report's.
 fn block_names_from_report(report: &serde_json::Value) -> Option<Vec<BlockNames>> {
     let names = |b: &serde_json::Value, key: &str| -> Option<Vec<String>> {
         let Some(raw) = b.get(key) else {
@@ -245,7 +245,7 @@ impl TearingAnimation {
             .collect();
 
         Some(Self {
-            playback: Playback::recorded(frames, FRAME_INTERVAL),
+            playback: Playback::recorded(frames),
             blocks,
         })
     }
@@ -290,7 +290,7 @@ impl TearingAnimation {
         )?;
 
         Some(Self {
-            playback: Playback::live(rx, done, FRAME_INTERVAL),
+            playback: Playback::live(rx, done),
             blocks,
         })
     }
@@ -301,10 +301,6 @@ impl TearingAnimation {
 }
 
 impl Animated for TearingAnimation {
-    fn which(&self) -> &'static str {
-        "tearing"
-    }
-
     fn position(&self) -> (usize, usize) {
         self.playback.position()
     }
@@ -737,18 +733,15 @@ mod tests {
     #[test]
     fn the_capture_gets_the_step_and_both_running_sets() {
         let anim = TearingAnimation {
-            playback: Playback::recorded(
-                vec![bf(
-                    TearingStep::Causal {
-                        equation: 1,
-                        variable: 1,
-                        competitors: 1,
-                    },
-                    &[0],
-                    &[(1, 1)],
-                )],
-                FRAME_INTERVAL,
-            ),
+            playback: Playback::recorded(vec![bf(
+                TearingStep::Causal {
+                    equation: 1,
+                    variable: 1,
+                    competitors: 1,
+                },
+                &[0],
+                &[(1, 1)],
+            )]),
             blocks: vec![names()],
         };
         let ctx = anim
@@ -760,13 +753,12 @@ mod tests {
             serde_json::json!(["f_x[1] solves error"])
         );
         assert_eq!(ctx["block_size"], serde_json::json!(3));
-        assert_eq!(anim.which(), "tearing");
     }
 
     #[test]
     fn a_model_with_no_loops_is_empty() {
         let anim = TearingAnimation {
-            playback: Playback::recorded(Vec::new(), FRAME_INTERVAL),
+            playback: Playback::recorded(Vec::new()),
             blocks: Vec::new(),
         };
         assert!(anim.is_empty());

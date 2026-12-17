@@ -2,7 +2,8 @@
 
 **Purpose:** the ordered plan for the two structural items left after the accuracy sweep, with
 the measurements they were sized from.
-**Status:** proposal, pending Doug's agreement. Not started.
+**Status:** **historical** (since 2026-12-16), never started and now moot: the Rumoca crates are
+`cargo fmt` clean since 0.10.4, and `app.rs` went with the egui window on 2026-12-11.
 **Read when:** before beginning either piece, and afterwards to check the claims held.
 
 Written 2026-08-05, after the six accuracy items closed and the corpus run came back green.

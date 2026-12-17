@@ -356,6 +356,10 @@ impl TreeView {
 
     // ---- Drawing ----
 
+    /// One row. **`impl IntoElement + use<>`**, a return type seen all through the window,
+    /// says "some type that can be drawn, whose exact name the caller need not know" (as
+    /// a C++ function returning `auto`). `use<>` adds that it borrows nothing from `self`
+    /// or `cx`, so the caller may keep it after both are used for something else.
     fn row(&self, i: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let row = &self.rows[i];
         let selected = self.selected.as_ref() == Some(&row.path);
@@ -379,6 +383,11 @@ impl TreeView {
             .pr_3()
             .whitespace_nowrap()
             .cursor_pointer()
+            // Three helpers for a choice in the middle of a chain of calls. `.map(|d| …)`
+            // hands the element to a closure and goes on with what it returns, so an
+            // `if` can pick the style. `.when(flag, |d| …)` applies the closure only when
+            // `flag` is true, and `.when_some(option, |d, value| …)` only when the option
+            // holds a value, which it is given.
             .map(|d| {
                 if self.found.as_ref() == Some(&row.path) {
                     d.bg(theme::jump_fill())
@@ -538,8 +547,12 @@ impl Render for TreeView {
             .on_action(cx.listener(Self::close_selected))
             .font_family(theme::MONO)
             .text_size(theme::size(14.0))
-            // Draws only the rows on screen, so a tree of 50,000 rows scrolls like one
-            // of 50. That is why each row must have the same height.
+            // **`uniform_list`** draws only the rows on screen, so a tree of 50,000 rows
+            // scrolls like one of 50. That is why each row must have the same height: it
+            // measures the first, and works out where every other one is from that. It is
+            // told how many rows there are, and asks for just the ones it shows, by
+            // calling the closure with a range of row numbers. `cx.processor` turns that
+            // closure into one that is given `this`, the tree, to read while making them.
             .child(
                 uniform_list(
                     "rows",

@@ -158,7 +158,7 @@ impl SurveyRow {
     /// row would say nothing about solvability — and on 2026-11-07 the survey wrote
     /// exactly that on 629 empty systems. The survey no longer does; this reader no
     /// longer depends on it.
-    pub fn is_solvable(&self) -> bool {
+    fn is_solvable(&self) -> bool {
         self.outcome == "success"
             && (self.structural == "ok"
                 || (self.structural == "singular" && self.index_reduced == "ok"))
@@ -263,7 +263,7 @@ impl RunColumns {
 
     /// The columns, from what the run reported. Separate from [`Self::of`] so the
     /// rules are testable without compiling a model.
-    pub fn from_run(
+    fn from_run(
         source: Option<
             &Result<
                 rumoca_phase_structural::StructuralReport,
@@ -306,7 +306,7 @@ impl RunColumns {
 /// regular equation family as one compact block whose rows are each their own
 /// scalar block, so counting it as coupled would report an algebraic loop on a
 /// model that has none.
-pub fn block_counts(report: &rumoca_phase_structural::StructuralReport) -> (usize, usize, usize) {
+fn block_counts(report: &rumoca_phase_structural::StructuralReport) -> (usize, usize, usize) {
     use rumoca_phase_structural::BlockReport;
     let coupled: Vec<usize> = report
         .blocks

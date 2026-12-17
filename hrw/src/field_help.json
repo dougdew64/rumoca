@@ -1373,7 +1373,7 @@
       "rumoca-ir-dae": "First projection node issued for this exact source call occurrence. Every result projection shares this identity and operand range.",
       "rumoca-ir-solve": "The projection block solving each algebraic (solver `state_count + k`).",
       "rumoca-phase-solve": "Its owner ordinal in the system the transform returned.",
-      "rumoca-phase-structural": "The ordinal, in `continuous_owners()` order, of the residual equation or structured family that owns this row in the analysed system. A row is not an owner: a family or an array-valued residual owns several rows, so `id`'s number is an owner ordinal only while every earlier owner owns one row. The analysed system is rebuilt during preparation and gone afterwards, so this is the only place the mapping can be read. `None` if the row resolves to no owner."
+      "rumoca-phase-structural": "The ordinal, in `continuous_owners()` order, of the residual equation or structured family that owns this row in the analysed system. A row is not an owner: a structured family owns several rows (a residual equation is one scalar row), so `id`'s number is an owner ordinal only while every earlier owner owns one row. The analysed system is rebuilt during preparation and gone afterwards, so this is the only place the mapping can be read. `None` if the row resolves to no owner."
     },
     "owner_class_id": {
       "rumoca-ir-ast": "Exact class occurrence that owns this component."
@@ -1752,7 +1752,7 @@
     },
     "row": {
       "rumoca-ir-solve": "Residual row solved for `target`.",
-      "rumoca-phase-solve": "The first scalar row it occupies in that system: the `k` a structural `EquationRef` (`f_x[k]`) names. Equal to `owner` only while every earlier owner is one scalar row; a structured family or an array-valued residual owns several. The system exists only during preparation, so the row is recorded here rather than recomputed by a reader. `None` if an earlier owner's scalar count could not be read."
+      "rumoca-phase-solve": "The first scalar row it occupies in that system: the `k` a structural `EquationRef` (`f_x[k]`) names. Equal to `owner` only while every earlier owner is one scalar row: a residual equation is one, a structured family owns as many as its domain has points times its bodies (none for an empty one). The system exists only during preparation, so the row is recorded here rather than recomputed by a reader. `None` only if `owner` is not an owner of that system."
     },
     "row_count": {
       "rumoca-phase-structural": "Number of consecutive incidence rows the family occupies, from [`first_row`](Self::StructuredScalar::first_row)."
@@ -2126,7 +2126,7 @@
       "rumoca-phase-structural": "Every variable a recording map compared its target against; see [`AffineMap::recording`]."
     },
     "text": {
-      "rumoca-phase-structural": "The installed renderer's text for the equation, if one is installed (see [`set_equation_renderer`])."
+      "rumoca-phase-structural": "The installed renderer's text for the equation that owns this row, if one is installed: [`set_equation_renderer`]'s for a residual equation, [`set_family_renderer`]'s for a structured family."
     },
     "text_start": {
       "rumoca-ir-solve": "The literal start of each scalar of a `String` declaration."
@@ -3692,7 +3692,7 @@
         "after": "The output owner's equation, rendered.",
         "before": "The input owner's equation, rendered.",
         "owner": "Its owner ordinal in the system the transform returned.",
-        "row": "The first scalar row it occupies in that system: the `k` a structural `EquationRef` (`f_x[k]`) names. Equal to `owner` only while every earlier owner is one scalar row; a structured family or an array-valued residual owns several. The system exists only during preparation, so the row is recorded here rather than recomputed by a reader. `None` if an earlier owner's scalar count could not be read.",
+        "row": "The first scalar row it occupies in that system: the `k` a structural `EquationRef` (`f_x[k]`) names. Equal to `owner` only while every earlier owner is one scalar row: a residual equation is one, a structured family owns as many as its domain has points times its bodies (none for an empty one). The system exists only during preparation, so the row is recorded here rather than recomputed by a reader. `None` only if `owner` is not an owner of that system.",
         "source_owner": "The owner of the transform's input it was rebuilt from."
       },
       "RowIncidence": {
@@ -3767,8 +3767,8 @@
       "CapturedIncidenceRow": {
         "id": "The bare equation reference, `f_x[i]`.",
         "label": "[`crate::equation_label`] of the row.",
-        "owner": "The ordinal, in `continuous_owners()` order, of the residual equation or structured family that owns this row in the analysed system. A row is not an owner: a family or an array-valued residual owns several rows, so `id`'s number is an owner ordinal only while every earlier owner owns one row. The analysed system is rebuilt during preparation and gone afterwards, so this is the only place the mapping can be read. `None` if the row resolves to no owner.",
-        "text": "The installed renderer's text for the equation, if one is installed (see [`set_equation_renderer`]).",
+        "owner": "The ordinal, in `continuous_owners()` order, of the residual equation or structured family that owns this row in the analysed system. A row is not an owner: a structured family owns several rows (a residual equation is one scalar row), so `id`'s number is an owner ordinal only while every earlier owner owns one row. The analysed system is rebuilt during preparation and gone afterwards, so this is the only place the mapping can be read. `None` if the row resolves to no owner.",
+        "text": "The installed renderer's text for the equation that owns this row, if one is installed: [`set_equation_renderer`]'s for a residual equation, [`set_family_renderer`]'s for a structured family.",
         "unknowns": "Column indices of the unknowns this row mentions, ascending."
       },
       "ClockCoincidence": {

@@ -89,6 +89,11 @@ pub trait StageView: Render + EventEmitter<ViewEvent> {
     /// Bring a row into view and mark it, where another view leads here.
     fn show_row(&mut self, _row: usize, _cx: &mut Context<Self>) {}
 
+    /// For a replay: go to a step, counted from 0. `false` when there is no such step.
+    fn seek_step(&mut self, _step: usize, _cx: &mut Context<Self>) -> bool {
+        false
+    }
+
     /// Bring an equation to the middle and mark it. `false`: this view has no such place.
     fn aim(&mut self, _equation: usize, _cx: &mut Context<Self>) -> bool {
         false
@@ -115,6 +120,7 @@ pub trait ViewHandle {
     fn source_links(&self, cx: &App) -> Vec<(u32, String)>;
     fn open_source_line(&self, line: u32, cx: &mut App);
     fn show_row(&self, row: usize, cx: &mut App);
+    fn seek_step(&self, step: usize, cx: &mut App) -> bool;
     fn aim(&self, equation: usize, cx: &mut App) -> bool;
     fn position(&self, cx: &App) -> Option<(usize, usize, bool)>;
     fn shown(&self, cx: &App) -> Option<Shown>;
@@ -136,6 +142,9 @@ impl<V: StageView> ViewHandle for Entity<V> {
     }
     fn show_row(&self, row: usize, cx: &mut App) {
         self.update(cx, |view, cx| view.show_row(row, cx));
+    }
+    fn seek_step(&self, step: usize, cx: &mut App) -> bool {
+        self.update(cx, |view, cx| view.seek_step(step, cx))
     }
     fn aim(&self, equation: usize, cx: &mut App) -> bool {
         self.update(cx, |view, cx| view.aim(equation, cx))
@@ -275,5 +284,41 @@ impl Code {
         });
         let styles: Vec<_> = combine_highlights(self.colours.clone(), marks).collect();
         StyledText::new(self.text.clone()).with_highlights(styles)
+    }
+}
+
+/// Page data for the views' tests, from a real compile: what the views read is what HRW
+/// writes, not a copy of its shape typed into a test.
+#[cfg(test)]
+pub(crate) mod fixture {
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex};
+
+    use serde_json::Value;
+
+    /// Each model's page, compiled once for all the tests that ask for it.
+    static PAGES: LazyLock<Mutex<HashMap<String, Value>>> = LazyLock::new(Mutex::default);
+
+    /// The page data of a specimen that needs no library, as the window builds it.
+    pub(crate) fn page(model: &str) -> Value {
+        let mut pages = PAGES.lock().unwrap_or_else(|e| e.into_inner());
+        pages
+            .entry(model.to_owned())
+            .or_insert_with(|| {
+                let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join(format!("../specimens/{model}.mo"));
+                // Rumoca needs a deep stack, as HRW's worker gives it.
+                let answer = std::thread::Builder::new()
+                    .stack_size(64 << 20)
+                    .spawn(move || hrw::worker::compile_specimen(&file, Vec::new()))
+                    .expect("a thread")
+                    .join()
+                    .expect("the compile did not panic")
+                    .expect("no library to load");
+                let compiled = hrw::compiled::Compiled::from_message(answer)
+                    .unwrap_or_else(|_| panic!("{model} compiles"));
+                compiled.page_data(None, None)
+            })
+            .clone()
     }
 }

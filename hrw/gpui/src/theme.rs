@@ -21,6 +21,10 @@ pub const ERROR: u32 = 0xff6b6b;
 pub const QUOTED: u32 = 0x7cb7f0;
 /// Code inside a sentence.
 pub const CODE: u32 = 0xd7ba7d;
+/// Behind a painted picture (a matrix, a plot), a shade darker than the page.
+pub const CANVAS: u32 = 0x161616;
+/// The grid lines over a painted picture.
+pub const GRID: u32 = 0x2c2c2c;
 
 /// Real family names: GPUI does not resolve the generic `monospace`, and falls back to a
 /// proportional font without saying so. Where the named font is missing GPUI substitutes

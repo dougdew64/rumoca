@@ -103,9 +103,9 @@ pub fn format_family<'dae>(
 ///
 /// **A row is not an equation index.** A structural `EquationRef` (spelled
 /// `f_x[k]`) counts **scalar rows**, and Rumoca maps a row to its owner with
-/// `continuous_owner_for_scalar_row`. A family owns several rows, and so does an
-/// array-valued residual, so after the first such owner the row number and the
-/// equation index part ways. Rendering `continuous_equation(row)` was right only
+/// `continuous_owner_for_scalar_row`. A family owns several rows (a continuous
+/// residual is always one: Rumoca projects an array equation onto a family), so
+/// after the first family the row number and the equation index part ways. Rendering `continuous_equation(row)` was right only
 /// while every owner was one scalar residual; on CartesianPendulum's prepared
 /// system it left rows 9–12, four rows of `$state_coordinates` families, with no
 /// text (2026-12-09), and where a family came first it would have shown another

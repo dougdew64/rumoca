@@ -26,11 +26,9 @@ impl Colour {
     }
 }
 
-/// Success green — fixed (dark-mode) variant.
-///
-/// Used where a single color is needed regardless of theme (e.g. canvas
-/// painters that draw over a controlled background, or the diff-highlight
-/// in the tree inspector).
+/// Success green, one colour in both themes: a stage tab that succeeded, a stage's
+/// end in the log, a tree row the stage changed, and the incidence matrix's matched
+/// cells (window and report).
 pub const OK_GREEN: Colour = Colour::from_rgb(0x3F, 0xB9, 0x50);
 
 /// A colour as `0xRRGGBB`, which the report's CSS and the GPUI window take.

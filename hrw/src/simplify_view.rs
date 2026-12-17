@@ -148,7 +148,7 @@ pub const NOTHING_REWRITTEN: &str = "No transform rewrote an equation, and quoti
 
 impl SimplifyView {
     /// Whether the Transforms view has anything to list.
-    pub fn has_rewrites(&self) -> bool {
+    fn has_rewrites(&self) -> bool {
         self.transforms
             .iter()
             .any(|t| t.changed && !t.rewritten.is_empty())

@@ -75,6 +75,7 @@
         "unknowns": [
           0
         ],
+        "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
         "owner": 0
       },
       {
@@ -83,6 +84,7 @@
         "unknowns": [
           1
         ],
+        "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
         "owner": 0
       },
       {
@@ -91,6 +93,7 @@
         "unknowns": [
           2
         ],
+        "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
         "owner": 0
       },
       {
@@ -99,6 +102,7 @@
         "unknowns": [
           3
         ],
+        "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
         "owner": 0
       },
       {
@@ -107,6 +111,7 @@
         "unknowns": [
           4
         ],
+        "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
         "owner": 0
       },
       {
@@ -115,6 +120,7 @@
         "unknowns": [
           5
         ],
+        "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
         "owner": 0
       },
       {
@@ -123,6 +129,7 @@
         "unknowns": [
           6
         ],
+        "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
         "owner": 0
       },
       {
@@ -131,6 +138,7 @@
         "unknowns": [
           7
         ],
+        "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
         "owner": 0
       }
     ]

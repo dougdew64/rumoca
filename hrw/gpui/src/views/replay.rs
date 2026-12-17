@@ -10,11 +10,11 @@
 use std::time::Duration;
 
 use gpui::{
-    ContentMask, MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder, Pixels, Point, Rgba,
-    ScrollEvent, Task, TextAlign, TextRun, Window, canvas, div, fill, font, point, px, rgb, size,
+    ContentMask, PathBuilder, Pixels, Point, Rgba, Size, Task, TextAlign, TextRun, Window, canvas,
+    div, fill, font, point, px, rgb, size,
 };
 
-use super::camera::Camera;
+use super::camera::{Camera, pan_and_zoom};
 use super::matrix::{LEAST_PICTURE, Mark, Picture, Shows, element, pointed_out};
 use super::*;
 use crate::widgets::{SliderState, button, slider, tip};
@@ -22,6 +22,28 @@ use hrw::LiveState;
 
 /// The time between steps can be set from 50 ms to 2 s.
 const INTERVAL: (f64, f64) = (50.0, 2000.0);
+/// The height of the step's headline and of its progress line, fixed so that the picture
+/// below does not jump from step to step.
+const WORDS_HEIGHT: f32 = 44.0;
+/// Tearing's solve sequence: the width of its step column and of each name column.
+const STEP_COLUMN: f32 = 90.0;
+const NAME_COLUMN: f32 = 160.0;
+
+// The graph of BLT ▶, in its own units: one grid cell per equation.
+/// A circle's radius, and how near its middle the pointer must be to name it.
+const NODE_RADIUS: f32 = 0.3;
+const NODE_REACH: f32 = 0.35;
+/// The least radius of a circle on screen, in pixels, however far out the view is.
+const LEAST_NODE: f32 = 2.0;
+/// A circle is numbered once its radius is this many pixels.
+const NUMBERED_FROM: f32 = 9.0;
+/// The ring around a followed or aimed circle: how far out, and how wide, in pixels.
+const RING_GAP: f32 = 4.0;
+const RING_WIDTH: f32 = 2.5;
+/// A link to an equation shows its circle at least this many pixels per unit.
+const AIM_SCALE: f32 = 60.0;
+/// A fill brighter than this (0 to 1, alpha counted) takes dark numbers, not light ones.
+const LIGHT_FILL: f32 = 0.45;
 
 /// Which algorithm, and what its steps are drawn with.
 enum Scene {
@@ -127,15 +149,7 @@ impl Replay {
     fn settle(&mut self) {
         let frame = &self.data["frames"][self.cursor];
         match &mut self.scene {
-            Scene::Matching { picture, pair } => {
-                let matched = items(&frame["match_eq"]).iter().enumerate();
-                let pairs = matched.filter_map(|(row, c)| Some((row, c.as_u64()? as usize)));
-                let marks = pairs
-                    .flat_map(|(row, column)| pair.iter().map(move |m| m.moved(row, column)))
-                    .chain(items(&frame["marks"]).iter().filter_map(Mark::new))
-                    .collect();
-                picture.set_marks(marks);
-            }
+            Scene::Matching { picture, pair } => picture.set_marks(frame_marks(pair, frame)),
             Scene::Graph(graph) => graph.set_frame(frame),
             _ => {}
         }
@@ -350,11 +364,15 @@ impl Replay {
             .flex()
             .flex_col()
             .gap_1()
-            .child(self.headline().h(theme::size(44.0)).overflow_hidden())
+            .child(
+                self.headline()
+                    .h(theme::size(WORDS_HEIGHT))
+                    .overflow_hidden(),
+            )
             .child(dim(format!("Goal: {}", text(&self.data["goal"]))))
             .child(
                 div()
-                    .h(theme::size(44.0))
+                    .h(theme::size(WORDS_HEIGHT))
                     .overflow_hidden()
                     .flex()
                     .flex_wrap()
@@ -386,7 +404,7 @@ impl Replay {
                         .children(strings(row).into_iter().enumerate().map(|(i, cell)| {
                             div()
                                 .when(i > 0, |d| d.font_family(theme::MONO))
-                                .min_w(theme::size(if i == 0 { 90.0 } else { 160.0 }))
+                                .min_w(theme::size(if i == 0 { STEP_COLUMN } else { NAME_COLUMN }))
                                 .child(cell)
                         }))
                 }))
@@ -479,8 +497,13 @@ impl Replay {
     fn reduction(&self) -> gpui::Div {
         let frame = self.frame();
         let weak = frame["details_weak"] == true;
+        // A record the writer marks `strong` is bold, as in the report.
+        let strong = frame["strong"] == true;
         lines()
-            .child(self.headline())
+            .child(
+                self.headline()
+                    .when(strong, |d| d.font_weight(FontWeight::BOLD)),
+            )
             .children(
                 strings(&frame["details"])
                     .into_iter()
@@ -488,6 +511,21 @@ impl Replay {
             )
             .child(dim(text(&frame["running"])))
     }
+}
+
+/// What Matching ▶ marks at one frame, in the order they are painted: each pair matched so
+/// far (`match_eq`, row to column) with the pair's marks, then the step's own marks over
+/// them. The report's `matrixFrame` (`hrw::report_replay`) does the same.
+fn frame_marks(pair: &[Mark], frame: &Value) -> Vec<Mark> {
+    let mut marks = Vec::new();
+    for (row, column) in items(&frame["match_eq"]).iter().enumerate() {
+        // An equation not matched yet has `null` here.
+        if let Some(column) = column.as_u64() {
+            marks.extend(pair.iter().map(|m| m.moved(row, column as usize)));
+        }
+    }
+    marks.extend(items(&frame["marks"]).iter().filter_map(Mark::new));
+    marks
 }
 
 fn lines() -> gpui::Div {
@@ -581,10 +619,9 @@ impl StageView for Replay {
         }
     }
 
-    /// A step, counted from 1 as the label counts.
-    fn show_row(&mut self, row: usize, cx: &mut Context<Self>) {
+    fn seek_step(&mut self, step: usize, cx: &mut Context<Self>) -> bool {
         self.pause(cx);
-        self.seek(row.saturating_sub(1), cx);
+        self.seek(step, cx)
     }
 }
 
@@ -657,6 +694,14 @@ struct Node {
     name: String,
 }
 
+impl Node {
+    /// Where it stands in the picture: on the grid, one border in from the corner. Painting,
+    /// the pointer and a link's aim all place it by this.
+    fn spot(&self) -> (f32, f32) {
+        (self.x + BORDER, self.y + BORDER)
+    }
+}
+
 /// The equations as circles and their dependencies as lines, coloured as Tarjan's
 /// algorithm has them at one step.
 struct Graph {
@@ -717,6 +762,12 @@ impl Graph {
         }
     }
 
+    /// The picture's size, in units: the grid, with a border all round for the circles
+    /// and the names under them.
+    fn whole(&self) -> Size<f32> {
+        size(self.grid.0 + 2.0 * BORDER, self.grid.1 + 2.0 * BORDER)
+    }
+
     fn set_frame(&mut self, frame: &Value) {
         self.frame = frame.clone();
     }
@@ -730,7 +781,8 @@ impl Graph {
         let Some(node) = self.nodes.get(equation) else {
             return false;
         };
-        self.camera.aim(node.x + 1.0, node.y + 1.0, 60.0);
+        let (x, y) = node.spot();
+        self.camera.aim(x, y, AIM_SCALE);
         self.aimed = Some(equation);
         true
     }
@@ -742,11 +794,28 @@ impl Graph {
         }
     }
 
+    /// Where the graph's camera and pointer are, for [`pan_and_zoom`].
+    fn lens(replay: &mut Replay, _: usize) -> Option<(&mut Camera, &mut Option<Point<Pixels>>)> {
+        let graph = Self::of(replay)?;
+        Some((&mut graph.camera, &mut graph.pointer))
+    }
+
     fn under(&self, at: Point<Pixels>) -> Option<&Node> {
-        // The picture is drawn one unit in from its corner.
         let (x, y) = self.camera.units(at);
-        let near = |n: &&Node| (n.x + 1.0 - x).hypot(n.y + 1.0 - y) <= 0.35;
+        let near = |n: &&Node| {
+            let (nx, ny) = n.spot();
+            (nx - x).hypot(ny - y) <= NODE_REACH
+        };
         self.nodes.iter().find(near)
+    }
+
+    /// A circle's fill at the frame on screen.
+    fn fill_of(&self, node: usize) -> Rgba {
+        node_fill(
+            self.frame["state"][node].as_i64(),
+            &self.palette,
+            self.on_stack,
+        )
     }
 
     fn pointed_out(&self) -> Option<gpui::AnyElement> {
@@ -758,70 +827,34 @@ impl Graph {
 
     fn element(cx: &mut Context<Replay>) -> impl IntoElement + use<> {
         let this = cx.entity();
-        div()
+        let graph = div()
             .id("graph")
             .debug_selector(|| "picture:graph".into())
             .size_full()
-            .cursor_grab()
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                if let Some(graph) = Self::of(this) {
-                    let wheel = event.delta.pixel_delta(px(20.0)).y;
-                    graph.camera.zoom(event.position, wheel);
-                    cx.stop_propagation();
-                    cx.notify();
-                }
-            }))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                    if let Some(graph) = Self::of(this) {
-                        if event.click_count == 2 {
-                            graph.camera.fit();
-                        } else {
-                            graph.camera.grab(event.position);
+            .cursor_grab();
+        pan_and_zoom(graph, 0, Self::lens, cx).child(
+            canvas(
+                |_, _, _| {},
+                move |pane, (), window, cx| {
+                    this.update(cx, |this, cx| {
+                        if let Some(graph) = Self::of(this) {
+                            graph.paint(pane, window, cx);
                         }
-                        cx.notify();
-                    }
-                }),
+                    });
+                },
             )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if let Some(graph) = Self::of(this) {
-                    graph.pointer = Some(event.position);
-                    if event.pressed_button != Some(MouseButton::Left) {
-                        graph.camera.release();
-                    } else {
-                        graph.camera.drag(event.position);
-                    }
-                    cx.notify();
-                }
-            }))
-            .on_hover(cx.listener(|this, inside: &bool, _, cx| {
-                if !*inside && let Some(graph) = Self::of(this) {
-                    graph.pointer = None;
-                    cx.notify();
-                }
-            }))
-            .child(
-                canvas(
-                    |_, _, _| {},
-                    move |pane, (), window, cx| {
-                        this.update(cx, |this, cx| {
-                            if let Some(graph) = Self::of(this) {
-                                graph.paint(pane, window, cx);
-                            }
-                        });
-                    },
-                )
-                .size_full(),
-            )
+            .size_full(),
+        )
     }
 
     fn paint(&mut self, pane: gpui::Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         let larger = theme::scale(window);
-        let whole = size(self.grid.0 + 1.0, self.grid.1 + 1.0);
-        self.camera.settle(pane, whole, |_| size(12.0, 12.0));
+        self.camera.settle(pane, self.whole(), |_| size(0.0, 0.0));
         let camera = &self.camera;
-        let at = |n: &Node| camera.at(n.x + 1.0, n.y + 1.0);
+        let at = |n: &Node| {
+            let (x, y) = n.spot();
+            camera.at(x, y)
+        };
         window.with_content_mask(Some(ContentMask { bounds: pane }), |window| {
             let line = |from: usize, to: usize, path: &mut PathBuilder| {
                 if let (Some(a), Some(b)) = (self.nodes.get(from), self.nodes.get(to)) {
@@ -848,22 +881,12 @@ impl Graph {
             let visiting = self.frame["visit"].as_u64().map(|n| n as usize);
             for (i, node) in self.nodes.iter().enumerate() {
                 let middle = at(node);
-                let radius = px((camera.scale * 0.3).max(2.0));
+                let radius = px((camera.scale * NODE_RADIUS).max(LEAST_NODE));
                 let circle = |radius: Pixels| {
                     let corner = middle - point(radius, radius);
                     gpui::Bounds::new(corner, size(radius * 2.0, radius * 2.0))
                 };
-                // -1 is on the stack; any other number is the block it was closed into.
-                let state = self.frame["state"][i].as_i64();
-                let inside = match state {
-                    None => rgb(theme::RAISED),
-                    Some(-1) => self.on_stack,
-                    Some(block) => {
-                        let n = self.palette.len().max(1);
-                        let colour = self.palette.get(block as usize % n);
-                        colour.copied().unwrap_or(rgb(theme::HOVER))
-                    }
-                };
+                let inside = self.fill_of(i);
                 let (edge, width) = match visiting == Some(i) {
                     true => (self.visiting, 3.0),
                     false => (rgb(theme::WEAK), 1.0),
@@ -878,7 +901,7 @@ impl Graph {
                         .border_color(edge),
                 );
                 if self.followed.contains(&i) || self.aimed == Some(i) {
-                    let ring = radius + px(4.0);
+                    let ring = radius + px(RING_GAP);
                     let ringed = match self.followed.contains(&i) {
                         true => theme::followed(),
                         false => rgb(theme::TEXT),
@@ -887,7 +910,7 @@ impl Graph {
                     window.paint_quad(
                         gpui::outline(circle(ring), ringed, solid)
                             .corner_radii(ring)
-                            .border_widths(px(2.5)),
+                            .border_widths(px(RING_WIDTH)),
                     );
                 }
                 // The number the sentences call it by, inside; its name under it, when
@@ -902,11 +925,9 @@ impl Graph {
                     window.text_system().shape_line(words, size, &[run], None)
                 };
                 let followed = self.followed.contains(&i);
-                if radius >= px(9.0) {
+                if radius >= px(NUMBERED_FROM) {
                     let size = (radius * 0.8).min(px(16.0 * larger));
-                    let light = inside.r * 0.3 + inside.g * 0.6 + inside.b * 0.1;
-                    let dark = light * inside.a > 0.45;
-                    let colour = rgb(if dark { 0x101010 } else { theme::TEXT });
+                    let colour = number_colour(inside);
                     let shaped = write(i.to_string().into(), size, colour, window);
                     let height = size * 1.3;
                     let at = point(middle.x - shaped.width / 2.0, middle.y - height / 2.0);
@@ -914,9 +935,13 @@ impl Graph {
                     let _ = shaped.paint(at, height, TextAlign::Left, None, window, cx);
                 }
                 let name_size = px((camera.scale * 0.2).clamp(9.0, 14.0) * larger);
-                let room = camera.scale / f32::from(name_size);
-                let all_fit = self.longest_name as f32 * 0.5 < room;
-                if camera.scale >= self.names_from && (all_fit || followed) {
+                let named = names_shown(
+                    camera.scale,
+                    self.names_from,
+                    self.longest_name,
+                    f32::from(name_size),
+                );
+                if named || (followed && camera.scale >= self.names_from) {
                     let colour = if followed {
                         theme::followed()
                     } else {
@@ -929,6 +954,191 @@ impl Graph {
                     let _ = shaped.paint(under, height, TextAlign::Left, None, window, cx);
                 }
             }
+        });
+    }
+}
+
+/// The room around the graph's grid, in units: the nodes stand at `x + BORDER`, and the
+/// picture is the grid plus this much on every side.
+const BORDER: f32 = 1.0;
+
+/// A circle's fill, from its `state` at a frame (`tarjan_anim`'s `frame_json`): `None`
+/// not closed and not on the stack, -1 on the stack, and any other number the block it was
+/// closed into, coloured from the palette in turn.
+fn node_fill(state: Option<i64>, palette: &[Rgba], on_stack: Rgba) -> Rgba {
+    match state {
+        None => rgb(theme::RAISED),
+        Some(-1) => on_stack,
+        Some(block) => {
+            let n = palette.len().max(1);
+            let colour = palette.get(block as usize % n);
+            colour.copied().unwrap_or(rgb(theme::HOVER))
+        }
+    }
+}
+
+/// The colour of the number inside a circle: dark on a light fill, light on a dark one.
+/// Brightness weighs green most, as the eye does.
+fn number_colour(fill: Rgba) -> Rgba {
+    let light = fill.r * 0.3 + fill.g * 0.6 + fill.b * 0.1;
+    rgb(if light * fill.a > LIGHT_FILL {
+        0x101010
+    } else {
+        theme::TEXT
+    })
+}
+
+/// Whether every circle is named: from the graph's naming scale on, and only where the
+/// longest name fits between two circles (a letter is about half the text size wide).
+/// A followed circle is named from that scale whether or not the rest fit.
+fn names_shown(scale: f32, names_from: f32, longest: usize, text_size: f32) -> bool {
+    let room = scale / text_size;
+    scale >= names_from && (longest as f32) * 0.5 < room
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::views::fixture;
+
+    /// A model whose Structural tab has Matching ▶ and BLT ▶ (`TarjanAnim`).
+    const MODEL: &str = "MixedLoop";
+
+    fn replay(slug: &str) -> Value {
+        let page = fixture::page(MODEL);
+        let replay = page["replays"]["structural"][slug].clone();
+        assert!(replay["frames"].is_array(), "{MODEL} has {slug}");
+        replay
+    }
+
+    /// Each frame's marks are the pairs matched so far, then the step's own marks, in the
+    /// cells the writer gave them.
+    #[test]
+    fn a_matching_frame_marks_its_pairs_then_its_step() {
+        let data = replay("MatchingAnim");
+        let pair: Vec<Mark> = items(&data["pair_marks"])
+            .iter()
+            .filter_map(Mark::new)
+            .collect();
+        assert!(!pair.is_empty());
+        let frames = items(&data["frames"]);
+        let last = frames.last().expect("frames");
+        let matched: Vec<(usize, usize)> = items(&last["match_eq"])
+            .iter()
+            .enumerate()
+            .filter_map(|(row, c)| Some((row, c.as_u64()? as usize)))
+            .collect();
+        assert!(!matched.is_empty(), "the search matched something");
+        let marks = frame_marks(&pair, last);
+        let step = items(&last["marks"]).len();
+        assert_eq!(marks.len(), matched.len() * pair.len() + step);
+        for (k, (row, column)) in matched.iter().enumerate() {
+            for (j, mark) in pair.iter().enumerate() {
+                assert_eq!(marks[k * pair.len() + j], mark.moved(*row, *column));
+            }
+        }
+        let first = frame_marks(&pair, &frames[0]);
+        let unmatched = items(&frames[0]["match_eq"]).iter().all(Value::is_null);
+        if unmatched {
+            assert_eq!(
+                first.len(),
+                items(&frames[0]["marks"]).len(),
+                "no pairs yet"
+            );
+        }
+    }
+
+    /// A circle's colour says what Tarjan's algorithm has done with it.
+    #[test]
+    fn a_circle_is_coloured_by_its_state() {
+        let palette = [rgb(0x112233), rgb(0x445566)];
+        let stack = rgb(0x778899);
+        assert_eq!(node_fill(None, &palette, stack), rgb(theme::RAISED));
+        assert_eq!(node_fill(Some(-1), &palette, stack), stack);
+        assert_eq!(node_fill(Some(0), &palette, stack), palette[0]);
+        assert_eq!(
+            node_fill(Some(3), &palette, stack),
+            palette[1],
+            "the palette repeats"
+        );
+        // The writer's own states read the same way.
+        let data = replay("TarjanAnim");
+        let graph = Graph::new(&data);
+        let last = items(&data["frames"]).last().expect("frames").clone();
+        let n = graph.palette.len();
+        assert!(n > 0, "the writer sends a palette");
+        for (i, state) in items(&last["state"]).iter().enumerate() {
+            let fill = node_fill(state.as_i64(), &graph.palette, graph.on_stack);
+            let expected = match state.as_i64() {
+                None => rgb(theme::RAISED),
+                Some(-1) => graph.on_stack,
+                Some(k) => graph.palette[k as usize % n],
+            };
+            assert_eq!(fill, expected, "equation {i}");
+        }
+    }
+
+    /// Numbers stay readable on every fill; names show only where they fit.
+    #[test]
+    fn the_graphs_words_are_readable() {
+        assert_eq!(number_colour(rgb(0xffffff)), rgb(0x101010));
+        assert_eq!(number_colour(rgb(0x000000)), rgb(theme::TEXT));
+        assert!(names_shown(40.0, 10.0, 4, 10.0));
+        assert!(!names_shown(9.0, 10.0, 1, 10.0), "below the naming scale");
+        assert!(!names_shown(40.0, 10.0, 20, 10.0), "too long to fit");
+    }
+
+    /// A followed name rings the circles the writer gave it, and the picture leaves the
+    /// same room on every side of the grid.
+    #[test]
+    fn a_followed_name_rings_its_equations() {
+        let data = replay("TarjanAnim");
+        let mut graph = Graph::new(&data);
+        let follow = data["follow"].as_object().expect("a follow map");
+        let (name, nodes) = follow.iter().next().expect("a followable name");
+        graph.follow(Some(name));
+        let expected: Vec<usize> = items(nodes).iter().map(number).collect();
+        assert_eq!(graph.followed, expected);
+        graph.follow(None);
+        assert!(graph.followed.is_empty());
+        // The first column is as far from the left edge as the last is from the right, and
+        // so for the rows: the picture is centred on the graph, as the report's is.
+        let whole = graph.whole();
+        let spots: Vec<(f32, f32)> = graph.nodes.iter().map(Node::spot).collect();
+        let lowest = |pick: fn(&(f32, f32)) -> f32| spots.iter().map(pick).fold(f32::MAX, f32::min);
+        let highest =
+            |pick: fn(&(f32, f32)) -> f32| spots.iter().map(pick).fold(f32::MIN, f32::max);
+        let (left, right) = (lowest(|s| s.0), whole.width - highest(|s| s.0));
+        let (top, bottom) = (lowest(|s| s.1), whole.height - highest(|s| s.1));
+        assert!((left - right).abs() < 1e-6, "{left} against {right}");
+        assert!(
+            top <= bottom + 1e-6,
+            "{top} against {bottom}: the last row may be short"
+        );
+        assert!(bottom >= BORDER, "room under the last row for its names");
+    }
+
+    /// Live news moves the cursor to the newest step, and a link's step is checked.
+    #[gpui::test]
+    fn the_cursor_stays_on_a_step(cx: &mut gpui::TestAppContext) {
+        let data = replay("MatchingAnim");
+        let frames = items(&data["frames"]).to_vec();
+        let n = frames.len();
+        let view = cx.new(|_| Replay::new("MatchingAnim", &data).expect("a replay"));
+        view.update(cx, |r, cx| {
+            assert!(r.seek_step(n - 1, cx));
+            assert!(!r.seek_step(n, cx), "no step past the last");
+            assert_eq!(r.cursor(), n - 1);
+            let mut opening = data.clone();
+            opening["frames"] = Value::Array(Vec::new());
+            r.live(LiveNews::Started(opening), cx);
+            assert_eq!((r.cursor(), r.len()), (0, 0));
+            r.live(LiveNews::Steps(frames[..2].to_vec()), cx);
+            assert_eq!((r.cursor(), r.len()), (1, 2), "the newest step is shown");
+            r.live(LiveNews::Finished(frames.clone()), cx);
+            assert_eq!((r.cursor(), r.len()), (n - 1, n));
+            r.live(LiveNews::Finished(Vec::new()), cx);
+            assert_eq!(r.cursor(), 0, "no steps leaves the cursor at the start");
         });
     }
 }

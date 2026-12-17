@@ -38,10 +38,10 @@
 //! the opposite reason: the seam here was merely *private*, not absent. `CLAUDE.md`
 //! carries that distinction, because from the HRW side the two look identical.
 //!
-//! So this view is **not** exempt from
-//! `playback::tests_animated_contract::only_the_views_with_a_live_path_report_a_live_session`:
-//! `DISABLED_VIEWS` is empty, and a `start_live` that went back to returning `None`
-//! would now fail that test by name rather than passing quietly.
+//! So this view has a live path like the other three (`live_debug::LiveKind::Reduction`),
+//! and a `start_live` that went back to returning `None` would fail the window's
+//! `a_live_run_shows_the_steps_the_compile_took` (`hrw/gpui/tests/window.rs`), which
+//! runs it live on `CartesianPendulum`, rather than passing quietly.
 //!
 //! ## What replaced the funnel
 //!
@@ -134,7 +134,7 @@ impl ReductionAnimation {
         Some(Self {
             before,
             opening_residue,
-            playback: Playback::recorded(frames, FRAME_INTERVAL),
+            playback: Playback::recorded(frames),
         })
     }
 
@@ -147,8 +147,9 @@ impl ReductionAnimation {
     /// because the only crate-external surface handed back a finished report and
     /// replaying one on a timer would have been a recording wearing a live label.
     ///
-    /// `None` when the thread cannot be spawned, which is the answer `app.rs` already
-    /// handles: it releases the breakpoint and falls back to the recorded view.
+    /// `None` when the thread cannot be spawned, which the window handles
+    /// (`hrw/gpui/src/window/debug.rs`): it releases the breakpoint and says the live run
+    /// could not be started.
     ///
     /// # What a live session has that the recorded one does not
     ///
@@ -187,7 +188,7 @@ impl ReductionAnimation {
             // recorded view is where the opening state comes from.
             before: None,
             opening_residue: None,
-            playback: Playback::live(rx, done, FRAME_INTERVAL),
+            playback: Playback::live(rx, done),
         })
     }
 
@@ -266,8 +267,8 @@ impl ReductionAnimation {
 
     /// **One frame's text**, composed once (charter Decision 20): live HRW draws it, and
     /// the compilation report receives it (`to_json`). `heading` is the record's line (or
-    /// the opening frame's), `strong` whether the report draws it bold (the GPUI window
-    /// does not read it), `details` the weak lines under it, `running` the line under
+    /// the opening frame's), `strong` whether it is drawn bold (in the report and in the
+    /// GPUI window's `replay.rs`), `details` the weak lines under it, `running` the line under
     /// those.
     pub(crate) fn frame_text(&self, cursor: usize) -> FrameText {
         let record = match self.playback.frames().get(cursor) {
@@ -472,23 +473,16 @@ fn step_name(record: Option<&Value>) -> String {
 }
 
 impl Animated for ReductionAnimation {
-    fn which(&self) -> &'static str {
-        "reduction"
-    }
-
     fn position(&self) -> (usize, usize) {
         self.playback.position()
     }
 
     fn live_state(&self, arming: bool) -> LiveState {
-        // **Delegated, not hardcoded `Idle`.** `app.rs` gates this view with
-        // `PendingLiveDebug::Reduction`, and
-        // `playback::tests_animated_contract::only_the_views_with_a_live_path_report_a_live_session`
-        // requires the gated set and the delegating set to be equal — a hardcoded
-        // `Idle` would report "no session" during a real one, which is the defect
-        // `connection_anim`'s own comment records. For a recorded cursor the playback
-        // answers `Idle` anyway, so this is correct today and stays correct when
-        // `start_live` becomes real.
+        // **Delegated, not hardcoded `Idle`.** This view runs live
+        // (`live_debug::LiveKind::Reduction`), and `LiveReplay::news` asks this whether
+        // the run is over — a hardcoded `Idle` would report "no session" during a
+        // real one, which is the defect `connection_anim`'s own comment records. For a
+        // recorded cursor the playback answers `Idle` anyway.
         self.playback.live_state(arming)
     }
 

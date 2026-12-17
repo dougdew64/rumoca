@@ -176,8 +176,11 @@ impl HrwWindow {
             None => return,
             Some(FindHit::Source(mention)) => {
                 let text = self.session.source_text().unwrap_or_default();
-                let before = &text[..mention.start.min(text.len())];
-                let line = before.matches('\n').count() as u32 + 1;
+                // Counted in bytes, not by slicing the string: a slice that ends inside a
+                // letter of several bytes panics, and an offset from another reading of
+                // the file can land there.
+                let before = &text.as_bytes()[..mention.start.min(text.len())];
+                let line = before.iter().filter(|byte| **byte == b'\n').count() as u32 + 1;
                 self.show_source_line(line, cx);
                 "the source"
             }

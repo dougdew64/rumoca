@@ -71,8 +71,6 @@ on a tab showing 48 equations.
 | [`app-split-plan.md`](app-split-plan.md) | Splitting the egui window's `app.rs` (14,437 lines at the outset; deleted with egui 2026-12-11) into ~1,500-line modules — now history. **§3b is still live**: the rules for the queued `worker.rs` refactor. |
 | [`sweep-2026-08-19.md`](sweep-2026-08-19.md) | **The first scheduled comprehensive sweep.** Discovery only, deliberately scoped — one verified finding (absence tags naming prose can never fire, and one was already false), two leads, and an explicit list of what was *not* looked at. Read before the next scheduled sweep. |
 | [`lab-kinds-plan.md`](lab-kinds-plan.md) | **Live (2026-08-17).** The five lab kinds and what varies between them, why the unit is a **stop** and not an act, the four `stop` name collisions, and the rule that settles them. Read before writing or converting a lab. |
-| [`ui-pause-plan.md`](ui-pause-plan.md) | The UI pause (2026-08-02): what gets tested and refactored, in what order, with the evidence for each and a ratcheted field-count target. |
-| [`format-and-app-plan.md`](format-and-app-plan.md) | Proposed (2026-08-05): `cargo fmt` for the Rumoca crates then `hrw/`, then `app.rs` extraction — with the measurement that the Rumoca formatting drift is ours and blocks upstream CI. |
 | [`ui-findings.md`](ui-findings.md) | Running log of what the pause turned up in passing — harness facts that change how a test is written, and code findings with their disposition. |
 | [`provenance.md`](provenance.md) | How Claude marks what it verified from what it inferred. |
 
@@ -91,7 +89,6 @@ on a tab showing 48 equations.
 
 | Document | Covers |
 |---|---|
-| [`verification-plan.md`](verification-plan.md) | The six-item pause: must-fire tests, the stale-negative test, clearing clippy, a faster suite, headless UI testing, Rust drivers. |
 | [`source-tooling-plan.md`](source-tooling-plan.md) | **Part live.** Phases 1-5 delivered; **Phases 6 (tree rework) and 7 (canvas views) are unbuilt design work.** Read before touching the IR tree or a canvas view. |
 
 ## Reference — look things up
@@ -99,6 +96,7 @@ on a tab showing 48 equations.
 | Document | Describes |
 |---|---|
 | 👤 [`architecture.md`](architecture.md) | How HRW works, including §11 the testing architecture and the scale/safety rules. |
+| [`../gpui/src/lib.rs`](../gpui/src/lib.rs), [`../gpui/src/window.rs`](../gpui/src/window.rs) | **Doug's way into the window's code** — the GPUI window is where his visualizations will go. The top of `lib.rs` maps the modules (start with `tree_view`); the top of `window.rs` explains how GPUI draws, for a reader who knows Qt. Views are in `gpui/src/views/`; a view's data is built in `src/` first. Run, test and picture it from `hrw/gpui` ([`running-things.md`](running-things.md)). |
 | [`context-assembly.md`](context-assembly.md) | The capture design — how a question carries its context to Claude. **Delivered**; kept for the reasoning. |
 | [`debug-set-sites.md`](debug-set-sites.md) | IR field → the Rumoca line that assigns it, for arming a breakpoint. |
 | 👤 [`specimen-ladder.md`](specimen-ladder.md) | **Which specimen to study next**, in discovery order — each rung adds one new difficulty, from `SingleInertia` (a genuinely plain ODE) to `CartesianPendulum` (index 3, where Rumoca stops). Measured against 0.9.20 on 2026-09-24 and **it rots**: the 0.10.0 rebase changes four rows. Also names which flat-lines are the initialization defect rather than anything conceptual. |
@@ -126,7 +124,7 @@ Load-bearing paths, not documents. Moving any of them breaks the app or its test
 
 | Path | Used by |
 |---|---|
-| `fixture-labs/*.md` | the lab picker, and `fixture_lab_links_all_resolve` |
+| `fixture-labs/*.md` | `fixture_lab_links_all_resolve` and `hrw://` links to a lab (HRW no longer shows labs, since 2026-12-04) |
 | `fixture-labs/notebooks/` | cross-platform lab stops |
 | `specimen-notebook/<Model>/purpose.md` | the Purpose tab |
 | `specimen-notebook/<Model>/trace/` | the durable per-stage IR |
@@ -145,6 +143,9 @@ Load-bearing paths, not documents. Moving any of them breaks the app or its test
 | Document | Status |
 |---|---|
 | [`history/answer-platform-plan.md`](history/answer-platform-plan.md) | Retired 2026-08-01. Its live items were moved out first — the file lists where each went. Kept for the "features are experimentable, stored prose is not" correction. |
+| [`ui-pause-plan.md`](ui-pause-plan.md) | The UI pause of 2026-08-02, on the egui window (deleted 2026-12-11): what was tested and refactored, in what order. Its work is done or moot. |
+| [`format-and-app-plan.md`](format-and-app-plan.md) | A 2026-08-05 proposal: `cargo fmt` for the Rumoca crates, then `app.rs` extraction. Moot: the Rumoca crates are fmt-clean since 0.10.4, and `app.rs` went with egui on 2026-12-11. |
+| [`verification-plan.md`](verification-plan.md) | The six-item verification pause of 2026-08-01 — must-fire tests, the stale-negative test, clearing clippy, a faster suite, headless UI testing, Rust drivers. All six landed; its header asked for deletion then, and it is kept for the reasoning. |
 
 **Deleted 2026-08-01: `current-work.md`** — a live plan whose work finished. Its own header
 said to delete it once the sweep's findings had landed; they have. Its two unique sections were

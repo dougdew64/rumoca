@@ -14,9 +14,10 @@ fn main() {
         eprintln!("hrw-gpui: {} is not a file", file.display());
         std::process::exit(2);
     }
-    // An absolute path, as the file chooser gives: the compiler's records name the file
-    // by the path it was opened under.
-    let first = first.map(|f| std::path::absolute(&f).unwrap_or(f));
+    // An absolute path with no `..`, as the file chooser and HRW's links give: the
+    // compiler's records name the file by the path it was opened under, and a link to the
+    // model on screen must find it the same.
+    let first = first.map(|f| hrw_gpui::session::tidy_path(&f));
     // A crash writes a file that says what was on screen, and `session.json` tells Claude's
     // prompt hook what this window is showing.
     hrw::diagnostics::init();
