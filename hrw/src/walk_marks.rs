@@ -1,0 +1,575 @@
+//! **The marks a walk's prose may carry, resolved against the report before the page is
+//! written**: numbers read from the run, and links to lines of the model's source.
+//!
+//! Doug, 2026-12-17, asked for narrated tours of a simulation (the Chernobyl model
+//! `VoidFeedback`). A narration quotes numbers — *reactivity crosses 1 $ at t = 73.78 s* —
+//! and typed into the prose, a number goes stale the moment a parameter changes, with
+//! nothing to notice. So a walk does not type them: it names how to read them from the run,
+//! and the page is refused if any cannot be read.
+//!
+//! - `{{expression}}` is a number from the run, written with four significant figures, or
+//!   `{{expression:.2}}` with two decimals. The expressions:
+//!   - `first(VAR >= 1)` — the time of the first sample meeting the condition (`>=`, `>`,
+//!     `<=`, `<`), and `first(VAR < 1, after EXPR)` the first at or after a time. A
+//!     condition Rumoca turned into an event is sampled at the event itself, before and
+//!     after, so the time is the event's, not the next output sample's.
+//!   - `max(VAR)`, `min(VAR)`, and `tmax(VAR)`, `tmin(VAR)` for when; each takes
+//!     `, from EXPR` and `, to EXPR` to look only between two times.
+//!   - `at(VAR, EXPR)` — the value at the last sample at or before that time (after an
+//!     event at that very time, the value after it).
+//!   - `start`, `end` — the run's first and last sample times; and plain numbers.
+//!   - `+`, `-`, `*` and `/` between them, products first, and parentheses to group:
+//!     `first(low.rho_dollars >= 1) - 0.1`.
+//! - `[[src: text]]` links the one line of the source holding `text`; a click lights that
+//!   line in the report's source panel. Text found on no line, or on more than one, is an
+//!   error rather than a guess.
+//!
+//! **What this does not check is the prose around the marks.** A sentence can still say
+//! "rises" of a value that falls; the numbers it quotes are true, its words are Claude's.
+
+use serde_json::Value;
+
+/// The run a walk's numbers are read from: the report's `simulation` data
+/// (`simulation_view::to_json`) — its sample times, and each series's values, `None`
+/// where the value was not finite.
+pub struct Run {
+    times: Vec<f64>,
+    series: Vec<(String, Vec<Option<f64>>)>,
+}
+
+impl Run {
+    /// `None` when the report carries no successful run.
+    pub fn from_report(simulation: &Value) -> Option<Self> {
+        if simulation["simulated"] != true {
+            return None;
+        }
+        let times = simulation["times"]
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_f64)
+            .collect();
+        let series = simulation["series"]
+            .as_array()?
+            .iter()
+            .map(|s| {
+                let values = s["values"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(Value::as_f64)
+                    .collect();
+                (s["name"].as_str().unwrap_or_default().to_owned(), values)
+            })
+            .collect();
+        Some(Self { times, series })
+    }
+
+    /// A variable's samples, by its exact name.
+    pub fn values(&self, name: &str) -> Result<&[Option<f64>], String> {
+        self.series
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.as_slice())
+            .ok_or_else(|| format!("no variable `{name}` in the run"))
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.series.iter().any(|(n, _)| n == name)
+    }
+
+    pub fn span(&self) -> Option<(f64, f64)> {
+        Some((*self.times.first()?, *self.times.last()?))
+    }
+}
+
+// ---- Expressions ----
+
+#[derive(Debug, Clone, PartialEq)]
+enum Token {
+    Number(f64),
+    Name(String),
+    Compare(&'static str),
+    Plus,
+    Minus,
+    Times,
+    Divide,
+    Open,
+    Close,
+    Comma,
+}
+
+fn tokens(text: &str) -> Result<Vec<Token>, String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c.is_whitespace() {
+            i += 1;
+        } else if c.is_ascii_digit()
+            || (c == '.' && chars.get(i + 1).is_some_and(char::is_ascii_digit))
+        {
+            let start = i;
+            while i < chars.len()
+                && (chars[i].is_ascii_digit()
+                    || chars[i] == '.'
+                    || ((chars[i] == 'e' || chars[i] == 'E') && i > start)
+                    || ((chars[i] == '-' || chars[i] == '+') && matches!(chars[i - 1], 'e' | 'E')))
+            {
+                i += 1;
+            }
+            let number: String = chars[start..i].iter().collect();
+            out.push(Token::Number(
+                number
+                    .parse()
+                    .map_err(|_| format!("`{number}` is not a number"))?,
+            ));
+        } else if c.is_alphabetic() || c == '_' {
+            let start = i;
+            while i < chars.len()
+                && (chars[i].is_alphanumeric() || matches!(chars[i], '_' | '.' | '[' | ']'))
+            {
+                i += 1;
+            }
+            out.push(Token::Name(chars[start..i].iter().collect()));
+        } else {
+            let two: String = chars[i..(i + 2).min(chars.len())].iter().collect();
+            let (token, width) = match (c, two.as_str()) {
+                (_, ">=") => (Token::Compare(">="), 2),
+                (_, "<=") => (Token::Compare("<="), 2),
+                ('>', _) => (Token::Compare(">"), 1),
+                ('<', _) => (Token::Compare("<"), 1),
+                ('+', _) => (Token::Plus, 1),
+                ('-', _) => (Token::Minus, 1),
+                ('*', _) => (Token::Times, 1),
+                ('/', _) => (Token::Divide, 1),
+                ('(', _) => (Token::Open, 1),
+                (')', _) => (Token::Close, 1),
+                (',', _) => (Token::Comma, 1),
+                _ => return Err(format!("`{c}` is not part of an expression")),
+            };
+            out.push(token);
+            i += width;
+        }
+    }
+    Ok(out)
+}
+
+/// A reader over the tokens, evaluating as it goes.
+struct Reader<'a> {
+    tokens: Vec<Token>,
+    at: usize,
+    run: &'a Run,
+}
+
+impl Reader<'_> {
+    fn peek(&self) -> Option<&Token> {
+        self.tokens.get(self.at)
+    }
+
+    fn next(&mut self) -> Option<Token> {
+        let token = self.tokens.get(self.at).cloned();
+        self.at += 1;
+        token
+    }
+
+    fn expect(&mut self, want: &Token, what: &str) -> Result<(), String> {
+        match self.next() {
+            Some(t) if &t == want => Ok(()),
+            _ => Err(format!("expected {what}")),
+        }
+    }
+
+    fn name(&mut self, what: &str) -> Result<String, String> {
+        match self.next() {
+            Some(Token::Name(n)) => Ok(n),
+            _ => Err(format!("expected {what}")),
+        }
+    }
+
+    /// `product (('+' | '-') product)*`
+    fn expression(&mut self) -> Result<f64, String> {
+        let mut value = self.product()?;
+        loop {
+            match self.peek() {
+                Some(Token::Plus) => {
+                    self.at += 1;
+                    value += self.product()?;
+                }
+                Some(Token::Minus) => {
+                    self.at += 1;
+                    value -= self.product()?;
+                }
+                _ => return Ok(value),
+            }
+        }
+    }
+
+    /// `term (('*' | '/') term)*`: multiplication before addition, as usual.
+    fn product(&mut self) -> Result<f64, String> {
+        let mut value = self.term()?;
+        loop {
+            match self.peek() {
+                Some(Token::Times) => {
+                    self.at += 1;
+                    value *= self.term()?;
+                }
+                Some(Token::Divide) => {
+                    self.at += 1;
+                    let by = self.term()?;
+                    if by == 0.0 {
+                        return Err("division by zero".to_owned());
+                    }
+                    value /= by;
+                }
+                _ => return Ok(value),
+            }
+        }
+    }
+
+    fn term(&mut self) -> Result<f64, String> {
+        match self.next() {
+            Some(Token::Number(n)) => Ok(n),
+            Some(Token::Minus) => Ok(-self.term()?),
+            Some(Token::Open) => {
+                let value = self.expression()?;
+                self.expect(&Token::Close, "`)`")?;
+                Ok(value)
+            }
+            Some(Token::Name(name)) => match name.as_str() {
+                "start" => Ok(self.run.span().ok_or("the run has no samples")?.0),
+                "end" => Ok(self.run.span().ok_or("the run has no samples")?.1),
+                "first" | "max" | "min" | "tmax" | "tmin" | "at" => self.call(&name),
+                other => Err(format!(
+                    "`{other}` is not a function: first, max, min, tmax, tmin, at, start, end"
+                )),
+            },
+            _ => Err("expected a number or a function".to_owned()),
+        }
+    }
+
+    /// Optional `, from EXPR`, `, to EXPR` and `, after EXPR`, then `)`.
+    fn options(&mut self) -> Result<Options, String> {
+        let mut options = Options::default();
+        while self.peek() == Some(&Token::Comma) {
+            self.at += 1;
+            let word = self.name("`from`, `to` or `after`")?;
+            let value = self.expression()?;
+            match word.as_str() {
+                "from" => options.from = Some(value),
+                "to" => options.to = Some(value),
+                "after" => options.after = Some(value),
+                other => return Err(format!("`{other}`: expected `from`, `to` or `after`")),
+            }
+        }
+        self.expect(&Token::Close, "`)`")?;
+        Ok(options)
+    }
+
+    fn call(&mut self, function: &str) -> Result<f64, String> {
+        self.expect(&Token::Open, &format!("`(` after `{function}`"))?;
+        let variable = self.name("a variable")?;
+        let values = self.run.values(&variable)?;
+        let times = &self.run.times;
+        match function {
+            "first" => {
+                let Some(Token::Compare(op)) = self.next() else {
+                    return Err("`first` needs a condition: first(VAR >= 1)".to_owned());
+                };
+                let bound = self.expression()?;
+                let options = self.options()?;
+                let after = options.after.unwrap_or(f64::NEG_INFINITY);
+                let met = |v: f64| match op {
+                    ">=" => v >= bound,
+                    ">" => v > bound,
+                    "<=" => v <= bound,
+                    _ => v < bound,
+                };
+                times
+                    .iter()
+                    .zip(values)
+                    .find(|(t, v)| **t >= after && v.is_some_and(met))
+                    .map(|(t, _)| *t)
+                    .ok_or_else(|| format!("`{variable}` is never {op} {bound}"))
+            }
+            "at" => {
+                self.expect(&Token::Comma, "`,` and a time")?;
+                let t = self.expression()?;
+                self.expect(&Token::Close, "`)`")?;
+                let i = times.partition_point(|x| *x <= t);
+                let i = i
+                    .checked_sub(1)
+                    .ok_or_else(|| format!("t = {t} is before the run"))?;
+                values[i].ok_or_else(|| format!("`{variable}` is not finite at t = {t}"))
+            }
+            _ => {
+                let options = self.options()?;
+                let (from, to) = (
+                    options.from.unwrap_or(f64::NEG_INFINITY),
+                    options.to.unwrap_or(f64::INFINITY),
+                );
+                let mut best: Option<(f64, f64)> = None;
+                for (t, v) in times.iter().zip(values) {
+                    let Some(v) = *v else { continue };
+                    if *t < from || *t > to {
+                        continue;
+                    }
+                    let better = match function {
+                        "max" | "tmax" => best.is_none_or(|b| v > b.1),
+                        _ => best.is_none_or(|b| v < b.1),
+                    };
+                    if better {
+                        best = Some((*t, v));
+                    }
+                }
+                let (t, v) = best.ok_or_else(|| format!("`{variable}` has no samples there"))?;
+                Ok(if function.starts_with('t') { t } else { v })
+            }
+        }
+    }
+}
+
+#[derive(Default)]
+struct Options {
+    from: Option<f64>,
+    to: Option<f64>,
+    after: Option<f64>,
+}
+
+/// The value of an expression over the run.
+pub fn evaluate(expression: &str, run: &Run) -> Result<f64, String> {
+    let mut reader = Reader {
+        tokens: tokens(expression)?,
+        at: 0,
+        run,
+    };
+    let value = reader.expression()?;
+    if reader.at < reader.tokens.len() {
+        return Err("more after the expression than it can read".to_owned());
+    }
+    Ok(value)
+}
+
+/// A number as prose shows it: four significant figures with trailing zeros dropped, or
+/// `decimals` places when the mark asks.
+fn written(value: f64, decimals: Option<usize>) -> String {
+    if let Some(d) = decimals {
+        return format!("{value:.d$}");
+    }
+    if value == 0.0 || !value.is_finite() {
+        return value.to_string();
+    }
+    let places = (3 - value.abs().log10().floor() as i64).max(0) as usize;
+    let text = format!("{value:.places$}");
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        text
+    }
+}
+
+/// Private-use characters around a source link's number while the prose is escaped.
+const OPEN: char = '\u{E000}';
+const CLOSE: char = '\u{E001}';
+
+/// **A walk's prose as the page shows it**: numbers read from the run, source links found,
+/// then `crate::compile_report::prose_html`. Every mark that cannot be resolved is named in
+/// the error, so a page is never written with a guess in it.
+pub fn render(
+    text: &str,
+    run: Option<&Run>,
+    source: Option<&[String]>,
+) -> Result<String, Vec<String>> {
+    let mut problems = Vec::new();
+    // Numbers first: they become plain text.
+    let mut plain = String::new();
+    let mut rest = text;
+    while let Some(open) = rest.find("{{") {
+        plain.push_str(&rest[..open]);
+        let after = &rest[open + 2..];
+        let Some(close) = after.find("}}") else {
+            problems.push("a `{{` is never closed".to_owned());
+            rest = "";
+            break;
+        };
+        let mark = &after[..close];
+        let (expression, decimals) = match mark.rsplit_once(":.") {
+            Some((e, d)) => (e, d.trim().parse::<usize>().ok()),
+            None => (mark, None),
+        };
+        match run {
+            None => problems.push(format!("`{{{{{mark}}}}}`: the report has no run to read")),
+            Some(run) => match evaluate(expression, run) {
+                Ok(v) => plain.push_str(&written(v, decimals)),
+                Err(e) => problems.push(format!("`{{{{{mark}}}}}`: {e}")),
+            },
+        }
+        rest = &after[close + 2..];
+    }
+    plain.push_str(rest);
+
+    // Source links: swapped for numbered placeholders that survive escaping.
+    let mut links: Vec<(usize, String)> = Vec::new();
+    let mut marked = String::new();
+    let mut rest = plain.as_str();
+    while let Some(open) = rest.find("[[src:") {
+        marked.push_str(&rest[..open]);
+        let after = &rest[open + 6..];
+        let Some(close) = after.find("]]") else {
+            problems.push("a `[[src:` is never closed".to_owned());
+            rest = "";
+            break;
+        };
+        let wanted = after[..close].trim();
+        let lines: Vec<usize> = source
+            .unwrap_or_default()
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| line.contains(wanted))
+            .map(|(i, _)| i + 1)
+            .collect();
+        match lines[..] {
+            [line] => {
+                marked.push(OPEN);
+                marked.push_str(&links.len().to_string());
+                marked.push(CLOSE);
+                links.push((line, wanted.to_owned()));
+            }
+            _ if source.is_none() => {
+                problems.push(format!("`[[src: {wanted}]]`: the report has no source"))
+            }
+            [] => problems.push(format!("`[[src: {wanted}]]`: on no line of the source")),
+            _ => problems.push(format!(
+                "`[[src: {wanted}]]`: on {} lines ({lines:?}), so which is meant is a guess",
+                lines.len()
+            )),
+        }
+        rest = &after[close + 2..];
+    }
+    marked.push_str(rest);
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+    let mut html = crate::compile_report::prose_html(&marked);
+    for (i, (line, wanted)) in links.iter().enumerate() {
+        let link = format!(
+            "<a class=\"walk-src\" href=\"#\" data-line=\"{line}\" title=\"line {line} of the source\"><code>{}</code></a>",
+            crate::compile_report::escape_html(wanted)
+        );
+        html = html.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
+    }
+    Ok(html)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// A run whose `p` rises through 1 at an event at t = 2 (sampled twice, before and
+    /// after, as Rumoca samples an event) and falls back below 1 at t = 3.
+    fn run() -> Run {
+        Run::from_report(&json!({
+            "simulated": true,
+            "times":  [0.0, 1.0, 2.0, 2.0, 2.5, 3.0, 3.0, 4.0],
+            "series": [
+                { "name": "low.p", "values": [0.2, 0.6, 0.999, 1.0, 1.4, 1.0, 0.999, 0.5] },
+                { "name": "q", "values": [0.0, null, 1.0, 1.0, 2.0, 3.0, 3.0, 4.0] },
+            ],
+        }))
+        .expect("a run")
+    }
+
+    #[test]
+    fn expressions_read_the_run() {
+        let r = run();
+        let e = |x: &str| evaluate(x, &r).unwrap();
+        assert_eq!(e("first(low.p >= 1)"), 2.0, "the event's own time");
+        assert_eq!(e("first(low.p < 1, after first(low.p >= 1) + 0.1)"), 3.0);
+        assert_eq!(e("max(low.p)"), 1.4);
+        assert_eq!(e("tmax(low.p)"), 2.5);
+        assert_eq!(e("min(low.p, from 1, to 3)"), 0.6);
+        assert_eq!(e("at(low.p, 2)"), 1.0, "after the event at that time");
+        assert_eq!(e("at(low.p, 2.4)"), 1.0);
+        assert_eq!(e("end - start"), 4.0);
+        assert_eq!(e("first(low.p >= 1) - 0.5"), 1.5);
+        assert_eq!(e("1 + max(low.p) * 10 / 2"), 8.0, "products first");
+        assert_eq!(e("(1 + max(low.p)) * 10"), 24.0, "unless grouped");
+        assert_eq!(e("max(q)"), 4.0, "a sample that is not finite is skipped");
+    }
+
+    /// Every way an expression can fail is an error, never a nearby number.
+    #[test]
+    fn an_expression_that_cannot_be_read_is_refused() {
+        let r = run();
+        for (expression, says) in [
+            ("first(nope >= 1)", "no variable `nope`"),
+            ("first(low.p >= 9)", "never >= 9"),
+            ("first(low.p)", "needs a condition"),
+            ("at(low.p, -1)", "before the run"),
+            ("at(q, 1)", "not finite"),
+            ("max(low.p, from 9)", "no samples there"),
+            ("mean(low.p)", "not a function"),
+            ("max(low.p) 3", "more after"),
+            ("max(low.p, by 3)", "expected `from`"),
+            ("max(low.p) / 0", "division by zero"),
+        ] {
+            let error = evaluate(expression, &r).unwrap_err();
+            assert!(error.contains(says), "{expression}: {error}");
+        }
+    }
+
+    #[test]
+    fn numbers_are_written_to_four_figures_or_as_asked() {
+        assert_eq!(written(73.782_696, None), "73.78");
+        assert_eq!(written(23.569, None), "23.57");
+        assert_eq!(written(0.0225, None), "0.0225");
+        assert_eq!(written(1.0, None), "1");
+        assert_eq!(written(688.71, None), "688.7");
+        assert_eq!(written(12_345.6, None), "12346");
+        assert_eq!(written(73.782_696, Some(1)), "73.8");
+    }
+
+    /// The marks become numbers and links; the rest is `prose_html`, escaped.
+    #[test]
+    fn prose_carries_numbers_and_source_links() {
+        let source = vec![
+            "model M".to_owned(),
+            "  der(c) = beta / Lambda * n - lambda * c;".to_owned(),
+            "  x = a < b;".to_owned(),
+        ];
+        let html = render(
+            "It crosses at t = {{first(low.p >= 1)}} s, peaking at {{max(low.p):.2}}.\n\n\
+             See [[src: der(c) = beta]] and [[src: a < b]].",
+            Some(&run()),
+            Some(&source),
+        )
+        .unwrap();
+        assert!(html.contains("t = 2 s, peaking at 1.40."), "{html}");
+        assert!(html.contains("data-line=\"2\""), "{html}");
+        assert!(html.contains("<code>a &lt; b</code>"), "escaped: {html}");
+        assert!(
+            html.starts_with("<p>") && html.matches("<p>").count() == 2,
+            "{html}"
+        );
+    }
+
+    /// Every mark that cannot be resolved is named, all at once.
+    #[test]
+    fn a_mark_that_cannot_be_resolved_refuses_the_prose() {
+        let source = vec!["a = 1;".to_owned(), "b = a;".to_owned()];
+        let problems = render(
+            "{{first(zz > 0)}} [[src: a]] [[src: nowhere]] {{max(low.p)",
+            Some(&run()),
+            Some(&source),
+        )
+        .unwrap_err();
+        let all = problems.join("\n");
+        assert!(all.contains("no variable `zz`"), "{all}");
+        assert!(all.contains("on 2 lines"), "two lines hold `a`: {all}");
+        assert!(all.contains("on no line"), "{all}");
+        assert!(all.contains("never closed"), "{all}");
+        let none = render("{{end}}", None, None).unwrap_err();
+        assert!(none[0].contains("no run"), "{none:?}");
+    }
+}

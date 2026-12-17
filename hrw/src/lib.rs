@@ -162,6 +162,7 @@ pub mod tearing_anim;
 pub mod test_support;
 pub mod timing;
 pub mod tree_facts;
+pub mod walk_marks;
 pub mod worker;
 
 /// Headless UI tests (`docs/verification-plan.md` item 2). Test-only: the

@@ -127,12 +127,13 @@ pub const PLOT_JS: &str = r#"
           r.setAttribute('width', Math.max(0, w - LEFT - RIGHT)); r.setAttribute('height', Math.max(0, h - TOP - BOTTOM));
         }
         axis.replaceChildren();
+        const yt = typeof yTicks === 'function' ? yTicks() : yTicks;
         for (const x of ticks(view.x0, view.x1, 8)) {
           const px = p.sx(x);
           svg('line', { x1: px, x2: px, y1: TOP, y2: h - BOTTOM }, axis);
           svg('text', { x: px, y: h - BOTTOM + 14, 'text-anchor': 'middle' }, axis).textContent = fmt(x);
         }
-        for (const [y, text] of yTicks) {
+        for (const [y, text] of yt) {
           const py = p.sy(y);
           svg('line', { x1: LEFT, x2: w - RIGHT, y1: py, y2: py }, axis);
           svg('text', { x: LEFT - 6, y: py + 4, 'text-anchor': 'end' }, axis).textContent = text;
@@ -184,7 +185,9 @@ pub const PLOT_JS: &str = r#"
         view.x0 = drag.x0 - dx; view.x1 = drag.x1 - dx;
         redraw();
       });
-      holder.addEventListener('dblclick', () => { view.x0 = span[0]; view.x1 = span[1]; redraw(); });
+      // Seeing the whole run again also fits the trajectories to the whole run, undoing
+      // a walk stop's window (`box._show`).
+      holder.addEventListener('dblclick', () => { view.x0 = span[0]; view.x1 = span[1]; fitTo = []; fitY(); redraw(); });
       plots.push(p);
       return holder;
     }
@@ -201,11 +204,27 @@ pub const PLOT_JS: &str = r#"
     }
 
     // ---- The trajectories ----
-    let lo = Infinity, hi = -Infinity;
-    for (const s of sim.series) for (const v of s.values) if (v !== null) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    if (!(lo < hi)) { lo = (isFinite(lo) ? lo : 0) - 1; hi = (isFinite(hi) ? hi : 0) + 1; }
-    const pad = (hi - lo) * 0.05;
-    const yRange = [lo - pad, hi + pad];
+    // The vertical span fits the curves shown, over the whole run, as the window's does
+    // (`Plots::y_span` in `gpui/src/plots.rs`): hiding a large curve lets the small ones
+    // fill the plot.
+    const yRange = [0, 1];
+    // The window the trajectories are fitted to: none (the whole run), or a walk stop's.
+    let fitTo = [];
+    // Over the whole run, or, for a walk's plot stop, over the stop's window alone.
+    function fitY(from = -Infinity, to = Infinity) {
+      let lo = Infinity, hi = -Infinity;
+      for (const s of sim.series) {
+        if (hidden.has(s.name)) continue;
+        s.values.forEach((v, i) => {
+          if (v !== null && times[i] >= from && times[i] <= to) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+        });
+      }
+      if (!(lo < hi)) { lo = (isFinite(lo) ? lo : 0) - 1; hi = (isFinite(hi) ? hi : 0) + 1; }
+      const pad = (hi - lo) * 0.05;
+      yRange[0] = lo - pad;
+      yRange[1] = hi + pad;
+    }
+    fitY();
     const legend = el('details', 'sim-legend');
     legend.open = true;
     legend.append(el('summary', null, sim.legend));
@@ -216,16 +235,18 @@ pub const PLOT_JS: &str = r#"
       const swatch = el('i');
       swatch.style.background = s.color;
       item.append(swatch, s.name);
+      item.dataset.name = s.name;
       item.addEventListener('click', () => {
         if (hidden.has(s.name)) hidden.delete(s.name); else hidden.add(s.name);
         item.classList.toggle('off', hidden.has(s.name));
+        fitY(...fitTo);
         redraw();
       });
       items.append(item);
     }
     box.append(legend);
     const label = sim.label;
-    box.append(plot(sim.diagnostics ? 360 : 520, yRange, ticks(yRange[0], yRange[1], 6).map((y) => [y, fmt(y)]), 'value',
+    box.append(plot(sim.diagnostics ? 360 : 520, yRange, () => ticks(yRange[0], yRange[1], 6).map((y) => [y, fmt(y)]), 'value',
       (g, p) => {
         for (const s of sim.series) {
           if (hidden.has(s.name)) continue;
@@ -304,6 +325,20 @@ pub const PLOT_JS: &str = r#"
     }
     box._follow = function (name) { followed = name; redraw(); };
     box._redraw = redraw;
+    // A walk's plot stop (`compile_report::attach_walk`): only these curves, over this
+    // window, with the vertical span fitted to what they do inside it (a run's later
+    // spike would otherwise flatten a stop about its first seconds). The legend says
+    // which are shown, and the reader can change any of it afterwards.
+    box._show = function (names, from, to) {
+      hidden.clear();
+      for (const s of sim.series) if (!names.includes(s.name)) hidden.add(s.name);
+      for (const item of items.children) item.classList.toggle('off', hidden.has(item.dataset.name));
+      view.x0 = from;
+      view.x1 = to;
+      fitTo = [from, to];
+      fitY(from, to);
+      redraw();
+    };
     redraw();
     // Drawn while hidden, the plots had no width: draw again when they get one.
     if (window.ResizeObserver) new ResizeObserver(redraw).observe(box);

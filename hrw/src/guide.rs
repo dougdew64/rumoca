@@ -467,6 +467,7 @@ fn compile_cached<'c>(
             &compile_report::Target::File(file.clone()),
             &model,
             &stages,
+            crate::worker::DEFAULT_SIM_T_END,
         );
         compiled.insert(
             file.clone(),
