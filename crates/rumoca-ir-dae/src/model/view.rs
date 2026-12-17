@@ -443,6 +443,29 @@ impl<'dae> DaeView<'dae> {
         self.continuous_owner(index)
     }
 
+    /// The position, in [`Self::continuous_owners`] order, of the owner of scalar row
+    /// `scalar_row`: the owner [`Self::continuous_owner_for_scalar_row`] resolves, as an
+    /// ordinal. `None` past the last row. O(log owners).
+    pub fn continuous_owner_index_for_scalar_row(self, scalar_row: usize) -> Option<usize> {
+        let owners = &self.dae.storage.continuous_equation_owners;
+        let index = owners.partition_point(|owner| owner.scalar_row_end <= scalar_row);
+        (index < owners.len()).then_some(index)
+    }
+
+    /// The scalar rows continuous owner `index` occupies, the rows
+    /// [`Self::continuous_owner_for_scalar_row`] maps back to it: one for a residual
+    /// equation, a family's `scalar_rows()` for a structured family (none for an empty
+    /// one). `None` when there is no such owner.
+    pub fn continuous_owner_scalar_rows(self, index: usize) -> Option<std::ops::Range<usize>> {
+        let owners = &self.dae.storage.continuous_equation_owners;
+        let end = owners.get(index)?.scalar_row_end;
+        let start = match index.checked_sub(1) {
+            Some(previous) => owners.get(previous)?.scalar_row_end,
+            None => 0,
+        };
+        Some(start..end)
+    }
+
     pub fn continuous_family(self, index: usize) -> Option<StructuredFamilyView<'dae>> {
         self.structured_family(self.dae.storage.continuous_families.get(index)?)
     }
