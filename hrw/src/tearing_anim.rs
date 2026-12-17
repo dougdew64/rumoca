@@ -181,7 +181,7 @@ impl TearingAnimation {
     /// Build from **tearing captured during the compile**, with block names read
     /// from the structural report.
     ///
-    /// [`Self::record`] re-derives four things to get here — incidence, matching,
+    /// `Self::record` re-derives four things to get here — incidence, matching,
     /// Tarjan and then the tearing itself — so the loops a reader watches being torn
     /// were torn by a run that produced nothing, while the tear variables on screen
     /// came from one nobody saw. This is the last of the recorded animations to stop

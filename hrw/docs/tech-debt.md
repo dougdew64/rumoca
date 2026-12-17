@@ -14,8 +14,10 @@ each group.
 
 > **CLOSED.** `worker::AWAITING_REMODEL` and `playback::DISABLED_VIEWS` are both empty, and every
 > row below is struck through. *(The heading said "one is still owed a re-model" until the
-> 2026-11-07 sweep.)* Two leftovers are open and live elsewhere: `pre()` **live** stepping needs a
-> tracing seam in `crates/` (`lower_history_operator`), and no specimen exercises `edge`/`change`.
+> 2026-11-07 sweep.)* Two leftovers were open: `pre()` **live** stepping needs a tracing seam in
+> `crates/` (`lower_history_operator`) — **moved to `ideas.md` #96 on 2026-12-17**, a feature,
+> since the recorded view shows the whole expansion — and ~~no specimen exercises
+> `edge`/`change`~~ (**CLOSED 2026-12-17**: `specimens/ThresholdCounter.mo` does, since 2026-11-08).
 > And one consequence was missed until that sweep: **the fidelity runner and the MSL survey were
 > never re-wired to the re-modelled Index reduction stage** — see *"the corpus runs do not check
 > Index reduction"* under the sweep's entry. **Re-wired 2026-11-07** (open item 1).
@@ -53,7 +55,10 @@ value pins, so Index reduction and Initialization now read one observation inste
 preparation twice. The second call was not wrong — the function is pure — but nothing held the two
 runs together, and `no_stage_reports_an_hrw_sequencing_fault` now asserts they agree about admission.
 
-**What the re-model refused to restore, which is the part worth keeping:**
+**What the re-model refused to restore, which is the part worth keeping:** *(Superseded
+2026-11-26 and **CLOSED 2026-12-17**: every tab now reads the one real preparation
+(`worker/preparation.rs`), so the notes below describe the `inspect_prepare_for_solve` tab that
+was replaced, and the `app::` items went with egui on 2026-12-11.)*
 
 - **The frame-consuming sub-views stay unavailable on this tab** — matching, Tarjan and tearing
   animations. The reduced system's *report* is observable; its *search* is not, because the
@@ -89,8 +94,10 @@ reduction** — a pane reporting only before/after counts would say nothing happ
 leaves the system alone and `Sorted` when it rebuilds it. That pass is `pub(super)`, and this is how
 its work is visible without instrumenting it.
 
-**`Drivetrain` demotes 9 states to 5, not to 3** as `docs/upstream-issues.md`'s open state-count
-entry records. That entry needs re-measuring against 0.10.0 before anything is concluded from it.
+~~**`Drivetrain` demotes 9 states to 5, not to 3** as `docs/upstream-issues.md`'s open state-count
+entry records. That entry needs re-measuring against 0.10.0 before anything is concluded from it.~~
+**CLOSED 2026-12-17**: the 5 was HRW's own re-run; the real run integrates 3, and the
+`upstream-issues.md` entry carries that correction (2026-11-27).
 
 ### ~~The Index Reduction tab's two displays still speak the funnel's vocabulary~~
 
@@ -348,7 +355,10 @@ continuous coordinate gets its own event-entry snapshot lane, which is what make
 `BouncingBall`'s `pre(v)` is a `PreState`, and that is why its bounce can set `v` from the `v` it
 had on contact.
 
-#### Live stepping is what did NOT come back, and the affordance went with it
+#### ~~Live stepping is what did NOT come back, and the affordance went with it~~
+
+**MOVED 2026-12-17 to `ideas.md` #96**: a feature, not a falsehood — the recorded view shows the
+whole expansion, and live stepping would add watching it happen.
 
 `pre()`-lowering live stepping is not built. <!-- unbuilt: worker::pre_lowering_live_trace -->
 
@@ -518,7 +528,12 @@ because a line number means nothing until the reader knows which file it counts 
 fidelity checker now reads the named file, so it would catch this rather than bless it, and a
 location with no `file` is a violation in itself — which is the shape the old resolver produced.
 
-**The remaining gap is narrow and stated.** The diagnostics path is reached from
+**CLOSED 2026-12-17 — the Resolve half was fixed 2026-11-07, and the rest is accepted.**
+`worker::diagnostics_to_json` takes the compile's `SourceMap`, and the Resolve path passes it;
+the `PhaseResult::Failed` paths pass `None` by design and refuse a library span (`null`, never a
+wrong line). The account below is history.
+
+~~**The remaining gap is narrow and stated.**~~ The diagnostics path is reached from
 `PhaseResult::Failed`, where no `Dae` exists, so it is told the specimen and *refuses* every
 foreign span — `null` rather than a wrong line. `ModelDiagnostics` carries a
 `source_map: Option<SourceMap>`, so resolving a library label in its own file there is available
@@ -529,7 +544,8 @@ and not yet done.
 > **CLOSED 2026-11-08 by `specimens/MeasuredOscillator.mo`**, which covers both cases asked for
 > below in one model: a state pinned by its own `fixed = true`, and a value *transferred* onto a
 > state from a measured alias (the `source` column's case). `the_initialization_pane_shows_rumocas_plan_for_three_kinds_of_state`
-> still uses its scratch model, which says the same thing; nothing forces it to move. *(Since
+> still uses its scratch model, which says the same thing; nothing forces it to move
+> (**accepted 2026-12-17**: moving it is optional). *(Since
 > 2026-11-27 the pane shows Rumoca's lowered plan — given states, unknowns, and a role per
 > row — rather than pins; the cases below are the same, the vocabulary is not.)*
 
@@ -939,14 +955,14 @@ only by someone reading, and one checker gap that hid eight more. **The instrume
 shape where it points at code and is nearly blind where it points at claims** — which is the same
 boundary as *effectiveness is Doug's*, reached from the maintenance side.
 
-<!-- ledger-through: 2026-11-03 -->
-
 ### 08-17 → 08-22, backfilled 2026-08-23 — and the ledger had gone dark
 
 **Seventeen rows, all from two days, then nothing for a week** — through the transport-bar arc,
 two defects on 08-21, a full day on 08-22 and a night of unattended work. **The instrument did not
-fail; the habit did**, which is why appending is now checked by
+fail; the habit did**, which is why appending was then checked by
 `doc_citations::the_who_caught_it_ledger_keeps_up_with_the_work` rather than remembered.
+**CLOSED 2026-12-17: that test was retired on 2026-11-08 (`1c5f18591`, with the cost rules), and
+its `ledger-through` marker is removed.**
 
 Rows marked *(inferred)* were attributed from the commit body rather than from a contemporaneous
 note; the rest quote the commit.
@@ -1357,7 +1373,8 @@ capability** — the button always copied the whole window's selection. What it 
 honest label, and a capability nobody could rely on became one they could. **A false claim does
 not only mislead; it suppresses the feature it misdescribes.**
 
-**What that reframe leaves unfinished, stated rather than queued silently.** The button lives only
+**CLOSED 2026-12-17, moot: the lab panel went on 2026-12-04 and the egui window on 2026-12-11.**
+~~**What that reframe leaves unfinished, stated rather than queued silently.**~~ The button lived only
 in the lab panel's transport bar, so general capture is still gated behind having a lab open, and
 its refusal message reads *"no lab is open, so there is no passage to point at"* — the old
 framing. And `view.stage_view` reports what was on screen rather than where the selection came
@@ -1525,8 +1542,10 @@ identical at both widths. What the width changes is the **centring padding**. A 
 zoom would have passed while the matrix sat off the edge — *the right ingredient at the wrong
 moment*, which is the 09-22 arc's lesson arriving again in a new costume.
 
-**The widening to all four specimens is `ideas.md` #91, with the costs measured.** Three of the six
-canvas views have still never been photographed by anything, because `Drivetrain` refuses them.
+~~**The widening to all four specimens is `ideas.md` #91, with the costs measured.** Three of the six
+canvas views have still never been photographed by anything, because `Drivetrain` refuses them.~~
+**CLOSED 2026-12-17, moot:** `examples/capture_suite.rs` was deleted with the egui window
+(`0d3854b94`, 2026-12-11); the GPUI window's pictures come from `gpui/examples/shot.rs`.
 
 ### 11-04, the second specimen — `SingleInertia`, and the rate held
 
@@ -1605,7 +1624,8 @@ able from a full one until I stepped it to frame 6 by hand through the screensho
 of exactly one colour is marked **BLANK**. **Not a blank detector**: an empty canvas still draws its
 transport bar, so it is not uniform, and a threshold below which a pane counts as empty would be a
 number nobody has measured. The fraction is the measurement; reading it is the reader's. The
-frame-1-only limit stands.
+frame-1-only limit stood. **CLOSED 2026-12-17, moot: `capture_suite` was deleted with the egui
+window on 2026-12-11.**
 
 **And a legibility question left open rather than guessed at**, the same shape as
 `tarjan_anim::NODE_LABEL_MAX_CHARS`: the matching animation truncates `0 = m*der(vx) - -(l…`
@@ -1650,7 +1670,7 @@ reading path and this file is not. A pointer stays there.
 
 | owed | what to do | why it waits |
 |---|---|---|
-| **`view_published` overclaims** | `App::publish_current_view` sets `last_published_view` to the key even when `body` is `None`, so `session.json` reports `view_published: "Simulation"` while `view.json` does not exist. Report the key only when something was written — the field is a **dedup key** and a **claim**, and it cannot honestly be both under one name | It is the absence rule pointed at a diagnostic: a claim that a publish happened when it did not. Found by reading, not by a test, and it misled nobody yet because the stage files answered the question instead |
+| **`view_published` overclaims** | **FIXED 2026-12-17** (in the GPUI window, where it had come back: `published` is only the de-dup key, and `view_written` is what `session.json` reports; `a_view_with_nothing_to_publish_is_not_named_as_published`, shown failing first). `App::publish_current_view` sets `last_published_view` to the key even when `body` is `None`, so `session.json` reports `view_published: "Simulation"` while `view.json` does not exist. Report the key only when something was written — the field is a **dedup key** and a **claim**, and it cannot honestly be both under one name | It is the absence rule pointed at a diagnostic: a claim that a publish happened when it did not. Found by reading, not by a test, and it misled nobody yet because the stage files answered the question instead |
 | **`experiment(StopTime)` is ignored** | HRW simulates to its own `sim_t_end` (default 2.0) and never reads the specimen's `experiment` annotation. `RcCircuit` asks for 1 s and gets 2; `BenchActuator` asks for 0.5 s and gets 2 | Defensible — the slider is deliberate and `SimData::to_bridge_json` publishes the *requested* `t_end` beside the achieved `t_final` for exactly this reason. But it is **undocumented**, so a reader comparing a specimen's annotation with a trace finds a discrepancy carrying no information. Either honour it as the initial slider value or say in one comment why not |
 
 | owed | what to do | why it waits |
@@ -1799,17 +1819,17 @@ sweep because each is real work or needs a decision. **Rank 0 first** (it shows 
 | 1 | ~~**The corpus runs do not check Index reduction.**~~ | **DONE 2026-11-07, wired and re-run.** The run (`fid-20261107-1725`, every check, F4 included) is 2,780 rows plus 11 memory-ceiling aborts, reconciled against the 2,791-model list both ways: **0 violations — and the CSV is byte-identical to 11-06's**, because an all-green row carries no subject count. So the run cannot show how many reduced systems it checked; that is item 8, and the in-crate test is what proves the subject is reached. Its survey half found a second defect (ledger, `index_reduced` on empty systems), fixed and re-surveyed before commit. `subjects` pushes `IndexReduction` (the stage's `after`) whenever it carries an incidence, so F3–F5 cover every reduced system; F2 gets a reduced oracle from the public `prepare_for_solve` under `--max-reduce-eq` (default 800), because the worker's own `PreparedDae` borrows the compile's `Dae` and cannot cross its channel. `IndexReduction.before` is deliberately not pushed: it is a clone of the Structural report. The survey's `index_reduced` column is measured again. **Its first run found a defect** — see the ledger row on `n_equations` | done |
 | 1a | — | **found by item 1:** `before`/`after.n_equations`, the DAE note, the survey's `n_equations` column and both size caps read `DaeCounts::continuous_equations`, Rumoca's residual arena, which holds no structured family. `ArrayFamily` read 0 equations beside an 8-row incidence. **FIXED**: `DaeCounts::continuous_scalar_rows` mirrors `rumoca-phase-solve`'s private scalar-row counter; `the_scalar_row_count_is_the_published_incidence_on_every_specimen` pins it on every specimen | done; the survey re-run carries the corrected column |
 | 2 | ~~**Rank 0 candidate: three `note_is_error` callers still read `Flagged` as failed**~~ | **FIXED 2026-11-07, and measuring found a fourth defect that WAS rank 0.** `pipeline_context` filed a `Failed` *final* stage as a flag, so `IncompatibleConnect`'s and `TwiceDefined`'s Solve-lowering refusal reached `focus.json` under *"the compile CONTINUED … not failures"*. Caught while checking `compile_outcome`'s reuse of it against the outcome matrix, before any code changed; `a_failed_final_stage_is_a_stop_not_a_flag` failed first | done |
-| 3 | ~~A diagnostic in a non-specimen file still resolves its span against the specimen~~ | **The premise was wrong, and the half that was real is FIXED 2026-11-07.** Nothing resolved against the wrong file — the 11-04 identity guard refuses — so a library label was `null`, a missing fact rather than a false one. The Resolve path now keeps `ModelDiagnostics.source_map` and resolves such a label in its own file. The three `PhaseResult::Failed` paths still refuse: their only map is `resolved_cached()`, a clone of the whole resolved tree | the `PhaseResult` paths, only if a cheap map appears |
+| 3 | ~~A diagnostic in a non-specimen file still resolves its span against the specimen~~ | **The premise was wrong, and the half that was real is FIXED 2026-11-07.** Nothing resolved against the wrong file — the 11-04 identity guard refuses — so a library label was `null`, a missing fact rather than a false one. The Resolve path now keeps `ModelDiagnostics.source_map` and resolves such a label in its own file. The three `PhaseResult::Failed` paths still refuse: their only map is `resolved_cached()`, a clone of the whole resolved tree | **CLOSED 2026-12-17, accepted**: the refusal is `null`, a gap and never a wrong line |
 | 4 | ~~The two-phase reduction count (`Drivetrain` 5 / 3 / 3)~~ | **RESOLVED 2026-11-26.** The 5 was HRW running the reducer itself on the unsimplified DAE. Every tab now reads one observed run of solve lowering (`worker/preparation.rs`), and `rumoca-phase-solve`'s new `preparation_trace` records state selection's route and the integrated names, so the Index reduction tab shows which states were kept and by which route. `two_phase_state_note` became `selection_note`; `the_selection_names_exactly_what_lowering_integrates` checks every trace | the seam this asked for: `rumoca_phase_solve::preparation_trace` |
 | 5 | ~~The committed MSL survey still shows `panicked: 2`, although D1 is fixed~~ | **DONE 2026-11-07** by item 1's re-survey: `panicked` is gone, and `Modelica.Blocks.Continuous.Der` and `…Machines.Utilities.DQCurrentController` now read `failed:ToDae` with D1's reported certificate error (`3d70ef00`) instead of an assertion | done |
 | 6 | ~~Initialization has no field tooltips~~ — **the title was wrong: it had nine, and five were false** | **FIXED 2026-11-08 by Doug's option B.** `gen_field_help` now records each doc's owning type (`types`, beside the unchanged `fields`), and `field_help::routes` maps each key the stage publishes to a named type's field — the pins to `InitialValuePin`, `pins` to `PreparedSystem`, `declared_at` to `provenance`. A routed stage gets exactly its routes: the five false tooltips (`definitions`, `role`, `value`, `source`, `column`, each borrowed from another type by the longest-doc fallback) are gone, `scalar` is the pin's doc instead of `PinTerm`'s, and HRW's own `determinacy` counts carry none (Doug's 6b). Four new tests, each shown failing on a planted drift first | done |
 | 7 | ~~No specimen declares `fixed = true`, none uses `edge`/`change`~~ | **DONE 2026-11-08, two specimens, System Modeler first.** `MeasuredOscillator`: three states settled three ways (own `fixed`, a value transferred from a measured alias, a bare guess) — its Initialization pane reads `determined 2 of 3`, `only_guessed [v_filt]`, one `definition` pin on `v` sourced from `v_meas`, and System Modeler agrees on every initial value. `ThresholdCounter`: `edge` and `change` on one relation, and the Events pane shows both expanded into `pre`. **The second one found a Rumoca divergence** — both counters fire once at initialization, where System Modeler does not — reproduced on both tools and recorded as `upstream-issues.md` D3 | done |
 | 8 | ~~A green fidelity row has no denominator~~ | **FIXED 2026-11-07; the sweep that fills the columns was started the same night.** `check_model` returns a per-model `fidelity::Engagement`; the report gains `subjects` and `engaged`; `promote_run` sums them into the sidecar's `engagement` (`null` for an older report). `engages` holds F2–F5's skip conditions in one place, and `subject_checks_skip_exactly_what_they_do_not_engage` holds each check to it in both directions — both new tests were shown to fail on a deliberate drift first. A resumed run now refuses a report with the old header rather than appending eight-field rows to it. **The first probe found the unit was not what the prose said**: `IndexReduction` is every system that stage *admitted*, index-1 ones included — `CriticalDamping` carries one, an 801-row model the compile could not reduce has none. **Run and promoted 2026-11-08** (`fid-20261107-2357`: 2,780 rows + the same 11 memory-ceiling aborts, reconciled both ways, 0 violations). **Cross-tabulating its totals against the survey found the denominator still overcounts**: of the 1,282 admitted systems F2 compared, 629 are empty systems — F2 and F3 count as engaged on them while comparing nothing — and only 105 were actually reduced (numbers in `docs/reports/README.md`). Not changed overnight: whether an empty system should count as engaged is a choice about what "engaged" means, and changing `engages` invalidates this run; see the ledger row | done — the empty-system question is open for Doug |
 | 9 | ~~`unsafe_code` not adopted~~ | **FIXED 2026-11-07** — adopted, nine item-level `allow`s with reasons; proved to fire | done |
-| 10 | ~~Mixed path separators grew from 20 to 28 sites~~ | **FIXED 2026-11-07 — and it was 72, not 28.** The 28 was a one-line grep; 40 more were `concat!(`s rustfmt had wrapped onto two lines, and the guard's own first draft had the same blind spot (the value test caught it, on `QUESTION_FILE`). All now use `manifest_path!` (crate root, beside `native_sep!`), and `no_manifest_path_mixes_separators` matches with whitespace removed. Five production `Path::join("a/b")` sites fixed with it; **74 remain, all in tests** | the `join` remainder, if ever |
-| 11 | ~~`capture_suite` has no blank detection; `(tree root)` key collision; F7 cannot take an injected describer~~ | **FIXED 2026-11-07.** F7 injectable, then the grammar fixed — the pair, in order. The capture index reports an **ink fraction** per shot and flags a one-colour image BLANK; a real empty-canvas threshold is unmeasured and was not invented | an empty-canvas threshold, once a run measures one |
+| 10 | ~~Mixed path separators grew from 20 to 28 sites~~ | **FIXED 2026-11-07 — and it was 72, not 28.** The 28 was a one-line grep; 40 more were `concat!(`s rustfmt had wrapped onto two lines, and the guard's own first draft had the same blind spot (the value test caught it, on `QUESTION_FILE`). All now use `manifest_path!` (crate root, beside `native_sep!`), and `no_manifest_path_mixes_separators` matches with whitespace removed. Five production `Path::join("a/b")` sites fixed with it; **74 remain, all in tests** | **CLOSED 2026-12-17, accepted**: the remainder is test code, where a mixed path is never shown to anyone |
+| 11 | ~~`capture_suite` has no blank detection; `(tree root)` key collision; F7 cannot take an injected describer~~ | **FIXED 2026-11-07.** F7 injectable, then the grammar fixed — the pair, in order. The capture index reports an **ink fraction** per shot and flags a one-colour image BLANK; a real empty-canvas threshold is unmeasured and was not invented | **CLOSED 2026-12-17, moot**: `capture_suite` was deleted with the egui window (2026-12-11) |
 | 12 | ~~`UNCOVERED_BUDGET = 5`'s composition may have shifted~~ | **FIXED 2026-11-07, budget 5 → 2.** It had shifted: three of the five were not the ones listed. Three covered by rendering tests — and covering `reduction_anim`'s showed its weak line was false (*"the stage was not reached"*, for a branch only a stage that RAN can reach); reworded. The two left are C17 | done |
-| 13 | **Simulation has no crate and no routes, so any tooltip it shows is the labelled longest-doc fallback** *(2026-11-28: Simplify had the same defect, with false tooltips, and now has routes; Simulation is still open)* — the shape Initialization had until 11-08, when five of its nine were false. Which of its keys actually reach a tree with tooltips was not checked | `field_help::routes` has no Simulation arm; the pane is fed by `rumoca_solver::SimVariableMeta`, and `rumoca-solver` is not in `IR_CRATES`, so there is nothing to route to yet. `state_coordinate` is the field a reader will least guess | Doug's 6c: a separate item, later. Harvest `rumoca-solver`, then route |
+| 13 | **FIXED 2026-12-17** (interim, the falsehood removed: Simulation shows no field tooltips until it has routes (`the_simulation_pane_has_no_tooltips_until_it_has_routes`); its routes are a feature, not debt). **Simulation has no crate and no routes, so any tooltip it shows is the labelled longest-doc fallback** *(2026-11-28: Simplify had the same defect, with false tooltips, and now has routes; Simulation is still open)* — the shape Initialization had until 11-08, when five of its nine were false. Which of its keys actually reach a tree with tooltips was not checked | `field_help::routes` has no Simulation arm; the pane is fed by `rumoca_solver::SimVariableMeta`, and `rumoca-solver` is not in `IR_CRATES`, so there is nothing to route to yet. `state_coordinate` is the field a reader will least guess | Doug's 6c: a separate item, later. Harvest `rumoca-solver`, then route |
 
 ### Open items the 2026-11-28 post-rebase sweep found, and did not fix
 
@@ -1820,21 +1840,21 @@ something false).
 | # | item | evidence | size |
 |---|---|---|---|
 | 1 | ~~**A failed Resolve shows no tree, though the strict run recovered one.**~~ **DONE 2026-11-28, Doug: show it.** The tree is the strict run's recovered class beside the error, and the stage stays `Failed` (`Stage::failed_with_artifact`), not `Flagged`, because the compile stops there; `failure-resolve.md` station 1 says why a failed stage has a tree. The intent, in the old comment, was to show the recovered tree beside the error; the branch read `resolved_cached()`, the `Standard` build HRW never builds, so it was always `None` and dead. | `worker.rs`, Resolve's `Err` arm. Restoring it from the strict tree would make the stage `Flagged`, not `Failed`, and change two traces | **Doug's decision**: is a recovered tree beside a failure a teaching aid or a mixed signal? |
-| 2 | **The `Auto` split's RK-like fallback is untested against the unobserved run.** Two models built to trigger an unavailable initial BDF linearization (a kink at the start value, a singular algebraic sensitivity) still selected BDF, and the suites reach the RK-like host only by requesting it. | `prepared_runtime.rs`, `the_split_entry_integrates_exactly_as_the_unobserved_run` | small, once a triggering model is found |
-| 3 | **The alias-quotient trace re-derives the classes** (`report::report_in`, upstream's reporter) instead of recording the plan the run applied. **Provably equal today**: `quotient_class` only writes the plan, the classes are disjoint, and both sides run the same pure functions on the same input. Still the shape this repository forbids, and an upstream reviewer would ask. | `alias_quotient.rs`, `quotient_aliases` and `quotient_formal_aliases` | medium; reshape before an upstream PR |
+| 2 | **FIXED 2026-12-17** (upstream's `UndefinedInitialLinearization` reaches the fallback; it is the third model of `the_split_entry_integrates_exactly_as_the_unobserved_run`). **The `Auto` split's RK-like fallback is untested against the unobserved run.** Two models built to trigger an unavailable initial BDF linearization (a kink at the start value, a singular algebraic sensitivity) still selected BDF, and the suites reach the RK-like host only by requesting it. | `prepared_runtime.rs`, `the_split_entry_integrates_exactly_as_the_unobserved_run` | small, once a triggering model is found |
+| 3 | **FIXED 2026-12-17** (`alias_quotient::derive_quotient` derives classes once; the trace report and the applied plan come from it; `the_traced_report_names_the_plan_the_quotient_applied`). **The alias-quotient trace re-derives the classes** (`report::report_in`, upstream's reporter) instead of recording the plan the run applied. **Provably equal today**: `quotient_class` only writes the plan, the classes are disjoint, and both sides run the same pure functions on the same input. Still the shape this repository forbids, and an upstream reviewer would ask. | `alias_quotient.rs`, `quotient_aliases` and `quotient_formal_aliases` | medium; reshape before an upstream PR |
 | 4 | ~~**Remove `watch_prepare_for_solve` and `ReductionWatcher`.**~~ **DONE 2026-11-28, Doug: remove.** The function, trait, forwarder and their two tests are gone; the test file is upstream's again. Fork-only, and nothing calls them since `set_live_listener` replaced them on 11-27; only their own test does. | `dae_transform.rs:719`, `observation.rs:597`, `tests/reduction_observation.rs` | **Doug's decision**: it changes what an upstream PR offers |
-| 5 | Each alias-class refusal is recorded twice in one capture: in the `AliasQuotient` report's `Unchanged` entries and as a `Reduction(AliasClassUnchanged)` record. HRW shows Rumoca's own attribution, so nothing is false, but a counter would double-count. | `alias_quotient.rs:72`, `:137` | note in the upstream PR, or skip one while a scope is open |
-| 6 | `prepare_runtime_observed` ignores `opts.solver_mode` (now documented). Refusing a non-`Auto` mode would make the hazard impossible rather than documented. | `rumoca-sim/src/lib.rs` | small API change |
-| 7 | Two writers of one incidence JSON shape: `captured_incidence_json` (Structural) and `incidence_to_json` (Index reduction's `after`). Not compared in this sweep; two renderers can drift. | `worker/preparation.rs:595`, `worker.rs` | medium |
-| 8 | `backend_options::validate` runs twice on HRW's path, and `resolve_tolerance` is called a second time only to name its source. Harmless. | `rumoca-sim/src/lib.rs:303`, `:348`; `worker.rs`, Integration | trivial |
-| 9 | `simulation.md` still describes 0.9.20 (already flagged in its banner). Five functions it names do not exist. | `compiler-phases/phase9_simulation/simulation.md` | the queued refresh |
-| 10 | Index reduction has no `debug-set-sites.md` row: nobody has picked a condition variable for a reduction breakpoint. | `debug-set-sites.md` | small |
-| 11 | The 0.11.0 re-test of `upstream-issues.md` P2 measured a prune at 0.3 s, but why it fell from ~21 s was not established. | `upstream-issues.md` P2 | measurement |
-| 12 | **The class that produced the most findings has no checker**: function and type names in backticks in prose, and present-tense claims about what HRW calls. `doc_citations` checks paths, links and `phase_source`, so it caught none of this sweep's ~25 stale passages. A checker that resolves backticked `snake_case` names against the workspace (with an allow-list for history sections) would have caught most of them. | the 2026-11-28 ledger row | medium; **the strongest proposal from this sweep** |
-| 13 | **Added 2026-11-29. Opening a large MSL model in HRW can take ~10 GB, which on Linux gets VS Code killed.** Keeping only `Source` steps fixed the 145-analysis blow-up, but each recorded step is a full snapshot (`MatchingRecord.match_eq`, Tarjan's `stack` and `sccs_so_far`), so one analysis costs steps × equations. Measured with `fidelity_msl` on `PlanarLoops_analytic`: 9.9 GB with `Source` steps, 2.2 GB with none. The 0.11.0 sweep left 15 models unchecked at an 8 GB ceiling for this reason. Fix shapes: record deltas and rebuild snapshots in HRW, or cap the steps kept and say so in the tab. | `observation.rs` (`StructuralRecord::from_event`), `worker/preparation.rs` `observe` | **Doug's decision** (a `crates/` change either way); medium |
-| 14 | **Added 2026-12-02. Upstream's own architecture tests fail on the fork, and each would fail a PR carrying that code** (found running `cargo test -p rumoca`, which no rebase had run). (a) SPEC_0025 §6 forbids "claude"/"codex" in commit messages and AI co-author lines: 9 of the fork's 29 crate commits; a PR needs those messages rewritten, and future `crates/` commits need a policy. (b) The public-API test flags `preparation_trace::set_equation_renderer`, public but called only from `hrw/`. (c) SPEC_0021's 2,000-line limit: the fork pushed `rumoca-compile/src/session.rs`, `rumoca-phase-structural/src/dae_transform.rs`, `rumoca-sim/src/diffsol.rs` and `rumoca-solver/src/fmi_me/session.rs` over it. | `crates/rumoca/tests/architecture_hardening_test/` | (a) **Doug's decision**; (b), (c) small each, before any PR |
-| 15 | **Added 2026-12-02.** `rumoca-phase-dae`'s small-stack recursion test overflows under the fork's `[profile.dev.package.rumoca-phase-dae] opt-level = 0` (kept for stepping); it passes at upstream's level 1. Harmless to HRW, but `cargo test -p rumoca-phase-dae` aborts on this fork. | workspace `Cargo.toml` | trivial; choose: accept, or run that crate's tests with `--config` |
-| 16 | **Added 2026-12-03. Following counts only references BY NAME, and the DAE's equations refer to variables BY NUMBER** (`{"coordinate": {"derivative": 12}}`). So following `wheelbase` in Rover finds 3–6 places through Flatten and 2 in DAE (its own declaration row), and none of its uses in the DAE's equations. Live HRW's following (`bridge::mention_paths`) has the same undercount and shows a bare count; the report labels its counts "by name" and says the DAE is not counted. Fix: resolve `coordinate` references to variable names in Rust, after confirming from `rumoca-ir-dae` how the numbers index the variables (not guessed from one model). **Coordinates DONE 2026-12-03** (`bridge::mention_index_numbered`, verified from `ids.rs`/`model/view.rs` and checked against every trace's recorded roles by `every_dae_coordinate_numbers_a_variable_of_its_role`; Rover's `wheelbase` now 4 in DAE, matching Parse's 2 uses). **Still open:** the DAE's other `variable: u32` fields (discrete targets, clocks, previous values, event transactions), each to be verified the same way, and later stages' numbered registers. Counts now read "found", with this in the hover. | `bridge.rs` `mention_index_numbered` | moderate |
+| 5 | ~~Each alias-class refusal is recorded twice in one capture~~: in the `AliasQuotient` report's `Unchanged` entries and as a `Reduction(AliasClassUnchanged)` record. HRW shows Rumoca's own attribution, so nothing is false, but a counter would double-count. | `alias_quotient.rs:72`, `:137` | **CLOSED 2026-12-17, accepted**: nothing shown is false; a note for the upstream PR |
+| 6 | **FIXED 2026-12-17** (both halves refuse a mode other than `Auto` (`refuse_non_auto_preparation`); `the_split_entry_refuses_a_mode_it_cannot_honour`). `prepare_runtime_observed` ignores `opts.solver_mode` (now documented). Refusing a non-`Auto` mode would make the hazard impossible rather than documented. | `rumoca-sim/src/lib.rs` | small API change |
+| 7 | **FIXED 2026-12-17** (one writer: the prepared system's incidence goes through `preparation_trace::capture_incidence` (now public) and `captured_incidence_json`; regenerating every trace changed only an added `owner` field, so the two had agreed). Two writers of one incidence JSON shape: `captured_incidence_json` (Structural) and `incidence_to_json` (Index reduction's `after`). Not compared in this sweep; two renderers can drift. | `worker/preparation.rs:595`, `worker.rs` | medium |
+| 8 | ~~`backend_options::validate` runs twice on HRW's path~~, and `resolve_tolerance` is called a second time only to name its source. Harmless. | `rumoca-sim/src/lib.rs:303`, `:348`; `worker.rs`, Integration | **CLOSED 2026-12-17, accepted**: harmless, and each half validates where its own entry is refused |
+| 9 | ~~`simulation.md` still describes 0.9.20~~ (already flagged in its banner). Five functions it names do not exist. | `compiler-phases/phase9_simulation/simulation.md` | **FIXED 2026-12-17**: refreshed for 0.11.0 against the source; banner removed |
+| 10 | ~~Index reduction has no `debug-set-sites.md` row~~: nobody has picked a condition variable for a reduction breakpoint. | `debug-set-sites.md` | **FIXED 2026-12-17**: `reduce_from_first_round`, condition `round_number`, on the solve path |
+| 11 | ~~The 0.11.0 re-test of `upstream-issues.md` P2 measured a prune at 0.3 s~~, but why it fell from ~21 s was not established. | `upstream-issues.md` P2 | **CLOSED 2026-12-17, accepted**: the slowdown is gone; why is history, and nothing HRW shows depends on it |
+| 12 | ~~**The class that produced the most findings has no checker**~~: function and type names in backticks in prose, and present-tense claims about what HRW calls. `doc_citations` checks paths, links and `phase_source`, so it caught none of this sweep's ~25 stale passages. A checker that resolves backticked `snake_case` names against the workspace (with an allow-list for history sections) would have caught most of them. | the 2026-11-28 ledger row | **CLOSED 2026-12-17, accepted**: history documents name deleted items on purpose (see *widening `qualified_citations_resolve`*, 11-06), and that test already covers qualified paths; a bare-name checker would flag the record |
+| 13 | ~~**Added 2026-11-29. Opening a large MSL model in HRW can take ~10 GB, which on Linux gets VS Code killed.**~~ **CLOSED 2026-12-17, accepted**: 15 of ~2,791 models go unchecked for it, recorded in the sweep's sidecar, and the set is not growing. Keeping only `Source` steps fixed the 145-analysis blow-up, but each recorded step is a full snapshot (`MatchingRecord.match_eq`, Tarjan's `stack` and `sccs_so_far`), so one analysis costs steps × equations. Measured with `fidelity_msl` on `PlanarLoops_analytic`: 9.9 GB with `Source` steps, 2.2 GB with none. The 0.11.0 sweep left 15 models unchecked at an 8 GB ceiling for this reason. Fix shapes: record deltas and rebuild snapshots in HRW, or cap the steps kept and say so in the tab. | `observation.rs` (`StructuralRecord::from_event`), `worker/preparation.rs` `observe` | **Doug's decision** (a `crates/` change either way); medium |
+| 14 | **Added 2026-12-02. Upstream's own architecture tests fail on the fork, and each would fail a PR carrying that code** (found running `cargo test -p rumoca`, which no rebase had run). (a) SPEC_0025 §6 forbids "claude"/"codex" in commit messages and AI co-author lines: 9 of the fork's 29 crate commits; a PR needs those messages rewritten, and future `crates/` commits need a policy. (b) The public-API test flags `preparation_trace::set_equation_renderer`, public but called only from `hrw/`. (c) SPEC_0021's 2,000-line limit: the fork pushed `rumoca-compile/src/session.rs`, `rumoca-phase-structural/src/dae_transform.rs`, `rumoca-sim/src/diffsol.rs` and `rumoca-solver/src/fmi_me/session.rs` over it. | `crates/rumoca/tests/architecture_hardening_test/` | (a) ~~Doug's decision~~ **CLOSED 2026-12-17, accepted**: decided at PR time, when the commits are squashed or re-authored; (b) ~~small~~ **CLOSED 2026-12-17, accepted**: it is public because it is the observation API, which the PR offers, and the PR adds it to the public-API test's allowance; (c) **FIXED 2026-12-17**: the fork's additions moved into submodules (`session/strict_compile_tree.rs`, `dae_transform/traced_analysis.rs`, `diffsol/step_observation.rs`, `fmi_me/session/step_observation.rs`, and `rumoca-phase-instantiate`'s `connections/endpoint_trace.rs`, a fifth file this row had missed); the SPEC_0021 test passes. `session.rs` sits at exactly 2,000, so the next addition there goes in a submodule too |
+| 15 | **Added 2026-12-02.** `rumoca-phase-dae`'s small-stack recursion test overflows under the fork's `[profile.dev.package.rumoca-phase-dae] opt-level = 0` (kept for stepping); it passes at upstream's level 1. Harmless to HRW, but `cargo test -p rumoca-phase-dae` aborts on this fork. | workspace `Cargo.toml` | **CLOSED 2026-12-17, accepted**: the `--config` command is in `running-things.md`, *Touching a Rumoca crate*, verified on that test |
+| 16 | **Added 2026-12-03. Following counts only references BY NAME, and the DAE's equations refer to variables BY NUMBER** (`{"coordinate": {"derivative": 12}}`). So following `wheelbase` in Rover finds 3–6 places through Flatten and 2 in DAE (its own declaration row), and none of its uses in the DAE's equations. Live HRW's following (`bridge::mention_paths`) has the same undercount and shows a bare count; the report labels its counts "by name" and says the DAE is not counted. Fix: resolve `coordinate` references to variable names in Rust, after confirming from `rumoca-ir-dae` how the numbers index the variables (not guessed from one model). **Coordinates DONE 2026-12-03** (`bridge::mention_index_numbered`, verified from `ids.rs`/`model/view.rs` and checked against every trace's recorded roles by `every_dae_coordinate_numbers_a_variable_of_its_role`; Rover's `wheelbase` now 4 in DAE, matching Parse's 2 uses). **Still open:** the DAE's other `variable: u32` fields (discrete targets, clocks, previous values, event transactions), each to be verified the same way, and later stages' numbered registers. Counts now read "found", with this in the hover. **CLOSED 2026-12-17, accepted and moved**: the counts say "found", so the remainder is a gap rather than a falsehood; extending it is `ideas.md` #98. | `bridge.rs` `mention_index_numbered` | done |
 
 ### Open items the 2026-12-16 sweep found, and did not fix
 
@@ -1853,14 +1873,14 @@ work. **Rank 0 first** (could show something false).
 
 | # | item | evidence | size |
 |---|---|---|---|
-| 1 | **Index reduction's formal quotient runs once per candidate state selection prepares, and the record does not say which candidate was handed on.** CartesianPendulum records two identical runs; the summary now states every run rather than the first, but cannot say which one the integrated system carries. | `rumoca_phase_solve::state_selection`, `quotient_formal_candidate`'s two callers (`finish`, and the reduced-selection path) | a `crates/` question: record the chosen candidate in `preparation_trace` |
-| 2 | **The report has no "What went wrong" error summary**, which the window shows above a failed stage (egui then; GPUI now, `gpui/src/window/stage.rs`). A report of a failing model shows the stage's note and tree only. | `compile_report.rs` stage pane; the window's failure summary | small–medium |
-| 3 | **The report's Transforms and Structural views have no backward links** (the window's "← in DAE", `structural_view::DAE_LINK`; egui's when found), because the page has no cross-stage select yet. | `SimplifyView::to_json` carries `dae_owner`; the page ignores it | medium |
+| 1 | **FIXED 2026-12-17** (`FormalChart` (`Primary` / `Alternate(k)`) on each `AliasQuotient`; CartesianPendulum's two runs are an alternate chart's and the primary's, and the summary names each). **Index reduction's formal quotient runs once per candidate state selection prepares, and the record does not say which candidate was handed on.** CartesianPendulum records two identical runs; the summary now states every run rather than the first, but cannot say which one the integrated system carries. | `rumoca_phase_solve::state_selection`, `quotient_formal_candidate`'s two callers (`finish`, and the reduced-selection path) | a `crates/` question: record the chosen candidate in `preparation_trace` |
+| 2 | **FIXED 2026-12-17** (`compile_report::what_went_wrong_html`, composed in Rust from `error_blocks`; `a_failed_stage_carries_what_went_wrong`). **The report has no "What went wrong" error summary**, which the window shows above a failed stage (egui then; GPUI now, `gpui/src/window/stage.rs`). A report of a failing model shows the stage's note and tree only. | `compile_report.rs` stage pane; the window's failure summary | small–medium |
+| 3 | ~~**The report's Transforms and Structural views have no backward links**~~ **MOVED 2026-12-17 to `ideas.md` #99**, a feature: the page shows no wrong link, it has none yet. (the window's "← in DAE", `structural_view::DAE_LINK`; egui's when found), because the page has no cross-stage select yet. | `SimplifyView::to_json` carries `dae_owner`; the page ignores it | medium |
 | 4 | ~~**egui tests not written**: the Simulation Summary pane; a sub-view row drawn with its Summary tab; `poll_open_dialog`.~~ **DONE the same morning**: `a_finished_run_opens_on_its_summary_and_plots_leaves_it`, `a_row_with_a_summary_tab_trades_the_selection_with_its_views`, `the_open_dialog_is_polled_once_and_closed_however_it_ends` | egui review item 11 | done |
-| 5 | **Capture scopes in `crates/` have no RAII guard**: a panic between `start_*` and `take_*` leaves a scope open on the thread. Exclusion reasons are computed separately from the decision they explain. No `#[non_exhaustive]` on the trace enums, and no SPEC entry for the instrumentation. | `rumoca_phase_solve::preparation_trace`, `rumoca_phase_structural::preparation_trace` | medium; **before an upstream PR** |
+| 5 | **FIXED 2026-12-17** (`capture` / `capture_with` close the scope on a panic, in both crates; `#[non_exhaustive]` on the trace enums; `a_panic_inside_a_scope_closes_it`. A SPEC entry waits for the upstream PR). **Capture scopes in `crates/` have no RAII guard**: a panic between `start_*` and `take_*` leaves a scope open on the thread. Exclusion reasons are computed separately from the decision they explain. No `#[non_exhaustive]` on the trace enums, and no SPEC entry for the instrumentation. | `rumoca_phase_solve::preparation_trace`, `rumoca_phase_structural::preparation_trace` | medium; **before an upstream PR** |
 | 6 | **`docs/fixture-labs/README.md` named Lab mode and the lab panel as current** (lines 30, 286, 643). **Done 2026-12-05** at Doug's request: a banner says labs are no longer shown in HRW, and the three lines say how a lab is read now. | the README | done |
-| 7 | **Rustdoc intra-doc links are checked by nothing.** The sweep fixed the five that named removed items (`App::ui`, `for_events`, `background_ui`, `init_view_available`, the scratch-marker test). 31 unresolved remain under `--document-private-items`, all links to `tests::` items (absent outside `cfg(test)`) or bracketed prose words (`[direct]`), so harmless but noisy enough to hide the next real one. | `cargo doc -p hrw --no-deps --document-private-items` | small: unbracket the 31, then gate on `rustdoc::broken_intra_doc_links` |
-| 8 | The report's off-step solver hover repeats `plot_labels::solver_step_label`'s format in JS (the one label not composed in Rust), and the page and the window (egui when found) differ in exponent spelling only where JS writes `e+`, which the page now strips. | `report_plot.rs`, `stepHover` | trivial |
+| 7 | **FIXED 2026-12-17** (34 links fixed; the FULL gate runs `cargo doc` with `-D rustdoc::broken_intra_doc_links`). **Rustdoc intra-doc links are checked by nothing.** The sweep fixed the five that named removed items (`App::ui`, `for_events`, `background_ui`, `init_view_available`, the scratch-marker test). 31 unresolved remain under `--document-private-items`, all links to `tests::` items (absent outside `cfg(test)`) or bracketed prose words (`[direct]`), so harmless but noisy enough to hide the next real one. | `cargo doc -p hrw --no-deps --document-private-items` | small: unbracket the 31, then gate on `rustdoc::broken_intra_doc_links` |
+| 8 | ~~The report's off-step solver hover repeats `plot_labels::solver_step_label`'s format in JS~~ **CLOSED 2026-12-17, accepted**: one small format, already reconciled where it differed (`e+`). (the one label not composed in Rust), and the page and the window (egui when found) differ in exponent spelling only where JS writes `e+`, which the page now strips. | `report_plot.rs`, `stepHover` | trivial |
 | 9 | `ModelListState::scratch` is read only by a test that checks scratch specimens sort first; nothing on screen lists models any more. | `model_list.rs`, `app/tests.rs` | trivial; remove with the test, or keep the ordering for `hrw://load`. **Moot 2026-12-11**: both files went with the egui window |
 
 ### A scalar row is not an equation index (found 2026-12-09, rank 0)
@@ -1899,7 +1919,7 @@ needed a fact only the run's rebuilt systems hold, so the capture records it:
 
 ### ~~Live HRW may label an Instantiate, Typecheck or Flatten DefId with the wrong class (found 2026-12-04, rank 0)~~
 
-**FIXED 2026-12-04**: `App::def_index_for` gives the index only to the Resolve stage, for the inspector and for every bridge capture; `app::tests::the_def_index_labels_only_the_stage_that_issued_it` holds it. Naming the other stages' DefIds still needs the compile's own tree captured.
+**FIXED 2026-12-04**: `App::def_index_for` gives the index only to the Resolve stage, for the inspector and for every bridge capture; `app::tests::the_def_index_labels_only_the_stage_that_issued_it` holds it. Naming the other stages' DefIds still needs the compile's own tree captured — **MOVED 2026-12-17 to `ideas.md` #97**, a feature: those stages show no label rather than a wrong one (the guard is `tree_facts::def_index_for` since egui went).
 
 The inspector annotates every `def_id` / `type_def_id` / `base_def_id` leaf, in any stage, from `def_index`, which `build_def_index` fills from the **Resolve** stage's tree. The compile instantiates from a tree with **its own DefId numbering**, and the two overlap: in Drivetrain, Instantiate's `emf` has `def_id` 104 while Resolve's 104 is `src`, and Resistor is 149 in Instantiate and 4070 in Resolve. So a DefId leaf in the Instantiate, Typecheck or Flatten tabs can carry another definition's name, and *Go to* can open the wrong class. Measured on Drivetrain: 9 of Instantiate's 150 distinct ids collide with an id the index holds. **Not yet seen on screen**; found while naming `class_def_id` in the report's Instantiate card, where the lookup returned `Complex.'+'.c2` for the Resistor.
 
@@ -1921,6 +1941,8 @@ Proposed after the 0.11.0 rebase; changes to `updating-rumoca.md` and two `hrw/`
 - **R2:** `examples/measure_fidelity.rs` with `src/sweep_watchdog.rs`. The script stays the
   Windows driver; retire it once the example has a Windows sampler. Wolfram's Linux builds list
   Fedora 43–44, so the oracle could run here, after an install and licence (Doug's call).
+  **CLOSED here 2026-12-17, moved:** the script's retirement waits on Windows, and goes with the
+  Windows oracle task, Doug's next.
 - **R3:** step 3d requires (V) on a tab-naming line before close.
 - **R4:** `phase_source` carries `called_from`, and `every_phase_source_entry_is_called_where_it_says`
   checks it. It found a fourth stale entry, Instantiate's `instantiate_model`, a wrapper only
@@ -2005,7 +2027,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
   acknowledged it.
   *File:* `app.rs`.
 
-- [ ] **`bridge.rs` is 2,855 lines** *(2,365 on 2026-07-29).* It owns `focus.json`, so it owns
+- [x] **CLOSED 2026-12-17, accepted: charter Decision 12(b) — a refactor is for comprehension, never a line count.** **`bridge.rs` is 2,855 lines** *(2,365 on 2026-07-29).* It owns `focus.json`, so it owns
   half of noun parity, and #42 kept touching it. Decomposition was deferred into #42 rather
   than swept; #42's remaining work is small, so this is now a genuine candidate.
   *File:* `bridge.rs`.
@@ -2019,7 +2041,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
 - [ ] **`lldb.verboseLogging` is off but retained** in `.vscode/settings.json` with a comment
   explaining when to switch it on. **Keep** — it documents a diagnostic that was hard to find.
 
-- [ ] **Half closed: HRW has been built and run on Linux (Fedora) since 2026-11-26, and is developed there; the Wayland/X11 probing in `main.rs` went with the egui window (2026-12-11). macOS is still unmeasured, and the `\\?\` trap below still applies.** **HRW has never been run on Linux or macOS, and carries untested code for both.**
+- [x] **CLOSED 2026-12-17: Linux is in daily use; macOS is closed (no hardware to measure on); the Windows build of the GPUI window is Doug's next task and is tracked there, not here.** **Half closed: HRW has been built and run on Linux (Fedora) since 2026-11-26, and is developed there; the Wayland/X11 probing in `main.rs` went with the egui window (2026-12-11). macOS is still unmeasured, and the `\\?\` trap below still applies.** **HRW has never been run on Linux or macOS, and carries untested code for both.**
   *(Doug, 2026-08-08, deferring a cppvsdbg-only sweep: "in the future, we will work together to
   test and verify whether or not HRW works on linux or macos.")* **This is a verification task,
   not a deletion task**, and the distinction is the entry. Nothing here is known broken; it is
@@ -2186,7 +2208,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
   backward trigger says is the signal** — nothing checks the rendered surface today.
   *File:* `app.rs`.
 
-- [ ] **`compile_cost` makes the survey artifact non-reproducible.** *(Measured 2026-08-01
+- [x] **CLOSED 2026-12-17, accepted: the column stays, and `long-runs.md` carries the diff recipe that excludes it (a Linux recipe is being added beside the PowerShell one).** **`compile_cost` makes the survey artifact non-reproducible.** *(Measured 2026-08-01
   while verifying the runbook.)* The column is **wall-clock derived**, so it varies with how
   many shards are competing: re-running the survey at 4 shards against the committed 6-shard
   artifact moved **16 of 2,626 models, every one `slow` → `fast`** — one direction, which is
@@ -2206,7 +2228,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
 
 ## Robustness
 
-- [ ] **Test races under parallel execution — two causes, not one.**
+- [x] **CLOSED 2026-12-17, accepted: `RUST_TEST_THREADS = "1"` in the workspace `.cargo/config.toml` holds both causes; never override it.** **Test races under parallel execution — two causes, not one.**
   *(Corrected 2026-07-29: the entry previously blamed only `bridge.rs`.)*
   1. `bridge.rs` tests share `.hrw-bridge/focus.json` — requires parameterizing the bridge dir
      to fix.
@@ -2299,7 +2321,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
   others, compile it again, and diff. Cheap, and it converts a suspicion into a fact.
   *Files:* `worker.rs`, and possibly `crates/rumoca-compile` session caching.
 
-- [ ] **`build_declaring_classes` resolves only the first path segment.** `src.V` resolves
+- [x] **CLOSED 2026-12-17, accepted: the label is honest, and the limit is documented on `tree_facts::declaring_classes`, where the function lives now.** **`build_declaring_classes` resolves only the first path segment.** `src.V` resolves
   exactly; `gear.flange_a.tau` yields `gear`'s type, which *contains* the declaration rather
   than being it. The UI wording says "in" rather than "declared in", so it is honest — but a
   deeper resolution would need to run into library class IRs that are loaded on demand.
@@ -2418,7 +2440,9 @@ The content check was first written against `compile_specimen_shared` — 49 s, 
 the `slow-tests` gate. **It passed alone and failed in the full suite**, nine files across
 `GearWithBrake` and `MissingComponentClass`. That is not a flake; it is the open item below
 (*"a stage's emitted JSON depends on what else the session holds"*) arriving as a consequence
-nobody had drawn from it.
+nobody had drawn from it. **Probed 2026-12-17 and CLOSED:** each specimen compiled alone and then
+after ten others is byte-identical in all twelve stages, DefIds included. The session now holds
+one specimen at a time, which removed the cause.
 
 **The consequence is about the notebook, not the test.** A committed trace is one sample of a
 function whose hidden argument is the session. `gen_trace` runs **one process per specimen**, so
@@ -2467,7 +2491,9 @@ and this one sat in the widget whose single job is to make emission legible.
 and `..._names_the_stage_before_a_model_exists`. The two branches share one
 `background_ui`, so they can no longer drift apart.
 
-**What remains unswept:** the rest of `context_bar_ui`'s rows have no headless
+**CLOSED 2026-12-17, moot: `context_bar_ui` went with the egui window (2026-12-11); the GPUI
+window's Question Bar is tested in `gpui/tests/window.rs`.**
+~~**What remains unswept:**~~ the rest of `context_bar_ui`'s rows have no headless
 test either. The point-at and follow rows are *labelled*, so an omission there is
 visible in a way the background's was not — which lowers the priority without
 removing it.
@@ -2594,12 +2620,14 @@ very sweep, which is the sort of thing this file exists to remember.
   variables in a block get torn, so a block missing a member does not look smaller, it looks
   like a different choice over a different system. The caller already says the animation is
   unavailable.
-- **`parse_list` lives in `reduction_view.rs`** and should move somewhere shared once a second
-  view uses it. Not moved yet — one caller is not a pattern.
-- **The predicate-vs-parse ambiguity has no mechanical guard.** A `filter_map` that filters and
+- ~~**`parse_list` lives in `reduction_view.rs`** and should move somewhere shared once a second
+  view uses it. Not moved yet — one caller is not a pattern.~~ **CLOSED 2026-12-17, fixed:** it
+  is `json_read::parse_list`, shared.
+- ~~**The predicate-vs-parse ambiguity has no mechanical guard.**~~ A `filter_map` that filters and
   one that silently loses data are the same expression. Worth thinking about whether the parsing
   ones can be made to look different at the call site, which is what `parse_list` does for one
-  file.
+  file. **CLOSED 2026-12-17, accepted:** `json_read::parse_list` is the convention for parsing;
+  no mechanical guard is planned.
 
 ## Accuracy item 3 — sub-view provenance, re-scoped by what it found
 
@@ -2630,8 +2658,10 @@ stronger, still a proxy. Tested with frames that pass the length check and addre
 beyond the matrix.
 
 **A true identity would need the capture to carry something naming its DAE**, which is a
-capture-side (Rumoca) change and is deliberately not attempted here.
-<!-- unbuilt: StructuralFrames::dae_fingerprint -->
+capture-side (Rumoca) change and is deliberately not attempted here. **CLOSED 2026-12-17,
+superseded:** since 2026-11-26 a compile has one frame set, taken from the same
+`PreparationEvent::StructuralAnalysis` as the incidence it is drawn against
+(`worker/preparation.rs`, `structural_stage`), so there is no second system to mispair with.
 
 ## Accuracy item 6 — spyplot, and the audit's own blind spot
 
@@ -2668,13 +2698,11 @@ names the specimen"*, they asserted *"exactly one thing on screen mentions it"*.
 earlier today when the source pane legitimately started rendering. The precondition now matches
 the background's own shape (`· name · stage`).
 
-### Still open from this item
+### ~~Still open from this item~~
 
-- **`str_vec`'s other callers are unconverted**: `reduction_view` (demoted states),
-  `incidence_view` (unknown names, BLT members), `tearing_anim`. `incidence_view`'s
-  `unknown_names` is already protected by a length check against `n_var`, and its BLT members by
-  the size-mismatch report added earlier today — the rest are unexamined.
-  <!-- unbuilt: str_vec_checked_everywhere -->
+**FIXED 2026-12-17.** `str_vec` is deleted. The BLT members were *not* protected, as this said:
+`str_vec` dropped a non-string member before the size check counted them. Both remaining callers
+use `str_vec_checked` and report what they drop (`a_blt_block_member_that_is_not_a_name_is_reported`).
 
 ## Accuracy items 4 and 5 — stale docs, and the labs
 
@@ -2849,9 +2877,11 @@ a filesystem call in the paint path.
   by searching for the specimen name, and *any* source on screen gives them a second match.
   **That coupling is fragile and unlogged until now**: those tests do not really assert "the
   Context Bar names the specimen", they assert "exactly one thing on screen mentions it".
-  <!-- unbuilt: ui_tests::context_bar_query_is_specific -->
+  **CLOSED 2026-12-17, moot: `ui_tests` and `egui_kittest` went with the egui window (2026-12-11).**
 
-### Also: `get_all_by_label_contains` cannot express absence
+### ~~Also: `get_all_by_label_contains` cannot express absence~~
+
+**CLOSED 2026-12-17, moot: an `egui_kittest` query, gone with the egui window.**
 
 It **panics** when nothing matches, so `.next().is_none()` is not a way to assert something is
 absent — it is a way to fail. Use `query_by_label_contains(..).is_none()`. Cost one debugging
@@ -2879,10 +2909,16 @@ exist.
 **The sweep trigger this belongs to is #2 — caught by Doug, not the toolchain** — and its
 lesson generalises past this bug: **when one entry point takes `&Path` and its sibling takes a
 qualified name, the pair is a fork, and a test suite that can only call one of them is
-reporting on half a system.** Worth a pass over the other `&Path`-shaped entry points for the
-same asymmetry; not done.
+reporting on half a system.** ~~Worth a pass over the other `&Path`-shaped entry points for the
+same asymmetry; not done.~~ **CLOSED 2026-12-17, fixed:** compile and simulate take a
+`CompileTarget` (file or library name), and the one remaining `&Path` entry,
+`LiveDebugConnections`, is refused for a library model before it is sent
+(`live_debug.rs`, *"A library model's connections can only be replayed, not run live"*).
 
-## UI review — what is the interface doing that Claude would do better?
+## ~~UI review — what is the interface doing that Claude would do better?~~
+
+**CLOSED 2026-12-17, moot:** written against the egui window and its labs list, both gone; a new
+view is held to charter Decisions 8, 21 and 22 when it is designed.
 
 **Requested by Doug 2026-08-05**, on adopting Charter **Decision 8, "the instrument assumes the
 reasoner"**. A standing review, not a one-off; **the first has not been run.**
@@ -3011,7 +3047,12 @@ alternative to a supported path is not that nobody derives content, it is somebo
 fail** (`UnbalancedShaft`, balance −1; `CapacitorLoop`, singular) because a healthy model
 populates every pane and never takes the branch the fabrication took. Verified by mutation.
 
-### Still open
+### ~~Still open~~
+
+**CLOSED 2026-12-17, fixed for the class that happened:** a tab built from a phase HRW runs
+itself now fails `worker::tests::no_tab_is_built_from_a_phase_hrw_runs_itself`, which rosters
+every production call into a Rumoca phase. **Accepted and not built:** the value check below — a
+comparison of a stage's values against the compiler's artifact.
 
 **Provenance does not yet detect a fabrication — it makes one *expressible*.** A pane that
 calls `Stage::ok` with synthesised JSON still claims `Compiler`, and nothing compares the pane's
@@ -3041,7 +3082,11 @@ statement about *which constructor exists*, not about what a given view is showi
 running two labs, not by any check, and the next one will be found the same way unless the
 category acquires coverage.
 
-## UI testing debt — the harness exists and almost nothing uses it
+## ~~UI testing debt — the harness exists and almost nothing uses it~~
+
+**CLOSED 2026-12-17, moot:** the harness was `egui_kittest` and the surface `app.rs`'s `*_ui`
+functions, both deleted 2026-12-11. The GPUI window's tests are `gpui/tests/window.rs`, and the
+rule that a pane is a reporter (`CLAUDE.md`) governs new views.
 
 **Logged 2026-08-01, at Doug's request**, immediately after the Context Bar defect
 above. That defect is this item's evidence, not a separate story: `egui_kittest`
@@ -3161,7 +3206,11 @@ reporter ships with a must-fire test.** Retrofitting the existing 17 is the debt
 not growing it is free. The Context Bar is the worked example — two guards, both
 of which fail against the code as it stood that morning.
 
-## Nothing cross-checks a stage's summary against the frames from the same run
+## ~~Nothing cross-checks a stage's summary against the frames from the same run~~
+
+**CLOSED 2026-12-17, superseded:** the funnel's `differentiated_rows` and its
+`IndexReductionStep` frames went with 0.10.0, and since 2026-11-26 every tab's summary and frames
+are readings of one real preparation (`worker/preparation.rs`).
 
 **Logged 2026-08-17**, after `index-reduction.md` spent its whole existence teaching the opposite
 of what the compiler did. Full account in `DECISIONS.md`, same date.
@@ -3271,7 +3320,10 @@ it. So:
    `upstream-issues.md`; it is the kind of additive observability change `CLAUDE.md` says to make
    rather than approximate around.
 
-## `CATALOGUE.md` should carry each stop's `Expected` line
+## ~~`CATALOGUE.md` should carry each stop's `Expected` line~~
+
+**CLOSED 2026-12-17, moot:** HRW stopped showing labs on 2026-12-04, and the lab files are kept
+only until the guide absorbs them, not reworked (`CLAUDE.md`, *The labs*).
 
 **Logged 2026-08-17 at Doug's request**, immediately after `hrw://lab/<name>/station/<slug>` was
 made to actually land at its stop. Doug: *"Your proposal would eliminate a cause for bugs."*
@@ -3332,7 +3384,9 @@ Claude, so legibility to a human is not a constraint — but its own generator t
 file contents, which means a long quote makes every diff noisier. **If it doubles the file,
 quote the first sentence.**
 
-## Remove the split reporting once the LHS width has proven itself
+## ~~Remove the split reporting once the LHS width has proven itself~~
+
+**CLOSED 2026-12-17, moot:** `SplitState` was the egui window's, deleted 2026-12-11.
 
 **Logged 2026-08-03 at Doug's request**, immediately after the width was confirmed working.
 
@@ -3379,7 +3433,10 @@ the evidence moved.
 `record_action("split", ..)` call. Leaving a disabled reporter behind is worse than either
 choice, because the next reader cannot tell whether it is off on purpose.
 
-## `cargo fmt --all -- --check` fails — `hrw/` only, as of 2026-08-05
+## ~~`cargo fmt --all -- --check` fails — `hrw/` only, as of 2026-08-05~~
+
+**CLOSED 2026-12-17, fixed:** the committed tree passes `cargo fmt --all -- --check`, and the gate
+runs `fmt` on `hrw` and on every Rumoca crate the change touches (`examples/gate.rs`).
 
 **Logged 2026-08-03 at Doug's request**, after `cargo fmt` was ruled out mid-change as too
 disruptive to run in passing.
@@ -3457,7 +3514,11 @@ Once green, formatting becomes a pre-commit step rather than a project. Until th
 
 ---
 
-## A3 — the duplicate resolve: measured, solved, and reverted at the last step
+## ~~A3 — the duplicate resolve: measured, solved, and reverted at the last step~~
+
+**CLOSED 2026-12-17, fixed:** HRW resolves through `Session::strict_compile_resolved`
+(`crates/rumoca-compile/src/session/session_impl.rs`) and decides Resolve failure from the
+model's own diagnostics; `worker::tests` pins both directions. The account below is history.
 
 **Status 2026-08-04: not fixed. The fix is known and proven to work; one error path
 defeats it.** Recorded here rather than left in a branch, because the measurement was
@@ -3500,7 +3561,7 @@ structured payload"*).
 That is the tests working. The old code used `tree()`'s `Err` as its failure signal,
 and the replacement has no `Err` to use.
 
-### What finishing it needs
+### ~~What finishing it needs~~ (done; see the CLOSED line above)
 
 The diagnostics are available — `build_resolved_for_strict_compile_with_diagnostics`
 returns them alongside the tree, and the accessor was already amended to pass them
@@ -3834,10 +3895,12 @@ same quantity and subtract.
 > `worker::reconcile_reduction_with_lowering` sets the outcome, and `stage_tabs::tab_color` paints
 > it. Corpus effect, measured: exactly one row of the outcome matrix moved.
 
-**Not fixed, and deliberately not papered over.** The honest fix is for the Index Reduction pane to
+~~**Not fixed, and deliberately not papered over.**~~ The honest fix is for the Index Reduction pane to
 name what it is counting and to say when a chart follows — which needs the selection to be
 *observable*, and it is not: `state_selection` is a private module, exactly as `prepare_for_solve`
-was before `watch_prepare_for_solve`. <!-- unbuilt: rumoca_phase_solve::watch_state_selection -->
+was before `watch_prepare_for_solve`. **CLOSED 2026-12-17, fixed 2026-11-26:**
+`rumoca_phase_solve::preparation_trace` records state selection's route and the integrated names,
+and the tab shows them (11-07 open item 4).
 
 **Found by re-testing an upstream entry, not by a checker**, which is the "who caught it?" trigger
 pointing at a gap: nothing compares two panes' numbers against each other, and the three defects of
@@ -3852,7 +3915,10 @@ this class found on 11-04 were each caught by a human or a photograph.
 | 11-05 | `Outcome::Flagged` painted `error_fg_color`, on **six** specimens that simulate | measuring the corpus while chasing the tab | the split exists to tell a flagged stage from a failed one, and `Outcome`'s own doc recorded that the UI was *"unchanged"* — true, harmless-sounding, and the whole defect |
 | 11-05 | `the_reconciled_note_still_offers_the_summary_view` **passed with the fix stubbed out** | the must-fire check, run before trusting the test | the note it falls back to contains the asserted word too. A substring assertion cannot tell a replacement from no replacement; it needed a non-vacuity guard |
 
-### 11-05, mixed path separators — fixed where Doug can edit them, 20 instances left
+### ~~11-05, mixed path separators — fixed where Doug can edit them, 20 instances left~~
+
+**CLOSED 2026-12-17: fixed 2026-11-07** (11-07 open item 10, `manifest_path!` and
+`no_manifest_path_mixes_separators`); the test-only remainder is accepted there.
 
 **`concat!(env!("CARGO_MANIFEST_DIR"), "/…")` produces a mixed path on Windows**, because Cargo
 spells the manifest dir natively and the appended literal does not. Doug found it smoke-testing the
@@ -3968,8 +4034,8 @@ Structural stage — `BenchActuator`, `CapacitorLoop`, `CartesianPendulum`, `Dri
 | ~~`App::compile_outcome` → `diagnostics::record_action("compiled", …)`~~ | ~~the action trail records `"<model>: FAILED at Structural"`~~ | **FIXED 2026-11-07** — reads `pipeline_context`, writes *"stopped at"* / *"reached … (flagged and carried past: …)"* |
 | ~~`App::last_successful_stage`~~ | ~~a flagged stage is not "where the tabs should land"~~ | **FIXED 2026-11-07** — measured on the outcome matrix first: only `DimensionMismatch` moves (Instantiate → Typecheck) |
 | ~~`app.rs`'s stage-note colour (~5342)~~ | ~~the note under the tab row is drawn in `error_fg_color`~~ | **FIXED 2026-11-07** — `stage_tabs::note_color`, pinned to agree with `tab_color` |
-| `app.rs`'s `has_error_summary` (~5329) | requires an `"error"` payload as well, so it is probably right | — |
-| `artifact_pane` (~168) | its module doc already says `note_is_error` covers *both* abnormal outcomes, so it is deliberate | — |
+| ~~`app.rs`'s `has_error_summary` (~5329)~~ | ~~requires an `"error"` payload as well, so it is probably right~~ | **CLOSED 2026-12-17, moot** — `app.rs` went with the egui window (2026-12-11) |
+| ~~`artifact_pane` (~168)~~ | ~~its module doc already says `note_is_error` covers *both* abnormal outcomes, so it is deliberate~~ | **CLOSED 2026-12-17, moot** — an egui file, deleted 2026-12-11 |
 
 **The first row was the one that mattered most, and it was not the colour.** `focus.json` is the
 context Claude reasons from, and *"emitted context must be exact, never approximate"* — a
@@ -4079,6 +4145,10 @@ resolves to the wrong real file sends its reader looking for a defect that is no
 
 ### 11-06, OPEN — a green fidelity row has no denominator, so F4's repair is unproven at scale
 
+> **FIXED 2026-12-17.** F2 and F3 no longer engage a subject they compare nothing on, and the
+> report gains a `families` column (compacted families F4 met). The promoted numbers predate it;
+> the next fidelity sweep refreshes them (`docs/reports/README.md`).
+>
 > **Status 11-08 — the denominator exists; this entry's own question is still open.** Open item 8
 > gave each row `subjects` and `engaged`, and the first run with them (`fid-20261107-2357`) says F4
 > ran on 1,255 subjects carrying blocks across the corpus. That count is in **subjects**, not
@@ -4133,7 +4203,10 @@ ruling as `DECISIONS.md`, also absent from the roster.
 **What is actually missing is narrower: a citation of a *test* name.** A test name is always meant
 to resolve — nobody writes an entry about a deleted test by name without saying so — and both of
 11-06's dead pointers were exactly that. A check over `` `[a-z_]+` `` tokens that look like test
-functions, across all documents, would have caught both and none of the 11.
+functions, across all documents, would have caught both and none of the 11. **CLOSED
+2026-12-17, accepted, not built:** the premise has not held — this file and `DECISIONS.md` name
+retired tests on purpose (the ledger checker, the egui `ui_tests`), and
+`qualified_citations_resolve` already covers qualified paths.
 
 *Who caught it: a measurement that contradicted the obvious fix. Recorded so the next session does
 not re-propose the widening and then discover the same 11.*
@@ -4223,13 +4296,18 @@ let the regeneration through would delete the only thing that noticed.
 > permanent local override — the second branch of the pair, admitting a second source of truth —
 > to document a field that does not exist.
 
-**The pair for Doug.** Either carry the two doc comments as part of this fork's instrumentation —
+**CLOSED 2026-12-17 — both pairs below were decided:** the first 2026-11-06 (the first branch:
+`causality`'s doc restored in `rumoca-ir-dae`; `names` turned out to be a deleted struct, see the
+box above), the second 2026-11-08 (option B: `field_help::routes` keyed by owning type, 11-07 open
+item 6).
+
+~~**The pair for Doug.**~~ Either carry the two doc comments as part of this fork's instrumentation —
 they are `///` text on upstream fields, additive and semantics-preserving, and plausibly a welcome
 PR in their own right — or give `FieldHelp` a local override table for names upstream has stopped
 documenting, and say in the tooltip that the text is HRW's. **The first keeps one source of truth;
 the second admits a second one.** Not a 3 a.m. choice.
 
-**The pair for Doug:** map `Initialization` to `rumoca-phase-structural` and accept
+~~**The pair for Doug:**~~ map `Initialization` to `rumoca-phase-structural` and accept
 within-crate collisions, or key the table by something finer than `(field, crate)` before
 mapping anything new to a crate another stage already uses.
 
@@ -4408,7 +4486,8 @@ measured": a true statement about the wrong thing. The roster was four greps awa
    the request back can never reveal a check left out of it, and the omission of F10 is the failure
    this flag actually suffered. Verified by falsification: adding `F1` to the roster fails both
    tests, and the sweep's own string now exits 2.
-2. **Re-run the sweep with the real roster.** Last night's measured neither F4 nor F10, so the corpus
+2. ~~**Re-run the sweep with the real roster.**~~ **CLOSED 2026-12-17: done** — the 2026-11-07
+   run (`fid-20261107-1725`, every check) and the 0.11.0 sweep of 2026-11-29. Last night's measured neither F4 nor F10, so the corpus
    is unmeasured under both — and F10 is the check with the best demonstrated ability to fail.
 3. ~~**Must-fire for F2, F6, F7 and F9.**~~ **DONE 2026-11-06.** All four now have one, and
    **F9 moved out of the example into `fidelity.rs`** to get it: living in
@@ -4549,6 +4628,11 @@ precisely to catch a partial survey and could not, because a complete *old* surv
 
 #### What the script needs before it is trusted again
 
+**DONE 2026-12-17.** `survey::merge_refusals`: `--merge` requires `--since` and refuses a part with
+no sidecar, one older than the run, shards that disagree on the corpus size, and a row total that
+is not the corpus (`the_merge_refuses_stale_or_short_parts`). Both recipes in `long-runs.md` delete
+the old parts first; the Windows one waits on process handles and reports exit codes.
+
 1. **Wait on process handles and check exit codes**, not on `Get-Process` by name.
 2. **Delete the part files before launching**, so a merge cannot reach a previous generation.
 3. **Verify the part files exist, are newer than the run's start, and number exactly `$shards`**
@@ -4649,6 +4733,10 @@ re-implemented canonical DAE with narrower support for synchronous/clocked const
 algorithms and function conditionals, plus a balance check 0.9.20 did not enforce — and an
 `unbalanced model` rejection may well be a *correctness improvement* rather than a loss.
 
+**CLOSED 2026-12-17, moved:** the triage below (*11-06, triage of the 409*) answered most of it,
+and the remainder is its 18 oracle candidates, which move to the Windows System Modeler oracle
+task (Doug's next); the list stays where it is.
+
 **What is not yet known** is which of the 409 are deliberate narrowings and which are defects. That
 is the next question, and it is now answerable, which it was not this morning.
 
@@ -4671,6 +4759,9 @@ rewriting ten reasoning passages is a larger and more error-prone edit than the 
 Worth a sweep only if one of them is ever read as a definition.
 
 ### 11-06, step 10's `--ignored` run repaired itself — a lab-prose fix landed and nobody knew
+
+**CLOSED 2026-12-17, moot:** the test was in `ui_tests`, deleted with the egui window
+(2026-12-11), and HRW no longer shows lab prose.
 
 **`updating-rumoca.md` step 10 includes `--ignored` for one stated reason** — *"the ignored set a
 release may have repaired"* — and on its first run that is exactly what it found.
@@ -4849,10 +4940,12 @@ which is its own small finding.
 
 1. **It contains 2 `panicked` rows** — the D1 models. D1 is fixed, so a fresh survey would record
    them as ordinary `failed:ToDae`. The artifact is one fix stale and a re-run is ~4 minutes.
+   **CLOSED 2026-12-17: fixed by the 2026-11-07 re-survey** (11-07 open item 5).
 2. Nothing here is adjudicated against an independent implementation. The 5 balance suspects, the 9
    `invalid operation` models and the 4 `could not be compiled` models are the **oracle candidates**:
    System Modeler either simulates them or it does not, and that answer is worth more than any
-   reading of the messages.
+   reading of the messages. **CLOSED here 2026-12-17, moved:** these 18 go to the Windows System
+   Modeler oracle task, Doug's next; the list stays here.
 
 ### 11-06, the fidelity sweep completed and reconciles — 2,780 measured, 0 violations, 7 checks
 
@@ -4948,7 +5041,10 @@ a state to leave unremarked. So either:
 
 The first is the real repair. Doing the second half alone is the trap.
 
-### 11-05, the survey artifact stopped recording which MSL it surveyed
+### ~~11-05, the survey artifact stopped recording which MSL it surveyed~~
+
+**CLOSED 2026-12-17, fixed:** `docs/reports/msl-survey.meta.json` carries `msl_libraries`, all
+five with versions, and the open question below is answered in *the corpus grew by 165*.
 
 Regenerating `msl-survey.csv` moved `msl_roots` in the sibling `.meta.json` from
 `["Modelica 4.1.0", "ModelicaServices 4.1.0", "Complex.mo"]` to **`["msl"]`**. The meta file exists
@@ -5016,8 +5112,8 @@ than leaving the two readings indistinguishable.
 | 11-07 | **32 string literals had a lost line continuation**, so each held a run of the next line's indentation. Among them: the status line's idle hint, a lab's hover text, three `note` fields and a `guidance` field emitted to Claude, and a dozen test failure messages. The same rebase port turned some `\n` escapes into literal line breaks | **Claude**, reading a screenshot taken to verify the Question Bar move | introduced by the v0.10.0 port `b2f75914` — very likely the shell-generated source text that the standing rule *"edit with Edit/Write, never through a shell"* now forbids. A compiler accepts all of it and no test read the text. A one-line search found 25. The guard written to keep them out, `no_string_literal_has_a_lost_line_continuation`, found 7 more on its first run, in strings spanning several source lines. Restored as `\` continuations. `crates/` not surveyed |
 | 11-07 | **the fileless selection note told Claude the text was "NOT in any repository file" and that "there is no file it is in"**, for the specimen's Modelica source and its purpose note too, which are files. It also still listed *"Claude's own answer document"* as a possible source, hours after the Answer was removed | **Claude**, while restoring that note's continuations | the arm serves every origin without a `source_file()`, and the variants' own docs say the file is *unnamed because unverified*, not absent. The note now says which regions are in no file and which come from files HRW has not checked. `a_fileless_selection_does_not_deny_that_a_file_exists` covers `SpecimenSource`. The Answer removal's sweep searched for the Answer's *identifiers*, and this was prose inside a JSON string |
 | 11-07 | **`phase_source`, emitted in every `focus.json`, sent Claude to six functions the v0.10.0 rebase removed**, and three stage tooltips described 0.9.20 (the funnel, `build_ic_plan`, `f_z`/`f_m`) | **Claude**, the post-rebase sweep (a search agent found them; each was verified before fixing) | five days old. Strings, so no compiler could object, and an existing test **pinned** one stale entry. `every_phase_source_names_a_defined_function` now checks all twelve, and failed with a dead name planted. One replacement was itself wrong on the first try (`to_dae`; the session calls `to_dae_with_evidence`) and caught by checking before committing |
-| 11-07 | **the fidelity runner and the MSL survey were never re-wired to the re-modelled Index reduction stage**, and their comments said the reduced DAE "cannot be had" | **Claude**, the post-rebase sweep | it can: `PreparedDae::as_dae()`. The re-model landed 2026-11-04 and the corpus runs kept describing the pre-re-model world, so **the 2026-11-06 sweep's "0 violations" covers no Index-reduction subject at all**, and `--max-reduce-eq` is a no-op. Comments corrected; the wiring is open below |
-| 11-07 | five `rustfmt` violations in this fork's own `crates/` instrumentation | **toolchain** — `cargo fmt --all -- --check`, run by the sweep | upstream CI checks formatting, so a PR would have failed on them. The gate formats `hrw/` only. Clippy `--all-targets` was clean on all eight instrumented crates |
+| 11-07 | **the fidelity runner and the MSL survey were never re-wired to the re-modelled Index reduction stage**, and their comments said the reduced DAE "cannot be had" | **Claude**, the post-rebase sweep | it can: `PreparedDae::as_dae()`. The re-model landed 2026-11-04 and the corpus runs kept describing the pre-re-model world, so **the 2026-11-06 sweep's "0 violations" covers no Index-reduction subject at all**, and `--max-reduce-eq` is a no-op. Comments corrected; the wiring is open below. **CLOSED 2026-12-17: re-wired 2026-11-07** (11-07 open item 1) |
+| 11-07 | five `rustfmt` violations in this fork's own `crates/` instrumentation | **toolchain** — `cargo fmt --all -- --check`, run by the sweep | upstream CI checks formatting, so a PR would have failed on them. The gate formats `hrw/` only. Clippy `--all-targets` was clean on all eight instrumented crates. **CLOSED 2026-12-17: the committed tree passes `cargo fmt --all -- --check`, and the gate now formats every crate a change touches** |
 | 11-07 | an agent reported the committed fidelity sidecar's F4 as an overclaim | **Claude**, checking the run transcripts before editing | **not a defect**: two runs that day, the morning one without F4 and the committed afternoon one with it. The ledger entry described the morning run without naming it; it now names it. Recorded because the wrong correction was one edit away |
 | 11-07 | **`pipeline_context` filed a `Failed` final stage as a flag**, so `IncompatibleConnect` and `TwiceDefined` — whose Solve lowering refuses a singular system and which never simulate — reached `focus.json` under `pipeline_flags`: *"the compile CONTINUED … not failures … Do not present one as a reason the model does not work"* | **Claude**, measuring before fixing open item 2, as the 11-05 entry instructed | the 11-05 fix keyed a stop on the not-reached tail, which is right for a `Flagged` stage and empty by construction for the last one. Reading the matrix row `OOOOOOFF.OX` against the function, to check that `compile_outcome` could reuse it, is what showed it. `a_failed_final_stage_is_a_stop_not_a_flag` failed first. **The three "seen by Doug" rows it was fixing turned out to sit beside one seen by Claude** |
 | 11-07 | `reduction_anim`'s empty pane said *"The stage was not reached"*, for a branch only an empty log from a stage that ran can reach | **Claude**, covering the message for open item 12 | the recount itself was a number with no parts: three of the five budgeted messages were not the ones the doc listed. Writing a rendering test is what made the words get read against `from_report` |

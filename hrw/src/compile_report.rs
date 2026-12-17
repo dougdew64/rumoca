@@ -1012,6 +1012,8 @@ pub fn report_data(
             "provenance": provenance_word(stage.provenance),
             "not_reached": stage.says_not_reached(),
             "note": stage.note,
+            "what_went_wrong": crate::error_blocks::error_of(stage)
+                .map(|error| what_went_wrong_html(&crate::error_blocks::blocks(error, kind))),
             "value": stage.value,
         })
     };
@@ -1026,6 +1028,77 @@ pub fn report_data(
             .collect::<Vec<_>>(),
         "follow": follow_data(stages, followable),
     })
+}
+
+/// **What went wrong**, as the page draws it above a failed stage: the window's summary
+/// (`gpui/src/window/stage.rs`, `what_went_wrong`), from the same
+/// [`crate::error_blocks::blocks`], so the two surfaces cannot describe one failure
+/// differently. Composed here rather than in the page's script, which only inserts it.
+///
+/// A `<details>` open by default, as the window's fold starts open. Every piece of text
+/// is the compiler's or `error_blocks`'s and is escaped; the markup is this function's.
+/// Added 2026-12-17: until then a report of a failing model showed the stage's note and
+/// tree only.
+pub fn what_went_wrong_html(blocks: &[crate::error_blocks::Block]) -> String {
+    use crate::error_blocks::Block;
+    let e = |text: &str| escape_html(text);
+    let mut out = String::from(
+        "<details class=\"what-went-wrong\" open><summary>What went wrong</summary>\
+         <div class=\"www-body\">",
+    );
+    for block in blocks {
+        let piece = match block {
+            Block::Heading(text) => format!("<div class=\"www-heading\">{}</div>", e(text)),
+            Block::Message(text) => format!("<div class=\"www-message\">{}</div>", e(text)),
+            Block::Text(text) => format!("<div class=\"www-text\">{}</div>", e(text)),
+            Block::Guidance(text) => format!("<div class=\"www-guidance\">{}</div>", e(text)),
+            Block::Fact {
+                label,
+                value,
+                code,
+                alarming,
+            } => format!(
+                "<div class=\"www-fact{}\"><span class=\"www-label\">{}</span> {}</div>",
+                if *alarming { " www-alarming" } else { "" },
+                e(label),
+                if *code {
+                    format!("<code>{}</code>", e(value))
+                } else {
+                    format!("<span>{}</span>", e(value))
+                },
+            ),
+            Block::List { title, items } => format!(
+                "<div class=\"www-list\"><div>{}</div>{}</div>",
+                e(title),
+                items
+                    .iter()
+                    .map(|item| format!("<div class=\"www-item\"><code>{}</code></div>", e(item)))
+                    .collect::<String>(),
+            ),
+            Block::Diagnostic {
+                severity,
+                is_error,
+                code,
+                message,
+                notes,
+            } => format!(
+                "<div class=\"www-diagnostic\"><div><span class=\"{}\">{}</span>{} {}</div>{}</div>",
+                if *is_error { "failed" } else { "flagged" },
+                e(severity),
+                code.as_deref()
+                    .map(|c| format!(" <code>[{}]</code>", e(c)))
+                    .unwrap_or_default(),
+                e(message),
+                notes
+                    .iter()
+                    .map(|note| format!("<div class=\"www-note\">note: {}</div>", e(note)))
+                    .collect::<String>(),
+            ),
+        };
+        out.push_str(&piece);
+    }
+    out.push_str("</div></details>");
+    out
 }
 
 /// Following, computed here so the page only draws it: the names offered, and
@@ -1445,6 +1518,14 @@ body.resizing { cursor: col-resize; user-select: none; }
 .ok { color: #2e9d57; } .flagged { color: #c98a00; } .failed { color: #d14343; }
 .provenance { font-size: 0.8em; opacity: 0.7; }
 .note { padding: 0 0 0.5rem; white-space: pre-wrap; }
+.what-went-wrong { margin: 0 0 0.75rem; padding: 0.25rem 0.75rem 0.5rem; border: 1px solid var(--vscode-panel-border, #8884); border-radius: 4px; }
+.what-went-wrong > summary { cursor: pointer; font-weight: 600; }
+.www-body { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.25rem 0 0 1rem; }
+.www-heading { font-size: 1.1em; font-weight: 600; }
+.www-message, .www-alarming { color: #d14343; }
+.www-label, .www-guidance, .www-note { opacity: 0.7; }
+.www-guidance { padding-top: 0.5rem; }
+.www-item, .www-note { padding-left: 1rem; }
 .body { padding: 0 0 0.75rem; }
 .tree { font: 12.5px/1.45 var(--vscode-editor-font-family, ui-monospace, monospace); }
 .tree details { margin-left: 1rem; }
@@ -2083,6 +2164,8 @@ const JS: &str = r#"
       el('span', 'provenance', stage.provenance));
     d.append(head);
     if (stage.note) d.append(el('div', 'note', stage.note));
+    // What went wrong: composed and escaped in Rust (`what_went_wrong_html`), inserted here.
+    if (stage.what_went_wrong) d.insertAdjacentHTML('beforeend', stage.what_went_wrong);
     // The sub-view row, only when there are two or more tabs.
     const row = stage.simulation
       ? (sim.summary ? [{ view: 'Summary', label: data.summary_label }, { view: 'Plots', label: data.plots_label }]
@@ -2674,6 +2757,95 @@ pub(crate) mod tests {
             parse["provenance"], "empty",
             "an unset stage must not claim the compiler's content"
         );
+    }
+
+    /// **A failed stage carries the window's "What went wrong", and the page draws it.**
+    ///
+    /// On `UndefinedRef`'s real compile, the stage that stopped carries the summary
+    /// composed from the same `error_blocks::blocks` the GPUI window draws — its heading
+    /// and the compiler's message, escaped — and no stage without an error carries one.
+    /// Then, in headless Chromium, the failed stage's pane shows it open above the
+    /// sub-views. Must-fire: before 2026-12-17 the stage carried no summary at all.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn a_failed_stage_carries_what_went_wrong() {
+        let crate::worker::FromWorker::Compiled { stages, .. } =
+            crate::worker::test_msl::compile_specimen_shared("UndefinedRef")
+        else {
+            panic!("UndefinedRef: expected Compiled");
+        };
+        let data = report_data("UndefinedRef", "UndefinedRef.mo", &stages, &[]);
+        let mut with_summary = Vec::new();
+        for (&kind, json) in StageKind::COMPILATION
+            .iter()
+            .zip(data["stages"].as_array().expect("stages"))
+        {
+            let stage = stages.get(kind);
+            let Some(html) = json["what_went_wrong"].as_str() else {
+                assert!(
+                    crate::error_blocks::error_of(stage).is_none(),
+                    "{kind:?} has an error and no summary"
+                );
+                continue;
+            };
+            let error = crate::error_blocks::error_of(stage).expect("a summary needs an error");
+            assert!(
+                html.starts_with("<details class=\"what-went-wrong\" open>"),
+                "{html}"
+            );
+            assert!(
+                html.contains("<summary>What went wrong</summary>"),
+                "{html}"
+            );
+            let crate::error_blocks::Block::Heading(heading) =
+                &crate::error_blocks::blocks(error, kind)[0]
+            else {
+                panic!("the first block is the heading");
+            };
+            assert!(html.contains(&escape_html(heading)), "{html}");
+            let message = error["message"].as_str().expect("the compiler's message");
+            assert!(
+                html.contains(&escape_html(message)),
+                "the compiler's own message, escaped: {html}"
+            );
+            with_summary.push(json["key"].as_str().unwrap_or_default().to_owned());
+        }
+        assert_eq!(
+            with_summary,
+            vec!["resolve".to_owned()],
+            "UndefinedRef stops at Resolve, and only that stage explains a failure"
+        );
+
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (function () {
+          const pane = document.getElementById('stage-resolve');
+          const box = pane.querySelector(':scope > details.what-went-wrong');
+          const out = {
+            present: !!box,
+            open: box ? box.open : null,
+            heading: box ? box.querySelector('.www-heading').textContent : null,
+            message: box ? box.querySelector('.www-message').textContent : null,
+            elsewhere: document.querySelectorAll('.what-went-wrong').length,
+          };
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        let error = crate::error_blocks::error_of(&stages.resolve).expect("Resolve's error");
+        assert_eq!(
+            out["present"], true,
+            "the failed stage's pane shows the summary"
+        );
+        assert_eq!(out["open"], true, "open, as the window's fold starts");
+        assert_eq!(out["heading"], "Resolve error");
+        assert_eq!(out["message"], error["message"]);
+        assert_eq!(out["elsewhere"], 1, "no other stage shows one");
     }
 
     /// A value containing `</script>` must not end the data element early, or the

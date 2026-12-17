@@ -3202,3 +3202,21 @@ fn a_live_run_that_cannot_start_says_so() {
         Some("The live run could not be started.")
     );
 }
+
+/// `session.json` names as published only a view whose `view.json` was written: a tree
+/// has nothing to publish, so after a switch to one the file is gone and no view is named.
+#[test]
+fn a_view_with_nothing_to_publish_is_not_named_as_published() {
+    let mut app = app(106);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "tab:DAE");
+    click(cx, "tab:view:EquationSheet");
+    let shown = view.read_with(cx, |w, _| w.snapshot());
+    assert_eq!(shown["view_published"], "Dae/EquationSheet");
+    click(cx, "tab:view:Tree");
+    let shown = view.read_with(cx, |w, _| w.snapshot());
+    assert_eq!(shown["sub_view"], "Tree");
+    assert_eq!(shown["view_published"], Value::Null, "{shown}");
+}

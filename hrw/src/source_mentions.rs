@@ -28,7 +28,7 @@
 //! # One computation, two drawings
 //!
 //! HRW's source pane (`find_bar`, `specimen_source`) and the report's source
-//! column (`compile_report::follow_data`) both call [`mentions_of`].
+//! column (`compile_report::follow_data`) both call [`SourceReferences::mentions_of`].
 
 use std::collections::{BTreeMap, HashMap};
 

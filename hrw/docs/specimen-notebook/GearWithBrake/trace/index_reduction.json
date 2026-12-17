@@ -1789,7 +1789,8 @@
             0,
             10
           ],
-          "equation_text": "0 = motor.phi - (rotor.phi - 0)"
+          "equation_text": "0 = motor.phi - (rotor.phi - 0)",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (phi_support = 0)",
@@ -1797,7 +1798,8 @@
           "unknowns": [
             3
           ],
-          "equation_text": "0 = motor.phi_support - 0"
+          "equation_text": "0 = motor.phi_support - 0",
+          "owner": 1
         },
         {
           "equation": "f_x[2] (w = der(phi))",
@@ -1806,7 +1808,8 @@
             4,
             44
           ],
-          "equation_text": "0 = $formal_derivative.1.motor.phi - motor.w"
+          "equation_text": "0 = $formal_derivative.1.motor.phi - motor.w",
+          "owner": 2
         },
         {
           "equation": "f_x[3] (tau = -flange.tau)",
@@ -1815,7 +1818,8 @@
             2,
             5
           ],
-          "equation_text": "0 = motor.tau + motor.flange.tau"
+          "equation_text": "0 = motor.tau + motor.flange.tau",
+          "owner": 3
         },
         {
           "equation": "f_x[4] (tau = tau_constant)",
@@ -1823,7 +1827,8 @@
           "unknowns": [
             2
           ],
-          "equation_text": "0 = -motor.flange.tau - motor.tau_constant"
+          "equation_text": "0 = -motor.flange.tau - motor.tau_constant",
+          "owner": 4
         },
         {
           "equation": "f_x[5] (phi = flange_a.phi)",
@@ -1832,7 +1837,8 @@
             6,
             10
           ],
-          "equation_text": "0 = rotor.flange_a.phi - rotor.phi"
+          "equation_text": "0 = rotor.flange_a.phi - rotor.phi",
+          "owner": 5
         },
         {
           "equation": "f_x[6] (phi = flange_b.phi)",
@@ -1841,7 +1847,8 @@
             8,
             10
           ],
-          "equation_text": "0 = rotor.flange_b.phi - rotor.phi"
+          "equation_text": "0 = rotor.flange_b.phi - rotor.phi",
+          "owner": 6
         },
         {
           "equation": "f_x[7] (w = der(phi))",
@@ -1850,7 +1857,8 @@
             4,
             11
           ],
-          "equation_text": "0 = rotor.w - motor.w"
+          "equation_text": "0 = rotor.w - motor.w",
+          "owner": 7
         },
         {
           "equation": "f_x[8] (a = der(w))",
@@ -1859,7 +1867,8 @@
             12,
             47
           ],
-          "equation_text": "0 = $formal_derivative.1.rotor.w - rotor.a"
+          "equation_text": "0 = $formal_derivative.1.rotor.w - rotor.a",
+          "owner": 8
         },
         {
           "equation": "f_x[9] (J*a = flange_a.tau + flange_b.tau)",
@@ -1869,7 +1878,8 @@
             9,
             12
           ],
-          "equation_text": "0 = rotor.J*rotor.a - (-motor.flange.tau + rotor.flange_b.tau)"
+          "equation_text": "0 = rotor.J*rotor.a - (-motor.flange.tau + rotor.flange_b.tau)",
+          "owner": 9
         },
         {
           "equation": "f_x[10] (phi_support = 0)",
@@ -1877,7 +1887,8 @@
           "unknowns": [
             17
           ],
-          "equation_text": "0 = gear.phi_support - 0"
+          "equation_text": "0 = gear.phi_support - 0",
+          "owner": 10
         },
         {
           "equation": "f_x[11] (phi_a = flange_a.phi - phi_support)",
@@ -1886,7 +1897,8 @@
             10,
             18
           ],
-          "equation_text": "0 = gear.phi_a - (rotor.phi - 0)"
+          "equation_text": "0 = gear.phi_a - (rotor.phi - 0)",
+          "owner": 11
         },
         {
           "equation": "f_x[12] (phi_b = flange_b.phi - phi_support)",
@@ -1895,7 +1907,8 @@
             19,
             24
           ],
-          "equation_text": "0 = gear.phi_b - (load.phi - 0)"
+          "equation_text": "0 = gear.phi_b - (load.phi - 0)",
+          "owner": 12
         },
         {
           "equation": "f_x[13] (phi_a = ratio*phi_b)",
@@ -1904,7 +1917,8 @@
             18,
             19
           ],
-          "equation_text": "0 = gear.phi_a - gear.ratio*gear.phi_b"
+          "equation_text": "0 = gear.phi_a - gear.ratio*gear.phi_b",
+          "owner": 13
         },
         {
           "equation": "f_x[14] (0 = ratio*flange_a.tau + flange_b.tau)",
@@ -1913,7 +1927,8 @@
             9,
             16
           ],
-          "equation_text": "0 = 0 - (gear.ratio*-rotor.flange_b.tau + gear.flange_b.tau)"
+          "equation_text": "0 = 0 - (gear.ratio*-rotor.flange_b.tau + gear.flange_b.tau)",
+          "owner": 14
         },
         {
           "equation": "f_x[15] (phi = flange_a.phi)",
@@ -1922,7 +1937,8 @@
             20,
             24
           ],
-          "equation_text": "0 = load.flange_a.phi - load.phi"
+          "equation_text": "0 = load.flange_a.phi - load.phi",
+          "owner": 15
         },
         {
           "equation": "f_x[16] (phi = flange_b.phi)",
@@ -1931,7 +1947,8 @@
             22,
             24
           ],
-          "equation_text": "0 = load.flange_b.phi - load.phi"
+          "equation_text": "0 = load.flange_b.phi - load.phi",
+          "owner": 16
         },
         {
           "equation": "f_x[17] (w = der(phi))",
@@ -1940,7 +1957,8 @@
             25,
             28
           ],
-          "equation_text": "0 = load.w + spring.w_rel"
+          "equation_text": "0 = load.w + spring.w_rel",
+          "owner": 17
         },
         {
           "equation": "f_x[18] (a = der(w))",
@@ -1949,7 +1967,8 @@
             26,
             54
           ],
-          "equation_text": "0 = $formal_derivative.1.load.w - load.a"
+          "equation_text": "0 = $formal_derivative.1.load.w - load.a",
+          "owner": 18
         },
         {
           "equation": "f_x[19] (J*a = flange_a.tau + flange_b.tau)",
@@ -1959,7 +1978,8 @@
             23,
             26
           ],
-          "equation_text": "0 = load.J*load.a - (-gear.flange_b.tau + load.flange_b.tau)"
+          "equation_text": "0 = load.J*load.a - (-gear.flange_b.tau + load.flange_b.tau)",
+          "owner": 19
         },
         {
           "equation": "f_x[20] (phi_rel = flange_b.phi - flange_a.phi)",
@@ -1969,7 +1989,8 @@
             27,
             33
           ],
-          "equation_text": "0 = spring.phi_rel - (spring.flange_b.phi - load.phi)"
+          "equation_text": "0 = spring.phi_rel - (spring.flange_b.phi - load.phi)",
+          "owner": 20
         },
         {
           "equation": "f_x[21] (w_rel = der(phi_rel))",
@@ -1978,7 +1999,8 @@
             28,
             55
           ],
-          "equation_text": "0 = $formal_derivative.1.spring.phi_rel - spring.w_rel"
+          "equation_text": "0 = $formal_derivative.1.spring.phi_rel - spring.w_rel",
+          "owner": 21
         },
         {
           "equation": "f_x[22] (a_rel = der(w_rel))",
@@ -1987,7 +2009,8 @@
             26,
             29
           ],
-          "equation_text": "0 = spring.a_rel + load.a"
+          "equation_text": "0 = spring.a_rel + load.a",
+          "owner": 22
         },
         {
           "equation": "f_x[23] (flange_b.tau = tau)",
@@ -1996,7 +2019,8 @@
             30,
             34
           ],
-          "equation_text": "0 = spring.flange_b.tau - spring.tau"
+          "equation_text": "0 = spring.flange_b.tau - spring.tau",
+          "owner": 23
         },
         {
           "equation": "f_x[24] (flange_a.tau = -tau)",
@@ -2005,7 +2029,8 @@
             30,
             32
           ],
-          "equation_text": "0 = spring.flange_a.tau + spring.tau"
+          "equation_text": "0 = spring.flange_a.tau + spring.tau",
+          "owner": 24
         },
         {
           "equation": "f_x[25] (tau_c = c*(phi_rel - phi_rel0))",
@@ -2014,7 +2039,8 @@
             27,
             36
           ],
-          "equation_text": "0 = spring.tau_c - spring.c*(spring.phi_rel - spring.phi_rel0)"
+          "equation_text": "0 = spring.tau_c - spring.c*(spring.phi_rel - spring.phi_rel0)",
+          "owner": 25
         },
         {
           "equation": "f_x[26] (tau_d = d*w_rel)",
@@ -2023,7 +2049,8 @@
             28,
             37
           ],
-          "equation_text": "0 = spring.tau_d - spring.d*spring.w_rel"
+          "equation_text": "0 = spring.tau_d - spring.d*spring.w_rel",
+          "owner": 26
         },
         {
           "equation": "f_x[27] (tau = tau_c + tau_d)",
@@ -2033,7 +2060,8 @@
             36,
             37
           ],
-          "equation_text": "0 = spring.tau - (spring.tau_c + spring.tau_d)"
+          "equation_text": "0 = spring.tau - (spring.tau_c + spring.tau_d)",
+          "owner": 27
         },
         {
           "equation": "f_x[28] (lossPower = tau_d*w_rel)",
@@ -2043,7 +2071,8 @@
             35,
             37
           ],
-          "equation_text": "0 = spring.lossPower - spring.tau_d*spring.w_rel"
+          "equation_text": "0 = spring.lossPower - spring.tau_d*spring.w_rel",
+          "owner": 28
         },
         {
           "equation": "f_x[29] (flange.phi = phi0)",
@@ -2051,7 +2080,8 @@
           "unknowns": [
             33
           ],
-          "equation_text": "0 = spring.flange_b.phi - frame.phi0"
+          "equation_text": "0 = spring.flange_b.phi - frame.phi0",
+          "owner": 29
         },
         {
           "equation": "f_x[30] (phi_support = 0)",
@@ -2059,7 +2089,8 @@
           "unknowns": [
             42
           ],
-          "equation_text": "0 = brakeTorque.phi_support - 0"
+          "equation_text": "0 = brakeTorque.phi_support - 0",
+          "owner": 30
         },
         {
           "equation": "f_x[31] (flange.tau = -tau)",
@@ -2068,7 +2099,8 @@
             41,
             43
           ],
-          "equation_text": "0 = brakeTorque.tau + brakeTorque.flange.tau"
+          "equation_text": "0 = brakeTorque.tau + brakeTorque.flange.tau",
+          "owner": 31
         },
         {
           "equation": "f_x[32] (brakeTorque.tau = if braking then\n    (if load.w > 0 then -brakeForce else brakeForce)\n  else 0)",
@@ -2077,7 +2109,8 @@
             28,
             41
           ],
-          "equation_text": "0 = -brakeTorque.flange.tau - if braking then if -spring.w_rel > 0 then -brakeForce else brakeForce else 0"
+          "equation_text": "0 = -brakeTorque.flange.tau - if braking then if -spring.w_rel > 0 then -brakeForce else brakeForce else 0",
+          "owner": 32
         },
         {
           "equation": "f_x[33] (SI.Torque tau)",
@@ -2086,7 +2119,8 @@
             2,
             7
           ],
-          "equation_text": "0 = rotor.flange_a.tau + motor.flange.tau"
+          "equation_text": "0 = rotor.flange_a.tau + motor.flange.tau",
+          "owner": 33
         },
         {
           "equation": "f_x[34] (SI.Torque tau)",
@@ -2095,7 +2129,8 @@
             9,
             14
           ],
-          "equation_text": "0 = gear.flange_a.tau + rotor.flange_b.tau"
+          "equation_text": "0 = gear.flange_a.tau + rotor.flange_b.tau",
+          "owner": 34
         },
         {
           "equation": "f_x[35] (SI.Torque tau)",
@@ -2104,7 +2139,8 @@
             16,
             21
           ],
-          "equation_text": "0 = load.flange_a.tau + gear.flange_b.tau"
+          "equation_text": "0 = load.flange_a.tau + gear.flange_b.tau",
+          "owner": 35
         },
         {
           "equation": "f_x[36] (SI.Torque tau)",
@@ -2114,7 +2150,8 @@
             30,
             41
           ],
-          "equation_text": "0 = load.flange_b.tau + -spring.tau + brakeTorque.flange.tau"
+          "equation_text": "0 = load.flange_b.tau + -spring.tau + brakeTorque.flange.tau",
+          "owner": 36
         },
         {
           "equation": "f_x[37] (SI.Torque tau)",
@@ -2123,7 +2160,8 @@
             30,
             39
           ],
-          "equation_text": "0 = frame.flange.tau + spring.tau"
+          "equation_text": "0 = frame.flange.tau + spring.tau",
+          "owner": 37
         },
         {
           "equation": "f_x[38] (SI.Angle phi)",
@@ -2132,7 +2170,8 @@
             1,
             10
           ],
-          "equation_text": "0 = motor.flange.phi - rotor.phi"
+          "equation_text": "0 = motor.flange.phi - rotor.phi",
+          "owner": 38
         },
         {
           "equation": "f_x[39] (SI.Angle phi)",
@@ -2141,7 +2180,8 @@
             10,
             13
           ],
-          "equation_text": "0 = gear.flange_a.phi - rotor.phi"
+          "equation_text": "0 = gear.flange_a.phi - rotor.phi",
+          "owner": 39
         },
         {
           "equation": "f_x[40] (SI.Angle phi)",
@@ -2150,7 +2190,8 @@
             15,
             24
           ],
-          "equation_text": "0 = gear.flange_b.phi - load.phi"
+          "equation_text": "0 = gear.flange_b.phi - load.phi",
+          "owner": 40
         },
         {
           "equation": "f_x[41] (SI.Angle phi)",
@@ -2159,7 +2200,8 @@
             24,
             31
           ],
-          "equation_text": "0 = spring.flange_a.phi - load.phi"
+          "equation_text": "0 = spring.flange_a.phi - load.phi",
+          "owner": 41
         },
         {
           "equation": "f_x[42] (SI.Angle phi)",
@@ -2168,7 +2210,8 @@
             24,
             40
           ],
-          "equation_text": "0 = brakeTorque.flange.phi - load.phi"
+          "equation_text": "0 = brakeTorque.flange.phi - load.phi",
+          "owner": 42
         },
         {
           "equation": "f_x[43] (SI.Angle phi)",
@@ -2177,7 +2220,8 @@
             33,
             38
           ],
-          "equation_text": "0 = frame.flange.phi - spring.flange_b.phi"
+          "equation_text": "0 = frame.flange.phi - spring.flange_b.phi",
+          "owner": 43
         },
         {
           "equation": "f_x[44] (phi = flange.phi - phi_support)",
@@ -2186,7 +2230,8 @@
             4,
             45
           ],
-          "equation_text": "0 = $formal_derivative.1.rotor.phi - motor.w"
+          "equation_text": "0 = $formal_derivative.1.rotor.phi - motor.w",
+          "owner": 44
         },
         {
           "equation": "f_x[45] (w = der(phi))",
@@ -2195,7 +2240,8 @@
             12,
             46
           ],
-          "equation_text": "0 = $formal_derivative.2.rotor.phi - rotor.a"
+          "equation_text": "0 = $formal_derivative.2.rotor.phi - rotor.a",
+          "owner": 45
         },
         {
           "equation": "f_x[46] (phi_a = flange_a.phi - phi_support)",
@@ -2204,7 +2250,8 @@
             4,
             48
           ],
-          "equation_text": "0 = $formal_derivative.1.gear.phi_a - motor.w"
+          "equation_text": "0 = $formal_derivative.1.gear.phi_a - motor.w",
+          "owner": 46
         },
         {
           "equation": "f_x[47] (phi_a = flange_a.phi - phi_support)",
@@ -2213,7 +2260,8 @@
             12,
             49
           ],
-          "equation_text": "0 = $formal_derivative.2.gear.phi_a - rotor.a"
+          "equation_text": "0 = $formal_derivative.2.gear.phi_a - rotor.a",
+          "owner": 47
         },
         {
           "equation": "f_x[48] (phi_b = flange_b.phi - phi_support)",
@@ -2222,7 +2270,8 @@
             28,
             50
           ],
-          "equation_text": "0 = $formal_derivative.1.gear.phi_b + spring.w_rel"
+          "equation_text": "0 = $formal_derivative.1.gear.phi_b + spring.w_rel",
+          "owner": 48
         },
         {
           "equation": "f_x[49] (phi_b = flange_b.phi - phi_support)",
@@ -2231,7 +2280,8 @@
             26,
             51
           ],
-          "equation_text": "0 = $formal_derivative.2.gear.phi_b - load.a"
+          "equation_text": "0 = $formal_derivative.2.gear.phi_b - load.a",
+          "owner": 49
         },
         {
           "equation": "f_x[50] (phi_a = ratio*phi_b)",
@@ -2240,7 +2290,8 @@
             4,
             28
           ],
-          "equation_text": "0 = +(motor.w - gear.ratio*-spring.w_rel)"
+          "equation_text": "0 = +(motor.w - gear.ratio*-spring.w_rel)",
+          "owner": 50
         },
         {
           "equation": "f_x[51] (phi_a = ratio*phi_b)",
@@ -2249,7 +2300,8 @@
             12,
             26
           ],
-          "equation_text": "0 = +(rotor.a - gear.ratio*load.a)"
+          "equation_text": "0 = +(rotor.a - gear.ratio*load.a)",
+          "owner": 51
         },
         {
           "equation": "f_x[52] (w = der(phi))",
@@ -2258,7 +2310,8 @@
             26,
             53
           ],
-          "equation_text": "0 = $formal_derivative.2.load.phi - load.a"
+          "equation_text": "0 = $formal_derivative.2.load.phi - load.a",
+          "owner": 52
         },
         {
           "equation": "f_x[53] (phi_rel = flange_b.phi - flange_a.phi)",
@@ -2267,7 +2320,8 @@
             28,
             52
           ],
-          "equation_text": "0 = $formal_derivative.1.load.phi + spring.w_rel"
+          "equation_text": "0 = $formal_derivative.1.load.phi + spring.w_rel",
+          "owner": 53
         },
         {
           "equation": "f_x[54] (phi_rel = flange_b.phi - flange_a.phi)",
@@ -2276,7 +2330,8 @@
             26,
             56
           ],
-          "equation_text": "0 = $formal_derivative.2.spring.phi_rel + load.a"
+          "equation_text": "0 = $formal_derivative.2.spring.phi_rel + load.a",
+          "owner": 54
         },
         {
           "equation": "f_x[55] (w_rel = der(phi_rel))",
@@ -2285,7 +2340,8 @@
             26,
             57
           ],
-          "equation_text": "0 = $formal_derivative.1.spring.w_rel + load.a"
+          "equation_text": "0 = $formal_derivative.1.spring.w_rel + load.a",
+          "owner": 55
         },
         {
           "equation": "f_x[56] (SI.Angle phi_rel)",
@@ -2293,7 +2349,8 @@
           "unknowns": [
             27
           ],
-          "equation_text": "0 = $state_coordinates - {spring.phi_rel, spring.w_rel} for <domain 0>"
+          "equation_text": "0 = $state_coordinates - {spring.phi_rel, spring.w_rel} for <domain 0>",
+          "owner": 56
         },
         {
           "equation": "f_x[57] (SI.Angle phi_rel)",
@@ -2301,7 +2358,8 @@
           "unknowns": [
             28
           ],
-          "equation_text": "0 = $state_coordinates - {spring.phi_rel, spring.w_rel} for <domain 0>"
+          "equation_text": "0 = $state_coordinates - {spring.phi_rel, spring.w_rel} for <domain 0>",
+          "owner": 56
         },
         {
           "equation": "f_x[58] (SI.Angle phi_rel)",
@@ -2310,7 +2368,8 @@
             28,
             58
           ],
-          "equation_text": "0 = der($state_coordinates) - {spring.w_rel, -load.a} for <domain 1>"
+          "equation_text": "0 = der($state_coordinates) - {spring.w_rel, -load.a} for <domain 1>",
+          "owner": 57
         },
         {
           "equation": "f_x[59] (SI.Angle phi_rel)",
@@ -2319,7 +2378,8 @@
             26,
             59
           ],
-          "equation_text": "0 = der($state_coordinates) - {spring.w_rel, -load.a} for <domain 1>"
+          "equation_text": "0 = der($state_coordinates) - {spring.w_rel, -load.a} for <domain 1>",
+          "owner": 57
         }
       ]
     },
@@ -2433,7 +2493,8 @@
             "retained_states": []
           }
         }
-      ]
+      ],
+      "chart": "Primary"
     }
   ],
   "search": [

@@ -307,7 +307,8 @@
             0,
             2
           ],
-          "equation_text": "0 = inertia*der(w) - command"
+          "equation_text": "0 = inertia*der(w) - command",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (measurement = w + sensorFeedthrough * command)",
@@ -316,7 +317,8 @@
             2,
             3
           ],
-          "equation_text": "0 = measurement - (w + sensorFeedthrough*command)"
+          "equation_text": "0 = measurement - (w + sensorFeedthrough*command)",
+          "owner": 1
         },
         {
           "equation": "f_x[2] (error = reference - measurement)",
@@ -325,7 +327,8 @@
             1,
             3
           ],
-          "equation_text": "0 = error - (reference - measurement)"
+          "equation_text": "0 = error - (reference - measurement)",
+          "owner": 2
         },
         {
           "equation": "f_x[3] (command = controllerGain * error)",
@@ -334,7 +337,8 @@
             1,
             2
           ],
-          "equation_text": "0 = command - controllerGain*error"
+          "equation_text": "0 = command - controllerGain*error",
+          "owner": 3
         }
       ]
     },

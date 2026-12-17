@@ -182,6 +182,7 @@ current state. When the user continues (F5), the next frame is pushed and the UI
 | **Matching** (per-step) | `crates/rumoca-phase-structural/src/matching.rs` | `emit` | the `observer.observe(…)` line |
 | **Tarjan** (traversal) | `crates/rumoca-phase-structural/src/tarjan.rs` | `TarjanState::emit` | the `observer.observe(…)` line |
 | **Tearing** (per-pass) | `crates/rumoca-phase-structural/src/tearing.rs` | `emit` | the `observer.observe(…)` line |
+| **Index reduction** (per round) | `crates/rumoca-phase-structural/src/dae_transform.rs` | `reduce_from_first_round` | the `observer.observe(ReductionEvent::Round {…})` line, condition `round_number == 2` (the Direct lane's round counter, a plain `u32`) |
 
 The recommended site is `live_trace_breakpoint` — it is `#[inline(never)]` and non-generic, so the
 debugger resolves it to a single unambiguous address. The `frame_index` parameter tells you which
@@ -205,11 +206,15 @@ frame from `emit` lands in the real algorithm: `next_augment_step` or `run_augme
 matching, `strongconnect` and its `enter`/`descend`/`pop_scc` helpers for Tarjan, `tear_with_priority`
 for tearing.
 
-**Index reduction has no row yet, and that is now an omission** *(corrected 2026-11-28: this
-said the pane was disabled; it is live, and `playback::DISABLED_VIEWS` is empty)*. Its live
-session is `live_trace::spawn_reduction_live`, fed by `preparation_trace::set_live_listener`
-during the real run. Nobody has yet picked a condition variable for it, so the paragraphs below
-are history, not a recipe.
+**The Index reduction row (added 2026-12-17) is on the path that simulates.** Solve lowering's
+state selection calls `prepare_for_solve_from_source` (`dae_transform/source_analysis.rs`), which
+reduces through `reduce_from_first_round` with `AmbientReduction` as its observer, so a break
+there is in the real run, not a re-run. `round_number` counts the Direct lane's rounds; the
+Holonomic lane counts in `state.round_number` further down the same file. The live session is
+`live_trace::spawn_reduction_live`, fed by `preparation_trace::set_live_listener`. Like the rows
+above, the function is generic over its observer (`AmbientReduction` on the solve path,
+`ReductionRecorder` under `inspect_prepare_for_solve`), so the line can bind to more than one
+instantiation; the live session uses `AmbientReduction`. The two paragraphs below are history.
 
 *Corrected 2026-11-03:* this paragraph said the upstream seam was unreachable because
 `ReductionObserver` and `ReductionEvent` are `pub(super)`. They are — and that is the design, as

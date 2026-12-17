@@ -3447,7 +3447,8 @@
             25,
             35
           ],
-          "equation_text": "0 = emf.internalSupport.tau + emf.tau"
+          "equation_text": "0 = emf.internalSupport.tau + emf.tau",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (-flangeR.tau)",
@@ -3456,7 +3457,8 @@
             58,
             66
           ],
-          "equation_text": "0 = r2t.internalSupportR.tau - shaft.flange_b.tau"
+          "equation_text": "0 = r2t.internalSupportR.tau - shaft.flange_b.tau",
+          "owner": 1
         },
         {
           "equation": "f_x[2] (-flangeT.f)",
@@ -3465,7 +3467,8 @@
             65,
             70
           ],
-          "equation_text": "0 = r2t.internalSupportT.f + r2t.flangeT.f"
+          "equation_text": "0 = r2t.internalSupportT.f + r2t.flangeT.f",
+          "owner": 2
         },
         {
           "equation": "f_x[3] (0 = p.i + n.i)",
@@ -3474,7 +3477,8 @@
             5,
             15
           ],
-          "equation_text": "0 = src.n.i - L.i"
+          "equation_text": "0 = src.n.i - L.i",
+          "owner": 3
         },
         {
           "equation": "f_x[4] (i = p.i)",
@@ -3483,7 +3487,8 @@
             0,
             15
           ],
-          "equation_text": "0 = src.i + L.i"
+          "equation_text": "0 = src.i + L.i",
+          "owner": 4
         },
         {
           "equation": "f_x[5] (v = p.v - n.v)",
@@ -3492,7 +3497,8 @@
             1,
             2
           ],
-          "equation_text": "0 = src.v - (src.p.v - 0)"
+          "equation_text": "0 = src.v - (src.p.v - 0)",
+          "owner": 5
         },
         {
           "equation": "f_x[6] (v = V)",
@@ -3500,7 +3506,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = src.v - src.V"
+          "equation_text": "0 = src.v - src.V",
+          "owner": 6
         },
         {
           "equation": "f_x[7] (0 = p.i + n.i)",
@@ -3509,7 +3516,8 @@
             9,
             15
           ],
-          "equation_text": "0 = R.p.i - L.i"
+          "equation_text": "0 = R.p.i - L.i",
+          "owner": 7
         },
         {
           "equation": "f_x[8] (i = p.i)",
@@ -3518,7 +3526,8 @@
             6,
             15
           ],
-          "equation_text": "0 = R.i - L.i"
+          "equation_text": "0 = R.i - L.i",
+          "owner": 8
         },
         {
           "equation": "f_x[9] (v = p.v - n.v)",
@@ -3528,7 +3537,8 @@
             7,
             10
           ],
-          "equation_text": "0 = R.v - (src.p.v - R.n.v)"
+          "equation_text": "0 = R.v - (src.p.v - R.n.v)",
+          "owner": 9
         },
         {
           "equation": "f_x[10] (T_heatPort = T)",
@@ -3536,7 +3546,8 @@
           "unknowns": [
             13
           ],
-          "equation_text": "0 = R.T_heatPort - R.T"
+          "equation_text": "0 = R.T_heatPort - R.T",
+          "owner": 10
         },
         {
           "equation": "f_x[11] (R_actual = R*(1 + alpha*(T_heatPort - T_ref)))",
@@ -3545,7 +3556,8 @@
             13,
             14
           ],
-          "equation_text": "0 = R.R_actual - R.R*(1 + R.alpha*(R.T_heatPort - R.T_ref))"
+          "equation_text": "0 = R.R_actual - R.R*(1 + R.alpha*(R.T_heatPort - R.T_ref))",
+          "owner": 11
         },
         {
           "equation": "f_x[12] (v = R_actual*i)",
@@ -3555,7 +3567,8 @@
             14,
             15
           ],
-          "equation_text": "0 = R.v - R.R_actual*L.i"
+          "equation_text": "0 = R.v - R.R_actual*L.i",
+          "owner": 12
         },
         {
           "equation": "f_x[13] (LossPower = v*i)",
@@ -3565,7 +3578,8 @@
             12,
             15
           ],
-          "equation_text": "0 = R.LossPower - R.v*L.i"
+          "equation_text": "0 = R.LossPower - R.v*L.i",
+          "owner": 13
         },
         {
           "equation": "f_x[14] (0 = p.i + n.i)",
@@ -3574,7 +3588,8 @@
             15,
             20
           ],
-          "equation_text": "0 = L.n.i + L.i"
+          "equation_text": "0 = L.n.i + L.i",
+          "owner": 14
         },
         {
           "equation": "f_x[15] (i = p.i)",
@@ -3583,7 +3598,8 @@
             15,
             18
           ],
-          "equation_text": "0 = L.p.i - L.i"
+          "equation_text": "0 = L.p.i - L.i",
+          "owner": 15
         },
         {
           "equation": "f_x[16] (v = p.v - n.v)",
@@ -3593,7 +3609,8 @@
             16,
             19
           ],
-          "equation_text": "0 = L.v - (R.n.v - L.n.v)"
+          "equation_text": "0 = L.v - (R.n.v - L.n.v)",
+          "owner": 16
         },
         {
           "equation": "f_x[17] (L*der(i) = v)",
@@ -3602,7 +3619,8 @@
             16,
             97
           ],
-          "equation_text": "0 = L.L*$formal_derivative.1.L.i - L.v"
+          "equation_text": "0 = L.L*$formal_derivative.1.L.i - L.v",
+          "owner": 17
         },
         {
           "equation": "f_x[18] (flange.phi = phi0)",
@@ -3610,7 +3628,8 @@
           "unknowns": [
             33
           ],
-          "equation_text": "0 = emf.fixed.flange.phi - emf.fixed.phi0"
+          "equation_text": "0 = emf.fixed.flange.phi - emf.fixed.phi0",
+          "owner": 18
         },
         {
           "equation": "f_x[19] (flange.tau = tau)",
@@ -3619,7 +3638,8 @@
             25,
             38
           ],
-          "equation_text": "0 = emf.internalSupport.flange.tau + emf.tau"
+          "equation_text": "0 = emf.internalSupport.flange.tau + emf.tau",
+          "owner": 19
         },
         {
           "equation": "f_x[20] (flange.phi = phi)",
@@ -3628,7 +3648,8 @@
             33,
             36
           ],
-          "equation_text": "0 = emf.internalSupport.phi - emf.fixed.flange.phi"
+          "equation_text": "0 = emf.internalSupport.phi - emf.fixed.flange.phi",
+          "owner": 20
         },
         {
           "equation": "f_x[21] (v = p.v - n.v)",
@@ -3637,7 +3658,8 @@
             19,
             21
           ],
-          "equation_text": "0 = emf.v - (L.n.v - 0)"
+          "equation_text": "0 = emf.v - (L.n.v - 0)",
+          "owner": 21
         },
         {
           "equation": "f_x[22] (0 = p.i + n.i)",
@@ -3646,7 +3668,8 @@
             15,
             30
           ],
-          "equation_text": "0 = emf.n.i + L.i"
+          "equation_text": "0 = emf.n.i + L.i",
+          "owner": 22
         },
         {
           "equation": "f_x[23] (i = p.i)",
@@ -3655,7 +3678,8 @@
             15,
             22
           ],
-          "equation_text": "0 = emf.i - L.i"
+          "equation_text": "0 = emf.i - L.i",
+          "owner": 23
         },
         {
           "equation": "f_x[24] (phi = flange.phi - internalSupport.phi)",
@@ -3665,7 +3689,8 @@
             33,
             45
           ],
-          "equation_text": "0 = emf.phi - (rotor.phi - emf.fixed.flange.phi)"
+          "equation_text": "0 = emf.phi - (rotor.phi - emf.fixed.flange.phi)",
+          "owner": 24
         },
         {
           "equation": "f_x[25] (w = der(phi))",
@@ -3674,7 +3699,8 @@
             24,
             98
           ],
-          "equation_text": "0 = $formal_derivative.1.emf.phi - emf.w"
+          "equation_text": "0 = $formal_derivative.1.emf.phi - emf.w",
+          "owner": 25
         },
         {
           "equation": "f_x[26] (k*w = v)",
@@ -3683,7 +3709,8 @@
             21,
             24
           ],
-          "equation_text": "0 = emf.k*emf.w - emf.v"
+          "equation_text": "0 = emf.k*emf.w - emf.v",
+          "owner": 26
         },
         {
           "equation": "f_x[27] (tau = -k*i)",
@@ -3692,7 +3719,8 @@
             15,
             25
           ],
-          "equation_text": "0 = emf.tau - -(emf.k*L.i)"
+          "equation_text": "0 = emf.tau - -(emf.k*L.i)",
+          "owner": 27
         },
         {
           "equation": "f_x[28] (tauElectrical = -tau)",
@@ -3701,7 +3729,8 @@
             25,
             26
           ],
-          "equation_text": "0 = emf.tauElectrical + emf.tau"
+          "equation_text": "0 = emf.tauElectrical + emf.tau",
+          "owner": 28
         },
         {
           "equation": "f_x[29] (tau = flange.tau)",
@@ -3710,7 +3739,8 @@
             25,
             32
           ],
-          "equation_text": "0 = emf.flange.tau - emf.tau"
+          "equation_text": "0 = emf.flange.tau - emf.tau",
+          "owner": 29
         },
         {
           "equation": "f_x[30] (p.v = 0)",
@@ -3718,7 +3748,8 @@
           "unknowns": [
             4
           ],
-          "equation_text": "0 = src.n.v - 0"
+          "equation_text": "0 = src.n.v - 0",
+          "owner": 30
         },
         {
           "equation": "f_x[31] (phi = flange_a.phi)",
@@ -3727,7 +3758,8 @@
             41,
             45
           ],
-          "equation_text": "0 = rotor.flange_a.phi - rotor.phi"
+          "equation_text": "0 = rotor.flange_a.phi - rotor.phi",
+          "owner": 31
         },
         {
           "equation": "f_x[32] (phi = flange_b.phi)",
@@ -3736,7 +3768,8 @@
             43,
             45
           ],
-          "equation_text": "0 = rotor.flange_b.phi - rotor.phi"
+          "equation_text": "0 = rotor.flange_b.phi - rotor.phi",
+          "owner": 32
         },
         {
           "equation": "f_x[33] (w = der(phi))",
@@ -3745,7 +3778,8 @@
             24,
             46
           ],
-          "equation_text": "0 = rotor.w - emf.w"
+          "equation_text": "0 = rotor.w - emf.w",
+          "owner": 33
         },
         {
           "equation": "f_x[34] (a = der(w))",
@@ -3754,7 +3788,8 @@
             47,
             101
           ],
-          "equation_text": "0 = $formal_derivative.1.rotor.w - rotor.a"
+          "equation_text": "0 = $formal_derivative.1.rotor.w - rotor.a",
+          "owner": 34
         },
         {
           "equation": "f_x[35] (J*a = flange_a.tau + flange_b.tau)",
@@ -3764,7 +3799,8 @@
             44,
             47
           ],
-          "equation_text": "0 = rotor.J*rotor.a - (-emf.tau + rotor.flange_b.tau)"
+          "equation_text": "0 = rotor.J*rotor.a - (-emf.tau + rotor.flange_b.tau)",
+          "owner": 35
         },
         {
           "equation": "f_x[36] (phi_support = 0)",
@@ -3772,7 +3808,8 @@
           "unknowns": [
             52
           ],
-          "equation_text": "0 = gear.phi_support - 0"
+          "equation_text": "0 = gear.phi_support - 0",
+          "owner": 36
         },
         {
           "equation": "f_x[37] (phi_a = flange_a.phi - phi_support)",
@@ -3781,7 +3818,8 @@
             45,
             53
           ],
-          "equation_text": "0 = gear.phi_a - (rotor.phi - 0)"
+          "equation_text": "0 = gear.phi_a - (rotor.phi - 0)",
+          "owner": 37
         },
         {
           "equation": "f_x[38] (phi_b = flange_b.phi - phi_support)",
@@ -3790,7 +3828,8 @@
             54,
             59
           ],
-          "equation_text": "0 = gear.phi_b - (shaft.phi - 0)"
+          "equation_text": "0 = gear.phi_b - (shaft.phi - 0)",
+          "owner": 38
         },
         {
           "equation": "f_x[39] (phi_a = ratio*phi_b)",
@@ -3799,7 +3838,8 @@
             53,
             54
           ],
-          "equation_text": "0 = gear.phi_a - gear.ratio*gear.phi_b"
+          "equation_text": "0 = gear.phi_a - gear.ratio*gear.phi_b",
+          "owner": 39
         },
         {
           "equation": "f_x[40] (0 = ratio*flange_a.tau + flange_b.tau)",
@@ -3808,7 +3848,8 @@
             44,
             51
           ],
-          "equation_text": "0 = 0 - (gear.ratio*-rotor.flange_b.tau + gear.flange_b.tau)"
+          "equation_text": "0 = 0 - (gear.ratio*-rotor.flange_b.tau + gear.flange_b.tau)",
+          "owner": 40
         },
         {
           "equation": "f_x[41] (phi = flange_a.phi)",
@@ -3817,7 +3858,8 @@
             55,
             59
           ],
-          "equation_text": "0 = shaft.flange_a.phi - shaft.phi"
+          "equation_text": "0 = shaft.flange_a.phi - shaft.phi",
+          "owner": 41
         },
         {
           "equation": "f_x[42] (phi = flange_b.phi)",
@@ -3826,7 +3868,8 @@
             57,
             59
           ],
-          "equation_text": "0 = shaft.flange_b.phi - shaft.phi"
+          "equation_text": "0 = shaft.flange_b.phi - shaft.phi",
+          "owner": 42
         },
         {
           "equation": "f_x[43] (w = der(phi))",
@@ -3835,7 +3878,8 @@
             60,
             106
           ],
-          "equation_text": "0 = $formal_derivative.1.shaft.phi - shaft.w"
+          "equation_text": "0 = $formal_derivative.1.shaft.phi - shaft.w",
+          "owner": 43
         },
         {
           "equation": "f_x[44] (a = der(w))",
@@ -3844,7 +3888,8 @@
             61,
             108
           ],
-          "equation_text": "0 = $formal_derivative.1.shaft.w - shaft.a"
+          "equation_text": "0 = $formal_derivative.1.shaft.w - shaft.a",
+          "owner": 44
         },
         {
           "equation": "f_x[45] (J*a = flange_a.tau + flange_b.tau)",
@@ -3854,7 +3899,8 @@
             58,
             61
           ],
-          "equation_text": "0 = shaft.J*shaft.a - (-gear.flange_b.tau + shaft.flange_b.tau)"
+          "equation_text": "0 = shaft.J*shaft.a - (-gear.flange_b.tau + shaft.flange_b.tau)",
+          "owner": 45
         },
         {
           "equation": "f_x[46] (flange.tau = tau)",
@@ -3863,7 +3909,8 @@
             58,
             69
           ],
-          "equation_text": "0 = r2t.internalSupportR.flange.tau - shaft.flange_b.tau"
+          "equation_text": "0 = r2t.internalSupportR.flange.tau - shaft.flange_b.tau",
+          "owner": 46
         },
         {
           "equation": "f_x[47] (flange.phi = phi)",
@@ -3872,7 +3919,8 @@
             67,
             68
           ],
-          "equation_text": "0 = r2t.internalSupportR.flange.phi - r2t.internalSupportR.phi"
+          "equation_text": "0 = r2t.internalSupportR.flange.phi - r2t.internalSupportR.phi",
+          "owner": 47
         },
         {
           "equation": "f_x[48] (flange.f = f)",
@@ -3881,7 +3929,8 @@
             65,
             73
           ],
-          "equation_text": "0 = r2t.internalSupportT.flange.f + r2t.flangeT.f"
+          "equation_text": "0 = r2t.internalSupportT.flange.f + r2t.flangeT.f",
+          "owner": 48
         },
         {
           "equation": "f_x[49] (flange.s = s)",
@@ -3890,7 +3939,8 @@
             71,
             72
           ],
-          "equation_text": "0 = r2t.internalSupportT.flange.s - r2t.internalSupportT.s"
+          "equation_text": "0 = r2t.internalSupportT.flange.s - r2t.internalSupportT.s",
+          "owner": 49
         },
         {
           "equation": "f_x[50] (flange.phi = phi0)",
@@ -3898,7 +3948,8 @@
           "unknowns": [
             67
           ],
-          "equation_text": "0 = r2t.internalSupportR.phi - r2t.fixedR.phi0"
+          "equation_text": "0 = r2t.internalSupportR.phi - r2t.fixedR.phi0",
+          "owner": 50
         },
         {
           "equation": "f_x[51] (flange.s = s0)",
@@ -3906,7 +3957,8 @@
           "unknowns": [
             71
           ],
-          "equation_text": "0 = r2t.internalSupportT.s - r2t.fixedT.s0"
+          "equation_text": "0 = r2t.internalSupportT.s - r2t.fixedT.s0",
+          "owner": 51
         },
         {
           "equation": "f_x[52] ((flangeR.phi - internalSupportR.phi) = ratio*(flangeT.s -\n    internalSupportT.s))",
@@ -3917,7 +3969,8 @@
             67,
             71
           ],
-          "equation_text": "0 = shaft.phi - r2t.internalSupportR.phi - r2t.ratio*(r2t.flangeT.s - r2t.internalSupportT.s)"
+          "equation_text": "0 = shaft.phi - r2t.internalSupportR.phi - r2t.ratio*(r2t.flangeT.s - r2t.internalSupportT.s)",
+          "owner": 52
         },
         {
           "equation": "f_x[53] (0 = ratio*flangeR.tau + flangeT.f)",
@@ -3926,7 +3979,8 @@
             58,
             65
           ],
-          "equation_text": "0 = 0 - (r2t.ratio*-shaft.flange_b.tau + r2t.flangeT.f)"
+          "equation_text": "0 = 0 - (r2t.ratio*-shaft.flange_b.tau + r2t.flangeT.f)",
+          "owner": 53
         },
         {
           "equation": "f_x[54] (flange_a.s = s - L/2)",
@@ -3935,7 +3989,8 @@
             64,
             78
           ],
-          "equation_text": "0 = r2t.flangeT.s - (load.s - load.L/2)"
+          "equation_text": "0 = r2t.flangeT.s - (load.s - load.L/2)",
+          "owner": 54
         },
         {
           "equation": "f_x[55] (flange_b.s = s + L/2)",
@@ -3944,7 +3999,8 @@
             78,
             81
           ],
-          "equation_text": "0 = load.flange_b.s - (load.s + load.L/2)"
+          "equation_text": "0 = load.flange_b.s - (load.s + load.L/2)",
+          "owner": 55
         },
         {
           "equation": "f_x[56] (v = der(s))",
@@ -3953,7 +4009,8 @@
             83,
             86
           ],
-          "equation_text": "0 = load.v + mount.v_rel"
+          "equation_text": "0 = load.v + mount.v_rel",
+          "owner": 56
         },
         {
           "equation": "f_x[57] (a = der(v))",
@@ -3962,7 +4019,8 @@
             84,
             115
           ],
-          "equation_text": "0 = $formal_derivative.1.load.v - load.a"
+          "equation_text": "0 = $formal_derivative.1.load.v - load.a",
+          "owner": 57
         },
         {
           "equation": "f_x[58] (m*a = flange_a.f + flange_b.f)",
@@ -3972,7 +4030,8 @@
             82,
             84
           ],
-          "equation_text": "0 = load.m*load.a - (-r2t.flangeT.f + load.flange_b.f)"
+          "equation_text": "0 = load.m*load.a - (-r2t.flangeT.f + load.flange_b.f)",
+          "owner": 58
         },
         {
           "equation": "f_x[59] (s_rel = flange_b.s - flange_a.s)",
@@ -3982,7 +4041,8 @@
             85,
             90
           ],
-          "equation_text": "0 = mount.s_rel - (mount.flange_b.s - load.flange_b.s)"
+          "equation_text": "0 = mount.s_rel - (mount.flange_b.s - load.flange_b.s)",
+          "owner": 59
         },
         {
           "equation": "f_x[60] (v_rel = der(s_rel))",
@@ -3991,7 +4051,8 @@
             86,
             116
           ],
-          "equation_text": "0 = $formal_derivative.1.mount.s_rel - mount.v_rel"
+          "equation_text": "0 = $formal_derivative.1.mount.s_rel - mount.v_rel",
+          "owner": 60
         },
         {
           "equation": "f_x[61] (flange_b.f = f)",
@@ -4000,7 +4061,8 @@
             82,
             91
           ],
-          "equation_text": "0 = mount.flange_b.f - load.flange_b.f"
+          "equation_text": "0 = mount.flange_b.f - load.flange_b.f",
+          "owner": 61
         },
         {
           "equation": "f_x[62] (flange_a.f = -f)",
@@ -4009,7 +4071,8 @@
             82,
             87
           ],
-          "equation_text": "0 = mount.f - load.flange_b.f"
+          "equation_text": "0 = mount.f - load.flange_b.f",
+          "owner": 62
         },
         {
           "equation": "f_x[63] (f_c = c*(s_rel - s_rel0))",
@@ -4018,7 +4081,8 @@
             85,
             93
           ],
-          "equation_text": "0 = mount.f_c - mount.c*(mount.s_rel - mount.s_rel0)"
+          "equation_text": "0 = mount.f_c - mount.c*(mount.s_rel - mount.s_rel0)",
+          "owner": 63
         },
         {
           "equation": "f_x[64] (f_d = d*v_rel)",
@@ -4027,7 +4091,8 @@
             86,
             94
           ],
-          "equation_text": "0 = mount.f_d - mount.d*mount.v_rel"
+          "equation_text": "0 = mount.f_d - mount.d*mount.v_rel",
+          "owner": 64
         },
         {
           "equation": "f_x[65] (f = f_c + f_d)",
@@ -4037,7 +4102,8 @@
             93,
             94
           ],
-          "equation_text": "0 = load.flange_b.f - (mount.f_c + mount.f_d)"
+          "equation_text": "0 = load.flange_b.f - (mount.f_c + mount.f_d)",
+          "owner": 65
         },
         {
           "equation": "f_x[66] (lossPower = f_d*v_rel)",
@@ -4047,7 +4113,8 @@
             92,
             94
           ],
-          "equation_text": "0 = mount.lossPower - mount.f_d*mount.v_rel"
+          "equation_text": "0 = mount.lossPower - mount.f_d*mount.v_rel",
+          "owner": 66
         },
         {
           "equation": "f_x[67] (flange.s = s0)",
@@ -4055,7 +4122,8 @@
           "unknowns": [
             90
           ],
-          "equation_text": "0 = mount.flange_b.s - wall.s0"
+          "equation_text": "0 = mount.flange_b.s - wall.s0",
+          "owner": 67
         },
         {
           "equation": "f_x[68] (SI.Torque tau)",
@@ -4064,7 +4132,8 @@
             25,
             34
           ],
-          "equation_text": "0 = emf.fixed.flange.tau - emf.tau"
+          "equation_text": "0 = emf.fixed.flange.tau - emf.tau",
+          "owner": 68
         },
         {
           "equation": "f_x[69] (SI.Torque tau)",
@@ -4073,7 +4142,8 @@
             58,
             75
           ],
-          "equation_text": "0 = r2t.fixedR.flange.tau + shaft.flange_b.tau"
+          "equation_text": "0 = r2t.fixedR.flange.tau + shaft.flange_b.tau",
+          "owner": 69
         },
         {
           "equation": "f_x[70] (SI.Force f)",
@@ -4082,7 +4152,8 @@
             65,
             77
           ],
-          "equation_text": "0 = r2t.fixedT.flange.f - r2t.flangeT.f"
+          "equation_text": "0 = r2t.fixedT.flange.f - r2t.flangeT.f",
+          "owner": 70
         },
         {
           "equation": "f_x[71] (SI.Current i)",
@@ -4091,7 +4162,8 @@
             3,
             15
           ],
-          "equation_text": "0 = src.p.i + L.i"
+          "equation_text": "0 = src.p.i + L.i",
+          "owner": 71
         },
         {
           "equation": "f_x[72] (SI.Current i)",
@@ -4100,7 +4172,8 @@
             11,
             15
           ],
-          "equation_text": "0 = R.n.i + L.i"
+          "equation_text": "0 = R.n.i + L.i",
+          "owner": 72
         },
         {
           "equation": "f_x[73] (SI.Current i)",
@@ -4109,7 +4182,8 @@
             15,
             28
           ],
-          "equation_text": "0 = emf.p.i - L.i"
+          "equation_text": "0 = emf.p.i - L.i",
+          "owner": 73
         },
         {
           "equation": "f_x[74] (SI.Current i)",
@@ -4118,7 +4192,8 @@
             15,
             40
           ],
-          "equation_text": "0 = -L.i + L.i + gnd.p.i"
+          "equation_text": "0 = -L.i + L.i + gnd.p.i",
+          "owner": 74
         },
         {
           "equation": "f_x[75] (SI.Torque tau)",
@@ -4127,7 +4202,8 @@
             25,
             42
           ],
-          "equation_text": "0 = rotor.flange_a.tau + emf.tau"
+          "equation_text": "0 = rotor.flange_a.tau + emf.tau",
+          "owner": 75
         },
         {
           "equation": "f_x[76] (SI.Torque tau)",
@@ -4136,7 +4212,8 @@
             44,
             49
           ],
-          "equation_text": "0 = gear.flange_a.tau + rotor.flange_b.tau"
+          "equation_text": "0 = gear.flange_a.tau + rotor.flange_b.tau",
+          "owner": 76
         },
         {
           "equation": "f_x[77] (SI.Torque tau)",
@@ -4145,7 +4222,8 @@
             51,
             56
           ],
-          "equation_text": "0 = shaft.flange_a.tau + gear.flange_b.tau"
+          "equation_text": "0 = shaft.flange_a.tau + gear.flange_b.tau",
+          "owner": 77
         },
         {
           "equation": "f_x[78] (SI.Torque tau)",
@@ -4154,7 +4232,8 @@
             58,
             63
           ],
-          "equation_text": "0 = r2t.flangeR.tau + shaft.flange_b.tau"
+          "equation_text": "0 = r2t.flangeR.tau + shaft.flange_b.tau",
+          "owner": 78
         },
         {
           "equation": "f_x[79] (SI.Force f)",
@@ -4163,7 +4242,8 @@
             65,
             80
           ],
-          "equation_text": "0 = load.flange_a.f + r2t.flangeT.f"
+          "equation_text": "0 = load.flange_a.f + r2t.flangeT.f",
+          "owner": 79
         },
         {
           "equation": "f_x[80] (SI.Force f)",
@@ -4172,7 +4252,8 @@
             82,
             89
           ],
-          "equation_text": "0 = mount.flange_a.f + load.flange_b.f"
+          "equation_text": "0 = mount.flange_a.f + load.flange_b.f",
+          "owner": 80
         },
         {
           "equation": "f_x[81] (SI.Force f)",
@@ -4181,7 +4262,8 @@
             82,
             96
           ],
-          "equation_text": "0 = wall.flange.f + load.flange_b.f"
+          "equation_text": "0 = wall.flange.f + load.flange_b.f",
+          "owner": 81
         },
         {
           "equation": "f_x[82] (SI.Angle phi)",
@@ -4190,7 +4272,8 @@
             33,
             37
           ],
-          "equation_text": "0 = emf.internalSupport.flange.phi - emf.fixed.flange.phi"
+          "equation_text": "0 = emf.internalSupport.flange.phi - emf.fixed.flange.phi",
+          "owner": 82
         },
         {
           "equation": "f_x[83] (SI.Angle phi)",
@@ -4199,7 +4282,8 @@
             67,
             74
           ],
-          "equation_text": "0 = r2t.fixedR.flange.phi - r2t.internalSupportR.phi"
+          "equation_text": "0 = r2t.fixedR.flange.phi - r2t.internalSupportR.phi",
+          "owner": 83
         },
         {
           "equation": "f_x[84] (SI.Position s)",
@@ -4208,7 +4292,8 @@
             71,
             76
           ],
-          "equation_text": "0 = r2t.fixedT.flange.s - r2t.internalSupportT.s"
+          "equation_text": "0 = r2t.fixedT.flange.s - r2t.internalSupportT.s",
+          "owner": 84
         },
         {
           "equation": "f_x[85] (SI.ElectricPotential v)",
@@ -4217,7 +4302,8 @@
             2,
             8
           ],
-          "equation_text": "0 = R.p.v - src.p.v"
+          "equation_text": "0 = R.p.v - src.p.v",
+          "owner": 85
         },
         {
           "equation": "f_x[86] (SI.ElectricPotential v)",
@@ -4226,7 +4312,8 @@
             10,
             17
           ],
-          "equation_text": "0 = L.p.v - R.n.v"
+          "equation_text": "0 = L.p.v - R.n.v",
+          "owner": 86
         },
         {
           "equation": "f_x[87] (SI.ElectricPotential v)",
@@ -4235,7 +4322,8 @@
             19,
             27
           ],
-          "equation_text": "0 = emf.p.v - L.n.v"
+          "equation_text": "0 = emf.p.v - L.n.v",
+          "owner": 87
         },
         {
           "equation": "f_x[88] (SI.ElectricPotential v)",
@@ -4243,7 +4331,8 @@
           "unknowns": [
             29
           ],
-          "equation_text": "0 = emf.n.v - 0"
+          "equation_text": "0 = emf.n.v - 0",
+          "owner": 88
         },
         {
           "equation": "f_x[89] (SI.ElectricPotential v)",
@@ -4251,7 +4340,8 @@
           "unknowns": [
             39
           ],
-          "equation_text": "0 = gnd.p.v - 0"
+          "equation_text": "0 = gnd.p.v - 0",
+          "owner": 89
         },
         {
           "equation": "f_x[90] (SI.Angle phi)",
@@ -4260,7 +4350,8 @@
             31,
             45
           ],
-          "equation_text": "0 = emf.flange.phi - rotor.phi"
+          "equation_text": "0 = emf.flange.phi - rotor.phi",
+          "owner": 90
         },
         {
           "equation": "f_x[91] (SI.Angle phi)",
@@ -4269,7 +4360,8 @@
             45,
             48
           ],
-          "equation_text": "0 = gear.flange_a.phi - rotor.phi"
+          "equation_text": "0 = gear.flange_a.phi - rotor.phi",
+          "owner": 91
         },
         {
           "equation": "f_x[92] (SI.Angle phi)",
@@ -4278,7 +4370,8 @@
             50,
             59
           ],
-          "equation_text": "0 = gear.flange_b.phi - shaft.phi"
+          "equation_text": "0 = gear.flange_b.phi - shaft.phi",
+          "owner": 92
         },
         {
           "equation": "f_x[93] (SI.Angle phi)",
@@ -4287,7 +4380,8 @@
             59,
             62
           ],
-          "equation_text": "0 = r2t.flangeR.phi - shaft.phi"
+          "equation_text": "0 = r2t.flangeR.phi - shaft.phi",
+          "owner": 93
         },
         {
           "equation": "f_x[94] (SI.Position s)",
@@ -4296,7 +4390,8 @@
             64,
             79
           ],
-          "equation_text": "0 = load.flange_a.s - r2t.flangeT.s"
+          "equation_text": "0 = load.flange_a.s - r2t.flangeT.s",
+          "owner": 94
         },
         {
           "equation": "f_x[95] (SI.Position s)",
@@ -4305,7 +4400,8 @@
             81,
             88
           ],
-          "equation_text": "0 = mount.flange_a.s - load.flange_b.s"
+          "equation_text": "0 = mount.flange_a.s - load.flange_b.s",
+          "owner": 95
         },
         {
           "equation": "f_x[96] (SI.Position s)",
@@ -4314,7 +4410,8 @@
             90,
             95
           ],
-          "equation_text": "0 = wall.flange.s - mount.flange_b.s"
+          "equation_text": "0 = wall.flange.s - mount.flange_b.s",
+          "owner": 96
         },
         {
           "equation": "f_x[97] (phi = flange.phi - internalSupport.phi)",
@@ -4323,7 +4420,8 @@
             24,
             99
           ],
-          "equation_text": "0 = $formal_derivative.1.rotor.phi - emf.w"
+          "equation_text": "0 = $formal_derivative.1.rotor.phi - emf.w",
+          "owner": 97
         },
         {
           "equation": "f_x[98] (w = der(phi))",
@@ -4332,7 +4430,8 @@
             47,
             100
           ],
-          "equation_text": "0 = $formal_derivative.2.rotor.phi - rotor.a"
+          "equation_text": "0 = $formal_derivative.2.rotor.phi - rotor.a",
+          "owner": 98
         },
         {
           "equation": "f_x[99] (phi_a = flange_a.phi - phi_support)",
@@ -4341,7 +4440,8 @@
             24,
             102
           ],
-          "equation_text": "0 = $formal_derivative.1.gear.phi_a - emf.w"
+          "equation_text": "0 = $formal_derivative.1.gear.phi_a - emf.w",
+          "owner": 99
         },
         {
           "equation": "f_x[100] (phi_a = flange_a.phi - phi_support)",
@@ -4350,7 +4450,8 @@
             47,
             103
           ],
-          "equation_text": "0 = $formal_derivative.2.gear.phi_a - rotor.a"
+          "equation_text": "0 = $formal_derivative.2.gear.phi_a - rotor.a",
+          "owner": 100
         },
         {
           "equation": "f_x[101] (phi_b = flange_b.phi - phi_support)",
@@ -4359,7 +4460,8 @@
             60,
             104
           ],
-          "equation_text": "0 = $formal_derivative.1.gear.phi_b - shaft.w"
+          "equation_text": "0 = $formal_derivative.1.gear.phi_b - shaft.w",
+          "owner": 101
         },
         {
           "equation": "f_x[102] (phi_b = flange_b.phi - phi_support)",
@@ -4368,7 +4470,8 @@
             61,
             105
           ],
-          "equation_text": "0 = $formal_derivative.2.gear.phi_b - shaft.a"
+          "equation_text": "0 = $formal_derivative.2.gear.phi_b - shaft.a",
+          "owner": 102
         },
         {
           "equation": "f_x[103] (phi_a = ratio*phi_b)",
@@ -4377,7 +4480,8 @@
             24,
             60
           ],
-          "equation_text": "0 = +(emf.w - gear.ratio*shaft.w)"
+          "equation_text": "0 = +(emf.w - gear.ratio*shaft.w)",
+          "owner": 103
         },
         {
           "equation": "f_x[104] (phi_a = ratio*phi_b)",
@@ -4386,7 +4490,8 @@
             47,
             61
           ],
-          "equation_text": "0 = +(rotor.a - gear.ratio*shaft.a)"
+          "equation_text": "0 = +(rotor.a - gear.ratio*shaft.a)",
+          "owner": 104
         },
         {
           "equation": "f_x[105] (w = der(phi))",
@@ -4395,7 +4500,8 @@
             61,
             107
           ],
-          "equation_text": "0 = $formal_derivative.2.shaft.phi - shaft.a"
+          "equation_text": "0 = $formal_derivative.2.shaft.phi - shaft.a",
+          "owner": 105
         },
         {
           "equation": "f_x[106] ((flangeR.phi - internalSupportR.phi) = ratio*(flangeT.s -\n    internalSupportT.s))",
@@ -4404,7 +4510,8 @@
             60,
             86
           ],
-          "equation_text": "0 = +(shaft.w - r2t.ratio*-mount.v_rel)"
+          "equation_text": "0 = +(shaft.w - r2t.ratio*-mount.v_rel)",
+          "owner": 106
         },
         {
           "equation": "f_x[107] ((flangeR.phi - internalSupportR.phi) = ratio*(flangeT.s -\n    internalSupportT.s))",
@@ -4413,7 +4520,8 @@
             61,
             84
           ],
-          "equation_text": "0 = +(shaft.a - r2t.ratio*load.a)"
+          "equation_text": "0 = +(shaft.a - r2t.ratio*load.a)",
+          "owner": 107
         },
         {
           "equation": "f_x[108] (flange_a.s = s - L/2)",
@@ -4422,7 +4530,8 @@
             86,
             109
           ],
-          "equation_text": "0 = $formal_derivative.1.r2t.flangeT.s + mount.v_rel"
+          "equation_text": "0 = $formal_derivative.1.r2t.flangeT.s + mount.v_rel",
+          "owner": 108
         },
         {
           "equation": "f_x[109] (flange_a.s = s - L/2)",
@@ -4431,7 +4540,8 @@
             84,
             110
           ],
-          "equation_text": "0 = $formal_derivative.2.r2t.flangeT.s - load.a"
+          "equation_text": "0 = $formal_derivative.2.r2t.flangeT.s - load.a",
+          "owner": 109
         },
         {
           "equation": "f_x[110] (flange_b.s = s + L/2)",
@@ -4440,7 +4550,8 @@
             86,
             111
           ],
-          "equation_text": "0 = $formal_derivative.1.load.s + mount.v_rel"
+          "equation_text": "0 = $formal_derivative.1.load.s + mount.v_rel",
+          "owner": 110
         },
         {
           "equation": "f_x[111] (flange_b.s = s + L/2)",
@@ -4449,7 +4560,8 @@
             84,
             114
           ],
-          "equation_text": "0 = $formal_derivative.2.load.flange_b.s - load.a"
+          "equation_text": "0 = $formal_derivative.2.load.flange_b.s - load.a",
+          "owner": 111
         },
         {
           "equation": "f_x[112] (v = der(s))",
@@ -4458,7 +4570,8 @@
             84,
             112
           ],
-          "equation_text": "0 = $formal_derivative.2.load.s - load.a"
+          "equation_text": "0 = $formal_derivative.2.load.s - load.a",
+          "owner": 112
         },
         {
           "equation": "f_x[113] (s_rel = flange_b.s - flange_a.s)",
@@ -4467,7 +4580,8 @@
             86,
             113
           ],
-          "equation_text": "0 = $formal_derivative.1.load.flange_b.s + mount.v_rel"
+          "equation_text": "0 = $formal_derivative.1.load.flange_b.s + mount.v_rel",
+          "owner": 113
         },
         {
           "equation": "f_x[114] (s_rel = flange_b.s - flange_a.s)",
@@ -4476,7 +4590,8 @@
             84,
             117
           ],
-          "equation_text": "0 = $formal_derivative.2.mount.s_rel + load.a"
+          "equation_text": "0 = $formal_derivative.2.mount.s_rel + load.a",
+          "owner": 114
         },
         {
           "equation": "f_x[115] (v_rel = der(s_rel))",
@@ -4485,7 +4600,8 @@
             84,
             118
           ],
-          "equation_text": "0 = $formal_derivative.1.mount.v_rel + load.a"
+          "equation_text": "0 = $formal_derivative.1.mount.v_rel + load.a",
+          "owner": 115
         },
         {
           "equation": "f_x[116] (SI.Position s_rel)",
@@ -4493,7 +4609,8 @@
           "unknowns": [
             85
           ],
-          "equation_text": "0 = $state_coordinates - {mount.s_rel, L.i, mount.v_rel} for <domain 0>"
+          "equation_text": "0 = $state_coordinates - {mount.s_rel, L.i, mount.v_rel} for <domain 0>",
+          "owner": 116
         },
         {
           "equation": "f_x[117] (SI.Position s_rel)",
@@ -4501,7 +4618,8 @@
           "unknowns": [
             15
           ],
-          "equation_text": "0 = $state_coordinates - {mount.s_rel, L.i, mount.v_rel} for <domain 0>"
+          "equation_text": "0 = $state_coordinates - {mount.s_rel, L.i, mount.v_rel} for <domain 0>",
+          "owner": 116
         },
         {
           "equation": "f_x[118] (SI.Position s_rel)",
@@ -4509,7 +4627,8 @@
           "unknowns": [
             86
           ],
-          "equation_text": "0 = $state_coordinates - {mount.s_rel, L.i, mount.v_rel} for <domain 0>"
+          "equation_text": "0 = $state_coordinates - {mount.s_rel, L.i, mount.v_rel} for <domain 0>",
+          "owner": 116
         },
         {
           "equation": "f_x[119] (SI.Position s_rel)",
@@ -4518,7 +4637,8 @@
             86,
             119
           ],
-          "equation_text": "0 = der($state_coordinates) - {mount.v_rel, $formal_derivative.1.L.i, -load.a} for <domain 1>"
+          "equation_text": "0 = der($state_coordinates) - {mount.v_rel, $formal_derivative.1.L.i, -load.a} for <domain 1>",
+          "owner": 117
         },
         {
           "equation": "f_x[120] (SI.Position s_rel)",
@@ -4527,7 +4647,8 @@
             97,
             120
           ],
-          "equation_text": "0 = der($state_coordinates) - {mount.v_rel, $formal_derivative.1.L.i, -load.a} for <domain 1>"
+          "equation_text": "0 = der($state_coordinates) - {mount.v_rel, $formal_derivative.1.L.i, -load.a} for <domain 1>",
+          "owner": 117
         },
         {
           "equation": "f_x[121] (SI.Position s_rel)",
@@ -4536,7 +4657,8 @@
             84,
             121
           ],
-          "equation_text": "0 = der($state_coordinates) - {mount.v_rel, $formal_derivative.1.L.i, -load.a} for <domain 1>"
+          "equation_text": "0 = der($state_coordinates) - {mount.v_rel, $formal_derivative.1.L.i, -load.a} for <domain 1>",
+          "owner": 117
         }
       ]
     },
@@ -4690,7 +4812,8 @@
             "retained_states": []
           }
         }
-      ]
+      ],
+      "chart": "Primary"
     }
   ],
   "search": [

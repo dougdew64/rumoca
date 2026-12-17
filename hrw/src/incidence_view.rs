@@ -39,7 +39,7 @@
 
 use serde_json::Value;
 
-use crate::str_vec;
+use crate::str_vec_checked;
 
 /// A parsed incidence matrix ready for rendering, with matching and BLT overlays.
 ///
@@ -125,8 +125,11 @@ impl IncidenceMatrix {
             return None;
         }
 
-        let unknown_names = str_vec(inc.get("unknown_names"));
-        if unknown_names.len() != n_var {
+        // A name that is not a string makes the matrix unreadable: no matrix, rather
+        // than one whose columns are misnamed.
+        let (unknown_names, unreadable) =
+            str_vec_checked(inc.get("unknown_names"), "unknown_names");
+        if unreadable.is_some() || unknown_names.len() != n_var {
             return None;
         }
 
@@ -303,7 +306,17 @@ impl IncidenceMatrix {
                 }
                 let coupled = b.get("kind").and_then(Value::as_str) == Some("coupled");
                 let (eq_names, var_names) = if coupled {
-                    (str_vec(b.get("equations")), str_vec(b.get("unknowns")))
+                    // Checked: a member that is not a name would otherwise vanish before
+                    // the size check below could see it was ever there.
+                    let (eqs, p1) = str_vec_checked(b.get("equations"), "equations");
+                    let (uns, p2) = str_vec_checked(b.get("unknowns"), "unknowns");
+                    for p in [p1, p2].into_iter().flatten() {
+                        problems.push(format!(
+                            "a coupled BLT block: {p} \u{2014} it is drawn without them, \
+                             so its size is understated"
+                        ));
+                    }
+                    (eqs, uns)
                 } else {
                     let eq = b
                         .get("equation")
@@ -957,6 +970,28 @@ mod tests {
             "the notice must give both sizes so the gap is visible: {:?}",
             mat.problems()[0],
         );
+    }
+
+    /// **A BLT block member that is not a name is reported.** Until 2026-12-17 it was
+    /// dropped while the names were read, before the size check above could see it,
+    /// so a three-equation block was drawn as two with nothing said.
+    #[test]
+    fn a_blt_block_member_that_is_not_a_name_is_reported() {
+        let mut report = clean_report();
+        report["blocks"] = serde_json::json!([{
+            "kind": "coupled",
+            "equations": ["e0", "e1", 7],
+            "unknowns": ["x", "y"],
+        }]);
+        let mat = IncidenceMatrix::from_report(&report).expect("parses");
+
+        assert_eq!(mat.problems().len(), 1, "{:?}", mat.problems());
+        assert!(
+            mat.problems()[0].contains("1 of 3 `equations`"),
+            "{:?}",
+            mat.problems()[0],
+        );
+        assert!(mat.caption().contains("INCOMPLETE"), "{}", mat.caption());
     }
 }
 

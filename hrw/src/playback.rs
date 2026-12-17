@@ -124,7 +124,7 @@ impl<T> Playback<T> {
     ///
     /// **Measured 2026-08-20, because the field still looks load-bearing:**
     /// flipping this to `false` fails exactly **one** test in the suite,
-    /// [`tests::a_recorded_animation_reports_no_running_session`], which reads it
+    /// `tests::a_recorded_animation_reports_no_running_session`, which reads it
     /// directly. Every other reader arrives through [`Self::live_state`], which
     /// consults `live_finished()` only inside `if self.is_live()` — and a
     /// recorded playback has no `live_rx`, so the flag is unreachable from

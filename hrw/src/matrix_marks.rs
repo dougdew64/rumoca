@@ -1,7 +1,7 @@
 //! **What a matrix replay draws over its matrix in one frame**, as data (charter Decision
 //! 20): the matching replay turns each frame into [`Mark`]s (BLT ▶ is a node graph and
 //! Tearing ▶ is text, so neither uses them), which live
-//! HRW paints on its canvas ([`Mark::paint`]) and the compilation report draws from
+//! HRW paints on its canvas (`Mark::paint`) and the compilation report draws from
 //! [`Mark::to_json`] (`report_matrix`'s replay mode). Composed once, so the two surfaces
 //! cannot highlight different cells for the same frame.
 

@@ -55,7 +55,7 @@
 //! ```text
 //! # part 1 — everything, reduction capped, 8 shards in parallel
 //! for i in 0..8: survey_msl --slice i/8 --out part-$i.csv
-//! survey_msl --merge part-0.csv,…,part-7.csv --out docs/reports/msl-survey.csv
+//! survey_msl --merge part-0.csv,…,part-7.csv --since <unix start> --out docs/reports/msl-survey.csv
 //!
 //! # part 2 — the models part 1 capped, no limit, however long it takes
 //! survey_msl --only-skipped --out docs/reports/msl-survey.csv
@@ -176,9 +176,19 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
 
     if let Some(list) = arg_value(&args, "--merge") {
+        // `--since`: Unix seconds, taken before the shards started. Required, because
+        // without it the merge cannot tell this run's parts from an earlier run's.
+        let Some(since) = arg_value(&args, "--since").and_then(|v| v.parse().ok()) else {
+            eprintln!(
+                "--merge needs --since <unix seconds when the shards were started> \
+                 (`date +%s` before launching them), so a part from an earlier run is refused"
+            );
+            std::process::exit(2);
+        };
         merge(
             &list,
             &arg_value(&args, "--out").expect("--merge needs --out"),
+            since,
         );
         return;
     }
@@ -693,12 +703,16 @@ fn survey_one(session: &mut Session, name: &str, max_reduce_eq: usize) -> Survey
     row
 }
 
-/// Concatenate shard CSVs into one sorted, deduplicated report.
-fn merge(list: &str, out: &str) {
+/// Concatenate shard CSVs into one sorted, deduplicated report — **after checking
+/// every part belongs to this run and together they cover the corpus**
+/// (`hrw::survey::merge_refusals`). A refusal writes nothing and exits non-zero, so
+/// a recipe that chains the merge stops there rather than publishing stale rows.
+fn merge(list: &str, out: &str, since_unix: u64) {
     let mut rows: Vec<SurveyRow> = Vec::new();
     let mut seen: BTreeSet<String> = BTreeSet::new();
-    for part in list.split(',') {
-        let text = std::fs::read_to_string(part.trim()).unwrap_or_else(|e| {
+    let mut parts: Vec<hrw::survey::MergePart> = Vec::new();
+    for part in list.split(',').map(str::trim) {
+        let text = std::fs::read_to_string(part).unwrap_or_else(|e| {
             panic!("cannot read shard {part}: {e}");
         });
         for r in hrw::survey::parse_csv(&text) {
@@ -706,6 +720,27 @@ fn merge(list: &str, out: &str) {
                 rows.push(r);
             }
         }
+        parts.push(hrw::survey::MergePart {
+            path: part.to_owned(),
+            modified_unix: std::fs::metadata(part)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs()),
+            sidecar: std::fs::read_to_string(hrw::survey::sidecar_path(part)).ok(),
+        });
+    }
+    let refusals = hrw::survey::merge_refusals(&parts, since_unix, rows.len());
+    if !refusals.is_empty() {
+        eprintln!("\nREFUSED: {out} was NOT written. The parts are stale or incomplete:");
+        for why in &refusals {
+            eprintln!("  - {why}");
+        }
+        eprintln!(
+            "\nDelete the old part-*.csv files, re-run every shard, and merge with the \
+             --since taken before they started (docs/long-runs.md)."
+        );
+        std::process::exit(1);
     }
     rows.sort_by(|a, b| a.name.cmp(&b.name));
     rewrite(out, &rows);
@@ -808,7 +843,7 @@ fn write_meta(
             .collect::<Vec<_>>()
             .join(", "),
     );
-    let path = cfg.out.replace(".csv", ".meta.json");
+    let path = hrw::survey::sidecar_path(&cfg.out);
     if let Err(e) = std::fs::write(&path, meta) {
         eprintln!("could not write {path}: {e}");
     }

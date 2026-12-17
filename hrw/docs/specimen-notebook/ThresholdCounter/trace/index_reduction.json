@@ -137,7 +137,8 @@
           "unknowns": [
             0
           ],
-          "equation_text": "0 = der(x) - v"
+          "equation_text": "0 = der(x) - v",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (der(v) = -omega ^ 2 * x)",
@@ -145,7 +146,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = der(v) - -(omega^2*x)"
+          "equation_text": "0 = der(v) - -(omega^2*x)",
+          "owner": 1
         }
       ]
     },

@@ -78,15 +78,34 @@ Compiles every MSL model and records outcome plus IR shape. Sharded across proce
 ```powershell
 cd C:\Users\dougd\source\repos\rumoca
 
+# An earlier run's parts must not survive into this one: the merge would read them.
+Remove-Item C:\tmp\part-*.csv, C:\tmp\part-*.meta.json -ErrorAction SilentlyContinue
+
+# The run's start, which the merge needs to refuse anything older.
+$since = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+
 # 6 shards in parallel (~11 min). Adjust 6 to taste; each worker peaks ~1.3 GB.
 # One line per statement — see the no-backticks note in the fidelity section below.
-0..5 | ForEach-Object { Start-Process -NoNewWindow -FilePath ".\target\release\examples\survey_msl.exe" -ArgumentList @("--slice", "$_/6", "--rebuild-every", "200", "--out", "C:\tmp\part-$_.csv") }
+$shards = 0..5 | ForEach-Object { Start-Process -NoNewWindow -PassThru -FilePath ".\target\release\examples\survey_msl.exe" -ArgumentList @("--slice", "$_/6", "--rebuild-every", "200", "--out", "C:\tmp\part-$_.csv") }
 
-# Wait for all six to finish, then merge.
-while (Get-Process survey_msl -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 15 }
+# Reading .Handle now is what lets .ExitCode be read after the process ends.
+$shards | ForEach-Object { $null = $_.Handle }
 
-.\target\release\examples\survey_msl.exe --merge "C:\tmp\part-0.csv,C:\tmp\part-1.csv,C:\tmp\part-2.csv,C:\tmp\part-3.csv,C:\tmp\part-4.csv,C:\tmp\part-5.csv" --out hrw\docs\reports\msl-survey.csv
+# Wait on THESE six processes, then say which failed.
+$shards | Wait-Process
+$shards | Where-Object { $_.ExitCode -ne 0 } | ForEach-Object { Write-Error "shard pid $($_.Id) exited $($_.ExitCode)" }
+
+.\target\release\examples\survey_msl.exe --merge "C:\tmp\part-0.csv,C:\tmp\part-1.csv,C:\tmp\part-2.csv,C:\tmp\part-3.csv,C:\tmp\part-4.csv,C:\tmp\part-5.csv" --since $since --out hrw\docs\reports\msl-survey.csv
 ```
+
+**Why the wait is on the process handles** *(2026-12-17)*: the recipe used to poll
+`Get-Process survey_msl` until none was left, which reads a shard that died at start-up exactly
+as one that finished. On 2026-11-06 all six had been dying instantly for three months, and the
+merge published the part files an earlier run had left. **The merge now refuses** a part with no
+sidecar (a shard writes one when it finishes), a part or sidecar older than `--since`, and a
+total that is not the corpus the shards sliced (`survey::merge_refusals`); a refusal writes
+nothing and exits non-zero. It cannot see a stale row inside a fresh file, which is why the old
+parts are deleted first.
 
 **The model set and every structural column are deterministic** — slicing indexes the sorted
 name list and the merge sorts — so a maintainer can regenerate and diff it. **Two columns are
@@ -109,6 +128,21 @@ function Get-Stable($p) {
         ConvertTo-Csv -NoTypeInformation
 }
 Compare-Object (Get-Stable a.csv) (Get-Stable b.csv)   # no output = agreement
+```
+
+On Linux, the same by column name (a `message` can hold commas, so `cut` would split it):
+
+```bash
+stable() {
+  python3 -c 'import csv, sys
+r = csv.DictReader(open(sys.argv[1], newline=""))
+cols = [c for c in r.fieldnames if c not in ("compile_cost", "message")]
+w = csv.writer(sys.stdout, lineterminator="\n")
+w.writerow(cols)
+for row in r:
+    w.writerow([row[c] for c in cols])' "$1"
+}
+diff <(stable a.csv) <(stable b.csv) && echo agreement   # no diff = agreement
 ```
 
 **On Linux, one model per process under the watchdog, inside its own memory-capped scope**
@@ -136,13 +170,22 @@ not known in advance. Two defences, both needed:
 ```bash
 cargo build -p hrw --release --example survey_msl --example measure_fidelity
 cut -d, -f1 hrw/docs/reports/msl-survey.csv | tail -n +2 | LC_ALL=C sort > all-models.txt
+# An earlier run's files must go: a part would be merged, and a profile (mem-*) tells the
+# driver its models are already done, so it would skip them and keep the old rows.
+rm -f part-*.csv part-*.meta.json mem-*.csv driver-*.log
+since=$(date +%s)
 systemd-run --user --scope -p MemoryMax=10G -p MemorySwapMax=0 -p OOMPolicy=continue bash -c '
   for i in 0 1 2; do
     target/release/examples/measure_fidelity --runner survey --slice $i/3 --models-file all-models.txt \
       --out part-$i.csv --profile mem-$i.csv --max-proc-gb 3 > driver-$i.log 2>&1 &
   done; wait'
-target/release/examples/survey_msl --merge part-0.csv,part-1.csv,part-2.csv --out hrw/docs/reports/msl-survey.csv
+target/release/examples/survey_msl --merge part-0.csv,part-1.csv,part-2.csv --since "$since" --out hrw/docs/reports/msl-survey.csv
 ```
+
+The merge refuses stale or short parts as on Windows (above), and says which. **One refusal
+can be a false alarm here:** each part's sidecar is written by the per-model `survey_msl`
+process, so if the watchdog stopped *every* model of a slice, that part has rows and no
+sidecar. Read the driver's log before re-running.
 
 The model list comes from the committed survey, so this needs one to exist. **On Windows the unguarded shards carry the
 same model**: the hazard is that model, not Linux, though Windows has no scope to stop.

@@ -209,8 +209,12 @@ pub struct HrwWindow {
     goal: Option<Goal>,
     /// The report is to be written when the run going now has ended.
     export_after_run: bool,
-    /// The view `view.json` was last written for, and of which page.
+    /// The view on screen when `view.json` was last brought up to date, and of which page.
+    /// Only a key, so the file is not rewritten every frame: a view with nothing to publish
+    /// (a tree) is kept here too, and its file was deleted, not written.
     published: Option<(String, String)>,
+    /// The view `view.json` holds now; `None` when no file is there.
+    view_written: Option<String>,
     /// How many writes of the stage files are going now.
     stage_writes_going: u32,
     /// The model whose stage files were last written.
@@ -320,6 +324,7 @@ impl HrwWindow {
             goal: None,
             export_after_run: false,
             published: None,
+            view_written: None,
             stage_writes_going: 0,
             stages_written: None,
             focus,

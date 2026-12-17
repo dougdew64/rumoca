@@ -27,7 +27,7 @@
 //! unreachable by any test, and no window test reads a hover label's pixels. These functions
 //! take plain numbers, return a `String`, and know nothing about drawing: the simulation's page
 //! data carries their labels (`simulation_view`), and the GPUI window (`hrw/gpui/src/plots.rs`)
-//! and the report show them. So the precision that Doug needs is pinned by [`tests`] rather than
+//! and the report show them. So the precision that Doug needs is pinned by `tests` rather than
 //! by whoever next edits the plot.
 //!
 //! **The precision choices are the whole point and are asserted, not merely chosen:**

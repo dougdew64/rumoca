@@ -129,36 +129,36 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**83 modules, 83,969 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**84 modules, 85,014 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 10,878 |
-| `worker.rs` | 7,384 |
+| `worker/tests.rs` | 10,921 |
+| `worker.rs` | 7,299 |
 | `doc_citations.rs` | 5,846 |
 | `bridge.rs` | 5,225 |
-| `compile_report.rs` | 4,800 |
-| `fidelity.rs` | 3,333 |
+| `compile_report.rs` | 4,972 |
+| `fidelity.rs` | 3,598 |
 | `equation_sheet.rs` | 1,799 |
 | `stage_summaries.rs` | 1,546 |
 | `links/tests.rs` | 1,520 |
 | `diagnostics.rs` | 1,484 |
 | `context_hook.rs` | 1,417 |
 | `guide.rs` | 1,294 |
-| `lib.rs` | 1,243 |
+| `survey.rs` | 1,261 |
+| `lib.rs` | 1,237 |
 | `matching_anim.rs` | 1,233 |
 | `tree_facts.rs` | 1,126 |
-| `survey.rs` | 1,114 |
 | `flatten_view.rs` | 1,084 |
-| `incidence_view.rs` | 1,042 |
+| `incidence_view.rs` | 1,077 |
 | `reduction_view.rs` | 1,033 |
 | `instance_view.rs` | 991 |
+| `worker/preparation.rs` | 976 |
 | `dae_expr_format.rs` | 971 |
 | `matching_ledger.rs` | 954 |
-| `worker/preparation.rs` | 950 |
 | `links.rs` | 944 |
+| `field_help.rs` | 933 |
 | `connection_anim.rs` | 921 |
-| `field_help.rs` | 916 |
 | `tearing_anim.rs` | 863 |
 | `tarjan_anim.rs` | 814 |
 | `spyplot.rs` | 786 |
@@ -169,22 +169,22 @@ showing 48 equations. They are derived now, and
 | `asking.rs` | 661 |
 | `plot_labels.rs` | 655 |
 | `live_trace.rs` | 654 |
-| `arch_doc.rs` | 631 |
 | `playback.rs` | 631 |
+| `arch_doc.rs` | 629 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
 | `simplify_view.rs` | 536 |
+| `promote.rs` | 525 |
 | `source_view.rs` | 522 |
 | `node_link_check.rs` | 520 |
 | `pre_lowering_anim.rs` | 518 |
 | `source_tokens.rs` | 503 |
 | `instance_tree.rs` | 480 |
+| `index_reduction_view.rs` | 468 |
 | `stage_view.rs` | 462 |
-| `promote.rs` | 452 |
 | `sweep_watchdog.rs` | 430 |
 | `finding.rs` | 415 |
 | `gate_policy.rs` | 408 |
-| `index_reduction_view.rs` | 404 |
 | `simulation_view.rs` | 397 |
 | `live_debug.rs` | 395 |
 | `report_replay.rs` | 393 |
@@ -199,6 +199,7 @@ showing 48 equations. They are derived now, and
 | `machine_policy.rs` | 311 |
 | `report_plot.rs` | 310 |
 | `equation_text.rs` | 301 |
+| `field_help_harvest.rs` | 296 |
 | `report.rs` | 265 |
 | `test_support.rs` | 234 |
 | `compiled.rs` | 222 |
@@ -216,7 +217,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **83,969** |
+| **total** | **85,014** |
 <!-- END GENERATED module-sizes -->
 
 

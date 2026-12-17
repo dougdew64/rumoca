@@ -53,7 +53,7 @@
 //!
 //! ## What is generated, and what is deliberately not
 //!
-//! Three fact families, each exactly derivable:
+//! Two fact families, each exactly derivable:
 //!
 //! - [`pipeline_stages`] — read from `StageKind::ALL` *itself*, not from a text
 //!   parse of it. The stage roster is a compiled constant; there is no reason to
@@ -62,10 +62,8 @@
 //!   line count, by scanning the tree rather than a list, so a **new module
 //!   cannot be silently missing**. It scanned only the top level until
 //!   2026-08-20, which is the same silence one level down.
-//! - [`app_field_groups`] — the `// ---- N. Title ----` headers inside
-//!   `pub struct App`. The document's hand-written list still carried a `Bridge`
-//!   group that had been extracted and lacked the `Breakpoint pre-warm` group that
-//!   replaced it, while the *count* stayed accidentally correct at 15.
+//! - *(A third, `app_field_groups`, read the section headers inside egui's
+//!   `pub struct App`; it went with the egui window on 2026-12-11.)*
 //!
 //! **The suite's test count is NOT generated, and that is a decision.** The
 //! document claimed "270 tests" in one place and "~411 fast / ~59 slow" in

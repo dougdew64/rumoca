@@ -21,7 +21,7 @@ pub(crate) struct SheetOrigins {
     pub(crate) per_equation: Vec<(String, Option<(usize, String)>)>,
 }
 
-/// See [`NO_SHEET`].
+/// A fixed sentence of the sheet, the same in the window and the compilation report.
 pub(crate) const SHEET_HINT: &str = "Click an equation to see what it was made from and light \
      the source line it was written on.";
 /// [`SHEET_HINT`] when the compile recorded no origins: a click still lights the source
@@ -37,12 +37,12 @@ pub(crate) fn sheet_hint(origins: Option<&SheetOrigins>) -> &'static str {
         SHEET_HINT_NO_ORIGINS
     }
 }
-/// See [`NO_SHEET`].
+/// A fixed sentence of the sheet, the same in the window and the compilation report.
 pub(crate) const CONNECTOR_NOTE: &str =
     "Every one of these exists because two connectors were joined.";
-/// See [`NO_SHEET`].
+/// A fixed sentence of the sheet, the same in the window and the compilation report.
 pub(crate) const VARIABLES_HEADING: &str = "Variable classification";
-/// See [`NO_SHEET`].
+/// A fixed sentence of the sheet, the same in the window and the compilation report.
 pub(crate) const WHY_HOVER: &str = "Why the Kind column says what it says. A variable is a \
      state exactly when some equation differentiates it \u{2014} hover a cell for the equation \
      itself.";

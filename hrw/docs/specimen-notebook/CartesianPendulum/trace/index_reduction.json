@@ -418,7 +418,8 @@
             2,
             5
           ],
-          "equation_text": "0 = $formal_derivative.1.x - vx"
+          "equation_text": "0 = $formal_derivative.1.x - vx",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (der(y) = vy)",
@@ -427,7 +428,8 @@
             3,
             7
           ],
-          "equation_text": "0 = $formal_derivative.1.y - vy"
+          "equation_text": "0 = $formal_derivative.1.y - vy",
+          "owner": 1
         },
         {
           "equation": "f_x[2] (m * der(vx) = -lambda * x)",
@@ -437,7 +439,8 @@
             4,
             6
           ],
-          "equation_text": "0 = m*$formal_derivative.2.x - -(lambda*x)"
+          "equation_text": "0 = m*$formal_derivative.2.x - -(lambda*x)",
+          "owner": 2
         },
         {
           "equation": "f_x[3] (m * der(vy) = -lambda * y - m * g)",
@@ -447,7 +450,8 @@
             4,
             8
           ],
-          "equation_text": "0 = m*$formal_derivative.2.y - (-(lambda*y) - m*g)"
+          "equation_text": "0 = m*$formal_derivative.2.y - (-(lambda*y) - m*g)",
+          "owner": 3
         },
         {
           "equation": "f_x[4] (x ^ 2 + y ^ 2 = L ^ 2)",
@@ -456,7 +460,8 @@
             0,
             1
           ],
-          "equation_text": "0 = x^2 + y^2 - L^2"
+          "equation_text": "0 = x^2 + y^2 - L^2",
+          "owner": 4
         },
         {
           "equation": "f_x[5] (der(x) = vx)",
@@ -465,7 +470,8 @@
             6,
             9
           ],
-          "equation_text": "0 = $formal_derivative.1.vx - $formal_derivative.2.x"
+          "equation_text": "0 = $formal_derivative.1.vx - $formal_derivative.2.x",
+          "owner": 5
         },
         {
           "equation": "f_x[6] (der(y) = vy)",
@@ -474,7 +480,8 @@
             8,
             10
           ],
-          "equation_text": "0 = $formal_derivative.1.vy - $formal_derivative.2.y"
+          "equation_text": "0 = $formal_derivative.1.vy - $formal_derivative.2.y",
+          "owner": 6
         },
         {
           "equation": "f_x[7] (x ^ 2 + y ^ 2 = L ^ 2)",
@@ -485,7 +492,8 @@
             2,
             3
           ],
-          "equation_text": "0 = +(2*x^(2 - 1)*vx + 2*y^(2 - 1)*vy)"
+          "equation_text": "0 = +(2*x^(2 - 1)*vx + 2*y^(2 - 1)*vy)",
+          "owner": 7
         },
         {
           "equation": "f_x[8] (x ^ 2 + y ^ 2 = L ^ 2)",
@@ -498,7 +506,8 @@
             6,
             8
           ],
-          "equation_text": "0 = +(2*(2 - 1)*x^(2 - 2)*vx*vx + 2*x^(2 - 1)*$formal_derivative.2.x + 2*(2 - 1)*y^(2 - 2)*vy*vy + 2*y^(2 - 1)*$formal_derivative.2.y)"
+          "equation_text": "0 = +(2*(2 - 1)*x^(2 - 2)*vx*vx + 2*x^(2 - 1)*$formal_derivative.2.x + 2*(2 - 1)*y^(2 - 2)*vy*vy + 2*y^(2 - 1)*$formal_derivative.2.y)",
+          "owner": 8
         },
         {
           "equation": "f_x[9] (Real y)",
@@ -506,7 +515,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = $state_coordinates - {y, vy} for <domain 0>"
+          "equation_text": "0 = $state_coordinates - {y, vy} for <domain 0>",
+          "owner": 9
         },
         {
           "equation": "f_x[10] (Real y)",
@@ -514,7 +524,8 @@
           "unknowns": [
             3
           ],
-          "equation_text": "0 = $state_coordinates - {y, vy} for <domain 0>"
+          "equation_text": "0 = $state_coordinates - {y, vy} for <domain 0>",
+          "owner": 9
         },
         {
           "equation": "f_x[11] (Real y)",
@@ -523,7 +534,8 @@
             3,
             11
           ],
-          "equation_text": "0 = der($state_coordinates) - {vy, $formal_derivative.2.y} for <domain 1>"
+          "equation_text": "0 = der($state_coordinates) - {vy, $formal_derivative.2.y} for <domain 1>",
+          "owner": 10
         },
         {
           "equation": "f_x[12] (Real y)",
@@ -532,7 +544,8 @@
             8,
             12
           ],
-          "equation_text": "0 = der($state_coordinates) - {vy, $formal_derivative.2.y} for <domain 1>"
+          "equation_text": "0 = der($state_coordinates) - {vy, $formal_derivative.2.y} for <domain 1>",
+          "owner": 10
         }
       ]
     },
@@ -594,7 +607,8 @@
             "retained_states": []
           }
         }
-      ]
+      ],
+      "chart": "Alternate(0)"
     },
     {
       "scope": "FormalDerivatives",
@@ -648,7 +662,8 @@
             "retained_states": []
           }
         }
-      ]
+      ],
+      "chart": "Primary"
     }
   ],
   "search": [

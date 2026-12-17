@@ -901,7 +901,7 @@ pub fn open_with_os(path: &Path) -> std::io::Result<()> {
 
 /// Every `hrw://` URL in the text, in document order, duplicates included.
 ///
-/// Split out of [`extract_hrw_links`] on 2026-09-03 so `node_link_check` (then
+/// Split out of `extract_hrw_links` on 2026-09-03 so `node_link_check` (then
 /// `answer_check`) could track the
 /// current specimen across a document. The rejection rules are the interesting part and
 /// they are not obvious, so they live here once rather than in both callers.
