@@ -1,0 +1,37 @@
+# Controller testing — the everyday skills HRW teaches
+
+**Purpose:** the controller-testing skills Doug learns in HRW by writing controllers in C++ and
+testing them against Rumoca simulations, and the order they are learned in.
+**Status:** plan. Doug's learning goals, stated 2026-12-17; within CHARTER §2's existing scope (the
+full pipeline from Modelica source to simulation results), so no amendment.
+**Read when:** planning controller work in HRW, or choosing which test a controller needs next.
+
+## How a controller meets a simulation
+
+The plant is a Modelica model compiled by Rumoca and exported as an FMU (Functional Mock-up Unit);
+the controller is C++ that steps alongside it through the FMI interface. This is software-in-the-loop
+testing: the same arrangement as hardware-in-the-loop, with the controller running on the same
+computer as the plant instead of on its own hardware. Learning how the two communicate is learning
+how Rumoca works. Doug's earlier co-simulation work, and what Rumoca emits today, are in
+[`vvuq-programme.md`](vvuq-programme.md).
+
+## The skills
+
+Each is checked against a stated requirement, never judged by eye.
+
+| Skill | What it checks |
+|---|---|
+| **Response to a commanded change** | Rise time, overshoot, settling time and steady-state error after a step in the command. |
+| **Disturbance rejection** | How far and for how long the output strays under a load, such as a torque on the pedestal. |
+| **Limits** | Actuator saturation, integrator windup and rate limits. |
+| **Timing** | Sample rate, computation delay, and how a sampled controller differs from the continuous-time design it came from. FMI co-simulation makes the controller a sampled loop. |
+| **Robustness to the model** | The same tests with the plant's parameters changed (inertia, friction, gain), which connects to the uncertainty work in [`vvuq-programme.md`](vvuq-programme.md). |
+| **Regression** | Saved baseline runs, compared with tolerances chosen deliberately, so a change to the controller shows what it broke. |
+| **Sensor faults** | Noise, a stale reading or a sign error, injected on purpose. |
+
+## The order
+
+Each skill is learned here by hand, one test at a time. How Controlled Systems Fail (HCSF), a
+separate project that builds on HRW, then makes them systematic: plants and controllers produced
+at scale, including deliberately flawed controllers, with the failures they cause shown in HRW's
+views.
