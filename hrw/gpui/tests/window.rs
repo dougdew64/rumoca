@@ -2695,6 +2695,46 @@ fn a_run_shows_its_plots() {
     cx.simulate_mouse_move(middle, None, Modifiers::default());
     cx.run_until_parked();
     assert!(find(cx, "plot-readout").is_some(), "a step is named");
+    assert!(
+        find(cx, "plot-termination").is_none(),
+        "a run that went to its stop time says nothing of a terminate"
+    );
+}
+
+/// **A run the model ended with `terminate()` says so above the plots**, so curves that
+/// stop short of the stop time are not read as missing data (Doug, 2026-12-17: a 300 s
+/// run scrolled to an empty plot). The record is Rumoca's; that it reaches `SimData` from
+/// a real run is `hrw`'s `a_terminate_in_the_model_is_carried_from_the_run`. Here it is
+/// set on a real BouncingBall run, because no curated specimen terminates.
+#[test]
+fn a_terminated_run_says_so_above_its_plots() {
+    let mut app = app(11);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "button:run");
+    let file = specimen("BouncingBall");
+    let path = file.clone();
+    let result = deep(move || {
+        hrw::worker::simulate_specimen(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
+    })
+    .map(|mut data| {
+        data.termination = Some(hrw::worker::SimTermination {
+            time: 0.75,
+            message: "the ball came to rest".to_owned(),
+        });
+        data
+    });
+    view.update(cx, |w, cx| {
+        w.hear_last(FromWorker::Simulated { path, result }, cx)
+    });
+    cx.run_until_parked();
+    click(cx, "tab:view:Plots");
+    inside(cx, "right", "plot-termination", "the run's end is said");
+    assert!(
+        f(bounds(cx, "plot-termination").bottom()) <= f(bounds(cx, "plot:trajectories").top()),
+        "above the plots"
+    );
 }
 
 /// In a window too short for all three plots they keep a readable height, and the wheel

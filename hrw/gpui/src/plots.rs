@@ -93,6 +93,8 @@ pub struct Plots {
     axis_names: [String; 3],
     legend: String,
     warning: Option<String>,
+    /// Why the curves stop before the stop time, when the model called `terminate()`.
+    termination: Option<String>,
     diagnostics_heading: String,
     no_diagnostics: Option<String>,
     full_x: Span,
@@ -239,6 +241,7 @@ impl Plots {
             ],
             legend: text(&simulation["legend"]),
             warning: simulation["non_finite"].as_str().map(str::to_owned),
+            termination: simulation["termination"].as_str().map(str::to_owned),
             diagnostics_heading: text(&simulation["diagnostics_heading"]),
             no_diagnostics: d.is_null().then(|| text(&simulation["no_diagnostics"])),
             times: Arc::new(times),
@@ -536,6 +539,13 @@ impl Render for Plots {
                     .flex_none()
                     .text_color(rgb(theme::ERROR))
                     .child(w)
+            }))
+            .children(self.termination.clone().map(|stop| {
+                div()
+                    .debug_selector(|| "plot-termination".into())
+                    .flex_none()
+                    .text_color(rgb(theme::TEXT))
+                    .child(stop)
             }))
             .child(heading(&self.legend))
             .child(

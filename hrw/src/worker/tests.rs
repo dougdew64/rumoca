@@ -9191,6 +9191,7 @@ fn a_simulation_that_succeeded_still_reports_its_non_finite_values() {
         solver_steps: Vec::new(),
         t_end: 1.0,
         tolerance: None,
+        termination: None,
     };
     assert!(
         finite.non_finite_series().is_empty(),
@@ -9246,6 +9247,7 @@ fn a_reconstructed_algebraic_is_not_reported_as_a_state() {
         solver_steps: Vec::new(),
         t_end: 1.0,
         tolerance: None,
+        termination: None,
     };
     let json = chart.to_bridge_json(1.0);
     let vars = json["variables"].as_array().expect("variables");
@@ -9326,6 +9328,7 @@ fn the_simulation_summary_distinguishes_a_flat_trajectory_from_a_moving_one() {
         solver_steps: Vec::new(),
         t_end: 1.0,
         tolerance: None,
+        termination: None,
     };
 
     let json = data.to_bridge_json(1.0);
@@ -10918,4 +10921,44 @@ fn each_formal_quotient_run_names_the_chart_it_prepared() {
         })
         .collect();
     assert_eq!(charts, ["Alternate(0)", "Primary"]);
+}
+
+/// **A model's `terminate()` reaches HRW from the real run**, with Rumoca's own time and
+/// message. Rumoca treats a terminate as a normal end, so a run that stops early looks
+/// exactly like one that went to its stop time unless this is carried: Doug scrolled a
+/// 300 s VoidFeedback run to an empty plot (2026-12-17) with nothing saying why. A run
+/// that goes the whole way carries no termination.
+#[test]
+fn a_terminate_in_the_model_is_carried_from_the_run() {
+    let folder = std::env::temp_dir().join(format!("hrw-terminate-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("Grows.mo");
+    std::fs::write(
+        &file,
+        "model Grows\n  Real x(start = 1, fixed = true);\nequation\n  der(x) = x;\n  \
+         when x > 2 then\n    terminate(\"x doubled\");\n  end when;\nend Grows;\n",
+    )
+    .unwrap();
+    let Ok(data) = simulate_specimen(&file, "Grows", 5.0, msl_roots()) else {
+        panic!("Grows simulates");
+    };
+    let stop = data.termination.as_ref().expect("the terminate is carried");
+    assert_eq!(stop.message, "x doubled");
+    // x = e^t reaches 2 at t = ln 2.
+    assert!(
+        (stop.time - 2f64.ln()).abs() < 1e-3,
+        "Rumoca's time, near ln 2: {}",
+        stop.time
+    );
+    let last = data.times.last().copied().unwrap_or_default();
+    assert!(last < 1.0, "and the samples stop there, not at 5: {last}");
+
+    let Ok(whole) = simulate_specimen(&file, "Grows", 0.5, msl_roots()) else {
+        panic!("Grows simulates to 0.5");
+    };
+    assert!(
+        whole.termination.is_none(),
+        "a run that never terminates says nothing"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
 }
