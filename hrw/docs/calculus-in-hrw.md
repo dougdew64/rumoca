@@ -18,7 +18,7 @@ again in the next HRW session, on a model whose numbers can be checked.
 |---|---|
 | **The derivative** | `der(x)` in every Modelica model. The state equations say how fast each quantity changes. |
 | **The integral** | Each solver step advances the state by approximating the integral of the derivative over the step ([`lectures/lecture-01-euler.md`](lectures/lecture-01-euler.md)). |
-| **Taylor series** | A solver's error per step comes from the Taylor terms its formula drops. That is why, for a method of order *p*, halving the step divides the error by about 2^*p*. |
+| **Taylor series** | A solver's error per step comes from the Taylor terms its formula drops. That is why, for a method of order *p*, halving the step divides the error at the end of a run by about 2^*p* (each step's own error, by about 2^(*p*+1)). |
 | **Partial derivatives** | The Jacobian, the table of partial derivatives an implicit solver's Newton iteration needs at every step ([`dae-pendulum.md`](dae-pendulum.md), Step 10). |
 | **The chain rule** | Automatic differentiation, applied mechanically one operation at a time. Rumoca's `rumoca-eval-solve` crate computes Jacobian products this way (`ad.rs` for forward mode, `reverse.rs` for reverse). |
 | **Differentiating an equation** | Index reduction (Pantelides) differentiates a model's constraint equations with respect to time. The pendulum's fixed length becomes a condition on velocity, then on acceleration ([`dae-pendulum.md`](dae-pendulum.md)). |
