@@ -56,7 +56,7 @@ fn pictures() {
     window
         .update(&mut cx, |w, _, cx| {
             w.open(Asked::File(file.clone()), cx);
-            w.hear(compiled, cx);
+            w.hear_last(compiled, cx);
         })
         .expect("the window is open");
     cx.run_until_parked();
@@ -135,7 +135,7 @@ fn pictures() {
             window
                 .update(&mut cx, |w, _, cx| {
                     w.simulate(cx);
-                    w.hear(FromWorker::Simulated { path, result }, cx);
+                    w.hear_last(FromWorker::Simulated { path, result }, cx);
                 })
                 .expect("the window is open");
         }
@@ -201,7 +201,7 @@ fn pictures() {
                 let value = compiled.and_then(|c| c.stages.resolve.value.clone());
                 w.go_to_class(&name, cx);
                 let result = Ok((value.unwrap_or_default(), Default::default()));
-                w.hear(FromWorker::DefTree { name, result }, cx);
+                w.hear_last(FromWorker::DefTree { name, result }, cx);
             });
             cx.run_until_parked();
         }

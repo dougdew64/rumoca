@@ -239,6 +239,12 @@ impl HrwWindow {
         &self.settings
     }
 
+    /// Keep the settings in this file from now on. The window HRW starts keeps them in
+    /// [`Settings::file`]; a test's window keeps them in memory unless it says where.
+    pub fn keep_settings_in(&mut self, file: PathBuf) {
+        self.settings_file = Some(file);
+    }
+
     /// Write the settings down. In a test's window they are only kept in memory.
     fn keep_settings(&mut self) {
         if let Some(file) = &self.settings_file

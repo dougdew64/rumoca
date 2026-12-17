@@ -15,7 +15,7 @@ use gpui::{
 use gpui_renderer_wgpu::CosmicTextSystem;
 use hrw::compiled::Compiled;
 use hrw::links::FloatingWindow;
-use hrw::worker::{DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, StageKind};
+use hrw::worker::{Answer, DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, StageKind};
 use hrw_gpui::frame::MARGIN;
 use hrw_gpui::selection::Selection;
 use hrw_gpui::session::{Asked, Run, Session};
@@ -61,7 +61,7 @@ fn open(view: &Entity<HrwWindow>, model: &str, cx: &mut VisualTestContext) {
     let answer = compile(model);
     let file = specimen(model);
     view.update(cx, |w, cx| w.open(Asked::File(file), cx));
-    view.update(cx, |w, cx| w.hear(answer, cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
 }
 
@@ -75,7 +75,7 @@ fn run(view: &Entity<HrwWindow>, model: &'static str, cx: &mut VisualTestContext
     let result =
         deep(move || hrw::worker::simulate_specimen(&file, model, DEFAULT_SIM_T_END, Vec::new()));
     view.update(cx, |w, cx| {
-        w.hear(FromWorker::Simulated { path, result }, cx)
+        w.hear_last(FromWorker::Simulated { path, result }, cx)
     });
     cx.run_until_parked();
 }
@@ -468,7 +468,7 @@ fn the_end_of_a_compile_does_not_take_a_reader_off_the_log() {
     });
     cx.run_until_parked();
     click(cx, "tab:Log");
-    view.update(cx, |w, cx| w.hear(answer, cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
     assert_eq!(view.read_with(cx, |w, _| w.tab()), Tab::Log);
     inside(cx, "right", "log-body", "the log");
@@ -494,7 +494,7 @@ fn every_log_entry_is_in_the_log() {
                 depth: 1,
                 model: None,
             };
-            w.hear(FromWorker::Log(entry), cx);
+            w.hear_last(FromWorker::Log(entry), cx);
         }
     });
     cx.run_until_parked();
@@ -526,12 +526,45 @@ fn a_late_answer_for_the_last_model_is_dropped() {
     view.update(cx, |w, cx| {
         w.open(Asked::File(specimen("CartesianPendulum")), cx);
         assert!(w.session.stages.is_empty() && w.session.page.is_none());
-        w.hear(late, cx);
+        w.hear_last(late, cx);
     });
     cx.run_until_parked();
     view.read_with(cx, |w, _| {
         assert!(w.session.compiling, "still waiting for the second model");
         assert!(w.session.page.is_none() && w.session.compiled.is_none());
+    });
+}
+
+/// **The same model opened again while it compiles is not shown the first compile's
+/// result.** The path cannot tell the two compiles apart; the request number does.
+#[test]
+fn a_model_opened_again_waits_for_its_own_compile() {
+    let mut app = app(10);
+    let (view, cx) = window(&mut app);
+    let answer = compile("BouncingBall");
+    let file = specimen("BouncingBall");
+    view.update(cx, |w, cx| {
+        w.open(Asked::File(file.clone()), cx);
+        let first = w.session.sent();
+        w.open(Asked::File(file), cx);
+        let message = answer.clone();
+        w.hear(
+            Answer {
+                request: first,
+                message,
+            },
+            cx,
+        );
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert!(w.session.compiling, "still waiting for the second compile");
+        assert!(w.session.compiled.is_none());
+    });
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert!(!w.session.compiling && w.session.compiled.is_some());
     });
 }
 
@@ -783,7 +816,7 @@ fn a_point_keeps_its_stage_until_another_model_is_opened() {
     assert_eq!(bridge_file("focus.json")["stage"], "Dae");
     cx.simulate_keystrokes("ctrl-r");
     let again = compile("BouncingBall");
-    view.update(cx, |w, cx| w.hear(again, cx));
+    view.update(cx, |w, cx| w.hear_last(again, cx));
     cx.run_until_parked();
     let target = |w: &HrwWindow| w.pointed_at().map(|p| p.target.clone());
     assert_eq!(
@@ -1038,7 +1071,7 @@ fn compile_with_library(model: &str) -> FromWorker {
 fn open_with_library(view: &Entity<HrwWindow>, model: &str, cx: &mut VisualTestContext) {
     let answer = compile_with_library(model);
     view.update(cx, |w, cx| w.open(Asked::File(specimen(model)), cx));
-    view.update(cx, |w, cx| w.hear(answer, cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
 }
 
@@ -1821,7 +1854,7 @@ fn a_link_waits_for_the_compile_it_needs() {
         if let FromWorker::Compiled { path, .. } = &mut answer {
             *path = asked;
         }
-        w.hear(answer, cx);
+        w.hear_last(answer, cx);
     });
     cx.run_until_parked();
     view.read_with(cx, |w, _| {
@@ -1982,7 +2015,7 @@ fn a_class_is_gone_to_and_come_back_from() {
                 definitions.clone(),
             )),
         };
-        view.update(cx, |w, cx| w.hear(answer, cx));
+        view.update(cx, |w, cx| w.hear_last(answer, cx));
         cx.run_until_parked();
     };
     let trail = |cx: &mut VisualTestContext| view.read_with(cx, |w, _| w.class_trail());
@@ -2006,7 +2039,7 @@ fn a_class_is_gone_to_and_come_back_from() {
     view.update(cx, |w, cx| w.go_to_class("No.Such", cx));
     view.update(cx, |w, cx| {
         let result = Err("not found".to_owned());
-        w.hear(
+        w.hear_last(
             FromWorker::DefTree {
                 name: "No.Such".to_owned(),
                 result,
@@ -2159,7 +2192,7 @@ fn a_report_is_exported_with_its_run() {
         hrw::worker::simulate_specimen(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
     });
     view.update(cx, |w, cx| {
-        w.hear(FromWorker::Simulated { path, result }, cx)
+        w.hear_last(FromWorker::Simulated { path, result }, cx)
     });
     let notice = |cx: &mut VisualTestContext| {
         view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
@@ -2264,7 +2297,7 @@ fn text_is_selected_and_copied() {
             depth: 0,
             model: None,
         };
-        w.hear(FromWorker::Log(entry), cx);
+        w.hear_last(FromWorker::Log(entry), cx);
     });
     cx.run_until_parked();
     let logged = view.read_with(cx, |w, _| w.log_text());
@@ -2371,7 +2404,7 @@ fn the_run_is_published_while_it_is_current() {
     assert!(!file.exists(), "a new run is going");
     view.update(cx, |w, cx| {
         let result = Err("stopped".to_owned());
-        w.hear(
+        w.hear_last(
             FromWorker::Simulated {
                 path: specimen("BouncingBall"),
                 result,
@@ -2403,7 +2436,7 @@ fn a_library_models_source_is_its_declaring_file() {
             .expect("the libraries");
         worker.compile_model_by_name(model, &|_| {})
     });
-    view.update(cx, |w, cx| w.hear(answer, cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
     let (panel, mark) = view.read_with(cx, |w, _| {
         let Some(Ok(panel)) = w.session.source.clone() else {
@@ -2514,7 +2547,7 @@ fn a_point_that_is_gone_is_dropped_out_loud() {
     if let FromWorker::Compiled { path, .. } = &mut answer {
         *path = specimen("BouncingBall");
     }
-    view.update(cx, |w, cx| w.hear(answer, cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
     assert_eq!(target(cx), None);
     let notice = view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned());
@@ -2538,7 +2571,7 @@ fn a_classs_rows_claim_nothing_of_the_model() {
         w.go_to_class("A.B", cx);
         // `h` is a variable of the model.
         let result = Ok((serde_json::json!({ "name": "h" }), Default::default()));
-        w.hear(
+        w.hear_last(
             FromWorker::DefTree {
                 name: "A.B".to_owned(),
                 result,
@@ -2619,7 +2652,7 @@ fn a_variables_class_is_one_click_away() {
     click(cx, "link:declaring-class");
     view.update(cx, |w, cx| {
         let result = Ok((serde_json::json!({ "name": class }), Default::default()));
-        w.hear(
+        w.hear_last(
             FromWorker::DefTree {
                 name: class.clone(),
                 result,
@@ -2712,7 +2745,7 @@ fn a_failed_run_says_why() {
     let path = specimen("BouncingBall");
     view.update(cx, |w, cx| {
         let result = Err("the solver gave up".to_owned());
-        w.hear(FromWorker::Simulated { path, result }, cx);
+        w.hear_last(FromWorker::Simulated { path, result }, cx);
     });
     cx.run_until_parked();
     inside(cx, "right", "run-error", "the reason");
@@ -2795,7 +2828,7 @@ fn reload_keeps_the_readers_place() {
     cx.run_until_parked();
     assert!(view.read_with(cx, |w, _| w.session.compiling));
     let again = compile("CartesianPendulum");
-    view.update(cx, |w, cx| w.hear(again, cx));
+    view.update(cx, |w, cx| w.hear_last(again, cx));
     cx.run_until_parked();
     view.read_with(cx, |w, _| {
         assert!(!w.session.compiling);
@@ -2893,7 +2926,7 @@ fn a_new_compile_leaves_the_class_view() {
             name: name.to_owned(),
             result: Ok((serde_json::json!({ "name": name }), Default::default())),
         };
-        view.update(cx, |w, cx| w.hear(answer, cx));
+        view.update(cx, |w, cx| w.hear_last(answer, cx));
         cx.run_until_parked();
     };
     let trail = |cx: &mut VisualTestContext| view.read_with(cx, |w, _| w.class_trail());
@@ -2930,7 +2963,7 @@ fn a_run_of_the_compile_before_is_dropped() {
             path: specimen("BouncingBall"),
             result: Err("the run of the compile before".to_owned()),
         };
-        w.hear(answer, cx);
+        w.hear_last(answer, cx);
     });
     cx.run_until_parked();
     view.read_with(cx, |w, _| {
@@ -2952,7 +2985,7 @@ fn a_late_page_does_not_take_a_links_goal() {
     view.update(cx, |w, cx| {
         w.open(Asked::File(specimen("BouncingBall")), cx);
         // The page is now being built, away from the window's thread.
-        w.hear(first, cx);
+        w.hear_last(first, cx);
         assert!(w.follow_link("hrw://load/CartesianPendulum/Dae/Tree", cx));
     });
     cx.run_until_parked();
@@ -2967,7 +3000,7 @@ fn a_late_page_does_not_take_a_links_goal() {
     if let FromWorker::Compiled { path, .. } = &mut answer {
         *path = asked;
     }
-    view.update(cx, |w, cx| w.hear(answer, cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
     view.read_with(cx, |w, _| {
         assert_eq!(w.tab(), Tab::Stage(StageKind::Dae));
@@ -3017,7 +3050,7 @@ fn a_recompile_forgets_where_a_name_was_found() {
     assert!(find(cx, "found:DAE").is_none());
     // Counted again when the compile comes.
     let again = compile("BouncingBall");
-    view.update(cx, |w, cx| w.hear(again, cx));
+    view.update(cx, |w, cx| w.hear_last(again, cx));
     cx.run_until_parked();
     bounds(cx, "found-in-source");
 }
@@ -3038,7 +3071,7 @@ fn a_name_the_edited_model_lacks_is_let_go_out_loud() {
     if let FromWorker::Compiled { path, .. } = &mut answer {
         *path = specimen("BouncingBall");
     }
-    view.update(cx, |w, cx| w.hear(answer, cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
     view.read_with(cx, |w, _| {
         assert_eq!(w.followed(), None);
@@ -3057,4 +3090,115 @@ fn a_link_to_a_view_the_model_lacks_says_so() {
     open(&view, "NonlinearLoop", cx);
     let notice = follow(&view, "hrw://stage/Events/PreLowering", cx).expect("a notice");
     assert!(notice.contains("has no PreLowering view"), "{notice}");
+}
+
+// ---- What the window says when something it relies on fails ----
+
+/// **A compiler thread that has stopped is said in the status line**, where the reader
+/// would otherwise see a compile that never ends.
+#[test]
+fn a_stopped_compiler_thread_is_said() {
+    let mut app = app(70);
+    let session = Session::with_worker(hrw::worker::Worker::disconnected());
+    let (view, cx) = app.add_window_view(|window, cx| HrwWindow::with_session(session, window, cx));
+    view.read_with(cx, |w, _| {
+        assert!(!w.status().contains("stopped"), "nothing was sent yet");
+    });
+    view.update(cx, |w, cx| {
+        w.open(Asked::File(specimen("BouncingBall")), cx)
+    });
+    let status = view.read_with(cx, |w, _| w.status());
+    assert!(status.contains("compiler thread has stopped"), "{status}");
+}
+
+/// A library model's source is a whole package file, so the window marks the line that
+/// declares the model and scrolls to it.
+#[test]
+fn a_library_model_opens_at_its_declaration() {
+    let mut app = app(71);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let name = "Lib.BouncingBall";
+    let text = std::fs::read_to_string(specimen("BouncingBall")).expect("the specimen");
+    let declared = 250u32;
+    let package = format!("{}{text}", "\n".repeat(declared as usize - 1));
+    let mut answer = compile("BouncingBall");
+    let FromWorker::Compiled {
+        path,
+        library_source,
+        ..
+    } = &mut answer
+    else {
+        panic!("a compile");
+    };
+    *path = PathBuf::from(name);
+    *library_source = Some(hrw::worker::LibrarySource {
+        uri: "Lib.mo".to_owned(),
+        text: Ok(package),
+        decl_line: Some(declared),
+    });
+    view.update(cx, |w, cx| {
+        w.open(Asked::Library(name.to_owned()), cx);
+        w.hear_last(answer, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(declared));
+    bounds(cx, &format!("source-line:{declared}"));
+    assert!(
+        find(cx, "source-line:1").is_none(),
+        "scrolled to the declaration"
+    );
+}
+
+/// A breakpoint link followed while a live run waits for its own breakpoint is refused
+/// out loud: both are asked for in the same file, and one would replace the other.
+#[test]
+fn a_breakpoint_link_waits_for_a_live_run_to_arm() {
+    let mut app = app(72);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "NonlinearLoop", cx);
+    click(cx, "tab:Structural");
+    click(cx, "tab:view:MatchingAnim");
+    click(cx, "button:debug");
+    assert_eq!(live_state(&view, cx), hrw::LiveState::Arming);
+    let notice = follow(&view, "hrw://breakpoint/decision", cx).expect("a notice");
+    assert!(notice.contains("still arming"), "{notice}");
+    // Let the run go and end, so the breakpoint file is left as it was.
+    vs_code_replies(NOT_ARMED);
+    until(cx, "the run ends", |cx| {
+        view.read_with(cx, |w, _| {
+            w.notice().is_some_and(|n| !n.contains("still arming"))
+        })
+    });
+}
+
+/// A live run that cannot start says so: here the compile made a DAE but its structural
+/// report is missing, so there is no matrix to match on.
+#[test]
+fn a_live_run_that_cannot_start_says_so() {
+    let mut app = app(73);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    let mut answer = compile("NonlinearLoop");
+    let FromWorker::Compiled { stages, .. } = &mut answer else {
+        panic!("a compile");
+    };
+    stages.structural.value = None;
+    view.update(cx, |w, cx| {
+        w.open(Asked::File(specimen("NonlinearLoop")), cx);
+        w.hear_last(answer, cx);
+    });
+    cx.run_until_parked();
+    view.update(cx, |w, cx| w.debug(hrw::live_debug::LiveKind::Matching, cx));
+    vs_code_replies(NOT_ARMED);
+    until(cx, "the window gives up", |cx| {
+        view.read_with(cx, |w, _| w.notice().is_some())
+    });
+    let notice = view.read_with(cx, |w, _| w.notice().map(str::to_owned));
+    assert_eq!(
+        notice.as_deref(),
+        Some("The live run could not be started.")
+    );
 }

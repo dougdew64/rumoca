@@ -12,7 +12,8 @@ use hrw::compiled::Compiled;
 use hrw::live_debug::{LiveKind, LiveReplay};
 use hrw::simulation_view::ReportSimulation;
 use hrw::worker::{
-    DEFAULT_SIM_T_END, FromWorker, LogEntry, Outcome, StageBundle, StageKind, ToWorker, Worker,
+    Answer, DEFAULT_SIM_T_END, FromWorker, LogEntry, Outcome, StageBundle, StageKind, ToWorker,
+    Worker,
 };
 use serde_json::Value;
 
@@ -127,14 +128,20 @@ pub struct Session {
     /// `None`: whatever the model declares.
     pub tolerance: Option<f64>,
     tracing: bool,
+    /// How many requests have been sent to the worker: the number of the last one. The
+    /// worker numbers what it receives the same way (`hrw::worker::Answer`).
+    sent: u64,
+    /// The number of the compile request of the model on screen.
+    compile_request: u64,
+    /// The number of the request of the run now going.
+    run_request: u64,
 }
 
 impl Session {
     /// Start the worker and load the Modelica libraries. `wake` is called on the
     /// worker's thread whenever an answer is waiting.
     pub fn start(libraries: Vec<PathBuf>, wake: impl Fn() + Send + 'static) -> Self {
-        let mut session = Self::without_worker();
-        session.worker = Some(Worker::spawn_waking(wake));
+        let mut session = Self::with_worker(Worker::spawn_waking(wake));
         session.load_libraries(libraries);
         session
     }
@@ -144,6 +151,14 @@ impl Session {
         self.libraries = "Loading the Modelica libraries\u{2026}".to_owned();
         self.loading_libraries = true;
         self.send(ToWorker::SetLibraries(roots));
+    }
+
+    /// A session that talks to this worker. Tests use it to hand in one that has died
+    /// ([`Worker::disconnected`]).
+    pub fn with_worker(worker: Worker) -> Self {
+        let mut session = Self::without_worker();
+        session.worker = Some(worker);
+        session
     }
 
     /// A session whose answers the caller supplies.
@@ -166,6 +181,9 @@ impl Session {
             t_end: DEFAULT_SIM_T_END,
             tolerance: None,
             tracing: false,
+            sent: 0,
+            compile_request: 0,
+            run_request: 0,
         }
     }
 
@@ -179,14 +197,18 @@ impl Session {
         self.send(ToWorker::SetTracing(on));
     }
 
-    fn send(&mut self, message: ToWorker) {
+    /// Send a request, and return its number. Counted with no worker too, so a test
+    /// numbers its answers as the worker would.
+    fn send(&mut self, message: ToWorker) -> u64 {
+        self.sent += 1;
         if let Some(worker) = &mut self.worker {
             worker.send(message);
         }
+        self.sent
     }
 
     /// The next answer waiting, if any.
-    pub fn next_answer(&self) -> Option<FromWorker> {
+    pub fn next_answer(&self) -> Option<Answer> {
         self.worker.as_ref()?.try_recv()
     }
 
@@ -207,13 +229,13 @@ impl Session {
         self.ran = None;
         self.source = None;
         self.source_text = None;
-        match &asked {
+        self.compile_request = match &asked {
             Asked::File(path) => {
                 self.read_source(path);
-                self.send(ToWorker::Compile(path.clone()));
+                self.send(ToWorker::Compile(path.clone()))
             }
             Asked::Library(name) => self.send(ToWorker::CompileLibraryModel(name.clone())),
-        }
+        };
         self.asked = Some(asked);
     }
 
@@ -262,7 +284,7 @@ impl Session {
         self.run = Run::Going;
         self.ran = None;
         self.run_settings = (self.t_end, self.tolerance);
-        self.send(ToWorker::Simulate {
+        self.run_request = self.send(ToWorker::Simulate {
             path: asked.id(),
             model,
             t_end: self.t_end,
@@ -274,12 +296,26 @@ impl Session {
     /// Run a phase of the compiled model live, with a breakpoint or without.
     pub fn run_live(&mut self, kind: LiveKind, armed: bool) -> Option<LiveReplay> {
         let compiled = self.compiled.clone()?;
-        LiveReplay::start(kind, &compiled, armed, |message| self.send(message))
+        LiveReplay::start(kind, &compiled, armed, |message| {
+            self.send(message);
+        })
     }
 
     /// Ask for a class's IR; `FromWorker::DefTree` answers.
     pub fn ask_for_class(&mut self, name: &str) {
         self.send(ToWorker::OpenDef(name.to_owned()));
+    }
+
+    /// The number of the last request sent.
+    pub fn sent(&self) -> u64 {
+        self.sent
+    }
+
+    /// Take in an answer to the last request sent. Tests that supply the worker's
+    /// answers themselves use it; the window takes numbered ones ([`Self::hear`]).
+    pub fn hear_last(&mut self, message: FromWorker) -> Option<PageJob> {
+        let request = self.sent;
+        self.hear(Answer { request, message })
     }
 
     /// Is this answer about the model on screen? One for a model since replaced is not.
@@ -288,8 +324,14 @@ impl Session {
     }
 
     /// Take in one answer. Returns the page to build when a compile has finished.
-    pub fn hear(&mut self, answer: FromWorker) -> Option<PageJob> {
-        match answer {
+    ///
+    /// **An answer is matched to its request by number, and to its model by path.**
+    /// The path alone once let a compile be taken for the one after it: a model opened
+    /// again while it is still compiling has the same path.
+    pub fn hear(&mut self, answer: Answer) -> Option<PageJob> {
+        let Answer { request, message } = answer;
+        let this_compile = request == self.compile_request;
+        match message {
             FromWorker::Libraries(result) => {
                 self.loading_libraries = false;
                 self.libraries = match result {
@@ -301,25 +343,30 @@ impl Session {
                 // Copied into the crash file's buffer as it arrives, so a crash report
                 // carries the compile's log.
                 hrw::diagnostics::record_log(entry.level.label(), &entry.message);
-                // A line about another model is from a compile or run started before
-                // this model was opened: the log was cleared then, and it belongs to
-                // none of what is on screen. A line about no model is kept.
+                // A line about a model, written for a request sent before this model
+                // was opened (even the same model, opened again), belongs to none of
+                // what is on screen: the log was cleared then. A line about no model,
+                // such as the libraries', is kept.
                 let about_this_model = match &entry.model {
-                    Some(model) => self.is_current(model),
+                    Some(model) => request >= self.compile_request && self.is_current(model),
                     None => true,
                 };
                 if about_this_model {
                     self.log.push(entry);
                 }
             }
-            FromWorker::CompileProgress { path, stages } if self.is_current(&path) => {
+            FromWorker::CompileProgress { path, stages }
+                if this_compile && self.is_current(&path) =>
+            {
                 self.stages = stage_states(&stages);
             }
             // Only the run this session is waiting for. The path alone is not enough: a
             // model compiled again (Ctrl+R) keeps its path, and the run started before
             // that belongs to the compile before.
             FromWorker::Simulated { path, result }
-                if self.is_current(&path) && self.run == Run::Going =>
+                if request == self.run_request
+                    && self.is_current(&path)
+                    && self.run == Run::Going =>
             {
                 let run = ReportSimulation {
                     result,
@@ -332,7 +379,7 @@ impl Session {
                 let Ok(compiled) = Compiled::from_message(answer) else {
                     return None;
                 };
-                if !self.is_current(&compiled.path) {
+                if !this_compile || !self.is_current(&compiled.path) {
                     return None;
                 }
                 self.compiling = false;
@@ -440,9 +487,9 @@ mod tests {
     #[test]
     fn library_loading_is_reported() {
         let mut session = Session::without_worker();
-        session.hear(FromWorker::Libraries(Ok(12)));
+        session.hear_last(FromWorker::Libraries(Ok(12)));
         assert!(session.libraries.contains("12"), "{}", session.libraries);
-        session.hear(FromWorker::Libraries(Err("no such folder".to_owned())));
+        session.hear_last(FromWorker::Libraries(Err("no such folder".to_owned())));
         assert!(session.libraries.contains("no such folder"));
     }
 
@@ -456,9 +503,9 @@ mod tests {
             path: path.into(),
             stages: StageBundle::default(),
         };
-        session.hear(progress("/other.mo"));
+        session.hear_last(progress("/other.mo"));
         assert!(session.stages.is_empty());
-        session.hear(progress("/one.mo"));
+        session.hear_last(progress("/one.mo"));
         assert_eq!(session.stages.len(), StageKind::COMPILATION.len());
         assert!(session.compiling);
         assert!(!session.can_simulate());
@@ -480,11 +527,56 @@ mod tests {
                 model: model.map(PathBuf::from),
             })
         };
-        session.hear(line(Some("/old.mo"), "from the model before"));
-        session.hear(line(Some("/one.mo"), "about this model"));
-        session.hear(line(None, "about no model"));
+        session.hear_last(line(Some("/old.mo"), "from the model before"));
+        session.hear_last(line(Some("/one.mo"), "about this model"));
+        session.hear_last(line(None, "about no model"));
         let kept: Vec<&str> = session.log.iter().map(|e| e.message.as_str()).collect();
         assert_eq!(kept, ["about this model", "about no model"]);
+    }
+
+    /// **A model opened again while it is still compiling takes only the second
+    /// compile's answers.** Both have the same path, so only the request number tells
+    /// the first compile's log lines and progress from the second's.
+    #[test]
+    fn a_model_opened_again_takes_only_its_second_compiles_answers() {
+        let mut session = Session::without_worker();
+        session.open(Asked::File("/one.mo".into()));
+        let first = session.sent();
+        session.open(Asked::File("/one.mo".into()));
+        let second = session.sent();
+        assert!(second > first);
+        let line = |request: u64, message: &str| Answer {
+            request,
+            message: FromWorker::Log(hrw::worker::LogEntry {
+                elapsed_secs: 0.0,
+                level: hrw::worker::LogLevel::Info,
+                message: message.to_owned(),
+                depth: 0,
+                model: Some("/one.mo".into()),
+            }),
+        };
+        let progress = |request: u64| Answer {
+            request,
+            message: FromWorker::CompileProgress {
+                path: "/one.mo".into(),
+                stages: StageBundle::default(),
+            },
+        };
+        session.hear(line(first, "from the first compile"));
+        session.hear(progress(first));
+        assert!(
+            session.log.is_empty(),
+            "the first compile's line is dropped"
+        );
+        assert!(
+            session.stages.is_empty(),
+            "the first compile's progress is dropped"
+        );
+        session.hear(line(second, "from the second compile"));
+        session.hear(progress(second));
+        let kept: Vec<&str> = session.log.iter().map(|e| e.message.as_str()).collect();
+        assert_eq!(kept, ["from the second compile"]);
+        assert_eq!(session.stages.len(), StageKind::COMPILATION.len());
     }
 
     /// A file that cannot be read says so where its source would be.
@@ -504,7 +596,7 @@ mod tests {
     fn a_run_nobody_waits_for_is_dropped() {
         let mut session = Session::without_worker();
         session.open(Asked::File("/one.mo".into()));
-        session.hear(FromWorker::Simulated {
+        session.hear_last(FromWorker::Simulated {
             path: "/one.mo".into(),
             result: Err("the run of the compile before".to_owned()),
         });

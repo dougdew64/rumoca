@@ -1070,4 +1070,53 @@ mod tests {
         assert_eq!(levels(50.0, 20.0), 3, "60 px of name over 20 px columns");
         assert_eq!(levels(10_000.0, 16.0), MOST_LEVELS);
     }
+
+    /// **Every name fits in the margin made for it**, measured with real text shaping:
+    /// row names in the margin's width, column names in the lines above. A larger text
+    /// size is measured again rather than read from the last measurement, and a camera
+    /// too far out for names leaves only the narrow margin.
+    #[test]
+    fn every_name_fits_in_its_margin() {
+        let shaping = std::sync::Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("DejaVu Sans"));
+        let dispatcher = gpui::TestDispatcher::new(1);
+        let mut app = gpui::TestAppContext::build_with_text_system(dispatcher, None, shaping);
+        let page = fixture::page(MODEL);
+        let mut picture = incidence(&page);
+        let cx = app.add_empty_window();
+        let mut widths = Vec::new();
+        cx.update(|window, _| {
+            for text in [1.0, 2.0] {
+                picture.text = text;
+                picture.measure_names(window);
+                let width = |name: &SharedString| {
+                    f32::from(shape_name(name, rgb(theme::WEAK), text, window).width)
+                };
+                let scale = NAMES_FROM * text;
+                let margin = picture.margin(scale);
+                for name in &picture.row_names {
+                    assert!(
+                        width(name) + NAME_GAP <= margin.width + 1e-3,
+                        "row name {name} is wider than its margin {}",
+                        margin.width
+                    );
+                }
+                let lines = levels(picture.name_widths.columns, scale);
+                assert!(lines < MOST_LEVELS, "this model's names need no clamp");
+                for name in &picture.column_names {
+                    assert!(
+                        width(name) + NAME_SPACING <= lines as f32 * scale + 1e-3,
+                        "column name {name} overlaps the next one on its line"
+                    );
+                }
+                assert_eq!(margin.height, lines as f32 * LEVEL * text + NAME_GAP);
+                let too_far = picture.margin(scale * 0.5);
+                assert_eq!(too_far, size(NO_NAMES_MARGIN, NO_NAMES_MARGIN));
+                widths.push(margin.width);
+            }
+        });
+        assert!(
+            widths[1] > widths[0] * 1.5,
+            "twice the text is measured again: {widths:?}"
+        );
+    }
 }

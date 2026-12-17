@@ -129,12 +129,12 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**83 modules, 83,811 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**83 modules, 83,969 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 10,759 |
-| `worker.rs` | 7,345 |
+| `worker/tests.rs` | 10,878 |
+| `worker.rs` | 7,384 |
 | `doc_citations.rs` | 5,846 |
 | `bridge.rs` | 5,225 |
 | `compile_report.rs` | 4,800 |
@@ -216,7 +216,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **83,811** |
+| **total** | **83,969** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -284,7 +284,7 @@ Two channels, one in each direction:
 | Direction | Type | Purpose |
 |-----------|------|---------|
 | UI → Worker | `Sender<ToWorker>` | Commands: Compile, Simulate, SetLibraries, OpenDef, SetTracing |
-| Worker → UI | `Sender<FromWorker>` | Results: Log, CompileProgress, Compiled, Simulated, DefOpened, LibrariesLoaded |
+| Worker → UI | `Sender<Answer>` | Results (`FromWorker`: Log, CompileProgress, Compiled, Simulated, DefTree, Libraries), each numbered by the request it answers |
 
 The worker is started with `Worker::spawn_waking(wake)`, and calls `wake` after
 sending each result, so the window wakes even if the user isn't interacting. The
@@ -292,12 +292,18 @@ window then takes the messages with `Worker::try_recv` (non-blocking) and hands
 each to the `Session` (`gpui/src/session.rs`). *(The egui window polled each frame
 and was woken by `ctx.request_repaint()`.)*
 
+**Answers are numbered (2026-12-17).** The worker handles requests one at a time, in
+the order sent, and numbers each answer by its request (1 for the first message it
+received). The `Session` counts what it sends the same way, so it takes only the
+answers to the compile and the run it is waiting for. The path could not tell them
+apart: a model opened again while it compiles keeps its path.
+
 ### The `Worker` struct
 
 ```rust
 pub struct Worker {
     tx: Sender<ToWorker>,       // Send commands to the worker
-    rx: Receiver<FromWorker>,   // Receive results from the worker
+    rx: Receiver<Answer>,       // Receive results from the worker, numbered
 }
 ```
 
