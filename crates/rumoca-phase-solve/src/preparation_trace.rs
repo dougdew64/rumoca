@@ -21,6 +21,8 @@
 //! the same run performed. A caller wanting the whole preparation opens both.
 //!
 //! [`take_capture`] drains and closes; a scope should wrap one model.
+//! [`capture`] runs a closure inside a scope and closes it however the closure
+//! ends, panics included; prefer it to the bare pair.
 
 use std::cell::RefCell;
 
@@ -29,6 +31,7 @@ use rumoca_ir_dae as dae;
 /// One of the source transforms run before structural preparation, in the
 /// order `prepare_with_input_policy` runs them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SourceTransform {
     /// Reads of evaluable parameters replaced by their settled values.
     FoldEvaluableParameters,
@@ -107,6 +110,7 @@ impl DaeShape {
 
 /// Which way state selection prepared the system.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SelectionRoute {
     /// The source holds a redundant loop closure, so the formal selection was
     /// built directly and the per-state reducer did not run.
@@ -154,6 +158,7 @@ pub struct RewrittenEquation {
 
 /// One observed step of solve preparation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SolvePreparationEvent {
     /// One source transform ran on a system of shape `before`; `after` is the
     /// shape it produced, or `None` when it changed nothing.
@@ -215,6 +220,28 @@ pub fn take_capture() -> Vec<SolvePreparationEvent> {
     CAPTURE
         .with(|capture| capture.borrow_mut().take())
         .unwrap_or_default()
+}
+
+/// **Run `run` inside a capture scope** and return its result with what the
+/// scope recorded.
+///
+/// The scope closes however `run` ends — with it the owner-map scope a transform
+/// opens, as [`take_capture`] closes it — so a panic inside the run leaves
+/// nothing recording on this thread. Scopes do not nest: a scope already open
+/// is restarted empty, as [`start_capture`] does, and is closed on return.
+pub fn capture<R>(run: impl FnOnce() -> R) -> (R, Vec<SolvePreparationEvent>) {
+    /// Closes the scope when dropped by an unwinding panic.
+    struct CloseOnUnwind;
+    impl Drop for CloseOnUnwind {
+        fn drop(&mut self) {
+            let _ = take_capture();
+        }
+    }
+    start_capture();
+    let close = CloseOnUnwind;
+    let result = run();
+    std::mem::forget(close);
+    (result, take_capture())
 }
 
 fn capturing() -> bool {
@@ -371,6 +398,28 @@ mod tests {
             None,
             "no owner-map scope outlives the capture"
         );
+    }
+
+    /// **A panic inside a scope leaves no scope open**, neither the capture nor the
+    /// owner-map scope a transform opened before it failed.
+    #[test]
+    fn a_panic_inside_a_scope_closes_it() {
+        let unwound = std::panic::catch_unwind(|| {
+            capture(|| {
+                begin_transform();
+                route(SelectionRoute::ReducerAccepted);
+                panic!("the transform failed inside the scope");
+            })
+        });
+        assert!(unwound.is_err());
+        assert!(!capturing(), "the scope outlived the panic");
+        assert_eq!(
+            rumoca_phase_structural::preparation_trace::take_owner_maps(),
+            None,
+            "the owner-map scope outlived the panic"
+        );
+        route(SelectionRoute::ReducerAccepted);
+        assert!(take_capture().is_empty());
     }
 
     #[test]

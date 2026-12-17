@@ -23,6 +23,7 @@ use rumoca_phase_structural::{
 
 use crate::lower::typed_functions::formal_stages::lower_state_selection_stages;
 use crate::preparation_trace::{self as trace, SelectionRoute};
+use rumoca_phase_structural::preparation_trace::{self as structural_trace, FormalChart};
 
 use evaluation::TrialPoint;
 use preferences::{executes_preferred_basis, integrates_preferred_value, prefer_or_retain};
@@ -515,12 +516,17 @@ fn basis_names(source: dae::DaeView<'_>, basis: &[(u32, usize, u32)]) -> Vec<Str
 
 /// Inline the after-index-reduction calls of a prepared candidate, report its
 /// formal-scope alias classes, and apply the formal quotient.
+///
+/// Every caller hands the result on as the selection's primary chart, so a
+/// preparation trace labels this quotient [`FormalChart::Primary`].
 fn quotient_formal_candidate(
     candidate: PreparedDae<'_>,
 ) -> Result<(PreparedDae<'_>, AliasQuotientReport), StructuralError> {
-    let candidate = inline_formal_calls(candidate)?;
-    let report = formal_alias_quotient_report(&candidate);
-    Ok((quotient_formal_aliases(candidate)?, report))
+    structural_trace::preparing_chart(FormalChart::Primary, || {
+        let candidate = inline_formal_calls(candidate)?;
+        let report = formal_alias_quotient_report(&candidate);
+        Ok((quotient_formal_aliases(candidate)?, report))
+    })
 }
 
 /// The generated state a formal selection finalized `system` with and, per
@@ -633,13 +639,18 @@ fn prepare_alternate_charts(
     alternates
         .selections
         .iter()
-        .map(
-            |selection| match prepare_alternate_chart(formal, selection) {
+        .enumerate()
+        .map(|(position, selection)| {
+            let chart = FormalChart::Alternate(position);
+            let prepared = structural_trace::preparing_chart(chart, || {
+                prepare_alternate_chart(formal, selection)
+            });
+            match prepared {
                 Ok(prepared) => Ok(Some(prepared)),
                 Err(_) if exchange => Ok(None),
                 Err(error) => Err(error),
-            },
-        )
+            }
+        })
         .collect()
 }
 

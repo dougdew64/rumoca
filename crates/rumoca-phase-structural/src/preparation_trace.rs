@@ -51,6 +51,13 @@
 //! 10 GB. [`start_capture`] keeps every step, as it always has;
 //! [`start_capture_with`] keeps steps only where a caller will read them. The
 //! outcomes, incidences and reduction records are kept either way.
+//!
+//! # Scopes close
+//!
+//! [`capture`] and [`capture_with`] run a closure inside a scope and close it
+//! however the closure ends, panics included, so a failed run cannot leave this
+//! thread recording into every later one. Prefer them to the bare
+//! [`start_capture`] / [`take_capture`] pair.
 
 use std::cell::RefCell;
 
@@ -66,6 +73,7 @@ use crate::{
 /// Each variant names one call site; together they are every place structural
 /// preparation analyses a system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum AnalysisContext {
     /// The first analysis of the system preparation was given.
     Source,
@@ -130,8 +138,25 @@ pub struct CapturedIncidenceRow {
     pub owner: Option<usize>,
 }
 
+/// Which chart of a state selection a formal-derivative alias quotient prepared.
+///
+/// State selection prepares its primary chart and, beside it, any alternate
+/// charts a chart exchange may switch to, and the formal quotient runs on each,
+/// so one preparation can record several `FormalDerivatives` quotients. This
+/// names the one each run belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum FormalChart {
+    /// The primary chart: the system state selection hands on to be integrated.
+    Primary,
+    /// The alternate chart at this position of the selection's alternates,
+    /// prepared beside the primary.
+    Alternate(usize),
+}
+
 /// One observed step of structural preparation.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum PreparationEvent {
     /// One structural analysis — matching, BLT and tearing — and its result.
     StructuralAnalysis {
@@ -155,8 +180,12 @@ pub enum PreparationEvent {
         /// `Source` before state selection, `FormalDerivatives` after it.
         scope: AliasQuotientScope,
         /// Every class the quotient considered: those it collapsed, and those it
-        /// left unchanged with the reason.
+        /// left unchanged with the reason. Read from the plan the quotient applied.
         report: AliasQuotientReport,
+        /// The state-selection chart this quotient prepared, when its caller named
+        /// one ([`preparing_chart`]); `None` for the `Source` quotient and for a
+        /// formal quotient run outside a named chart.
+        chart: Option<FormalChart>,
     },
 }
 
@@ -179,6 +208,7 @@ thread_local! {
 /// reduction record and alias quotient is kept whatever this says. See the
 /// module's *Cost* section for why the steps are the part worth choosing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StepCapture {
     /// Every analysis keeps its steps.
     #[default]
@@ -221,6 +251,71 @@ pub fn start_capture() {
 pub fn start_capture_with(steps: StepCapture) {
     STEPS.with(|slot| *slot.borrow_mut() = steps);
     CAPTURE.with(|capture| *capture.borrow_mut() = Some(Vec::new()));
+}
+
+/// **Run `run` inside a capture scope keeping every analysis's steps**, and
+/// return its result with what the scope recorded. See [`capture_with`].
+pub fn capture<R>(run: impl FnOnce() -> R) -> (R, Vec<PreparationEvent>) {
+    capture_with(StepCapture::All, run)
+}
+
+/// **Run `run` inside a capture scope keeping steps as `steps` says**, and
+/// return its result with what the scope recorded.
+///
+/// The scope closes however `run` ends: if it panics, the scope is closed while
+/// the panic unwinds, so no later run on this thread is recorded into an
+/// abandoned buffer. Scopes do not nest: a scope already open is restarted
+/// empty, as [`start_capture_with`] does, and is closed on return.
+pub fn capture_with<R>(steps: StepCapture, run: impl FnOnce() -> R) -> (R, Vec<PreparationEvent>) {
+    /// Closes the scope when dropped by an unwinding panic.
+    struct CloseOnUnwind;
+    impl Drop for CloseOnUnwind {
+        fn drop(&mut self) {
+            let _ = take_capture();
+        }
+    }
+    start_capture_with(steps);
+    let close = CloseOnUnwind;
+    let result = run();
+    std::mem::forget(close);
+    (result, take_capture())
+}
+
+thread_local! {
+    /// The chart a formal quotient run now prepares, named by [`preparing_chart`].
+    static CHART: std::cell::Cell<Option<FormalChart>> = const { std::cell::Cell::new(None) };
+}
+
+/// **Run `run` as the preparation of state-selection chart `chart`**: a
+/// formal-derivative alias quotient recorded inside it carries
+/// `chart: Some(chart)`.
+///
+/// Only the label of recorded events changes; `run` computes exactly what it
+/// would otherwise. The previous label is restored however `run` ends.
+pub fn preparing_chart<R>(chart: FormalChart, run: impl FnOnce() -> R) -> R {
+    /// Restores the label in force before this call.
+    struct Restore(Option<FormalChart>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CHART.with(|slot| slot.set(self.0));
+        }
+    }
+    let _restore = Restore(CHART.with(|slot| slot.replace(Some(chart))));
+    run()
+}
+
+/// Record one applied alias quotient, labelled with the chart it prepared when
+/// it is a formal quotient run under [`preparing_chart`].
+pub(crate) fn emit_alias_quotient(scope: AliasQuotientScope, report: AliasQuotientReport) {
+    let chart = match scope {
+        AliasQuotientScope::FormalDerivatives => CHART.with(std::cell::Cell::get),
+        AliasQuotientScope::Source => None,
+    };
+    emit(PreparationEvent::AliasQuotient {
+        scope,
+        report,
+        chart,
+    });
 }
 
 /// Does the open scope keep the steps of an analysis under `context`?
@@ -339,6 +434,7 @@ pub(crate) fn capturing() -> bool {
 /// matching, say — needs each step as it is taken, so this carries the same
 /// records one at a time, with the boundaries that tell analyses apart.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum LiveStep<'a> {
     /// An analysis is starting; every [`LiveStep::Analysis`] until the next
     /// `AnalysisBegin` belongs to it.
@@ -466,7 +562,11 @@ fn render_row(view: dae::DaeView<'_>, equation: &EquationRef) -> Option<String> 
     }
 }
 
-fn capture_incidence<'dae>(
+/// An incidence as the trace records it: owned rows, labelled and rendered by the
+/// installed renderers. Public so an observer can record an incidence it built
+/// itself (a projection of a prepared system) in exactly the form a captured analysis
+/// carries, rather than through a second writer that could drift from this one.
+pub fn capture_incidence<'dae>(
     view: dae::DaeView<'dae>,
     incidence: &Incidence<'dae>,
 ) -> CapturedIncidence {
@@ -506,7 +606,78 @@ mod tests {
         PreparationEvent::AliasQuotient {
             scope: AliasQuotientScope::Source,
             report: AliasQuotientReport::default(),
+            chart: None,
         }
+    }
+
+    /// **A panic inside a scope leaves no scope open**: the scope closes while the
+    /// panic unwinds, and with it the step policy, so nothing later on this
+    /// thread is recorded.
+    #[test]
+    fn a_panic_inside_a_scope_closes_it() {
+        let unwound = std::panic::catch_unwind(|| {
+            capture_with(StepCapture::None, || {
+                emit(empty_quotient());
+                panic!("the run failed inside the scope");
+            })
+        });
+        assert!(unwound.is_err());
+        assert!(!capturing(), "the scope outlived the panic");
+        assert!(
+            step_policy_is_default(),
+            "the step policy outlived the panic"
+        );
+        emit(empty_quotient());
+        assert!(take_capture().is_empty());
+    }
+
+    fn step_policy_is_default() -> bool {
+        STEPS.with(|slot| *slot.borrow() == StepCapture::All)
+    }
+
+    #[test]
+    fn a_scope_returns_the_result_and_what_it_recorded() {
+        let (result, events) = capture(|| {
+            emit(empty_quotient());
+            7
+        });
+        assert_eq!((result, events.len()), (7, 1));
+        assert!(!capturing());
+    }
+
+    /// A formal quotient is labelled with the chart named around it, and the label
+    /// ends with the call, panics included; a `Source` quotient is never labelled.
+    #[test]
+    fn a_formal_quotient_carries_the_chart_named_around_it() {
+        let chart_of = |event: &PreparationEvent| match event {
+            PreparationEvent::AliasQuotient { chart, .. } => *chart,
+            other => panic!("expected an alias quotient, got {other:?}"),
+        };
+        let formal = AliasQuotientScope::FormalDerivatives;
+        let ((), events) = capture(|| {
+            preparing_chart(FormalChart::Alternate(0), || {
+                emit_alias_quotient(formal, AliasQuotientReport::default());
+                emit_alias_quotient(AliasQuotientScope::Source, AliasQuotientReport::default());
+            });
+            preparing_chart(FormalChart::Primary, || {
+                emit_alias_quotient(formal, AliasQuotientReport::default());
+            });
+            emit_alias_quotient(formal, AliasQuotientReport::default());
+            let _ = std::panic::catch_unwind(|| {
+                preparing_chart(FormalChart::Primary, || panic!("inside a chart"))
+            });
+            emit_alias_quotient(formal, AliasQuotientReport::default());
+        });
+        assert_eq!(
+            events.iter().map(chart_of).collect::<Vec<_>>(),
+            [
+                Some(FormalChart::Alternate(0)),
+                None,
+                Some(FormalChart::Primary),
+                None,
+                None
+            ]
+        );
     }
 
     #[test]

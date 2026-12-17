@@ -4,7 +4,7 @@ use std::fmt;
 
 use rumoca_ir_dae as dae;
 
-use super::{AliasPlan, AliasRefusal, alias_classes, member_facts, quotient_class, representative};
+use super::{AliasRefusal, DerivedQuotient, derive_quotient};
 
 /// One eliminated member and the sign it reads its representative with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,50 +75,51 @@ pub(in super::super) fn report_in(
     model: &dae::Dae,
     scope: super::QuotientScope,
 ) -> AliasQuotientReport {
-    model.inspect(|view| {
-        let members = member_facts(view);
-        let name = |ordinal: u32| {
-            view.variable_id(ordinal as usize)
-                .and_then(|id| view.variable(id))
-                .map(|variable| variable.name().to_string())
-                .unwrap_or_default()
-        };
-        let classes = alias_classes(view, &members, scope)
-            .iter()
-            .map(|class| match representative(class, &members) {
-                Err(reason) => AliasClassReport::Unchanged {
-                    members: class.members.iter().copied().map(name).collect(),
-                    reason,
-                },
-                Ok(representative) => {
-                    let mut plan = AliasPlan {
-                        substitutions: vec![None; view.variable_count()],
-                        ..AliasPlan::default()
-                    };
-                    quotient_class(class, representative, &members, &mut plan);
-                    let (eliminated, retained): (Vec<u32>, Vec<u32>) = class
-                        .members
-                        .iter()
-                        .copied()
-                        .filter(|member| *member != representative)
-                        .partition(|member| plan.substitutions[*member as usize].is_some());
-                    AliasClassReport::Quotiented {
-                        representative: name(representative),
-                        eliminated: eliminated
-                            .into_iter()
-                            .map(|member| AliasMemberReport {
-                                name: name(member),
-                                negated: plan.substitutions[member as usize]
-                                    .is_some_and(|substitution| substitution.negated),
-                            })
-                            .collect(),
-                        retained_states: retained.into_iter().map(name).collect(),
-                    }
+    model.inspect(|view| report_of(view, &derive_quotient(view, scope)))
+}
+
+/// Name one derived application of the quotient: each class as its plan
+/// quotients it — eliminated members and their signs read from the plan's own
+/// substitutions — or unchanged with its reason.
+pub(super) fn report_of(view: dae::DaeView<'_>, derived: &DerivedQuotient) -> AliasQuotientReport {
+    let name = |ordinal: u32| {
+        view.variable_id(ordinal as usize)
+            .and_then(|id| view.variable(id))
+            .map(|variable| variable.name().to_string())
+            .unwrap_or_default()
+    };
+    let substitutions = &derived.plan.substitutions;
+    let classes = derived
+        .classes
+        .iter()
+        .map(|(class, chosen)| match *chosen {
+            Err(reason) => AliasClassReport::Unchanged {
+                members: class.members.iter().copied().map(name).collect(),
+                reason,
+            },
+            Ok(representative) => {
+                let (eliminated, retained): (Vec<u32>, Vec<u32>) = class
+                    .members
+                    .iter()
+                    .copied()
+                    .filter(|member| *member != representative)
+                    .partition(|member| substitutions[*member as usize].is_some());
+                AliasClassReport::Quotiented {
+                    representative: name(representative),
+                    eliminated: eliminated
+                        .into_iter()
+                        .map(|member| AliasMemberReport {
+                            name: name(member),
+                            negated: substitutions[member as usize]
+                                .is_some_and(|substitution| substitution.negated),
+                        })
+                        .collect(),
+                    retained_states: retained.into_iter().map(name).collect(),
                 }
-            })
-            .collect();
-        AliasQuotientReport { classes }
-    })
+            }
+        })
+        .collect();
+    AliasQuotientReport { classes }
 }
 
 impl fmt::Display for AliasRefusal {

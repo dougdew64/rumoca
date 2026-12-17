@@ -349,9 +349,11 @@ pub struct PreparedRuntime {
 /// before it lowers, so a caller that prepares and then integrates is refused
 /// exactly where a caller of the combined entry would be.
 ///
-/// **`opts.solver_mode` is not consulted.** This always lowers as `Auto` does;
-/// the `Bdf` path lowers differently (its overrides are applied separately), so
-/// a caller passing another mode would observe a run that mode never makes. Use
+/// **Only `SimSolverMode::Auto` is accepted.** This always lowers as `Auto`
+/// does; the `Bdf` path lowers differently (its overrides are applied
+/// separately), so a caller passing another mode would observe a run that mode
+/// never makes. Any other mode is refused with
+/// [`SimulationDiagnosticError::RuntimePreparation`] before any lowering. Use
 /// [`simulate_with_optional_step_records`] to run a chosen mode.
 #[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
 pub fn prepare_runtime_observed(
@@ -360,6 +362,7 @@ pub fn prepare_runtime_observed(
     observe: impl FnMut(&rumoca_phase_solve::LoweredSolveModel<'_>),
 ) -> Result<PreparedRuntime, SimulationDiagnosticError> {
     backend_options::validate(opts)?;
+    refuse_non_auto_preparation(opts)?;
     let (artifact, execution_backend) =
         solve_lowering::lower_runtime_fmi_artifact_observed(dae_model, opts, observe)?;
     Ok(PreparedRuntime {
@@ -374,8 +377,9 @@ pub fn prepare_runtime_observed(
 /// The integration half of [`simulate_with_optional_step_records`]'s `Auto`
 /// arm. `opts` should be the options the runtime was prepared with; the
 /// integrator choice is made here, from the artifact, exactly as the combined
-/// entry makes it, and `opts.solver_mode` is not consulted (see
-/// [`prepare_runtime_observed`]).
+/// entry makes it. A `solver_mode` other than `Auto` is refused, as
+/// [`prepare_runtime_observed`] refuses it, because this would integrate under
+/// `Auto` selection regardless.
 #[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
 pub fn simulate_prepared_runtime_with_optional_step_records(
     runtime: PreparedRuntime,
@@ -389,6 +393,7 @@ pub fn simulate_prepared_runtime_with_optional_step_records(
 > {
     use rumoca_solver::fmi_me::step_observation::MeStepRecorder;
 
+    refuse_non_auto_preparation(opts)?;
     let PreparedRuntime {
         artifact,
         execution_backend,
@@ -415,6 +420,28 @@ pub fn simulate_prepared_runtime_with_optional_step_records(
                 .map(|result| (result, None))
         }
     }
+}
+
+/// Refuse a split `Auto` entry asked to honour a mode it cannot.
+///
+/// [`prepare_runtime_observed`] and
+/// [`simulate_prepared_runtime_with_optional_step_records`] lower and integrate
+/// as `Auto` does whatever `opts.solver_mode` says, so any other mode would be
+/// silently replaced by `Auto`'s run. Refusing makes that impossible rather
+/// than documented.
+#[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
+fn refuse_non_auto_preparation(opts: &SimOptions) -> Result<(), SimulationDiagnosticError> {
+    if opts.solver_mode == SimSolverMode::Auto {
+        return Ok(());
+    }
+    Err(SimulationDiagnosticError::RuntimePreparation {
+        message: format!(
+            "the prepared-runtime entry runs only Auto integrator selection, but solver mode \
+             {:?} was requested; use simulate_with_optional_step_records to run a chosen mode",
+            opts.solver_mode
+        ),
+        span: None,
+    })
 }
 
 /// Simulate one already-constructed correlated FMI component, dispatching by

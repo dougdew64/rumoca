@@ -52,6 +52,41 @@ fn a_prepared_runtime_integrates_exactly_as_the_combined_entry() {
     );
 }
 
+#[test]
+fn the_split_entry_refuses_a_mode_it_cannot_honour() {
+    let model = compile(OSCILLATOR, "PreparedOscillator");
+    for mode in [
+        SimSolverMode::Bdf,
+        SimSolverMode::RkLike,
+        SimSolverMode::VelImplicit,
+        SimSolverMode::FixedStep,
+    ] {
+        let opts = SimOptions {
+            solver_mode: mode,
+            ..auto_options()
+        };
+        let mut observed = false;
+        let refused = crate::prepare_runtime_observed(&model, &opts, |_| observed = true);
+        assert!(
+            matches!(
+                refused,
+                Err(crate::SimulationDiagnosticError::RuntimePreparation { .. })
+            ),
+            "{mode:?}: preparation must refuse, not run Auto in its place",
+        );
+        assert!(!observed, "{mode:?}: refused before any lowering");
+
+        let runtime = crate::prepare_runtime_observed(&model, &auto_options(), |_| {}).unwrap();
+        assert!(
+            matches!(
+                crate::simulate_prepared_runtime_with_optional_step_records(runtime, &opts),
+                Err(crate::SimulationDiagnosticError::RuntimePreparation { .. })
+            ),
+            "{mode:?}: integration must refuse, not run Auto in its place",
+        );
+    }
+}
+
 /// The split entry against the **unobserved** run, `simulate_with_diagnostics`.
 ///
 /// [`a_prepared_runtime_integrates_exactly_as_the_combined_entry`] compares the
@@ -59,16 +94,22 @@ fn a_prepared_runtime_integrates_exactly_as_the_combined_entry() {
 /// the split entry, so it cannot see the split drift from what an ordinary
 /// caller gets. This compares it with the entry no observation touches.
 ///
-/// Both models take `Auto`'s BDF path. The RK-like fallback (an unavailable
-/// initial BDF linearization) is not exercised: two models built to trigger it
-/// (a kink at the start value, a singular algebraic sensitivity) still selected
-/// BDF, and the suites reach the RK-like host only by requesting it.
+/// Two models take `Auto`'s BDF path and one its RK-like fallback:
+/// `UndefinedInitialLinearization` is upstream's own trigger
+/// (`auto_selects_explicit_host_for_undefined_initial_directional_derivative`),
+/// whose initial BDF linearization is unavailable, so `select_auto_integrator`
+/// returns `RkLike` and the split entry must integrate it as the unobserved
+/// run does.
 #[test]
 fn the_split_entry_integrates_exactly_as_the_unobserved_run() {
     let mut paths = Vec::new();
     for (source, name) in [
         (OSCILLATOR, "PreparedOscillator"),
         (ALIASED_DECAY, "AliasedDecay"),
+        (
+            UNDEFINED_INITIAL_LINEARIZATION,
+            "UndefinedInitialLinearization",
+        ),
     ] {
         let model = compile(source, name);
         let opts = auto_options();
@@ -91,10 +132,26 @@ fn the_split_entry_integrates_exactly_as_the_unobserved_run() {
     // reports none), so this pins which path was compared.
     assert_eq!(
         paths,
-        vec![("PreparedOscillator", true), ("AliasedDecay", true)],
-        "each model must take the BDF path",
+        vec![
+            ("PreparedOscillator", true),
+            ("AliasedDecay", true),
+            ("UndefinedInitialLinearization", false),
+        ],
+        "the first two models must take the BDF path, the third the RK-like one",
     );
 }
+
+/// `root^3 = x` at `x = 0`: a finite value with an infinite sensitivity, so
+/// the initial BDF linearization is unavailable and `Auto` selects RK-like.
+const UNDEFINED_INITIAL_LINEARIZATION: &str = r#"
+model UndefinedInitialLinearization
+  Real x(start = 0, fixed = true);
+  output Real root;
+equation
+  root^3 = x;
+  der(x) = root;
+end UndefinedInitialLinearization;
+"#;
 
 const ALIASED_DECAY: &str = r#"
 model AliasedDecay
@@ -326,6 +383,9 @@ fn the_live_listener_hears_exactly_the_captured_preparation() {
                 }
             }
             LiveStep::Reduction(record) => heard.reductions.push(format!("{record:?}")),
+            // `LiveStep` is `#[non_exhaustive]`; a step this test does not
+            // compare is not heard.
+            _ => {}
         }
     })));
     let _ = crate::prepare_runtime_observed(&model, &auto_options(), |_| {});
