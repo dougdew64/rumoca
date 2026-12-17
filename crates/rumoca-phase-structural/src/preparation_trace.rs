@@ -114,15 +114,17 @@ pub struct CapturedIncidenceRow {
     pub id: String,
     /// [`crate::equation_label`] of the row.
     pub label: String,
-    /// The installed renderer's text for the equation, if one is installed
-    /// (see [`set_equation_renderer`]).
+    /// The installed renderer's text for the equation that owns this row, if one is
+    /// installed: [`set_equation_renderer`]'s for a residual equation,
+    /// [`set_family_renderer`]'s for a structured family.
     pub text: Option<String>,
     /// Column indices of the unknowns this row mentions, ascending.
     pub unknowns: Vec<usize>,
     /// The ordinal, in `continuous_owners()` order, of the residual equation or
     /// structured family that owns this row in the analysed system. A row is not an
-    /// owner: a family or an array-valued residual owns several rows, so `id`'s
-    /// number is an owner ordinal only while every earlier owner owns one row. The
+    /// owner: a structured family owns several rows (a residual equation is one
+    /// scalar row), so `id`'s number is an owner ordinal only while every earlier
+    /// owner owns one row. The
     /// analysed system is rebuilt during preparation and gone afterwards, so this is
     /// the only place the mapping can be read. `None` if the row resolves to no owner.
     pub owner: Option<usize>,
@@ -236,6 +238,26 @@ pub(crate) fn keeps_steps(context: AnalysisContext) -> bool {
 /// cannot change the analysis.
 pub fn set_equation_renderer(renderer: Option<EquationRenderer>) {
     RENDERER.with(|slot| *slot.borrow_mut() = renderer);
+}
+
+/// Renders one structured equation family of the system being analysed.
+pub type FamilyRenderer =
+    Box<dyn for<'dae> Fn(dae::DaeView<'dae>, dae::StructuredFamilyView<'dae>) -> Option<String>>;
+
+thread_local! {
+    /// Optional renderer for captured incidence rows a structured family owns.
+    static FAMILY_RENDERER: RefCell<Option<FamilyRenderer>> = const { RefCell::new(None) };
+}
+
+/// Install (or with `None`, remove) a renderer for the incidence rows a structured
+/// family owns.
+///
+/// The companion of [`set_equation_renderer`], for the owners it cannot reach: a
+/// family has no continuous-equation index. Called with the analysed system's view
+/// and the family, under the same terms; its result is stored as
+/// [`CapturedIncidenceRow::text`] for each of the family's rows.
+pub fn set_family_renderer(renderer: Option<FamilyRenderer>) {
+    FAMILY_RENDERER.with(|slot| *slot.borrow_mut() = renderer);
 }
 
 /// Render one continuous equation of `view` with the installed renderer, if one is
@@ -424,78 +446,56 @@ pub(crate) fn emit_failed_incidence(context: AnalysisContext, error: &Structural
     });
 }
 
-/// Render the equation owning incidence row `equation` with `render`.
+/// Render the equation owning incidence row `equation` with the installed renderers.
 ///
-/// An [`EquationRef`] is a scalar row and the renderer takes a continuous-equation
-/// index (see [`set_equation_renderer`]): the two differ once a structured family or
-/// an array-valued residual owns several rows. So the row is resolved to its owner
-/// first, as [`crate::equation_label`] does. A family has no continuous-equation
-/// index and is not rendered.
-fn render_row(
-    render: &EquationRenderer,
-    view: dae::DaeView<'_>,
-    equation: &EquationRef,
-) -> Option<String> {
+/// An [`EquationRef`] is a scalar row and the equation renderer takes a
+/// continuous-equation index (see [`set_equation_renderer`]): the two differ once a
+/// structured family owns several rows. So the row is
+/// resolved to its owner first, as [`crate::equation_label`] does. A family has no
+/// continuous-equation index; it goes to the family renderer
+/// ([`set_family_renderer`]), and is not rendered when none is installed.
+fn render_row(view: dae::DaeView<'_>, equation: &EquationRef) -> Option<String> {
     match view.continuous_owner_for_scalar_row(equation.0)? {
-        dae::ContinuousOwnerView::Residual { id, .. } => render(view, id.index() as usize),
-        dae::ContinuousOwnerView::Structured { .. } => None,
+        dae::ContinuousOwnerView::Residual { id, .. } => render_equation(view, id.index() as usize),
+        dae::ContinuousOwnerView::Structured { family, .. } => FAMILY_RENDERER.with(|renderer| {
+            renderer
+                .borrow()
+                .as_ref()
+                .and_then(|render| render(view, family))
+        }),
     }
-}
-
-/// A continuous owner's arena identity: which arena, and its index there.
-fn owner_key(owner: dae::ContinuousOwnerView<'_>) -> (bool, usize) {
-    match owner {
-        dae::ContinuousOwnerView::Residual { id, .. } => (false, id.index() as usize),
-        dae::ContinuousOwnerView::Structured { id, .. } => (true, id.index() as usize),
-    }
-}
-
-/// Each continuous owner's ordinal in `continuous_owners()` order, by identity.
-fn owner_ordinals(view: dae::DaeView<'_>) -> std::collections::HashMap<(bool, usize), usize> {
-    view.continuous_owners()
-        .enumerate()
-        .map(|(ordinal, owner)| (owner_key(owner), ordinal))
-        .collect()
 }
 
 fn capture_incidence<'dae>(
     view: dae::DaeView<'dae>,
     incidence: &Incidence<'dae>,
 ) -> CapturedIncidence {
-    // The row → owner mapping is Rumoca's own (`continuous_owner_for_scalar_row`);
-    // the ordinal is the owner's position among `continuous_owners()`.
-    let ordinals = owner_ordinals(view);
-    RENDERER.with(|renderer| {
-        let renderer = renderer.borrow();
-        let rows = incidence
-            .eq_unknowns
+    let rows = incidence
+        .eq_unknowns
+        .iter()
+        .zip(&incidence.equation_refs)
+        .map(|(columns, equation)| {
+            let mut unknowns = columns.to_vec();
+            unknowns.sort_unstable();
+            CapturedIncidenceRow {
+                id: equation.to_string(),
+                label: crate::equation_label(view, equation),
+                text: render_row(view, equation),
+                unknowns,
+                // Rumoca's own row → owner mapping, as an ordinal among
+                // `continuous_owners()`.
+                owner: view.continuous_owner_index_for_scalar_row(equation.0),
+            }
+        })
+        .collect();
+    CapturedIncidence {
+        unknowns: incidence
+            .unknowns
             .iter()
-            .zip(&incidence.equation_refs)
-            .map(|(columns, equation)| {
-                let mut unknowns = columns.to_vec();
-                unknowns.sort_unstable();
-                CapturedIncidenceRow {
-                    id: equation.to_string(),
-                    label: crate::equation_label(view, equation),
-                    text: renderer
-                        .as_ref()
-                        .and_then(|render| render_row(render, view, equation)),
-                    unknowns,
-                    owner: view
-                        .continuous_owner_for_scalar_row(equation.0)
-                        .and_then(|owner| ordinals.get(&owner_key(owner)).copied()),
-                }
-            })
-            .collect();
-        CapturedIncidence {
-            unknowns: incidence
-                .unknowns
-                .iter()
-                .map(|unknown| crate::unknown_label(view, *unknown))
-                .collect(),
-            rows,
-        }
-    })
+            .map(|unknown| crate::unknown_label(view, *unknown))
+            .collect(),
+        rows,
+    }
 }
 
 #[cfg(test)]
@@ -569,5 +569,80 @@ mod tests {
         start_capture_with(StepCapture::None);
         assert!(!keeps_steps(AnalysisContext::Source));
         let _ = take_capture();
+    }
+
+    /// `0 = 0`, then a family of three rows, then `0 = 0`: five scalar rows, three
+    /// owners.
+    fn residual_family_residual() -> dae::Dae {
+        use rumoca_core::{ComprehensionScalarView, SourceMap, Span};
+        let binder = rumoca_core::StructuredIndexBinder {
+            provenance: rumoca_core::IndexBinderProvenance::Generated,
+            id: 0,
+            display_name: "i".to_owned(),
+            lower: 1,
+            upper: 3,
+            step: 1,
+        };
+        let one_to_three = rumoca_core::StructuredIndexDomain {
+            binders: vec![binder],
+        };
+        let mut sources = SourceMap::new();
+        let file = sources.add("rows.mo", "equation 0 = 0;");
+        let at = dae::DaeProvenance::source(Span::from_offsets(file, 9, 14)).unwrap();
+        dae::Dae::construct(sources, |model| {
+            let zero = model.expressions(|expressions| {
+                expressions.at(at).literal(dae::DaeLiteral::Real(0.0))
+            })?;
+            let domain = model.domains(|domains| domains.structured(one_to_three, at))?;
+            model.continuous(|equations| {
+                let view = ComprehensionScalarView::BinderSubstitution;
+                equations.value_equation(at, zero)?;
+                equations.structured_family(at, domain, view, |family| family.body(zero))?;
+                equations.value_equation(at, zero)?;
+                Ok(())
+            })
+        })
+        .unwrap()
+    }
+
+    /// **Each row is rendered through its owner**: a row after a family is its
+    /// residual's, not the equation with the row's number, and a family's rows are
+    /// the family renderer's, or nothing when none is installed.
+    #[test]
+    fn a_row_is_rendered_by_the_renderer_of_its_owner() {
+        let model = residual_family_residual();
+        let rows = |model: &dae::Dae| -> Vec<Option<String>> {
+            model.inspect(|view| {
+                (0..6)
+                    .map(|row| render_row(view, &EquationRef(row)))
+                    .collect()
+            })
+        };
+        set_equation_renderer(Some(Box::new(|_, index| Some(format!("equation {index}")))));
+        let without_families = rows(&model);
+        set_family_renderer(Some(Box::new(|_, family| {
+            Some(format!("family of {}", family.scalar_rows()))
+        })));
+        let with_families = rows(&model);
+        set_family_renderer(None);
+        set_equation_renderer(None);
+        let equation = |index: usize| Some(format!("equation {index}"));
+        let family = Some("family of 3".to_owned());
+        assert_eq!(
+            with_families,
+            [
+                equation(0),
+                family.clone(),
+                family.clone(),
+                family,
+                equation(1),
+                None
+            ],
+            "row 5 is past the last row"
+        );
+        assert_eq!(
+            without_families,
+            [equation(0), None, None, None, equation(1), None]
+        );
     }
 }

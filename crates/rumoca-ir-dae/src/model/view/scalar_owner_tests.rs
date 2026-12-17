@@ -116,6 +116,34 @@ fn assert_mixed_row_owners(dae: &Dae) {
     });
 }
 
+/// Each owner's row range and each row's owner ordinal are the two directions of
+/// the same mapping: an empty family owns no rows, a family of 3 x 2 bodies owns six.
+#[test]
+fn owner_row_ranges_and_row_owner_ordinals_agree() {
+    let dae = mixed_owners(&[
+        Some((0, 1)),
+        None,
+        Some((3, 2)),
+        Some((0, 1)),
+        None,
+        Some((0, 1)),
+    ]);
+    dae.inspect(|view| {
+        let ranges: Vec<_> = (0..view.continuous_owner_count())
+            .map(|index| view.continuous_owner_scalar_rows(index).unwrap())
+            .collect();
+        assert_eq!(ranges, [0..0, 0..1, 1..7, 7..7, 7..8, 8..8]);
+        assert!(view.continuous_owner_scalar_rows(6).is_none());
+        for (index, rows) in ranges.iter().enumerate() {
+            for row in rows.clone() {
+                assert_eq!(view.continuous_owner_index_for_scalar_row(row), Some(index));
+            }
+        }
+        assert_eq!(view.continuous_owner_index_for_scalar_row(8), None);
+        assert_eq!(view.continuous_owner_index_for_scalar_row(usize::MAX), None);
+    });
+}
+
 #[test]
 fn scalar_owner_lookup_preserves_mixed_family_boundaries_and_wire_replay() {
     let dae = mixed_owners(&[

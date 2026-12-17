@@ -138,10 +138,11 @@ pub struct RewrittenEquation {
     pub owner: usize,
     /// The first scalar row it occupies in that system: the `k` a structural
     /// `EquationRef` (`f_x[k]`) names. Equal to `owner` only while every earlier
-    /// owner is one scalar row; a structured family or an array-valued residual
-    /// owns several. The system exists only during preparation, so the row is
-    /// recorded here rather than recomputed by a reader. `None` if an earlier
-    /// owner's scalar count could not be read.
+    /// owner is one scalar row: a residual equation is one, a structured family
+    /// owns as many as its domain has points times its bodies (none for an empty
+    /// one). The system exists only during preparation, so the row is recorded here
+    /// rather than recomputed by a reader. `None` only if `owner` is not an owner of
+    /// that system.
     pub row: Option<usize>,
     /// The owner of the transform's input it was rebuilt from.
     pub source_owner: usize,
@@ -273,26 +274,15 @@ fn compose_owner_maps(maps: Vec<Vec<usize>>, output: &dae::Dae) -> Option<Vec<us
         .collect()
 }
 
-/// Each continuous owner's first scalar row, in owner order: the running sum of the
-/// owners' scalar rows, by the rule `lower::continuous_scalar_row_count` uses. Once an
-/// owner's count cannot be read, it and every later owner are `None` rather than a
-/// guess.
+/// Each continuous owner's first scalar row, in owner order: the start of the rows
+/// `continuous_owner_for_scalar_row` maps back to it, so the `k` a structural
+/// `EquationRef` names for that owner by construction.
 fn first_rows(model: &dae::Dae) -> Vec<Option<usize>> {
     model.inspect(|view| {
-        let mut next = Some(0usize);
-        view.continuous_owners()
+        (0..view.continuous_owner_count())
             .map(|owner| {
-                let first = next;
-                let rows = match owner {
-                    dae::ContinuousOwnerView::Residual { equation, .. } => view
-                        .expression(equation.residual())
-                        .and_then(|expression| expression.value_type().scalar_count()),
-                    dae::ContinuousOwnerView::Structured { family, .. } => {
-                        Some(family.scalar_rows() as usize)
-                    }
-                };
-                next = next.zip(rows).and_then(|(at, rows)| at.checked_add(rows));
-                first
+                view.continuous_owner_scalar_rows(owner)
+                    .map(|rows| rows.start)
             })
             .collect()
     })
@@ -388,6 +378,49 @@ mod tests {
         assert!(take_capture().is_empty());
         route(SelectionRoute::ReducerAccepted);
         assert!(take_capture().is_empty());
+    }
+
+    /// `i in 1:upper`, one binder.
+    fn one_to(upper: i64) -> rumoca_core::StructuredIndexDomain {
+        let binder = rumoca_core::StructuredIndexBinder {
+            provenance: rumoca_core::IndexBinderProvenance::Generated,
+            id: 0,
+            display_name: "i".to_owned(),
+            lower: 1,
+            upper,
+            step: 1,
+        };
+        rumoca_core::StructuredIndexDomain {
+            binders: vec![binder],
+        }
+    }
+
+    /// **An owner's row is where its rows start, and a family moves every later one.**
+    /// `0 = 0`, an empty family, a family of three rows, `0 = 0`: the last residual is
+    /// owner 3 but row 4, and the empty family shares its start with the family after it.
+    #[test]
+    fn each_owners_first_row_counts_the_rows_before_it() {
+        use rumoca_core::{ComprehensionScalarView, SourceMap, Span};
+        let mut sources = SourceMap::new();
+        let file = sources.add("rows.mo", "equation 0 = 0;");
+        let at = dae::DaeProvenance::source(Span::from_offsets(file, 9, 14)).unwrap();
+        let model = dae::Dae::construct(sources, |model| {
+            let zero = model.expressions(|expressions| {
+                expressions.at(at).literal(dae::DaeLiteral::Real(0.0))
+            })?;
+            let empty = model.domains(|domains| domains.structured(one_to(0), at))?;
+            let three = model.domains(|domains| domains.structured(one_to(3), at))?;
+            model.continuous(|equations| {
+                let view = ComprehensionScalarView::BinderSubstitution;
+                equations.value_equation(at, zero)?;
+                equations.structured_family(at, empty, view, |family| family.body(zero))?;
+                equations.structured_family(at, three, view, |family| family.body(zero))?;
+                equations.value_equation(at, zero)?;
+                Ok(())
+            })
+        })
+        .unwrap();
+        assert_eq!(first_rows(&model), [Some(0), Some(1), Some(1), Some(4)]);
     }
 
     #[test]
