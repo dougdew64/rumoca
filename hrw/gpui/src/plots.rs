@@ -327,6 +327,14 @@ impl Plots {
         }
     }
 
+    /// Move every plot through time by `by` pixels of this panel's width: positive shows
+    /// later times, as a scroll bar moved right would. The width of the span stays the same.
+    fn move_in_time(&mut self, panel: Panel, by: f32) {
+        let width = f64::from(f32::from(self.areas[panel as usize].get().size.width).max(1.0));
+        let shift = f64::from(by) / width * (self.x.1 - self.x.0);
+        self.x = (self.x.0 + shift, self.x.1 + shift);
+    }
+
     /// What the pointer is on, in HRW's words.
     fn readout(&self) -> Option<(Panel, Point<Pixels>, String)> {
         let (panel, at) = self.pointer?;
@@ -399,8 +407,14 @@ impl Plots {
             .size_full()
             .cursor_crosshair()
             .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
-                let dy = f32::from(e.delta.pixel_delta(px(20.0)).y);
-                this.zoom(panel, e.position, f64::from(-dy * 0.004).exp());
+                let delta = e.delta.pixel_delta(px(20.0));
+                let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
+                match scroll_meaning(dx, dy, e.modifiers.shift) {
+                    Scroll::Zoom(dy) => {
+                        this.zoom(panel, e.position, f64::from(-dy * 0.004).exp());
+                    }
+                    Scroll::Move(by) => this.move_in_time(panel, by),
+                }
                 cx.stop_propagation();
                 cx.notify();
             }))
@@ -618,6 +632,32 @@ fn solver_label(steps: &[SolverStep], panel: Panel, t: f64, y: f64) -> String {
     }
 }
 
+/// What one scroll does to the plots.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Scroll {
+    /// Zoom by this vertical scroll, in pixels.
+    Zoom(f32),
+    /// Move through time by this many pixels; positive shows later times.
+    Move(f32),
+}
+
+/// A scroll's meaning, from its sideways and up/down parts in pixels (GPUI's signs: a
+/// negative part shows what is right of or below the view, as in a scrolling page).
+///
+/// Up/down zooms. A mostly sideways scroll moves through time, as a touchpad swipe does
+/// on a page. With Shift held, any scroll moves through time, so a plain mouse wheel can
+/// too; some systems turn Shift and the wheel into a sideways scroll themselves, so either
+/// part is taken.
+fn scroll_meaning(dx: f32, dy: f32, shift: bool) -> Scroll {
+    if shift {
+        Scroll::Move(-if dx.abs() > dy.abs() { dx } else { dy })
+    } else if dx.abs() > dy.abs() {
+        Scroll::Move(-dx)
+    } else {
+        Scroll::Zoom(dy)
+    }
+}
+
 /// Round tick positions inside a span: steps of 1, 2 or 5 times a power of ten.
 pub fn ticks(span: Span, about: usize) -> Vec<f64> {
     let raw = (span.1 - span.0) / about.max(1) as f64;
@@ -818,6 +858,50 @@ mod tests {
         assert!(drawn.contains(&[4_321.0, 9.0]), "the spike survives");
         assert!(drawn.len() <= 4 * 102, "and little else: {}", drawn.len());
         assert_eq!(thinned(&points[..50], (0.0, 49.0), 800.0).len(), 50);
+    }
+
+    /// Up/down zooms; sideways, or anything with Shift, moves through time.
+    #[test]
+    fn a_sideways_scroll_moves_through_time() {
+        assert_eq!(scroll_meaning(0.0, -30.0, false), Scroll::Zoom(-30.0));
+        assert_eq!(scroll_meaning(-30.0, 2.0, false), Scroll::Move(30.0));
+        assert_eq!(scroll_meaning(0.0, -30.0, true), Scroll::Move(30.0));
+        assert_eq!(scroll_meaning(-30.0, 0.0, true), Scroll::Move(30.0));
+    }
+
+    /// Moving through time keeps the span's width, shifts every plot alike, and can reach
+    /// the end of a long run that is zoomed in on its start.
+    #[test]
+    fn moving_through_time_reaches_the_end_of_the_run() {
+        let simulation = json!({
+            "simulated": true,
+            "times": [0.0, 300.0],
+            "series": [{ "name": "n", "color": "#ffffff", "values": [1.0, 2.0],
+                         "segments": [[0, 2]] }],
+            "x_span": [0.0, 300.0],
+        });
+        let mut plots = Plots::new(&simulation).expect("a run");
+        plots.areas[0].set(Bounds::new(
+            point(px(0.0), px(0.0)),
+            size(px(600.0), px(200.0)),
+        ));
+        plots.x = (0.0, 30.0);
+        let near = |got: Span, want: Span| {
+            assert!(
+                (got.0 - want.0).abs() < 1e-9 && (got.1 - want.1).abs() < 1e-9,
+                "{got:?} is not {want:?}"
+            );
+        };
+        for _ in 0..45 {
+            plots.move_in_time(Panel::Trajectories, 60.0); // 3 s a time
+        }
+        near(plots.x, (135.0, 165.0));
+        for _ in 0..45 {
+            plots.move_in_time(Panel::Trajectories, 60.0);
+        }
+        near(plots.x, (270.0, 300.0)); // the last 30 s are on screen
+        plots.move_in_time(Panel::Trajectories, -600.0);
+        near(plots.x, (240.0, 270.0)); // and back
     }
 
     /// A jump and a value that is not a number both break the line.

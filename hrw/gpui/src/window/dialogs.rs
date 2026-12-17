@@ -465,7 +465,8 @@ const USING_HRW: [(&str, &str); 7] = [
     (
         "Pictures",
         "In a matrix or a graph, drag to move, scroll to zoom, and double-click to see it \
-         whole. Plots work the same way, and their legend turns curves on and off.",
+         whole. Plots work the same way, and their legend turns curves on and off. In a \
+         plot, a sideways scroll (or Shift with the wheel) moves through time.",
     ),
 ];
 
