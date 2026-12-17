@@ -34,7 +34,7 @@ pub struct ReportSimulation {
 /// range and `hrw://simulate/<seconds>` is checked against it; a link accepting what the
 /// slider cannot show, or refusing what it can, is a contradiction a reader meets rather
 /// than a test. `the_simulate_link_and_the_slider_share_one_range` pins them together.
-pub const SIM_T_END_RANGE: std::ops::RangeInclusive<f64> = 0.1..=20.0;
+pub const SIM_T_END_RANGE: std::ops::RangeInclusive<f64> = 0.1..=300.0;
 
 /// The tolerances the Simulation pane offers, as powers of ten.
 ///

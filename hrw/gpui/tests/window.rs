@@ -2767,7 +2767,7 @@ fn the_runs_settings_can_be_changed() {
         track.center(),
         point(track.right() + px(50.0), track.center().y),
     );
-    assert_eq!(view.read_with(cx, |w, _| w.session.t_end), 20.0);
+    assert_eq!(view.read_with(cx, |w, _| w.session.t_end), 300.0);
     click(cx, "button:tolerance");
     click(cx, "tolerance:1e-8");
     assert_eq!(view.read_with(cx, |w, _| w.session.tolerance), Some(1e-8));
