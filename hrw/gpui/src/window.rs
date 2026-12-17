@@ -211,6 +211,10 @@ pub struct HrwWindow {
     export_after_run: bool,
     /// The view `view.json` was last written for, and of which page.
     published: Option<(String, String)>,
+    /// How many writes of the stage files are going now.
+    stage_writes_going: u32,
+    /// The model whose stage files were last written.
+    stages_written: Option<String>,
     focus: FocusHandle,
     /// Draw as if the desktop had said this, for pictures; `None` asks the desktop.
     pretend: Option<Decorations>,
@@ -230,13 +234,19 @@ impl HrwWindow {
         // The worker answers on its own thread, and calls `wake` after each answer. The
         // channel carries that call to this thread; the task below takes the answers in.
         let (wake, mut woken) = mpsc::unbounded::<()>();
-        let settings = Settings::read(&Settings::file());
+        let (settings, unreadable) = Settings::read(&Settings::file());
         let session = Session::start(settings.libraries.clone(), move || {
             let _ = wake.unbounded_send(());
         });
         let mut this = Self::with_session(session, window, cx);
         this.settings = settings;
         this.settings_file = Some(Settings::file());
+        // **A task.** `cx.spawn` runs an `async` block on this window's own thread, a piece
+        // at a time: at each `.await` it gives the thread back to drawing, and it goes on
+        // when what it waits for is ready. So it can use the window's state between waits
+        // with no lock. `this` is a weak handle, because the window may close meanwhile;
+        // `this.update(…)` fails then, and the task ends. `.detach()` lets it run on by
+        // itself rather than end when the returned handle is dropped.
         cx.spawn(async move |this, cx| {
             while woken.next().await.is_some() {
                 let taken_in = this.update(cx, |this, cx| {
@@ -254,6 +264,10 @@ impl HrwWindow {
         this.watch_requests(cx);
         if let Some(path) = first {
             this.open(Asked::File(path), cx);
+        }
+        // After `open`, which clears the status line.
+        if unreadable.is_some() {
+            this.notice = unreadable;
         }
         this
     }
@@ -306,6 +320,8 @@ impl HrwWindow {
             goal: None,
             export_after_run: false,
             published: None,
+            stage_writes_going: 0,
+            stages_written: None,
             focus,
             pretend: None,
         }
@@ -324,20 +340,37 @@ impl HrwWindow {
         self.tab
     }
 
+    /// Open a model and compile it, or compile the one on screen again.
     pub fn open(&mut self, asked: Asked, cx: &mut Context<Self>) {
-        // Reading the same model again keeps the reader's place in it.
-        if self.session.asked.as_ref() != Some(&asked) {
+        let same_model = self.session.asked.as_ref() == Some(&asked);
+        hrw::diagnostics::record_action("specimen", asked.id().display().to_string());
+        self.session.open(asked);
+        self.forget_model(same_model, cx);
+        cx.notify();
+    }
+
+    /// Drop everything the window holds about the compile that was on screen, once a new
+    /// one has been asked for. `same_model`: it is the same model compiled again, so the
+    /// reader's place in it (tab, sub-tabs, trees, point, followed name) is kept.
+    ///
+    /// **One function, on purpose.** Every field below once showed the last compile's
+    /// result beside the new one when a copy of this list forgot it (a class view, a text
+    /// selection, a link's goal). A new field that belongs to a compile is added here.
+    fn forget_model(&mut self, same_model: bool, cx: &mut Context<Self>) {
+        if !same_model {
             self.tab = Tab::Log;
             self.views.clear();
             self.trees.clear();
-            self.forget_point();
             self.follow(None, cx);
             self.find.state = Default::default();
+            self.forget_point(cx);
         }
-        self.notice = None;
+        // Where the followed name is, and how often, was found in the last compile. Until
+        // the new one comes, the source claims no count, not even "none".
+        self.find.state.invalidate();
+        self.find.state.source_known = false;
         self.goal = None;
         self.export_after_run = false;
-        hrw::diagnostics::record_action("specimen", asked.id().display().to_string());
         self.source_mark = None;
         self.stay_on_log = false;
         self.plots = None;
@@ -345,11 +378,14 @@ impl HrwWindow {
         self.log_area = Area::new(log::LOG_AREA);
         self.log_entries_taken = 0;
         self.log_longest = 0;
-        self.write_run(None);
+        // The status line is cleared, unless the old run's file could not be taken away.
+        self.notice = self.write_run(None);
         self.end_live();
         self.drop_views();
-        self.session.open(asked);
-        cx.notify();
+        // A class's IR, shown or asked for, was read for the last compile.
+        self.leave_classes();
+        // Selected text holds the last compile's lines; copying it would give those.
+        Selection::clear(cx);
     }
 
     /// Take in one of the worker's answers.
@@ -388,8 +424,12 @@ impl HrwWindow {
         }
         if was_running && self.session.run != Run::Going {
             let ran = self.session.ran.clone();
-            self.write_run(ran.as_ref().and_then(|ran| ran.result.as_ref().ok()));
+            let unwritten = self.write_run(ran.as_ref().and_then(|ran| ran.result.as_ref().ok()));
             self.run_ended(cx);
+            // Said after `run_ended`, whose report would otherwise replace it.
+            if let Some(problem) = unwritten {
+                self.notice = Some(both(problem, self.notice.take()));
+            }
         }
         self.take_in_log();
         cx.notify();
@@ -397,36 +437,76 @@ impl HrwWindow {
 
     /// Keep the bridge's `simulation.json` in step with the run: there is one exactly when
     /// the model on screen has a finished, successful run. Claude reads runs there, and the
-    /// last model's would pass for this one's.
-    fn write_run(&mut self, run: Option<&hrw::worker::SimData>) {
+    /// last model's would pass for this one's. Returns what to say in the status line when
+    /// the file could not be written; the caller says it, beside whatever else it says.
+    fn write_run(&self, run: Option<&hrw::worker::SimData>) -> Option<String> {
         let body = run.map(|run| run.to_bridge_json(run.t_end));
-        if let Err(problem) = bridge::write_stages(&[("simulation", body.as_ref())]) {
-            self.notice = Some(format!("The run was not written for Claude: {problem}"));
-        }
+        let written = bridge::write_stages(&[("simulation", body.as_ref())]);
+        written
+            .err()
+            .map(|problem| format!("The run was not written for Claude: {problem}"))
     }
 
     /// Build the page's data away from this thread, so a large model does not freeze the
     /// window, then show it.
     fn build_page(&mut self, job: PageJob, cx: &mut Context<Self>) {
         let of = job.compiled.clone();
-        let building = cx.background_spawn(async move {
-            // Each stage's result, where Claude can read and compare them.
-            let written = bridge::write_stages(&job.compiled.stages.as_stage_pairs());
-            (job.build(), written)
-        });
+        let building = cx.background_spawn(async move { job.build() });
         cx.spawn(async move |this, cx| {
-            let (page, written) = building.await;
+            let page = building.await;
             let _ = this.update(cx, |this, cx| {
-                if let Err(problem) = written {
-                    this.notice = Some(format!("The stages were not written: {problem}"));
+                // Another model was opened while this page was built. Nothing here is
+                // for it: not a link's goal, which waits for its own page, and not the
+                // stage files, which would pass for the new model's.
+                if !this.session.accept_page(&of, page) {
+                    return;
                 }
-                this.session.accept_page(&of, page);
+                this.write_stages(of, cx);
                 this.drop_views();
                 this.reach_goal(cx);
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// Write each stage's result where Claude can read and compare them, away from this
+    /// thread. Started only for the compile on screen, once its page is accepted.
+    ///
+    /// Nothing in this window reads the files back; Claude does. A request from Claude
+    /// to show a view (`requests.rs`) waits while a write is going (`is_busy`), so its
+    /// reply is never read before the files it points to are there.
+    fn write_stages(&mut self, compiled: Arc<hrw::compiled::Compiled>, cx: &mut Context<Self>) {
+        self.stage_writes_going += 1;
+        let name = compiled.name();
+        let writing =
+            cx.background_spawn(
+                async move { bridge::write_stages(&compiled.stages.as_stage_pairs()) },
+            );
+        cx.spawn(async move |this, cx| {
+            let written = writing.await;
+            let _ = this.update(cx, |this, cx| {
+                this.stage_writes_going -= 1;
+                match written {
+                    Ok(()) => this.stages_written = Some(name),
+                    Err(problem) => {
+                        this.notice = Some(format!("The stages were not written: {problem}"));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// The model whose stage files were last written, for tests.
+    pub fn stages_written(&self) -> Option<&str> {
+        self.stages_written.as_deref()
+    }
+
+    /// Whether stage files are being written now.
+    pub(super) fn writing_stages(&self) -> bool {
+        self.stage_writes_going > 0
     }
 
     fn select(&mut self, tab: Tab, cx: &mut Context<Self>) {
@@ -590,7 +670,9 @@ impl HrwWindow {
     pub fn simulate(&mut self, cx: &mut Context<Self>) {
         if self.session.can_simulate() {
             self.session.simulate();
-            self.write_run(None);
+            if let Some(problem) = self.write_run(None) {
+                self.notice = Some(problem);
+            }
             self.plots = None;
             self.select(Tab::Stage(StageKind::Simulation), cx);
         }
@@ -622,13 +704,17 @@ impl HrwWindow {
         .detach();
     }
 
+    /// Whether there is a model to compile again, and no compile going.
+    fn can_reload(&self) -> bool {
+        self.session.asked.is_some() && !self.session.compiling
+    }
+
+    /// Compile the model on screen again, from its file as it is now.
     fn reload(&mut self, cx: &mut Context<Self>) {
-        if let Some(asked) = self
-            .session
-            .asked
-            .clone()
-            .filter(|_| !self.session.compiling)
-        {
+        if !self.can_reload() {
+            return;
+        }
+        if let Some(asked) = self.session.asked.clone() {
             self.open(asked, cx);
         }
     }
@@ -653,12 +739,6 @@ impl HrwWindow {
         self.split = ((f32::from(event.position.x) - offset) / total).clamp(0.0, 1.0);
         cx.notify();
     }
-
-    // ---- Menus ----
-
-    // ---- The left panel ----
-
-    // ---- The right side ----
 
     /// What is happening now, in one line.
     pub fn status(&self) -> String {
@@ -882,6 +962,15 @@ fn page_of() -> gpui::Stateful<gpui::Div> {
         .flex()
         .flex_col()
         .gap_3()
+}
+
+/// Two things for the status line, the first a problem that must not be replaced by the
+/// second.
+fn both(first: String, then: Option<String>) -> String {
+    match then {
+        Some(then) => format!("{first}. {then}"),
+        None => first,
+    }
 }
 
 fn weak(text: impl Into<SharedString>) -> gpui::Div {

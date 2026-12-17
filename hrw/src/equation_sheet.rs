@@ -36,10 +36,10 @@ pub struct FormattedEquation {
     pub index: usize,
     /// The equation's first **scalar row**, the `k` that every other pane spells
     /// `f_x[k]` (a structural `EquationRef`). Equal to `index` until an owner before
-    /// it spans several rows, which a family or an array residual does.
+    /// it spans several rows, which a family does (a continuous residual is one
+    /// scalar row: Rumoca projects an array equation onto a family).
     pub row: usize,
-    /// How many scalar rows it owns: 1 for a scalar residual, more for a family or an
-    /// array residual.
+    /// How many scalar rows it owns: 1 for a residual, the family's count for a family.
     pub rows: usize,
     /// Whether this is a structured family (one equation over an index domain).
     pub structured: bool,

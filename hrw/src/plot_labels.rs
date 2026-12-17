@@ -112,7 +112,7 @@ pub(crate) fn solver_step_label(
             }
             label
         }
-        None => format!("t = {:.6}\ny = {:.3e}", cursor.0, cursor.1),
+        None => off_step_label(cursor.0, cursor.1),
     }
 }
 
@@ -225,6 +225,32 @@ pub(crate) fn run_drawings(rows: &[StepRow], value: impl Fn(&StepRow) -> f64) ->
 /// first bounce). A relative tolerance keeps rounding on the continuous side.
 fn restart_tolerance(t: f64) -> f64 {
     1e-9 * t.abs().max(1.0)
+}
+
+/// The step under time `t`: the **latest** step whose interval `[start, t]` covers it,
+/// or `None` between steps or outside the run.
+///
+/// Latest, because a state event makes the solver go back: it restarts from the event
+/// time, so the next step starts before the previous one ended and two steps cover the
+/// same instant. The later one is the step the trajectory was finally computed from.
+/// The one definition: the window's step plots and the report's (`report_plot`'s
+/// `stepAt`) both name a step this way.
+///
+/// `interval` reads a step's `(start, end)`, so a caller holding steps in its own
+/// shape (the window keeps the page data's) asks the same question:
+/// `step_at(&rows, t, |r| (r.start, r.t))`.
+pub fn step_at<S>(steps: &[S], t: f64, interval: impl Fn(&S) -> (f64, f64)) -> Option<usize> {
+    steps.iter().rposition(|step| {
+        let (start, end) = interval(step);
+        start <= t && t <= end
+    })
+}
+
+/// The solver plots' label where no step covers the cursor: the cursor's own
+/// position, at full precision. `y` is the value the axis stands for (a step size,
+/// not its logarithm, on the log step-size plot).
+pub fn off_step_label(t: f64, y: f64) -> String {
+    format!("t = {t:.6}\ny = {y:.3e}")
 }
 
 /// If integration later restarted from inside step `i`, the time it restarted from.
@@ -587,5 +613,43 @@ mod tests {
             let v = log_step(bad);
             assert!(v.is_finite(), "log_step({bad}) must be finite, got {v}");
         }
+    }
+
+    /// **After an event restart, the later step is the one under the cursor.** In the
+    /// first bounce, steps 1, 2 and 3 all cover `t = 0.451540`; step 3 is the one the
+    /// trajectory was finally computed from. Outside every step there is none.
+    #[test]
+    fn the_step_under_a_time_is_the_latest_that_covers_it() {
+        let steps = first_bounce();
+        let at = |t| step_at(&steps, t, |r| (r.start, r.t));
+        assert_eq!(
+            at(0.451540),
+            Some(3),
+            "three steps cover it; the latest wins"
+        );
+        assert_eq!(
+            at(0.48),
+            Some(1),
+            "only the step the event cut short covers it"
+        );
+        assert_eq!(
+            at(0.42752487),
+            Some(1),
+            "a shared end is the later step's start"
+        );
+        assert_eq!(at(0.3), None, "before the first step");
+        assert_eq!(at(0.6), None, "after the last");
+        assert_eq!(step_at(&[] as &[StepRow], 0.0, |r| (r.start, r.t)), None);
+    }
+
+    /// Off every step, the label is the cursor's position at full precision, which is
+    /// what `solver_step_label` gives with no step.
+    #[test]
+    fn off_a_step_the_label_is_the_cursor() {
+        assert_eq!(off_step_label(0.25, 1.5e-5), "t = 0.250000\ny = 1.500e-5");
+        assert_eq!(
+            solver_step_label(&rows(), None, (0.25, 1.5e-5)),
+            off_step_label(0.25, 1.5e-5)
+        );
     }
 }

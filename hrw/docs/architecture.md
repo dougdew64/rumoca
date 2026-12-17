@@ -129,14 +129,14 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**83 modules, 83,767 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**83 modules, 83,811 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 10,720 |
-| `worker.rs` | 7,314 |
+| `worker/tests.rs` | 10,759 |
+| `worker.rs` | 7,345 |
 | `doc_citations.rs` | 5,846 |
-| `bridge.rs` | 5,222 |
+| `bridge.rs` | 5,225 |
 | `compile_report.rs` | 4,800 |
 | `fidelity.rs` | 3,333 |
 | `equation_sheet.rs` | 1,799 |
@@ -146,40 +146,40 @@ showing 48 equations. They are derived now, and
 | `context_hook.rs` | 1,417 |
 | `guide.rs` | 1,294 |
 | `lib.rs` | 1,243 |
-| `matching_anim.rs` | 1,234 |
-| `tree_facts.rs` | 1,147 |
+| `matching_anim.rs` | 1,233 |
+| `tree_facts.rs` | 1,126 |
 | `survey.rs` | 1,114 |
 | `flatten_view.rs` | 1,084 |
 | `incidence_view.rs` | 1,042 |
-| `reduction_view.rs` | 1,032 |
+| `reduction_view.rs` | 1,033 |
 | `instance_view.rs` | 991 |
 | `dae_expr_format.rs` | 971 |
 | `matching_ledger.rs` | 954 |
+| `worker/preparation.rs` | 950 |
 | `links.rs` | 944 |
-| `worker/preparation.rs` | 944 |
-| `connection_anim.rs` | 924 |
+| `connection_anim.rs` | 921 |
 | `field_help.rs` | 916 |
-| `tearing_anim.rs` | 871 |
-| `tarjan_anim.rs` | 818 |
+| `tearing_anim.rs` | 863 |
+| `tarjan_anim.rs` | 814 |
 | `spyplot.rs` | 786 |
-| `reduction_anim.rs` | 774 |
+| `reduction_anim.rs` | 768 |
 | `pantelides_ladder.rs` | 740 |
-| `playback.rs` | 704 |
 | `identifier_index.rs` | 688 |
 | `expr_format.rs` | 672 |
-| `asking.rs` | 660 |
+| `asking.rs` | 661 |
+| `plot_labels.rs` | 655 |
 | `live_trace.rs` | 654 |
 | `arch_doc.rs` | 631 |
+| `playback.rs` | 631 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
-| `plot_labels.rs` | 591 |
 | `simplify_view.rs` | 536 |
 | `source_view.rs` | 522 |
-| `pre_lowering_anim.rs` | 521 |
 | `node_link_check.rs` | 520 |
+| `pre_lowering_anim.rs` | 518 |
 | `source_tokens.rs` | 503 |
 | `instance_tree.rs` | 480 |
-| `stage_view.rs` | 461 |
+| `stage_view.rs` | 462 |
 | `promote.rs` | 452 |
 | `sweep_watchdog.rs` | 430 |
 | `finding.rs` | 415 |
@@ -188,11 +188,11 @@ showing 48 equations. They are derived now, and
 | `simulation_view.rs` | 397 |
 | `live_debug.rs` | 395 |
 | `report_replay.rs` | 393 |
+| `report_matrix.rs` | 386 |
 | `structural_view.rs` | 386 |
 | `source_mentions.rs` | 376 |
 | `dae_counts.rs` | 367 |
-| `report_matrix.rs` | 367 |
-| `colors.rs` | 358 |
+| `colors.rs` | 356 |
 | `error_blocks.rs` | 343 |
 | `equation_sheet_view.rs` | 331 |
 | `models.rs` | 317 |
@@ -216,7 +216,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **83,767** |
+| **total** | **83,811** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1372,13 +1372,19 @@ on the platform, never in HRW.)*
      ordinary case, meaning *the verb is in the chat message*. Pointing declares a noun
      and never a verb.
    - `kind` — `"node"`, `"stage"`, or `"specimen"`
-   - `model` — the Modelica model name
-   - `stage` — which pipeline stage the capture came from
-   - `node_path` — the JSON-path address of the clicked node
-   - `node_value` — the node's IR subtree
-   - `provenance` — source location (Modelica line) found by span-ascent
-   - `cross_stage` — the same node in the previous stage, with a diff
+   - `specimen`, `model`, `libraries` — the file, the Modelica model name, the library roots
+   - `stage`, `stage_display` — which pipeline stage the capture came from
+   - `node` — the pointed-at node: `key_path` (its JSON-path address), `subtree` (its IR),
+     `neighbourhood` (the enclosing object and its place among its siblings) and
+     `provenance` (the Modelica source line, found by span-ascent)
+   - `cross_stage` — the same node in the previous stage, with a diff, where implemented
    - `def_resolutions` — DefId → human-readable name mapping
+   - `view` — what HRW was showing when the context was assembled
+   - `phase_source` — where the stage's algorithm lives in the Rumoca workspace
+   - `stages`, `pipeline_flags` — where the per-stage files are, and which stages Rumoca
+     flagged while the compile continued
+   - `instructions` — how Claude is to read the file
+   *(Read from a live `focus.json`; `bridge::write` is the authority.)*
 
 2. **`stages/<name>.json`** — one file per pipeline stage's full IR, rewritten
    each compile. Claude can diff any two stages by reading two files.
@@ -1730,16 +1736,20 @@ project acquires a false sense of coverage.
 |---|---|---|---|
 | Does HRW's own code work? | the fast unit suite, `cargo test -p hrw --lib` | Claude | every `src/*.rs` |
 | Does HRW work against a real compile? | the slow tests, `--features slow-tests` | Claude | `src/worker.rs`, `src/fidelity.rs` |
-| **Does the rendered UI work?** | fixture labs | **only Doug** | `docs/fixture-labs/` |
+| Does the window show what HRW computed, where it should? | the window's tests (elements found by name and clicked) | Claude | `gpui/tests/window.rs` |
+| **Does the rendered UI look right?** | a picture (`shot`), then Doug's eyes | Claude looks; **only Doug confirms** | `gpui/examples/shot.rs` |
 | **Does HRW tell the truth about Rumoca?** | F1-F9 fidelity checks | Claude | `src/fidelity.rs`, `src/worker.rs` |
-| **Does Rumoca tell the truth about Modelica?** | the oracle (System Modeler) | Doug's tools | not built (`ideas.md` #43) |
+| **Does Rumoca tell the truth about Modelica?** | the oracle (System Modeler) | Doug's tools (Windows) | `scripts/oracle.wls`, `docs/reports/specimen-oracle-report.csv` |
 | How much of Modelica does Rumoca handle? | the MSL survey | Claude | `examples/survey_msl.rs` |
 | Do the docs still point at real code? | citation checker, provenance tags | Claude | `src/doc_citations.rs` |
 
-Row 3 is the one to stare at. **Claude cannot see pixels.** Every other row is
-machine-verifiable; that one is structurally Doug's, which is why the labs are narrow, why
-their expectations must be violable, and why they must say *where* to look and not only what
-to look for.
+Row 4 is the one to stare at. **Claude can look at a picture, and a picture can still be
+wrong where a test is right**: a clipped child is still found by a test that looks elements up.
+So the window's tests check what is drawn and where, `shot` lets Claude look before calling a
+view ready, and where only the screen can show it, Doug's report is the verification. *(Until
+2026-12-04 this row was the fixture labs, which HRW no longer shows; until 2026-12-11 the
+window was egui's, tested with `egui_kittest`.)* The window's tests run in the gate on every
+code change ([`running-things.md`](running-things.md), *Match the gate to the change*).
 
 ### When each runs
 

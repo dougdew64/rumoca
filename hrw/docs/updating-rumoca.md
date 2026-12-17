@@ -499,7 +499,8 @@ selection, the numbers and the explanation both move, and only the explanation w
   one naming a file that moved is worse than no tag. See [`provenance.md`](provenance.md).
 
 ## 8. Smoke-test the app
-- `cargo run`; load a specimen; confirm each stage renders, and the bridge capture / field-help
+- `cd hrw/gpui && cargo run -- ../specimens/<Model>.mo` (the window is its own workspace; see
+  the note on commands at the end); load a specimen; confirm each stage renders, and the bridge capture / field-help
   tooltips / "Go to" navigation / debugger arming still work.
 - **Compare the tabs with each other, specimen by specimen. The rebase is not closed while two tabs
   disagree about the same fact** *(added 2026-11-27)*. Examples are a state count, whether a model

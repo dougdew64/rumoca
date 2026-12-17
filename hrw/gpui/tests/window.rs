@@ -492,6 +492,7 @@ fn every_log_entry_is_in_the_log() {
                     format!("entry {i}")
                 },
                 depth: 1,
+                model: None,
             };
             w.hear(FromWorker::Log(entry), cx);
         }
@@ -791,6 +792,9 @@ fn a_point_keeps_its_stage_until_another_model_is_opened() {
     );
     open(&view, "CartesianPendulum", cx);
     assert_eq!(view.read_with(cx, |w, _| target(w)), None);
+    // And the file Claude's prompt hook reads says so, or it would go on naming the
+    // last model's point.
+    assert_eq!(bridge_file("focus.json")["kind"], "none");
 }
 
 /// Typing, moving, selecting, cutting and pasting, with letters of several bytes.
@@ -2258,6 +2262,7 @@ fn text_is_selected_and_copied() {
             message: "a message of the compiler".to_owned(),
             elapsed_secs: 1.0,
             depth: 0,
+            model: None,
         };
         w.hear(FromWorker::Log(entry), cx);
     });
@@ -2514,6 +2519,11 @@ fn a_point_that_is_gone_is_dropped_out_loud() {
     assert_eq!(target(cx), None);
     let notice = view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned());
     assert!(notice.contains("point dropped"), "{notice}");
+    assert_eq!(
+        bridge_file("focus.json")["kind"],
+        "none",
+        "the file drops it too"
+    );
 }
 
 /// A class's rows are not given what is known of the model: no variable to follow, and no
@@ -2866,4 +2876,185 @@ fn the_compiler_thread_answers_the_window() {
     });
     click(cx, "tab:view:Plots");
     bounds(cx, "plot:trajectories");
+}
+
+// ---- Nothing of the last compile outlives it ----
+
+/// A class's IR belongs to the compile it was read for. Opening a model, or compiling the
+/// same one again, leaves the class view, and a class asked for before is not shown after.
+#[test]
+fn a_new_compile_leaves_the_class_view() {
+    let mut app = app(99);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    let arrive = |name: &str, cx: &mut VisualTestContext| {
+        let answer = FromWorker::DefTree {
+            name: name.to_owned(),
+            result: Ok((serde_json::json!({ "name": name }), Default::default())),
+        };
+        view.update(cx, |w, cx| w.hear(answer, cx));
+        cx.run_until_parked();
+    };
+    let trail = |cx: &mut VisualTestContext| view.read_with(cx, |w, _| w.class_trail());
+    view.update(cx, |w, cx| w.go_to_class("A.B", cx));
+    arrive("A.B", cx);
+    assert_eq!(trail(cx), ["A.B"]);
+    bounds(cx, "class-trail");
+    // Compiled again: the class view goes.
+    cx.simulate_keystrokes("ctrl-r");
+    cx.run_until_parked();
+    assert!(trail(cx).is_empty());
+    assert!(find(cx, "class-trail").is_none());
+    // Asked for, and another model opened before it came.
+    view.update(cx, |w, cx| w.go_to_class("A.C", cx));
+    open(&view, "CartesianPendulum", cx);
+    arrive("A.C", cx);
+    assert!(trail(cx).is_empty(), "the last model's class is not shown");
+}
+
+/// A run started before the model was compiled again belongs to the compile before. Its
+/// answer, arriving after Ctrl+R, is not shown as the new compile's run.
+#[test]
+fn a_run_of_the_compile_before_is_dropped() {
+    let mut app = app(100);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "button:run");
+    assert!(view.read_with(cx, |w, _| w.session.run == Run::Going));
+    cx.simulate_keystrokes("ctrl-r");
+    cx.run_until_parked();
+    view.update(cx, |w, cx| {
+        let answer = FromWorker::Simulated {
+            path: specimen("BouncingBall"),
+            result: Err("the run of the compile before".to_owned()),
+        };
+        w.hear(answer, cx);
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.session.run, Run::None);
+        assert!(w.session.ran.is_none(), "an export would carry it");
+    });
+    click(cx, "tab:Simulation");
+    assert!(find(cx, "run-error").is_none());
+}
+
+/// A page built for the last model arrives after a link has asked for the next. It is
+/// dropped, and the link's goal waits for the page it is for: no false "has no view".
+#[test]
+fn a_late_page_does_not_take_a_links_goal() {
+    let mut app = app(101);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let first = compile("BouncingBall");
+    view.update(cx, |w, cx| {
+        w.open(Asked::File(specimen("BouncingBall")), cx);
+        // The page is now being built, away from the window's thread.
+        w.hear(first, cx);
+        assert!(w.follow_link("hrw://load/CartesianPendulum/Dae/Tree", cx));
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.notice(), None, "the link was not refused");
+        assert!(w.session.page.is_none(), "the page was the last model's");
+        // Nor did it write its stages, which would pass for the new model's.
+        assert_eq!(w.stages_written(), None);
+    });
+    let mut answer = compile("CartesianPendulum");
+    let asked = view.read_with(cx, |w, _| w.session.asked.as_ref().expect("a model").id());
+    if let FromWorker::Compiled { path, .. } = &mut answer {
+        *path = asked;
+    }
+    view.update(cx, |w, cx| w.hear(answer, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Dae));
+        assert_eq!(w.view(StageKind::Dae), "Tree", "the goal was reached");
+        assert_eq!(w.stages_written(), Some("CartesianPendulum"));
+    });
+}
+
+/// Selected text holds the lines it was selected in. Another model ends the selection, so
+/// a copy, or a point at it, cannot carry the last model's source.
+#[test]
+fn a_new_model_ends_the_selection() {
+    let mut app = app(102);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    let area = view
+        .read_with(cx, |w, _| w.source_area())
+        .expect("a source");
+    cx.update(|_, cx| Selection::select(&area, (1, 0), (1, 5), cx));
+    assert!(!selected(cx).is_empty(), "something is selected");
+    open(&view, "CartesianPendulum", cx);
+    assert_eq!(selected(cx), "");
+}
+
+/// While a model compiles again, nothing claims where the followed name is: the counts
+/// were the last compile's, and its offsets would mark the wrong letters of the new text.
+#[test]
+fn a_recompile_forgets_where_a_name_was_found() {
+    let mut app = app(103);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    view.update(cx, |w, cx| w.follow(Some("h"), cx));
+    cx.run_until_parked();
+    bounds(cx, "found-in-source");
+    bounds(cx, "found:DAE");
+    cx.simulate_keystrokes("ctrl-r");
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |w, _| w.followed().map(str::to_owned))
+            .as_deref(),
+        Some("h"),
+        "the same model keeps what is followed"
+    );
+    assert!(find(cx, "found-in-source").is_none());
+    assert!(find(cx, "found:DAE").is_none());
+    // Counted again when the compile comes.
+    let again = compile("BouncingBall");
+    view.update(cx, |w, cx| w.hear(again, cx));
+    cx.run_until_parked();
+    bounds(cx, "found-in-source");
+}
+
+/// A followed name that the edited model no longer has stops being followed, and the
+/// finder says why.
+#[test]
+fn a_name_the_edited_model_lacks_is_let_go_out_loud() {
+    let mut app = app(104);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    view.update(cx, |w, cx| w.follow(Some("h"), cx));
+    cx.simulate_keystrokes("ctrl-r");
+    cx.run_until_parked();
+    // The file now holds another model, which has no `h`.
+    let mut answer = compile("NonlinearLoop");
+    if let FromWorker::Compiled { path, .. } = &mut answer {
+        *path = specimen("BouncingBall");
+    }
+    view.update(cx, |w, cx| w.hear(answer, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.followed(), None);
+        let status = w.find_status();
+        assert!(status.contains("any more"), "{status}");
+    });
+}
+
+/// A link to a view the stage does not have for this model says so.
+#[test]
+fn a_link_to_a_view_the_model_lacks_says_so() {
+    let mut app = app(105);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    // A model with no `pre()`, so Events has no replay of its lowering.
+    open(&view, "NonlinearLoop", cx);
+    let notice = follow(&view, "hrw://stage/Events/PreLowering", cx).expect("a notice");
+    assert!(notice.contains("has no PreLowering view"), "{notice}");
 }

@@ -1032,8 +1032,8 @@ pub fn report_data(
 /// for each stage with a value, each name's mentions as the page's `data-path`s
 /// (object keys, and array indices as decimal strings).
 ///
-/// The mentions are [`crate::bridge::mention_index`], held equal to live HRW's
-/// `mention_paths`, so the report and the app highlight the same nodes. A stage
+/// The mentions are [`mentions_by_stage`]'s, which the window's *Find variable* asks
+/// too, so the report and the window highlight the same nodes. A stage
 /// with no value has no entry, which the page shows as "no IR"; a name a stage
 /// never mentions has no entry in that stage, shown as "not mentioned". The
 /// difference is the point: a variable vanishing between stages is often the
@@ -1077,10 +1077,10 @@ pub type Mentions = std::collections::BTreeMap<String, Vec<Vec<crate::bridge::Se
 /// mentions is absent: "none found").
 ///
 /// **The one computation behind finding a variable, in the report and in HRW.**
-/// [`follow_data`] serializes it for the page; HRW's find bar
-/// (`crate::find_bar`) calls it with the one name being found. Two drawings, one
-/// computation (`DECISIONS.md`, *live HRW stays egui*), so the counts and the
-/// matches cannot differ between them.
+/// [`follow_data`] serializes it for the page; the window's *Find variable*
+/// (`crate::finding`) calls it with the one name being found. Two drawings, one
+/// computation, so the counts and the matches cannot differ between them. The index
+/// it builds is held equal to [`crate::bridge::mention_paths`], the plain definition.
 pub fn mentions_by_stage(
     stages: &StageBundle,
     names: &[String],

@@ -416,15 +416,16 @@ impl ReductionView {
         &self.problems
     }
 
-    /// Rounds the run logged.
+    /// Rounds the run logged (for tests; nothing shown reads it).
+    #[cfg(test)]
     #[must_use]
-    pub fn n_rounds(&self) -> usize {
+    pub(crate) fn n_rounds(&self) -> usize {
         self.rounds.len()
     }
 
     /// Candidates discovered across every round and proof boundary.
     #[must_use]
-    pub fn n_discovered(&self) -> u64 {
+    fn n_discovered(&self) -> u64 {
         self.rounds.iter().map(Round::discovered).sum()
     }
 
@@ -435,7 +436,7 @@ impl ReductionView {
     /// constraint to show for it. `false` when either side is missing, because then
     /// there is nothing to compare rather than nothing to report.
     #[must_use]
-    pub fn changed_without_resizing(&self) -> bool {
+    fn changed_without_resizing(&self) -> bool {
         match (&self.before, &self.after) {
             (Some(b), Some(a)) => {
                 b.states == a.states

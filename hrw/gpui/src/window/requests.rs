@@ -52,7 +52,8 @@ impl HrwWindow {
     /// Whether what the last link asked for is still being made.
     fn is_busy(&self) -> bool {
         let compiled = self.session.compiled.is_some();
-        self.session.compiling || compiled && self.session.page.is_none()
+        // The stage files count: the reply sends Claude to read them.
+        self.session.compiling || compiled && self.session.page.is_none() || self.writing_stages()
     }
 
     fn reply(

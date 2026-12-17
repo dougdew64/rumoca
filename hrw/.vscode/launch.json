@@ -33,12 +33,15 @@
       "env": { "RUST_BACKTRACE": "1" }
     },
     {
+      // hrw's unit tests (the worker, the bridge, every view's data). They are in the
+      // lib: the bin, src/main.rs, only writes pages and has no tests. hrw-only: the
+      // root launch.json does not carry this entry.
       "type": "lldb",
       "request": "launch",
-      "name": "Debug unit tests (worker/parse)",
+      "name": "Debug unit tests (hrw lib)",
       "cargo": {
-        "args": ["test", "--no-run", "-p", "hrw", "--bin=hrw"],
-        "filter": { "name": "hrw", "kind": "bin" }
+        "args": ["test", "--no-run", "-p", "hrw", "--lib"],
+        "filter": { "name": "hrw", "kind": "lib" }
       },
       "args": [],
       "cwd": "${workspaceFolder}",

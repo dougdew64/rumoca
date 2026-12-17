@@ -29,11 +29,22 @@ impl Settings {
         Path::new(hrw::bridge::BRIDGE_DIR).join("gpui-settings.json")
     }
 
-    /// What `file` says; what it does not say is as it is by default.
-    pub fn read(file: &Path) -> Self {
+    /// What `file` says; what it does not say is as it is by default. The second value
+    /// says why a file that is there could not be read: the defaults are used instead, and
+    /// the next change of a setting writes over it, so the reader must be told.
+    pub fn read(file: &Path) -> (Self, Option<String>) {
         let mut settings = Self::default();
-        let text = std::fs::read_to_string(file).unwrap_or_default();
-        let saved: Value = serde_json::from_str(&text).unwrap_or_default();
+        let text = match std::fs::read_to_string(file) {
+            Ok(text) => text,
+            // No file yet is the ordinary first start, not a problem.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (settings, None),
+            Err(e) => return (settings, Some(unreadable(file, &e.to_string()))),
+        };
+        let saved: Value = match serde_json::from_str(&text) {
+            Ok(saved @ Value::Object(_)) => saved,
+            Ok(_) => return (settings, Some(unreadable(file, "it is not a JSON object"))),
+            Err(e) => return (settings, Some(unreadable(file, &e.to_string()))),
+        };
         if let Some(scale) = saved["scale"].as_f64() {
             settings.set_scale(scale);
         }
@@ -41,7 +52,7 @@ impl Settings {
             let roots = roots.iter().filter_map(Value::as_str);
             settings.libraries = roots.map(PathBuf::from).collect();
         }
-        settings
+        (settings, None)
     }
 
     /// Only what differs from the default is written, so that a default can still change.
@@ -66,6 +77,13 @@ impl Settings {
     }
 }
 
+fn unreadable(file: &Path, why: &str) -> String {
+    format!(
+        "The settings in {} could not be read ({why}), so the defaults are in use",
+        file.display()
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -80,14 +98,29 @@ mod tests {
         settings.set_scale(1.26);
         settings.libraries.push("/a library".into());
         settings.write(&file).expect("written");
-        let read = Settings::read(&file);
+        let (read, problem) = Settings::read(&file);
         assert_eq!(read, settings);
         assert_eq!(read.scale, 1.25);
-        std::fs::write(&file, r#"{"scale": 99, "libraries": 7"#).expect("written");
-        assert_eq!(Settings::read(&file), Settings::default(), "unreadable");
+        assert_eq!(problem, None);
         std::fs::write(&file, r#"{"scale": 99}"#).expect("written");
-        assert_eq!(Settings::read(&file).scale, SCALE.1, "out of range");
+        assert_eq!(Settings::read(&file).0.scale, SCALE.1, "out of range");
         let _ = std::fs::remove_file(&file);
-        assert_eq!(Settings::read(&file), Settings::default(), "absent");
+        assert_eq!(Settings::read(&file), (Settings::default(), None), "absent");
+    }
+
+    /// A file that is there and cannot be read says so; silence would let the next saved
+    /// setting write over the reader's libraries unnoticed.
+    #[test]
+    fn an_unreadable_settings_file_says_so() {
+        let name = format!("hrw-settings-bad-{}.json", std::process::id());
+        let file = std::env::temp_dir().join(name);
+        for text in [r#"{"scale": 99, "libraries": 7"#, "[1, 2]"] {
+            std::fs::write(&file, text).expect("written");
+            let (read, problem) = Settings::read(&file);
+            assert_eq!(read, Settings::default(), "{text}");
+            let problem = problem.expect("a problem is said");
+            assert!(problem.contains("could not be read"), "{problem}");
+        }
+        let _ = std::fs::remove_file(&file);
     }
 }

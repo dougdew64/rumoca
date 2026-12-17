@@ -38,7 +38,7 @@ pub fn stage_hover(kind: StageKind) -> Option<&'static str> {
                      algebraic loop), and tearing. A high-index system (rigid constraints) \
                      reports SINGULAR here — the reducer starts from this analysis. \
                      `analyses` lists every analysis preparation ran, and why. BLT spy-plot \
-                     (drag to pan, scroll to zoom, click a block to capture) or the report tree."
+                     (drag to pan, scroll to zoom, click a cell to point at it) or the report tree."
         }
         StageKind::IndexReduction => {
             "The reducer's search as solve lowering ran it: rounds alternate a Direct \

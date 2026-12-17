@@ -1308,12 +1308,15 @@ fn find_mentions(
 
 /// Every node in `stage_value` that mentions `name`, in tree order.
 ///
-/// **The one definition of *mention*.** HRW's find bar jumps through it, and the
-/// compilation report highlights [`mention_index`], which is held equal to it. A
-/// second matcher would let the app and the report highlight different nodes,
-/// the kind of drift this project has spent a phase removing.
+/// **The one definition of *mention*, kept as the oracle for [`mention_index`].**
+/// Finding a variable, in the window and in the report, goes through
+/// `mention_index_numbered` (`compile_report::mentions_by_stage`); this walks one
+/// name at a time by the plain rules, and
+/// `every_name_is_indexed_exactly_as_mention_paths_finds_it` holds the two equal over
+/// every committed specimen trace. A second matcher with no such check would let two
+/// surfaces highlight different nodes.
 ///
-/// Uncapped: a jump control needs every match to cycle through.
+/// Uncapped: it must find every match the index does.
 pub fn mention_paths(stage_value: &Value, name: &str) -> Vec<Vec<Seg>> {
     let mut paths = Vec::new();
     let mut total = 0usize;

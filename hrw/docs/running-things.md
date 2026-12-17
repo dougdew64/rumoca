@@ -37,6 +37,9 @@ cargo clippy -p hrw --all-targets                  # covers the BIN; check the e
 
 # The fast suite, when nothing slow-gated is in play. ~15s.
 cargo test -p hrw --lib -- --test-threads=1
+
+# HRW's window — its own workspace on stable Rust, so from hrw/gpui. Iterate with a filter.
+cd hrw/gpui && cargo test <name-filter>
 ```
 
 **EVERY TARGET THE GATE NAMES MUST BE SPELLED OUT, because `--lib` is a filter and a filter is
@@ -104,15 +107,15 @@ is silent**, so the rule sits in the library where a test can reach it.
 
 `gen_field_help` is still outside it, deliberately: `build.rs` runs it.
 
-**The gate fails while HRW is running** — `Access is denied` on `hrw.exe`. Doug builds from the
-tree and keeps the app open, so this is normal, and **not always transient**: once a preceding
-`clippy --all-targets` has invalidated the binary's fingerprint, it retries forever. **Split it and
-both halves run with the app open** — selecting one target at a time does not pull in the bin:
-
-```text
-cargo test -p hrw --lib --features slow-tests -- --test-threads=1
-cargo test -p hrw --test msl_resolve --features slow-tests -- --test-threads=1
-```
+**On Windows, the gate cannot run a code verdict while HRW's window is open** — `Access is
+denied` on `hrw/gpui/target/debug/hrw-gpui.exe`, which the window steps relink (`clippy
+--all-targets`, and `cargo test`, whose integration tests build the bin). The runner checks the
+lock before it starts and says whether an `hrw-gpui.exe` process holds it; close the window and
+re-run. It checks `target/debug/hrw.exe` the same way, which since 2026-12-11 is only the page
+writer (`hrw --report`, `--guide`) and is held only while a report is being written. **On Linux
+nothing is locked**: a running binary is replaced without complaint, so the window may stay open.
+*(Until 2026-12-11 the window was `hrw.exe` itself, and the advice here was to split the gate's
+test line so neither half pulled in the bin.)*
 
 **With HRW closed the combined line works** (measured 2026-08-22: 823 + 2, 128 s), which is why an
 unattended run requires it closed — see [`docs/unattended-runs.md`](unattended-runs.md), **read
@@ -124,9 +127,10 @@ defects in one hour)*. The case that taught it was `answer.md`, the HRW Answer, 
 failure modes appeared the first time one existed: a test that *asserted* the file was absent, a
 test that wrote its own and **deleted** Doug's afterwards, and a test that painted against
 whatever was on disk. The Answer was removed on 2026-11-07 (charter Decision 19) and its guard
-with it; the lesson stands for what remains — `ui_tests::StageFiles` and
-`test_support::ScratchSpecimen` save what was there and restore it in `Drop`, including on a
-panic. To give a painting test lab text, inject it with `App::test_set_lab_text`.
+with it; the lesson stands for what remains — `test_support::ScratchSpecimen` saves what was
+there and restores it in `Drop`, including on a panic, and the window's tests build `hrw` with
+the `sandbox-bridge` feature (`gpui/Cargo.toml`), so their bridge files go where no one reads
+them rather than over the question or context Claude is about to read.
 
 **A THIRD GATE EXISTS AND IS NOT IN EITHER OF THOSE — the notebook content check** *(added
 2026-08-15)*. The committed specimen traces had been stale for **25 days** and nothing could
@@ -180,12 +184,20 @@ cargo run -p hrw --example gate
 test; the runner adds the generators and `fmt`/`clippy` for any touched Rumoca crate. `--fast` /
 `--full` override.
 
-**It refuses to start while HRW holds `hrw.exe` — EXCEPT on a DOCS diff**, added 2026-09-24.
-`clippy -p hrw --all-targets` is the only step that builds the bin, so a change that is only `.md`
-or `.txt` under `hrw/` skips it and **HRW may stay open**. Verified by mtime rather than inferred:
-a DOCS run leaves `target/debug/hrw.exe` byte-identical. Doug had to close HRW twice in one session
-to commit prose, and cited that cost as a reason to keep lectures out of the repository — the cost
-was this, not the repository.
+**What it runs is its own step list** (`examples/gate.rs`, printed at the start of every run),
+and that list is the one home for it; what follows is only what the list cannot say.
+
+- **HRW's window is gated too.** On every verdict but DOCS the runner ends with three steps run
+  in `hrw/gpui` (its own workspace, on stable Rust): `cargo fmt`, `cargo clippy --all-targets`
+  and `cargo test` — the window's tests, `gpui/tests/window.rs` and `gpui/tests/same_compiler.rs`.
+  They are last because the window's first build on a machine takes several minutes.
+- **A DOCS diff runs none of it** — no tests, no clippy, neither workspace's binaries are
+  relinked — so **HRW may stay open**, on Windows too. Added 2026-09-24, verified by mtime: a
+  DOCS run left the binary byte-identical. Doug had to close HRW twice in one session to commit
+  prose, and cited that cost as a reason to keep lectures out of the repository — the cost was
+  this, not the repository.
+- **Any other verdict, on Windows, refuses to start while the window holds `hrw-gpui.exe`** (or
+  something holds `hrw.exe`); see above.
 
 **And since 2026-11-08 a DOCS run runs no tests at all** — only `gen_lab_catalogue`, about a
 second. It had still run the whole `--lib` suite (68–132 s), which made a markdown fix cost more

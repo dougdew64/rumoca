@@ -1777,6 +1777,7 @@ what a future sweep can use: what was fixed, and the lesson. Detail is in git hi
 | Sweep | Scope | Fixed |
 |---|---|---|
 | **2026-07-28** comprehensive | before source-tooling Phases 5-7 | `collect_tracked_ancestors` short-circuited on `any`, so the tree opened a path to the **first** mention only — now folds. `ui()` 1272 → 880. The specimen source view's private copy of the tracking toggle now calls `set_tracked_identifier` like every other entry point. `tree.rs` module docs refreshed. |
+| **2026-12-16** comprehensive (trigger 3) | the GPUI window (2026-12-10/11, ~16k lines), the egui deletion and the shared Rust it moved into `hrw/src`, the 12-09 owner/row crate changes, and the documents: four review agents (window shell, views, shared Rust + crates, prose), each finding checked before fixing | **six rank-0 window defects**: opening a model left the last model's class view, text selection, find counts and `focus.json` point standing; a run could land on a recompile it did not belong to (and be exported with it); a late page could consume a link's goal with a false refusal, and write the old model's stage files for Claude. Also: an old compile's log lines shown under a new model (`LogEntry.model`); F3 could panic mid-character; crash files had lost the log; an unreadable settings file was silently replaced; `../` paths made one model two; the BLT ▶ graph off-centre; a lone sample not drawn; column-name margin estimated rather than measured; Structural family rows without text (crate hook); the step plots' hover off the shared format (`plot_labels::step_at`, restored). The gate and `check_machine` now watch `hrw-gpui.exe`. Dead egui surface removed (playback timing, `Animated::which`, three `TreeOptions` fields, three view methods). ~30 tests added, mostly pulling paint logic into tested functions. About 40 comments and doc passages; five closed arcs moved from `CLAUDE.md` to `DECISIONS.md`. Open items below |
 | **2026-12-05** comprehensive | the 48 commits of 2026-12-04 (report parity, Summary sub-views on every stage, the first pass over the stage views): five review agents (animations, builders, egui, docs/crates, report page), each finding checked before fixing | false or misleading summary sentences on real specimens (Structural, Simplify, Index reduction, DAE, Resolve, Simulation, plurals); Resolve's claim that equation references carry no DefId (Rumoca fills `ComponentRefPart::def_id` but does not serialize it); Index reduction reading only the first of two formal quotients; Typecheck's "nothing else" blind to removed fields; the equation-sheet hint promising origins that were not recorded; the egui Summary wiring (state left over between models, links into a stage left on Summary, a Simulation Summary link accepted); the closing capture leaving the owner-map scope open (`crates/`); report robustness (nested buttons, `constructor` following, hidden replays, zero frames, re-lighting); report strings composed in Rust; the no-model prompt pointing at a removed model list; about 40 stale comments and doc passages. Open items below |
 | **2026-11-28** comprehensive, post-rebase (step 11) | the 0.11.0 rebase's diff and the 11-26/27 rewire onto the real run: three review agents (crates, HRW code, prose), each finding verified before fixing | the Resolve failure path onto the strict run's diagnostics, with the roster guard widened to session queries; Simplify's false tooltips, by routes and a route-only harvest; a test pinning the `Auto` split against the unobserved run; five dead F1 helpers; equation text looked up by `EquationRef`; about 25 stale passages and comments; `watch_prepare_for_solve`-era and 0.10.4-branch prose. Open items below |
 | **2026-11-07** comprehensive, post-rebase | the diff of the 0.10.0 and 0.10.4 rebases and the day's feature changes (trigger 3) | the rebase port's remaining string damage, with a lexer guard; `phase_source` and three tooltips that described 0.9.20 to Claude and Doug; `view_published` overclaiming; `rustfmt` drift in our crates; about 45 comments and doc passages naming removed things as current. Open items it found are listed below the table |
@@ -1834,6 +1835,16 @@ something false).
 | 14 | **Added 2026-12-02. Upstream's own architecture tests fail on the fork, and each would fail a PR carrying that code** (found running `cargo test -p rumoca`, which no rebase had run). (a) SPEC_0025 §6 forbids "claude"/"codex" in commit messages and AI co-author lines: 9 of the fork's 29 crate commits; a PR needs those messages rewritten, and future `crates/` commits need a policy. (b) The public-API test flags `preparation_trace::set_equation_renderer`, public but called only from `hrw/`. (c) SPEC_0021's 2,000-line limit: the fork pushed `rumoca-compile/src/session.rs`, `rumoca-phase-structural/src/dae_transform.rs`, `rumoca-sim/src/diffsol.rs` and `rumoca-solver/src/fmi_me/session.rs` over it. | `crates/rumoca/tests/architecture_hardening_test/` | (a) **Doug's decision**; (b), (c) small each, before any PR |
 | 15 | **Added 2026-12-02.** `rumoca-phase-dae`'s small-stack recursion test overflows under the fork's `[profile.dev.package.rumoca-phase-dae] opt-level = 0` (kept for stepping); it passes at upstream's level 1. Harmless to HRW, but `cargo test -p rumoca-phase-dae` aborts on this fork. | workspace `Cargo.toml` | trivial; choose: accept, or run that crate's tests with `--config` |
 | 16 | **Added 2026-12-03. Following counts only references BY NAME, and the DAE's equations refer to variables BY NUMBER** (`{"coordinate": {"derivative": 12}}`). So following `wheelbase` in Rover finds 3–6 places through Flatten and 2 in DAE (its own declaration row), and none of its uses in the DAE's equations. Live HRW's following (`bridge::mention_paths`) has the same undercount and shows a bare count; the report labels its counts "by name" and says the DAE is not counted. Fix: resolve `coordinate` references to variable names in Rust, after confirming from `rumoca-ir-dae` how the numbers index the variables (not guessed from one model). **Coordinates DONE 2026-12-03** (`bridge::mention_index_numbered`, verified from `ids.rs`/`model/view.rs` and checked against every trace's recorded roles by `every_dae_coordinate_numbers_a_variable_of_its_role`; Rover's `wheelbase` now 4 in DAE, matching Parse's 2 uses). **Still open:** the DAE's other `variable: u32` fields (discrete targets, clocks, previous values, event transactions), each to be verified the same way, and later stages' numbered registers. Counts now read "found", with this in the hover. | `bridge.rs` `mention_index_numbered` | moderate |
+
+### Open items the 2026-12-16 sweep found, and did not fix
+
+| # | item | evidence | size |
+|---|---|---|---|
+| 1 | **The mandatory reading path is over its ceiling** (207,303 of 200,000 bytes) after every closed arc was moved out. What is left is explanation in `hrw/CLAUDE.md`'s rules, `CHARTER.md` and `working-with-doug.md`. | `examples/doc_report`; `docs/reading-budgets.txt` | **Doug's decision** (restructure; not a raise) |
+| 2 | **Must-fire tests the window's harness cannot provoke**: "The stages were not written", "The run was not written for Claude", "The settings were not saved", the question bar's `context-error`, "Export failed" (all need an unwritable bridge folder, and `BRIDGE_DIR` is a constant); the worker-died status; "still arming" and "could not be started" (need live-debug fakes); `library_line` (needs the MSL). | `gpui/tests/window.rs` | medium: a configurable bridge root for tests would cover the first five |
+| 3 | A recompile of the **same** model (Ctrl+R) keeps its path, so late log lines from its earlier run are still shown under the new one. | `gpui/src/session.rs`, `Log` arm | small: a compile number on `LogEntry` |
+| 4 | No specimen exercises a rewrite whose row differs from its owner (`RewrittenEquation.row`): every specimen with rewrites has no families. The crate test covers `first_rows`; the end-to-end case is unreached. | committed `simplify.json` traces | small, with a specimen |
+| 5 | The column-name margin (`views/matrix.rs`) is measured from real text widths, but nothing tests it: it needs a window to measure in. | `Picture::name_widths` | small, if `gpui::test` can shape text |
 
 ### Open items the 2026-12-05 sweep found, and did not fix
 
@@ -1975,19 +1986,19 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
 
 ## Code quality / duplication
 
-- [ ] **`app.rs` is 9,039 lines** *(measured 2026-08-01, up from 6,375 on 2026-07-29 — **+42% in
+- [x] **Moot 2026-12-11: `app.rs` went with the egui window.** **`app.rs` is 9,039 lines** *(measured 2026-08-01, up from 6,375 on 2026-07-29 — **+42% in
   three days**).* The growth is the fidelity, survey and report work. **Do not sweep yet:**
   Test mode (#52) and the verification pause both touch it heavily, and `egui_kittest` may
   change how its UI is structured for testability. Sweeping now would be designing against
   requirements that arrive next week.
   *File:* `app.rs`.
 
-- [ ] **`ui()` is 410 lines** *(was 325 after the 2026-07-29 extraction).* Grew back by 85 in
+- [x] **Moot 2026-12-11: `ui()` was `app.rs`'s, deleted with egui.** **`ui()` is 410 lines** *(was 325 after the 2026-07-29 extraction).* Grew back by 85 in
   three days. Not alarming on its own; recorded so the next sweep sees a trend rather than a
   number.
   *File:* `app.rs`.
 
-- [ ] **`central_panel_ui()` is 756 lines** *(664 when extracted 2026-07-29).* A coherent unit —
+- [x] **Moot 2026-12-11: deleted with `app.rs`.** **`central_panel_ui()` is 756 lines** *(664 when extracted 2026-07-29).* A coherent unit —
   stage tab bar, status banners, sub-tab bars, per-stage dispatch — and it takes only
   `&mut FrameIntent`, so further extraction is unblocked. The natural next cut is per-stage.
   **Do not split before #52** reworks the sub-tab bars; that deferral is deliberate and Doug
@@ -1999,7 +2010,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
   than swept; #42's remaining work is small, so this is now a genuine candidate.
   *File:* `bridge.rs`.
 
-- [ ] **`Expansion::force_open` exists only because "Reveal identifiers" is a mode.**
+- [x] **Moot 2026-12-11: `tree.rs` went with the egui window; the GPUI tree is `gpui/src/tree_view.rs`.** **`Expansion::force_open` exists only because "Reveal identifiers" is a mode.**
   Source-tooling Phase 6 is expected to make revealing an *action*, at which point forcing
   headers open every frame becomes unnecessary and the struct collapses back to one set. Remove
   it when that lands.
@@ -2008,7 +2019,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
 - [ ] **`lldb.verboseLogging` is off but retained** in `.vscode/settings.json` with a comment
   explaining when to switch it on. **Keep** — it documents a diagnostic that was hard to find.
 
-- [ ] **HRW has never been run on Linux or macOS, and carries untested code for both.**
+- [ ] **Half closed: HRW has been built and run on Linux (Fedora) since 2026-11-26, and is developed there; the Wayland/X11 probing in `main.rs` went with the egui window (2026-12-11). macOS is still unmeasured, and the `\\?\` trap below still applies.** **HRW has never been run on Linux or macOS, and carries untested code for both.**
   *(Doug, 2026-08-08, deferring a cppvsdbg-only sweep: "in the future, we will work together to
   test and verify whether or not HRW works on linux or macos.")* **This is a verification task,
   not a deletion task**, and the distinction is the entry. Nothing here is known broken; it is
@@ -2062,7 +2073,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
   hole in the new panic test, which passed because *"unchanged before and after"* is equally true
   of a guard that never wrote anything; it now records existence from **inside** the scope.
 
-- [ ] ~~**`app::tests::a_scratch_specimen_is_listed_and_marked` passes vacuously when no probe
+- [x] **Moot 2026-12-11: `app::tests` went with the egui window.** ~~**`app::tests::a_scratch_specimen_is_listed_and_marked` passes vacuously when no probe
   exists.**~~ It returned early unless `.hrw-bridge/specimens/ScratchProbe.mo` was present, so in a
   clean checkout it checked nothing and said so to no one — the must-fire rule pointed at a test
   rather than at production code.
@@ -2114,7 +2125,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
   it look like* rather than *what did it contain* — except that this one turned out to be a
   rect rather than a pixel, so it was testable after all. *Files:* `app.rs`.
 
-- [ ] **The "✨ Claude's answer" row vanishes when no Answer exists, and its absence is
+- [x] **Moot: the Answer went 2026-11-07, and the window that drew the row on 2026-12-11.** **The "✨ Claude's answer" row vanishes when no Answer exists, and its absence is
   indistinguishable from breakage.** *(Doug, 2026-08-15: "the 'Claude's Answer' lab seems to
   have disappeared from the labs list in the lab mode.")*
 
@@ -2150,7 +2161,7 @@ what has not been paid. Full reasoning is in git history and in the sweep table 
   checks, and no test asserts what the lab list offers when the ad hoc file is missing.
   *Files:* `lab.rs`, `app.rs`.
 
-- [ ] **A selected fixture lab does not always open scrolled to the top.**
+- [x] **Moot: HRW has not shown labs since 2026-12-04.** **A selected fixture lab does not always open scrolled to the top.**
   *(Doug, 2026-08-01, running the fixture labs as a smoke test.)*
 
   **Cause identified, not guessed.** The lab pane is

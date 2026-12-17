@@ -22,6 +22,7 @@ use hrw::plot_labels::{log_step_tick, trajectory_label};
 use serde_json::Value;
 
 use crate::theme;
+use crate::views::text;
 
 /// Room for the y labels (the same in every plot, so their time axes line up) and the
 /// x labels.
@@ -120,10 +121,6 @@ fn points(v: &Value) -> Vec<[f64; 2]> {
         .flatten()
         .filter_map(|p| Some([p[0].as_f64()?, p[1].as_f64()?]))
         .collect()
-}
-
-fn text(v: &Value) -> String {
-    v.as_str().unwrap_or_default().to_owned()
 }
 
 /// A trajectory's lines: one per segment (a jump separates two), broken again wherever a
@@ -345,14 +342,7 @@ impl Plots {
                 let name = nearest.map_or("", |(curve, _, _)| curve.name.as_ref());
                 trajectory_label(name, &self.times, nearest.map(|(_, i, _)| i), (t, value))
             }
-            // The latest step covering this time: after a restart, that is the one the
-            // trajectory was finally computed from.
-            Panel::StepSize | Panel::Order => self
-                .steps
-                .iter()
-                .rfind(|s| s.start <= t && t <= s.end)
-                .map(|s| s.label.clone())
-                .unwrap_or_else(|| format!("t = {t:.6}")),
+            Panel::StepSize | Panel::Order => solver_label(&self.steps, panel, t, y),
         };
         Some((panel, at, label))
     }
@@ -615,6 +605,19 @@ impl Render for Plots {
     }
 }
 
+/// What the pointer says on a solver plot at time `t` and height `y`: the label of the
+/// latest step covering `t` (after a restart, the one the trajectory was finally computed
+/// from), or else where the pointer is. The step-size plot's axis is the logarithm of the
+/// step (`hrw::plot_labels::log_step`), so its `y` is turned back into a step size.
+fn solver_label(steps: &[SolverStep], panel: Panel, t: f64, y: f64) -> String {
+    use hrw::plot_labels::{off_step_label, step_at};
+    match step_at(steps, t, |s| (s.start, s.end)) {
+        Some(i) => steps[i].label.clone(),
+        None if panel == Panel::StepSize => off_step_label(t, 10f64.powf(y)),
+        None => off_step_label(t, y),
+    }
+}
+
 /// Round tick positions inside a span: steps of 1, 2 or 5 times a power of ten.
 pub fn ticks(span: Span, about: usize) -> Vec<f64> {
     let raw = (span.1 - span.0) / about.max(1) as f64;
@@ -694,7 +697,7 @@ fn paint(
     let (w, h) = (f32::from(area.size.width), f32::from(area.size.height));
     let at_x = |t: f64| area.left() + px(((t - x.0) / (x.1 - x.0)) as f32 * w);
     let at_y = |v: f64| area.bottom() - px(((v - y.0) / (y.1 - y.0)) as f32 * h);
-    window.paint_quad(fill(area, rgb(0x161616)));
+    window.paint_quad(fill(area, rgb(theme::CANVAS)));
 
     let x_ticks = ticks(x, (w / (110.0 * s)) as usize);
     let y_ticks = ticks(y, ((h / (26.0 * s)) as usize).max(4));
@@ -725,7 +728,7 @@ fn paint(
         let at = point(area.left() - px(LEFT * s), at_y(*v) - px(8.0 * s));
         label(text, at, TextAlign::Right, LEFT * s - 6.0);
     }
-    let grid = rgb(0x2c2c2c);
+    let grid = rgb(theme::GRID);
     for t in &x_ticks {
         let line = Bounds::new(point(at_x(*t), area.top()), size(px(1.0), area.size.height));
         window.paint_quad(fill(line, grid));
@@ -762,8 +765,29 @@ fn paint(
                     window.paint_path(path, *colour);
                 }
             }
+            // A sample alone between two gaps is no line at all, so it is drawn as a dot.
+            let radius = *width * LONE_DOT;
+            for p in lone_points(lines) {
+                let middle = point(at_x(p[0]), at_y(p[1]));
+                let corner = middle - point(radius, radius);
+                let dot = Bounds::new(corner, size(radius * 2.0, radius * 2.0));
+                window.paint_quad(fill(dot, *colour).corner_radii(radius));
+            }
         }
     });
+}
+
+/// A lone sample's dot, as a multiple of its curve's line width (a radius).
+const LONE_DOT: f32 = 1.5;
+
+/// The samples that stand alone, each a line of one point: a path needs two points to
+/// draw anything, so these would not be seen.
+fn lone_points(lines: &[Line]) -> Vec<[f64; 2]> {
+    lines
+        .iter()
+        .filter(|line| line.points.len() == 1)
+        .map(|line| line.points[0])
+        .collect()
 }
 
 #[cfg(test)]
@@ -822,6 +846,36 @@ mod tests {
         ]);
         let dashed: Vec<bool> = solver_lines(&runs).iter().map(|l| l.dashed).collect();
         assert_eq!(dashed, vec![false, true, false]);
+    }
+
+    /// A sample with a gap on each side is drawn as a dot, not left out.
+    #[test]
+    fn a_lone_sample_is_still_drawn() {
+        let times = [0.0, 1.0, 2.0, 3.0];
+        let values = [Some(0.0), None, Some(2.0), None];
+        let lines = trajectory_lines(&times, &values, &json!([[0, 4]]));
+        assert_eq!(lone_points(&lines), vec![[0.0, 0.0], [2.0, 2.0]]);
+        let joined = trajectory_lines(&times, &[Some(0.0); 4], &json!([[0, 4]]));
+        assert!(lone_points(&joined).is_empty(), "a line is drawn as a line");
+    }
+
+    /// A solver plot names the latest step under the pointer, and off every step says
+    /// where the pointer is, as a step size on the log axis.
+    #[test]
+    fn a_solver_plot_names_its_step() {
+        let step = |start: f64, end: f64, label: &str| SolverStep {
+            start,
+            end,
+            label: label.to_owned(),
+        };
+        // The second step restarted inside the first: it is the one kept.
+        let steps = [step(0.0, 1.0, "first"), step(0.5, 1.5, "restarted")];
+        assert_eq!(solver_label(&steps, Panel::Order, 0.25, 2.0), "first");
+        assert_eq!(solver_label(&steps, Panel::Order, 0.75, 2.0), "restarted");
+        let off = solver_label(&steps, Panel::StepSize, 2.0, -3.0);
+        assert_eq!(off, hrw::plot_labels::off_step_label(2.0, 1e-3));
+        let off = solver_label(&steps, Panel::Order, 2.0, 3.0);
+        assert_eq!(off, hrw::plot_labels::off_step_label(2.0, 3.0));
     }
 
     #[test]

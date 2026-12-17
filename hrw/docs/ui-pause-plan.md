@@ -1,7 +1,7 @@
 # The UI Pause — plan
 
 **Purpose:** what gets tested, what gets refactored, in what order, and the evidence for each.
-**Status:** authority for this pause. **Claude's plan**, per `DECISIONS.md` *"Claude is the
+**Status:** **historical** (since 2026-12-16): the pause's window, egui, was deleted on 2026-12-11. It was: authority for this pause. **Claude's plan**, per `DECISIONS.md` *"Claude is the
 primary consumer of HRW's code"* — Doug set the goal and the ordering, Claude picks the work.
 **Read when:** starting or resuming the UI pause (2026-08-02).
 

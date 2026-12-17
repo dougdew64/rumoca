@@ -248,7 +248,7 @@ fn no_equations(class: &Value, owner: Option<&Value>) -> String {
 /// What `class_def_id` is, and why the view does not name it: it is a DefId in the
 /// numbering of the tree the compile instantiates from, which is not the Resolve
 /// stage's (Drivetrain's Resistor is 149 here and 4070 there; see
-/// `App::def_index_for`).
+/// `tree_facts::def_index_for`).
 fn def_note(id: u64) -> String {
     format!(
         "{id}: the definition this body copies, as a DefId in the numbering of the tree the \

@@ -92,7 +92,7 @@ const FRAME_INTERVAL: f64 = 0.5;
 
 /// Animation state for Tarjan SCC discovery — supports recorded and live modes.
 pub struct TarjanAnimation {
-    /// Cursor, timing and live-session state — see [`Playback`].
+    /// Cursor and live-session state — see [`Playback`].
     playback: Playback<TarjanRecord>,
     n_nodes: usize,
     node_names: Vec<String>,
@@ -239,7 +239,7 @@ impl TarjanAnimation {
 
         let adj = build_dep_graph(mat, &last.match_eq, &invert_matching(last, mat.n_var()));
         Some(Self {
-            playback: Playback::recorded(tarjan_frames.to_vec(), FRAME_INTERVAL),
+            playback: Playback::recorded(tarjan_frames.to_vec()),
             n_nodes: n_eq,
             node_names: mat.equation_texts().to_vec(),
             rows: mat.rows().to_vec(),
@@ -291,7 +291,7 @@ impl TarjanAnimation {
             })?;
 
         Some(Self {
-            playback: Playback::live(rx, done, FRAME_INTERVAL),
+            playback: Playback::live(rx, done),
             n_nodes: n_eq,
             node_names: mat.equation_texts().to_vec(),
             rows: mat.rows().to_vec(),
@@ -306,10 +306,6 @@ impl TarjanAnimation {
 }
 
 impl Animated for TarjanAnimation {
-    fn which(&self) -> &'static str {
-        "tarjan"
-    }
-
     /// Where playback stands: `(cursor, frame count)`.
     ///
     /// Exists for the crash log (`diagnostics.rs`). "Which animation, at which

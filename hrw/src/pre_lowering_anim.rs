@@ -58,13 +58,14 @@
 //! would report nothing without a tracing seam inside `lower_history_operator`.
 //!
 //! **So this view has no live path at all, and says so by not having one.** The
-//! `start_live` that returned `None` unconditionally is gone, and so is
-//! `app.rs`'s live-debug gate around it — a Debug button that arms a breakpoint,
-//! waits and reports nothing is a false affordance, and
-//! `playback::tests_animated_contract::only_the_views_with_a_live_path_report_a_live_session`
-//! is what refused the alternative: a view handed a live path must delegate
-//! `live_state` to its `Playback`, and one that delegates while holding only
-//! recorded frames answers `Arming` whenever any session is armed anywhere.
+//! `start_live` that returned `None` unconditionally is gone, and so is the egui
+//! window's live-debug gate around it — a Debug button that arms a breakpoint,
+//! waits and reports nothing is a false affordance. A test of that window refused the
+//! alternative: a view handed a live path must delegate `live_state` to its
+//! `Playback`, and one that delegates while holding only recorded frames answers
+//! `Arming` whenever any session is armed anywhere. Today `live_debug::LiveKind` has
+//! no kind for this view (`LiveKind::of_view("PreLowering")` is `None`, pinned by
+//! `every_kind_names_its_replay`), so the window offers no Debug here.
 //!
 //! The frames here are playback of what the compile produced — the correct
 //! category, not a re-execution presented as the compile. The seam live stepping
@@ -185,7 +186,7 @@ impl PreLoweringAnimation {
         };
         Self {
             sites,
-            playback: Playback::recorded(frames, FRAME_INTERVAL),
+            playback: Playback::recorded(frames),
         }
     }
 
@@ -330,10 +331,6 @@ struct SiteText {
 }
 
 impl Animated for PreLoweringAnimation {
-    fn which(&self) -> &'static str {
-        "pre_lowering"
-    }
-
     fn position(&self) -> (usize, usize) {
         self.playback.position()
     }

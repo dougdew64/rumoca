@@ -28,7 +28,7 @@ const FRAME_INTERVAL: f64 = 0.4;
 /// 2. **Live**: reads frames from an `mpsc` channel receiver as a debugger
 ///    steps through the algorithm on a worker thread
 pub struct MatchingAnimation {
-    /// Cursor, timing and live-session state — see [`Playback`]. The three
+    /// Cursor and live-session state — see [`Playback`]. The three
     /// animation views used to declare those seven fields each; now only the
     /// matrix geometry below is this view's own.
     playback: Playback<MatchingRecord>,
@@ -49,7 +49,8 @@ impl MatchingAnimation {
     ///
     /// Reads the whole frame stream rather than the cursor, so it answers "how
     /// does this end" regardless of where playback has got to.
-    pub fn failed_equations(&self) -> Vec<usize> {
+    #[cfg(test)]
+    pub(crate) fn failed_equations(&self) -> Vec<usize> {
         self.playback
             .frames()
             .iter()
@@ -74,7 +75,8 @@ impl MatchingAnimation {
     /// that reaches it**: the panel renders while frames are still arriving from the
     /// debugger thread, and until the first one lands the system looked singular.
     /// Found by the 2026-08-04 sweep.
-    pub fn match_progress(&self) -> Option<(usize, usize)> {
+    #[cfg(test)]
+    pub(crate) fn match_progress(&self) -> Option<(usize, usize)> {
         let last = self.playback.frames().last()?;
         Some((
             last.match_eq.iter().filter(|m| m.is_some()).count(),
@@ -110,7 +112,7 @@ impl MatchingAnimation {
     ///
     /// *(Corrected 2026-08-04: this said "falls back", which had stopped being true
     /// the same day the fallback was removed. The body below returns `None` and the
-    /// caller states the absence — `App::structural_unavailable`. A doc comment
+    /// caller states the absence — `compile_report`'s replays offer no Matching ▶ tab. A doc comment
     /// describing behaviour the function no longer has is the same defect class as a
     /// pane describing a run that did not happen, and the source is a learning
     /// artifact here, so it is held to the rule too.)*
@@ -153,11 +155,11 @@ impl MatchingAnimation {
         if frames.is_empty() || !fits {
             // **`None`, not a re-derivation.** Re-running the search here would draw
             // a picture of a run that did not happen; the caller says so instead.
-            // See `App::structural_unavailable`.
+            // The report then offers no Matching ▶ tab (`compile_report`'s replays).
             return None;
         }
         Some(Self {
-            playback: Playback::recorded(frames.to_vec(), FRAME_INTERVAL),
+            playback: Playback::recorded(frames.to_vec()),
             n_eq: mat.n_eq(),
             n_var: mat.n_var(),
             equation_names: mat.equation_texts().to_vec(),
@@ -221,7 +223,7 @@ impl MatchingAnimation {
         )?;
 
         Some(Self {
-            playback: Playback::live(rx, done, FRAME_INTERVAL),
+            playback: Playback::live(rx, done),
             n_eq: mat.n_eq(),
             n_var: mat.n_var(),
             equation_names: mat.equation_texts().to_vec(),
@@ -236,10 +238,6 @@ impl MatchingAnimation {
 }
 
 impl Animated for MatchingAnimation {
-    fn which(&self) -> &'static str {
-        "matching"
-    }
-
     fn position(&self) -> (usize, usize) {
         self.playback.position()
     }
@@ -427,9 +425,10 @@ impl MatchingAnimation {
             "follow": followable.iter().filter_map(|name| {
                 self.tracked_column(name).map(|c| (name.clone(), serde_json::json!(c)))
             }).collect::<serde_json::Map<_, _>>(),
-            // A matched pair's marks, with row and column 0: the page places one at each
-            // pair of a frame's `match_eq`, then draws the frame's `marks` (the step) over
-            // them — the order `frame_marks` paints them in.
+            // A matched pair's marks, with row and column 0: each drawing places one at
+            // each pair of a frame's `match_eq`, then draws the frame's `marks` (the step)
+            // over them — the page in `report_replay`'s `matrixFrame`, the GPUI window in
+            // `frame_marks` (`gpui/src/views/replay.rs`).
             "pair_marks": pair_marks(0, 0).iter().map(Mark::to_json).collect::<Vec<_>>(),
             "frames": (0..self.playback.frames().len()).filter_map(|i| self.frame_json(i)).collect::<Vec<_>>(),
         })
@@ -1006,7 +1005,7 @@ mod tests {
         drop(tx);
         let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
         let mut anim = MatchingAnimation {
-            playback: Playback::live(rx, done, FRAME_INTERVAL),
+            playback: Playback::live(rx, done),
             n_eq: mat.n_eq(),
             n_var: mat.n_var(),
             equation_names: mat.equation_texts().to_vec(),

@@ -154,7 +154,7 @@ the right vehicle for app-side reading, not for the compile path.
 
 | | why |
 |---|---|
-| **HRW is closed** | with it running, `cargo test … --test msl_resolve` fails `Access is denied` on `hrw.exe`, and after a `clippy --all-targets` that is **permanent, not transient**. Half the gate cannot run, so every commit would rest on partial evidence. |
+| **HRW is closed** | on Windows, with its window running the gate's window steps fail `Access is denied` on `hrw-gpui.exe` (until 2026-12-11 the window was `hrw.exe`, and `--test msl_resolve` failed on it), and after a `clippy --all-targets` that is **permanent, not transient**. The gate refuses to start rather than run half, so no commit rests on partial evidence. |
 | **Sleep is disabled** | a gate run once took **10,780 s** because the machine slept mid-run. Attended, that is a puzzle; unattended, it is indistinguishable from a hang. |
 | **The tree is clean and pushed** | so recovery is `git reset --hard origin/hrw` and nothing unpushed can be lost. |
 

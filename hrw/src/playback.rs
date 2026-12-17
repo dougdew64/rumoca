@@ -30,11 +30,11 @@
 //!
 //! An animation is in one of two modes, and the same type covers both:
 //!
-//! - **Recorded** — frames computed during compilation, played back with
-//!   play/pause/step and a timed auto-advance.
+//! - **Recorded** — frames computed during compilation. Playing them on a timer is
+//!   the window's (`hrw/gpui/src/views/replay.rs`); the egui window's play/pause
+//!   timing state lived here until 2026-12-16.
 //! - **Live** — an algorithm thread pushes frames through an `mpsc` channel as a
-//!   debugger steps it. The cursor follows the newest frame, timed playback is
-//!   suppressed (the debugger owns the cursor), and `live_done` reports
+//!   debugger steps it. The cursor follows the newest frame, and `live_done` reports
 //!   completion without taking a lock, so LLDB's post-step variable evaluation
 //!   never contends with the producer.
 
@@ -48,13 +48,13 @@ use crate::LiveState;
 /// What every animated algorithm view can say about itself.
 ///
 /// Named `Animated` rather than `AnimationView` so it cannot be mistaken for
-/// [`crate::bridge::AnimationView`], the *emitted* shape it feeds — both appear
-/// in `app.rs`.
+/// [`crate::bridge::AnimationView`], the *emitted* shape the window's capture builds
+/// (`hrw/gpui/src/window/question.rs`).
 ///
-/// Three of these delegate straight to [`Playback`]; the fourth cannot, because
-/// only the view knows what its current frame *means*. That is the whole reason
-/// this is a trait sitting on top of a generic struct rather than one or the
-/// other: state and timing are genuinely identical across the views, and
+/// Most of these delegate straight to [`Playback`]; `current_frame_context` and
+/// `frame_json` cannot, because only the view knows what its current frame *means*.
+/// That is the whole reason this is a trait sitting on top of a generic struct rather
+/// than one or the other: state is genuinely identical across the views, and
 /// interpretation genuinely is not.
 ///
 /// **`current_frame_context` is why this trait exists now rather than later.**
@@ -66,10 +66,6 @@ use crate::LiveState;
 /// hands that same description to the capture instead of re-deriving it, so the
 /// screen and the emitted context cannot disagree.
 pub trait Animated {
-    /// Stable identifier for the algorithm: `"matching"`, `"tarjan"`,
-    /// `"reduction"`. Matched against, so it does not change with display text.
-    fn which(&self) -> &'static str;
-
     /// `(cursor, frame count)`.
     fn position(&self) -> (usize, usize);
 
@@ -95,17 +91,13 @@ pub trait Animated {
     fn seek(&mut self, n: usize) -> bool;
 }
 
-/// Cursor, timing and live-session state for a sequence of algorithm frames.
+/// Cursor and live-session state for a sequence of algorithm frames.
 ///
 /// `T` is the frame type — `MatchingFrame`, `TarjanFrame`,
 /// `IndexReductionFrame`, and whatever #40 adds.
 pub struct Playback<T> {
     frames: Vec<T>,
     cursor: usize,
-    playing: bool,
-    /// Seconds between auto-advance frames.
-    interval: f64,
-    elapsed: f64,
     /// Receiver end of the live trace channel. The animation drains new frames
     /// from it without contending on the producer's lock.
     live_rx: Option<mpsc::Receiver<T>>,
@@ -125,9 +117,10 @@ impl<T> Playback<T> {
     /// That function no longer exists, and the breakpoint-cleanup safety net it
     /// names was deliberately deleted (`docs/ideas.md` #74): releasing the anchor
     /// when nothing was in flight is what stopped the *next* Debug press
-    /// working. What releases it now is on `App::live_breakpoint_armed` — a
-    /// failed `start_live`, a specimen change, app exit — and **not one of those
-    /// reads a [`LiveState`], so none of them can see this flag.**
+    /// working. What releases it now is the window's `live_debug::Breakpoint::release`
+    /// calls (`hrw/gpui/src/window/debug.rs`) — a failed start, another model opened,
+    /// the window quitting — and **not one of those reads a [`LiveState`], so none of them can see
+    /// this flag.**
     ///
     /// **Measured 2026-08-20, because the field still looks load-bearing:**
     /// flipping this to `false` fails exactly **one** test in the suite,
@@ -137,13 +130,10 @@ impl<T> Playback<T> {
     /// recorded playback has no `live_rx`, so the flag is unreachable from
     /// there. It is `true` because it is true, not because something depends
     /// on it.
-    pub fn recorded(frames: Vec<T>, interval: f64) -> Self {
+    pub fn recorded(frames: Vec<T>) -> Self {
         Self {
             frames,
             cursor: 0,
-            playing: false,
-            interval,
-            elapsed: 0.0,
             live_rx: None,
             live_done: Arc::new(AtomicBool::new(true)),
         }
@@ -151,13 +141,10 @@ impl<T> Playback<T> {
 
     /// Playback fed by a live algorithm thread. Starts empty — frames arrive as
     /// the debugger advances the producer.
-    pub fn live(rx: mpsc::Receiver<T>, done: Arc<AtomicBool>, interval: f64) -> Self {
+    pub fn live(rx: mpsc::Receiver<T>, done: Arc<AtomicBool>) -> Self {
         Self {
             frames: Vec::new(),
             cursor: 0,
-            playing: false,
-            interval,
-            elapsed: 0.0,
             live_rx: Some(rx),
             live_done: done,
         }
@@ -168,23 +155,20 @@ impl<T> Playback<T> {
         (self.cursor, self.frames.len())
     }
 
-    /// Jump the cursor to frame `n`, pausing playback. Returns `false` — and changes
+    /// Jump the cursor to frame `n`. Returns `false` — and changes
     /// nothing — when `n` is past the end.
     ///
     /// **Refuses rather than clamps**, the same rule as camera aiming: a lab naming a
     /// frame this trace does not have is a bug *in the lab*, and landing on the last
     /// frame instead would look deliberate and hide it.
     ///
-    /// **Pauses**, because a link that seeks into a running animation would be
-    /// overtaken by the next tick before the reader's eyes arrived. A stop that says
-    /// "watch this moment" has to hold still on it.
+    /// It does not pause anything: playing on a timer is the window's
+    /// (`hrw/gpui/src/views/replay.rs`, which keeps its own cursor).
     pub fn seek(&mut self, n: usize) -> bool {
         if n >= self.frames.len() {
             return false;
         }
         self.cursor = n;
-        self.playing = false;
-        self.elapsed = 0.0;
         true
     }
 
@@ -207,11 +191,11 @@ impl<T> Playback<T> {
         self.frames.get(self.cursor)
     }
 
-    pub fn is_live(&self) -> bool {
+    fn is_live(&self) -> bool {
         self.live_rx.is_some()
     }
 
-    pub fn live_finished(&self) -> bool {
+    fn live_finished(&self) -> bool {
         self.live_done.load(Ordering::Acquire)
     }
 
@@ -253,35 +237,11 @@ impl<T> Playback<T> {
             }
         }
     }
-
-    /// Mutable access for [`crate::animation_controls`], which owns the
-    /// play/pause/step/scrub widgets. Deliberately one accessor rather than four
-    /// — the previous signature took `cursor`, `playing`, `elapsed` and
-    /// `interval` as separate `&mut` arguments, two of them adjacent bools, so
-    /// transposing a pair compiled silently.
-    pub fn controls(&mut self) -> PlaybackControls<'_> {
-        PlaybackControls {
-            cursor: &mut self.cursor,
-            playing: &mut self.playing,
-            elapsed: &mut self.elapsed,
-            interval: &mut self.interval,
-            n_frames: self.frames.len(),
-        }
-    }
 }
 
-/// The mutable slice of [`Playback`] the control widgets need.
-///
-/// Borrowed as a bundle so the four values arrive together and named, rather
-/// than as four positional arguments of which two were interchangeable `&mut
-/// bool`s. Same reasoning as `TreeActions` and `TreeOptions`.
-pub struct PlaybackControls<'a> {
-    pub cursor: &'a mut usize,
-    pub playing: &'a mut bool,
-    pub elapsed: &'a mut f64,
-    pub interval: &'a mut f64,
-    pub n_frames: usize,
-}
+// The egui window's play/pause timing (`playing`, `interval`, `elapsed`, and the
+// `controls()` accessor with its `PlaybackControls` bundle) went on 2026-12-16: the
+// GPUI window's replay view plays the frames on its own timer.
 
 #[cfg(test)]
 mod tests {
@@ -295,7 +255,7 @@ mod tests {
     /// lab bug visible: clamping to the last frame would look deliberate.
     #[test]
     fn seeking_lands_pauses_and_refuses_to_overshoot() {
-        let mut p = Playback::recorded(vec![10, 20, 30, 40], 0.5);
+        let mut p = Playback::recorded(vec![10, 20, 30, 40]);
         assert!(p.seek(2), "frame 2 exists");
         assert_eq!(p.position(), (2, 4));
 
@@ -313,20 +273,20 @@ mod tests {
     /// Live sessions start empty, which is exactly when a stray link is most likely.
     #[test]
     fn seeking_an_empty_replay_is_refused() {
-        let mut p: Playback<u8> = Playback::recorded(Vec::new(), 0.5);
+        let mut p: Playback<u8> = Playback::recorded(Vec::new());
         assert!(!p.seek(0));
         assert_eq!(p.position(), (0, 0));
     }
 
     fn recorded(n: usize) -> Playback<usize> {
-        Playback::recorded((0..n).collect(), 0.5)
+        Playback::recorded((0..n).collect())
     }
 
     #[test]
     fn live_frames_pull_the_cursor_to_the_newest_arrival() {
         let (tx, rx) = mpsc::channel();
         let done = Arc::new(AtomicBool::new(false));
-        let mut p = Playback::live(rx, Arc::clone(&done), 0.5);
+        let mut p = Playback::live(rx, Arc::clone(&done));
 
         assert_eq!(p.live_state(false), LiveState::Running);
         assert!(
@@ -375,7 +335,7 @@ mod tests {
         assert!(!p.is_live());
         assert!(p.live_finished());
         assert!(!p.is_empty());
-        assert!(Playback::<usize>::recorded(vec![], 0.5).is_empty());
+        assert!(Playback::<usize>::recorded(vec![]).is_empty());
     }
 }
 
@@ -397,7 +357,7 @@ mod tests_animated_contract {
     ///
     /// A struct rather than a tuple because three strings positionally is
     /// exactly the shape that gets transposed silently — the same reasoning as
-    /// [`super::PlaybackControls`].
+    /// `tree_facts::TreeOptions`.
     struct AnimatedView {
         /// Module name, which is also the file stem: `alias_anim`.
         module: String,
@@ -666,39 +626,6 @@ mod tests_animated_contract {
              `bridge.rs` reads `showing[\"step\"]` to say what the reader was looking \
              at. Without it the capture is present and empty, which is worse than \
              absent — it answers the question with nothing.",
-        );
-    }
-
-    /// **`which()` values are matched against, so a collision misroutes silently.**
-    ///
-    /// They reach the capture (`app.rs` builds `AnimationView { which }`) and the
-    /// crash log, where a duplicate would attribute one view's frame position to
-    /// another — wrong, plausible, and invisible.
-    #[test]
-    fn every_animation_identifies_itself_uniquely() {
-        let views = animated_views();
-        let marker = "fn which(&self) -> &'static str {";
-
-        let mut seen: Vec<(String, String)> = Vec::new();
-        for view in &views {
-            let (module, body) = (&view.module, &view.impl_body);
-            let literal = body
-                .split_once(marker)
-                .and_then(|(_, rest)| rest.lines().nth(1))
-                .map(str::trim)
-                .and_then(|l| l.strip_prefix('"')?.strip_suffix('"'))
-                .unwrap_or_else(|| {
-                    panic!("{module} implements Animated but its `which` body was not readable")
-                });
-            seen.push((literal.to_owned(), module.clone()));
-        }
-
-        let unique: BTreeSet<&String> = seen.iter().map(|(w, _)| w).collect();
-        assert_eq!(
-            unique.len(),
-            seen.len(),
-            "two animations share a `which()` value, so one misroutes into the \
-             other's capture and crash-log rows: {seen:?}",
         );
     }
 }

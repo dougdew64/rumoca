@@ -6,7 +6,25 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{Bounds, Pixels, Point, Size, point, px, size};
+use gpui::{
+    Bounds, Context, Div, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, ScrollEvent,
+    Size, Stateful, point, prelude::*, px, size,
+};
+
+/// The smallest scale, in pixels per unit, whether fitted or zoomed.
+const LEAST_SCALE: f32 = 0.2;
+/// Fitting never makes a unit larger than this: a tiny picture is not blown up to fill a
+/// large pane.
+const LARGEST_FITTED: f32 = 80.0;
+/// The wheel zooms in no further than this.
+const LARGEST_ZOOMED: f32 = 200.0;
+/// Room left around a fitted picture, in pixels.
+const SLACK: f32 = 12.0;
+/// How fast the wheel zooms: the scale is multiplied by `exp(pixels scrolled * this)`.
+const WHEEL_RATE: f32 = 0.004;
+/// How far the pointer must move with the button down to be a drag, not a click, in
+/// pixels (across plus down).
+const DRAG_FROM: f32 = 4.0;
 
 #[derive(Clone)]
 pub(crate) struct Camera {
@@ -64,14 +82,14 @@ impl Camera {
         }
         let (w, h) = (f32::from(pane.size.width), f32::from(pane.size.height));
         let scale_with = |margin: Size<f32>| {
-            let across = (w - margin.width - 12.0) / picture.width.max(1.0);
-            let down = (h - margin.height - 12.0) / picture.height.max(1.0);
-            across.min(down).clamp(0.2, 80.0)
+            let across = (w - margin.width - SLACK) / picture.width.max(1.0);
+            let down = (h - margin.height - SLACK) / picture.height.max(1.0);
+            across.min(down).clamp(LEAST_SCALE, LARGEST_FITTED)
         };
         // The margin depends on the scale and the scale on the margin: names need room only
         // once cells are large enough to name, and more of it the closer the columns are.
         // A few rounds settle it; each leaves the picture no larger than the last.
-        self.scale = scale_with(size(12.0, 12.0));
+        self.scale = scale_with(size(SLACK, SLACK));
         for _ in 0..4 {
             self.scale = self.scale.min(scale_with(margin(self.scale)));
         }
@@ -121,7 +139,8 @@ impl Camera {
     pub(crate) fn zoom(&mut self, at: Point<Pixels>, wheel: Pixels) {
         let (x, y) = self.units(at);
         self.fitted = false;
-        self.scale = (self.scale * (f32::from(wheel) * 0.004).exp()).clamp(0.2, 200.0);
+        let factor = (f32::from(wheel) * WHEEL_RATE).exp();
+        self.scale = (self.scale * factor).clamp(LEAST_SCALE, LARGEST_ZOOMED);
         // Keep what is under the pointer under the pointer.
         let corner = at - self.pane.get().origin;
         self.offset = corner - point(px(x * self.scale), px(y * self.scale));
@@ -149,7 +168,7 @@ impl Camera {
     pub(crate) fn dragged(&self, to: Point<Pixels>) -> bool {
         self.grabbed.is_some_and(|(from, _)| {
             let d = to - from;
-            f32::from(d.x).abs() + f32::from(d.y).abs() > 4.0
+            f32::from(d.x).abs() + f32::from(d.y).abs() > DRAG_FROM
         })
     }
 
@@ -161,6 +180,64 @@ impl Camera {
     pub(crate) fn aim(&mut self, x: f32, y: f32, scale: f32) {
         self.aim = Some((x, y, scale));
     }
+}
+
+/// Where a view keeps a picture's camera and the pointer over it. `which` picks the
+/// picture, for a view with more than one; `None` when there is no such picture now.
+pub(crate) type Lens<V> =
+    fn(&mut V, which: usize) -> Option<(&mut Camera, &mut Option<Point<Pixels>>)>;
+
+/// The pointer, wired to a picture's camera: the wheel zooms about the pointer, a drag
+/// moves the picture, a double click shows all of it, and the pointer's place is kept for
+/// what is drawn beside it. Every picture of the views is handled the same way, by this.
+///
+/// **A GPUI handler is a closure the element calls with the view.** `cx.listener` turns
+/// `|view, event, window, cx| …` into one; `lens` then finds the camera inside the view.
+pub(crate) fn pan_and_zoom<V: 'static>(
+    element: Stateful<Div>,
+    which: usize,
+    lens: Lens<V>,
+    cx: &mut Context<V>,
+) -> Stateful<Div> {
+    element
+        .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
+            if let Some((camera, _)) = lens(this, which) {
+                let wheel = event.delta.pixel_delta(px(20.0)).y;
+                camera.zoom(event.position, wheel);
+                cx.stop_propagation();
+                cx.notify();
+            }
+        }))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                if let Some((camera, _)) = lens(this, which) {
+                    if event.click_count == 2 {
+                        camera.fit();
+                    } else {
+                        camera.grab(event.position);
+                    }
+                    cx.notify();
+                }
+            }),
+        )
+        .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
+            if let Some((camera, pointer)) = lens(this, which) {
+                *pointer = Some(event.position);
+                if event.pressed_button == Some(MouseButton::Left) {
+                    camera.drag(event.position);
+                } else {
+                    camera.release();
+                }
+                cx.notify();
+            }
+        }))
+        .on_hover(cx.listener(move |this, inside: &bool, _, cx| {
+            if !*inside && let Some((_, pointer)) = lens(this, which) {
+                *pointer = None;
+                cx.notify();
+            }
+        }))
 }
 
 #[cfg(test)]

@@ -598,7 +598,8 @@ mod tests {
     /// **The Always row states only what is true, and states the standing facts even
     /// when they are zero.**
     ///
-    /// `App::stage` always holds *some* `StageKind`, so the obvious rendering prints
+    /// A window always has *some* stage selected (the egui window's `App::stage`, when
+    /// this was written), so the obvious rendering prints
     /// `Parse` on a fresh launch — naming a phase that has not run, about a specimen
     /// that does not exist. **Making a pane unconditional is exactly when it starts
     /// inventing**, because it suddenly has frames to fill that it never had before.

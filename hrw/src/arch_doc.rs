@@ -391,7 +391,7 @@ fn module_sizes_table() -> Result<String, String> {
     let _ = writeln!(
         s,
         "**{n} modules, {} lines**, largest first. Every `.rs` file under `src/` at any \
-         depth, including the test-only ones (`ui_tests.rs`, `test_support.rs`); a module \
+         depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module \
          in a subdirectory is keyed by its path relative to `src/`.\n",
         thousands(total)
     );

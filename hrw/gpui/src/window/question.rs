@@ -304,15 +304,22 @@ impl HrwWindow {
                 "point dropped \u{2014} {target} no longer exists in the recompiled IR"
             ));
             diagnostics::record_action("point-dropped", target);
-        } else {
-            self.write_context(None, cx);
+            // The file says so too: Claude's prompt hook reads it on every message, and
+            // would otherwise go on naming the point the bar no longer shows.
+            self.asking.next_seq();
         }
+        self.write_context(None, cx);
     }
 
-    /// Forget what was pointed at, when another model is opened.
-    pub(super) fn forget_point(&mut self) {
-        self.asking.pointed_at = None;
+    /// Forget what was pointed at, when another model is opened, and say so in
+    /// `focus.json`, which would otherwise go on naming the last model's point.
+    pub(super) fn forget_point(&mut self, cx: &App) {
+        let had_point = self.asking.pointed_at.take().is_some();
         self.asking.error = None;
+        if had_point {
+            self.asking.next_seq();
+            self.write_context(None, cx);
+        }
     }
 
     // ---- What the prompt hook and a crash file read ----

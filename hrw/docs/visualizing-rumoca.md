@@ -86,8 +86,10 @@ missed opportunity" next to what an answer in chat layers on.
 
 ## Both views in live HRW too (2026-12-04)
 
-Live HRW's Instantiate and Flatten stages draw the report's views (`src/instance_anatomy.rs`,
-`src/flatten_readable.rs`) from the same Rust the page embeds.
+Live HRW's Instantiate and Flatten stages draw the report's views from the same Rust the page
+embeds (`src/instance_view.rs`, `src/flatten_view.rs`). The window that drew them then was egui's
+(`instance_anatomy.rs`, `flatten_readable.rs`, deleted 2026-12-11); the GPUI window draws them in
+`gpui/src/views/instance.rs` and `gpui/src/views/flatten.rs`.
 
 - **Move the words into Rust before drawing twice.** Group headings, hints and each tree
   node's sentence lived in the page's script; they are now `flatten_view::GROUPS`,
@@ -129,8 +131,8 @@ construction did with Flatten's equations, from `rumoca_phase_dae::trace`.
 
 ## What Simplify did, recorded (2026-12-04)
 
-The Simplify stage's view (`simplify_view.rs`, `simplify_readable.rs`, and the report's
-Simplify stage): each of the four source transforms, the equations it rewrote before and
+The Simplify stage's view (`simplify_view.rs`, drawn by the report's Simplify stage and by the
+GPUI window's `gpui/src/views/transforms.rs`; egui's `simplify_readable.rs` went on 2026-12-11): each of the four source transforms, the equations it rewrote before and
 after, and the alias classes the quotient merged. Drivetrain: the quotient merges 53
 variables onto 19 representatives (11 loop currents become `L.i`) and rewrites 72 of 97
 equations; constant folding rewrites 6, turning the grounded node voltage into `0`.
@@ -159,3 +161,4 @@ equations; constant folding rewrites 6, turning the grounded node voltage into `
 <!-- The egui window was deleted on 2026-12-11; these files went with it. -->
 <!-- historical: src/flatten_readable.rs -->
 <!-- historical: src/instance_anatomy.rs -->
+<!-- historical: src/simplify_readable.rs -->

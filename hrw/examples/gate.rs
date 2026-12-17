@@ -96,7 +96,7 @@ fn window_step(label: &'static str, args: &[&str], why: &'static str) -> Step {
     }
 }
 
-/// Is `hrw.exe` held open by a running HRW?
+/// Is this binary (`hrw.exe`, `hrw-gpui.exe`) held open, so cargo cannot replace it?
 ///
 /// The same question `check_machine` asks, and asked again here because it is the
 /// difference between a 230-second run and a 230-second run that could never have
@@ -109,19 +109,52 @@ fn binary_is_locked(exe: &Path) -> bool {
     std::fs::OpenOptions::new().write(true).open(exe).is_err()
 }
 
-/// Whether Windows lists an `hrw.exe` process — asked of `tasklist`, not inferred.
+/// Whether Windows lists a process with this image name (`hrw.exe`) — asked of
+/// `tasklist`, not inferred.
 ///
 /// `false` when `tasklist` is unavailable, so off Windows the message names the other
 /// causes rather than claiming a process it could not look for.
-fn hrw_process_running() -> bool {
+fn process_running(image: &str) -> bool {
     Command::new("tasklist")
-        .args(["/FI", "IMAGENAME eq hrw.exe", "/NH"])
+        .args(["/FI", &format!("IMAGENAME eq {image}"), "/NH"])
         .output()
         .is_ok_and(|o| {
             String::from_utf8_lossy(&o.stdout)
                 .to_ascii_lowercase()
-                .contains("hrw.exe")
+                .contains(image)
         })
+}
+
+/// Stop the gate before a step that must relink `exe` while something holds it.
+///
+/// **Windows only, by construction**: the paths end in `.exe`, so off Windows the file
+/// never exists and nothing is refused. That is correct and not an accident — on Linux
+/// the linker replaces a running binary without complaint, and opening one for write
+/// fails with `ETXTBSY`, which would refuse the gate for no reason.
+fn refuse_if_locked(exe: &Path, image: &str, what: &str) {
+    if !binary_is_locked(exe) {
+        return;
+    }
+    // **Say what was measured, then what was looked for** (2026-11-08). This
+    // printed "HRW is running" from the lock alone, and on 11-08 the claim was
+    // false: no hrw.exe process existed, Claude relayed the message to Doug as
+    // fact — "you have it open" — and Doug corrected it. A locked file has more
+    // than one cause, and the process list is cheap to ask.
+    let cause = if process_running(image) {
+        format!("An {image} process is running ({what}): close it and re-run.")
+    } else {
+        format!(
+            "No {image} process was found, so something else holds the file \u{2014} \
+             a process still exiting, or a scanner reading the new binary. Re-run \
+             in a moment; if it persists, find the holder before closing anything."
+        )
+    };
+    eprintln!(
+        "{} cannot be opened for writing, so the gate cannot relink it.\n{cause}\n\
+         (After a clippy --all-targets that failure is permanent, not transient.)",
+        exe.display()
+    );
+    std::process::exit(1);
 }
 
 /// Repository-relative paths of everything the working tree has changed.
@@ -163,35 +196,21 @@ fn main() {
     // out of the repository altogether. `gate_policy::is_docs_only` carries the
     // measurement and the `include_str!` trap; the short version is that **`clippy
     // -p hrw --all-targets` is the only step here that builds `hrw.exe`**, and a
-    // document cannot change what it lints.
+    // document cannot change what it lints. (The window steps, which build
+    // `hrw-gpui.exe`, are skipped for DOCS too; see `light` below.)
     //
     // `--fast` does not imply this. FAST is about which *test suite* runs and still
     // lints; DOCS is about whether the Rust build is involved at all, which is a
     // property of the diff and never of a flag.
     let docs_only = hrw::gate_policy::is_docs_only(refs.iter().copied());
 
+    // `hrw.exe` is the page writer now (`hrw --report`, `--guide`), which the bridge
+    // extension runs for a moment per report; HRW's window is `hrw-gpui.exe`, checked
+    // below, where the steps that relink it are chosen. Both stay checked: `clippy hrw`
+    // relinks `hrw.exe`, and a report being written holds it while it runs.
     if !docs_only {
         let exe = repo.join("target").join("debug").join("hrw.exe");
-        if binary_is_locked(&exe) {
-            // **Say what was measured, then what was looked for** (2026-11-08). This
-            // printed "HRW is running" from the lock alone, and on 11-08 the claim was
-            // false: no hrw.exe process existed, Claude relayed the message to Doug as
-            // fact — "you have it open" — and Doug corrected it. A locked file has more
-            // than one cause, and the process list is cheap to ask.
-            let cause = if hrw_process_running() {
-                "An hrw.exe process is running: close HRW and re-run."
-            } else {
-                "No hrw.exe process was found, so something else holds the file \u{2014} \
-                 a process still exiting, or a scanner reading the new binary. Re-run \
-                 in a moment; if it persists, find the holder before closing anything."
-            };
-            eprintln!(
-                "target\\debug\\hrw.exe cannot be opened for writing, so the gate cannot \
-                 relink it.\n{cause}\n\
-                 (After a clippy --all-targets that failure is permanent, not transient.)"
-            );
-            std::process::exit(1);
-        }
+        refuse_if_locked(&exe, "hrw.exe", "HRW writing a page");
     }
 
     let crates = hrw::gate_policy::touched_rumoca_crates(refs.iter().copied());
@@ -228,6 +247,19 @@ fn main() {
     // step skipped here either reads only the Rust source, which a docs-only diff
     // cannot change, or is a test the next code gate runs anyway.
     let light = docs_only && !full;
+
+    // **HRW's window is a binary of its own workspace** (`hrw/gpui`), and the window
+    // steps below relink it: `clippy --all-targets` and `cargo test`, whose integration
+    // tests build the bin. While the window runs on Windows, that relink fails.
+    if !light {
+        let window = repo
+            .join("hrw")
+            .join("gpui")
+            .join("target")
+            .join("debug")
+            .join("hrw-gpui.exe");
+        refuse_if_locked(&window, "hrw-gpui.exe", "HRW's window");
+    }
 
     let mut steps = Vec::new();
     if !light {
@@ -383,8 +415,8 @@ fn main() {
             "FULL"
         } else if docs_only {
             // Named separately from FAST because the difference is visible to the
-            // reader: DOCS leaves `hrw.exe` alone, so it is the one verdict that runs
-            // with HRW open.
+            // reader: DOCS leaves `hrw.exe` and `hrw-gpui.exe` alone, so it is the one
+            // verdict that runs with HRW open.
             "DOCS \u{2014} no tests; the doc checkers run with the next code change"
         } else {
             "FAST"

@@ -2,8 +2,8 @@
 //! the run. No drawing and no GPUI here, so all of it can be tested without a window.
 //!
 //! The worker compiles and simulates on its own thread. The window asks with
-//! [`Session::open`], [`Session::reload`] and [`Session::simulate`], and passes each
-//! answer to [`Session::hear`].
+//! [`Session::open`] (which also compiles a model again) and [`Session::simulate`], and
+//! passes each answer to [`Session::hear`].
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -44,6 +44,29 @@ impl Asked {
             Self::Library(name) => name.clone(),
         }
     }
+}
+
+/// A file's path as one absolute path with no `.` or `..` in it, so that a path typed on
+/// the command line (`../specimens/X.mo`) equals the one a link finds for the same file.
+/// Two spellings of one file would count as two models, and a link to the model on
+/// screen would compile it again.
+///
+/// Worked out from the text, not with `std::fs::canonicalize`: on Windows that adds a
+/// `\\?\` prefix no other path here has, and it follows links that HRW's own paths do not.
+pub fn tidy_path(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
+    let mut tidy = PathBuf::new();
+    for part in absolute.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                tidy.pop();
+            }
+            other => tidy.push(other),
+        }
+    }
+    tidy
 }
 
 /// A stage as the tab row needs it.
@@ -194,13 +217,6 @@ impl Session {
         self.asked = Some(asked);
     }
 
-    /// Compile the open model again, from its file as it is now.
-    pub fn reload(&mut self) {
-        if let Some(asked) = self.asked.clone().filter(|_| !self.compiling) {
-            self.open(asked);
-        }
-    }
-
     fn read_source(&mut self, path: &Path) {
         match std::fs::read_to_string(path) {
             Ok(text) => self.show_source(&path.to_string_lossy(), text),
@@ -281,11 +297,30 @@ impl Session {
                     Err(problem) => format!("The libraries did not load: {problem}"),
                 };
             }
-            FromWorker::Log(entry) => self.log.push(entry),
+            FromWorker::Log(entry) => {
+                // Copied into the crash file's buffer as it arrives, so a crash report
+                // carries the compile's log.
+                hrw::diagnostics::record_log(entry.level.label(), &entry.message);
+                // A line about another model is from a compile or run started before
+                // this model was opened: the log was cleared then, and it belongs to
+                // none of what is on screen. A line about no model is kept.
+                let about_this_model = match &entry.model {
+                    Some(model) => self.is_current(model),
+                    None => true,
+                };
+                if about_this_model {
+                    self.log.push(entry);
+                }
+            }
             FromWorker::CompileProgress { path, stages } if self.is_current(&path) => {
                 self.stages = stage_states(&stages);
             }
-            FromWorker::Simulated { path, result } if self.is_current(&path) => {
+            // Only the run this session is waiting for. The path alone is not enough: a
+            // model compiled again (Ctrl+R) keeps its path, and the run started before
+            // that belongs to the compile before.
+            FromWorker::Simulated { path, result }
+                if self.is_current(&path) && self.run == Run::Going =>
+            {
                 let run = ReportSimulation {
                     result,
                     settings: Some(self.run_settings),
@@ -319,8 +354,8 @@ impl Session {
                     source: self.source_text.clone(),
                 });
             }
-            // About a model no longer on screen, or a navigation this window does not
-            // ask for yet.
+            // About a model no longer on screen, or a run no longer waited for. A class's
+            // IR (`DefTree`) is taken by the window before it reaches here.
             FromWorker::CompileProgress { .. }
             | FromWorker::Simulated { .. }
             | FromWorker::DefTree { .. } => {}
@@ -328,11 +363,14 @@ impl Session {
         None
     }
 
-    /// Take in a finished page, unless another model was opened meanwhile.
-    pub fn accept_page(&mut self, of: &Arc<Compiled>, page: Value) {
-        if self.compiled.as_ref().is_some_and(|c| Arc::ptr_eq(c, of)) {
+    /// Take in a finished page, unless another model was opened meanwhile. `false`: the
+    /// page was for a compile no longer on screen, and was dropped.
+    pub fn accept_page(&mut self, of: &Arc<Compiled>, page: Value) -> bool {
+        let current = self.compiled.as_ref().is_some_and(|c| Arc::ptr_eq(c, of));
+        if current {
             self.page = Some(Arc::new(page));
         }
+        current
     }
 
     pub fn stage(&self, kind: StageKind) -> Option<&StageState> {
@@ -426,6 +464,29 @@ mod tests {
         assert!(!session.can_simulate());
     }
 
+    /// A log line from a compile of the model opened before this one is dropped: the
+    /// log was cleared when this one was opened, and the line is not about it. A line
+    /// about this model, and one about no model, are kept.
+    #[test]
+    fn the_log_is_only_for_the_model_on_screen() {
+        let mut session = Session::without_worker();
+        session.open(Asked::File("/one.mo".into()));
+        let line = |model: Option<&str>, message: &str| {
+            FromWorker::Log(hrw::worker::LogEntry {
+                elapsed_secs: 0.0,
+                level: hrw::worker::LogLevel::Info,
+                message: message.to_owned(),
+                depth: 0,
+                model: model.map(PathBuf::from),
+            })
+        };
+        session.hear(line(Some("/old.mo"), "from the model before"));
+        session.hear(line(Some("/one.mo"), "about this model"));
+        session.hear(line(None, "about no model"));
+        let kept: Vec<&str> = session.log.iter().map(|e| e.message.as_str()).collect();
+        assert_eq!(kept, ["about this model", "about no model"]);
+    }
+
     /// A file that cannot be read says so where its source would be.
     #[test]
     fn an_unreadable_file_says_why() {
@@ -435,5 +496,29 @@ mod tests {
             panic!("no source, and a reason");
         };
         assert!(problem.contains("/no/such/model.mo"));
+    }
+
+    /// A run's answer that arrives when no run is waited for is dropped: after Ctrl+R the
+    /// model has the same path, and the run belongs to the compile before.
+    #[test]
+    fn a_run_nobody_waits_for_is_dropped() {
+        let mut session = Session::without_worker();
+        session.open(Asked::File("/one.mo".into()));
+        session.hear(FromWorker::Simulated {
+            path: "/one.mo".into(),
+            result: Err("the run of the compile before".to_owned()),
+        });
+        assert_eq!(session.run, Run::None);
+        assert!(session.ran.is_none());
+    }
+
+    /// `..` and `.` are folded away, so two spellings of one file are one path.
+    #[test]
+    fn a_path_is_tidied() {
+        // Built from a real folder, so the test reads the same on Linux and on Windows.
+        let base = tidy_path(&std::env::temp_dir());
+        let roundabout = base.join("b").join("..").join("c").join(".").join("d.mo");
+        assert_eq!(tidy_path(&roundabout), base.join("c").join("d.mo"));
+        assert!(tidy_path(Path::new("x.mo")).is_absolute());
     }
 }

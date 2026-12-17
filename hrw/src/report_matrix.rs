@@ -6,8 +6,8 @@
 //! `incidence_view::IncidenceMatrix::to_report_json` give the cells, blocks, matching,
 //! labels (already truncated), hover text and, per followable name, what is highlighted
 //! when that name is followed. This module only lays it out: an SVG with HRW's colours
-//! (from `crate::colors`), the level-of-detail thresholds the window uses too (grid from
-//! 6 px per cell, labels from 16), drag to pan, scroll to zoom, double-click to fit.
+//! (from `crate::colors`), the level-of-detail thresholds the window uses too
+//! ([`GRID_FROM`], [`NAMES_FROM`]), drag to pan, scroll to zoom, double-click to fit.
 //!
 //! **One click differs, because it is a live feature**: the window's click points at the
 //! block or row; the page's adds the same node (`blocks › i`, `incidence › rows › i`)
@@ -15,6 +15,13 @@
 
 use crate::colors;
 use crate::colors::Colour;
+
+/// A matrix's cells get grid lines from this many screen pixels per cell, in the report
+/// and in the GPUI window (`gpui/src/views/matrix.rs` reads it from here). The script
+/// below spells it out; `the_scripts_thresholds_are_these` keeps the two the same.
+pub const GRID_FROM: f32 = 6.0;
+/// And row and column names from this many pixels per cell (at the normal text size).
+pub const NAMES_FROM: f32 = 16.0;
 
 fn rgba(c: Colour, alpha: f32) -> String {
     let [r, g, b, a] = c.parts();
@@ -93,8 +100,8 @@ pub const MATRIX_JS: &str = r#"
     if (text !== undefined) e.textContent = text;
     return e;
   }
-  // The thresholds, in screen pixels per cell: the same as the window's matrix view
-  // (`GRID_FROM`, `NAMES_FROM` in `gpui/src/views/matrix.rs`).
+  // The thresholds, in screen pixels per cell: Rust's `GRID_FROM` and `NAMES_FROM`, which
+  // the window's matrix view uses too.
   const GRID_ZOOM = 6, LABEL_ZOOM = 16;
   // Asked when drawing, not when this script loads: VS Code's API is the page's to set up.
   const inVscode = () => typeof acquireVsCodeApi === 'function';
@@ -346,7 +353,6 @@ pub const MATRIX_JS: &str = r#"
       for (const k of marks) {
         const style = (e) => { e.style.fill = k.c; return e; };
         if (k.k === 'row') style(rect(markLayer, '', 0, k.r, nCols, 1));
-        else if (k.k === 'col') style(rect(markLayer, '', k.col, 0, 1, nRows));
         else if (k.k === 'cell') style(rect(markLayer, '', k.col + k.inset, k.r + k.inset, 1 - 2 * k.inset, 1 - 2 * k.inset));
         else if (k.k === 'marker') style(svg('circle', { cx: k.col + 0.5, cy: k.r + 0.5, r: k.radius }, markLayer));
         else if (k.k === 'stroke') {
@@ -365,3 +371,16 @@ pub const MATRIX_JS: &str = r#"
   };
 })();
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The script's level-of-detail thresholds are Rust's, which the GPUI window reads: the
+    /// two drawings of one matrix show grid and names at the same size.
+    #[test]
+    fn the_scripts_thresholds_are_these() {
+        let line = format!("const GRID_ZOOM = {GRID_FROM}, LABEL_ZOOM = {NAMES_FROM};");
+        assert!(MATRIX_JS.contains(&line), "MATRIX_JS no longer says {line}");
+    }
+}

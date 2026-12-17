@@ -6,7 +6,7 @@
 //! library of HRW's first window (egui's, deleted 2026-12-11) did that behind the
 //! scenes; GPUI reports that a frame is needed
 //! (`Decorations::Client`) and leaves the drawing to the app. The first version of
-//! this trial missed that, so its window could be neither resized nor closed.
+//! this window missed that, so it could be neither resized nor closed.
 //!
 //! Where the system does draw the frame (`Decorations::Server`), this adds nothing.
 

@@ -91,6 +91,11 @@ pub(super) fn observe(dae: &rumoca_ir_dae::Dae, opts: &rumoca_sim::SimOptions) -
         view.continuous_equation(index)
             .map(|equation| crate::dae_expr_format::format_equation(view, equation))
     })));
+    // A structured family's rows have no equation index, so they come here: the
+    // same text the DAE tab's sheet and `incidence_to_json` show for a family.
+    structural_trace::set_family_renderer(Some(Box::new(|view, family| {
+        Some(crate::dae_expr_format::format_family(view, family))
+    })));
     // Steps only for `Source`, the one analysis whose steps any tab or animation
     // reads. Keeping every analysis's steps (`start_capture`) took one MSL
     // transformer's preparation from 0.8 GB to 3.2 GB and another past 10 GB:
@@ -109,6 +114,7 @@ pub(super) fn observe(dae: &rumoca_ir_dae::Dae, opts: &rumoca_sim::SimOptions) -
     let solve = solve_trace::take_capture();
     let structural = structural_trace::take_capture();
     structural_trace::set_equation_renderer(None);
+    structural_trace::set_family_renderer(None);
     RealPreparation {
         structural,
         solve,

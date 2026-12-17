@@ -99,8 +99,8 @@ single stop; `the_corpus_outcome_matrix_is_unchanged` pins it now.
 
 **"REPLAY" MEANS THREE THINGS AND ONLY ONE IS FORBIDDEN — judge by where the frames came from,
 never by the word.** **Playback** of frames recorded during the real compile is the animation
-feature and is **correct** (`CompileFrames`). **A live debug session** genuinely re-runs a phase
-because that is what was asked for (`PendingLiveDebug::Reduction`) and must not be "fixed".
+feature and is **correct** (`worker::StructuralFrames` and the other recorded frames, drawn through `playback::Animated`). **A live debug session** genuinely re-runs a phase
+because that is what was asked for (`live_debug::LiveKind::Reduction`, run by `gpui/src/window/debug.rs`) and must not be "fixed".
 **Re-execution presented as the compile** is the fiction, and it is gone. *(Twice this has
 threatened a working feature: a session reads "the reduction replay" in a lab and either deletes
 something correct or — the silent case — concludes the fictions were dealt with and stops looking.)*
@@ -118,7 +118,7 @@ account, and a test in egui's window (deleted 2026-12-11) is what forced the cho
 leaving a stub.
 
 **AND THE FOURTH WAY, WHICH IS THE ONE TO REACH FOR FIRST: INSTRUMENT RUMOCA INSTEAD OF DELETING
-THE PATH** *(2026-11-04)*. `PendingLiveDebug::Reduction` — the example named two paragraphs up as
+THE PATH** *(2026-11-04)*. `live_debug::LiveKind::Reduction` (egui's `PendingLiveDebug::Reduction` then) — the example named two paragraphs up as
 the legitimate kind — spent a day in **exactly the state PreLowering had been in**: `start_live`
 returning `None` unconditionally, a Debug button arming a breakpoint and reporting nothing. The
 PreLowering precedent fits it perfectly and the conclusion would have been wrong. `watch_prepare_for_solve`
@@ -606,23 +606,11 @@ the next phase touches — is procedure and lives there.
 > was. **Not yet done: a build and a run on Windows**; Doug uses Windows only for the oracle,
 > which needs no HRW window (2026-12-11).
 >
-> ### ⟶ NEXT: REPORT PARITY — THE FIRST PASS OVER EVERY STAGE IS DONE (Doug, 2026-12-04)
+> ### ⟶ REPORT PARITY IS DONE (Doug, 2026-12-04; the account is in `DECISIONS.md`, 2026-12-16)
 >
-> **Each stage view was rebuilt under charter Decisions 21 and 22**: the stage's
-> transformation, its aggregates, backward links to its input, and Rumoca instrumented
-> wherever the relation is not recorded. Readable views: Instantiate, Flatten, DAE,
-> Simplify, Structural, Index reduction. Summaries above the tree (`stage_summaries.rs`):
-> Parse, Resolve, Typecheck, Initialization, Events, Solve lowering. **Report parity was
-> decided the same night (`DECISIONS.md`, 2026-12-04 night): the report takes the window's
-> stage tabs and sub-view tabs, same names and order, and an embedded source panel; only live
-> debugging stays in the window.** Done: the frame and source panel (step 1); the static views —
-> DAE's equation sheet, the reducer's search, Spy-plot, Incidence (step 2); the Simulation
-> tab, with every report carrying a real run (step 3); the six replays (step 4). **Report
-> parity is done**: every tab and sub-view is in the report, except live debugging. The GPUI
-> window takes its tabs and their data from the report's.
-> The long-range goal stays: an animated Pantelides view a reader with basic calculus can
-> follow; aggregates serve understanding of a stage, visualizations will be needed for the
-> algorithms. Lessons so far: `docs/visualizing-rumoca.md`.
+> **Every tab and sub-view is in the report except live debugging, and the GPUI window takes
+> its tabs and their data from the report's.** The long-range goal stays: an animated
+> Pantelides view a reader with basic calculus can follow. Lessons: `docs/visualizing-rumoca.md`.
 >
 > **The two surfaces have different readers (Doug, 2026-12-04).** *"VS Code is where I will
 > ask questions and learn. Egui [now the GPUI window] is where I will use HRW as a person who understands Rumoca
@@ -673,65 +661,18 @@ the next phase touches — is procedure and lives there.
 > `DECISIONS.md`, 2026-11-28. The `rumoca` CLI crate now needs `libudev` to build
 > (`systemd-devel` on Fedora).
 >
-> ### ⟶ `hrw-rebase-0.10.4` is the PREVIOUS branch — hopped 2026-11-04, same day as the 0.10.0 rebase
+> ### ⟶ STANDING FROM THE 0.10.x REBASES — their arcs are closed (`DECISIONS.md`, 2026-12-16)
 >
-> **`hrw-rebase-0.10.0` is older still.** `hrw-rebase-0.10.4` sits on
-> `upstream/main@590ac739` (version 0.10.4); `pre-0.10.4-rebase` tags the pre-hop tip. The hop
-> itself is in [`DECISIONS.md`](DECISIONS.md).
->
-> **UPSTREAM NOW HAS TAGS** *(2026-11-06)* — `v0.10.0`…`v0.10.4`, and our base is **after**
-> `v0.10.4`, so step 0's *prefer a tag* is live next time. *(This box said none existed.)*
->
-> **WHEN TO REBASE AGAIN — the rule is `docs/updating-rumoca.md` step 0** *(Doug's decision,
-> 2026-11-08; it replaces 11-06's "revisit on `v0.10.5` or when it settles", which never fires if
-> the pace never drops)*. Rebase on **the next upstream tag**; **or, by 2026-11-27** (three weeks
-> after the 0.10.4 rebase closed) **with no tag, onto `upstream/main` anyway**; **or earlier** for a
-> specific need, such as an upstream fix for D3. On 11-08 there was still no tag after `v0.10.4`,
-> `upstream/main` was **116** commits past our base, and **8 crate files** were changed on both
-> sides. Waiting is not free.
->
-> **THE 11-27 BACKSTOP WAS DEFERRED FOR v0.11.0 — Doug's decision, 2026-11-26, superseded 11-28
-> by starting on the release commit (above).** Step 0 ran that
-> day: no tag, `upstream/main` **285** commits past our base, **17** crate files changed on both
-> sides — but release PR **#755 (0.11.0)** was open, blocked only on review and 5 failing checks.
-> So: **wait for the `v0.11.0` release and rebase onto its tag** — Doug: *"We will wait for the
-> v0.11.0 release."* **No fallback date**; do not invent one, and never rebase onto the unmerged
-> `release/0.11.0` branch. *(D3 was expected fixed by #746; step 3c re-ran the reproduction on
-> 2026-11-28 and it is **still present**, with numbers identical to v0.10.4.)*
->
-> **No commit mixes `crates/` with `hrw/`, and it must stay true** — that is what keeps the
-> instrumentation a clean cherry-pick. *(Do not spell the commit count here; it rots.)*
->
-> **THE MAINTAINER INVITED DOUG TO SUBMIT PRs** *(2026-11-04)*. That reorders
-> `docs/upstream-strategy.md`, whose ordering assumed cold outreach: the gifts were meant to buy
-> exactly the opening that now exists. **F1 — the formatting fix — was the lead candidate and is
-> DEAD**; 0.10.4 is `cargo fmt --check` clean. The strongest candidate now is instrumenting
-> `rumoca-phase-solve::state_selection`, which is private, exactly as `prepare_for_solve` was
-> before `watch_prepare_for_solve`. *(Partly done 2026-11-26: `rumoca_phase_solve::preparation_trace`
-> now records state selection's route and the states it selected. The search inside it still has
-> no seam.)*
->
-> ### ⟶ THE 0.10.4 REBASE IS COMPLETE — closed 2026-11-06, all ten steps
->
-> **Nothing of it is owed and there is no resume order.** The account, the sweep's numbers and the
-> three defects found while closing are in [`DECISIONS.md`](DECISIONS.md), *the 0.10.4 rebase is
-> closed*. **Do not restate them here.**
->
-> **Four things that still bind.**
->
-> - **A green fidelity row has no denominator.** A check that passes and a check that had nothing
->   to look at write the identical row, so the corpus sweep does not say F4 was *exercised* — its
->   repair rests on falsification against `specimens/ArrayFamily.mo`. Open in `docs/tech-debt.md`;
->   `docs/reports.md` carries why a rebase threatens the report in two ways and only one is loud.
-> - **`src/field_help.json` is regenerated and current.** Night 8's *"deliberately stale, do not
->   regenerate"* instruction is **spent** — do not re-apply it.
-> - **A stage with no IR has not necessarily been skipped** (`Stage::says_not_reached`);
->   `value.is_none()` is a different question.
-> - **Re-check a reported fix on the screen, not on a green suite** — on step 8 two of four
->   Settings defects were caused by the fix before them. `hrw://window/settings` reaches the dialog.
->
-> **Only a real stage-tab click writes `focus.json`.** Links followed through the screenshot
-> harness capture nothing, so a measurement needing that file needs Doug.
+> - **When to rebase again: `docs/updating-rumoca.md` step 0** — the next upstream tag; never an
+>   unmerged release branch.
+> - **No commit mixes `crates/` with `hrw/`, and it must stay true** — that is what keeps the
+>   instrumentation a clean cherry-pick.
+> - **The maintainer invited Doug to submit PRs** *(2026-11-04)*, which reorders
+>   `docs/upstream-strategy.md`; the strongest candidate is instrumenting
+>   `rumoca-phase-solve::state_selection`, whose search still has no seam.
+> - **`src/field_help.json` is regenerated and current**; Night 8's *"do not regenerate"* is spent.
+> - **A stage with no IR has not necessarily been skipped** (`Stage::says_not_reached`).
+> - **Re-check a reported fix on the screen, not on a green suite.**
 >
 > ### ⟶ HRW QUESTIONS ARE ASKED IN HRW AND ANSWERED HERE — `?` delivers them (2026-11-07)
 >
@@ -751,144 +692,19 @@ the next phase touches — is procedure and lives there.
 > (later still)*. The account and the superseded referent-naming candidate are in
 > [`docs/ideas.md`](docs/ideas.md) #92.
 >
-> ### ⟶ v0.10.4 REDUCES THE CANONICAL INDEX-3 DAE, and it is not Pantelides
+> ### ⟶ STANDING FROM THE 0.10.4 PENDULUM, INITIALIZATION AND EXTENSION ARCS — closed (`DECISIONS.md`, 2026-12-16)
 >
-> **`CartesianPendulum` simulates**, on **2** integrated coordinates — the chart is `{y, der(y)}`,
-> the same pair System Modeler picks. The rod constraint holds to **4.6e-12** and `lambda` peaks at
-> the hand-computed 3*mg*. **The `pantelides_ladder` is green, all five rungs**, and `ideas.md` #83
-> is closed by upstream.
->
-> **`prepare_for_solve`'s reducer still REFUSES this model** — its Holonomic lane finds the rod
-> constraint, attempts it, and reports `would_create_vacuous_residual`, because differentiating
-> `x² + y² = L²` and substituting it back leaves `0 = 0`. The reduction happens in
-> `rumoca-phase-solve`'s **state selection**, which picks independent coordinates on the constraint
-> manifold. **So one phase reports failure and the next succeeds. Do not read the reducer's report
-> as the compiler's verdict** — **five** HRW defects were that mistake.
->
-> **The fifth: the banner was fixed on 11-04 and the TAB STAYED RED**, a stage outcome being that
-> fact's second home. `Flagged` is amber, not red (the window's `theme::outcome`), and
-> `note_is_error`'s other callers followed on 2026-11-07 — two keep it on purpose, and
-> `docs/tech-debt.md`'s 11-05 entry says which and why.
->
-> **The root cause went on 2026-11-26** (`DECISIONS.md`, *the tabs show one real
-> preparation*): the Index reduction tab was HRW running the reducer itself on the DAE before
-> solve lowering's simplifications — a run Rumoca never makes — patched afterwards by a
-> reconcile step to agree with lowering. Every tab from Simplify to Solve lowering now reads one
-> observed run of solve lowering, the reducer's refusal and state selection's recovery appear
-> in the same tab (`route`), and `Drivetrain`'s "5 / 3 / 3" is gone: the real run integrates
-> 3 everywhere.
->
-> **This is not a branch of `hrw`.** Both descend from `main`; `hrw` is 1199 commits of HRW work on
-> 0.9.20 and still points at 2026-09-25, while the 0.10.0 branch took upstream's v0.10.0 (PR #340)
-> with the `hrw/` tree **ported on top** at `668c89c9` — so HRW's per-commit history is on `hrw` and
-> is not an ancestor here. Nothing is stranded: `hrw` has not moved since before the port.
->
-> **All five re-models the rebase recruited have landed, and `worker::AWAITING_REMODEL` is empty.**
-> The roster mechanism is kept and re-aimed — an empty roster now asserts that *no* stage claims to
-> be undisplayable and *no* test is still ignored for a re-model.
->
-> **`alias_anim` and `ic_plan_anim` are DELETED, not re-modelled.** Alias elimination is not a
-> Rumoca phase on 0.10.0 (upstream deleted `rumoca-phase-structural/src/eliminate/`) and no
-> specimen's equation count shrinks any more; initialization publishes pins, not an `IcBlock`
-> sequence. Do not go looking for either view, and do not restore them from git without reading
-> `docs/tech-debt.md` first.
->
-> **There is a new upstream seam and it is ours.** `watch_prepare_for_solve` + `ReductionWatcher`
-> in `rumoca-phase-structural`, committed separately from `hrw/` for a clean cherry-pick. It is what
-> makes live reduction stepping a real session rather than a recording wearing a live label.
-> *(Superseded 2026-11-27: that seam reduced the raw DAE, not the simplified one solve lowering
-> reduces. Live stepping now uses `preparation_trace::set_live_listener` inside the real
-> `prepare_runtime_observed` run. `watch_prepare_for_solve` and `ReductionWatcher` were removed from the fork on 2026-11-28, Doug's
-> decision, so an upstream PR offers one live seam, not two.)*
->
-> #### The question the old boxes below were gated on is ANSWERED: the rebase bought the plots
->
-> Measured from the committed traces, 2026-11-04 — **18 of 28 specimens simulate**, and every one
-> of the 10 failures is a specimen *authored* to fail. Of the 14 with states, **13 have moving
-> states**; the one frozen specimen is `CapacitorLoop`, where a capacitor pinned across an ideal
-> source correctly carries no current. **On 0.9.20 the figure was 13 of 18 frozen.**
->
-> Two reproducers check out against a closed form rather than against "it moved":
-> `LoopWithInertia`'s `w` now starts at **0** and reaches **1** against `w = 1 - exp(-10t)` — it
-> started at the steady state 1.0 on 0.9.20 — and `RcCircuit`'s charging current decays from
-> -0.05 to ~0 where it used to flat-line.
->
-> **`StabilizedPendulum` simulates**, `lambda` is solved (0 → 17.9, peak 29.4), and the trajectory
-> is a pendulum swinging through 180° with `x² + y² = 0.9996` against `L² = 1` at the final sample.
-> **That unblocks specimen-ladder rungs 4 and 5**, which needed exactly the state-plus-algebraics
-> combination that used to flat-line.
->
-> *A caution about how that was measured, because the first attempt was wrong in this project's
-> usual way: `simulation.json` is written even when the run FAILED, so counting `min == max` over
-> its variables scored `OverInitRc`'s failed run as a frozen trajectory. Read `manifest.json`'s
-> `simulation.simulated` first.*
->
-> #### Owed, and only Doug can close them
->
-> - **Run `docs/fixture-labs/index-reduction.md`.** Stations 2-6 were re-authored against the
->   0.10.0 search on 2026-11-04 and have had no reader. Station 4 is the one to watch: it argues
->   that a `held` pass is progress from two equation names a pass apart, which may read as
->   arithmetic rather than as insight.
->
-> *(Two items left on 11-05: Debug on Index Reduction was pressed 11-04, and F1 is dead.)*
->
-> ### ⟶ THE INITIALIZATION ARC IS CLOSED — fixed upstream, and the file-it ruling is MOOT
->
-> **The 2026-09-04 defect** — several models taking the value that zeroes a state's derivative
-> instead of its `start` — **is fixed by the release we are on, measured not inferred.**
-> `RcCircuit` charges `0 → 5` against the closed form; every specimen the entry correlated now
-> initializes. [`docs/upstream-issues.md`](docs/upstream-issues.md) records the resolution with
-> the original preserved; the whole arc is in [`DECISIONS.md`](DECISIONS.md).
->
-> **Three rulings inside it are spent. Do not re-apply any of them:** *do not rebase yet* (the
-> rebase happened), *do not fix it in the fork, wait for the release* (the release fixed it), and
-> *this entry is ready to file* (there is nothing left to report). The `msl_roots()` single-root
-> breakage it predicted is applied and working.
->
-> **What survives is one actionable item: `.hrw-bridge/specimens/CompliantDrive.mo` is already
-> oracle-validated and was blocked ONLY on this defect.** A motor driving a geared load through a
-> compliant shaft — in System Modeler `load.w` climbs `0 → 26.1 rad/s`, shaft torque rings at
-> **ω = 32.35 rad/s** decaying 2.59 → 1.16 N·m, and `rotor.w` is exactly `2 x load.w`. **It is
-> now promotable**, and only the curated ritual is left (`// purpose:`, notebook trace,
-> `purpose.md`, corpus baseline).
->
-> **CLAUDE CAN RUN THE ORACLE HIMSELF, so oracle-first costs Doug nothing** — but **use
-> `scripts/oracle.wls`, not the MCP server, for anything beyond a single model**:
-> [`docs/long-runs.md`](docs/long-runs.md) carries why, and it cost 90 minutes to learn.
->
-> ### ⟶ A STANDING FACT ABOUT THE VS CODE EXTENSION — the 2026-09-03 arc that left it is closed
->
-> **`hrw/vscode-extension/out/` is gitignored, so a commit
-> touching the extension does not reach the running VS Code until `npm run build` plus
-> *Developer: Reload Window*.** Doug always launches HRW under the debugger — his words — so the
-> bridge is his primary instrument, and a stale build reports the old schema while looking
-> current. **Say so in the same message as any extension change**, the way a `crates/` edit's MSL
-> re-parse is priced.
->
-> **The OOM arc is closed.** egui's debug-only `Id` map is O(2^depth) in nesting; HRW aborted at a
-> 94 GB commit. Account in [`DECISIONS.md`](DECISIONS.md) and [`docs/upstream-issues.md`](docs/upstream-issues.md)
-> **E1**. HRW no longer uses egui (2026-12-11), so its guard went with it.
->
-> **Two things are owed.** **E1 is written and NOT FILED** — Doug's call, and its measurements are
-> all against `0.35.0`, so re-run the reproducer on egui `master` before filing rather than trusting
-> the source-read. And `every_documented_source_path_exists` reads *another* project's
-> `crates/<name>/src/*.rs` as a workspace path, which cost E1 its GitHub links; teaching it about
-> URLs is a `src/` change nobody has made.
->
-> **AND A THIRD DEFECT CLASS IN THE SAME ANSWER, 2026-09-03 — Doug: *"I don't see this in Solve
-> Lowering."*** He was right three times over: `discrete_real_updates` is an **Events** summary
-> field that I attributed to Solve lowering; there is no `Minus` node; and **Solve lowering has no
-> expression tree at all** — it holds a straight-line instruction program (`LoadY`, `LoadP`,
-> `Unary`, `Binary`) over numbered registers, which is what *lowering* names. `Y[1]` was my
-> shorthand for `problem.layout.bindings.v.Y.index`, borrowed from `solve-lowering.md` **without
-> the table that grounds it**.
->
-> **The pattern, now three for three: every wrong claim in that Answer was a NOTATION or a
-> LOCATION, never a number.** Each number checked out against the trace — seven `p_scalars`, index
-> 1, one Events update. What failed was *where I said to look* and *what I said it would look
-> like*. **So verify an answer's pointers against the trace, not only its counts** — a count is
-> checked by `docs/specimen-notebook/`, and nothing checks a pointer in an answer, wherever it is
-> given. (That Answer lived in `.hrw-bridge/answer.md`, removed 2026-11-07; the rule outlived it.)
+> - **Do not read the reducer's report as the compiler's verdict.** `prepare_for_solve`'s reducer
+>   refuses `CartesianPendulum` (`would_create_vacuous_residual`) and state selection in
+>   `rumoca-phase-solve` then reduces it; five HRW defects were that mistake.
+> - **`.hrw-bridge/specimens/CompliantDrive.mo` is oracle-validated and promotable**; only the
+>   curated ritual is left (`// purpose:`, notebook trace, `purpose.md`, corpus baseline).
+> - **Claude can run the oracle himself — with `scripts/oracle.wls`, not the MCP server, for more
+>   than one model** ([`docs/long-runs.md`](docs/long-runs.md) says why).
+> - **`hrw/vscode-extension/out/` is gitignored**: an extension change reaches VS Code only after
+>   `npm run build` and *Developer: Reload Window*. **Say so in the same message as the change.**
+> - **Verify an answer's pointers against the trace, not only its counts** — where to look and
+>   what it will look like are what went wrong, never the numbers.
 >
 > ### ⟶ HOW THIS SECTION WORKS — and three guards the 2026-09-01 document review left behind
 >
@@ -1037,7 +853,9 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
 - **The gate is green before every commit that touches code**, via the runner:
   `cargo run -p hrw --example gate`. It decides DOCS, FAST or FULL from the working tree;
   `gate_policy` is the rule and has tests. **A DOCS diff — only `.md`/`.txt` under `hrw/` — runs
-  no tests and no clippy (cost rule 2), so HRW may stay open.**
+  no tests and no clippy (cost rule 2), so HRW may stay open.** Every other verdict also gates
+  the window (`hrw/gpui`: fmt, clippy, its tests); the step list in `examples/gate.rs` is the one
+  home, and `docs/running-things.md` (*Match the gate to the change*) says what it cannot.
 - **ITERATING AND GATING ARE DIFFERENT ACTS.** Filter while editing; gate once, before the commit.
   Conflating them cost 172 of one day's 274 compute-minutes for six commits.
 - **ANNOUNCE THE COST BEFORE PAYING IT** — before any command expected to exceed ~60 s, say what
@@ -1058,21 +876,24 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
   happened, **with no picture on Linux** (GPUI cannot photograph a live Wayland window).
   - **Read `notice` and `error` in the result, every time.** A refused link leaves a window that
     looks entirely healthy.
-  - **`hrw://window/settings|using-hrw|about` opens a floating window** *(2026-11-05)*. Until then
-    every verb was a route to a **pane**, and the three menu-driven windows had none — so three
+  - **`hrw://window/settings|using-hrw|about|open-library` opens a floating window** *(2026-11-05;
+    Open library since 2026-12-04)*. Until then every verb was a route to a **pane**, and the
+    three menu-driven windows of that day had none — so three
     Settings layout defects were fixed in two days without Claude once looking at the dialog. A
     layout question is about the screen; this is what reaches it. `FloatingWindow::ALL` is the
-    roster and `every_floating_window_is_reachable_by_link` fails by name for a fourth.
+    roster, and the window's `every_dialog_opens_fits_and_closes` (`gpui/tests/window.rs`) opens
+    each from its menu and by its link, so a new one that forgets to join fails by name.
   - **NEVER ASK DOUG WHETHER HRW IS OPEN — run the gate and let it answer** *(2026-11-05)*. The
-    hook's `HRW IS RUNNING` line is a `Get-Process` taken at **prompt submit**, and a session
+    hook's `HRW IS RUNNING` line is a process probe (for `hrw-gpui`, the window) taken at **prompt submit**, and a session
     typically spends many minutes working before it gets to the gate. Relaying that line as a
     present-tense fact was wrong **three times in one day**, and Doug had to correct it each
     time: *"HRW is not running"*, then *"it was closed when you asked me a moment ago."* The
     detector is sound — nothing else on the machine matches the name, and no orphan process was
     found. **A point-in-time reading reported later is simply stale**, which is the same
     file-age-conflated-with-a-process defect the hook itself was written to fix, one step out.
-    The gate fails fast on the relink and names the cause, so asking buys nothing and spends a
-    round trip. Same asymmetry as the cost rule: the mechanism belongs on Claude's side.
+    On Windows the gate checks the window's binary (`hrw-gpui.exe`) before any step that relinks
+    it, refuses fast and names the cause; on Linux a running window blocks nothing. So asking
+    buys nothing and spends a round trip. Same asymmetry as the cost rule: the mechanism belongs on Claude's side.
     **A FOURTH TIME, 2026-11-07, and worse in kind: not a wrong statement but a wrong
     DECISION.** Claude ended a turn with *"HRW is running"* from a reading three minutes old,
     and **postponed a commit** on it; Doug: *"HRW is not running. There still seems to be a
@@ -1190,7 +1011,8 @@ no MSL MultiBody, and the differential-comparison protocol: §4.1 and §4.3, Dec
   `docs/specimen-notebook/<Model>/` trace and `purpose.md`. **A new specimen must also be wired
   into the corpus outcome baseline**, or `the_corpus_outcome_matrix_is_unchanged` fails by name.
 - **Scratch specimens live in `.hrw-bridge/specimens/`** — written mid-conversation to answer a
-  question, listed within a second, and **ephemeral by construction**, so they are not held to the
+  question, opened by name (`hrw://load/<Model>`, `models::Specimens`) within a second, and
+  **ephemeral by construction**, so they are not held to the
   rules above.
 - **A scratch name may not shadow a curated one.** The collision is reported and the file skipped,
   because silently loading a different model than the name says would have Claude reasoning
