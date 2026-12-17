@@ -422,6 +422,11 @@ pub fn check_model(
         for c in acted.iter().copied() {
             *engaged.by_check.entry(c).or_default() += 1;
         }
+        // Families are counted where F4 checks them, so the tally is F4's coverage.
+        if acted.contains(&"F4") {
+            let (blocks, rows) = compacted_families(s.report);
+            engaged.families.push((s.label.clone(), blocks, rows));
+        }
         engaged.subjects.push((s.label.clone(), acted));
 
         coverage.subjects += 1;
@@ -636,9 +641,15 @@ pub struct Coverage {
 ///   to make visible; a check `--only-checks` skipped is **absent**, so the two stay
 ///   distinguishable.
 ///
+/// - `families` — for each subject F4 checked, the compacted equation families among its
+///   blocks and the rows they cover ([`compacted_families`]). F4's subject count says a
+///   subject had blocks, not that any was a family, so without this a run could not say
+///   whether F4's family handling met a single family. Added 2026-12-17.
+///
 /// The units differ by check, because the checks act on different things: F2–F5 count
-/// subjects; F6 the equation sheet and identifier index present (0–2); F7 the stage IRs
-/// it round-tripped; F9 the abnormal stages, the only ones it inspects; F10 every
+/// subjects (F2 and F3 not an empty one, since 2026-12-17 — see [`engages`]); F6 the
+/// equation sheet and identifier index present (0–2); F7 the stage IRs it
+/// round-tripped; F9 the abnormal stages, the only ones it inspects; F10 every
 /// compilation stage. A comment at each count in [`check_model`] names its unit.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Engagement {
@@ -646,6 +657,9 @@ pub struct Engagement {
     pub subjects: Vec<(String, Vec<&'static str>)>,
     /// Check → how many things it could act on, for the checks that ran.
     pub by_check: BTreeMap<&'static str, usize>,
+    /// `(label, family blocks, rows they cover)` for each subject F4 engaged, in subject
+    /// order. Empty when F4 did not run, which the `families` column shows as empty.
+    pub families: Vec<(String, usize, usize)>,
 }
 
 impl Engagement {
@@ -669,6 +683,52 @@ impl Engagement {
             .collect::<Vec<_>>()
             .join(" ")
     }
+
+    /// The `families` column: `Structural=0/0 IndexReduction=2/16` — per subject F4
+    /// checked, its compacted family blocks and the rows they cover. A `0/0` is a
+    /// subject F4 checked that had none; a subject F4 did not check is not listed.
+    pub fn families_column(&self) -> String {
+        self.families
+            .iter()
+            .map(|(label, blocks, rows)| format!("{label}={blocks}/{rows}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+/// Read a `families` column back into `(label, blocks, rows)`. A malformed token is
+/// skipped, not guessed at, as in [`parse_engaged`].
+pub fn parse_families(column: &str) -> Vec<(String, usize, usize)> {
+    column
+        .split_whitespace()
+        .filter_map(|tok| {
+            let (label, counts) = tok.split_once('=')?;
+            let (blocks, rows) = counts.split_once('/')?;
+            Some((label.to_owned(), blocks.parse().ok()?, rows.parse().ok()?))
+        })
+        .collect()
+}
+
+/// **The fidelity report's header**, in one place: `examples/fidelity_msl.rs` writes it
+/// and checks it before a resumed run appends, and `promote_run` reads its columns.
+///
+/// `families` joined on 2026-12-17. **A resumed run refuses a report with any other
+/// header** ([`resume_header_error`]): appending nine-field rows under an eight-field
+/// header would leave the name-keyed loader reading every new row's `families` as
+/// absent, a report claiming F4 met no family, silently.
+pub const REPORT_HEADER: &str =
+    "name,kind,outcome,message,checks_failed,n_violations,subjects,engaged,families";
+
+/// Why a report cannot be resumed into, or `None` if its first line is
+/// [`REPORT_HEADER`].
+pub fn resume_header_error(path: &str, existing: &str) -> Option<String> {
+    let header = existing.lines().next().unwrap_or_default();
+    (header.trim() != REPORT_HEADER).then(|| {
+        format!(
+            "{path} has the header {header:?}, not this runner's {REPORT_HEADER:?}; \
+             resume into a fresh --out instead"
+        )
+    })
 }
 
 /// Read an `engaged` column back into counts. A malformed token is skipped, not
@@ -705,12 +765,20 @@ pub fn parse_subjects(column: &str) -> Vec<(String, Vec<String>)> {
 /// place, so a report row can say what was examined rather than only what failed.
 ///
 /// - **F2** needs the incidence the real run built for the subject's system — an
-///   [`IncidenceOracle`], which a runner computes only under `--max-reduce-eq`.
-/// - **F3** always acts: every subject carries an incidence, and F3 checks the published
-///   counts against it.
+///   [`IncidenceOracle`], which a runner computes only under `--max-reduce-eq` — and a
+///   system with something in it: when the published incidence and the oracle are both
+///   0 × 0 ([`f2_compares_nothing`]) there is nothing to compare.
+/// - **F3** acts unless every number it reads is 0 or absent ([`f3_compares_nothing`]):
+///   then each of its comparisons is 0 against 0 and cannot fail.
 /// - **F4** needs a `blocks` array. A singular system has none, because the analysis
 ///   stopped before BLT ran — skipped, not failed, and counted as not engaged.
 /// - **F5** needs a `matching` array.
+///
+/// **The empty-system clauses are new on 2026-12-17.** Until then F2 and F3 counted as
+/// engaged on every empty system Index reduction admitted — 629 of the 1,282 systems F2
+/// "compared" in `fid-20261107-2357` — so the denominator said F2 had checked twice as
+/// many reduced systems as it had. A run promoted before that date counts the old way
+/// (`docs/reports/README.md`).
 ///
 /// **These are restatements of each check's own guard, and a restatement drifts.**
 /// `subject_checks_skip_exactly_what_they_do_not_engage` holds each check to this
@@ -718,12 +786,74 @@ pub fn parse_subjects(column: &str) -> Vec<(String, Vec<String>)> {
 /// this says it engages — so a guard changed in one place fails by name.
 pub fn engages(check: &str, s: &Subject) -> bool {
     match check {
-        "F2" => s.oracle.is_some(),
-        "F3" => true,
+        "F2" => s
+            .oracle
+            .is_some_and(|oracle| !f2_compares_nothing(s.report, oracle)),
+        "F3" => !f3_compares_nothing(s.report),
         "F4" => s.report["blocks"].is_array(),
         "F5" => s.report["matching"].is_array(),
         _ => false,
     }
+}
+
+/// **F2 has nothing to compare: both sides are the empty system.**
+///
+/// The published incidence says 0 rows by 0 unknowns, as numbers (an absent `n_eq` is
+/// not empty — [`check_f2`] reads it as a mismatch), with no row and no unknown name,
+/// and the real run's incidence is empty too. **Either side alone being empty is not
+/// enough**: a published 0 × 0 beside a real run that built rows is exactly what F2
+/// exists to catch, so that subject is engaged and F2 fires on it.
+pub fn f2_compares_nothing(report: &Value, oracle: &IncidenceOracle) -> bool {
+    let inc = &report["incidence"];
+    inc["n_eq"].as_u64() == Some(0)
+        && inc["n_var"].as_u64() == Some(0)
+        && inc["rows"].as_array().is_none_or(Vec::is_empty)
+        && inc["unknown_names"].as_array().is_none_or(Vec::is_empty)
+        && oracle.rows.is_empty()
+        && oracle.unknowns.is_empty()
+        && oracle.labels.is_empty()
+}
+
+/// **F3 has nothing to compare: every number it reads is 0 or absent.**
+///
+/// Read the way [`check_f3`] reads them — a non-number counts as absent — so every
+/// comparison F3 would make is 0 against 0. **A count beside an empty incidence keeps
+/// F3 engaged**: `n_equations: 5` next to a 0 × 0 incidence is the 2026-07-29 defect
+/// (an error describing one system beside a matrix describing another), and F3 fires
+/// on it.
+pub fn f3_compares_nothing(report: &Value) -> bool {
+    let zero = |v: &Value| v.as_u64().is_none_or(|n| n == 0);
+    let err = &report["error"];
+    zero(&report["incidence"]["n_eq"])
+        && zero(&report["incidence"]["n_var"])
+        && zero(&report["n_equations"])
+        && zero(&report["n_unknowns"])
+        && zero(&report["n_matched"])
+        && report["matching"].as_array().is_none_or(Vec::is_empty)
+        && (err["kind"] != "singular"
+            || ["n_equations", "n_unknowns", "n_matched", "rank_deficiency"]
+                .iter()
+                .all(|k| zero(&err[*k])))
+}
+
+/// **The compacted families in a report's blocks, and the rows they cover** —
+/// `BlockReport::StructuredScalar`, which `worker::block_to_json` publishes as
+/// `kind: "structured_scalar"` with `row_count`. Returns `(blocks, rows)`.
+///
+/// This is the form of the truth [`check_f4`] was blind to from v0.10.0 to 2026-11-06,
+/// so a run must be able to say whether it met any: F4's subject count cannot, because
+/// a subject with only scalar blocks counts the same. A family with no `row_count`
+/// still counts as a block and adds no rows (F4 reports it as naming no equations).
+pub fn compacted_families(report: &Value) -> (usize, usize) {
+    let mut blocks = 0usize;
+    let mut rows = 0usize;
+    for b in report["blocks"].as_array().into_iter().flatten() {
+        if b["kind"] == "structured_scalar" {
+            blocks += 1;
+            rows += b["row_count"].as_u64().unwrap_or(0) as usize;
+        }
+    }
+    (blocks, rows)
 }
 
 /// The subject checks, in the order [`check_model`] runs them.
@@ -878,6 +1008,10 @@ pub fn check_f2(s: &Subject) -> Vec<String> {
     let Some(oracle) = s.oracle else {
         return Vec::new();
     };
+    // Both sides empty: every comparison below is of nothing against nothing.
+    if f2_compares_nothing(s.report, oracle) {
+        return Vec::new();
+    }
     let mut v = Vec::new();
     let (n_eq, n_var) = (
         s.report["incidence"]["n_eq"].as_u64().unwrap_or(u64::MAX) as usize,
@@ -945,6 +1079,10 @@ pub fn check_f2(s: &Subject) -> Vec<String> {
 /// the incidence beside it described the raw one. A wrong number reads as
 /// authoritative, so it is worse than a missing one.
 pub fn check_f3(s: &Subject) -> Vec<String> {
+    // Every count 0 or absent: each comparison below would be 0 against 0.
+    if f3_compares_nothing(s.report) {
+        return Vec::new();
+    }
     let mut v = Vec::new();
     let n_eq = s.report["incidence"]["n_eq"].as_u64().unwrap_or_default() as usize;
     let n_var = s.report["incidence"]["n_var"].as_u64().unwrap_or_default() as usize;
@@ -1833,9 +1971,9 @@ mod tests {
     /// says the check cannot, the check must stay silent even on that broken report. A
     /// guard changed in one place and not the other fails here by name.
     ///
-    /// F2's engaged direction needs a real DAE and is driven by
-    /// `check_model_reports_what_each_check_examined` instead; here it is the `oracle: None`
-    /// case, which is the one the `--max-reduce-eq` cap produces.
+    /// F2 is driven with no oracle (what the `--max-reduce-eq` cap produces) and with
+    /// hand-built ones; `check_model_reports_what_each_check_examined` drives it on real
+    /// DAEs.
     #[test]
     fn subject_checks_skip_exactly_what_they_do_not_engage() {
         let broken = serde_json::json!({
@@ -1868,13 +2006,46 @@ mod tests {
             ("F4", check_f4),
             ("F5", check_f5),
         ];
+        // **The empty system** (2026-12-17): a 0 × 0 incidence with every count 0, the
+        // shape 629 admitted systems had in `fid-20261107-2357`. Nothing to compare, so
+        // F2 and F3 must neither engage nor fire — with no oracle or an empty one.
+        let empty = serde_json::json!({
+            "incidence": {"n_eq": 0, "n_var": 0, "rows": [], "unknown_names": []},
+            "n_equations": 0,
+            "n_unknowns": 0,
+        });
+        // An empty incidence beside a count that is not: the 2026-07-29 class, which F3
+        // must still engage on and catch.
+        let mut empty_but_counted = empty.clone();
+        empty_but_counted["n_equations"] = serde_json::json!(5);
+        let empty_oracle = IncidenceOracle {
+            unknowns: Vec::new(),
+            labels: Vec::new(),
+            rows: Vec::new(),
+        };
+        // A real run that built one row: an empty publication against it is F2's catch,
+        // and so is the broken report's two rows.
+        let one_row_oracle = IncidenceOracle {
+            unknowns: vec!["x".to_owned()],
+            labels: vec!["e0".to_owned()],
+            rows: vec![BTreeSet::from([0])],
+        };
+
         let mut engaged_and_fired = 0usize;
         let mut skipped = 0usize;
-        for (shape, report) in [("broken", &broken), ("stripped", &stripped)] {
+        for (shape, report, oracle) in [
+            ("broken", &broken, None),
+            ("stripped", &stripped, None),
+            ("empty", &empty, None),
+            ("empty, empty oracle", &empty, Some(&empty_oracle)),
+            ("empty, one-row oracle", &empty, Some(&one_row_oracle)),
+            ("empty but counted", &empty_but_counted, None),
+            ("broken, one-row oracle", &broken, Some(&one_row_oracle)),
+        ] {
             let s = Subject {
                 label: shape.to_owned(),
                 report,
-                oracle: None,
+                oracle,
             };
             for (name, check) in checks {
                 let fired = !check(&s).is_empty();
@@ -1891,13 +2062,71 @@ mod tests {
                 }
             }
         }
-        // F3, F4, F5 on the broken report, F3 on the stripped one; F2 twice and F4/F5
-        // once each skipped. Pinned so the test cannot pass by every check going quiet.
+        // Fired: broken 3 (F3-F5), stripped 1 (F3), empty 0, empty with an empty oracle
+        // 0, empty against one row 1 (F2), empty but counted 1 (F3), broken against one
+        // row 4. Skipped: the other 18 of 28. Pinned so the test cannot pass by every
+        // check going quiet, nor by F2 and F3 engaging on the empty system again.
         assert_eq!(
-            engaged_and_fired, 4,
-            "the broken report must make each engaged check fire"
+            engaged_and_fired, 10,
+            "the broken reports must make each engaged check fire"
         );
-        assert_eq!(skipped, 4);
+        assert_eq!(skipped, 18);
+    }
+
+    /// **`families` counts the compacted families F4 checks, per subject, and only
+    /// those.** A subject with a `structured_scalar` block reports it and its rows; a
+    /// subject with scalar blocks only reports `0/0`; a subject F4 did not engage (no
+    /// blocks) is not listed. The column survives a write and a read.
+    #[test]
+    fn the_families_column_counts_what_f4_checked() {
+        let family = serde_json::json!({
+            "blocks": [
+                {"kind": "scalar", "equation": "e0"},
+                {"kind": "structured_scalar", "first_row": 1, "row_count": 8},
+                {"kind": "structured_scalar", "first_row": 9, "row_count": 4},
+            ],
+        });
+        assert_eq!(compacted_families(&family), (2, 12));
+        assert_eq!(
+            compacted_families(&serde_json::json!({"blocks": [{"kind": "scalar"}]})),
+            (0, 0)
+        );
+        assert_eq!(compacted_families(&serde_json::json!({})), (0, 0));
+
+        let mut e = Engagement::default();
+        e.families.push(("Structural".to_owned(), 2, 12));
+        e.families.push(("IndexReduction".to_owned(), 0, 0));
+        assert_eq!(e.families_column(), "Structural=2/12 IndexReduction=0/0");
+        assert_eq!(parse_families(&e.families_column()), e.families);
+        assert_eq!(
+            parse_families("A=1/x B=3 C=2/5"),
+            vec![("C".to_owned(), 2, 5)],
+            "malformed tokens are skipped, not guessed at"
+        );
+    }
+
+    /// **A resumed run refuses a report whose header is not this runner's** — the
+    /// eight-column report from before `families` (2026-12-17) included, since appending
+    /// nine-field rows under it would read every new row's families as absent.
+    #[test]
+    fn a_resumed_run_refuses_a_report_with_another_header() {
+        let current = format!("{REPORT_HEADER}\nA,Examples,ok,,,0,,,\n");
+        assert_eq!(resume_header_error("r.csv", &current), None);
+
+        let eight = "name,kind,outcome,message,checks_failed,n_violations,subjects,engaged\n";
+        let why = resume_header_error("r.csv", eight).expect("the old header is refused");
+        assert!(
+            why.contains("r.csv") && why.contains("fresh --out"),
+            "{why}"
+        );
+        assert!(
+            resume_header_error("r.csv", "").is_some(),
+            "an empty file has no header"
+        );
+        assert!(
+            REPORT_HEADER.ends_with(",families"),
+            "the column the refusal protects"
+        );
     }
 
     /// The two denominator columns survive a write and a read, and **a zero stays a
@@ -1949,6 +2178,7 @@ mod tests {
     fn check_model_reports_what_each_check_examined() {
         let mut reduced_subjects = 0usize;
         let mut f4_skipped = 0usize;
+        let mut family_blocks = 0usize;
         for name in MODELS {
             let FromWorker::Compiled {
                 stages,
@@ -1989,10 +2219,14 @@ mod tests {
                     "{name}: {c} ran and must be counted"
                 );
             }
+            // F3 acts on every subject with an equation in it; an empty system is the
+            // one it skips (2026-12-17), counted here from the incidence directly.
             assert_eq!(
                 e.by_check["F3"],
-                subs.len(),
-                "{name}: F3 acts on every subject"
+                subs.iter()
+                    .filter(|s| s.report["incidence"]["n_eq"].as_u64().unwrap_or(0) > 0)
+                    .count(),
+                "{name}: F3 acts on every subject with rows"
             );
             assert_eq!(
                 e.by_check["F7"],
@@ -2024,10 +2258,12 @@ mod tests {
                 }
                 if label == "IndexReduction" {
                     reduced_subjects += 1;
+                    let rows = oracles.reduced.as_ref().map(|o| o.rows.len());
                     assert_eq!(
                         acted.contains(&"F2"),
-                        oracles.reduced.is_some(),
-                        "{name}: the reduced subject has F2 exactly when it has an oracle"
+                        rows.is_some_and(|n| n > 0),
+                        "{name}: the reduced subject has F2 exactly when it has an oracle \
+                         with rows in it"
                     );
                 }
             }
@@ -2036,7 +2272,31 @@ mod tests {
             let capped = run(&RealRunOracles::default(), None);
             if let Some((_, acted)) = capped.subjects.iter().find(|(l, _)| l == "IndexReduction") {
                 assert!(!acted.contains(&"F2"), "{name}: F2 with no oracle");
-                assert!(acted.contains(&"F3"), "{name}: F3 needs no oracle");
+            }
+            assert_eq!(
+                capped.by_check["F3"], e.by_check["F3"],
+                "{name}: F3 needs no oracle"
+            );
+            // Families are F4's: one entry per subject F4 engaged, counted from the
+            // blocks directly.
+            let f4_subjects: Vec<&Subject> = subs
+                .iter()
+                .filter(|s| s.report["blocks"].is_array())
+                .collect();
+            assert_eq!(
+                e.families.len(),
+                f4_subjects.len(),
+                "{name}: one per F4 subject"
+            );
+            for ((label, blocks, _), s) in e.families.iter().zip(&f4_subjects) {
+                assert_eq!(label, &s.label);
+                let structured = s.report["blocks"].as_array().map_or(0, |b| {
+                    b.iter()
+                        .filter(|b| b["kind"] == "structured_scalar")
+                        .count()
+                });
+                assert_eq!(*blocks, structured, "{name}: {label}'s families");
+                family_blocks += blocks;
             }
 
             // `--only-checks F3`: every other check absent, not zero.
@@ -2055,6 +2315,11 @@ mod tests {
         assert!(
             f4_skipped >= 1,
             "no subject lacked blocks, so F4's skip was never counted"
+        );
+        assert!(
+            family_blocks >= 1,
+            "no specimen produced a compacted family, so the families tally was never \
+             exercised on a real compile"
         );
     }
 

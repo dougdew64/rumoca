@@ -37,7 +37,7 @@ use crate::worker::StageKind;
 /// It fell a stage behind for weeks: DAE got a tab, `rumoca-ir-dae` was not added, and the
 /// pane rendered with no field help while Rumoca already carried 290 lines of `///` docs
 /// for it. Nothing failed, because a missing tooltip is invisible.
-/// [`tests::every_ir_dependency_is_harvested_for_field_help`] derives the requirement
+/// `tests::every_ir_dependency_is_harvested_for_field_help` derives the requirement
 /// from `Cargo.toml` so the next `rumoca-ir-*` dependency cannot be forgotten.
 ///
 /// # Harvesting does NOT require depending, and assuming it did nearly cost a re-parse
@@ -127,6 +127,10 @@ pub fn routes(stage: StageKind) -> Option<&'static [Route]> {
     match stage {
         StageKind::Initialization => Some(INITIALIZATION_ROUTES),
         StageKind::Simplify => Some(SIMPLIFY_ROUTES),
+        // No routes yet, and so no tooltips: its crate (`rumoca-solver`) is not
+        // harvested, and the longest-doc fallback it was on lent it other types' docs.
+        // Giving it real routes is a later feature (2026-12-17).
+        StageKind::Simulation => Some(&[]),
         _ => None,
     }
 }
@@ -311,8 +315,8 @@ impl Route {
 /// it was not enough: a labelled tooltip is still a false one when five of nine are
 /// borrowed from the wrong type. A stage with [`routes`] gets **exactly** its routed
 /// keys, each the doc on a named type's field, and no fallback. `Simplify` has routes
-/// too, since 2026-11-28. `Simulation` is the one stage still on the labelled
-/// fallback; giving it routes is a separate item.
+/// too, since 2026-11-28. `Simulation` has an empty list since 2026-12-17, so it shows
+/// no tooltips until it is given routes, rather than labelled borrowed ones.
 pub struct FieldHelp {
     /// `field -> crate -> doc`, exactly as `gen_field_help` writes it.
     by_field: HashMap<String, HashMap<String, String>>,
@@ -568,21 +572,34 @@ mod tests {
         );
     }
 
-    /// A stage with no crate **and no routes** keeps labelled help rather than none.
+    /// **The Simulation pane shows no tooltips until it has routes** (2026-12-17).
     ///
-    /// Keying strictly by stage would have emptied such a pane. This was `Initialization`
-    /// until 2026-11-08, when it got [`routes`] because its labelled fallback was mostly
-    /// false; `Simulation` is the stage left on the fallback, pending its own routes.
+    /// It was the last stage on the labelled longest-doc fallback, which lent each key
+    /// the longest doc any harvested crate had for that name; its own crate,
+    /// `rumoca-solver`, is not harvested, so every one of those was borrowed. Labelled
+    /// or not, a borrowed doc can be false (`Initialization`'s five of nine, 2026-11-08),
+    /// and no tooltip is the honest answer until routes name the real types.
     #[test]
-    fn a_stage_with_no_known_crate_still_gets_labelled_help() {
+    fn the_simulation_pane_has_no_tooltips_until_it_has_routes() {
         let help = FieldHelp::load();
         assert_eq!(StageKind::Simulation.ir_crate(), None, "premise");
-        assert!(routes(StageKind::Simulation).is_none(), "premise");
+        assert!(!IR_CRATES.contains(&"rumoca-solver"), "premise");
         let table = help.for_stage(StageKind::Simulation);
         assert!(
-            !table.is_empty(),
-            "a stage whose crate is unknown must keep labelled help, not lose it",
+            table.is_empty(),
+            "Simulation borrowed {} tooltips from other crates' types, e.g. {:?}",
+            table.len(),
+            table.iter().next(),
         );
+        // Every stage still on the fallback names a crate of its own, which it prefers.
+        for stage in StageKind::ALL {
+            if routes(*stage).is_none() {
+                assert!(
+                    stage.ir_crate().is_some(),
+                    "{stage:?} would be all borrowed help"
+                );
+            }
+        }
     }
 
     /// Every crate `StageKind::ir_crate` names is actually harvested.

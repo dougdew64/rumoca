@@ -92,27 +92,28 @@ pub(super) fn observe(dae: &rumoca_ir_dae::Dae, opts: &rumoca_sim::SimOptions) -
             .map(|equation| crate::dae_expr_format::format_equation(view, equation))
     })));
     // A structured family's rows have no equation index, so they come here: the
-    // same text the DAE tab's sheet and `incidence_to_json` show for a family.
+    // same text the DAE tab's sheet shows for a family.
     structural_trace::set_family_renderer(Some(Box::new(|view, family| {
         Some(crate::dae_expr_format::format_family(view, family))
     })));
     // Steps only for `Source`, the one analysis whose steps any tab or animation
-    // reads. Keeping every analysis's steps (`start_capture`) took one MSL
+    // reads. Keeping every analysis's steps (`StepCapture::All`) took one MSL
     // transformer's preparation from 0.8 GB to 3.2 GB and another past 10 GB:
     // the reducer analyses each candidate it tries. Outcomes, incidences and
     // reduction records are kept for every analysis either way.
-    structural_trace::start_capture_with(structural_trace::StepCapture::Only(vec![
-        AnalysisContext::Source,
-    ]));
-    solve_trace::start_capture();
+    // The closure scopes close even if the run panics, so a failed model cannot
+    // leave this worker thread recording into every later compile.
     let source_map = dae.source_map();
     let mut lowered = None;
-    let runtime = rumoca_sim::prepare_runtime_observed(dae, opts, |model| {
-        lowered = Some(lowered_facts(model, source_map));
-    })
-    .map_err(|error| error.to_string());
-    let solve = solve_trace::take_capture();
-    let structural = structural_trace::take_capture();
+    let steps = structural_trace::StepCapture::Only(vec![AnalysisContext::Source]);
+    let ((runtime, solve), structural) = structural_trace::capture_with(steps, || {
+        solve_trace::capture(|| {
+            rumoca_sim::prepare_runtime_observed(dae, opts, |model| {
+                lowered = Some(lowered_facts(model, source_map));
+            })
+            .map_err(|error| error.to_string())
+        })
+    });
     structural_trace::set_equation_renderer(None);
     structural_trace::set_family_renderer(None);
     RealPreparation {
@@ -324,7 +325,13 @@ fn prepared_system_json(
         // A projection of the prepared system, not a second analysis: the
         // incidence is the first step of an analysis and changes nothing.
         if let Ok(incidence) = rumoca_phase_structural::build_incidence(system.view) {
-            json["incidence"] = super::incidence_to_json(&incidence, system.view);
+            // The same writer as Structural's captured incidence, so the two panes
+            // cannot drift apart.
+            let captured = rumoca_phase_structural::preparation_trace::capture_incidence(
+                system.view,
+                &incidence,
+            );
+            json["incidence"] = captured_incidence_json(&captured);
         }
         json["n_manifold_constraints"] = serde_json::json!(system.manifold.len());
     });
@@ -478,12 +485,24 @@ fn alias_quotients_json(
     prep.structural
         .iter()
         .filter_map(|event| match event {
-            PreparationEvent::AliasQuotient { scope, report } if *scope == wanted => {
-                Some(serde_json::json!({
+            PreparationEvent::AliasQuotient {
+                scope,
+                report,
+                chart,
+            } if *scope == wanted => {
+                let mut json = serde_json::json!({
                     "scope": format!("{scope:?}"),
                     "eliminated": report.eliminated_count(),
                     "classes": report.classes.iter().map(alias_class_json).collect::<Vec<_>>(),
-                }))
+                });
+                // Which state-selection chart this run prepared, in Rumoca's own
+                // names: `Primary` is the system handed on to be integrated,
+                // `Alternate(n)` one prepared beside it for a chart exchange. Absent
+                // for a quotient that names no chart (the `Source` one).
+                if let Some(chart) = chart {
+                    json["chart"] = serde_json::json!(format!("{chart:?}"));
+                }
+                Some(json)
             }
             _ => None,
         })
@@ -519,6 +538,9 @@ fn transform_name(transform: SourceTransform) -> &'static str {
         SourceTransform::InlineAnnotatedCalls => "inline_annotated_calls",
         SourceTransform::QuotientAliases => "quotient_aliases",
         SourceTransform::FoldConstantValues => "fold_constant_values",
+        // `SourceTransform` is `#[non_exhaustive]`: a transform a later Rumoca adds
+        // is named as unknown here rather than as one of the four above.
+        _ => "unknown_transform",
     }
 }
 
@@ -536,6 +558,7 @@ fn transform_meaning(transform: SourceTransform) -> &'static str {
         SourceTransform::FoldConstantValues => {
             "evaluates constant pure calls and propagates literal algebraics"
         }
+        _ => "a source transform this HRW does not know",
     }
 }
 
@@ -685,8 +708,9 @@ fn analyses_json(prep: &RealPreparation) -> serde_json::Value {
     serde_json::Value::Array(analyses)
 }
 
-/// A [`CapturedIncidence`] in the shape `incidence_to_json` publishes, so every
-/// incidence reader parses it unchanged.
+/// A [`CapturedIncidence`] as JSON: the one incidence writer. Structural's captured
+/// analyses and Index reduction's prepared system both go through it (until
+/// 2026-12-17 the second had a writer of its own).
 fn captured_incidence_json(incidence: &CapturedIncidence) -> serde_json::Value {
     let rows: Vec<serde_json::Value> = incidence
         .rows
@@ -873,6 +897,8 @@ fn route_name(route: &SelectionRoute) -> &'static str {
         SelectionRoute::RetainedNoSmallerBasis => "retained: no smaller formal basis",
         SelectionRoute::RetainedDefinitional => "retained: every constraint is a first integral",
         SelectionRoute::ReducedToFormalBasis => "reduced to a formal-derivative basis",
+        // `SelectionRoute` is `#[non_exhaustive]`.
+        _ => "a route this HRW does not know",
     }
 }
 

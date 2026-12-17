@@ -557,14 +557,16 @@ fn main() {
 /// **The last two columns are the row's denominator** (2026-11-07, open item 8):
 /// `subjects` and `engaged`, from [`hrw::fidelity::Engagement`]. Without them a green
 /// row said `ok` and nothing else, and a run that added a whole subject wrote a report
-/// byte-identical to one that had not.
+/// byte-identical to one that had not. **`families`** (2026-12-17) follows them: the
+/// compacted equation families F4 met, per subject, so the run says whether F4's family
+/// handling had anything to act on.
 fn report_row(name: &str, violations: &[Violation], engaged: &hrw::fidelity::Engagement) -> String {
     let mut checks: Vec<&str> = violations.iter().map(|v| v.check).collect();
     checks.sort_unstable();
     checks.dedup();
     let f = hrw::survey::csv_field;
     format!(
-        "{},{},{},{},{},{},{},{}",
+        "{},{},{},{},{},{},{},{},{}",
         f(name),
         f(&classify(name)),
         if violations.is_empty() {
@@ -577,14 +579,15 @@ fn report_row(name: &str, violations: &[Violation], engaged: &hrw::fidelity::Eng
         violations.len(),
         f(&engaged.subjects_column()),
         f(&engaged.engaged_column()),
+        f(&engaged.families_column()),
     )
 }
 
 /// One row for a model that produced **no checks at all**, with the reason in the
 /// `message` column.
 ///
-/// Shares [`report_row`]'s columns so the report keeps one schema — `subjects` and
-/// `engaged` left empty, because nothing was examined — and carries
+/// Shares [`report_row`]'s columns so the report keeps one schema — `subjects`,
+/// `engaged` and `families` left empty, because nothing was examined — and carries
 /// `panicked` or `no-compile` in `outcome` rather than `ok`. That distinction is the
 /// whole point: in the 2026-11-05 report, 2,613 rows meaning "measured and clean" and
 /// two models meaning "never compiled" were indistinguishable, because the second kind
@@ -593,7 +596,7 @@ fn report_row(name: &str, violations: &[Violation], engaged: &hrw::fidelity::Eng
 fn note_row(name: &str, outcome: &str, message: &str) -> String {
     let f = hrw::survey::csv_field;
     format!(
-        "{},{},{},{},,0,,",
+        "{},{},{},{},,0,,,",
         f(name),
         f(&classify(name)),
         f(outcome),
@@ -621,7 +624,7 @@ fn json_bytes(v: &serde_json::Value) -> usize {
 }
 
 /// The report's header, in one place, because a resumed run checks it.
-const HEADER: &str = "name,kind,outcome,message,checks_failed,n_violations,subjects,engaged";
+const HEADER: &str = hrw::fidelity::REPORT_HEADER;
 
 fn open_sink(out: &str, fresh: bool) -> std::io::Result<BufWriter<File>> {
     // **A resumed run appends, so it must be appending to THIS schema.** The
@@ -629,14 +632,12 @@ fn open_sink(out: &str, fresh: bool) -> std::io::Result<BufWriter<File>> {
     // from before would put eight-field rows under a six-field header, and the
     // name-keyed loader would read every new row's `subjects` and `engaged` as
     // absent — a report claiming nothing was examined, silently. Refuse instead.
+    // `families` made it nine on 2026-12-17, and the same refusal covers it
+    // (`fidelity::resume_header_error`, tested there).
     if !fresh {
         let existing = std::fs::read_to_string(out)?;
-        let header = existing.lines().next().unwrap_or_default();
-        if header.trim() != HEADER {
-            return Err(std::io::Error::other(format!(
-                "{out} has the header {header:?}, not this runner's {HEADER:?}; \
-                 resume into a fresh --out instead"
-            )));
+        if let Some(why) = hrw::fidelity::resume_header_error(out, &existing) {
+            return Err(std::io::Error::other(why));
         }
     }
     let mut f = BufWriter::new(

@@ -328,7 +328,8 @@ impl HrwWindow {
     pub fn snapshot(&self) -> Value {
         let compiled = self.session.compiled.as_ref();
         let model = compiled.and_then(|c| c.model.clone());
-        let published = self.published.as_ref().map(|(view, _)| view.clone());
+        // The view whose file was written, not the one on screen: a tree publishes none.
+        let published = self.view_written.clone();
         let stages = compiled.map(|c| {
             c.stages
                 .as_stage_pairs()
@@ -412,8 +413,13 @@ impl HrwWindow {
         });
         let view = wanted.as_ref().map(|(view, _)| view.as_str());
         let view = view.filter(|_| content.is_some());
-        if let Err(e) = bridge::write_view(view, content.as_ref()) {
-            self.asking.error = Some(format!("view.json: {e}"));
+        match bridge::write_view(view, content.as_ref()) {
+            Ok(()) => self.view_written = view.map(str::to_owned),
+            Err(e) => {
+                // Whether the old file is still there is not known, so name none.
+                self.view_written = None;
+                self.asking.error = Some(format!("view.json: {e}"));
+            }
         }
         self.published = wanted;
     }

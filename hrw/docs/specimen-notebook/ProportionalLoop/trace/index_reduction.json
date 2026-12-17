@@ -271,7 +271,8 @@
             0,
             2
           ],
-          "equation_text": "0 = error - (reference - measurement)"
+          "equation_text": "0 = error - (reference - measurement)",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (command = controllerGain * error)",
@@ -280,7 +281,8 @@
             0,
             1
           ],
-          "equation_text": "0 = command - controllerGain*error"
+          "equation_text": "0 = command - controllerGain*error",
+          "owner": 1
         },
         {
           "equation": "f_x[2] (measurement = plantGain * command)",
@@ -289,7 +291,8 @@
             1,
             2
           ],
-          "equation_text": "0 = measurement - plantGain*command"
+          "equation_text": "0 = measurement - plantGain*command",
+          "owner": 2
         }
       ]
     },

@@ -15,7 +15,7 @@
 //! Rumoca's index reduction is pattern-based rather than general Pantelides, so
 //! it leaves the model at four states and structurally singular. Wolfram System
 //! Modeler reduces it to two and simulates it; that trajectory is committed in
-//! [`docs/specimen-notebook/CartesianPendulum/oracle/`], captured 2026-08-23
+//! `docs/specimen-notebook/CartesianPendulum/oracle/`, captured 2026-08-23
 //! while a machine with System Modeler was available.
 //!
 //! **Doug, 2026-08-23, on why five tests and not one:** a textbook's
@@ -60,15 +60,15 @@
 //! state count is 2, `lambda` peaks at the bottom at *m*(*g* + *v*²/*L*) = 29.43
 //! (hand-derivable, independent of both tools), and the constraint holds. The
 //! 101 samples are the differential half, at the stated relative tolerance of
-//! [`TRAJECTORY_REL_TOL`], per charter §4.3.
+//! `TRAJECTORY_REL_TOL`, per charter §4.3.
 //!
 //! ## What is verified tonight and what is not
 //!
 //! Rung 1 runs. Rungs 2–5 do not, so **their plumbing is unexecuted code** — and
 //! unexecuted code that will not be read again for months is exactly how a wrong
 //! comparison ships. The arithmetic is therefore factored out of them into
-//! [`max_relative_error`], which is pure, and is tested today against synthetic
-//! data by [`tests::the_error_metric_measures_what_it_claims`]. What stays
+//! `max_relative_error`, which is pure, and is tested today against synthetic
+//! data by `tests::the_error_metric_measures_what_it_claims`. What stays
 //! unexecuted is the plumbing around it, not the judgement inside it.
 
 /// Relative tolerance for the trajectory comparison in rung 5.

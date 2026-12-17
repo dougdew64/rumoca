@@ -77,6 +77,8 @@ struct Step {
     why: &'static str,
     /// Run in `hrw/gpui`, the native window's own workspace and toolchain.
     in_window: bool,
+    /// Environment variables the step's `cargo` runs with.
+    env: Vec<(&'static str, &'static str)>,
 }
 
 fn step(label: &'static str, args: &[&str], why: &'static str) -> Step {
@@ -85,6 +87,7 @@ fn step(label: &'static str, args: &[&str], why: &'static str) -> Step {
         args: args.iter().map(|s| (*s).to_owned()).collect(),
         why,
         in_window: false,
+        env: Vec::new(),
     }
 }
 
@@ -379,6 +382,17 @@ fn main() {
             ],
             "the slow-gated checks are the ones a src/ change can break",
         ));
+        // **Rustdoc's links, which nothing else resolves** (2026-12-17). A `[name]` in
+        // a doc comment that names nothing renders as plain brackets, and the reader
+        // following it finds nothing; 31 had built up before this step existed.
+        steps.push(Step {
+            env: vec![("RUSTDOCFLAGS", "-D rustdoc::broken_intra_doc_links")],
+            ..step(
+                "doc links",
+                &["doc", "-p", "hrw", "--no-deps", "--document-private-items"],
+                "a doc link that resolves to nothing is a citation that points nowhere",
+            )
+        });
     } else {
         steps.push(step(
             "gate (fast)",
@@ -436,7 +450,10 @@ fn main() {
         let _ = std::io::Write::flush(&mut std::io::stdout());
 
         let mut cargo = Command::new("cargo");
-        cargo.current_dir(&repo).args(&s.args);
+        cargo
+            .current_dir(&repo)
+            .args(&s.args)
+            .envs(s.env.iter().copied());
         if s.in_window {
             // The gate itself runs under Rumoca's pinned nightly, and rustup hands that
             // choice to child processes; without it, the window's own

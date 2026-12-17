@@ -436,7 +436,7 @@ impl MatchingAnimation {
 
     /// The column showing `name`, if this matrix has one.
     ///
-    /// **Moved out of [`Self::draw_matrix`] on 2026-08-23**, under the standing
+    /// **Moved out of `Self::draw_matrix` on 2026-08-23**, under the standing
     /// rule for the five files Doug edits himself: *move a computation out
     /// before adding one in*. An opening-frame arm was added to the paint path
     /// that day, and this is what paid for it.

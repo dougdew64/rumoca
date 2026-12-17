@@ -403,7 +403,7 @@ pub fn status_line(
 ///
 /// The draft is cleared **only** on a real submission, so pressing Enter in an empty
 /// field does nothing rather than sending a blank question, and a question that is
-/// sent leaves the field ready for the next. Split out of [`question_row`] so the rule
+/// sent leaves the field ready for the next. Split out of `question_row` so the rule
 /// is testable without a `Ui`.
 pub fn take_question(draft: &mut String) -> Option<String> {
     let question = draft.trim();

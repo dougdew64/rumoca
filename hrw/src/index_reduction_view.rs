@@ -61,11 +61,11 @@ pub struct IndexReductionView {
     pub kept: Vec<KeptReduction>,
     pub route: Vec<String>,
     pub integrated: Vec<String>,
-    /// Each `FormalDerivatives` quotient state selection ran, in order: variables merged
-    /// and representatives. More than one when state selection prepared more than one
-    /// candidate (`rumoca_phase_solve::state_selection` reaches `quotient_formal_candidate`
-    /// from two paths); the record does not say which candidate was handed on.
-    pub formal_quotients: Vec<(usize, usize)>,
+    /// Each `FormalDerivatives` quotient state selection ran, in order. More than one
+    /// when state selection prepared alternate charts beside the primary one: systems
+    /// the run may switch to, each made by the same construction
+    /// (`rumoca_phase_solve::state_selection`, `prepare_alternate_charts`).
+    pub formal_quotients: Vec<FormalQuotient>,
     /// The prepared system: equations, unknowns, blocks, coupled blocks.
     pub handed_on: Option<(usize, usize, usize, usize)>,
 }
@@ -144,7 +144,11 @@ impl IndexReductionView {
                 let classes = q["classes"].as_array().map_or(0, |c| {
                     c.iter().filter(|c| c.get("quotiented").is_some()).count()
                 });
-                (usize_of(&q["eliminated"]), classes)
+                FormalQuotient {
+                    merged: usize_of(&q["eliminated"]),
+                    classes,
+                    chart: q["chart"].as_str().map(str::to_owned),
+                }
             })
             .collect();
         let after = &stage["after"];
@@ -248,34 +252,36 @@ impl IndexReductionView {
                 plural(classes, "representative", "representatives"),
             )
         };
+        let counts = |q: &FormalQuotient| (q.merged, q.classes);
         match self.formal_quotients.as_slice() {
             [] => {}
             [only] => {
-                if only.0 > 0 {
+                if only.merged > 0 {
                     out.push(format!(
                         "After constructing formal derivatives, state selection's alias \
                          quotient {}.",
-                        merges(*only)
+                        merges(counts(only))
                     ));
                 }
             }
-            [first, rest @ ..] if rest.iter().all(|q| q == first) => {
-                if first.0 > 0 {
+            [first, rest @ ..] if rest.iter().all(|q| counts(q) == counts(first)) => {
+                if first.merged > 0 {
                     out.push(format!(
                         "After constructing formal derivatives, state selection's alias \
-                         quotient ran {} times, on each candidate it prepared, and each time {}.",
+                         quotient ran {} times ({}), and each time {}.",
                         self.formal_quotients.len(),
-                        merges(*first)
+                        chart_names(&self.formal_quotients),
+                        merges(counts(first))
                     ));
                 }
             }
             all => out.push(format!(
                 "After constructing formal derivatives, state selection's alias quotient ran \
-                 {} times, on each candidate it prepared: {}.",
+                 {} times: {}.",
                 all.len(),
                 all.iter()
                     .enumerate()
-                    .map(|(i, q)| format!("run {} {}", i + 1, merges(*q)))
+                    .map(|(i, q)| format!("{} {}", chart_name(q, i), merges(counts(q))))
                     .collect::<Vec<_>>()
                     .join("; ")
             )),
@@ -310,6 +316,48 @@ impl IndexReductionView {
             })).collect::<Vec<_>>(),
         })
     }
+}
+
+/// One `FormalDerivatives` alias quotient state selection ran.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FormalQuotient {
+    /// Variables merged away.
+    pub merged: usize,
+    /// Classes that kept a representative.
+    pub classes: usize,
+    /// Rumoca's name for the chart it was prepared for: `Primary`, the one the run
+    /// starts in, or `Alternate(k)`, one it may switch to. `None` in a record from
+    /// before 2026-12-17, when Rumoca began to say.
+    pub chart: Option<String>,
+}
+
+/// How a run is named in the summary: by its chart, or by its place when the record
+/// has none.
+fn chart_name(quotient: &FormalQuotient, index: usize) -> String {
+    match quotient.chart.as_deref() {
+        Some("Primary") => "for the primary chart it".to_owned(),
+        Some(other) => match other
+            .strip_prefix("Alternate(")
+            .and_then(|rest| rest.strip_suffix(')'))
+        {
+            Some(k) => format!("for alternate chart {k} it"),
+            None => format!("for chart {other} it"),
+        },
+        None => format!("run {}", index + 1),
+    }
+}
+
+/// The charts of every run, in order, for the summary's parenthesis.
+fn chart_names(quotients: &[FormalQuotient]) -> String {
+    let named: Vec<String> = quotients
+        .iter()
+        .enumerate()
+        .map(|(i, q)| {
+            let name = chart_name(q, i);
+            name.strip_suffix(" it").unwrap_or(&name).to_owned()
+        })
+        .collect();
+    named.join(", ")
 }
 
 #[cfg(test)]
@@ -361,8 +409,9 @@ mod tests {
     }
 
     /// **Every formal-derivative quotient run is stated** (CartesianPendulum records two,
-    /// identical): repeated runs say how many and what each merged, rather than the first
-    /// reading as the only one; differing runs are listed.
+    /// identical: an alternate chart's and the primary's): repeated runs say how many,
+    /// for which charts, and what each merged, rather than the first reading as the only
+    /// one; differing runs are listed by chart.
     #[test]
     fn every_formal_quotient_run_is_stated() {
         let run = |n: usize| json!({ "eliminated": n, "classes": [{ "quotiented": {} }] });
@@ -375,10 +424,25 @@ mod tests {
         let twice = summary(json!([run(4), run(4)]));
         assert!(
             twice.contains(
-                "ran 2 times, on each candidate it prepared, and each time merged 4 \
-                            variables onto 1 representative"
+                "ran 2 times (run 1, run 2), and each time merged 4 variables onto 1 \
+                 representative"
             ),
             "{twice}"
+        );
+        // Since 2026-12-17 Rumoca says which chart each run was for.
+        let charted = |n: usize, chart: &str| json!({ "eliminated": n, "classes": [{ "quotiented": {} }], "chart": chart });
+        let pendulum = summary(json!([charted(4, "Alternate(0)"), charted(4, "Primary")]));
+        assert!(
+            pendulum.contains("ran 2 times (for alternate chart 0, for the primary chart)"),
+            "{pendulum}"
+        );
+        let apart = summary(json!([charted(4, "Primary"), charted(2, "Alternate(0)")]));
+        assert!(
+            apart.contains(
+                "for the primary chart it merged 4 variables onto 1 representative; for \
+                 alternate chart 0 it merged 2 variables onto 1 representative"
+            ),
+            "{apart}"
         );
         let differing = summary(json!([run(4), run(2)]));
         assert!(

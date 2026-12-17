@@ -1189,7 +1189,7 @@ fn a_structural_row_carries_its_owner_not_its_number() {
 /// **Each Structural row a family owns carries the family's text.** ArrayFamily's
 /// analysed system is one family of 8 rows; until 2026-12-16 the capture rendered
 /// residual equations only, so its Structural rows had no text while the same rows in
-/// the prepared system (`incidence_to_json`) did.
+/// the prepared system did.
 #[test]
 fn a_structural_row_a_family_owns_carries_the_familys_text() {
     let FromWorker::Compiled { stages, .. } = compile_specimen_shared("ArrayFamily") else {
@@ -4444,16 +4444,23 @@ fn all_healthy_specimens_simulate() {
 /// roster comparison below is blind to it *by construction*. **The check that
 /// catches B is `--features notebook-check`**, which compares emitted JSON.
 ///
-/// **Compares the stage rosters, not the JSON**, and that limit is deliberate
-/// rather than timid: the two compiles happen in *different sessions* — one
-/// virgin, one shared — and `CLAUDE.md` records that a stage's emitted JSON
-/// depends on what the session already holds (`GearWithBrake`,
-/// `MissingComponentClass`). Demanding byte-equality would encode a claim known
-/// to be false and fail in company while passing alone, which is the exact trap
+/// **Compares the stage rosters, not the JSON.** The two compiles happen in
+/// *different sessions* — one virgin, one shared — and this comment used to say a
+/// stage's JSON depends on what the session already holds (`GearWithBrake`,
+/// `MissingComponentClass`). **A probe on 2026-12-17 found no such dependence**: each
+/// of the two, compiled alone in a fresh worker and again after ten other specimens
+/// in one worker (Drivetrain, RcCircuit, SingleInertia, BouncingBall, MotorWithBrake,
+/// TwoLoops, CartesianPendulum, ArrayFamily, UndefinedRef, MeasuredOscillator), gave
+/// byte-identical JSON, notes and outcomes in all twelve stages, DefIds included.
+/// When the original difference was observed, and what removed it, is not recorded.
+/// Byte-equality is still not demanded
+/// here, because one probe of one order is not a proof of independence, and failing
+/// in company while passing alone is the trap
 /// `compiling_a_specimen_twice_is_reproducible` was restructured to escape.
 ///
-/// So what is checked is what *is* session-independent: the same model name, and
-/// every stage that produced IR on one path producing IR on the other.
+/// So what is checked is what is session-independent by construction: the same
+/// model name, and every stage that produced IR on one path producing IR on the
+/// other.
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
@@ -10477,6 +10484,12 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "a projection of the prepared system, inside that preparation's observer",
         ),
         (
+            "src/worker/preparation.rs",
+            "rumoca_phase_structural::preparation_trace::capture_incidence(",
+            "records that projection in the form Structural's captured analyses carry, so \
+             one writer serves both; it formats, it runs no phase",
+        ),
+        (
             "src/live_trace.rs",
             "rumoca_sim::prepare_runtime_observed(",
             "a live session: the same call, on the same DAE",
@@ -10875,4 +10888,34 @@ end FamiliesThenAliases;
         families_start, 3,
         "three residuals, then the families' five rows"
     );
+}
+
+/// **Index reduction says which formal quotient run the integrated system carries.**
+///
+/// State selection runs the formal-derivative alias quotient once per chart it
+/// prepares: each alternate chart, then the primary it hands on to be integrated.
+/// CartesianPendulum records two runs with the same classes, and until 2026-12-17
+/// nothing said which was which (`docs/tech-debt.md`, 2026-12-05 #1). Rumoca now
+/// labels each run (`preparation_trace::FormalChart`), and the stage publishes it.
+#[test]
+fn each_formal_quotient_run_names_the_chart_it_prepared() {
+    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("CartesianPendulum") else {
+        panic!("expected Compiled");
+    };
+    let stage = stages
+        .index_reduction
+        .value
+        .as_ref()
+        .expect("index reduction");
+    let charts: Vec<&str> = stage["alias_quotients"]
+        .as_array()
+        .expect("alias quotients")
+        .iter()
+        .map(|run| {
+            run["chart"]
+                .as_str()
+                .expect("every formal run names its chart")
+        })
+        .collect();
+    assert_eq!(charts, ["Alternate(0)", "Primary"]);
 }

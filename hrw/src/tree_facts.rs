@@ -103,7 +103,7 @@ pub struct TreeOptions<'a> {
 }
 
 /// What a row *is*: its rendered equation, its field's documentation, and where it was
-/// declared. Empty when nothing is known. [`row_hover`] adds what can be done with it.
+/// declared. Empty when nothing is known. `row_hover` adds what can be done with it.
 fn row_documentation(
     doc: Option<&String>,
     declared_at: Option<u32>,
@@ -220,7 +220,7 @@ pub(crate) fn path_equation<'a>(path: &[Seg], opts: &TreeOptions<'a>) -> Option<
 /// Accepts a flat variable name — dot-separated identifier components, possibly
 /// wrapped in `der(…)` — and nothing else. Prose fields are excluded for the
 /// same reason they are excluded from tracked highlighting (see
-/// [`is_prose_field`]).
+/// [`crate::identifier_index::is_prose_field`]).
 pub(crate) fn trackable_name(key: &str, value: &Value, opts: &TreeOptions<'_>) -> Option<String> {
     if crate::identifier_index::is_prose_field(key) {
         return None;

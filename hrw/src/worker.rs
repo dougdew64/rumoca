@@ -783,10 +783,10 @@ impl Stage {
     /// landed, and that was the defect: every reader went on treating a flag as a
     /// failure. **The UI's readers moved to [`Stage::outcome`] on 2026-11-05 and
     /// 2026-11-07** (the tab, the note colour, the pipeline context, the action trail,
-    /// the landing stage). Two keep this predicate deliberately —
-    /// `App::central_panel_ui`'s `has_error_summary`, which also requires an `error`
-    /// payload, and `artifact_pane` — and **a new caller should ask which question it
-    /// means before reaching for this one.**
+    /// the landing stage). The egui window's two deliberate users of this predicate
+    /// went with it on 2026-12-11; `error_blocks::error_of` likewise requires an
+    /// `error` payload. **A new caller should ask which question it means before
+    /// reaching for this one.**
     pub fn note_is_error(&self) -> bool {
         self.outcome != Outcome::Ok
     }
@@ -914,7 +914,7 @@ impl StageKind {
     /// The key this stage carries in the specimen notebook — the trace file's stem
     /// (`index_reduction.json`) and its entry in `manifest.json`'s `stages` map.
     ///
-    /// **Derived from [`slug`] rather than hand-listed, which is the whole point.**
+    /// **Derived from [`Self::slug`] rather than hand-listed, which is the whole point.**
     /// `examples/gen_trace.rs` used to carry its own `const STAGES: [&str; 11]`, a
     /// second roster nothing held to the first. When `Dae` was added to the pipeline
     /// that list was not updated, so the notebook silently described an eleven-stage
@@ -958,14 +958,14 @@ impl StageKind {
 
     /// The PascalCase slug used in `hrw://stage/<Slug>` links and in the capture.
     ///
-    /// **Distinct from [`name`], and that distinction caused a real break.** `name` is a
+    /// **Distinct from [`Self::name`], and that distinction caused a real break.** `name` is a
     /// *display* label for tab text, so it reads "Index reduction" with a space. The
     /// capture emitted `name`, which meant `focus.json` said `"stage": "Index reduction"`
     /// while `from_slug` only accepts `"IndexReduction"` — so two of the eleven stages
     /// were describable in a capture and **unreachable by the link built from it**.
     /// Found 2026-07-29 by the noun/verb parity audit, before it bit anyone.
     ///
-    /// This is the canonical inverse of [`from_slug`], and
+    /// This is the canonical inverse of [`Self::from_slug`], and
     /// `every_stage_round_trips_between_capture_and_link` holds them together.
     pub fn slug(self) -> &'static str {
         match self {
@@ -1025,7 +1025,7 @@ impl StageKind {
     /// `simulation.json` outliving the run that produced it would be indistinguishable
     /// from a current one.
     ///
-    /// **Spelled out rather than derived from [`slug`].** A PascalCase-to-snake_case
+    /// **Spelled out rather than derived from [`Self::slug`].** A PascalCase-to-snake_case
     /// conversion happens to produce all twelve of these correctly today, which is
     /// exactly what would make a thirteenth stage's mismatch silent.
     /// `every_stage_file_name_is_in_the_canonical_list` pins these against
@@ -1573,7 +1573,7 @@ fn panic_reply(msg: &ToWorker) -> PanicReply {
 /// consider state a panic may have left half-mutated, and `&mut WorkerState` is not
 /// unwind-safe: its `Session` could be mid-mutation. The assertion is honest only
 /// because the caller **discards that state instead of reusing it** — see the loop in
-/// [`Worker::spawn`]. Reusing a panicked session would risk IR that is subtly wrong
+/// [`Worker::spawn_waking`]. Reusing a panicked session would risk IR that is subtly wrong
 /// rather than absent, which this project ranks as worse than a hang.
 fn guard<R>(f: impl FnOnce() -> R) -> Result<R, String> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
@@ -5146,10 +5146,11 @@ fn unmatched_unknown_locations(
 
 /// Frames captured from one structural run, for the three animations it feeds.
 ///
-/// **A compile produces two of these**, over two different systems: the raw DAE
-/// (the Structural tab) and the index-reduced one (the Index Reduction tab). Keeping
-/// them apart is not tidiness — on `Drivetrain` the two differ by 97 equations
-/// against 20, so frames from one would address rows the other does not have.
+/// **A compile produces one of these**, from the first analysis solve lowering's real
+/// preparation records (`preparation::structural_stage`), the same event the Structural
+/// tab's matrix is read from, so frames and matrix address the same rows. *(Until
+/// 2026-11-26 there were two, one per system HRW analysed itself; the Index reduction
+/// tab now shows the real run's reduction records instead.)*
 #[derive(Default, Clone)]
 pub struct StructuralFrames {
     pub matching: Vec<rumoca_phase_structural::MatchingRecord>,
@@ -5590,7 +5591,7 @@ fn reduction_stop_to_json(
 /// summary, and rendered each as an equation.
 ///
 /// **On 0.10.0 a condition is not an equation.** It is a
-/// [`dae::ConditionOperation`]: `Initial`, `Always`, `Relation(id)`,
+/// [`rumoca_ir_dae::ConditionOperation`]: `Initial`, `Always`, `Relation(id)`,
 /// `Discrete(expr)`, `Clock(id)`, `Not`, `And`, `Or`, `AnyRise` — a boolean
 /// algebra over relations and clocks. And a root is no longer a bare expression
 /// but `{relation, activation}`. Rendering an algebra term as an equation would
@@ -6014,97 +6015,11 @@ fn structural_to_json(rep: &rumoca_phase_structural::StructuralReport) -> serde_
     })
 }
 
-/// Convert the incidence matrix (equation x unknown bipartite adjacency) to JSON.
-/// Each row says which unknowns appear in that equation — the raw data the
-/// spy-plot view renders as dots in a matrix.
-///
-/// Each row also carries an `"equation_text"` field with the pretty-printed Modelica
-/// expression (e.g. `der(w) - tau / J`), for human-readable labels.
-fn incidence_to_json<'dae>(
-    inc: &rumoca_phase_structural::Incidence<'dae>,
-    view: rumoca_ir_dae::DaeView<'dae>,
-) -> serde_json::Value {
-    // **No short form any more, and that is faithful rather than lazy.**
-    // This used `expr_format::equation_labels`, which rendered each equation in
-    // a "short" form — the bare right-hand side for a residual, `x = rhs` when
-    // the equation had been solved for `x`. A 0.10.0 equation *is* a residual
-    // and records no solved-for variable, so there are no longer two forms to
-    // choose between; every row reads `0 = …`.
-    //
-    // **Looked up by the row's own `EquationRef`, not by its position**
-    // (2026-11-28). The text was `eq_texts[i]` for row `i`, which is right only
-    // while incidence rows are in equation order. They are on every committed
-    // specimen (1,205 rows checked), but nothing guaranteed it, and a row showing
-    // another equation's text would be read as fact. The `view` was also an
-    // `Option` whose only caller passed `Some`.
-    //
-    // **And through the row's OWNER, since 2026-12-09.** An `EquationRef` is a
-    // scalar row, not an equation index, so `continuous_equation(eq.0)` was the
-    // same mistake one level down: a structured family owns several rows, and
-    // every row after it no longer matches its equation's
-    // index. CartesianPendulum's prepared system lost the text of its four
-    // `$state_coordinates` rows that way, and ArrayFamily's every row.
-    let eq_text = |eq: &rumoca_phase_structural::EquationRef| {
-        crate::dae_expr_format::format_row_owner(view, eq.0)
-    };
-    let rows: Vec<serde_json::Value> = inc
-        .eq_unknowns
-        .iter()
-        .enumerate()
-        .map(|(i, cols)| {
-            let mut sorted: Vec<usize> = cols.to_vec();
-            sorted.sort_unstable();
-            // **Rumoca's own labelling function**, not a copy of it. Matching
-            // lookups in `IncidenceMatrix::from_report` correlate by this exact
-            // string, so a reimplementation that drifts silently unmatches
-            // everything — which is what happened here (see
-            // `partial_matching_to_json`).
-            let eq_name = rumoca_phase_structural::equation_label(view, &inc.equation_refs[i]);
-            let mut row = serde_json::json!({
-                "equation": eq_name,
-                // **The bare reference, as the cross-pane identity.**
-                //
-                // `equation` above is `equation_label`'s output — `"f_x[4] (equation
-                // from R)"` — and matching/BLT lookups correlate by that exact string,
-                // so it cannot change. But the equation *sheet* names the same equation
-                // `"f_x[4]"`, so a reader pointing at an incidence cell and asking
-                // "why is **this** equation…" produced an id that matched nothing in
-                // the other pane. Doug hit that on 2026-08-15 the first time he used
-                // deixis for real.
-                //
-                // Emitted here rather than recovered by splitting the label, because
-                // the reference **is** the identity and the label is a decoration of
-                // it. Publishing the writer's own value beats parsing the writer's
-                // output — the split worked, and `identity-and-provenance.md` is right
-                // that it should not have to.
-                "id": inc.equation_refs[i].to_string(),
-                "unknowns": sorted,
-            });
-            if let Some(text) = eq_text(&inc.equation_refs[i]) {
-                row.as_object_mut()
-                    .unwrap()
-                    .insert("equation_text".to_owned(), serde_json::Value::String(text));
-            }
-            row
-        })
-        .collect();
-    // **`Incidence::unknown_names` is gone; the names are derived.** 0.10.0
-    // carries `unknowns: Vec<UnknownId>` -- identities, not strings -- and
-    // `unknown_label` is the crate's own way to name one. That is the point of
-    // using it rather than formatting the id: these strings have to be the ones
-    // `StructuralReport` uses, or the two panes cannot be correlated.
-    let unknown_names: Vec<String> = inc
-        .unknowns
-        .iter()
-        .map(|unknown| rumoca_phase_structural::unknown_label(view, *unknown))
-        .collect();
-    serde_json::json!({
-        "n_eq": inc.n_eq,
-        "n_var": inc.n_var,
-        "unknown_names": unknown_names,
-        "rows": rows,
-    })
-}
+// `incidence_to_json` was deleted on 2026-12-17: the prepared system's incidence is now
+// written by `preparation::captured_incidence_json` from Rumoca's own
+// `preparation_trace::capture_incidence`, the writer Structural's captured incidence
+// uses, so the two cannot drift. `git show` has the old function and its history
+// (the short form, row lookup by `EquationRef`, then by owner).
 
 // `before_report_json` was deleted in the v0.10.0 rebase rather than ported.
 //

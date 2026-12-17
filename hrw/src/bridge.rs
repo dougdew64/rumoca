@@ -1168,7 +1168,7 @@ pub enum Focus<'a> {
     ///
     /// The first focus that is not part of a compile: there is no stage, no IR and no
     /// key path, which is why [`Ask::stage`] is `None` for one of these and why
-    /// [`crate::question_bar::PointedAt::stage`] became an `Option` the same day.
+    /// [`crate::asking::PointedAt::stage`] became an `Option` the same day.
     ///
     /// **`text` is what the pane RENDERED**, markdown stripped — that is what the window
     /// can hand back (egui then, the GPUI window's selection now), and Doug ruled it
@@ -1905,7 +1905,7 @@ rewrite.";
 /// # What is atomic
 ///
 /// The document is written to a temporary file and **renamed** over the old one, so a
-/// reader never sees half a question — the hook may read at any moment. Like [`write`],
+/// reader never sees half a question — the hook may read at any moment. Like [`write()`],
 /// the attempt is recorded (`question-asked`) whether or not it succeeded, so
 /// `session.json` moves in the same frame and the trail says a question was asked.
 pub fn write_question(ask: &Ask, question: &Question) -> std::io::Result<PathBuf> {
@@ -1949,7 +1949,7 @@ fn write_question_file(ask: &Ask, question: &Question) -> std::io::Result<PathBu
     Ok(path)
 }
 
-/// The file I/O half of [`write`], split out so the recording cannot be bypassed by an
+/// The file I/O half of [`write()`], split out so the recording cannot be bypassed by an
 /// early `?` return — a failed `create_dir_all` must still be recorded.
 fn write_focus_file(ask: &Ask) -> std::io::Result<PathBuf> {
     fs::create_dir_all(BRIDGE_DIR)?;
@@ -2038,7 +2038,7 @@ pub fn parse_breakpoint_ack(text: &str) -> BreakpointAck {
     }
 }
 
-/// [`check_breakpoint_ack`] against an arbitrary path, so a test can exercise the
+/// `check_breakpoint_ack` against an arbitrary path, so a test can exercise the
 /// consume-and-delete behaviour without touching the live bridge directory.
 pub(crate) fn check_breakpoint_ack_at(path: &Path) -> BreakpointAck {
     if !path.exists() {
@@ -2112,7 +2112,7 @@ pub(crate) fn find_live_trace_line() -> std::io::Result<(std::path::PathBuf, usi
     Ok((file, stmt + 1))
 }
 
-/// [`arm_live_trace_breakpoint`], writing to `request_path`.
+/// `arm_live_trace_breakpoint`, writing to `request_path`.
 ///
 /// # This exists so that NO TEST EVER ARMS A REAL BREAKPOINT
 ///
@@ -2168,7 +2168,7 @@ fn write_breakpoint_request_to(path: &Path, request: &serde_json::Value) -> std:
     fs::write(path, text)
 }
 
-/// [`remove_live_trace_breakpoint`], writing to `request_path`.
+/// `remove_live_trace_breakpoint`, writing to `request_path`.
 ///
 /// Exists for the same reason as [`arm_live_trace_breakpoint_to`], though the
 /// stakes are lower: a removal request cannot *create* a breakpoint. What it

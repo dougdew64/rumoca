@@ -36,7 +36,8 @@
 //! - **`pre_lowering_anim`** — replay of `pre()` lowering: where a `__pre__.x`
 //!   parameter slot is manufactured (idea #40).
 //! - **`colors`** — shared color constants used across canvas and view modules.
-//! - **`field_help`** — build-time-embedded doc comments for IR fields (fast help).
+//! - **`field_help`** — build-time-embedded doc comments for IR fields (fast help);
+//!   **`field_help_harvest`** makes the table from the crates and checks it is current.
 //! - **`arch_doc`** — the derived numbers in `docs/architecture.md` (stage roster,
 //!   module sizes, `App` field groups), generated into marker-delimited regions so
 //!   the document cannot transcribe a count that then rots.
@@ -102,6 +103,7 @@ pub mod error_blocks;
 pub mod expr_format;
 pub mod fidelity;
 pub mod field_help;
+pub mod field_help_harvest;
 pub mod finding;
 pub mod flatten_view;
 /// Which pre-commit gate a change needs. Used by `examples/gate.rs`, and here
@@ -199,7 +201,7 @@ pub const NODE_LABEL_ZOOM_THRESHOLD: f32 = 10.0;
 /// would simply have failed to resolve the MSL on Doug's next launch, with nothing
 /// to say why. **The sweep that consolidated seven copies was itself half-finished**,
 /// which is the failure mode this doc comment had already named.
-/// [`tests_one_home::no_second_copy_of_the_msl_root_list`] now makes it countable.
+/// `tests_one_home::no_second_copy_of_the_msl_root_list` now makes it countable.
 #[must_use]
 pub fn msl_roots() -> Vec<std::path::PathBuf> {
     vec![std::path::PathBuf::from(crate::manifest_path!(
@@ -232,7 +234,7 @@ pub fn versions() -> [String; 2] {
 ///
 /// Reading the directory restores it **without re-introducing a second copy of the root
 /// list**: the names are discovered at runtime and never written down here, so
-/// [`tests_one_home`] stays satisfied.
+/// `tests_one_home` stays satisfied.
 ///
 /// # This reports PRESENCE, and presence is not the corpus
 ///
@@ -452,7 +454,7 @@ pub fn byte_offset_to_line(source: &str, byte_offset: usize) -> u32 {
     source[..clamped].bytes().filter(|&b| b == b'\n').count() as u32 + 1
 }
 
-/// How long [`LiveTrace::push`] sleeps between sending a frame and hitting the
+/// How long [`live_trace::LiveTrace::push`] sleeps between sending a frame and hitting the
 /// breakpoint anchor, when a human is stepping the session in a debugger.
 ///
 /// **This is a race against the compositor, and 20 ms was losing it.** The sleep
@@ -589,11 +591,12 @@ pub fn frame_label(cursor: usize, n_frames: usize, live: LiveState) -> String {
     }
 }
 
-/// [`str_vec`], but says what it could not read.
+/// A JSON list of names as a `Vec<String>`, saying what it could not read.
 ///
-/// **The shared helper was the `filter_map` audit's blind spot** (2026-08-04). That
-/// audit grepped each file for the literal token, so the nine call sites that reach
-/// the same silent loss *through this function* were invisible to it — a
+/// **It replaced `str_vec`, which dropped what it could not read in silence.** That
+/// shared helper was the `filter_map` audit's blind spot (2026-08-04): the audit
+/// grepped each file for the literal token, so the nine call sites that reached the
+/// same silent loss *through `str_vec`* were invisible to it — a
 /// `filter_map` and an `unwrap_or_default` in one place, wearing a name that gives no
 /// hint of either.
 ///
@@ -625,20 +628,6 @@ pub fn str_vec_checked(v: Option<&serde_json::Value>, what: &str) -> (Vec<String
         )
     });
     (out, problem)
-}
-
-/// Extract a JSON array of strings into a `Vec<String>`.
-///
-/// Defensive — returns an empty vec if the value is missing or not an array.
-/// Used by multiple views to extract equation names, unknown names, etc.
-pub fn str_vec(v: Option<&serde_json::Value>) -> Vec<String> {
-    v.and_then(|v| v.as_array())
-        .map(|a| {
-            a.iter()
-                .filter_map(|x| x.as_str().map(str::to_owned))
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -778,25 +767,30 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn str_vec_extracts_strings() {
+    fn str_vec_checked_extracts_strings() {
         let arr = json!(["a", "b", "c"]);
-        assert_eq!(str_vec(Some(&arr)), vec!["a", "b", "c"]);
+        assert_eq!(
+            str_vec_checked(Some(&arr), "x"),
+            (vec!["a".into(), "b".into(), "c".into()], None)
+        );
     }
 
+    /// A member that is not a name is reported, never dropped in silence.
     #[test]
-    fn str_vec_skips_non_strings() {
+    fn str_vec_checked_reports_non_strings() {
         let arr = json!(["a", 42, "b", null]);
-        assert_eq!(str_vec(Some(&arr)), vec!["a", "b"]);
+        let (names, problem) = str_vec_checked(Some(&arr), "equations");
+        assert_eq!(names, vec!["a", "b"]);
+        let problem = problem.expect("two entries were not names");
+        assert!(problem.contains("2 of 4 `equations`"), "{problem}");
     }
 
     #[test]
-    fn str_vec_returns_empty_on_none() {
-        assert!(str_vec(None).is_empty());
-    }
-
-    #[test]
-    fn str_vec_returns_empty_on_non_array() {
-        assert!(str_vec(Some(&json!("not an array"))).is_empty());
+    fn str_vec_checked_is_quiet_on_an_absent_key_and_loud_on_a_non_list() {
+        assert_eq!(str_vec_checked(None, "x"), (Vec::new(), None));
+        let (names, problem) = str_vec_checked(Some(&json!("not an array")), "x");
+        assert!(names.is_empty());
+        assert!(problem.is_some());
     }
 
     #[test]
@@ -875,7 +869,7 @@ mod tests {
 ///
 /// # Why this exists, and why it is not the preferred answer
 ///
-/// `Incidence` keeps `equation_refs`, so `incidence_to_json` emits the true identity
+/// `Incidence` keeps `equation_refs`, so the incidence writer emits the true identity
 /// straight from the writer. **`StructuralReport` does not** — its `matching` is
 /// `Vec<(String, String)>` and `BlockReport::Scalar.equation` is documented as
 /// *"Equation label"*, so the bare reference is discarded at that boundary. The

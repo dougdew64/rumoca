@@ -233,6 +233,9 @@
     "charged": {
       "rumoca-ir-solve": "Operations charged to the work budget for them."
     },
+    "chart": {
+      "rumoca-phase-structural": "The state-selection chart this quotient prepared, when its caller named one ([`preparing_chart`]); `None` for the `Source` quotient and for a formal quotient run outside a named chart."
+    },
     "charts": {
       "rumoca-phase-structural": "Admissible reduced state-selection charts for a folding definitional first-integral coordinate group, naming scalars of `view`. Empty for every prepared system without such a group."
     },
@@ -1673,7 +1676,7 @@
       "rumoca-ir-flat": "Edges removed from the spanning tree (will use equalityConstraint)."
     },
     "report": {
-      "rumoca-phase-structural": "Every class the quotient considered: those it collapsed, and those it left unchanged with the reason."
+      "rumoca-phase-structural": "Every class the quotient considered: those it collapsed, and those it left unchanged with the reason. Read from the plan the quotient applied."
     },
     "required": {
       "rumoca-ir-flat": "Whether this was a required edge (from Connections.branch())."
@@ -3863,10 +3866,11 @@
         "raised_owners": "`(first canonical row, order before this admission)` per raised owner."
       },
       "PreparationEvent": {
+        "chart": "The state-selection chart this quotient prepared, when its caller named one ([`preparing_chart`]); `None` for the `Source` quotient and for a formal quotient run outside a named chart.",
         "context": "Which analysis of the preparation this was.",
         "incidence": "The incidence the analysis matched over; `None` when building it failed, which is then the analysis's error.",
         "outcome": "The report on success; the analysis's own error otherwise.",
-        "report": "Every class the quotient considered: those it collapsed, and those it left unchanged with the reason.",
+        "report": "Every class the quotient considered: those it collapsed, and those it left unchanged with the reason. Read from the plan the quotient applied.",
         "scope": "`Source` before state selection, `FormalDerivatives` after it.",
         "trace": "Every matching, Tarjan and tearing step this analysis took, or `None` when the scope's [`StepCapture`] did not keep this context's steps. `None` is never \"took no steps\": that is an empty trace."
       },

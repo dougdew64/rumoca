@@ -204,6 +204,22 @@ pub struct EngagementTally {
     pub by_subject: BTreeMap<String, BTreeMap<String, usize>>,
     /// Subject label → how many rows carried that subject at all.
     pub subjects: BTreeMap<String, usize>,
+    /// Subject label → the compacted equation families F4 met there, summed over the
+    /// rows' `families` columns (2026-12-17). **`None` for a report from before that
+    /// column**, for the same reason the whole tally is `None` without `engaged`: zeros
+    /// would claim F4 met no family, which that report never measured.
+    pub families: Option<BTreeMap<String, FamilyTally>>,
+}
+
+/// Compacted equation families on one subject label, summed over a run.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct FamilyTally {
+    /// Subjects of this label F4 checked (a row's `Label=0/0` counts here).
+    pub subjects: usize,
+    /// `StructuredScalar` blocks among them.
+    pub blocks: usize,
+    /// The rows those blocks cover.
+    pub rows: usize,
 }
 
 /// Sum the denominator columns, or `None` for a report that has none.
@@ -216,7 +232,21 @@ pub fn engagement_tally(report: &crate::report::Report) -> Option<EngagementTall
         return None;
     }
     let mut t = EngagementTally::default();
+    let has_families = report.columns.iter().any(|c| c.trim() == "families");
+    if has_families {
+        t.families = Some(BTreeMap::new());
+    }
     for row in &report.rows {
+        if let Some(families) = t.families.as_mut() {
+            for (label, blocks, rows) in
+                crate::fidelity::parse_families(row.get("families").unwrap_or_default())
+            {
+                let f = families.entry(label).or_default();
+                f.subjects += 1;
+                f.blocks += blocks;
+                f.rows += rows;
+            }
+        }
         let engaged = crate::fidelity::parse_engaged(row.get("engaged").unwrap_or_default());
         if engaged.is_empty() {
             t.rows_not_examined += 1;
@@ -448,5 +478,48 @@ mod tests {
         // say the run examined nothing, which is false.
         let old = "name,kind,outcome,message,checks_failed,n_violations\nA,Examples,ok,,,0\n";
         assert_eq!(engagement_tally(&crate::report::parse(old)), None);
+        assert_eq!(
+            t.families, None,
+            "a report without the families column measured none, and must not read as zero"
+        );
+    }
+
+    /// **The family tally sums F4's `families` column per subject**, keeps a `0/0` as a
+    /// subject F4 checked with no family, and skips a malformed token rather than
+    /// inventing counts for it.
+    #[test]
+    fn the_family_tally_counts_what_f4_met_per_subject() {
+        let text = format!(
+            "{}\n\
+             A,Examples,ok,,,0,Structural=F2/F3/F4/F5,F2=1 F3=1 F4=1 F5=1,Structural=2/16\n\
+             B,Examples,ok,,,0,Structural=F2/F3/F4/F5 IndexReduction=F2/F3/F4/F5,F4=2,Structural=0/0 IndexReduction=1/8\n\
+             C,Examples,ok,,,0,Structural=F3,F3=1 F4=0,junk=x/1\n\
+             D,Examples,panicked,boom,,0,,,\n",
+            crate::fidelity::REPORT_HEADER
+        );
+        let t = engagement_tally(&crate::report::parse(&text)).expect("columns present");
+        let families = t.families.expect("the report has the families column");
+        assert_eq!(
+            families.get("Structural"),
+            Some(&FamilyTally {
+                subjects: 2,
+                blocks: 2,
+                rows: 16
+            }),
+            "B's 0/0 is a subject F4 checked, and counts as one with nothing in it"
+        );
+        assert_eq!(
+            families.get("IndexReduction"),
+            Some(&FamilyTally {
+                subjects: 1,
+                blocks: 1,
+                rows: 8
+            })
+        );
+        assert!(
+            !families.contains_key("junk"),
+            "a malformed token is skipped"
+        );
+        assert_eq!(t.rows_not_examined, 1);
     }
 }

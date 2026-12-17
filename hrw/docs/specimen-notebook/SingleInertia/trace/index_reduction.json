@@ -137,7 +137,8 @@
           "unknowns": [
             0
           ],
-          "equation_text": "0 = der(phi) - w"
+          "equation_text": "0 = der(phi) - w",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (J * der(w) = tau)",
@@ -145,7 +146,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = J*der(w) - tau"
+          "equation_text": "0 = J*der(w) - tau",
+          "owner": 1
         }
       ]
     },

@@ -112,7 +112,7 @@ impl<F: Send + 'static> LiveTrace<F> {
 
     /// Send a frame to the consumer.
     ///
-    /// When a `frame_delay` is set (see [`with_frame_delay`]), this method
+    /// When a `frame_delay` is set (see [`Self::with_frame_delay`]), this method
     /// sleeps after the send and then calls [`live_trace_breakpoint`] —
     /// **set your debugger breakpoint on that function**, not here.
     pub fn push(&self, frame: F) {

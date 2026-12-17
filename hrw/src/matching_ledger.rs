@@ -17,7 +17,7 @@
 //!   source**, so the table cannot disagree with the code it describes.
 //! - [`derive_depths`] recovers the call depth from the step sequence alone —
 //!   `TryDisplace` descends, `DisplaceOk`/`DisplaceFail` return.
-//! - [`ledger`] runs the real traced algorithm over a specimen's recorded
+//! - `ledger` runs the real traced algorithm over a specimen's recorded
 //!   incidence and renders the whole run.
 //!
 //! ## What it does NOT replace

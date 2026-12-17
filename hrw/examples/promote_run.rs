@@ -118,7 +118,7 @@ fn main() {
         None => "null".to_owned(),
         Some(t) => format!(
             "{{\"rows_examined\": {}, \"rows_not_examined\": {}, \"by_check\": {}, \
-             \"subjects\": {}, \"by_subject\": {{{}}}}}",
+             \"subjects\": {}, \"by_subject\": {{{}}}, \"families\": {}}}",
             t.rows_examined,
             t.rows_not_examined,
             json_map(t.by_check.into_iter()),
@@ -128,6 +128,23 @@ fn main() {
                 .map(|(label, per)| format!("\"{label}\": {}", json_map(per.into_iter())))
                 .collect::<Vec<_>>()
                 .join(", "),
+            // `null` for a report from before the `families` column (2026-12-17): it
+            // never measured families, and zeros would say F4 met none.
+            t.families.map_or_else(
+                || "null".to_owned(),
+                |families| {
+                    let per: Vec<String> = families
+                        .into_iter()
+                        .map(|(label, f)| {
+                            format!(
+                                "\"{label}\": {{\"subjects\": {}, \"blocks\": {}, \"rows\": {}}}",
+                                f.subjects, f.blocks, f.rows
+                            )
+                        })
+                        .collect();
+                    format!("{{{}}}", per.join(", "))
+                }
+            ),
         ),
     };
     let meta = format!(
@@ -145,7 +162,9 @@ fn main() {
          F2-F5 count subjects, F6 derived views, F7 stage IRs, F9 abnormal stages, F10 \
          stages. by_subject.IndexReduction counts the systems the Index reduction stage \
          ADMITTED, and its F2 the ones F2 compared against an oracle; an index-1 system is \
-         admitted unchanged, so this is not a count of high-index models.\"\n}}\n",
+         admitted unchanged, so this is not a count of high-index models. Since \
+         2026-12-17 F2 and F3 do not count an empty system (nothing to compare), and \
+         families counts the compacted equation families F4 checked, per subject.\"\n}}\n",
         utc_now(),
         report.display().to_string().replace('\\', "/"),
         not_checked_sentence(&profile_rows).replace('"', "'"),

@@ -645,6 +645,101 @@ pub fn parse_csv(text: &str) -> Vec<SurveyRow> {
         .collect()
 }
 
+/// The sidecar beside a survey CSV: `part-3.csv` → `part-3.meta.json`. One function,
+/// because `survey_msl` writes it and its merge looks for it.
+pub fn sidecar_path(csv: &str) -> String {
+    csv.replace(".csv", ".meta.json")
+}
+
+/// One shard offered to `survey_msl --merge`, as the merge found it on disk.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MergePart {
+    pub path: String,
+    /// The part file's modification time, Unix seconds; `None` if it could not be read.
+    pub modified_unix: Option<u64>,
+    /// The text of its sidecar ([`sidecar_path`]); `None` if there is none.
+    pub sidecar: Option<String>,
+}
+
+/// **Why a merge must not publish, or an empty list if it may** (2026-12-17).
+///
+/// The merge used to concatenate whatever part files it was named, and that once
+/// published three months of stale data: the shards had died at start-up, and the
+/// merge picked up the part files an earlier run had left (`load_msl` carries that
+/// account). Each refusal below names one way a part can be stale or short:
+///
+/// - **No sidecar.** A shard writes its sidecar when it finishes, so a part without
+///   one is a shard that died, or a file no shard of this run touched.
+/// - **Older than the run.** `since_unix` is when the shards were started; a part file
+///   or a sidecar (`generated_unix`) from before then belongs to an earlier run.
+/// - **Short of the corpus.** Every sidecar records `models_available`, the corpus the
+///   shard sliced; the shards must agree on it, and the merged rows must number exactly
+///   that. A model the watchdog stopped still has a row, so a short merge is a lost
+///   shard or a lost model, never a legitimate outcome.
+///
+/// **What this cannot see:** a stale row inside a fresh file. A part a resumed shard
+/// appended to keeps its old rows with a new modification time, which is why the
+/// recipes in `docs/long-runs.md` delete the old parts before a run.
+pub fn merge_refusals(parts: &[MergePart], since_unix: u64, merged_rows: usize) -> Vec<String> {
+    let mut why = Vec::new();
+    let mut available: BTreeMap<u64, Vec<&str>> = BTreeMap::new();
+    for part in parts {
+        let path = part.path.as_str();
+        match part.modified_unix {
+            Some(t) if t >= since_unix => {}
+            Some(t) => why.push(format!(
+                "{path}: last written at {t}, before this run started at {since_unix} \
+                 — a part from an earlier run"
+            )),
+            None => why.push(format!("{path}: cannot read its modification time")),
+        }
+        let Some(text) = part.sidecar.as_deref() else {
+            why.push(format!(
+                "{path}: no sidecar ({}) — its shard did not finish, or never ran",
+                sidecar_path(path)
+            ));
+            continue;
+        };
+        let Ok(meta) = serde_json::from_str::<serde_json::Value>(text) else {
+            why.push(format!("{path}: its sidecar is not JSON"));
+            continue;
+        };
+        match meta["generated_unix"].as_u64() {
+            Some(t) if t >= since_unix => {}
+            Some(t) => why.push(format!(
+                "{path}: its sidecar was written at {t}, before this run started at \
+                 {since_unix} — a shard from an earlier run"
+            )),
+            None => why.push(format!("{path}: its sidecar has no generated_unix")),
+        }
+        match meta["models_available"].as_u64() {
+            Some(n) => available.entry(n).or_default().push(path),
+            None => why.push(format!("{path}: its sidecar has no models_available")),
+        }
+    }
+    match available.len() {
+        0 => {}
+        1 => {
+            let n = *available.keys().next().expect("one entry");
+            if merged_rows as u64 != n {
+                why.push(format!(
+                    "the parts hold {merged_rows} distinct models, but the corpus the shards \
+                     sliced has {n} — a shard or a model is missing"
+                ));
+            }
+        }
+        _ => why.push(format!(
+            "the shards disagree on the corpus size: {}",
+            available
+                .iter()
+                .map(|(n, paths)| format!("{n} in {}", paths.join(", ")))
+                .collect::<Vec<_>>()
+                .join("; ")
+        )),
+    }
+    why
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1024,6 +1119,58 @@ mod tests {
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].outcome, "aborted:proc-ceiling");
         assert_eq!(parsed[0].name, row.name);
+    }
+
+    /// **The merge refuses every stale or short part, and passes a clean run.**
+    ///
+    /// Each refusal is provoked on its own against a clean baseline, so a guard that
+    /// went quiet fails by name: a part with no sidecar (its shard died), a part file
+    /// and a sidecar older than the run's start (an earlier run's leftovers — the
+    /// 2026-11-06 failure), shards that disagree on the corpus, and a merge short of it.
+    #[test]
+    fn the_merge_refuses_stale_or_short_parts() {
+        let since = 1_000;
+        let sidecar = |generated: u64, available: u64| {
+            Some(format!(
+                "{{\"generated_unix\": {generated}, \"models_available\": {available}}}"
+            ))
+        };
+        let part = |path: &str, modified: u64, meta: Option<String>| MergePart {
+            path: path.to_owned(),
+            modified_unix: Some(modified),
+            sidecar: meta,
+        };
+        let clean = vec![
+            part("part-0.csv", 1_100, sidecar(1_100, 10)),
+            part("part-1.csv", 1_200, sidecar(1_200, 10)),
+        ];
+        assert_eq!(merge_refusals(&clean, since, 10), Vec::<String>::new());
+
+        let refused = |parts: Vec<MergePart>, rows: usize, needle: &str| {
+            let why = merge_refusals(&parts, since, rows);
+            assert!(
+                why.iter().any(|w| w.contains(needle)),
+                "expected a refusal containing {needle:?}, got {why:?}"
+            );
+        };
+        let mut no_sidecar = clean.clone();
+        no_sidecar[1].sidecar = None;
+        refused(no_sidecar, 10, "part-1.csv: no sidecar (part-1.meta.json)");
+
+        let mut old_file = clean.clone();
+        old_file[0].modified_unix = Some(999);
+        refused(old_file, 10, "part-0.csv: last written at 999");
+
+        let mut old_sidecar = clean.clone();
+        old_sidecar[0].sidecar = sidecar(500, 10);
+        refused(old_sidecar, 10, "sidecar was written at 500");
+
+        let mut disagree = clean.clone();
+        disagree[1].sidecar = sidecar(1_200, 9);
+        refused(disagree, 10, "disagree on the corpus size");
+
+        refused(clean.clone(), 9, "9 distinct models, but the corpus");
+        refused(clean, 11, "11 distinct models");
     }
 }
 

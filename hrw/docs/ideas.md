@@ -7301,3 +7301,31 @@ item 16 (references by number), `docs/upstream-issues.md` E3.
 
 <!-- The egui window was deleted on 2026-12-11; these files went with it. -->
 <!-- historical: src/find_bar.rs -->
+
+## 96. Live stepping of `pre()` lowering — RAISED 2026-12-17 (moved from `tech-debt.md`)
+
+The Events tab shows `pre()`, `edge` and `change` already expanded, from the compile's record.
+Watching the expansion happen, one site at a time under a breakpoint, needs a tracing seam inside
+`lower_history_operator` in `rumoca-phase-dae` — a `crates/` change, and a candidate for the
+upstream observability PR. The account of why the old live path was deleted is in
+`docs/tech-debt.md`, *Live stepping is what did NOT come back*.
+
+## 97. Name Instantiate, Typecheck and Flatten DefIds — RAISED 2026-12-17 (moved from `tech-debt.md`)
+
+Only the Resolve stage's `def_id` leaves are labelled with their class, because the compile
+instantiates from a tree with its own DefId numbering (`tree_facts::def_index_for`). Labelling the
+other stages needs the compile's own tree, or a DefId → name map from it, captured: a `crates/`
+change. Today those stages show no label, never a wrong one.
+
+## 98. Follow the DAE's other numbered references — RAISED 2026-12-17 (moved from `tech-debt.md`)
+
+Following resolves the DAE's `coordinate` numbers to names (`bridge::mention_index_numbered`), and
+counts say "found". The DAE's other `variable: u32` fields — discrete targets, clocks, previous
+values, event transactions — and later stages' numbered registers are not resolved yet. Each must
+be verified from `rumoca-ir-dae` the way coordinates were, not guessed from one model.
+
+## 99. Backward links in the report's Transforms and Structural views — RAISED 2026-12-17 (moved from `tech-debt.md`)
+
+The window's "← in DAE" link (`structural_view::DAE_LINK`) has no counterpart in the report page,
+which has no cross-stage select yet. `SimplifyView::to_json` already carries `dae_owner`, so the
+data is there; the page ignores it.

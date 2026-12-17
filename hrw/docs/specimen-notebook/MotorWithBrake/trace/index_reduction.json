@@ -1479,7 +1479,8 @@
             25,
             35
           ],
-          "equation_text": "0 = emf.internalSupport.tau + emf.tau"
+          "equation_text": "0 = emf.internalSupport.tau + emf.tau",
+          "owner": 0
         },
         {
           "equation": "f_x[1] (0 = p.i + n.i)",
@@ -1487,7 +1488,8 @@
           "unknowns": [
             5
           ],
-          "equation_text": "0 = src.n.i - L.i"
+          "equation_text": "0 = src.n.i - L.i",
+          "owner": 1
         },
         {
           "equation": "f_x[2] (i = p.i)",
@@ -1495,7 +1497,8 @@
           "unknowns": [
             0
           ],
-          "equation_text": "0 = src.i + L.i"
+          "equation_text": "0 = src.i + L.i",
+          "owner": 2
         },
         {
           "equation": "f_x[3] (v = p.v - n.v)",
@@ -1504,7 +1507,8 @@
             1,
             2
           ],
-          "equation_text": "0 = src.v - (src.p.v - 0)"
+          "equation_text": "0 = src.v - (src.p.v - 0)",
+          "owner": 3
         },
         {
           "equation": "f_x[4] (v = V)",
@@ -1512,7 +1516,8 @@
           "unknowns": [
             1
           ],
-          "equation_text": "0 = src.v - src.V"
+          "equation_text": "0 = src.v - src.V",
+          "owner": 4
         },
         {
           "equation": "f_x[5] (0 = p.i + n.i)",
@@ -1520,7 +1525,8 @@
           "unknowns": [
             9
           ],
-          "equation_text": "0 = R.p.i - L.i"
+          "equation_text": "0 = R.p.i - L.i",
+          "owner": 5
         },
         {
           "equation": "f_x[6] (i = p.i)",
@@ -1528,7 +1534,8 @@
           "unknowns": [
             6
           ],
-          "equation_text": "0 = R.i - L.i"
+          "equation_text": "0 = R.i - L.i",
+          "owner": 6
         },
         {
           "equation": "f_x[7] (v = p.v - n.v)",
@@ -1538,7 +1545,8 @@
             7,
             10
           ],
-          "equation_text": "0 = R.v - (src.p.v - R.n.v)"
+          "equation_text": "0 = R.v - (src.p.v - R.n.v)",
+          "owner": 7
         },
         {
           "equation": "f_x[8] (T_heatPort = T)",
@@ -1546,7 +1554,8 @@
           "unknowns": [
             13
           ],
-          "equation_text": "0 = R.T_heatPort - R.T"
+          "equation_text": "0 = R.T_heatPort - R.T",
+          "owner": 8
         },
         {
           "equation": "f_x[9] (R_actual = R*(1 + alpha*(T_heatPort - T_ref)))",
@@ -1555,7 +1564,8 @@
             13,
             14
           ],
-          "equation_text": "0 = R.R_actual - R.R*(1 + R.alpha*(R.T_heatPort - R.T_ref))"
+          "equation_text": "0 = R.R_actual - R.R*(1 + R.alpha*(R.T_heatPort - R.T_ref))",
+          "owner": 9
         },
         {
           "equation": "f_x[10] (v = R_actual*i)",
@@ -1564,7 +1574,8 @@
             7,
             14
           ],
-          "equation_text": "0 = R.v - R.R_actual*L.i"
+          "equation_text": "0 = R.v - R.R_actual*L.i",
+          "owner": 10
         },
         {
           "equation": "f_x[11] (LossPower = v*i)",
@@ -1573,7 +1584,8 @@
             7,
             12
           ],
-          "equation_text": "0 = R.LossPower - R.v*L.i"
+          "equation_text": "0 = R.LossPower - R.v*L.i",
+          "owner": 11
         },
         {
           "equation": "f_x[12] (0 = p.i + n.i)",
@@ -1581,7 +1593,8 @@
           "unknowns": [
             20
           ],
-          "equation_text": "0 = L.n.i + L.i"
+          "equation_text": "0 = L.n.i + L.i",
+          "owner": 12
         },
         {
           "equation": "f_x[13] (i = p.i)",
@@ -1589,7 +1602,8 @@
           "unknowns": [
             18
           ],
-          "equation_text": "0 = L.p.i - L.i"
+          "equation_text": "0 = L.p.i - L.i",
+          "owner": 13
         },
         {
           "equation": "f_x[14] (v = p.v - n.v)",
@@ -1599,7 +1613,8 @@
             16,
             19
           ],
-          "equation_text": "0 = L.v - (R.n.v - L.n.v)"
+          "equation_text": "0 = L.v - (R.n.v - L.n.v)",
+          "owner": 14
         },
         {
           "equation": "f_x[15] (L*der(i) = v)",
@@ -1608,7 +1623,8 @@
             15,
             16
           ],
-          "equation_text": "0 = L.L*der(L.i) - L.v"
+          "equation_text": "0 = L.L*der(L.i) - L.v",
+          "owner": 15
         },
         {
           "equation": "f_x[16] (flange.phi = phi0)",
@@ -1616,7 +1632,8 @@
           "unknowns": [
             33
           ],
-          "equation_text": "0 = emf.fixed.flange.phi - emf.fixed.phi0"
+          "equation_text": "0 = emf.fixed.flange.phi - emf.fixed.phi0",
+          "owner": 16
         },
         {
           "equation": "f_x[17] (flange.tau = tau)",
@@ -1625,7 +1642,8 @@
             25,
             38
           ],
-          "equation_text": "0 = emf.internalSupport.flange.tau + emf.tau"
+          "equation_text": "0 = emf.internalSupport.flange.tau + emf.tau",
+          "owner": 17
         },
         {
           "equation": "f_x[18] (flange.phi = phi)",
@@ -1634,7 +1652,8 @@
             33,
             36
           ],
-          "equation_text": "0 = emf.internalSupport.phi - emf.fixed.flange.phi"
+          "equation_text": "0 = emf.internalSupport.phi - emf.fixed.flange.phi",
+          "owner": 18
         },
         {
           "equation": "f_x[19] (v = p.v - n.v)",
@@ -1643,7 +1662,8 @@
             19,
             21
           ],
-          "equation_text": "0 = emf.v - (L.n.v - 0)"
+          "equation_text": "0 = emf.v - (L.n.v - 0)",
+          "owner": 19
         },
         {
           "equation": "f_x[20] (0 = p.i + n.i)",
@@ -1651,7 +1671,8 @@
           "unknowns": [
             30
           ],
-          "equation_text": "0 = emf.n.i + L.i"
+          "equation_text": "0 = emf.n.i + L.i",
+          "owner": 20
         },
         {
           "equation": "f_x[21] (i = p.i)",
@@ -1659,7 +1680,8 @@
           "unknowns": [
             22
           ],
-          "equation_text": "0 = emf.i - L.i"
+          "equation_text": "0 = emf.i - L.i",
+          "owner": 21
         },
         {
           "equation": "f_x[22] (phi = flange.phi - internalSupport.phi)",
@@ -1668,7 +1690,8 @@
             23,
             33
           ],
-          "equation_text": "0 = emf.phi - (load.phi - emf.fixed.flange.phi)"
+          "equation_text": "0 = emf.phi - (load.phi - emf.fixed.flange.phi)",
+          "owner": 22
         },
         {
           "equation": "f_x[23] (w = der(phi))",
@@ -1676,7 +1699,8 @@
           "unknowns": [
             24
           ],
-          "equation_text": "0 = emf.w - load.w"
+          "equation_text": "0 = emf.w - load.w",
+          "owner": 23
         },
         {
           "equation": "f_x[24] (k*w = v)",
@@ -1685,7 +1709,8 @@
             21,
             24
           ],
-          "equation_text": "0 = emf.k*emf.w - emf.v"
+          "equation_text": "0 = emf.k*emf.w - emf.v",
+          "owner": 24
         },
         {
           "equation": "f_x[25] (tau = -k*i)",
@@ -1693,7 +1718,8 @@
           "unknowns": [
             25
           ],
-          "equation_text": "0 = emf.tau - -(emf.k*L.i)"
+          "equation_text": "0 = emf.tau - -(emf.k*L.i)",
+          "owner": 25
         },
         {
           "equation": "f_x[26] (tauElectrical = -tau)",
@@ -1702,7 +1728,8 @@
             25,
             26
           ],
-          "equation_text": "0 = emf.tauElectrical + emf.tau"
+          "equation_text": "0 = emf.tauElectrical + emf.tau",
+          "owner": 26
         },
         {
           "equation": "f_x[27] (tau = flange.tau)",
@@ -1711,7 +1738,8 @@
             25,
             32
           ],
-          "equation_text": "0 = emf.flange.tau - emf.tau"
+          "equation_text": "0 = emf.flange.tau - emf.tau",
+          "owner": 27
         },
         {
           "equation": "f_x[28] (p.v = 0)",
@@ -1719,7 +1747,8 @@
           "unknowns": [
             4
           ],
-          "equation_text": "0 = src.n.v - 0"
+          "equation_text": "0 = src.n.v - 0",
+          "owner": 28
         },
         {
           "equation": "f_x[29] (phi = flange_a.phi)",
@@ -1727,7 +1756,8 @@
           "unknowns": [
             41
           ],
-          "equation_text": "0 = load.flange_a.phi - load.phi"
+          "equation_text": "0 = load.flange_a.phi - load.phi",
+          "owner": 29
         },
         {
           "equation": "f_x[30] (phi = flange_b.phi)",
@@ -1735,7 +1765,8 @@
           "unknowns": [
             43
           ],
-          "equation_text": "0 = load.flange_b.phi - load.phi"
+          "equation_text": "0 = load.flange_b.phi - load.phi",
+          "owner": 30
         },
         {
           "equation": "f_x[31] (w = der(phi))",
@@ -1743,7 +1774,8 @@
           "unknowns": [
             45
           ],
-          "equation_text": "0 = load.w - der(load.phi)"
+          "equation_text": "0 = load.w - der(load.phi)",
+          "owner": 31
         },
         {
           "equation": "f_x[32] (a = der(w))",
@@ -1752,7 +1784,8 @@
             46,
             47
           ],
-          "equation_text": "0 = load.a - der(load.w)"
+          "equation_text": "0 = load.a - der(load.w)",
+          "owner": 32
         },
         {
           "equation": "f_x[33] (J*a = flange_a.tau + flange_b.tau)",
@@ -1762,7 +1795,8 @@
             44,
             47
           ],
-          "equation_text": "0 = load.J*load.a - (-emf.tau + load.flange_b.tau)"
+          "equation_text": "0 = load.J*load.a - (-emf.tau + load.flange_b.tau)",
+          "owner": 33
         },
         {
           "equation": "f_x[34] (SI.Torque tau)",
@@ -1771,7 +1805,8 @@
             25,
             34
           ],
-          "equation_text": "0 = emf.fixed.flange.tau - emf.tau"
+          "equation_text": "0 = emf.fixed.flange.tau - emf.tau",
+          "owner": 34
         },
         {
           "equation": "f_x[35] (SI.Current i)",
@@ -1779,7 +1814,8 @@
           "unknowns": [
             3
           ],
-          "equation_text": "0 = src.p.i + L.i"
+          "equation_text": "0 = src.p.i + L.i",
+          "owner": 35
         },
         {
           "equation": "f_x[36] (SI.Current i)",
@@ -1787,7 +1823,8 @@
           "unknowns": [
             11
           ],
-          "equation_text": "0 = R.n.i + L.i"
+          "equation_text": "0 = R.n.i + L.i",
+          "owner": 36
         },
         {
           "equation": "f_x[37] (SI.Current i)",
@@ -1795,7 +1832,8 @@
           "unknowns": [
             28
           ],
-          "equation_text": "0 = emf.p.i - L.i"
+          "equation_text": "0 = emf.p.i - L.i",
+          "owner": 37
         },
         {
           "equation": "f_x[38] (SI.Current i)",
@@ -1803,7 +1841,8 @@
           "unknowns": [
             40
           ],
-          "equation_text": "0 = -L.i + L.i + gnd.p.i"
+          "equation_text": "0 = -L.i + L.i + gnd.p.i",
+          "owner": 38
         },
         {
           "equation": "f_x[39] (SI.Torque tau)",
@@ -1812,7 +1851,8 @@
             25,
             42
           ],
-          "equation_text": "0 = load.flange_a.tau + emf.tau"
+          "equation_text": "0 = load.flange_a.tau + emf.tau",
+          "owner": 39
         },
         {
           "equation": "f_x[40] (SI.Angle phi)",
@@ -1821,7 +1861,8 @@
             33,
             37
           ],
-          "equation_text": "0 = emf.internalSupport.flange.phi - emf.fixed.flange.phi"
+          "equation_text": "0 = emf.internalSupport.flange.phi - emf.fixed.flange.phi",
+          "owner": 40
         },
         {
           "equation": "f_x[41] (SI.ElectricPotential v)",
@@ -1830,7 +1871,8 @@
             2,
             8
           ],
-          "equation_text": "0 = R.p.v - src.p.v"
+          "equation_text": "0 = R.p.v - src.p.v",
+          "owner": 41
         },
         {
           "equation": "f_x[42] (SI.ElectricPotential v)",
@@ -1839,7 +1881,8 @@
             10,
             17
           ],
-          "equation_text": "0 = L.p.v - R.n.v"
+          "equation_text": "0 = L.p.v - R.n.v",
+          "owner": 42
         },
         {
           "equation": "f_x[43] (SI.ElectricPotential v)",
@@ -1848,7 +1891,8 @@
             19,
             27
           ],
-          "equation_text": "0 = emf.p.v - L.n.v"
+          "equation_text": "0 = emf.p.v - L.n.v",
+          "owner": 43
         },
         {
           "equation": "f_x[44] (SI.ElectricPotential v)",
@@ -1856,7 +1900,8 @@
           "unknowns": [
             29
           ],
-          "equation_text": "0 = emf.n.v - 0"
+          "equation_text": "0 = emf.n.v - 0",
+          "owner": 44
         },
         {
           "equation": "f_x[45] (SI.ElectricPotential v)",
@@ -1864,7 +1909,8 @@
           "unknowns": [
             39
           ],
-          "equation_text": "0 = gnd.p.v - 0"
+          "equation_text": "0 = gnd.p.v - 0",
+          "owner": 45
         },
         {
           "equation": "f_x[46] (SI.Angle phi)",
@@ -1872,7 +1918,8 @@
           "unknowns": [
             31
           ],
-          "equation_text": "0 = emf.flange.phi - load.phi"
+          "equation_text": "0 = emf.flange.phi - load.phi",
+          "owner": 46
         },
         {
           "equation": "f_x[47] (SI.Torque tau)",
@@ -1880,7 +1927,8 @@
           "unknowns": [
             44
           ],
-          "equation_text": "0 = load.flange_b.tau"
+          "equation_text": "0 = load.flange_b.tau",
+          "owner": 47
         }
       ]
     },

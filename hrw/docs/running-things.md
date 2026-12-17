@@ -163,8 +163,12 @@ too. Run it for any change to the compile or library-loading path, not just to a
 here rather than in a test comment.** A committed trace is one sample of a function whose
 hidden argument is the session — `gen_trace` runs one process per specimen, so what is
 committed is the *virgin-session* value. Two specimens (`GearWithBrake`,
-`MissingComponentClass`) demonstrably emit different JSON depending on what the session already
-holds. So **"the trace is correct by construction" is true only of a virgin session**, and any
+`MissingComponentClass`) were recorded as emitting different JSON depending on what the session
+already held; **a probe on 2026-12-17 found no difference** — each compiled alone and again after
+ten other specimens in one worker gave byte-identical JSON, notes and outcomes in all twelve
+stages, DefIds included (the doc comment on `compile_specimen_headless_matches_worker` names the
+ten). One order is not a proof, so **"the trace is correct by construction" is still claimed only
+of a virgin session**, and any
 future code that reproduces a trace must reproduce that condition — including how the specimen
 path is *spelled*, since `parse_to_ast` stamps it into every `Location` and a `\` for a `/` made
 109 of 109 files look like total drift.
@@ -402,6 +406,18 @@ you the code was clean **in a shape it will not ship in**.
   hashes the whole `crates/` tree. Say so when proposing one; he pays it and cannot see it coming.
 - **`docs/compiler-phases/` is refreshed at the REBASE, not at every change** — steps 6 and 7 of
   [`updating-rumoca.md`](updating-rumoca.md), which own that procedure.
+- **`cargo test -p rumoca-phase-dae` aborts on this fork, and that is expected.**
+  `value_recursion_bound_is_reported_on_a_small_stack` runs on a thread it gives a 256 KiB
+  stack, which overflows at the fork's `opt-level = 0` for that crate (root `Cargo.toml`, kept so
+  breakpoints bind); `RUST_MIN_STACK` cannot help a thread that sets its own size. Run that
+  crate's tests at upstream's level instead:
+
+  ```
+  cargo test -p rumoca-phase-dae --config 'profile.dev.package.rumoca-phase-dae.opt-level=1'
+  ```
+
+  Verified 2026-12-17 on that one test (passes; ~3 min to rebuild the crate). The next ordinary
+  build rebuilds it at level 0 again.
 
 ## Stepping a replay in the GPUI window, on Linux
 
