@@ -52,7 +52,7 @@ use hrw::bridge;
 use hrw::log_view::level_prefix;
 use hrw::simulation_view::{SIM_T_END_RANGE, SIM_TOLERANCE_DECADES};
 use hrw::stage_hovers::stage_hover;
-use hrw::worker::{FromWorker, LogLevel, StageKind};
+use hrw::worker::{Answer, FromWorker, LogLevel, StageKind};
 use serde_json::Value;
 
 use crate::frame;
@@ -388,11 +388,19 @@ impl HrwWindow {
         Selection::clear(cx);
     }
 
+    /// Take in an answer to the last request sent. Tests that supply the worker's
+    /// answers themselves use it.
+    pub fn hear_last(&mut self, message: FromWorker, cx: &mut Context<Self>) {
+        let request = self.session.sent();
+        self.hear(Answer { request, message }, cx);
+    }
+
     /// Take in one of the worker's answers.
-    pub fn hear(&mut self, answer: FromWorker, cx: &mut Context<Self>) {
-        if let FromWorker::DefTree { name, result } = answer {
-            return self.class_arrived(name, result, cx);
-        }
+    pub fn hear(&mut self, answer: Answer, cx: &mut Context<Self>) {
+        let answer = match answer.message {
+            FromWorker::DefTree { name, result } => return self.class_arrived(name, result, cx),
+            message => Answer { message, ..answer },
+        };
         let was_running = self.session.run == Run::Going;
         if let Some(job) = self.session.hear(answer) {
             if self.tab == Tab::Log && !self.stay_on_log {

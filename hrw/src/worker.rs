@@ -1653,13 +1653,28 @@ fn panic_response(reply: PanicReply, note: &str) -> Option<FromWorker> {
     }
 }
 
+/// One message from the worker, with the number of the request it answers.
+///
+/// **Why answers are numbered (2026-12-17).** The worker handles one request at a
+/// time, in the order sent, so the window can number its requests the same way (1 for
+/// the first message sent, and so on) and know which request an answer belongs to.
+/// The model's path alone could not tell: a model opened again while its compile is
+/// still running has the same path, and the first compile's log lines and result then
+/// arrived as if they were the second's.
+pub struct Answer {
+    /// 1 for the first message the worker received, 2 for the next, and so on: the
+    /// request this message answers, or was streamed while handling.
+    pub request: u64,
+    pub message: FromWorker,
+}
+
 /// Handle held by the UI thread for talking to the worker.
 ///
 /// This is the UI's half of the bidirectional channel pair:
 /// - `tx: Sender<ToWorker>` — sends requests TO the worker (fire-and-forget,
 ///   never blocks)
-/// - `rx: Receiver<FromWorker>` — receives results FROM the worker (polled
-///   each frame via `try_recv()`)
+/// - `rx: Receiver<Answer>` — receives results FROM the worker, each numbered by
+///   the request it answers (taken with `try_recv()`)
 ///
 /// The worker thread's half (the `Receiver<ToWorker>` and `Sender<FromWorker>`)
 /// are moved into the spawned thread in `Worker::spawn()` and are not accessible
@@ -1667,7 +1682,7 @@ fn panic_response(reply: PanicReply, note: &str) -> Option<FromWorker> {
 /// you literally cannot access the wrong end.
 pub struct Worker {
     pub(crate) tx: Sender<ToWorker>,
-    pub(crate) rx: Receiver<FromWorker>,
+    pub(crate) rx: Receiver<Answer>,
     /// Set to `true` when a `send()` fails (the worker thread has exited).
     /// The UI can check this to show a "worker died" diagnostic instead of
     /// silently dropping messages.
@@ -1682,7 +1697,7 @@ impl Worker {
     pub fn spawn_waking(wake: impl Fn() + Send + 'static) -> Worker {
         // Two independent channels: requests flow UI→worker, results flow worker→UI.
         let (tx_req, rx_req) = mpsc::channel::<ToWorker>();
-        let (tx_res, rx_res) = mpsc::channel::<FromWorker>();
+        let (tx_res, rx_res) = mpsc::channel::<Answer>();
 
         thread::Builder::new()
             // Named threads show up in debuggers and crash reports — very helpful
@@ -1690,10 +1705,14 @@ impl Worker {
             .name("rumoca-worker".to_owned())
             .spawn(move || {
                 let mut state = WorkerState::new();
+                // The number of the request being handled: 1 for the first message
+                // received, and so on. See [`Answer::request`].
+                let mut request = 0u64;
                 // `rx_req.recv()` blocks until a message arrives (or the sender
                 // is dropped, returning `Err`). This is the worker's event loop:
                 // one message at a time, fully serial — no concurrent compilations.
                 while let Ok(msg) = rx_req.recv() {
+                    request += 1;
                     // `emit` is a closure the compile/simulate methods call to
                     // stream partial results (log entries, stage progress) back
                     // to the UI mid-task. Each emit also wakes the UI so it
@@ -1705,7 +1724,10 @@ impl Worker {
                         // `let _ = ...` discards the Result — if the UI is gone
                         // (channel closed), we just drop the message silently
                         // rather than panicking.
-                        let _ = tx_res.send(m);
+                        let _ = tx_res.send(Answer {
+                            request,
+                            message: m,
+                        });
                         wake();
                     };
                     // **A panicking phase must not take the worker with it — 2026-08-25.**
@@ -1760,7 +1782,11 @@ impl Worker {
                         }
                     };
                     if let Some(response) = response {
-                        if tx_res.send(response).is_err() {
+                        let answer = Answer {
+                            request,
+                            message: response,
+                        };
+                        if tx_res.send(answer).is_err() {
                             break; // UI is gone (channel dropped), shut down
                         }
                         wake();
@@ -1777,7 +1803,7 @@ impl Worker {
     }
 
     /// The next message from the worker, if one is waiting. Never blocks.
-    pub fn try_recv(&self) -> Option<FromWorker> {
+    pub fn try_recv(&self) -> Option<Answer> {
         self.rx.try_recv().ok()
     }
 
@@ -1790,6 +1816,19 @@ impl Worker {
         if self.tx.send(req).is_err() {
             self.send_failed = true;
             eprintln!("hrw: worker thread has exited — message dropped");
+        }
+    }
+
+    /// A worker whose thread is already gone: every [`Self::send`] fails. For tests of
+    /// what a window says when its compiler thread has stopped, which a real worker
+    /// does only when something has gone badly wrong.
+    pub fn disconnected() -> Worker {
+        let (tx, _gone) = mpsc::channel::<ToWorker>();
+        let (_never, rx) = mpsc::channel::<Answer>();
+        Worker {
+            tx,
+            rx,
+            send_failed: false,
         }
     }
 }

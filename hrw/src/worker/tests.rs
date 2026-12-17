@@ -7870,7 +7870,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
             // detecting a hang means waiting one out, and the must-fire check
             // for this test paid the full timeout to prove it fires.
             match worker.rx.recv_timeout(Duration::from_secs(30)) {
-                Ok(m) if is_terminal(&m) => return Some(m),
+                Ok(Answer { message, .. }) if is_terminal(&message) => return Some(message),
                 Ok(_) => continue,
                 Err(_) => return None,
             }
@@ -7956,7 +7956,7 @@ fn a_dead_worker_thread_is_detected_on_the_next_send() {
     // Non-vacuity first: while the far end is alive, `send` must NOT report a
     // failure. Without this, a `send` that always set the flag would pass.
     let (tx_live, rx_live) = mpsc::channel::<ToWorker>();
-    let (_tx_res_live, rx_res_live) = mpsc::channel::<FromWorker>();
+    let (_tx_res_live, rx_res_live) = mpsc::channel::<Answer>();
     let mut alive = Worker {
         tx: tx_live,
         rx: rx_res_live,
@@ -7971,7 +7971,7 @@ fn a_dead_worker_thread_is_detected_on_the_next_send() {
 
     // Now the real chain: a thread holding the worker's receiver panics.
     let (tx, rx_req) = mpsc::channel::<ToWorker>();
-    let (tx_res, rx) = mpsc::channel::<FromWorker>();
+    let (tx_res, rx) = mpsc::channel::<Answer>();
 
     // Silence the panic report: this panic is the fixture, not a failure, and an
     // unexplained backtrace in the test log is how a green run gets read as a bad
@@ -8006,6 +8006,47 @@ fn a_dead_worker_thread_is_detected_on_the_next_send() {
         "a send to a dead worker must set send_failed; it is the only way the UI \
          ever learns the thread is gone",
     );
+}
+
+/// **The worker numbers its answers by request, 1 for the first message it receives**,
+/// which is how the window counts what it sends (`hrw-gpui`'s `Session::sent`). Two
+/// compiles of files that do not exist each fail at once, so each answer must carry its
+/// own request's number, and every line streamed for it too.
+#[test]
+fn every_answer_carries_the_number_of_its_request() {
+    let mut worker = Worker::spawn_waking(|| {});
+    worker.send(ToWorker::Compile(PathBuf::from("/no/such/first.mo")));
+    worker.send(ToWorker::Compile(PathBuf::from("/no/such/second.mo")));
+    let mut compiled = Vec::new();
+    let mut lines = Vec::new();
+    while compiled.len() < 2 {
+        let answer = worker
+            .rx
+            .recv_timeout(std::time::Duration::from_secs(30))
+            .expect("the worker answers both compiles");
+        match answer.message {
+            FromWorker::Compiled { path, .. } => compiled.push((answer.request, path)),
+            FromWorker::Log(entry) => lines.push((answer.request, entry.model)),
+            _ => {}
+        }
+    }
+    assert_eq!(
+        compiled,
+        [
+            (1, PathBuf::from("/no/such/first.mo")),
+            (2, PathBuf::from("/no/such/second.mo")),
+        ],
+    );
+    assert!(!lines.is_empty(), "each compile logs");
+    for (request, model) in lines {
+        let expected = if request == 1 { "first" } else { "second" };
+        let model = model.expect("a compile's line names its model");
+        assert!(
+            model.to_string_lossy().contains(expected),
+            "request {request} logged about {}",
+            model.display(),
+        );
+    }
 }
 
 /// One character describing what a stage did, for the corpus matrix.
@@ -10756,4 +10797,82 @@ fn stage_kind_from_slug_round_trips() {
         let slug = kind.slug();
         assert_eq!(StageKind::from_slug(slug), Some(*kind));
     }
+}
+
+/// **A rewritten equation's label names the row the Structural pane shows it at.** The
+/// Simplify view labels a rewrite `f_x[k]` from the row Rumoca recorded
+/// (`RewrittenEquation::row`), and the Structural pane's row `k` must hold the same
+/// equation, as rewritten.
+///
+/// **And why no specimen shows a row that differs from its owner (2026-12-17).** Rumoca
+/// 0.11.0 builds the residual equations before the families (an array equation such as
+/// `der(z) = -z` is a family too), so every residual's row equals its owner ordinal, and
+/// only residuals are rendered as rewritten. This model has a `for` family and an array
+/// equation written *before* the aliases, and the families still come last. If the
+/// second assertion fails, Rumoca has started to interleave them: the row/owner
+/// difference is then live, and the first assertion is what checks it is handled.
+#[test]
+fn a_rewrite_is_named_by_the_row_the_structural_pane_shows_it_at() {
+    let folder = std::env::temp_dir().join(format!("hrw-rewrite-rows-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let file = folder.join("FamiliesThenAliases.mo");
+    std::fs::write(
+        &file,
+        "model FamiliesThenAliases
+  Real x[3](each start = 1.0);
+  Real z[2](each start = 1.0);
+  Real a;
+  Real b;
+  Real y(start = 1.0);
+equation
+  for i in 1:3 loop
+    der(x[i]) = -x[i];
+  end for;
+  der(z) = -z;
+  a = b;
+  b = 2 * y;
+  der(y) = -a;
+end FamiliesThenAliases;
+",
+    )
+    .expect("the model");
+    let compiled = compile_specimen(&file, Vec::new()).expect("no libraries to load");
+    let _ = std::fs::remove_dir_all(&folder);
+    let FromWorker::Compiled { stages, .. } = compiled else {
+        panic!("a compile");
+    };
+    let simplify = stages.simplify.value.expect("Simplify ran");
+    let structural = stages.structural.value.expect("Structural ran");
+    let rows = structural["incidence"]["rows"]
+        .as_array()
+        .expect("incidence rows");
+    let rewritten: Vec<&serde_json::Value> = simplify["transforms"]
+        .as_array()
+        .expect("transforms")
+        .iter()
+        .flat_map(|t| t["rewritten"].as_array().into_iter().flatten())
+        .collect();
+    assert!(!rewritten.is_empty(), "the aliases are rewritten");
+    for r in rewritten {
+        let row = r["row"].as_u64().expect("Rumoca counted the row") as usize;
+        let shown = &rows[row];
+        assert_eq!(shown["equation_text"], r["after_equation"], "f_x[{row}]");
+        assert_eq!(shown["owner"], r["owner"], "f_x[{row}]");
+        assert_eq!(
+            r["row"], r["owner"],
+            "Rumoca no longer builds every residual before the families"
+        );
+    }
+    let families_start = rows
+        .iter()
+        .position(|row| {
+            row["equation_text"]
+                .as_str()
+                .is_some_and(|t| t.contains(" for "))
+        })
+        .expect("the families have rows");
+    assert_eq!(
+        families_start, 3,
+        "three residuals, then the families' five rows"
+    );
 }

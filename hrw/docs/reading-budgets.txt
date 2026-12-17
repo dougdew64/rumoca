@@ -70,8 +70,9 @@
 
 # Every file a session must read before acting, summed: CLAUDE.md,
 # docs/working-with-doug.md, docs/CHARTER.md, docs/README.md.
-# 151,725 today. A quarter of a 200k context.
-mandatory = 200000
+# Raised 200,000 -> 250,000 by Doug, 2026-12-17: the path was 207,303 after every
+# closed arc had moved out, and what remained was explanation he chose to keep.
+mandatory = 250000
 
 # CLAUDE.md's `## Current work`, which holds only what is IN FLIGHT. 18,951 today.
 # This one is a CONTENT rule wearing a size limit: a closed arc belongs in DECISIONS.md,

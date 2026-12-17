@@ -66,7 +66,7 @@ fn main() {
                 let hrw = cx.new(|cx| {
                     let mut hrw = HrwWindow::with_session(Session::without_worker(), window, cx);
                     hrw.open(Asked::File(file), cx);
-                    hrw.hear(compiled, cx);
+                    hrw.hear_last(compiled, cx);
                     hrw
                 });
                 let window = hrw.downgrade();
