@@ -6991,3 +6991,21 @@ Moved the same day, the report-parity box (the first part of it; what still bind
 > The long-range goal stays: an animated Pantelides view a reader with basic calculus can
 > follow; aggregates serve understanding of a stage, visualizations will be needed for the
 > algorithms. Lessons so far: `docs/visualizing-rumoca.md`.
+
+## 2026-12-17 — plot walks come from HCF, and serve HCSF too
+
+**Walks that narrate a simulation (plot stops, the `{{…}}` and `[[src: …]]` marks of
+`walk_marks.rs`, and the GPUI window's walk panel, `gpui/src/window/walk.rs`) were built
+for Doug's two planned projects beyond HRW, not for HRW's own stages.** They came out of
+his planning, in another conversation, of **HCF ("How Chernobyl Failed")** and **HCSF
+("How Controlled Systems Fail"**, already in `docs/controller-testing.md`). Both need a
+simulation narrated stop by stop, with every number read from the run and every claim
+tied to a line of the model. The first walk toured a Chernobyl model of HCF's
+(`VoidFeedback.mo`, outside this repository); that model was retired the same night and
+its walk deleted. Doug: it was his first engineering education in HRW.
+
+**What this means for a later session:** a plot walk is a prototype of those projects'
+narration, so judge a change to it by whether it would narrate a failure truthfully, not
+only by whether it suits the compile stages. The marks guarantee the numbers and the
+source lines; they do not check the words between them, so a walk is reread whenever its
+model changes.
