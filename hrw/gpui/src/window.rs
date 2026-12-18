@@ -18,7 +18,7 @@
 //! This file holds the window's state, its frame and the divider. Each panel is a file
 //! beside it: `menus`, `classes`, `dialogs`, `links`, `export`,
 //! `requests`, `purpose`, `source`, `log`, `stage`, `run`, `find`,
-//! `question` and `debug`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
+//! `question`, `debug` and `walk`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
 
 mod classes;
 mod debug;
@@ -34,6 +34,7 @@ mod requests;
 mod run;
 mod source;
 mod stage;
+mod walk;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -76,6 +77,7 @@ use purpose::Purpose;
 use question::Asking;
 use source::PreparedSource;
 pub use source::coloured;
+pub use walk::WalkState;
 
 /// The left panel's share of the window when it opens.
 pub const OPENING_SPLIT: f32 = 0.38;
@@ -199,6 +201,8 @@ pub struct HrwWindow {
     log_longest: usize,
     log_scroll: UniformListScrollHandle,
     plots: Option<Entity<Plots>>,
+    /// The walk-through being shown, if any (`walk.rs`).
+    walking: Option<walk::Walking>,
     live: Live,
     classes: Classes,
     dialogs: Dialogs,
@@ -316,6 +320,7 @@ impl HrwWindow {
             log_longest: 0,
             log_scroll: UniformListScrollHandle::new(),
             plots: None,
+            walking: None,
             live: Live::default(),
             classes: Classes::default(),
             dialogs: Dialogs::new(cx),
@@ -345,12 +350,19 @@ impl HrwWindow {
         self.tab
     }
 
+    /// The run's plots, when there is a successful run.
+    pub fn plots(&self) -> Option<Entity<Plots>> {
+        self.plots.clone()
+    }
+
     /// Open a model and compile it, or compile the one on screen again.
     pub fn open(&mut self, asked: Asked, cx: &mut Context<Self>) {
         let same_model = self.session.asked.as_ref() == Some(&asked);
+        self.walk_meets_model(same_model);
         hrw::diagnostics::record_action("specimen", asked.id().display().to_string());
         self.session.open(asked);
         self.forget_model(same_model, cx);
+        self.check_walk(cx);
         cx.notify();
     }
 
@@ -443,6 +455,8 @@ impl HrwWindow {
             if let Some(problem) = unwritten {
                 self.notice = Some(both(problem, self.notice.take()));
             }
+            // A walk reads its numbers from the run on screen, so it is checked again.
+            self.check_walk(cx);
         }
         self.take_in_log();
         cx.notify();
@@ -477,6 +491,7 @@ impl HrwWindow {
                 this.write_stages(of, cx);
                 this.drop_views();
                 this.reach_goal(cx);
+                this.check_walk(cx);
                 cx.notify();
             });
         })
@@ -836,7 +851,13 @@ impl Render for HrwWindow {
                         .min_w_0()
                         .overflow_hidden()
                         .bg(rgb(theme::PANEL))
-                        .child(self.source_panel(cx)),
+                        .flex()
+                        .flex_col()
+                        // A walk-through's narration sits above the source, so the plots
+                        // or trees it talks about have the right side to themselves, and
+                        // its source links light lines just below it.
+                        .children(self.walk_panel(cx))
+                        .child(div().flex_1().min_h_0().child(self.source_panel(cx))),
                 )
                 .child(
                     div()
@@ -870,6 +891,8 @@ impl Render for HrwWindow {
                     .flex()
                     .flex_col()
                     .child(self.find_bar(cx))
+                    // With the left panel hidden, the narration goes above the tabs.
+                    .children((!self.show_source).then(|| self.walk_panel(cx)).flatten())
                     .child(self.tab_row(cx))
                     .children(sub_tabs)
                     .child(body),

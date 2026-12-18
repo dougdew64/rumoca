@@ -1,0 +1,436 @@
+//! **A walk-through**: stops Claude writes through one model's compile and run, each a place
+//! with a few sentences about it, stepped with ◀ ▶ in a panel above the source (above the
+//! tabs when the source is hidden), so the plots or trees a stop talks about keep the right
+//! side. The report's page carries the same walks (`hrw --report --walk`); this is the
+//! window's form of it.
+//!
+//! The walk is checked exactly as the page checks it (`hrw::compile_report::check_walk`):
+//! every place must exist, every number is read from the run on screen, and every source
+//! link must find its one line. **If any fails, the panel shows what failed and no stop**,
+//! as the page refuses to be written. A walk that reads the run is checked again whenever
+//! a new run finishes, so a run with other settings cannot leave numbers from the last one
+//! on screen.
+
+use super::*;
+use crate::markdown::{LinkClicked, Note};
+use hrw::compile_report::{CheckedStop, ProseForm, Walk, check_walk, read_walk};
+use links::Then;
+
+/// A walk the window is showing.
+pub(super) struct Walking {
+    file: PathBuf,
+    walk: Walk,
+    state: WalkState,
+    /// The stop on screen, from 0; `None` before the first, when the question is shown.
+    at: Option<usize>,
+    /// The question, or the stop's prose, drawn.
+    prose: Option<Entity<Note>>,
+    /// The stop's *Why*, drawn.
+    why: Option<Entity<Note>>,
+    /// Whether the *Why* is unfolded. It starts so, as on the page.
+    why_open: bool,
+    /// A run was started for this walk, so it is not started again if it fails.
+    ran: bool,
+}
+
+/// Where a walk's check stands.
+#[derive(Debug, Clone, PartialEq)]
+pub enum WalkState {
+    /// Not checked yet: the compile, or the run, is still to come.
+    Waiting(String),
+    /// Every stop resolved.
+    Ready(Vec<CheckedStop>),
+    /// It could not be checked, or some stop failed: why, every failure named.
+    Refused(String),
+}
+
+impl Walking {
+    /// Whether any stop reads the run: a plot stop, or a number in its prose.
+    fn reads_the_run(&self) -> bool {
+        self.walk.stops.iter().any(|stop| {
+            stop.stage == "simulation"
+                || stop.text.contains("{{")
+                || stop.why.as_deref().is_some_and(|why| why.contains("{{"))
+        })
+    }
+
+    fn stops(&self) -> &[CheckedStop] {
+        match &self.state {
+            WalkState::Ready(stops) => stops,
+            _ => &[],
+        }
+    }
+}
+
+impl HrwWindow {
+    /// Open a walk-through from its file, for the model on screen (or the one opening).
+    /// Its stop time, if it names one, becomes the run's.
+    pub fn open_walk(&mut self, file: PathBuf, cx: &mut Context<Self>) {
+        let walk = match read_walk(&file) {
+            Ok(walk) => walk,
+            Err(problem) => {
+                self.notice = Some(problem);
+                cx.notify();
+                return;
+            }
+        };
+        hrw::diagnostics::record_action("walk", file.display().to_string());
+        if let Some(t_end) = walk.t_end {
+            match hrw::links::refuse_stop_time(t_end) {
+                Some(why) => self.notice = Some(format!("the walk's t_end: {why}")),
+                None => self.session.t_end = t_end,
+            }
+        }
+        self.walking = Some(Walking {
+            file,
+            walk,
+            state: WalkState::Waiting(String::new()),
+            at: None,
+            prose: None,
+            why: None,
+            why_open: true,
+            ran: false,
+        });
+        self.check_walk(cx);
+    }
+
+    /// Choose a walk's file (`.json`; Claude writes them to `hrw/.hrw-bridge/walks/`) and
+    /// open it.
+    pub(super) fn choose_walk(&mut self, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Open a walk-through".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            // Cancelled, or the desktop has no file chooser: nothing to open.
+            let Ok(answer) = chosen.await else { return };
+            let _ = this.update(cx, |this, cx| match answer {
+                Ok(Some(paths)) => {
+                    if let Some(path) = paths.into_iter().next() {
+                        this.open_walk(path, cx);
+                    }
+                }
+                Ok(None) => {}
+                Err(problem) => {
+                    this.notice = Some(format!("No file chooser: {problem}"));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// A model is being opened. A walk opened before any model waits for it; a walk
+    /// through another model does not describe it, and goes. The same model compiled
+    /// again may have changed, so the walk may start a run of it again.
+    pub(super) fn walk_meets_model(&mut self, same_model: bool) {
+        if self.session.asked.is_some() && !same_model {
+            self.walking = None;
+        }
+        if let Some(walking) = &mut self.walking {
+            walking.ran = false;
+        }
+    }
+
+    /// Put the walk away.
+    pub fn close_walk(&mut self, cx: &mut Context<Self>) {
+        self.walking = None;
+        cx.notify();
+    }
+
+    /// Where the walk's check stands, and the stop on screen, for tests.
+    pub fn walk_state(&self) -> Option<(&WalkState, Option<usize>)> {
+        self.walking.as_ref().map(|w| (&w.state, w.at))
+    }
+
+    /// **Check the walk against what is on screen now**, and start the run it needs if
+    /// there is none. Called when a walk opens, when a compile's page arrives, and when a
+    /// run ends. The stop on screen stays, shown again from the new check.
+    pub(super) fn check_walk(&mut self, cx: &mut Context<Self>) {
+        let Some(walking) = &self.walking else {
+            return;
+        };
+        let needs_run = walking.reads_the_run();
+        let ran = walking.ran;
+        let simulation = match &self.session.run {
+            Run::Done(run) => Some(run.clone()),
+            _ => None,
+        };
+        // A run that suits the walk: it succeeded, and ran to the walk's stop time when
+        // the walk names one.
+        let ran_to = self
+            .session
+            .ran
+            .as_ref()
+            .and_then(|r| r.settings)
+            .map(|s| s.0);
+        let suits = simulation
+            .as_ref()
+            .is_some_and(|run| run["simulated"] == true)
+            && walking
+                .walk
+                .t_end
+                .is_none_or(|wanted| ran_to.is_some_and(|t| (t - wanted).abs() < 1e-9));
+        let state = if self.session.page.is_none() {
+            WalkState::Waiting(if self.session.asked.is_none() {
+                "Open the model this walk is about.".to_owned()
+            } else {
+                "Waiting for the compile\u{2026}".to_owned()
+            })
+        } else if needs_run && self.session.run == Run::Going {
+            WalkState::Waiting("Waiting for the run\u{2026}".to_owned())
+        } else if needs_run && !suits && !ran && self.session.can_simulate() {
+            // The walk reads the run, so it starts one, once. A run the reader starts
+            // later, with other settings, is checked as it is: the numbers are its own.
+            if let Some(walking) = &mut self.walking {
+                walking.ran = true;
+            }
+            self.simulate(cx);
+            WalkState::Waiting("Waiting for the run\u{2026}".to_owned())
+        } else {
+            let page = self.session.page.clone().unwrap_or_default();
+            let null = Value::Null;
+            let run: &Value = simulation.as_deref().unwrap_or(&null);
+            match self.walking.as_ref() {
+                Some(walking) => match check_walk(&page, run, &walking.walk, ProseForm::Markdown) {
+                    Ok(stops) => WalkState::Ready(stops),
+                    Err(problem) => WalkState::Refused(problem),
+                },
+                None => return,
+            }
+        };
+        let Some(walking) = &mut self.walking else {
+            return;
+        };
+        walking.state = state;
+        let at = walking.at.filter(|i| *i < walking.stops().len());
+        if matches!(walking.state, WalkState::Ready(_)) {
+            self.show_walk_stop(at, cx);
+        } else {
+            self.walk_notes(None, cx);
+        }
+        cx.notify();
+    }
+
+    /// Show a stop, or with `None` the walk's question. The stop's place is opened: the
+    /// plots set up for it, its stage's tree opened to its node, or its part of the model.
+    pub fn show_walk_stop(&mut self, at: Option<usize>, cx: &mut Context<Self>) {
+        let Some(walking) = &mut self.walking else {
+            return;
+        };
+        walking.at = at;
+        let stop = at.and_then(|i| walking.stops().get(i).cloned());
+        self.walk_notes(stop.as_ref(), cx);
+        let Some(stop) = stop else {
+            cx.notify();
+            return;
+        };
+        if let Some(plot) = &stop.plot {
+            self.views.insert(StageKind::Simulation, "Plots".to_owned());
+            self.select(Tab::Stage(StageKind::Simulation), cx);
+            if let Some(plots) = &self.plots {
+                plots.update(cx, |plots, cx| {
+                    plots.show_stop(&plot.show, plot.from, plot.to, cx);
+                });
+            }
+        } else if let Some(kind) = StageKind::ALL
+            .iter()
+            .copied()
+            .find(|kind| kind.notebook_key() == stop.stage)
+        {
+            if let Some(part) = stop.tree.clone() {
+                self.go(kind, Some("FlatEquations".to_owned()), Then::Part(part), cx);
+            } else if stop.path.is_empty() {
+                self.go(kind, None, Then::Look, cx);
+            } else {
+                let value = self.session.compiled.as_ref().and_then(|c| {
+                    let value = c.stages.get(kind).value.as_ref()?;
+                    bridge::segs_of(value, &stop.path)
+                });
+                match value {
+                    Some(segs) => self.go(kind, Some("Tree".to_owned()), Then::Node(segs), cx),
+                    None => {
+                        self.notice = Some(format!(
+                            "this window has no node at {} in {}",
+                            stop.path.join(" > "),
+                            kind.name()
+                        ));
+                    }
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// Draw the question (`None`) or a stop's prose and *Why* as notes, whose links the
+    /// window follows: a source link lights its line.
+    fn walk_notes(&mut self, stop: Option<&CheckedStop>, cx: &mut Context<Self>) {
+        let Some(walking) = &self.walking else {
+            return;
+        };
+        let (prose, why) = match stop {
+            Some(stop) => (Some(stop.prose.clone()), stop.why.clone()),
+            None => (walking.walk.question.clone(), None),
+        };
+        let note = |text: Option<String>, cx: &mut Context<Self>| {
+            text.map(|text| {
+                let note = cx.new(|_| Note::new(&text).fitted());
+                cx.subscribe(&note, |this, _, LinkClicked(target), cx| {
+                    this.follow_note_link(target, cx);
+                })
+                .detach();
+                note
+            })
+        };
+        let prose = note(prose, cx);
+        let why = note(why, cx);
+        if let Some(walking) = &mut self.walking {
+            walking.prose = prose;
+            walking.why = why;
+        }
+    }
+
+    /// The next stop, or the one before; past either end it wraps, as on the page.
+    fn step_walk(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let Some(walking) = &self.walking else {
+            return;
+        };
+        let count = walking.stops().len();
+        if count == 0 {
+            return;
+        }
+        let at = match (walking.at, forward) {
+            (None, true) => 0,
+            (None, false) => count - 1,
+            (Some(i), true) => (i + 1) % count,
+            (Some(i), false) => (i + count - 1) % count,
+        };
+        self.show_walk_stop(Some(at), cx);
+    }
+
+    /// The panel above the tabs: the title, ◀ ▶, where the stop is, and its prose.
+    pub(super) fn walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let walking = self.walking.as_ref()?;
+        let count = walking.stops().len();
+        let status = match (&walking.state, walking.at) {
+            (WalkState::Ready(_), Some(i)) => format!("Stop {} of {count}", i + 1),
+            (WalkState::Ready(_), None) => {
+                format!("{count} stops \u{2014} press \u{25b6} to begin")
+            }
+            (WalkState::Waiting(why), _) => why.clone(),
+            (WalkState::Refused(_), _) => "Refused".to_owned(),
+        };
+        let stop = walking.at.and_then(|i| walking.stops().get(i));
+        let place = stop.map(CheckedStop::place);
+        let refused = match &walking.state {
+            WalkState::Refused(problem) => Some(problem.clone()),
+            _ => None,
+        };
+        let file = walking.file.display().to_string();
+        let area = Area::new("walk");
+        let head = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .child(walking.walk.title.clone()),
+            )
+            .child(
+                button("walk-prev", "\u{25c0}", count > 0)
+                    .tooltip(tip("Previous stop"))
+                    .on_click(cx.listener(|this, _, _, cx| this.step_walk(false, cx))),
+            )
+            .child(
+                button("walk-next", "\u{25b6}", count > 0)
+                    .tooltip(tip("Next stop"))
+                    .on_click(cx.listener(|this, _, _, cx| this.step_walk(true, cx))),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "walk-status".into())
+                    .text_color(rgb(theme::WEAK))
+                    .child(status),
+            )
+            .child(div().flex_1())
+            .child(
+                button("walk-close", "\u{2715}", true)
+                    .tooltip(tip(format!("Put this walk-through away ({file})")))
+                    .on_click(cx.listener(|this, _, _, cx| this.close_walk(cx))),
+            );
+        let why_open = walking.why_open;
+        let why = walking.why.clone().map(|note| {
+            div()
+                .mt_1()
+                .pl_2()
+                .border_l_2()
+                .border_color(rgb(theme::LINE))
+                .child(
+                    div()
+                        .id("walk-why")
+                        .debug_selector(|| "walk-why".into())
+                        .cursor_pointer()
+                        .text_color(rgb(theme::WEAK))
+                        .child(if why_open {
+                            "\u{25be} Why"
+                        } else {
+                            "\u{25b8} Why"
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if let Some(walking) = &mut this.walking {
+                                walking.why_open = !walking.why_open;
+                            }
+                            cx.notify();
+                        })),
+                )
+                .when(why_open, |d| d.child(note))
+        });
+        Some(
+            div()
+                .debug_selector(|| "walk".into())
+                .flex_none()
+                .w_full()
+                // Room for the source below it too, whose lines its links light.
+                .max_h(gpui::relative(0.6))
+                .min_h_0()
+                .px_3()
+                .py_2()
+                .border_b_1()
+                .border_color(rgb(theme::LINE))
+                .bg(rgb(theme::PANEL))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(head)
+                .children(place.map(|place| {
+                    div()
+                        .debug_selector(|| "walk-place".into())
+                        .font_family(theme::MONO)
+                        .text_size(theme::size(13.0))
+                        .text_color(rgb(theme::WEAK))
+                        .child(place)
+                }))
+                .children(refused.map(|problem| {
+                    area.words(problem, cx)
+                        .debug_selector(|| "walk-refused".into())
+                        .text_color(rgb(theme::ERROR))
+                }))
+                .child(
+                    // The prose scrolls inside the panel when it is longer than the room.
+                    div()
+                        .id("walk-prose")
+                        .debug_selector(|| "walk-prose".into())
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .children(walking.prose.clone())
+                        .children(why),
+                )
+                .into_any_element(),
+        )
+    }
+}

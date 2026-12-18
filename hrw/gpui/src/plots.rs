@@ -267,6 +267,38 @@ impl Plots {
         cx.notify();
     }
 
+    /// **Set the plots up for a walk's stop**: only the curves named, over the window
+    /// `from` to `to`, with the height fitted to those curves inside it
+    /// (`hrw::simulation_view::fitted_span`). The reader can still zoom and pan from there.
+    /// A name the run does not have is ignored: the walk was checked against this run.
+    pub fn show_stop(&mut self, names: &[String], from: f64, to: f64, cx: &mut Context<Self>) {
+        for (i, curve) in self.curves[Panel::Trajectories as usize].iter().enumerate() {
+            self.shown[i] = names
+                .iter()
+                .any(|name| name.as_str() == curve.name.as_ref());
+        }
+        self.x = (from, to);
+        let shown: Vec<&[Option<f64>]> = self
+            .visible(Panel::Trajectories)
+            .into_iter()
+            .map(|curve| curve.values.as_slice())
+            .collect();
+        let fitted = hrw::simulation_view::fitted_span(&self.times, shown, from, to);
+        self.y = [Some(fitted), None, None];
+        cx.notify();
+    }
+
+    /// What is on screen, for tests: the shown curves' names, the time span, and the
+    /// trajectories' vertical span.
+    pub fn on_screen(&self) -> (Vec<String>, Span, Span) {
+        let names = self
+            .visible(Panel::Trajectories)
+            .into_iter()
+            .map(|curve| curve.name.to_string())
+            .collect();
+        (names, self.x, self.y_span(Panel::Trajectories))
+    }
+
     fn is_followed(&self, curve: &Curve) -> bool {
         self.followed.as_deref() == Some(curve.name.as_ref())
     }

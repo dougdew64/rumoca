@@ -19,12 +19,14 @@ pub(super) struct Goal {
 }
 
 /// What to do there.
-enum Then {
+pub(super) enum Then {
     Look,
     Equation(usize),
     /// From 0.
     Step(usize),
     Node(Vec<Seg>),
+    /// A part of the model's tree, by its instance path (a walk's tree stop).
+    Part(String),
 }
 
 impl HrwWindow {
@@ -166,7 +168,13 @@ impl HrwWindow {
     }
 
     /// Go to a stage, now or when the compile has something to show there.
-    fn go(&mut self, stage: StageKind, view: Option<String>, then: Then, cx: &mut Context<Self>) {
+    pub(super) fn go(
+        &mut self,
+        stage: StageKind,
+        view: Option<String>,
+        then: Then,
+        cx: &mut Context<Self>,
+    ) {
         let goal = Goal { stage, view, then };
         self.select(Tab::Stage(stage), cx);
         if self.session.page.is_some() {
@@ -241,6 +249,13 @@ impl HrwWindow {
                     ))
                 }
             }
+            Then::Part(path) => match self.stage_view(stage, view, cx) {
+                Some(shown) if shown.reveal_part(&path, cx) => None,
+                _ => Some(format!(
+                    "no part `{path}` in {}\u{2019}s {view} view",
+                    stage.name()
+                )),
+            },
         };
         if notice.is_some() {
             self.notice = notice;

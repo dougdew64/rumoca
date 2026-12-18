@@ -176,6 +176,9 @@ pub struct Note {
     blocks: Vec<Block>,
     /// Made anew with each drawing: its lines are the texts, in order.
     area: Area,
+    /// As tall as its text, in something that scrolls for it; otherwise it fills the
+    /// space it is given and scrolls itself.
+    fitted: bool,
 }
 
 impl Note {
@@ -183,7 +186,16 @@ impl Note {
         Self {
             blocks: parse(markdown),
             area: Area::new(NOTE_AREA),
+            fitted: false,
         }
+    }
+
+    /// A note as tall as its text, for a place that holds more than one note and scrolls
+    /// them together (a walk-through's prose and its *Why*).
+    #[must_use]
+    pub fn fitted(mut self) -> Self {
+        self.fitted = true;
+        self
     }
 
     pub fn blocks(&self) -> &[Block] {
@@ -295,12 +307,14 @@ impl Render for Note {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.area = Area::new(NOTE_AREA);
         let blocks: Vec<_> = (0..self.blocks.len()).map(|i| self.block(i, cx)).collect();
-        div()
-            .id("note")
-            .debug_selector(|| "note".into())
-            .size_full()
-            .overflow_y_scroll()
-            .p_3()
+        let note = div().debug_selector(|| "note".into());
+        let note = if self.fitted {
+            note.w_full().py_1()
+        } else {
+            note.size_full().p_3()
+        };
+        note.id("note")
+            .when(!self.fitted, |note| note.overflow_y_scroll())
             .flex()
             .flex_col()
             .gap_2()

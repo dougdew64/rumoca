@@ -380,6 +380,54 @@ pub fn render(
     run: Option<&Run>,
     source: Option<&[String]>,
 ) -> Result<String, Vec<String>> {
+    let (marked, links) = resolve(text, run, source)?;
+    let mut html = crate::compile_report::prose_html(&marked);
+    for (i, (line, wanted)) in links.iter().enumerate() {
+        let link = format!(
+            "<a class=\"walk-src\" href=\"#\" data-line=\"{line}\" title=\"line {line} of the source\"><code>{}</code></a>",
+            crate::compile_report::escape_html(wanted)
+        );
+        html = html.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
+    }
+    Ok(html)
+}
+
+/// **The same prose as Markdown, for HRW's window**, which draws Markdown notes: the numbers
+/// are resolved exactly as for the page, and a source link becomes
+/// `` [`text`](hrw://source/LINE) ``, the link that lights that line in the window's source
+/// panel. The rest of the prose is Markdown already (`**bold**`, `` `code` ``, lists).
+pub fn render_markdown(
+    text: &str,
+    run: Option<&Run>,
+    source: Option<&[String]>,
+) -> Result<String, Vec<String>> {
+    let (mut markdown, links) = resolve(text, run, source)?;
+    for (i, (line, wanted)) in links.iter().enumerate() {
+        // A code span holding a backtick needs a longer fence, and spaces inside it.
+        let code = if wanted.contains('`') {
+            format!("`` {wanted} ``")
+        } else {
+            format!("`{wanted}`")
+        };
+        markdown = markdown.replace(
+            &format!("{OPEN}{i}{CLOSE}"),
+            &format!("[{code}](hrw://source/{line})"),
+        );
+    }
+    Ok(markdown)
+}
+
+/// A source link found: the line it is on, counted from 1, and the text asked for.
+type SourceLink = (usize, String);
+
+/// The marks of `text` resolved: numbers written in, and each source link swapped for a
+/// numbered placeholder (`OPEN` n `CLOSE`), with the line it found and the text it was
+/// asked for. Every mark that cannot be resolved is in the error.
+fn resolve(
+    text: &str,
+    run: Option<&Run>,
+    source: Option<&[String]>,
+) -> Result<(String, Vec<SourceLink>), Vec<String>> {
     let mut problems = Vec::new();
     // Numbers first: they become plain text.
     let mut plain = String::new();
@@ -450,15 +498,7 @@ pub fn render(
     if !problems.is_empty() {
         return Err(problems);
     }
-    let mut html = crate::compile_report::prose_html(&marked);
-    for (i, (line, wanted)) in links.iter().enumerate() {
-        let link = format!(
-            "<a class=\"walk-src\" href=\"#\" data-line=\"{line}\" title=\"line {line} of the source\"><code>{}</code></a>",
-            crate::compile_report::escape_html(wanted)
-        );
-        html = html.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
-    }
-    Ok(html)
+    Ok((marked, links))
 }
 
 #[cfg(test)]
@@ -552,6 +592,24 @@ mod tests {
             html.starts_with("<p>") && html.matches("<p>").count() == 2,
             "{html}"
         );
+    }
+
+    /// The window's form: the same numbers, and a source link that HRW's window follows.
+    #[test]
+    fn markdown_prose_links_to_the_windows_source_panel() {
+        let source = vec!["model M".to_owned(), "  x = `odd`;".to_owned()];
+        let markdown = render_markdown(
+            "**Peak** {{max(low.p):.2}} at [[src: model M]], see [[src: `odd`]].",
+            Some(&run()),
+            Some(&source),
+        )
+        .unwrap();
+        assert_eq!(
+            markdown,
+            "**Peak** 1.40 at [`model M`](hrw://source/1), see [`` `odd` ``](hrw://source/2)."
+        );
+        let problems = render_markdown("[[src: nowhere]]", Some(&run()), Some(&source));
+        assert!(problems.is_err(), "a failed mark refuses the markdown too");
     }
 
     /// Every mark that cannot be resolved is named, all at once.

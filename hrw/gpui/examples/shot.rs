@@ -8,7 +8,8 @@
 //! sub-tab by its slug, as in `DAE/Tree`. An `hrw://` link is followed, as a click on it
 //! would be: `hrw://window/settings`, `hrw://stage/Dae/node/storage`. `SCALE=1.5` draws with
 //! larger text. `all` in place of the tabs draws every
-//! sub-tab the model has.
+//! sub-tab the model has. `WALK=<walk.json>` draws a walk-through's question and each of
+//! its stops (`walk-0.png`, `walk-1.png`, …), running the model first if the walk reads a run.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -78,6 +79,51 @@ fn pictures() {
 
     if let Some(scale) = std::env::var("SCALE").ok().and_then(|s| s.parse().ok()) {
         let _ = window.update(&mut cx, |w, _, cx| w.set_scale(scale, cx));
+    }
+
+    // `WALK=<walk.json>` opens a walk-through, runs the model if the walk asks for a run,
+    // and draws its question (`walk-0`) and then each stop (`walk-1`, …).
+    if let Ok(walk) = std::env::var("WALK") {
+        let _ = window.update(&mut cx, |w, _, cx| w.open_walk(PathBuf::from(&walk), cx));
+        cx.run_until_parked();
+        let t_end = window
+            .update(&mut cx, |w, _, _| {
+                (w.session.run == hrw_gpui::session::Run::Going).then_some(w.session.t_end)
+            })
+            .expect("the window is open");
+        if let Some(t_end) = t_end {
+            let result = hrw::worker::simulate_specimen(
+                &file,
+                name.as_deref().expect("a model to run"),
+                t_end,
+                hrw::msl_roots(),
+            );
+            let path = file.clone();
+            let _ = window.update(&mut cx, |w, _, cx| {
+                w.hear_last(FromWorker::Simulated { path, result }, cx);
+            });
+            cx.run_until_parked();
+        }
+        let stops = window
+            .update(&mut cx, |w, _, _| match w.walk_state() {
+                Some((hrw_gpui::window::WalkState::Ready(stops), _)) => stops.len(),
+                other => {
+                    println!("the walk is not ready: {other:?}");
+                    0
+                }
+            })
+            .expect("the window is open");
+        save(&mut cx, window, folder, "walk-0");
+        for i in 0..stops {
+            let _ = window.update(&mut cx, |w, _, cx| {
+                w.show_walk_stop(Some(i), cx);
+                if let Some(notice) = w.notice() {
+                    println!("stop {}: {notice}", i + 1);
+                }
+            });
+            cx.run_until_parked();
+            save(&mut cx, window, folder, &format!("walk-{}", i + 1));
+        }
     }
 
     // `all`: every sub-tab this model has.

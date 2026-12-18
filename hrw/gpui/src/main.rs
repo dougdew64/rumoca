@@ -1,5 +1,6 @@
 //! HRW's native window. From `hrw/gpui`: `cargo run`, or `cargo run -- <Model.mo>` to
-//! open a model at once.
+//! open a model at once, and `cargo run -- <Model.mo> --walk <walk.json>` to open a
+//! walk-through of it too.
 
 use std::path::PathBuf;
 
@@ -8,9 +9,28 @@ use gpui::{
 };
 use hrw_gpui::window::{HrwWindow, bind_keys};
 
+const USAGE: &str = "usage: hrw-gpui [<Model.mo>] [--walk <walk.json>]";
+
 fn main() {
-    let first = std::env::args_os().nth(1).map(PathBuf::from);
-    if let Some(file) = first.as_ref().filter(|f| !f.is_file()) {
+    // The model is the one argument that is not `--walk` or its file.
+    let mut first = None;
+    let mut walk = None;
+    let mut args = std::env::args_os().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--walk" {
+            let Some(file) = args.next() else {
+                eprintln!("hrw-gpui: --walk needs a file\n{USAGE}");
+                std::process::exit(2);
+            };
+            walk = Some(PathBuf::from(file));
+        } else if first.is_none() {
+            first = Some(PathBuf::from(arg));
+        } else {
+            eprintln!("hrw-gpui: one model at a time\n{USAGE}");
+            std::process::exit(2);
+        }
+    }
+    if let Some(file) = first.iter().chain(&walk).find(|f| !f.is_file()) {
         eprintln!("hrw-gpui: {} is not a file", file.display());
         std::process::exit(2);
     }
@@ -40,7 +60,13 @@ fn main() {
                 ..Default::default()
             };
             let opened = cx.open_window(options, |window, cx| {
-                cx.new(|cx| HrwWindow::new(first, window, cx))
+                cx.new(|cx| {
+                    let mut hrw = HrwWindow::new(first, window, cx);
+                    if let Some(walk) = walk {
+                        hrw.open_walk(walk, cx);
+                    }
+                    hrw
+                })
             });
             // Opening is asynchronous: the task resolves once the window exists.
             cx.spawn(async move |_| {

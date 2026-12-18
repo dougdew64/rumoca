@@ -129,15 +129,15 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**85 modules, 86,149 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**85 modules, 86,444 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 10,985 |
 | `worker.rs` | 7,330 |
 | `doc_citations.rs` | 5,846 |
-| `compile_report.rs` | 5,304 |
-| `bridge.rs` | 5,225 |
+| `compile_report.rs` | 5,456 |
+| `bridge.rs` | 5,264 |
 | `fidelity.rs` | 3,598 |
 | `equation_sheet.rs` | 1,799 |
 | `stage_summaries.rs` | 1,546 |
@@ -169,18 +169,18 @@ showing 48 equations. They are derived now, and
 | `asking.rs` | 661 |
 | `plot_labels.rs` | 655 |
 | `live_trace.rs` | 654 |
+| `walk_marks.rs` | 633 |
 | `playback.rs` | 631 |
 | `arch_doc.rs` | 629 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
-| `walk_marks.rs` | 575 |
+| `simulation_view.rs` | 537 |
 | `simplify_view.rs` | 536 |
 | `promote.rs` | 525 |
 | `source_view.rs` | 522 |
 | `node_link_check.rs` | 520 |
 | `pre_lowering_anim.rs` | 518 |
 | `source_tokens.rs` | 503 |
-| `simulation_view.rs` | 491 |
 | `instance_tree.rs` | 480 |
 | `index_reduction_view.rs` | 468 |
 | `stage_view.rs` | 462 |
@@ -218,7 +218,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **86,149** |
+| **total** | **86,444** |
 <!-- END GENERATED module-sizes -->
 
 

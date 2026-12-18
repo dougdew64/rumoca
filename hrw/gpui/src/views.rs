@@ -104,6 +104,12 @@ pub trait StageView: Render + EventEmitter<ViewEvent> {
         None
     }
 
+    /// Open a tree of the model's parts down to the part at `path` (an instance path,
+    /// `"R.p"`), and choose it. `false`: this view has no such part.
+    fn reveal_part(&mut self, _path: &str, _cx: &mut Context<Self>) -> bool {
+        false
+    }
+
     /// For a replay: what it is showing.
     fn shown(&self) -> Option<Shown> {
         None
@@ -123,6 +129,7 @@ pub trait ViewHandle {
     fn seek_step(&self, step: usize, cx: &mut App) -> bool;
     fn aim(&self, equation: usize, cx: &mut App) -> bool;
     fn position(&self, cx: &App) -> Option<(usize, usize, bool)>;
+    fn reveal_part(&self, path: &str, cx: &mut App) -> bool;
     fn shown(&self, cx: &App) -> Option<Shown>;
     fn live(&self, news: LiveNews, cx: &mut App);
 }
@@ -151,6 +158,9 @@ impl<V: StageView> ViewHandle for Entity<V> {
     }
     fn position(&self, cx: &App) -> Option<(usize, usize, bool)> {
         self.read(cx).position()
+    }
+    fn reveal_part(&self, path: &str, cx: &mut App) -> bool {
+        self.update(cx, |view, cx| view.reveal_part(path, cx))
     }
     fn shown(&self, cx: &App) -> Option<Shown> {
         self.read(cx).shown()
