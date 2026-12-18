@@ -7078,3 +7078,18 @@ the chat which stop or curve he meant, and the plot's names could not be selecte
   (`walk open:`, `plots show:`). Stepping a stop and toggling a curve are recorded actions,
   so the file is rewritten; zooming is not, so the window can lag the screen, and the hook's
   doc comment says so.
+
+## 2026-12-18 (later still) — the stop time starts at the model's, and a walk names its run
+
+Doug spent a walk on a 2 s run of `Night`, meant to run for 50: the slider ignored the model,
+and the walk menu did not say which run it would describe.
+
+- **The slider starts at `experiment(StopTime = …)`**, as Rumoca read it (the compile now
+  carries `experiment_stop_time`), with "from the model's experiment(StopTime)" beside it. The
+  2026-09-24 rule stands — the run takes the slider's value, never the annotation's — because
+  the value is on screen where it can be seen and changed. The reader's choice survives a
+  reload of the same model; a new model's annotation takes over, and a model without one
+  does not inherit the last model's.
+- **The walk menu names the stop time** ("Write a walk for the run to t = 50 s"), the run is
+  made again first when the run on screen used other settings, and the status line names
+  the run being written about.

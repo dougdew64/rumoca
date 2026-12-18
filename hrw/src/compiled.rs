@@ -41,6 +41,9 @@ pub struct Compiled {
     pub library_file: Option<String>,
     /// The line a library model is declared on, in that text.
     pub library_line: Option<u32>,
+    /// The model's `experiment(StopTime = …)`, as Rumoca read it, when it declares a
+    /// usable one: where the window's stop time starts.
+    pub experiment_stop_time: Option<f64>,
 }
 
 impl Compiled {
@@ -64,6 +67,7 @@ impl Compiled {
             library_source,
             def_index,
             identifier_index,
+            experiment_stop_time,
         } = message
         else {
             return Err(Box::new(message));
@@ -105,6 +109,7 @@ impl Compiled {
             },
             connection: connection_frames,
             pre_lowering: pre_lowering_sites,
+            experiment_stop_time,
         })
     }
 

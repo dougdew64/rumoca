@@ -293,6 +293,13 @@ impl Session {
         });
     }
 
+    /// Whether the run on screen was made with the stop time and tolerance set now. A
+    /// walk is written about the run those settings describe, so with other settings the
+    /// model is run again first.
+    pub fn ran_with_current_settings(&self) -> bool {
+        self.ran.is_some() && self.run_settings == (self.t_end, self.tolerance)
+    }
+
     /// Run a phase of the compiled model live, with a breakpoint or without.
     pub fn run_live(&mut self, kind: LiveKind, armed: bool) -> Option<LiveReplay> {
         let compiled = self.compiled.clone()?;

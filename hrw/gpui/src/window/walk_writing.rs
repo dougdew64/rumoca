@@ -59,15 +59,18 @@ impl HrwWindow {
             return;
         };
         let name = compiled.name();
+        // The walk is about the run the stop time and tolerance set now describe: with
+        // none yet, or one made with other settings, the model runs first.
         if self.session.run == Run::Going
-            || self.session.ran.is_none() && self.session.can_simulate()
+            || !self.session.ran_with_current_settings() && self.session.can_simulate()
         {
             if self.session.run != Run::Going {
                 self.simulate(cx);
             }
             self.write_walk_after_run = true;
             self.notice = Some(format!(
-                "Simulating {name}; a walk will be written about the run when it ends"
+                "Simulating {name} to t = {} s; a walk will be written about the run when it ends",
+                self.session.t_end
             ));
             return;
         }
@@ -116,12 +119,12 @@ impl HrwWindow {
         };
         hrw::diagnostics::record_action("write-walk", name.clone());
         self.walks_writing.push(job.key.clone());
-        self.notice = Some(format!(
-            "Claude is writing a walk for {name}\u{2019}s run in the background. It takes a \
-             few minutes and opens here when ready."
-        ));
         let source = self.session.source_text().map(str::to_owned);
         let t_end = ran.result.as_ref().map_or(0.0, |run| run.t_end);
+        self.notice = Some(format!(
+            "Claude is writing a walk about {name}\u{2019}s run to t = {t_end} s, in the \
+             background. It takes a few minutes and opens here when ready."
+        ));
         // The writing blocks for minutes, so it gets a thread of its own rather than one of
         // GPUI's background threads; its result is collected below.
         let result: Arc<Mutex<Option<Result<PathBuf, String>>>> = Arc::new(Mutex::new(None));

@@ -22,7 +22,8 @@ use hrw_gpui::selection::Selection;
 use hrw_gpui::session::{Asked, Run, Session};
 use hrw_gpui::tree_view::TreeView;
 use hrw_gpui::window::{
-    DIVIDER, HrwWindow, MIN_PANEL, OPENING_SPLIT, Tab, WalkState, bind_keys, left_width,
+    DIVIDER, HrwWindow, MIN_PANEL, OPENING_SPLIT, StopTimeFrom, Tab, WalkState, bind_keys,
+    left_width,
 };
 use serde_json::Value;
 
@@ -3025,6 +3026,56 @@ fn the_runs_settings_can_be_changed() {
     click(cx, "menu-item:tolerance-model");
     assert_eq!(view.read_with(cx, |w, _| w.session.tolerance), None);
     inside(cx, "right", "run-controls", "the controls");
+}
+
+/// The stop time starts at the model's `experiment(StopTime)` (BouncingBall declares 3),
+/// says so beside the slider, and names itself in the walk menu. The reader's choice
+/// survives a reload; another model's annotation, or the lack of one, takes over.
+#[test]
+fn the_stop_time_starts_at_the_models_declared_one() {
+    use hrw::worker::DEFAULT_SIM_T_END;
+    let mut app = app(93);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let at = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| (w.session.t_end, w.stop_time_from()))
+    };
+    open(&view, "BouncingBall", cx);
+    assert_eq!(at(cx), (3.0, StopTimeFrom::Model));
+    click(cx, "tab:Simulation");
+    inside(
+        cx,
+        "run-controls",
+        "t-end-from",
+        "where the stop time came from",
+    );
+    click(cx, "menu:File");
+    inside(cx, "menu", "menu-item:write-walk", "the walk menu entry");
+    click(cx, "menu:File");
+
+    // The reader's choice stands through a reload of the same model.
+    let track = bounds(cx, "slider:t-end");
+    drag(
+        cx,
+        track.center(),
+        point(track.right() + px(50.0), track.center().y),
+    );
+    assert_eq!(at(cx), (300.0, StopTimeFrom::Reader));
+    assert!(find(cx, "t-end-from").is_none(), "no longer the model's");
+    cx.simulate_keystrokes("ctrl-r");
+    cx.run_until_parked();
+    view.update(cx, |w, cx| w.hear_last(compile("BouncingBall"), cx));
+    cx.run_until_parked();
+    assert_eq!(at(cx), (300.0, StopTimeFrom::Reader));
+
+    // Another model that declares none keeps the value; the model's own comes back
+    // with it, and does not carry over to a model without one.
+    open(&view, "HarmonicOscillator", cx);
+    assert_eq!(at(cx), (300.0, StopTimeFrom::Default));
+    open(&view, "BouncingBall", cx);
+    assert_eq!(at(cx), (3.0, StopTimeFrom::Model));
+    open(&view, "HarmonicOscillator", cx);
+    assert_eq!(at(cx), (DEFAULT_SIM_T_END, StopTimeFrom::Default));
 }
 
 // ---- Menus and keys ----

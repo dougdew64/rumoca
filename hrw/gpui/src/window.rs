@@ -76,6 +76,7 @@ use log::LogRow;
 pub use purpose::LeftTab;
 use purpose::Purpose;
 use question::Asking;
+pub use run::StopTimeFrom;
 use source::PreparedSource;
 pub use source::coloured;
 pub use walk::WalkState;
@@ -181,6 +182,8 @@ pub struct HrwWindow {
     purpose: Option<Purpose>,
     menu: Option<Menu>,
     t_end_slider: SliderState,
+    /// Where the stop time came from (`run.rs`).
+    t_end_from: run::StopTimeFrom,
     source: Option<PreparedSource>,
     source_scroll: UniformListScrollHandle,
     /// The source line something led to, counted from 1; drawn marked.
@@ -314,6 +317,7 @@ impl HrwWindow {
             purpose: None,
             menu: None,
             t_end_slider: SliderState::default(),
+            t_end_from: run::StopTimeFrom::Default,
             source: None,
             source_scroll: UniformListScrollHandle::new(),
             source_mark: None,
@@ -386,6 +390,10 @@ impl HrwWindow {
     /// selection, a link's goal). A new field that belongs to a compile is added here.
     fn forget_model(&mut self, same_model: bool, cx: &mut Context<Self>) {
         if !same_model {
+            // A new model's own stop time may apply; the reader's choice was for the last.
+            if self.t_end_from == run::StopTimeFrom::Reader {
+                self.t_end_from = run::StopTimeFrom::Default;
+            }
             self.tab = Tab::Log;
             self.views.clear();
             self.trees.clear();
@@ -432,6 +440,7 @@ impl HrwWindow {
         };
         let was_running = self.session.run == Run::Going;
         if let Some(job) = self.session.hear(answer) {
+            self.take_model_stop_time(job.compiled.experiment_stop_time);
             if self.tab == Tab::Log && !self.stay_on_log {
                 self.stage = self.session.furthest_stage();
                 self.tab = Tab::Stage(self.stage);
