@@ -404,6 +404,11 @@ impl SolveMeKernel {
     pub(crate) fn event_indicator_count(&self) -> usize {
         self.indicator_plan.len()
     }
+    /// What each event-indicator position reads, for reporting which roots a
+    /// located crossing changed (`MeStepObserver::observe_event`).
+    pub(crate) fn indicator_plan(&self) -> &FmiIndicatorPlan {
+        &self.indicator_plan
+    }
     pub(crate) fn needs_completed_integrator_step(&self) -> bool {
         true
     }

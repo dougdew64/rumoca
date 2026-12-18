@@ -584,3 +584,42 @@ fn the_observed_run_reports_a_role_for_every_row() {
         "and a role for every row"
     );
 }
+
+/// **The observed run reports each event it entered Event Mode for, and which
+/// root crossed.** The bouncing model has one root condition, `h < 0`, at
+/// position 0 of the root-condition vector, so each event is a located state
+/// event that crossed root 0, and its time is one of the trace's event
+/// instants (an EventLeft row followed by a Settled row).
+#[test]
+fn the_observed_run_reports_each_event_and_the_root_that_crossed() {
+    use rumoca_solver::fmi_me::MeEventCause;
+    use rumoca_solver::fmi_me::step_observation::MeTraceRole;
+
+    let model = compile(BOUNCING, "PreparedBounce");
+    let opts = SimOptions {
+        t_end: 2.0,
+        ..auto_options()
+    };
+    let runtime = crate::prepare_runtime_observed(&model, &opts, |_| {}).unwrap();
+    let (result, run) = crate::simulate_prepared_runtime_observed(runtime, &opts).unwrap();
+    let roles = run.trace_roles.expect("a session ran");
+    let events = run.events.expect("a session ran, so it reported events");
+    let instants: Vec<f64> = (1..roles.len())
+        .filter(|&i| roles[i - 1] == MeTraceRole::EventLeft && roles[i] == MeTraceRole::Settled)
+        .map(|i| result.times[i])
+        .collect();
+    assert_eq!(
+        events.len(),
+        instants.len(),
+        "one event per event instant of the trace: {events:?}"
+    );
+    for (event, instant) in events.iter().zip(&instants) {
+        assert!(
+            (event.time - instant).abs() < 1e-9,
+            "{event:?} is the instant at {instant}"
+        );
+        assert_eq!(event.cause, MeEventCause::StateEvent, "{event:?}");
+        assert_eq!(event.crossed_roots, [0], "the one root crossed: {event:?}");
+        assert!(event.crossed_deadlines.is_empty());
+    }
+}
