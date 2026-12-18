@@ -7004,8 +7004,13 @@ tied to a line of the model. The first walk toured a Chernobyl model of HCF's
 (`VoidFeedback.mo`, outside this repository); that model was retired the same night and
 its walk deleted. Doug: it was his first engineering education in HRW.
 
-**What this means for a later session:** a plot walk is a prototype of those projects'
-narration, so judge a change to it by whether it would narrate a failure truthfully, not
-only by whether it suits the compile stages. The marks guarantee the numbers and the
-source lines; they do not check the words between them, so a walk is reread whenever its
-model changes.
+**Corrected the same night by Doug: the Chernobyl walk was a detour from HRW's purpose.**
+*"This project is for learning the math and algorithms of the compilation and simulation
+of Modelica models. This project is not for studying engineering matters, such as the
+Chernobyl disaster. However, a simulation walkthrough feature does make sense for this
+project"* — to walk through a run and discuss the mathematics of what happened, or how a
+feature of the run came from the compile or the model. **So in HRW a simulation walk is
+about Rumoca**: the solver's steps and order at an event, a state the compile chose, an
+equation that produced a curve. HCF and HCSF are where engineering narration belongs.
+The marks guarantee the numbers and the source lines; they do not check the words between
+them, so a walk is reread whenever its model changes.
