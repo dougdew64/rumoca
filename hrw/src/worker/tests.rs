@@ -9211,6 +9211,7 @@ fn a_simulation_that_succeeded_still_reports_its_non_finite_values() {
         tolerance: None,
         termination: None,
         trace_roles: None,
+        events: None,
     };
     assert!(
         finite.non_finite_series().is_empty(),
@@ -9268,6 +9269,7 @@ fn a_reconstructed_algebraic_is_not_reported_as_a_state() {
         tolerance: None,
         termination: None,
         trace_roles: None,
+        events: None,
     };
     let json = chart.to_bridge_json(1.0);
     let vars = json["variables"].as_array().expect("variables");
@@ -9350,6 +9352,7 @@ fn the_simulation_summary_distinguishes_a_flat_trajectory_from_a_moving_one() {
         tolerance: None,
         termination: None,
         trace_roles: None,
+        events: None,
     };
 
     let json = data.to_bridge_json(1.0);

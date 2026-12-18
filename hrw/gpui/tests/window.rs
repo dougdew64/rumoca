@@ -2830,8 +2830,8 @@ fn a_walk_steps_through_its_stops() {
             "stops": [
                 { "stage": "simulation",
                   "plot": { "show": ["v"], "from": "first(h <= 0) - 0.1", "to": "first(h <= 0) + 0.1" },
-                  "text": "**The bounce** at t = {{first(h <= 0):.3}} s.",
-                  "why": "It is [[src: reinit(v, -e * pre(v))]]." },
+                  "text": "**The bounce** at t = {{event(1):.3}} s, at BDF order {{at(solver.order, event(1))}}.",
+                  "why": "It is [[src: reinit(v, -e * pre(v))]], for [[hrw://stage/Flatten/node/variables.h | the height]]." },
                 { "stage": "flatten", "path": ["variables", "h"], "text": "The height." },
             ],
         }),
@@ -2859,6 +2859,18 @@ fn a_walk_steps_through_its_stops() {
     let stops = walk_stops(&view, cx);
     assert_eq!(stops.len(), 2);
     assert!(find(cx, "walk-place").is_none(), "the question comes first");
+    // The window's run names the root each event crossed, as the report's does.
+    let run = view.read_with(cx, |w, _| match &w.session.run {
+        Run::Done(run) => run.clone(),
+        other => panic!("no run: {other:?}"),
+    });
+    assert_eq!(run["events"][0]["cause"], "StateEvent");
+    assert_eq!(run["events"][0]["roots"][0]["text"], "h <= 0");
+    assert!(
+        stops[0].prose.contains("BDF order 1."),
+        "{}",
+        stops[0].prose
+    );
 
     click(cx, "button:walk-next");
     let plot = stops[0].plot.clone().expect("a plot stop");
@@ -2886,6 +2898,19 @@ fn a_walk_steps_through_its_stops() {
     view.update(cx, |w, cx| w.follow_note_link(&link, cx));
     let line: u32 = link.trim_start_matches("hrw://source/").parse().unwrap();
     assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(line));
+    // The link into the compile opens Flatten's tree at `h`; then back to the stop.
+    assert!(
+        why.contains("[the height](hrw://stage/Flatten/node/variables.h)"),
+        "{why}"
+    );
+    view.update(cx, |w, cx| {
+        w.follow_note_link("hrw://stage/Flatten/node/variables.h", cx);
+    });
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Flatten));
+        assert_eq!(w.notice(), None, "the node was found");
+    });
+    view.update(cx, |w, cx| w.show_walk_stop(Some(0), cx));
 
     click(cx, "button:walk-next");
     view.read_with(cx, |w, _| {

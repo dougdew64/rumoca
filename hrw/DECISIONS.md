@@ -7014,3 +7014,31 @@ about Rumoca**: the solver's steps and order at an event, a state the compile ch
 equation that produced a curve. HCF and HCSF are where engineering narration belongs.
 The marks guarantee the numbers and the source lines; they do not check the words between
 them, so a walk is reread whenever its model changes.
+
+## 2026-12-17 (later) — walks about Rumoca: events, solver marks, links into the compile
+
+Doug asked for walks Claude writes **without his asking questions first**: about the math of
+a run, and how a feature of it came from the compile. Three things were missing, and the
+Simulation Summary's own gap was the same one (it counted restarts, and said neither when nor
+why). Built together, and the first walk written that way is
+`.hrw-bridge/walks/bouncing-ball.json` (gitignored).
+
+- **Which root fired was Rumoca's alone to know, so Rumoca reports it** (`MeStepObserver::
+  observe_event`, `MeEventRecord`, `RunObservation::events`): time, `MeEventCause`, and the
+  root-condition positions whose indicators changed, read through the indicator plan. HRW
+  could have guessed the root from which trajectory jumped; that is the inference this project
+  instruments instead of making.
+- **A root is named by its program's span, and only in the shown file**
+  (`simulation_view::root_sources`), as `equation_sheet` treats spans: a library file's span
+  resolved against the model's text would name a real line that is the wrong one. Positions
+  map to programs through `output_placements`; `ProgramRanges` is not read, so its roots stay
+  numbered and unnamed rather than guessed.
+- **`SimData` keeps `SimEvent`, a field-for-field copy**, because Rumoca's record is
+  `#[non_exhaustive]` and HRW's tests must make events.
+- **The marks read the solver as variables** (`solver.h`, `solver.order`, sampled at each
+  step's start) **and events by number** (`event(N)`, `event_count`), so a walk's every
+  number about the solver is read, not typed. **Prose links `[[hrw://… | words]]`** are
+  checked by the window's own link parser against the report's data, so a link that passes is
+  one both surfaces follow.
+- **The Summary lists the moments** (each event with its cause and root, and when each restart
+  began), so the facts a walk narrates are on a tab Doug can check it against.
