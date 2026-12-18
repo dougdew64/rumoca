@@ -63,12 +63,53 @@ pub enum MeStepEvent {
     },
 }
 
+/// What the session concluded one published trace row is.
+///
+/// A read-only copy of the session's own row roles (SPEC_0044 §6, SPEC_0050),
+/// published so a consumer can tell an event's two sides apart without
+/// guessing from the values. At an event the trace carries an
+/// [`EventLeft`](Self::EventLeft) row, the left limit, followed by a
+/// [`Settled`](Self::Settled) row a few ulps later, the value after the discrete
+/// iteration converged; a plot that joins the two with a line draws a slope the
+/// trajectory never had.
+///
+/// **Reading a role cannot mint one.** The session's recorder decides roles from
+/// its own private type, and nothing converts this type back into it, so a
+/// client holding these values cannot hand the recorder evidence the master
+/// algorithm never concluded.
+///
+/// Non-exhaustive: SPEC_0050 may define more roles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum MeTraceRole {
+    /// Produced by the initial event iteration at `startTime`.
+    Initialization,
+    /// A soft output-grid sample of the continuous trajectory.
+    Nominal,
+    /// The left limit of an event instant, observed before Event Mode.
+    EventLeft,
+    /// The settled value at an event instant, observed after the discrete
+    /// iteration converged.
+    Settled,
+}
+
 /// Something that watches a simulation's accepted steps.
 ///
 /// `()` is the production implementation and its `observe` body is empty.
 pub trait MeStepObserver {
     /// Receive one fact. Must not panic, and cannot fail.
     fn observe(&mut self, event: MeStepEvent);
+
+    /// Receive the role of every row of the published trace, once, when the
+    /// session finishes, in row order.
+    ///
+    /// At the end rather than per row because a row's role is not final until
+    /// then: a [`MeTraceRole::Settled`] row may replace the row before it at the
+    /// same coordinate. The default ignores them, so an observer written before
+    /// this method existed is unchanged.
+    fn observe_trace_roles(&mut self, roles: &[MeTraceRole]) {
+        let _ = roles;
+    }
 }
 
 impl MeStepObserver for () {
@@ -88,6 +129,10 @@ impl MeStepObserver for () {
 impl<T: MeStepObserver + ?Sized> MeStepObserver for &mut T {
     fn observe(&mut self, event: MeStepEvent) {
         (**self).observe(event);
+    }
+
+    fn observe_trace_roles(&mut self, roles: &[MeTraceRole]) {
+        (**self).observe_trace_roles(roles);
     }
 }
 
@@ -117,9 +162,12 @@ impl MeStepRecord {
 ///
 /// The obvious observer, provided here so that each consumer does not write it
 /// again. A consumer wanting to stream instead implements the trait directly.
+///
+/// It also keeps the trace's row roles when the session reports them.
 #[derive(Debug, Default)]
 pub struct MeStepRecorder {
     records: Vec<MeStepRecord>,
+    trace_roles: Option<Vec<MeTraceRole>>,
 }
 
 impl MeStepRecorder {
@@ -140,6 +188,23 @@ impl MeStepRecorder {
     pub fn into_records(self) -> Vec<MeStepRecord> {
         self.records
     }
+
+    /// The role of each published trace row, aligned with `SimResult::times`.
+    ///
+    /// `None` until a session finishes with this recorder installed. A run that
+    /// ended before a session existed (a model terminating during
+    /// initialization) reports none, and `None` says so rather than an empty
+    /// list claiming a trace with no rows.
+    #[must_use]
+    pub fn trace_roles(&self) -> Option<&[MeTraceRole]> {
+        self.trace_roles.as_deref()
+    }
+
+    /// Take the steps and the trace roles together.
+    #[must_use]
+    pub fn into_parts(self) -> (Vec<MeStepRecord>, Option<Vec<MeTraceRole>>) {
+        (self.records, self.trace_roles)
+    }
 }
 
 impl MeStepObserver for MeStepRecorder {
@@ -155,6 +220,10 @@ impl MeStepObserver for MeStepRecorder {
                 order,
             }),
         }
+    }
+
+    fn observe_trace_roles(&mut self, roles: &[MeTraceRole]) {
+        self.trace_roles = Some(roles.to_vec());
     }
 }
 
@@ -225,5 +294,26 @@ mod tests {
             "a 1e-4 step must survive as 1e-4, not round to nothing: {}",
             record.step_size(),
         );
+    }
+
+    /// The recorder keeps the trace roles it is given, a borrow forwards them,
+    /// and a recorder that was never given any says `None`, not an empty list.
+    #[test]
+    fn the_recorder_keeps_the_trace_roles_through_a_borrow() {
+        let mut recorder = MeStepRecorder::new();
+        assert_eq!(recorder.trace_roles(), None, "no session has finished yet");
+
+        let roles = [
+            MeTraceRole::Initialization,
+            MeTraceRole::EventLeft,
+            MeTraceRole::Settled,
+        ];
+        let mut borrow = &mut recorder;
+        MeStepObserver::observe_trace_roles(&mut borrow, &roles);
+
+        assert_eq!(recorder.trace_roles(), Some(&roles[..]));
+        let (steps, kept) = recorder.into_parts();
+        assert!(steps.is_empty());
+        assert_eq!(kept.as_deref(), Some(&roles[..]));
     }
 }

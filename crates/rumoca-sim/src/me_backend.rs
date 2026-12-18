@@ -181,6 +181,32 @@ pub(crate) fn simulate_artifact(
     integrator: IntegratorFactory,
     observation: Option<&SettingsCollector>,
 ) -> Result<SimResult, SimError> {
+    simulate_artifact_step_observed(
+        artifact,
+        opts,
+        execution_backend,
+        instance_name,
+        integrator,
+        observation,
+        None,
+    )
+}
+
+/// [`simulate_artifact`] with an optional step observer lent to the session.
+///
+/// The observer is installed after the session exists and before it is
+/// driven, as `diffsol::step_observation` installs it, so construction and the
+/// solve are the unobserved run's.
+#[cfg(feature = "solver-rk45")]
+pub(crate) fn simulate_artifact_step_observed(
+    artifact: MeModelArtifact,
+    opts: &SimOptions,
+    execution_backend: Option<MeExecutionBackend>,
+    instance_name: &'static str,
+    integrator: IntegratorFactory,
+    observation: Option<&SettingsCollector>,
+    step_observer: Option<&mut dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>,
+) -> Result<SimResult, SimError> {
     crate::backend_options::validate_for_backend(opts, integrator.backend)?;
     let execution_backend =
         rumoca_solver::fmi_me::admit_execution_backend(opts.execution_policy, execution_backend)?;
@@ -209,6 +235,9 @@ pub(crate) fn simulate_artifact(
         ConstructionPurpose::SelectedRun,
     )?;
     let mut session = host.into_session_with_numerical_observation(plugin, writer)?;
+    if let Some(step_observer) = step_observer {
+        session.observe_steps(Box::new(step_observer));
+    }
     session.run_to_stop(&mut cursor)?;
     Ok(session.finish())
 }

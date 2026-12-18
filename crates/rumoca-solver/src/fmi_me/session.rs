@@ -838,8 +838,17 @@ impl MeSimulationSession<'_, '_> {
     }
 
     /// Publish the trace the session owns.
+    ///
+    /// An installed step observer is handed the rows' roles first (see
+    /// [`MeStepObserver::observe_trace_roles`](crate::fmi_me::step_observation::MeStepObserver::observe_trace_roles)).
+    /// The roles are copied only when an observer is installed, and nothing it
+    /// does can reach the trace, which is published unchanged.
     #[must_use]
-    pub fn finish(self) -> SimResult {
+    pub fn finish(mut self) -> SimResult {
+        if let Some(observer) = self.step_observer.as_mut() {
+            let roles: Vec<_> = self.host.trace.published_roles().collect();
+            observer.observe_trace_roles(&roles);
+        }
         self.host.finish_trace()
     }
 

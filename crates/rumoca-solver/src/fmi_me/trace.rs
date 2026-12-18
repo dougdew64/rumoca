@@ -12,6 +12,7 @@
 //! suppressed row never runs an FMI getter at all.
 
 use super::integrator::canonical_coordinate;
+use super::step_observation::MeTraceRole;
 use crate::{
     solver::{SimResult, SimTermination, SimVariableMeta},
     timeline::sample_time_match_with_tol,
@@ -183,6 +184,19 @@ impl MeTraceRecorder {
             state_count,
             selection,
             source_width,
+        })
+    }
+
+    /// The role of every retained row, as the public read-only copy.
+    ///
+    /// For an observer, so the copy goes one way only: nothing converts a
+    /// [`MeTraceRole`] back into the role the recorder decides from.
+    pub(super) fn published_roles(&self) -> impl Iterator<Item = MeTraceRole> + '_ {
+        self.roles.iter().map(|role| match role {
+            TraceObservationRole::Initialization => MeTraceRole::Initialization,
+            TraceObservationRole::Nominal => MeTraceRole::Nominal,
+            TraceObservationRole::EventLeft => MeTraceRole::EventLeft,
+            TraceObservationRole::Settled => MeTraceRole::Settled,
         })
     }
 

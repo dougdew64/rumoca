@@ -490,3 +490,97 @@ fn a_step_policy_changes_only_which_steps_are_kept() {
         "a high-index model must run analyses beyond Source, or this checks nothing"
     );
 }
+
+const BOUNCING: &str = r#"
+model PreparedBounce
+  Real h(start = 1.0, fixed = true);
+  Real v(start = 0.0, fixed = true);
+equation
+  der(h) = v;
+  der(v) = -9.81;
+  when h < 0 then
+    reinit(v, -0.8 * pre(v));
+  end when;
+end PreparedBounce;
+"#;
+
+/// **The trace roles are one per published row, on both integrators, and a
+/// bounce publishes its two sides as `EventLeft` then `Settled`.**
+///
+/// The pair is the claim a plot relies on to break a curve: the left row holds
+/// the falling velocity and the settled row the reinitialized one, at one
+/// instant. Checking the velocity across each pair is what makes this
+/// non-vacuous: roles that were merely the right length would pass the first
+/// assertion and fail this one.
+///
+/// Each bounce is **two** events about 1e-14 s apart: the bounce, then
+/// `h < 0` turning false again once `v` points up. The second has a pair of its
+/// own and no jump, so a pair is not by itself a discontinuity; it is where
+/// one may be.
+#[test]
+fn the_observed_run_reports_a_role_for_every_row() {
+    use rumoca_solver::fmi_me::step_observation::MeTraceRole;
+
+    let model = compile(BOUNCING, "PreparedBounce");
+    let opts = SimOptions {
+        t_end: 2.0,
+        ..auto_options()
+    };
+    let runtime = crate::prepare_runtime_observed(&model, &opts, |_| {}).unwrap();
+    let (result, run) = crate::simulate_prepared_runtime_observed(runtime, &opts).unwrap();
+    let roles = run
+        .trace_roles
+        .expect("a session ran, so it reported roles");
+    assert_eq!(roles.len(), result.times.len(), "one role per row");
+    assert_eq!(
+        roles[0],
+        MeTraceRole::Initialization,
+        "row 0 is the initial point"
+    );
+
+    let v = result.names.iter().position(|n| n == "v").unwrap();
+    let pairs: Vec<usize> = (1..roles.len())
+        .filter(|&i| roles[i - 1] == MeTraceRole::EventLeft && roles[i] == MeTraceRole::Settled)
+        .collect();
+    let mut bounces = 0;
+    for &i in &pairs {
+        let (left, settled) = (result.data[v][i - 1], result.data[v][i]);
+        assert!(
+            (result.times[i] - result.times[i - 1]).abs() < 1e-9,
+            "row {i}: the two sides are one instant"
+        );
+        if left < 0.0 && settled > 0.0 {
+            bounces += 1;
+        } else {
+            assert!(
+                (left - settled).abs() < 1e-9,
+                "row {i}: an event that is not a bounce leaves v alone ({left} -> {settled})"
+            );
+        }
+    }
+    // Dropped from 1 m with restitution 0.8: bounces at about 0.45, 1.17 and 1.75 s.
+    assert_eq!(bounces, 3, "three bounces within 2 s");
+    assert_eq!(
+        pairs.len(),
+        6,
+        "each bounce, then its condition turning false"
+    );
+
+    // The RK-like path runs in the same session, so it reports roles too.
+    let model = compile(
+        UNDEFINED_INITIAL_LINEARIZATION,
+        "UndefinedInitialLinearization",
+    );
+    let opts = auto_options();
+    let runtime = crate::prepare_runtime_observed(&model, &opts, |_| {}).unwrap();
+    let (result, run) = crate::simulate_prepared_runtime_observed(runtime, &opts).unwrap();
+    assert!(
+        run.steps.is_none(),
+        "the RK-like path still reports no steps"
+    );
+    assert_eq!(
+        run.trace_roles.map(|roles| roles.len()),
+        Some(result.times.len()),
+        "and a role for every row"
+    );
+}
