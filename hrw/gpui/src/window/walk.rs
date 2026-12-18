@@ -150,6 +150,29 @@ impl HrwWindow {
         }
     }
 
+    /// **The walk on screen, for `session.json`**: which walk, which stop, and where the
+    /// stop is, so a question asked in the chat about "this" reaches Claude with the stop
+    /// it was asked at (Doug, 2026-12-18). `Null` with no walk open.
+    pub(super) fn walk_snapshot(&self) -> Value {
+        let Some(walking) = &self.walking else {
+            return Value::Null;
+        };
+        let stop = walking.at.and_then(|i| walking.stops().get(i));
+        let state = match &walking.state {
+            WalkState::Ready(_) => "ready",
+            WalkState::Waiting(_) => "waiting",
+            WalkState::Refused(_) => "refused",
+        };
+        serde_json::json!({
+            "file": walking.file.display().to_string(),
+            "title": walking.walk.title,
+            "state": state,
+            "stops": walking.stops().len(),
+            "stop": walking.at.map(|i| i + 1),
+            "place": stop.map(CheckedStop::place),
+        })
+    }
+
     /// Where the walk's check stands, and the stop on screen, for tests.
     pub fn walk_state(&self) -> Option<(&WalkState, Option<usize>)> {
         self.walking.as_ref().map(|w| (&w.state, w.at))
@@ -231,7 +254,12 @@ impl HrwWindow {
             return;
         };
         walking.at = at;
+        let count = walking.stops().len();
         let stop = at.and_then(|i| walking.stops().get(i).cloned());
+        // An action, so `session.json` is written again and says which stop is on screen.
+        if let Some(i) = at {
+            hrw::diagnostics::record_action("walk-stop", format!("stop {} of {count}", i + 1));
+        }
         self.walk_notes(stop.as_ref(), cx);
         let Some(stop) = stop else {
             cx.notify();

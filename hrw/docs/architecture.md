@@ -129,7 +129,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**86 modules, 87,895 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**86 modules, 88,033 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -141,9 +141,9 @@ showing 48 equations. They are derived now, and
 | `fidelity.rs` | 3,598 |
 | `equation_sheet.rs` | 1,799 |
 | `stage_summaries.rs` | 1,546 |
+| `context_hook.rs` | 1,544 |
 | `links/tests.rs` | 1,520 |
 | `diagnostics.rs` | 1,484 |
-| `context_hook.rs` | 1,417 |
 | `guide.rs` | 1,296 |
 | `survey.rs` | 1,261 |
 | `lib.rs` | 1,239 |
@@ -158,8 +158,8 @@ showing 48 equations. They are derived now, and
 | `matching_ledger.rs` | 954 |
 | `links.rs` | 944 |
 | `field_help.rs` | 933 |
+| `simulation_view.rs` | 929 |
 | `connection_anim.rs` | 921 |
-| `simulation_view.rs` | 918 |
 | `walk_marks.rs` | 885 |
 | `tearing_anim.rs` | 863 |
 | `tarjan_anim.rs` | 814 |
@@ -219,7 +219,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **87,895** |
+| **total** | **88,033** |
 <!-- END GENERATED module-sizes -->
 
 

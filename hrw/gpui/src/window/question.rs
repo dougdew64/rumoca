@@ -363,17 +363,34 @@ impl HrwWindow {
                 "running": self.session.run == Run::Going,
                 "has_data": self.plots.is_some(),
                 "t_end": self.session.t_end,
+                // The curves on the trajectories plot and its time window, filled in by
+                // `snapshot_with_plots`, which can read the plots.
+                "shown": Value::Null,
+                "window": Value::Null,
             },
+            "walk": self.walk_snapshot(),
             "stages": stages,
             "counts": { "log_entries": self.session.log.len() },
         })
+    }
+
+    /// [`snapshot`](Self::snapshot), with the curves on the trajectories plot and its time
+    /// window, which only a `cx` can read from the plots.
+    pub fn snapshot_with_plots(&self, cx: &App) -> Value {
+        let mut snapshot = self.snapshot();
+        if let Some(plots) = &self.plots {
+            let (shown, x, _) = plots.read(cx).on_screen();
+            snapshot["simulation"]["shown"] = json!(shown);
+            snapshot["simulation"]["window"] = json!([x.0, x.1]);
+        }
+        snapshot
     }
 
     /// Keep `session.json` describing this window. Called as the window is drawn; it
     /// writes only when something was done since the last time.
     pub(super) fn record_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.publish_view();
-        diagnostics::set_snapshot(self.snapshot());
+        diagnostics::set_snapshot(self.snapshot_with_plots(cx));
         let compiled = self.session.compiled.as_ref();
         let model = compiled.and_then(|c| c.model.clone());
         // Written before drawing, so that a death while drawing leaves a record of what

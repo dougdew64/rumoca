@@ -595,9 +595,67 @@ fn report_context(out: &mut Vec<String>, bridge: &Path, now_ms: u128, hrw_runnin
         .and_then(|a| a["at"].as_str())
         .and_then(parse_utc_millis);
 
+    report_walk_and_plots(out, app);
     report_point_age(out, ctx, actions, now_ms);
     report_focus_file(out, &focus_path, actions, started, now_ms);
     report_point_and_follow(out, ctx);
+}
+
+/// **The walk-through on screen and the curves plotted** (2026-12-18), so a question about
+/// "this stop" or "this variable" arrives with them. Doug asks about a walk in the chat,
+/// and the plot's names were the one thing on screen he could not point at.
+///
+/// Both are as of the last recorded action, like everything in `session.json`: stepping a
+/// stop and showing or hiding a curve are actions, but zooming the plot is not, so the
+/// time window can be older than the screen.
+fn report_walk_and_plots(out: &mut Vec<String>, app: &Value) {
+    let walk = &app["walk"];
+    if present(walk) {
+        let at = match (walk["stop"].as_u64(), walk["stops"].as_u64()) {
+            (Some(stop), Some(stops)) => format!("stop {stop} of {stops}"),
+            (None, Some(stops)) if walk["state"] == "ready" => {
+                format!("at its question, before stop 1 of {stops}")
+            }
+            _ => format!("not ready ({})", text(&walk["state"])),
+        };
+        let place = if present(&walk["place"]) {
+            format!(": {}", text(&walk["place"]))
+        } else {
+            String::new()
+        };
+        say(
+            out,
+            format!(
+                "walk open: \"{}\" - {at}{place} - {}",
+                text(&walk["title"]),
+                text(&walk["file"])
+            ),
+        );
+    }
+    let sim = &app["simulation"];
+    let shown: Vec<String> = sim["shown"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(text)
+        .collect();
+    if app["stage_tab"] == "Simulation" && !shown.is_empty() {
+        const MOST: usize = 12;
+        let mut names = shown
+            .iter()
+            .take(MOST)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(", ");
+        if shown.len() > MOST {
+            names.push_str(&format!(" and {} more", shown.len() - MOST));
+        }
+        let window = match (sim["window"][0].as_f64(), sim["window"][1].as_f64()) {
+            (Some(from), Some(to)) => format!(", t = {from:.6} to {to:.6}"),
+            _ => String::new(),
+        };
+        say(out, format!("plots show: {names}{window}"));
+    }
 }
 
 /// Whether HRW is running — a snapshot, said in the past tense.
@@ -1413,5 +1471,74 @@ mod tests {
             "no report data is wanted: {shown}"
         );
         assert!(!shown.contains("compilation report of"), "{shown}");
+    }
+
+    /// The walk on screen and the plotted curves reach the prompt, so "this stop" and
+    /// "this variable" arrive with what they were. Must-fire: each line is there when the
+    /// window recorded it, and the plot line only while the Simulation tab is shown.
+    #[test]
+    fn the_hook_names_the_walk_stop_and_the_plotted_curves() {
+        let run = |name: &str, app: Value| {
+            let f = Fixture::new(name);
+            let session = serde_json::json!({ "app": app, "actions": [] });
+            std::fs::write(
+                f.bridge().join("diagnostics").join("session.json"),
+                session.to_string(),
+            )
+            .expect("write fixture session.json");
+            f.run(None, SystemTime::now())
+        };
+        let walk = serde_json::json!({
+            "file": "/w/walk.json", "title": "Night", "state": "ready",
+            "stops": 6, "stop": 4,
+            "place": "Simulation: soviet_rise.P_MW, t = 40.1 to 40.3",
+        });
+        let shown = run(
+            "walk",
+            serde_json::json!({
+                "model": "Night", "stage_tab": "Simulation", "context": { "seq": 0 },
+                "walk": walk,
+                "simulation": { "shown": ["soviet_rise.P_MW"], "window": [40.1, 40.3] },
+            }),
+        );
+        assert!(
+            shown.contains(
+                "walk open: \"Night\" - stop 4 of 6: Simulation: soviet_rise.P_MW, \
+                 t = 40.1 to 40.3 - /w/walk.json"
+            ),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("plots show: soviet_rise.P_MW, t = 40.100000 to 40.300000"),
+            "{shown}"
+        );
+        // Before the first stop, and on another tab: no plot line.
+        let mut before = walk.clone();
+        before["stop"] = Value::Null;
+        before["place"] = Value::Null;
+        let shown = run(
+            "question",
+            serde_json::json!({
+                "model": "Night", "stage_tab": "Events", "context": { "seq": 0 },
+                "walk": before,
+                "simulation": { "shown": ["a"], "window": [0.0, 1.0] },
+            }),
+        );
+        assert!(
+            shown.contains("at its question, before stop 1 of 6"),
+            "{shown}"
+        );
+        assert!(!shown.contains("plots show"), "{shown}");
+        // No walk: no walk line; many curves are cut short.
+        let many: Vec<String> = (0..15).map(|i| format!("x{i}")).collect();
+        let shown = run(
+            "many",
+            serde_json::json!({
+                "model": "Night", "stage_tab": "Simulation", "context": { "seq": 0 },
+                "simulation": { "shown": many },
+            }),
+        );
+        assert!(!shown.contains("walk open"), "{shown}");
+        assert!(shown.contains("x11 and 3 more"), "{shown}");
     }
 }

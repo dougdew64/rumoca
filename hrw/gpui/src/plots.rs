@@ -21,8 +21,10 @@ use gpui::{
 use hrw::plot_labels::{log_step_tick, trajectory_label};
 use serde_json::Value;
 
+use crate::selection::Area;
 use crate::theme;
 use crate::views::text;
+use crate::widgets::tip;
 
 /// Room for the y labels (the same in every plot, so their time axes line up) and the
 /// x labels.
@@ -199,6 +201,8 @@ impl Plots {
                 }
             })
             .collect();
+        // The page's heading says a click on a name toggles; here the dot does.
+        let legend = hrw::simulation_view::window_legend_heading(trajectories.len());
         let d = &simulation["diagnostics"];
         let solver = |runs: &str, axis: &str, colour: &str| -> Vec<Curve> {
             if d.is_null() {
@@ -239,7 +243,7 @@ impl Plots {
                 text(&d["step_axis"]),
                 text(&d["order_axis"]),
             ],
-            legend: text(&simulation["legend"]),
+            legend,
             warning: simulation["non_finite"].as_str().map(str::to_owned),
             termination: simulation["termination"].as_str().map(str::to_owned),
             diagnostics_heading: text(&simulation["diagnostics_heading"]),
@@ -505,46 +509,72 @@ impl Plots {
             )
     }
 
+    /// The curves' names, each with a dot that shows or hides its curve. The names are
+    /// text that can be selected and copied (`selection::Area`; a double click takes a
+    /// dotted name whole), so a name can be pasted into a question. Only the dot toggles,
+    /// so selecting a name does not hide its curve.
     fn legend(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        div().flex().flex_wrap().gap_1().text_sm().children(
-            self.curves[0]
-                .iter()
-                .zip(&self.shown)
-                .enumerate()
-                .map(|(i, (curve, on))| {
-                    let selector = format!("legend:{}", curve.name);
-                    let followed = self.is_followed(curve);
-                    div()
-                        .id(("legend", i))
-                        .debug_selector(move || selector)
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .px_2()
-                        .rounded_md()
-                        .border_1()
-                        .border_color(if followed {
-                            theme::followed()
-                        } else {
-                            rgb(theme::LINE)
-                        })
-                        .cursor_pointer()
-                        .text_color(rgb(if *on { theme::TEXT } else { theme::WEAK }))
-                        .child(div().size(theme::size(9.0)).rounded_full().bg(if *on {
-                            curve.colour
-                        } else {
-                            rgb(theme::LINE)
-                        }))
-                        .child(curve.name.clone())
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.shown[i] = !this.shown[i];
-                            this.y[0] = None;
-                            cx.notify();
-                        }))
-                }),
-        )
+        let area = Area::new(LEGEND_AREA);
+        let chips: Vec<_> = self.curves[0]
+            .iter()
+            .zip(&self.shown)
+            .enumerate()
+            .map(|(i, (curve, on))| {
+                let selector = format!("legend:{}", curve.name);
+                let name_selector = format!("legend-name:{}", curve.name);
+                let followed = self.is_followed(curve);
+                let dot = div()
+                    .id(("legend", i))
+                    .debug_selector(move || selector)
+                    .flex_none()
+                    .p_1()
+                    .cursor_pointer()
+                    .tooltip(tip(if *on {
+                        "Hide this curve"
+                    } else {
+                        "Show this curve"
+                    }))
+                    .child(div().size(theme::size(9.0)).rounded_full().bg(if *on {
+                        curve.colour
+                    } else {
+                        rgb(theme::LINE)
+                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.shown[i] = !this.shown[i];
+                        this.y[0] = None;
+                        // An action, so `session.json` says which curves are shown.
+                        let name = this.curves[0][i].name.to_string();
+                        let now = if this.shown[i] { "shown" } else { "hidden" };
+                        hrw::diagnostics::record_action("plot-curve", format!("{name} {now}"));
+                        cx.notify();
+                    }));
+                div()
+                    .flex()
+                    .items_center()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(if followed {
+                        theme::followed()
+                    } else {
+                        rgb(theme::LINE)
+                    })
+                    .text_color(rgb(if *on { theme::TEXT } else { theme::WEAK }))
+                    .child(dot)
+                    .child(
+                        // The padding is the name's, so a drag that ends just past the
+                        // last letter still takes it.
+                        area.words(curve.name.clone(), cx)
+                            .pr_2()
+                            .debug_selector(move || name_selector),
+                    )
+            })
+            .collect();
+        div().flex().flex_wrap().gap_1().text_sm().children(chips)
     }
 }
+
+/// The legend's names, selected as one area.
+pub const LEGEND_AREA: &str = "plot-legend";
 
 impl Render for Plots {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
