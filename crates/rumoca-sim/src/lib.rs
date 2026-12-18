@@ -287,7 +287,9 @@ pub fn simulate_with_step_records(
 ///
 /// `None` and `Some(vec![])` mean different things, and the difference is the
 /// reason for the `Option`. `None` is *this backend does not report steps* —
-/// the rk45 path never enters the ME session, so there is nothing to observe.
+/// the RK-like run is not observed for its steps (it runs in the same ME
+/// session, and [`simulate_prepared_runtime_observed`] observes it for its trace
+/// roles only).
 /// `Some(empty)` would be *it reported none*, a claim about a solve that took
 /// no steps. A single `Vec` would have collapsed the two and told a reader the
 /// false one.
@@ -391,6 +393,38 @@ pub fn simulate_prepared_runtime_with_optional_step_records(
     ),
     SimulationDiagnosticError,
 > {
+    simulate_prepared_runtime_observed(runtime, opts).map(|(result, run)| (result, run.steps))
+}
+
+/// What an observed run reports beside its `SimResult`.
+#[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct RunObservation {
+    /// The accepted steps, when the backend that ran reports them; see
+    /// [`simulate_with_optional_step_records`] for why `None` differs from an
+    /// empty list.
+    pub steps: Option<Vec<rumoca_solver::fmi_me::step_observation::MeStepRecord>>,
+    /// The role of each row of `SimResult::times`
+    /// ([`MeTraceRole`](rumoca_solver::fmi_me::step_observation::MeTraceRole)),
+    /// which is how a reader finds an event's left limit and settled value
+    /// without guessing from the values. Reported on both integrators, since
+    /// both run in the ME session that decides the roles. `None` when the run
+    /// ended before a session existed: a model that terminated during
+    /// initialization.
+    pub trace_roles: Option<Vec<rumoca_solver::fmi_me::step_observation::MeTraceRole>>,
+}
+
+/// [`simulate_prepared_runtime_with_optional_step_records`], also reporting
+/// the trace's row roles.
+///
+/// The same integrator choice and the same run; the observer is lent to the
+/// session after it exists and is handed only what the session already holds.
+#[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
+pub fn simulate_prepared_runtime_observed(
+    runtime: PreparedRuntime,
+    opts: &SimOptions,
+) -> Result<(SimResult, RunObservation), SimulationDiagnosticError> {
     use rumoca_solver::fmi_me::step_observation::MeStepRecorder;
 
     refuse_non_auto_preparation(opts)?;
@@ -398,28 +432,50 @@ pub fn simulate_prepared_runtime_with_optional_step_records(
         artifact,
         execution_backend,
     } = runtime;
-    match diffsol::select_auto_integrator(&artifact, opts, execution_backend.clone())
-        // Converted as `simulate_artifact_auto` converts, so a failure here reads
-        // as the same error the unobserved run reports.
-        .map_err(SimulationDiagnosticError::from)?
-    {
-        diffsol::SelectedAutoIntegrator::Bdf(Some(prepared)) => {
-            let mut recorder = MeStepRecorder::new();
-            diffsol::simulate_probed_observed(&prepared, &mut recorder)
-                .map(|result| (result, Some(recorder.into_records())))
-                .map_err(SimulationDiagnosticError::from)
-        }
-        diffsol::SelectedAutoIntegrator::Bdf(None) => {
-            let mut recorder = MeStepRecorder::new();
-            diffsol::simulate_artifact_observed(artifact, opts, execution_backend, &mut recorder)
-                .map(|result| (result, Some(recorder.into_records())))
-                .map_err(SimulationDiagnosticError::from)
-        }
-        diffsol::SelectedAutoIntegrator::RkLike => {
-            simulate_artifact_rk45(artifact, opts, execution_backend, None)
-                .map(|result| (result, None))
-        }
-    }
+    let mut recorder = MeStepRecorder::new();
+    let (result, backend_reports_steps) =
+        match diffsol::select_auto_integrator(&artifact, opts, execution_backend.clone())
+            // Converted as `simulate_artifact_auto` converts, so a failure here reads
+            // as the same error the unobserved run reports.
+            .map_err(SimulationDiagnosticError::from)?
+        {
+            diffsol::SelectedAutoIntegrator::Bdf(Some(prepared)) => (
+                diffsol::simulate_probed_observed(&prepared, &mut recorder)
+                    .map_err(SimulationDiagnosticError::from)?,
+                true,
+            ),
+            diffsol::SelectedAutoIntegrator::Bdf(None) => (
+                diffsol::simulate_artifact_observed(
+                    artifact,
+                    opts,
+                    execution_backend,
+                    &mut recorder,
+                )
+                .map_err(SimulationDiagnosticError::from)?,
+                true,
+            ),
+            // The RK-like run is observed for its trace roles only. Its steps
+            // stay unreported, as they were before roles were observed: this
+            // entry's `steps` contract is unchanged.
+            diffsol::SelectedAutoIntegrator::RkLike => (
+                rk45::simulate_artifact_step_observed(
+                    artifact,
+                    opts,
+                    execution_backend,
+                    &mut recorder,
+                )
+                .map_err(SimulationDiagnosticError::from)?,
+                false,
+            ),
+        };
+    let (steps, trace_roles) = recorder.into_parts();
+    Ok((
+        result,
+        RunObservation {
+            steps: backend_reports_steps.then_some(steps),
+            trace_roles,
+        },
+    ))
 }
 
 /// Refuse a split `Auto` entry asked to honour a mode it cannot.

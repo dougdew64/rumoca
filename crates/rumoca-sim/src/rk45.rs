@@ -155,6 +155,25 @@ pub(crate) fn simulate_artifact(
     simulate_artifact_with_observation(artifact, opts, execution_backend, None)
 }
 
+/// [`simulate_artifact`] with a step observer lent to the session.
+pub(crate) fn simulate_artifact_step_observed(
+    artifact: rumoca_solver::fmi_me::MeModelArtifact,
+    opts: &rumoca_solver::SimOptions,
+    execution_backend: Option<rumoca_solver::fmi_me::MeExecutionBackend>,
+    step_observer: &mut dyn rumoca_solver::fmi_me::step_observation::MeStepObserver,
+) -> Result<rumoca_solver::SimResult, SimError> {
+    let (instance_name, integrator) = integrator_for(opts.solver_mode)?;
+    crate::me_backend::simulate_artifact_step_observed(
+        artifact,
+        opts,
+        execution_backend,
+        instance_name,
+        integrator,
+        None,
+        Some(step_observer),
+    )
+}
+
 pub(crate) fn simulate_artifact_with_observation(
     artifact: rumoca_solver::fmi_me::MeModelArtifact,
     opts: &rumoca_solver::SimOptions,
