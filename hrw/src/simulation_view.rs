@@ -206,8 +206,8 @@ fn finite(v: f64) -> Value {
 ///
 /// - `settings`, `error`, `non_finite`, `termination`: sentences, as above.
 /// - `times`, and per series its `name`, its `color` (`colors::series_color`), its
-///   `values`, and the `segments` it is drawn in (broken at discontinuities when the model
-///   has them, `worker::discontinuity_segments`).
+///   `values`, and the `segments` it is drawn in (broken only where Rumoca published an
+///   event's two sides, `worker::event_segments`).
 /// - `x_span`, and `diagnostics`: per step its interval and hover label
 ///   (`plot_labels::solver_step_label`), and the drawn runs of step size (on a log axis,
 ///   `plot_labels::log_step`) and BDF order (`plot_labels::run_drawings`); or `null` and
@@ -243,14 +243,11 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
         .zip(&data.data)
         .enumerate()
         .map(|(i, (name, values))| {
-            let segments: Vec<[usize; 2]> = if data.has_discontinuities {
-                crate::worker::discontinuity_segments(values)
+            let segments: Vec<[usize; 2]> =
+                crate::worker::event_segments(data.trace_roles.as_deref(), values.len())
                     .into_iter()
                     .map(|r| [r.start, r.end])
-                    .collect()
-            } else {
-                vec![[0, values.len()]]
-            };
+                    .collect();
             json!({
                 "name": name,
                 "color": crate::colors::series_color(i).hex(),
@@ -320,6 +317,7 @@ mod tests {
             t_end: 1.0,
             tolerance: Some(1e-6),
             termination: None,
+            trace_roles: None,
         }
     }
 
@@ -461,5 +459,33 @@ mod tests {
             to_json(Some(&unknown), None)["settings"].is_null(),
             "unknown settings are not invented"
         );
+    }
+
+    /// **The report's lines break where Rumoca's roles say, for every series, and a
+    /// steep jump in the values breaks nothing.** `y` leaps from 1 to 1000 between rows 1
+    /// and 2 with no event there; the one break is between rows 2 and 3, the event.
+    #[test]
+    fn the_segments_follow_rumocas_event_rows() {
+        use crate::worker::MeTraceRole::{EventLeft, Initialization, Nominal, Settled};
+        let mut run = data(Vec::new());
+        run.times = vec![0.0, 0.5, 0.75, 0.75, 1.0];
+        run.data = vec![
+            vec![0.0, 1.0, 2.0, -2.0, -1.0],
+            vec![1.0, 1.0, 1000.0, 1000.0, 1001.0],
+        ];
+        run.trace_roles = Some(vec![Initialization, Nominal, EventLeft, Settled, Nominal]);
+        let sim = ReportSimulation {
+            result: Ok(run),
+            settings: None,
+        };
+        let j = to_json(Some(&sim), None);
+        for series in j["series"].as_array().expect("series") {
+            assert_eq!(
+                series["segments"],
+                json!([[0, 3], [3, 5]]),
+                "{}: one break, at the event",
+                series["name"]
+            );
+        }
     }
 }

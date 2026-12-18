@@ -1687,7 +1687,7 @@ pub(crate) fn phase_source(stage: StageKind) -> Value {
         StageKind::SolveLowering => ("crates/rumoca-sim", "prepare_runtime_observed", HRW),
         StageKind::Simulation => (
             "crates/rumoca-sim",
-            "simulate_prepared_runtime_with_optional_step_records",
+            "simulate_prepared_runtime_observed",
             HRW,
         ),
     };

@@ -4098,6 +4098,7 @@ pub(crate) mod tests {
                 t_end: 1.0,
                 tolerance: None,
                 termination: None,
+                trace_roles: None,
             }),
             settings: None,
         };
@@ -4993,6 +4994,7 @@ pub(crate) mod tests {
                 t_end: 3.0,
                 tolerance: None,
                 termination: None,
+                trace_roles: None,
             }),
             settings: None,
         };

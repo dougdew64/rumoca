@@ -612,32 +612,47 @@ fn bench_actuator_simulates_stiff_spinup() {
     );
 }
 
-/// The discontinuity-plotting helper. A smooth ramp is one segment;
-/// a signal with a reinit-style jump splits into two, breaking at the jump so
-/// the plot won't slope a line across it. Calibrated against BouncingBall's `v`
-/// (smooth step ~0.06, bounce jump ~8 — a ~40x separation).
+/// **A plot breaks only where Rumoca published an event's two sides**: between an
+/// `EventLeft` row and the `Settled` row after it, and nowhere else. A `Settled` row with
+/// no left row before it (row 0's initialization, or an event whose left row was
+/// replaced) starts no new line, and missing or mismatched roles draw one line.
 #[test]
-fn discontinuity_segments_break_at_jumps() {
-    // Smooth monotone ramp → a single segment.
-    let ramp: Vec<f64> = (0..50).map(|i| f64::from(i) * 0.1).collect();
-    assert_eq!(discontinuity_segments(&ramp), vec![0..50]);
-    // A falling ramp that flips sign once (like a single bounce) → two segments,
-    // split right at the jump.
-    let mut v: Vec<f64> = (0..40).map(|i| -f64::from(i) * 0.1).collect(); // 0 → -3.9
-    v.extend((0..40).map(|i| 3.0 - f64::from(i) * 0.1)); // jumps -3.9 → +3.0
-    let segs = discontinuity_segments(&v);
-    assert_eq!(segs.len(), 2, "one jump → two segments, got {segs:?}");
-    assert_eq!(segs[0], 0..40, "first segment ends at the pre-jump sample");
+fn event_segments_break_between_an_events_two_sides() {
+    use MeTraceRole::{EventLeft, Initialization, Nominal, Settled};
+    let roles = [
+        Initialization,
+        Nominal,
+        EventLeft,
+        Settled,
+        Nominal,
+        Settled,
+        Nominal,
+        EventLeft,
+        Settled,
+    ];
     assert_eq!(
-        segs[1],
-        40..80,
-        "second segment starts at the post-jump sample"
+        event_segments(Some(&roles), roles.len()),
+        vec![0..3, 3..8, 8..9],
+        "a new line starts at each Settled row whose row before is EventLeft"
+    );
+    assert_eq!(
+        event_segments(None, 5),
+        std::iter::once(0..5).collect::<Vec<_>>(),
+        "no roles: one line"
+    );
+    assert_eq!(
+        event_segments(Some(&roles), roles.len() + 1),
+        std::iter::once(0..10).collect::<Vec<_>>(),
+        "roles that do not describe these rows break nothing"
+    );
+    assert_eq!(
+        event_segments(Some(&[]), 0),
+        std::iter::once(0..0).collect::<Vec<_>>()
     );
 }
 
-/// End-to-end: BouncingBall is hybrid, and its velocity trajectory
-/// breaks into several segments (one per bounce) while its height stays one
-/// continuous curve.
+/// End-to-end: BouncingBall's run carries Rumoca's row roles, and the lines they break
+/// are where `v` flips sign at a bounce, while `h` meets itself across every break.
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
@@ -662,15 +677,26 @@ fn bouncing_ball_velocity_plots_as_discontinuous() {
     );
     let v = &data.data[data.names.iter().position(|n| n == "v").expect("v")];
     let h = &data.data[data.names.iter().position(|n| n == "h").expect("h")];
-    assert!(
-        discontinuity_segments(v).len() > 1,
-        "velocity flips at each bounce → multiple segments"
-    );
-    assert_eq!(
-        discontinuity_segments(h).len(),
-        1,
-        "height is continuous across bounces → one segment"
-    );
+    let roles = data
+        .trace_roles
+        .as_deref()
+        .expect("Rumoca reported row roles");
+    assert_eq!(roles.len(), data.times.len(), "one role per row");
+    let segments = event_segments(Some(roles), data.times.len());
+    let breaks: Vec<usize> = segments.iter().skip(1).map(|s| s.start).collect();
+    let flips = breaks
+        .iter()
+        .filter(|&&i| v[i - 1] < 0.0 && v[i] > 0.0)
+        .count();
+    assert!(flips >= 1, "a bounce within 3 s flips v across a break");
+    for &i in &breaks {
+        assert!(
+            (h[i] - h[i - 1]).abs() < 1e-9,
+            "h is continuous across the break at row {i}: {} -> {}",
+            h[i - 1],
+            h[i]
+        );
+    }
 }
 
 /// The worker's `simulate` path (compile → lower → integrate) runs a
@@ -5344,14 +5370,6 @@ fn is_def_id_key_recognizes_all_three() {
     assert!(!is_def_id_key(""));
 }
 
-/// `discontinuity_segments` handles edge cases.
-#[test]
-fn discontinuity_segments_edge_cases() {
-    assert_eq!(discontinuity_segments(&[]).len(), 1); // degenerate: one empty segment
-    assert_eq!(discontinuity_segments(&[1.0]), vec![0..1]);
-    assert_eq!(discontinuity_segments(&[1.0, 1.0, 1.0]), vec![0..3]);
-}
-
 /// Compilation produces log entries with the expected stage structure.
 #[test]
 #[cfg_attr(
@@ -9192,6 +9210,7 @@ fn a_simulation_that_succeeded_still_reports_its_non_finite_values() {
         t_end: 1.0,
         tolerance: None,
         termination: None,
+        trace_roles: None,
     };
     assert!(
         finite.non_finite_series().is_empty(),
@@ -9248,6 +9267,7 @@ fn a_reconstructed_algebraic_is_not_reported_as_a_state() {
         t_end: 1.0,
         tolerance: None,
         termination: None,
+        trace_roles: None,
     };
     let json = chart.to_bridge_json(1.0);
     let vars = json["variables"].as_array().expect("variables");
@@ -9329,6 +9349,7 @@ fn the_simulation_summary_distinguishes_a_flat_trajectory_from_a_moving_one() {
         t_end: 1.0,
         tolerance: None,
         termination: None,
+        trace_roles: None,
     };
 
     let json = data.to_bridge_json(1.0);
@@ -10448,7 +10469,7 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
         ),
         (
             "src/worker.rs",
-            "rumoca_sim::simulate_prepared_runtime_with_optional_step_records(",
+            "rumoca_sim::simulate_prepared_runtime_observed(",
             "the run itself",
         ),
         (
