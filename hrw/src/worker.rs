@@ -261,6 +261,34 @@ pub struct SimData {
     /// value just before) and a `Settled` row (the value after the event), and these
     /// roles are how a plot finds them: see [`event_segments`].
     pub trace_roles: Option<Vec<MeTraceRole>>,
+    /// **Every event Rumoca entered Event Mode for**, in order ([`SimEvent`], Rumoca's
+    /// `MeEventRecord`): its time, its cause, and for a located crossing which root
+    /// conditions crossed, by their position in Solve lowering's `events.root_conditions`.
+    /// `None` when Rumoca reported none, exactly when [`Self::trace_roles`] is `None`.
+    pub events: Option<Vec<SimEvent>>,
+}
+
+/// **Rumoca's record of one event** (`MeEventRecord`), field for field. A copy rather
+/// than Rumoca's type because that one is `#[non_exhaustive]`, so nothing outside Rumoca
+/// can make one, and HRW's tests need to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SimEvent {
+    pub time: f64,
+    /// Rumoca's own name for why it entered Event Mode.
+    pub cause: MeEventCause,
+    pub crossed_roots: Vec<usize>,
+    pub crossed_deadlines: Vec<usize>,
+}
+
+impl From<&MeEventRecord> for SimEvent {
+    fn from(event: &MeEventRecord) -> Self {
+        Self {
+            time: event.time,
+            cause: event.cause,
+            crossed_roots: event.crossed_roots.clone(),
+            crossed_deadlines: event.crossed_deadlines.clone(),
+        }
+    }
 }
 
 /// Rumoca's record of a run a model ended with `terminate()`, re-exported so the window
@@ -269,6 +297,9 @@ pub use rumoca_solver::SimTermination;
 
 /// Rumoca's role for one sample row of a run, re-exported for the same reason.
 pub use rumoca_solver::fmi_me::step_observation::MeTraceRole;
+
+/// Rumoca's record of one event, and why it happened, re-exported for the same reason.
+pub use rumoca_solver::fmi_me::{MeEventCause, step_observation::MeEventRecord};
 
 impl SimData {
     /// Variables carrying a non-finite value, with how many samples are affected.
@@ -2666,6 +2697,9 @@ impl WorkerState {
             tolerance: tolerance_override,
             termination: res.termination,
             trace_roles,
+            events: run
+                .events
+                .map(|events| events.iter().map(SimEvent::from).collect()),
         })
     }
 

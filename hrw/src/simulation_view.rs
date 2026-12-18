@@ -147,9 +147,237 @@ fn tolerance_phrase(tolerance: Option<f64>) -> String {
 
 /// **What the run did, in a few sentences** (the Simulation tab's Summary, on both
 /// surfaces): the samples and variables, the states Rumoca reports, and the solver's
-/// steps — their count, the range of step sizes and orders, and how often integration
-/// restarted (`plot_labels::step_runs`).
+/// steps — their count, the range of step sizes and orders, and how often and when
+/// integration restarted (`plot_labels::step_runs`); then each event Rumoca entered Event
+/// Mode for. This form names no root's source: the page's is
+/// [`summary_lines_with_roots`].
+#[cfg(test)]
 pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
+    summary_lines_with_roots(data, &[])
+}
+
+/// **A root condition's place in the model's source**: the line it was written on
+/// (counted from 1) and its text, read from the span Solve lowering recorded for its
+/// program (`events.root_conditions.program_spans`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RootSource {
+    pub line: u32,
+    pub text: String,
+}
+
+/// **Each root condition's source, by its position in the runtime root-condition
+/// vector** — the position Rumoca reports for a crossing (`MeEventRecord::crossed_roots`).
+///
+/// `solve_lowering` is Solve lowering's record (the serialized `SolveProblem`), and
+/// `source` the shown file's name and text. A position maps to a program through the
+/// record's `output_placements`: `Dense` (position i is program i) and `Explicit` (a
+/// table of positions) are read; `ProgramRanges` is not, so its roots stay unnamed rather
+/// than guessed. **A span from another file is not resolved against this one** — it
+/// would name a line that exists and is not the right one — so it stays `None` too, as
+/// does any span whose bytes are not in the text.
+pub fn root_sources(
+    solve_lowering: Option<&Value>,
+    source: Option<(&str, &str)>,
+) -> Vec<Option<RootSource>> {
+    let (Some(record), Some((name, text))) = (solve_lowering, source) else {
+        return Vec::new();
+    };
+    let roots = &record["events"]["root_conditions"];
+    let spans = roots["program_spans"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let placements = &roots["output_placements"];
+    // The program whose output is each position.
+    let programs: Vec<Option<usize>> = if let Some(count) = placements["Dense"]["count"].as_u64() {
+        (0..count as usize).map(Some).collect()
+    } else if let Some(table) = placements["Explicit"].as_array() {
+        let positions: Vec<Option<usize>> = table
+            .iter()
+            .map(|p| p.as_u64().map(|p| p as usize))
+            .collect();
+        let len = positions.iter().flatten().max().map_or(0, |max| max + 1);
+        (0..len)
+            .map(|position| positions.iter().position(|p| *p == Some(position)))
+            .collect()
+    } else {
+        return Vec::new();
+    };
+    let file = rumoca_core::source_id_for_name(name);
+    programs
+        .into_iter()
+        .map(|program| {
+            let span = &spans[program?];
+            if span["source"].as_u64() != Some(file.0) {
+                return None;
+            }
+            let (start, end) = (
+                span["start"].as_u64()? as usize,
+                span["end"].as_u64()? as usize,
+            );
+            let found = text.get(start..end)?;
+            Some(RootSource {
+                line: text[..start].matches('\n').count() as u32 + 1,
+                text: found.to_owned(),
+            })
+        })
+        .collect()
+}
+
+/// A crossed root as prose: `root 0, “h <= 0” (line 10)`, or `root 3` when its source is
+/// not known.
+fn root_phrase(index: usize, roots: &[Option<RootSource>]) -> String {
+    match roots.get(index).and_then(Option::as_ref) {
+        // Quotation marks, not backticks: the Summary is plain text on both surfaces.
+        Some(root) => format!(
+            "root {index}, \u{201c}{}\u{201d} (line {})",
+            root.text, root.line
+        ),
+        None => format!("root {index}"),
+    }
+}
+
+/// The events as the page carries them (see [`to_json_with_roots`]); `null` when Rumoca
+/// reported none.
+fn events_json(data: &SimData, roots: &[Option<RootSource>]) -> Value {
+    let Some(events) = &data.events else {
+        return Value::Null;
+    };
+    events
+        .iter()
+        .map(|event| {
+            let crossed: Vec<Value> = event
+                .crossed_roots
+                .iter()
+                .map(|&index| match roots.get(index).and_then(Option::as_ref) {
+                    Some(root) => json!({ "index": index, "line": root.line, "text": root.text }),
+                    None => json!({ "index": index }),
+                })
+                .collect();
+            json!({
+                "time": event.time,
+                "cause": format!("{:?}", event.cause),
+                "roots": crossed,
+                "deadlines": event.crossed_deadlines,
+            })
+        })
+        .collect()
+}
+
+/// How many events the Summary lists one by one; the rest are counted.
+const EVENTS_LISTED: usize = 12;
+
+/// **The moments of the run, as Summary lines**: each event Rumoca entered Event Mode for,
+/// with its cause in Rumoca's own name and the roots that crossed; and the times the
+/// solver restarted integration. The first [`EVENTS_LISTED`] are listed; the rest counted.
+fn moment_lines(data: &SimData, roots: &[Option<RootSource>]) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(events) = &data.events {
+        if events.is_empty() {
+            out.push("Rumoca entered Event Mode at no time during the run.".to_owned());
+        } else {
+            out.push(format!(
+                "Rumoca entered Event Mode {} time{}:",
+                events.len(),
+                if events.len() == 1 { "" } else { "s" }
+            ));
+            let mut before: Option<f64> = None;
+            for event in events.iter().take(EVENTS_LISTED) {
+                let at = moment(event.time, before);
+                before = Some(event.time);
+                let crossed: Vec<String> = event
+                    .crossed_roots
+                    .iter()
+                    .map(|&index| root_phrase(index, roots))
+                    .chain(
+                        event
+                            .crossed_deadlines
+                            .iter()
+                            .map(|index| format!("deadline {index}")),
+                    )
+                    .collect();
+                out.push(if crossed.is_empty() {
+                    format!("\u{2022} {at}: {:?}", event.cause)
+                } else {
+                    format!(
+                        "\u{2022} {at}: {:?}, crossing {}",
+                        event.cause,
+                        crossed.join(" and ")
+                    )
+                });
+            }
+            if events.len() > EVENTS_LISTED {
+                out.push(format!(
+                    "\u{2022} and {} more",
+                    events.len() - EVENTS_LISTED
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// A moment's time as the Summary writes it: `t = 0.451524`, to six figures. When the
+/// moment before it reads the same at six figures, it says how much later this one is,
+/// so two events an instant apart (a bounce, then its condition turning back) do not
+/// read as one event listed twice.
+fn moment(time: f64, before: Option<f64>) -> String {
+    let written = crate::compile_report::six_figures(time);
+    match before {
+        Some(before) if crate::compile_report::six_figures(before) == written => {
+            format!("t = {written} (again, {:.1e} s later)", time - before)
+        }
+        _ => format!("t = {written}"),
+    }
+}
+
+/// When each integration restart began (`plot_labels::step_runs`), the first
+/// [`EVENTS_LISTED`] of them, and how many more there were.
+fn restart_times(data: &SimData) -> String {
+    let runs = crate::plot_labels::step_runs(&data.solver_steps);
+    let mut before = None;
+    let starts: Vec<String> = runs
+        .iter()
+        .skip(1)
+        .map(|run| {
+            let start = data.solver_steps[run.start].start;
+            let at = moment(start, before);
+            before = Some(start);
+            at.trim_start_matches("t = ").to_owned()
+        })
+        .collect();
+    let more = starts.len().saturating_sub(EVENTS_LISTED);
+    let listed: Vec<&str> = starts
+        .iter()
+        .take(EVENTS_LISTED)
+        .map(String::as_str)
+        .collect();
+    format!(
+        "t = {}{}",
+        listed.join(", "),
+        if more > 0 {
+            format!(", and {more} more")
+        } else {
+            String::new()
+        }
+    )
+}
+
+/// **What the run did, in a few sentences** (the Simulation tab's Summary, on both
+/// surfaces): the counts ([`summary_core`]), then the run's moments ([`moment_lines`]),
+/// each crossed root named by `roots`.
+pub(crate) fn summary_lines_with_roots(
+    data: &SimData,
+    roots: &[Option<RootSource>],
+) -> Vec<String> {
+    let mut out = summary_core(data);
+    out.extend(moment_lines(data, roots));
+    out
+}
+
+/// The Summary's counting sentences: samples, states (and which), steps, restarts (and
+/// when).
+fn summary_core(data: &SimData) -> Vec<String> {
     let states = data.is_state.iter().filter(|s| **s).count();
     let t_last = data.times.last().copied().unwrap_or_default();
     let mut out = vec![format!(
@@ -161,6 +389,16 @@ pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
         states,
     )];
     out.extend(termination_sentence(data));
+    let named: Vec<&str> = data
+        .names
+        .iter()
+        .zip(&data.is_state)
+        .filter(|(_, s)| **s)
+        .map(|(n, _)| n.as_str())
+        .collect();
+    if !named.is_empty() {
+        out.push(format!("The states Rumoca reports: {}.", named.join(", ")));
+    }
     let steps = &data.solver_steps;
     if steps.is_empty() {
         out.push(NO_DIAGNOSTICS.to_owned());
@@ -184,9 +422,10 @@ pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
         "No step began inside a step already taken: integration never went back.".to_owned()
     } else {
         format!(
-            "Integration restarted {restarts} time{}: each time, a step began inside a step \
-             already taken.",
-            if restarts == 1 { "" } else { "s" }
+            "Integration restarted {restarts} time{}, at {}: each time, a step began inside \
+             a step already taken.",
+            if restarts == 1 { "" } else { "s" },
+            restart_times(data)
         )
     });
     if let Some(warning) = non_finite_sentence(data) {
@@ -215,6 +454,22 @@ fn finite(v: f64) -> Value {
 /// - `label`: the trajectory hover's format (`plot_labels::trajectory_label`), as decimal
 ///   places, so the page prints exactly what the window prints.
 pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
+    to_json_with_roots(sim, not_run, &[])
+}
+
+/// [`to_json`], naming each root condition an event crossed by its source (`roots`,
+/// from [`root_sources`]; a root it does not cover is named by its index alone). Adds:
+///
+/// - `events`: per event Rumoca entered Event Mode for, its `time`, its `cause` in
+///   Rumoca's own name (`MeEventCause`: `StateEvent`, `TimeEvent`, …), and `roots`, each
+///   crossed root's `index` with its `line` and `text` where they are known.
+/// - `diagnostics.steps[i].h` and `.order`: each step's size and BDF order as numbers,
+///   which a walk's marks read (`walk_marks`).
+pub fn to_json_with_roots(
+    sim: Option<&ReportSimulation>,
+    not_run: Option<&str>,
+    roots: &[Option<RootSource>],
+) -> Value {
     let Some(sim) = sim else {
         return json!({
             "simulated": false,
@@ -268,6 +523,8 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
             "steps": rows.iter().enumerate().map(|(i, r)| json!({
                 "start": r.start,
                 "t": r.t,
+                "h": r.h,
+                "order": r.order,
                 "label": crate::plot_labels::solver_step_label(rows, Some(i), (r.t, r.h)),
             })).collect::<Vec<_>>(),
             "step_size": runs(&|r| crate::plot_labels::log_step(r.h)),
@@ -281,7 +538,8 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
     json!({
         "simulated": true,
         "settings": settings,
-        "summary": summary_lines(data),
+        "summary": summary_lines_with_roots(data, roots),
+        "events": events_json(data, roots),
         "non_finite": non_finite_sentence(data),
         "termination": termination_sentence(data),
         "times": data.times,
@@ -350,6 +608,128 @@ mod tests {
         assert_eq!(fitted_span(&times, [&a[..]], 9.0, 10.0), (-1.0, 1.0));
     }
 
+    /// Solve lowering's record, holding two root programs with these spans and placements.
+    fn lowering(placements: Value, spans: Value) -> Value {
+        json!({ "events": { "root_conditions": {
+            "programs": [[], []],
+            "program_spans": spans,
+            "output_placements": placements,
+        } } })
+    }
+
+    /// **A root is named by its span, in the file on screen and only there.** `Dense`
+    /// reads position i as program i, `Explicit` through its table; a span in another file
+    /// stays unnamed, and so does every root under `ProgramRanges`, rather than a guess.
+    #[test]
+    fn a_root_is_named_by_its_span_in_this_file_only() {
+        let text = "model M\n  Real h;\nequation\n  when h <= 0 then\n";
+        let file = rumoca_core::source_id_for_name("M.mo").0;
+        let at = text.find("h <= 0").unwrap();
+        let spans = json!([
+            { "source": file, "start": at, "end": at + 6 },
+            { "source": file + 1, "start": 0, "end": 5 },
+        ]);
+        let named = root_sources(
+            Some(&lowering(json!({ "Dense": { "count": 2 } }), spans.clone())),
+            Some(("M.mo", text)),
+        );
+        let first = RootSource {
+            line: 4,
+            text: "h <= 0".to_owned(),
+        };
+        assert_eq!(
+            named,
+            [Some(first.clone()), None],
+            "the second is another file's"
+        );
+        let swapped = root_sources(
+            Some(&lowering(json!({ "Explicit": [1, 0] }), spans.clone())),
+            Some(("M.mo", text)),
+        );
+        assert_eq!(swapped, [None, Some(first)], "program 0 is position 1");
+        let ranges = root_sources(
+            Some(&lowering(json!({ "ProgramRanges": [] }), spans)),
+            Some(("M.mo", text)),
+        );
+        assert!(ranges.is_empty(), "not read, so nothing is named");
+    }
+
+    /// **The Summary lists each event with Rumoca's cause and the root it crossed**, and
+    /// says when two events share a time at six figures; the page carries the same events,
+    /// and each step's size and order as numbers.
+    #[test]
+    fn the_summary_lists_each_event_and_the_root_it_crossed() {
+        use crate::worker::{MeEventCause, SimEvent};
+        let step = |start: f64, t: f64, order| StepRow {
+            start,
+            t,
+            h: t - start,
+            order,
+        };
+        let mut run = data(vec![step(0.0, 0.5, 1), step(0.5, 0.75, 2)]);
+        let event = |time, roots: Vec<usize>, cause| SimEvent {
+            time,
+            cause,
+            crossed_roots: roots,
+            crossed_deadlines: Vec::new(),
+        };
+        run.events = Some(vec![
+            event(0.451_524, vec![0], MeEventCause::StateEvent),
+            event(0.451_524 + 1e-14, vec![0], MeEventCause::StateEvent),
+            event(0.6, Vec::new(), MeEventCause::TimeEvent),
+        ]);
+        let roots = [Some(RootSource {
+            line: 10,
+            text: "h <= 0".to_owned(),
+        })];
+        let lines = summary_lines_with_roots(&run, &roots);
+        let said = lines.join("\n");
+        assert!(said.contains("The states Rumoca reports: x."), "{said}");
+        assert!(
+            said.contains("Rumoca entered Event Mode 3 times:"),
+            "{said}"
+        );
+        assert!(
+            said.contains(
+                "\u{2022} t = 0.451524: StateEvent, crossing root 0, \u{201c}h <= 0\u{201d} (line 10)"
+            ),
+            "{said}"
+        );
+        assert!(
+            said.contains("t = 0.451524 (again, 1.0e-14 s later): StateEvent"),
+            "{said}"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|line| line == "\u{2022} t = 0.6: TimeEvent"),
+            "a time event crosses no root: {said}"
+        );
+        let j = to_json_with_roots(
+            Some(&ReportSimulation {
+                result: Ok(run.clone()),
+                settings: None,
+            }),
+            None,
+            &roots,
+        );
+        assert_eq!(j["events"][0]["cause"], "StateEvent");
+        assert_eq!(j["events"][0]["roots"][0]["text"], "h <= 0");
+        assert_eq!(j["events"][2]["roots"], json!([]));
+        assert_eq!(j["diagnostics"]["steps"][1]["order"], 2);
+        assert_eq!(j["diagnostics"]["steps"][1]["h"], 0.25);
+        // Without roots, a crossed root is named by its index alone.
+        let unnamed = summary_lines_with_roots(&run, &[]).join("\n");
+        assert!(unnamed.contains("crossing root 0\n"), "{unnamed}");
+        // A run Rumoca reported no events for says nothing about events.
+        run.events = None;
+        assert!(
+            !summary_lines_with_roots(&run, &[])
+                .join("\n")
+                .contains("Event Mode")
+        );
+    }
+
     fn data(steps: Vec<StepRow>) -> SimData {
         SimData {
             times: vec![0.0, 0.5, 1.0],
@@ -364,6 +744,7 @@ mod tests {
             tolerance: Some(1e-6),
             termination: None,
             trace_roles: None,
+            events: None,
         }
     }
 

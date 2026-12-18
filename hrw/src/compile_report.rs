@@ -357,15 +357,27 @@ pub fn page_data(
     {
         data["structural_view"] = view.to_json();
     }
+    // The model's source, for the page's source panel (Doug, 2026-12-04: the report
+    // takes the window's left-hand source pane, egui's then). A library model's page
+    // names no file, so it has none. The text is the caller's when it has it (live HRW's source pane, so the
+    // panel is the text that window showed), else the file's.
+    let text = source_text
+        .map(str::to_owned)
+        .or_else(|| std::fs::read_to_string(source).ok());
     // The Simulation tab (`crate::simulation_view`): the run this report carries, or why
-    // there is none.
-    data["simulation"] = crate::simulation_view::to_json(
+    // there is none, with each crossed root named by its source (Solve lowering's spans).
+    let roots = crate::simulation_view::root_sources(
+        stages.solve_lowering.value.as_ref(),
+        text.as_deref().map(|text| (source, text)),
+    );
+    data["simulation"] = crate::simulation_view::to_json_with_roots(
         simulation,
         stages
             .solve_lowering
             .value
             .is_none()
             .then_some(NOT_SIMULATED_NO_LOWERING),
+        &roots,
     );
     // Spy-plot and Incidence (`crate::report_matrix`), offered by
     // `stage_view::structural_view_offered_by_record`, from the report
@@ -375,13 +387,6 @@ pub fn page_data(
     // The replays (`crate::report_replay`), each where the compile recorded what it plays
     // (`replays_json` says when).
     data["replays"] = replays_json(stages, captures, followable);
-    // The model's source, for the page's source panel (Doug, 2026-12-04: the report
-    // takes the window's left-hand source pane, egui's then). A library model's page
-    // names no file, so it has none. The text is the caller's when it has it (live HRW's source pane, so the
-    // panel is the text that window showed), else the file's.
-    let text = source_text
-        .map(str::to_owned)
-        .or_else(|| std::fs::read_to_string(source).ok());
     if let Some(text) = text.as_deref() {
         data["source_panel"] = source_panel_json(source, text);
         // *Find variable*'s first stop: each name's occurrences in that source, by
@@ -1236,10 +1241,11 @@ pub struct WalkStop {
     /// Only on a `simulation` stop with no `path`. See [`PlotStop`].
     #[serde(default)]
     pub plot: Option<PlotStop>,
-    /// Prose: blank lines separate paragraphs, `code` and **bold** are marked. Two
+    /// Prose: blank lines separate paragraphs, `code` and **bold** are marked. Three
     /// further marks are resolved against the report before the page is written
-    /// ([`crate::walk_marks`]): `{{expression}}` is a number read from the run, and
-    /// `[[src: text]]` links the one source line holding `text`.
+    /// ([`crate::walk_marks`]): `{{expression}}` is a number read from the run (its
+    /// trajectories, solver steps and events), `[[src: text]]` links the one source line
+    /// holding `text`, and `[[hrw://… | words]]` links a stage or a node of one.
     pub text: String,
     /// The explanation behind the stop — the mathematics or physics of what `text` points
     /// at — shown beneath it, open, and collapsible. The same marks as `text`.
@@ -1298,12 +1304,40 @@ impl ProseForm {
         text: &str,
         run: Option<&crate::walk_marks::Run>,
         source: Option<&[String]>,
+        places: crate::walk_marks::Places<'_>,
     ) -> Result<String, Vec<String>> {
         match self {
-            Self::Html => crate::walk_marks::render(text, run, source),
-            Self::Markdown => crate::walk_marks::render_markdown(text, run, source),
+            Self::Html => crate::walk_marks::render(text, run, source, Some(places)),
+            Self::Markdown => crate::walk_marks::render_markdown(text, run, source, Some(places)),
         }
     }
+}
+
+/// **Where a walk's `hrw://` link leads in the report's data**, or why it leads nowhere.
+/// A link may name a stage (`hrw://stage/Events`) or a node of one
+/// (`hrw://stage/Events/node/root_conditions[0]`), parsed by the window's own
+/// `links::parse_hrw_link`, so a link that passes here is one the window follows. The node
+/// must be in the stage's value ([`value_at`]).
+fn place_of(data: &serde_json::Value, url: &str) -> Result<crate::walk_marks::Place, String> {
+    use crate::links::HrwLink;
+    let (kind, segs) = match crate::links::parse_hrw_link(url) {
+        Some(HrwLink::SwitchStage(kind, _)) => (kind, Vec::new()),
+        Some(HrwLink::PointAtNode(kind, _, segs)) => (kind, segs),
+        Some(_) => return Err("a walk links to a stage, or to a node of one".to_owned()),
+        None => return Err("not a link HRW can follow".to_owned()),
+    };
+    let stage = kind.notebook_key().to_owned();
+    let path: Vec<String> = segs
+        .iter()
+        .map(|seg| match seg {
+            crate::bridge::Seg::Key(key) => key.clone(),
+            crate::bridge::Seg::Index(i) => i.to_string(),
+        })
+        .collect();
+    if value_at(data, &stage, &path).is_none() {
+        return Err(format!("no such place in {} in this report", kind.name()));
+    }
+    Ok(crate::walk_marks::Place { stage, path })
 }
 
 /// **A stop that resolved**: where it leads, and its prose with every mark read.
@@ -1354,7 +1388,7 @@ impl CheckedStop {
 
 /// A number to six significant figures, trailing zeros dropped: what the page's
 /// `+x.toPrecision(6)` writes.
-fn six_figures(value: f64) -> String {
+pub(crate) fn six_figures(value: f64) -> String {
     if value == 0.0 || !value.is_finite() {
         return value.to_string();
     }
@@ -1422,8 +1456,9 @@ pub fn check_walk(
             .map(|l| l.as_str().unwrap_or_default().to_owned())
             .collect()
     });
+    let places = |url: &str| place_of(data, url);
     let prose = |text: &str, problems: &mut Vec<String>, stop: usize| {
-        form.render(text, run.as_ref(), source.as_deref())
+        form.render(text, run.as_ref(), source.as_deref(), &places)
             .unwrap_or_else(|errors| {
                 problems.extend(errors.into_iter().map(|e| format!("stop {stop}: {e}")));
                 String::new()
@@ -1570,7 +1605,7 @@ pub fn prose_html(text: &str) -> String {
 
 /// `` `code` `` and `**bold**` on already-escaped text. An unclosed mark is left as
 /// it was typed.
-fn inline_marks(escaped: &str) -> String {
+pub(crate) fn inline_marks(escaped: &str) -> String {
     fn wrap(text: &str, mark: &str, tag: &str) -> String {
         let parts: Vec<&str> = text.split(mark).collect();
         // Marks pair up left to right; with an odd number, the last is unpaired
@@ -2754,6 +2789,26 @@ const JS: &str = r#"
     // A source link in the prose (`walk_marks`, `[[src: …]]`): light its line in the
     // source panel, shown if it was hidden.
     walkView.prose.addEventListener('click', (ev) => {
+      // A link into the compile (`walk_marks`, `[[hrw://… | words]]`): its stage, or the
+      // node in the stage's tree, opened and marked as a node stop is.
+      const place = ev.target.closest('a.walk-place');
+      if (place) {
+        ev.preventDefault();
+        const path = JSON.parse(place.dataset.path);
+        if (!path.length) {
+          const stage = select(place.dataset.stage);
+          stage.scrollIntoView({ block: 'start' });
+          window.scrollBy(0, -bars.offsetHeight - 8);
+          return;
+        }
+        for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
+        const row = reveal(place.dataset.stage, path);
+        if (row) {
+          row.classList.add('current');
+          row.scrollIntoView({ block: 'center' });
+        }
+        return;
+      }
       const link = ev.target.closest('a.walk-src');
       if (!link) return;
       ev.preventDefault();
@@ -4215,6 +4270,7 @@ pub(crate) mod tests {
                 tolerance: None,
                 termination: None,
                 trace_roles: None,
+                events: None,
             }),
             settings: None,
         };
@@ -5037,7 +5093,8 @@ pub(crate) mod tests {
     fn the_page_walks_its_stops() {
         let mut data = follow_fixture();
         let walk = walk_of(serde_json::json!([
-            { "stage": "flatten", "path": ["equations", 0, "text"], "text": "First, the **equation**." },
+            { "stage": "flatten", "path": ["equations", 0, "text"],
+              "text": "First, the **equation**. See [[hrw://stage/Flatten/node/variables.x | its variable]]." },
             { "stage": "flatten", "path": ["variables", "x"], "text": "Then its declaration." },
         ]));
         attach_walk(&mut data, &walk).unwrap();
@@ -5060,6 +5117,10 @@ pub(crate) mod tests {
           out.prose1 = panel.querySelector('.walk-prose').innerHTML;
           const c1 = document.querySelector('.current');
           out.current1 = c1 ? c1.dataset.path : null;
+          // A link into the compile in the prose opens its node.
+          panel.querySelector('a.walk-place').click(); await wait(20);
+          const linked = document.querySelectorAll('.current');
+          out.linked = linked.length === 1 ? linked[0].dataset.path : linked.length;
           next.click(); await wait(20);
           out.current2 = document.querySelector('.current').dataset.path;
           prev.click(); prev.click(); await wait(20);
@@ -5078,13 +5139,20 @@ pub(crate) mod tests {
         assert_eq!(out["question"], "<p>Why is <code>x</code> here?</p>");
         assert_eq!(out["status1"], "Stop 1 of 2");
         assert_eq!(out["where1"], "Flatten: equations > 0 > text");
-        assert_eq!(
-            out["prose1"],
-            "<p>First, the <strong>equation</strong>.</p>"
+        assert!(
+            out["prose1"].as_str().unwrap().starts_with(
+                "<p>First, the <strong>equation</strong>. See <a class=\"walk-place\""
+            ),
+            "{}",
+            out["prose1"]
         );
         assert_eq!(
             out["current1"], r#"["equations","0","text"]"#,
             "the tree opened to stop 1"
+        );
+        assert_eq!(
+            out["linked"], r#"["variables","x"]"#,
+            "the link opened its node, and it alone is marked"
         );
         assert_eq!(out["current2"], r#"["variables","x"]"#);
         assert_eq!(
@@ -5111,6 +5179,7 @@ pub(crate) mod tests {
                 tolerance: None,
                 termination: None,
                 trace_roles: None,
+                events: None,
             }),
             settings: None,
         };

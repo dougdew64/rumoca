@@ -372,7 +372,25 @@ impl Session {
                     result,
                     settings: Some(self.run_settings),
                 };
-                self.run = Run::Done(Arc::new(hrw::simulation_view::to_json(Some(&run), None)));
+                // Each root an event crossed is named by its source, as the report names
+                // it: Solve lowering's span, in the file on screen.
+                let lowering = self
+                    .compiled
+                    .as_ref()
+                    .and_then(|c| c.stages.solve_lowering.value.as_ref());
+                let name = self
+                    .asked
+                    .as_ref()
+                    .map(|a| a.id().to_string_lossy().into_owned());
+                let roots = hrw::simulation_view::root_sources(
+                    lowering,
+                    name.as_deref().zip(self.source_text.as_deref()),
+                );
+                self.run = Run::Done(Arc::new(hrw::simulation_view::to_json_with_roots(
+                    Some(&run),
+                    None,
+                    &roots,
+                )));
                 self.ran = Some(run);
             }
             answer @ FromWorker::Compiled { .. } => {

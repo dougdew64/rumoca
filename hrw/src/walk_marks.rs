@@ -18,11 +18,20 @@
 //!   - `at(VAR, EXPR)` — the value at the last sample at or before that time (after an
 //!     event at that very time, the value after it).
 //!   - `start`, `end` — the run's first and last sample times; and plain numbers.
+//!   - `solver.h` and `solver.order` — the solver's step size and BDF order, read as
+//!     variables sampled at each step's start, so `at(solver.order, t)` is the order of
+//!     the step covering t, and `min(solver.h, from …)` the least step after a time.
+//!   - `event(N)` — when Rumoca entered Event Mode for the Nth time, counted from 1;
+//!     `event_count` — how many times it did (`MeEventRecord`, the run's `events`).
 //!   - `+`, `-`, `*` and `/` between them, products first, and parentheses to group:
 //!     `first(low.rho_dollars >= 1) - 0.1`.
 //! - `[[src: text]]` links the one line of the source holding `text`; a click lights that
 //!   line in the report's source panel. Text found on no line, or on more than one, is an
 //!   error rather than a guess.
+//! - `[[hrw://stage/Events/node/roots[0] | the words]]` links a place in the compile: a
+//!   stage, or a node of one, which a click opens (2026-12-17: so a walk ties a feature of
+//!   the run to the stage that produced it). The link must parse (`links::parse_hrw_link`)
+//!   and its node be in the report's data, or the prose is refused.
 //!
 //! **What this does not check is the prose around the marks.** A sentence can still say
 //! "rises" of a value that falls; the numbers it quotes are true, its words are Claude's.
@@ -35,7 +44,19 @@ use serde_json::Value;
 pub struct Run {
     times: Vec<f64>,
     series: Vec<(String, Vec<Option<f64>>)>,
+    /// The solver's accepted steps (`diagnostics.steps`): when each started, and its size
+    /// and BDF order. Empty when the backend reported none.
+    step_starts: Vec<f64>,
+    step_sizes: Vec<Option<f64>>,
+    step_orders: Vec<Option<f64>>,
+    /// When Rumoca entered Event Mode, in order (`events`).
+    events: Vec<f64>,
 }
+
+/// The solver's step size, read as a variable sampled at each step's start.
+pub const SOLVER_H: &str = "solver.h";
+/// The solver's BDF order, the same way.
+pub const SOLVER_ORDER: &str = "solver.order";
 
 impl Run {
     /// `None` when the report carries no successful run.
@@ -61,7 +82,43 @@ impl Run {
                 (s["name"].as_str().unwrap_or_default().to_owned(), values)
             })
             .collect();
-        Some(Self { times, series })
+        let steps = simulation["diagnostics"]["steps"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let field = |key: &str| steps.iter().map(|s| s[key].as_f64()).collect::<Vec<_>>();
+        Some(Self {
+            times,
+            series,
+            step_starts: field("start").into_iter().flatten().collect(),
+            step_sizes: field("h"),
+            step_orders: field("order"),
+            events: simulation["events"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|e| e["time"].as_f64())
+                .collect(),
+        })
+    }
+
+    /// A variable's sample times and samples, by its exact name: a trajectory, or the
+    /// solver's [`SOLVER_H`] and [`SOLVER_ORDER`], sampled at each step's start.
+    fn samples(&self, name: &str) -> Result<(&[f64], &[Option<f64>]), String> {
+        if name == SOLVER_H || name == SOLVER_ORDER {
+            if self.step_starts.is_empty() {
+                return Err(format!(
+                    "`{name}`: this run's backend reported no solver steps"
+                ));
+            }
+            let values = if name == SOLVER_H {
+                &self.step_sizes
+            } else {
+                &self.step_orders
+            };
+            return Ok((&self.step_starts, values));
+        }
+        Ok((&self.times, self.values(name)?))
     }
 
     /// A variable's samples, by its exact name.
@@ -239,9 +296,25 @@ impl Reader<'_> {
             Some(Token::Name(name)) => match name.as_str() {
                 "start" => Ok(self.run.span().ok_or("the run has no samples")?.0),
                 "end" => Ok(self.run.span().ok_or("the run has no samples")?.1),
+                "event_count" => Ok(self.run.events.len() as f64),
+                "event" => {
+                    self.expect(&Token::Open, "`(` after `event`")?;
+                    let n = self.expression()?;
+                    self.expect(&Token::Close, "`)`")?;
+                    let count = self.run.events.len();
+                    if n.fract() != 0.0 || n < 1.0 {
+                        return Err(format!("event({n}): events are counted from 1"));
+                    }
+                    self.run
+                        .events
+                        .get(n as usize - 1)
+                        .copied()
+                        .ok_or_else(|| format!("event({n}): the run has {count} events"))
+                }
                 "first" | "max" | "min" | "tmax" | "tmin" | "at" => self.call(&name),
                 other => Err(format!(
-                    "`{other}` is not a function: first, max, min, tmax, tmin, at, start, end"
+                    "`{other}` is not a function: first, max, min, tmax, tmin, at, event, \
+                     event_count, start, end"
                 )),
             },
             _ => Err("expected a number or a function".to_owned()),
@@ -269,8 +342,7 @@ impl Reader<'_> {
     fn call(&mut self, function: &str) -> Result<f64, String> {
         self.expect(&Token::Open, &format!("`(` after `{function}`"))?;
         let variable = self.name("a variable")?;
-        let values = self.run.values(&variable)?;
-        let times = &self.run.times;
+        let (times, values) = self.run.samples(&variable)?;
         match function {
             "first" => {
                 let Some(Token::Compare(op)) = self.next() else {
@@ -379,17 +451,53 @@ pub fn render(
     text: &str,
     run: Option<&Run>,
     source: Option<&[String]>,
+    places: Option<Places<'_>>,
 ) -> Result<String, Vec<String>> {
-    let (marked, links) = resolve(text, run, source)?;
+    let (marked, links) = resolve(text, run, source, places)?;
     let mut html = crate::compile_report::prose_html(&marked);
-    for (i, (line, wanted)) in links.iter().enumerate() {
-        let link = format!(
-            "<a class=\"walk-src\" href=\"#\" data-line=\"{line}\" title=\"line {line} of the source\"><code>{}</code></a>",
-            crate::compile_report::escape_html(wanted)
-        );
+    for (i, found) in links.iter().enumerate() {
+        let escape = crate::compile_report::escape_html;
+        let link = match found {
+            Link::Source { line, wanted } => format!(
+                "<a class=\"walk-src\" href=\"#\" data-line=\"{line}\" title=\"line {line} of the source\"><code>{}</code></a>",
+                escape(wanted)
+            ),
+            Link::Place { url, text, place } => format!(
+                "<a class=\"walk-place\" href=\"#\" data-stage=\"{}\" data-path=\"{}\" title=\"{}\">{}</a>",
+                escape(&place.stage),
+                escape(&serde_json::to_string(&place.path).unwrap_or_default()),
+                escape(url),
+                crate::compile_report::inline_marks(&escape(text))
+            ),
+        };
         html = html.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
     }
     Ok(html)
+}
+
+/// **A place in the compile a walk's prose links to**: a stage, by the report's key
+/// (`"events"`), and a path in its value as the page spells it (empty for the whole
+/// stage).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub stage: String,
+    pub path: Vec<String>,
+}
+
+/// What finds a link's place, or says why there is none: the report's data, behind a
+/// function so this module needs none of it (`compile_report::check_walk` supplies it).
+pub type Places<'a> = &'a dyn Fn(&str) -> Result<Place, String>;
+
+/// A link found in a walk's prose.
+enum Link {
+    /// `[[src: text]]`: the one source line holding `text`, counted from 1.
+    Source { line: usize, wanted: String },
+    /// `[[hrw://… | text]]`: a stage, or a node of one.
+    Place {
+        url: String,
+        text: String,
+        place: Place,
+    },
 }
 
 /// **The same prose as Markdown, for HRW's window**, which draws Markdown notes: the numbers
@@ -400,34 +508,37 @@ pub fn render_markdown(
     text: &str,
     run: Option<&Run>,
     source: Option<&[String]>,
+    places: Option<Places<'_>>,
 ) -> Result<String, Vec<String>> {
-    let (mut markdown, links) = resolve(text, run, source)?;
-    for (i, (line, wanted)) in links.iter().enumerate() {
-        // A code span holding a backtick needs a longer fence, and spaces inside it.
-        let code = if wanted.contains('`') {
-            format!("`` {wanted} ``")
-        } else {
-            format!("`{wanted}`")
+    let (mut markdown, links) = resolve(text, run, source, places)?;
+    for (i, found) in links.iter().enumerate() {
+        let link = match found {
+            Link::Source { line, wanted } => {
+                // A code span holding a backtick needs a longer fence, and spaces inside.
+                let code = if wanted.contains('`') {
+                    format!("`` {wanted} ``")
+                } else {
+                    format!("`{wanted}`")
+                };
+                format!("[{code}](hrw://source/{line})")
+            }
+            // The window follows the link itself (`links::parse_hrw_link`).
+            Link::Place { url, text, .. } => format!("[{text}]({url})"),
         };
-        markdown = markdown.replace(
-            &format!("{OPEN}{i}{CLOSE}"),
-            &format!("[{code}](hrw://source/{line})"),
-        );
+        markdown = markdown.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
     }
     Ok(markdown)
 }
 
-/// A source link found: the line it is on, counted from 1, and the text asked for.
-type SourceLink = (usize, String);
-
-/// The marks of `text` resolved: numbers written in, and each source link swapped for a
-/// numbered placeholder (`OPEN` n `CLOSE`), with the line it found and the text it was
-/// asked for. Every mark that cannot be resolved is in the error.
+/// The marks of `text` resolved: numbers written in, and each link swapped for a
+/// numbered placeholder (`OPEN` n `CLOSE`) with what it found. Every mark that cannot be
+/// resolved is in the error.
 fn resolve(
     text: &str,
     run: Option<&Run>,
     source: Option<&[String]>,
-) -> Result<(String, Vec<SourceLink>), Vec<String>> {
+    places: Option<Places<'_>>,
+) -> Result<(String, Vec<Link>), Vec<String>> {
     let mut problems = Vec::new();
     // Numbers first: they become plain text.
     let mut plain = String::new();
@@ -457,7 +568,7 @@ fn resolve(
     plain.push_str(rest);
 
     // Source links: swapped for numbered placeholders that survive escaping.
-    let mut links: Vec<(usize, String)> = Vec::new();
+    let mut links: Vec<Link> = Vec::new();
     let mut marked = String::new();
     let mut rest = plain.as_str();
     while let Some(open) = rest.find("[[src:") {
@@ -481,7 +592,10 @@ fn resolve(
                 marked.push(OPEN);
                 marked.push_str(&links.len().to_string());
                 marked.push(CLOSE);
-                links.push((line, wanted.to_owned()));
+                links.push(Link::Source {
+                    line,
+                    wanted: wanted.to_owned(),
+                });
             }
             _ if source.is_none() => {
                 problems.push(format!("`[[src: {wanted}]]`: the report has no source"))
@@ -495,10 +609,50 @@ fn resolve(
         rest = &after[close + 2..];
     }
     marked.push_str(rest);
+
+    // Links into the compile: `[[hrw://… | text]]`, checked by `places`.
+    let mut placed = String::new();
+    let mut rest = marked.as_str();
+    while let Some(open) = rest.find("[[hrw://") {
+        placed.push_str(&rest[..open]);
+        let after = &rest[open + 2..];
+        let Some(close) = after.find("]]") else {
+            problems.push("a `[[hrw://` is never closed".to_owned());
+            rest = "";
+            break;
+        };
+        let inside = &after[..close];
+        rest = &after[close + 2..];
+        let Some((url, text)) = inside.split_once('|') else {
+            problems.push(format!(
+                "`[[{inside}]]`: a link is `[[hrw://… | the words to click]]`"
+            ));
+            continue;
+        };
+        let (url, text) = (url.trim(), text.trim());
+        let found = match places {
+            None => Err("the report has nothing to link to".to_owned()),
+            Some(places) => places(url),
+        };
+        match found {
+            Ok(place) => {
+                placed.push(OPEN);
+                placed.push_str(&links.len().to_string());
+                placed.push(CLOSE);
+                links.push(Link::Place {
+                    url: url.to_owned(),
+                    text: text.to_owned(),
+                    place,
+                });
+            }
+            Err(e) => problems.push(format!("`[[{url} | …]]`: {e}")),
+        }
+    }
+    placed.push_str(rest);
     if !problems.is_empty() {
         return Err(problems);
     }
-    Ok((marked, links))
+    Ok((placed, links))
 }
 
 #[cfg(test)]
@@ -583,6 +737,7 @@ mod tests {
              See [[src: der(c) = beta]] and [[src: a < b]].",
             Some(&run()),
             Some(&source),
+            None,
         )
         .unwrap();
         assert!(html.contains("t = 2 s, peaking at 1.40."), "{html}");
@@ -602,13 +757,14 @@ mod tests {
             "**Peak** {{max(low.p):.2}} at [[src: model M]], see [[src: `odd`]].",
             Some(&run()),
             Some(&source),
+            None,
         )
         .unwrap();
         assert_eq!(
             markdown,
             "**Peak** 1.40 at [`model M`](hrw://source/1), see [`` `odd` ``](hrw://source/2)."
         );
-        let problems = render_markdown("[[src: nowhere]]", Some(&run()), Some(&source));
+        let problems = render_markdown("[[src: nowhere]]", Some(&run()), Some(&source), None);
         assert!(problems.is_err(), "a failed mark refuses the markdown too");
     }
 
@@ -620,6 +776,7 @@ mod tests {
             "{{first(zz > 0)}} [[src: a]] [[src: nowhere]] {{max(low.p)",
             Some(&run()),
             Some(&source),
+            None,
         )
         .unwrap_err();
         let all = problems.join("\n");
@@ -627,7 +784,102 @@ mod tests {
         assert!(all.contains("on 2 lines"), "two lines hold `a`: {all}");
         assert!(all.contains("on no line"), "{all}");
         assert!(all.contains("never closed"), "{all}");
-        let none = render("{{end}}", None, None).unwrap_err();
+        let none = render("{{end}}", None, None, None).unwrap_err();
         assert!(none[0].contains("no run"), "{none:?}");
+    }
+
+    /// A run with solver steps and events, as the page carries them: steps start at 0,
+    /// 1, 2 and 2.5 (the last a restart at an event inside the step before), and events at
+    /// 2 and 2.5.
+    fn solved() -> Run {
+        Run::from_report(&json!({
+            "simulated": true,
+            "times": [0.0, 1.0, 2.0, 3.0],
+            "series": [ { "name": "x", "values": [0.0, 1.0, 2.0, 3.0] } ],
+            "diagnostics": { "steps": [
+                { "start": 0.0, "t": 1.0, "h": 1.0, "order": 1 },
+                { "start": 1.0, "t": 2.0, "h": 1.0, "order": 3 },
+                { "start": 2.0, "t": 3.0, "h": 1.0, "order": 4 },
+                { "start": 2.5, "t": 2.5001, "h": 0.0001, "order": 1 },
+            ] },
+            "events": [ { "time": 2.0 }, { "time": 2.5 } ],
+        }))
+        .expect("a run")
+    }
+
+    /// **The solver's steps read as variables, and Rumoca's events by number**: the order
+    /// at a time is the order of the step covering it, the least step is the restart's,
+    /// and `event(N)` counts from 1. A run with no steps says so rather than reading zero.
+    #[test]
+    fn the_solver_and_the_events_can_be_read() {
+        let r = solved();
+        let e = |x: &str| evaluate(x, &r).unwrap();
+        assert_eq!(e("at(solver.order, 1.5)"), 3.0);
+        assert_eq!(
+            e("at(solver.order, event(2))"),
+            1.0,
+            "the restart at the event"
+        );
+        assert_eq!(e("max(solver.order)"), 4.0);
+        assert_eq!(e("min(solver.h, from event(1))"), 0.0001);
+        assert_eq!(e("tmin(solver.h)"), 2.5);
+        assert_eq!(e("first(solver.order <= 1, after 0.5)"), 2.5);
+        assert_eq!(e("event(1) + event_count"), 4.0);
+        for (expression, says) in [
+            ("event(3)", "has 2 events"),
+            ("event(0)", "counted from 1"),
+            ("event(1.5)", "counted from 1"),
+        ] {
+            let error = evaluate(expression, &r).unwrap_err();
+            assert!(error.contains(says), "{expression}: {error}");
+        }
+        let error = evaluate("max(solver.h)", &run()).unwrap_err();
+        assert!(error.contains("no solver steps"), "{error}");
+    }
+
+    /// **A link into the compile is checked, and drawn in each form**: on the page, an
+    /// anchor carrying the stage and the path; in the window, the `hrw://` link itself.
+    /// A link the report cannot place, or written without its words, refuses the prose.
+    #[test]
+    fn a_link_into_the_compile_is_checked_and_drawn() {
+        let places = |url: &str| match url {
+            "hrw://stage/Events/node/roots[0]" => Ok(Place {
+                stage: "events".to_owned(),
+                path: vec!["roots".to_owned(), "0".to_owned()],
+            }),
+            _ => Err("no such place".to_owned()),
+        };
+        let text = "The root [[hrw://stage/Events/node/roots[0] | **h <= 0**]] fired.";
+        let html = render(text, None, None, Some(&places)).unwrap();
+        assert!(
+            html.contains(
+                "<a class=\"walk-place\" href=\"#\" data-stage=\"events\" \
+                 data-path=\"[&quot;roots&quot;,&quot;0&quot;]\""
+            ),
+            "{html}"
+        );
+        assert!(
+            html.contains("><strong>h &lt;= 0</strong></a> fired."),
+            "{html}"
+        );
+        let markdown = render_markdown(text, None, None, Some(&places)).unwrap();
+        assert_eq!(
+            markdown,
+            "The root [**h <= 0**](hrw://stage/Events/node/roots[0]) fired."
+        );
+        let all = render(
+            "[[hrw://stage/Dae/node/x | x]] [[hrw://stage/Events]] [[hrw://x | y",
+            None,
+            None,
+            Some(&places),
+        )
+        .unwrap_err()
+        .join("\n");
+        assert!(
+            all.contains("`[[hrw://stage/Dae/node/x | …]]`: no such place"),
+            "{all}"
+        );
+        assert!(all.contains("the words to click"), "{all}");
+        assert!(all.contains("never closed"), "{all}");
     }
 }

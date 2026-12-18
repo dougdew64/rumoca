@@ -219,4 +219,37 @@ mod tests {
         );
         assert_eq!(page["simulation"]["simulated"], false);
     }
+
+    /// **The page names the root each event crossed, from a real compile and run**:
+    /// BouncingBall's six events (three bounces, each followed by its condition turning
+    /// back) are Rumoca's `StateEvent`s crossing root 0, which Solve lowering's span puts at
+    /// `h <= 0`, on the model's line 10. Must-fire: a caller that passed no roots, or a
+    /// span resolved against the wrong text, names no line.
+    #[test]
+    fn the_page_names_the_root_each_event_crossed() {
+        let file = std::path::Path::new(crate::manifest_path!("specimens", "BouncingBall.mo"));
+        let message = crate::worker::compile_specimen(file, Vec::new()).expect("a compile");
+        let compiled = Compiled::from_message(message)
+            .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));
+        let run = crate::worker::simulate_specimen(file, "BouncingBall", 2.0, Vec::new());
+        let sim = crate::simulation_view::ReportSimulation {
+            result: run,
+            settings: None,
+        };
+        let page = compiled.page_data(None, Some(&sim));
+        let events = page["simulation"]["events"].as_array().expect("events");
+        assert_eq!(events.len(), 6, "{events:?}");
+        for event in events {
+            assert_eq!(event["cause"], "StateEvent");
+            assert_eq!(
+                event["roots"],
+                serde_json::json!([{ "index": 0, "line": 10, "text": "h <= 0" }])
+            );
+        }
+        let source = std::fs::read_to_string(file).unwrap();
+        assert!(
+            source.lines().nth(9).unwrap().contains("when h <= 0"),
+            "line 10"
+        );
+    }
 }

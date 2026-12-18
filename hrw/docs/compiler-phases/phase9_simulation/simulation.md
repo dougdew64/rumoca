@@ -75,7 +75,12 @@ split into `prepare_runtime_observed` (lower, lending the lowered model to an ob
 `simulate_prepared_runtime_with_optional_step_records` (integrate that same artifact).
 `simulate_prepared_runtime_observed` is that integration reporting, beside the steps, the role
 the ME session gave each sample row (`MeTraceRole`: `Initialization`, `Nominal`, `EventLeft`,
-`Settled`), so a plot can find an event's two sides without guessing from the values.
+`Settled`), so a plot can find an event's two sides without guessing from the values. It also
+reports each event the session entered Event Mode for (`MeEventRecord`): the time, the cause
+(`MeEventCause`), and for a located crossing the root conditions whose indicators changed
+sign, by their position in Solve lowering's `events.root_conditions`. HRW names each root by
+that program's source span (`simulation_view::root_sources`) and lists the events on the
+Simulation tab's Summary.
 
 ---
 
