@@ -162,7 +162,9 @@ impl HrwWindow {
                     .to_owned(),
             );
         } else {
-            self.session.t_end = t_end.unwrap_or(self.session.t_end);
+            if let Some(t_end) = t_end {
+                self.choose_stop_time(t_end);
+            }
             self.simulate(cx);
         }
     }

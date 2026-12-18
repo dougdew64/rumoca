@@ -1552,6 +1552,10 @@ pub enum FromWorker {
         /// untrue: the worker reads that very file out of the session in order
         /// to compile it, and then dropped it on the floor.
         library_source: Option<LibrarySource>,
+        /// The model's `experiment(StopTime = …)`, as Rumoca read it
+        /// (`CompilationResult::experiment_stop_time`), when finite and positive. The
+        /// window's stop time starts there; the run itself still takes the window's.
+        experiment_stop_time: Option<f64>,
     },
     /// A class opened by navigation: its qualified name and (on success) its
     /// resolved IR plus the DefIds it references, so navigation can continue.
@@ -1651,6 +1655,7 @@ fn panicked_compile(path: PathBuf, note: &str) -> FromWorker {
         flat: None,
         dae: None,
         library_source: None,
+        experiment_stop_time: None,
     }
 }
 
@@ -2529,6 +2534,9 @@ impl WorkerState {
         // **`t_end` is deliberately NOT taken from `experiment(StopTime)`**, nor is
         // `Interval` or `Solver`. `t_end` is HRW's own control — the caller passes it
         // from the UI — and letting an annotation win would make the Run button lie.
+        // (Since 2026-12-18 the window's slider *starts* at the declared StopTime,
+        // which the compile carries as `FromWorker::Compiled::experiment_stop_time`,
+        // and says so beside it; the run still takes the slider's value.)
         // Sampling and solver choice would churn every committed trace for no
         // teaching gain. Tolerance is the one that was blocking a station.
         //
@@ -3156,6 +3164,7 @@ impl WorkerState {
                     dae: None,
                     // Nothing was located, so there is no source to show.
                     library_source: None,
+                    experiment_stop_time: None,
                 };
             }
         };
@@ -3640,6 +3649,7 @@ impl WorkerState {
             compiled_flat,
             structural_frames,
             pre_lowering_sites,
+            experiment_stop_time,
         ) = match &model {
             None => {
                 // **Seven `Stage::err`s until 2026-08-25, which is seven claims that
@@ -3676,6 +3686,8 @@ impl WorkerState {
                     // same answer a smooth model gives, and the Events-stage
                     // outcome is what says the pipeline stopped at parse.
                     Vec::new(),
+                    // No compile, so no experiment annotation read.
+                    None,
                 )
             }
             Some(simple_name) => {
@@ -4227,6 +4239,14 @@ impl WorkerState {
                     Some(PhaseResult::Success(cr)) => Some(cr.flat.clone()),
                     _ => None,
                 };
+                // The model's `experiment(StopTime = …)`, as Rumoca read it: the window
+                // starts its stop time there (2026-12-18). Only a usable one.
+                let experiment_stop_time = match result {
+                    Some(PhaseResult::Success(cr)) => cr
+                        .experiment_stop_time
+                        .filter(|t| t.is_finite() && *t > 0.0),
+                    _ => None,
+                };
 
                 (
                     flatten,
@@ -4243,6 +4263,7 @@ impl WorkerState {
                     flat,
                     structural_frames,
                     pre_lowering_sites,
+                    experiment_stop_time,
                 )
             }
         };
@@ -4286,6 +4307,7 @@ impl WorkerState {
             construction_steps,
             resolved_references,
             library_source,
+            experiment_stop_time,
             flat: compiled_flat,
             dae: compiled_dae,
         }

@@ -118,7 +118,7 @@ impl HrwWindow {
                         (*SIM_T_END_RANGE.start(), *SIM_T_END_RANGE.end()),
                         0.1,
                         |this: &mut Self| &mut this.t_end_slider,
-                        |this: &mut Self, value| this.session.t_end = value,
+                        |this: &mut Self, value| this.choose_stop_time(value),
                         &self.t_end_slider,
                         cx,
                     ))
@@ -127,7 +127,11 @@ impl HrwWindow {
                             .debug_selector(|| "t-end-value".into())
                             .w(theme::size(44.0))
                             .child(format!("{:.1}", self.session.t_end)),
-                    ),
+                    )
+                    .children((self.t_end_from == StopTimeFrom::Model).then(|| {
+                        weak("from the model\u{2019}s experiment(StopTime)")
+                            .debug_selector(|| "t-end-from".into())
+                    })),
             )
             .child(together().child("tolerance").child(self.dropdown(
                 Menu::Tolerance,
@@ -137,5 +141,64 @@ impl HrwWindow {
                 choices,
                 cx,
             )))
+    }
+}
+
+/// Where the stop time on the slider came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopTimeFrom {
+    /// HRW's default, `DEFAULT_SIM_T_END`, or the last model's value kept.
+    Default,
+    /// The model's `experiment(StopTime = …)`, as Rumoca read it (2026-12-18).
+    Model,
+    /// The reader: the slider, a `simulate/<t>` link, or a walk's `t_end`.
+    Reader,
+}
+
+impl HrwWindow {
+    /// The reader set the stop time: a later compile of this model does not change it.
+    pub(super) fn choose_stop_time(&mut self, t_end: f64) {
+        self.session.t_end = t_end;
+        self.t_end_from = StopTimeFrom::Reader;
+    }
+
+    /// Where the stop time on the slider came from, for tests.
+    pub fn stop_time_from(&self) -> StopTimeFrom {
+        self.t_end_from
+    }
+
+    /// **A compile arrived: the stop time starts at the model's declared one**, unless
+    /// the reader chose one for this model. Before 2026-12-18 the slider ignored the
+    /// annotation, and Doug spent a walk on a 2 s run of a model meant to run for 50.
+    /// The run still takes the slider's value, which shows where it came from, so the
+    /// annotation never silently decides a run (`worker`'s reason for not reading it).
+    pub(super) fn take_model_stop_time(&mut self, declared: Option<f64>) {
+        if self.t_end_from == StopTimeFrom::Reader {
+            return;
+        }
+        match declared {
+            Some(t) => match hrw::links::refuse_stop_time(t) {
+                Some(_) => {
+                    let range = hrw::simulation_view::SIM_T_END_RANGE;
+                    self.notice = Some(format!(
+                        "The model declares experiment(StopTime = {t}), outside the {} to {} s \
+                         HRW can run, so the stop time stays at {} s",
+                        range.start(),
+                        range.end(),
+                        self.session.t_end
+                    ));
+                }
+                None => {
+                    self.session.t_end = t;
+                    self.t_end_from = StopTimeFrom::Model;
+                }
+            },
+            // The last model's annotation does not carry over to one that declares none.
+            None if self.t_end_from == StopTimeFrom::Model => {
+                self.session.t_end = hrw::worker::DEFAULT_SIM_T_END;
+                self.t_end_from = StopTimeFrom::Default;
+            }
+            None => {}
+        }
     }
 }

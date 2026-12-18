@@ -78,7 +78,7 @@ impl HrwWindow {
         if let Some(t_end) = walk.t_end {
             match hrw::links::refuse_stop_time(t_end) {
                 Some(why) => self.notice = Some(format!("the walk's t_end: {why}")),
-                None => self.session.t_end = t_end,
+                None => self.choose_stop_time(t_end),
             }
         }
         self.walking = Some(Walking {

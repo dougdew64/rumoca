@@ -37,7 +37,7 @@ impl HrwWindow {
     /// An entry that does `act` and closes the menu; disabled when `enabled` is false.
     fn entry(
         id: &'static str,
-        label: &'static str,
+        label: impl Into<SharedString>,
         keys: Option<&'static str>,
         enabled: bool,
         act: fn(&mut Self, &mut Window, &mut Context<Self>),
@@ -100,10 +100,12 @@ impl HrwWindow {
         ));
         file.push(Self::entry(
             "write-walk",
+            // The stop time is in the label, so the run a walk will be about is seen
+            // before minutes are spent on it.
             if self.writing_walk() {
-                "Writing a walk for this run\u{2026}"
+                "Writing a walk\u{2026}".to_owned()
             } else {
-                "Write a walk for this run"
+                format!("Write a walk for the run to t = {} s", self.session.t_end)
             },
             None,
             self.session.compiled.is_some() && !self.session.compiling && !self.writing_walk(),
