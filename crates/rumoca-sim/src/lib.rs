@@ -413,10 +413,16 @@ pub struct RunObservation {
     /// ended before a session existed: a model that terminated during
     /// initialization.
     pub trace_roles: Option<Vec<rumoca_solver::fmi_me::step_observation::MeTraceRole>>,
+    /// Every event the session entered Event Mode for, in order: its time, its
+    /// cause, and for a located crossing which root conditions crossed
+    /// ([`MeEventRecord`](rumoca_solver::fmi_me::step_observation::MeEventRecord)).
+    /// Reported on both integrators. `None` exactly when `trace_roles` is: with
+    /// no session finished, an empty list would claim a run with no events.
+    pub events: Option<Vec<rumoca_solver::fmi_me::step_observation::MeEventRecord>>,
 }
 
 /// [`simulate_prepared_runtime_with_optional_step_records`], also reporting
-/// the trace's row roles.
+/// the trace's row roles and the events the session entered Event Mode for.
 ///
 /// The same integrator choice and the same run; the observer is lent to the
 /// session after it exists and is handed only what the session already holds.
@@ -468,11 +474,13 @@ pub fn simulate_prepared_runtime_observed(
                 false,
             ),
         };
+    let events = recorder.take_events();
     let (steps, trace_roles) = recorder.into_parts();
     Ok((
         result,
         RunObservation {
             steps: backend_reports_steps.then_some(steps),
+            events: trace_roles.is_some().then_some(events),
             trace_roles,
         },
     ))

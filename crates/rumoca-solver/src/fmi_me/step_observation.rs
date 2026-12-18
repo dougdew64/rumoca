@@ -93,12 +93,44 @@ pub enum MeTraceRole {
     Settled,
 }
 
+/// One event the session entered Event Mode for, as it decided it.
+///
+/// Reported when the session is about to enter Event Mode, so a consumer can say
+/// *why* a trajectory jumps where it does: the cause, and for a located crossing
+/// which event indicators crossed, named by what each reads. Owned, because a
+/// consumer wants the events after the run.
+///
+/// Non-exhaustive: a later release may report more about an event.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct MeEventRecord {
+    /// The instant the event is applied at.
+    pub time: f64,
+    /// Why the session entered Event Mode.
+    pub cause: crate::fmi_me::MeEventCause,
+    /// For a located crossing, the positions in the runtime root-condition
+    /// vector (the Solve IR's `events.root_conditions` outputs) whose indicators
+    /// changed sign. Empty when no crossing was located: a time event, a basis
+    /// change, or an event the component asked for at the end of a step.
+    pub crossed_roots: Vec<usize>,
+    /// For a located crossing, the dynamic-time deadlines whose indicators
+    /// changed sign, by their position in the deadline rows.
+    pub crossed_deadlines: Vec<usize>,
+}
+
 /// Something that watches a simulation's accepted steps.
 ///
 /// `()` is the production implementation and its `observe` body is empty.
 pub trait MeStepObserver {
     /// Receive one fact. Must not panic, and cannot fail.
     fn observe(&mut self, event: MeStepEvent);
+
+    /// Receive one event, as the session is about to enter Event Mode for it.
+    /// The default ignores it, so an observer written before this method existed
+    /// is unchanged.
+    fn observe_event(&mut self, event: &MeEventRecord) {
+        let _ = event;
+    }
 
     /// Receive the role of every row of the published trace, once, when the
     /// session finishes, in row order.
@@ -134,6 +166,10 @@ impl<T: MeStepObserver + ?Sized> MeStepObserver for &mut T {
     fn observe_trace_roles(&mut self, roles: &[MeTraceRole]) {
         (**self).observe_trace_roles(roles);
     }
+
+    fn observe_event(&mut self, event: &MeEventRecord) {
+        (**self).observe_event(event);
+    }
 }
 
 /// One accepted step, owned, so it outlives the session that reported it.
@@ -168,6 +204,7 @@ impl MeStepRecord {
 pub struct MeStepRecorder {
     records: Vec<MeStepRecord>,
     trace_roles: Option<Vec<MeTraceRole>>,
+    events: Vec<MeEventRecord>,
 }
 
 impl MeStepRecorder {
@@ -205,6 +242,18 @@ impl MeStepRecorder {
     pub fn into_parts(self) -> (Vec<MeStepRecord>, Option<Vec<MeTraceRole>>) {
         (self.records, self.trace_roles)
     }
+
+    /// The events the session entered Event Mode for, in order.
+    #[must_use]
+    pub fn events(&self) -> &[MeEventRecord] {
+        &self.events
+    }
+
+    /// Take the events, leaving the recorder with none.
+    #[must_use]
+    pub fn take_events(&mut self) -> Vec<MeEventRecord> {
+        std::mem::take(&mut self.events)
+    }
 }
 
 impl MeStepObserver for MeStepRecorder {
@@ -224,6 +273,10 @@ impl MeStepObserver for MeStepRecorder {
 
     fn observe_trace_roles(&mut self, roles: &[MeTraceRole]) {
         self.trace_roles = Some(roles.to_vec());
+    }
+
+    fn observe_event(&mut self, event: &MeEventRecord) {
+        self.events.push(event.clone());
     }
 }
 
@@ -315,5 +368,26 @@ mod tests {
         let (steps, kept) = recorder.into_parts();
         assert!(steps.is_empty());
         assert_eq!(kept.as_deref(), Some(&roles[..]));
+    }
+
+    /// The recorder keeps each event it is given, in order, through a borrow; the
+    /// unit observer's default ignores them.
+    #[test]
+    fn the_recorder_keeps_the_events_through_a_borrow() {
+        let event = |time, roots: Vec<usize>| MeEventRecord {
+            time,
+            cause: crate::fmi_me::MeEventCause::StateEvent,
+            crossed_roots: roots,
+            crossed_deadlines: Vec::new(),
+        };
+        let mut recorder = MeStepRecorder::new();
+        let mut borrow = &mut recorder;
+        MeStepObserver::observe_event(&mut borrow, &event(0.45, vec![0]));
+        MeStepObserver::observe_event(&mut borrow, &event(0.45, vec![0]));
+        MeStepObserver::observe_event(&mut (), &event(1.0, vec![1]));
+        assert_eq!(recorder.events().len(), 2);
+        assert_eq!(recorder.events()[0].crossed_roots, [0]);
+        assert_eq!(recorder.take_events().len(), 2);
+        assert!(recorder.events().is_empty(), "taken");
     }
 }
