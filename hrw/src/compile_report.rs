@@ -221,6 +221,7 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         &compiled.references,
         simulation.as_ref(),
         walk.as_ref(),
+        None,
         out,
     )
 }
@@ -271,6 +272,7 @@ pub fn export_report(
         construction,
         references,
         simulation,
+        None,
         None,
         out,
     )
@@ -477,6 +479,7 @@ pub fn export_report_with_walk(
     references: &crate::source_mentions::SourceReferences,
     simulation: Option<&crate::simulation_view::ReportSimulation>,
     walk: Option<&Walk>,
+    start: Option<usize>,
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
     let mut data = page_data(
@@ -491,7 +494,7 @@ pub fn export_report_with_walk(
         simulation,
     );
     if let Some(walk) = walk {
-        attach_walk(&mut data, walk)?;
+        attach_walk_at(&mut data, walk, start)?;
     }
     let out = out.unwrap_or_else(|| {
         Path::new(crate::bridge::BRIDGE_DIR)
@@ -1429,6 +1432,20 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
         "question_html": walk.question.as_deref().map(prose_html),
         "stops": stops,
     });
+    Ok(())
+}
+
+/// [`attach_walk`], opening the page at stop `start` (from 0) rather than at the question:
+/// the stop the window was showing when it exported. A stop past the end is ignored.
+pub fn attach_walk_at(
+    data: &mut serde_json::Value,
+    walk: &Walk,
+    start: Option<usize>,
+) -> Result<(), String> {
+    attach_walk(data, walk)?;
+    if let Some(start) = start.filter(|i| *i < walk.stops.len()) {
+        data["walk"]["start"] = start.into();
+    }
     Ok(())
 }
 
@@ -2786,6 +2803,8 @@ const JS: &str = r#"
     walkView.prose.innerHTML = walk.question_html || '';
     walkView.next.addEventListener('click', () => showStop(walkAt + 1));
     walkView.prev.addEventListener('click', () => showStop(walkAt < 0 ? -1 : walkAt - 1));
+    // Exported from the window mid-walk: open at the stop that was on screen.
+    if (Number.isInteger(walk.start)) showStop(walk.start);
     // A source link in the prose (`walk_marks`, `[[src: …]]`): light its line in the
     // source panel, shown if it was hidden.
     walkView.prose.addEventListener('click', (ev) => {
@@ -5159,6 +5178,40 @@ pub(crate) mod tests {
             out["status3"], "Stop 2 of 2",
             "back from the first wraps to the last"
         );
+    }
+
+    /// A page exported from the window mid-walk opens at the stop the window showed, its
+    /// node marked, rather than at the question; a stop past the end is not kept.
+    #[test]
+    fn a_page_exported_mid_walk_opens_at_that_stop() {
+        let walk = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": ["equations", 0, "text"], "text": "First." },
+            { "stage": "flatten", "path": ["variables", "x"], "text": "Second." },
+        ]));
+        let mut past = follow_fixture();
+        attach_walk_at(&mut past, &walk, Some(2)).unwrap();
+        assert_eq!(past["walk"]["start"], serde_json::Value::Null);
+        let mut data = follow_fixture();
+        attach_walk_at(&mut data, &walk, Some(1)).unwrap();
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          await new Promise((r) => setTimeout(r, 20));
+          const panel = document.querySelector('.walk');
+          const current = document.querySelector('.current');
+          document.getElementById('test-result').textContent = JSON.stringify({
+            status: panel.querySelector('.walk-status').textContent,
+            prose: panel.querySelector('.walk-prose').textContent,
+            current: current ? current.dataset.path : null,
+          });
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["status"], "Stop 2 of 2");
+        assert_eq!(out["prose"], "Second.");
+        assert_eq!(out["current"], r#"["variables","x"]"#);
     }
 
     /// A report's data with a run and a source, for plot stops: `n` rises through 1 at

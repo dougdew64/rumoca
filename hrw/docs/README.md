@@ -85,6 +85,7 @@ on a tab showing 48 equations.
 | 👤 [`remote-wolfram.md`](remote-wolfram.md) | **Plan, untested:** using this machine's Wolfram / System Modeler from a session on another machine, via the MCP server over SSH. |
 | 👤 [`long-runs.md`](long-runs.md) | The MSL survey and the fidelity sweep, including the retry pass. **Never run the sweep unbounded.** |
 | 👤 [`updating-rumoca.md`](updating-rumoca.md) | Rebasing the `hrw` branch on upstream. |
+| [`walk-writing.md`](walk-writing.md) | How Claude writes a walk-through of a run unasked, and how a second pass reviews it; followed by the Claude the window starts (*File → Write a walk for this run*). Its worked example is [`walk-examples/bouncing-ball.json`](walk-examples/bouncing-ball.json), checked by a test against a real run. |
 | [`writing-a-lab.md`](writing-a-lab.md) | The keyboard-level mechanics of producing a lab — per-kind templates, the `hrw://` wiring a hub lab requires, and the edit/gate loop with its two traps. Split out of [`fixture-labs/README.md`](fixture-labs/README.md) on 2026-09-22 when that file hit its reading ceiling; **what a lab may *claim* stayed there.** |
 
 ## Live plans — delete when their work lands

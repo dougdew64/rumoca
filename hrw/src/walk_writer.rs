@@ -1,0 +1,554 @@
+//! **Walks Claude writes for the window, on request** (Doug, 2026-12-18).
+//!
+//! *File → Write a walk for this run* in the GPUI window asks for a walk-through of the
+//! model and run on screen. Nobody types a question and nobody chooses a file: the window
+//! saves what the walk is to be about in a **job folder**, starts a separate Claude in the
+//! background, and opens the walk when it is ready. Walk files are this module's business,
+//! not Doug's.
+//!
+//! A job folder, under `.hrw-bridge/walks/written/<Model>-<key>/`, holds:
+//!
+//! - `report.json` — the report's data (`compile_report::page_data`), run included: the
+//!   one source the walk is written from and checked against;
+//! - `source.mo` — the model's text, when the window has it;
+//! - `job.json` — the model's name, the stop time and the key;
+//! - `walk.json` — the walk, once written; `walk.draft.json`, the writer's own before the
+//!   review;
+//! - `write.log`, `review.log` — what each pass said;
+//! - `done.json` — written last, when the walk passed the review and the check.
+//!
+//! **The key is the model's name, its text, and the run's stop time and tolerance**, so a
+//! walk is written once per version of the model and its run, and asking again opens the
+//! one already written. Editing the model changes the key; the old walk stays with the
+//! old text, where it is still true.
+//!
+//! **Two passes, each a headless `claude -p`** following `docs/walk-writing.md`: one
+//! writes the walk, a second rereads every sentence against `report.json` and removes or
+//! hedges what the data does not show. After each, the walk is checked here
+//! ([`check_dir`]): every place resolves and every number is read from the run
+//! (`compile_report::check_walk`). **The check proves the numbers, lines and links, not the
+//! sentences**; the review is what the sentences get, and the window says so.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use crate::compile_report::{ProseForm, check_walk, read_walk};
+
+/// The folder under `.hrw-bridge/walks/` that written walks' job folders live in.
+pub const WRITTEN: &str = "written";
+
+/// How long one pass may take before it is stopped. A pass that hangs would otherwise
+/// leave "Writing a walk…" on screen for ever.
+pub const PASS_LIMIT: Duration = Duration::from_secs(20 * 60);
+
+/// An executable used in place of Claude, for tests: it is run as
+/// `<exe> <pass> <job folder> <checker>`, where `pass` is `write` or `review`.
+pub const WRITER_ENV: &str = "HRW_WALK_WRITER";
+
+/// **The key of a walk**: what it is about. FNV-1a over the model's name, its text, and
+/// the run's stop time and tolerance, as 16 hex digits. FNV rather than std's hasher,
+/// whose output may change between Rust releases, which would orphan every written walk.
+pub fn key(model: &str, source_text: Option<&str>, t_end: f64, tolerance: Option<f64>) -> String {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut eat = |bytes: &[u8]| {
+        for byte in bytes {
+            hash ^= u64::from(*byte);
+            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        // A separator, so ("ab", "c") and ("a", "bc") differ.
+        hash ^= 0xff;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    };
+    eat(model.as_bytes());
+    eat(source_text.unwrap_or_default().as_bytes());
+    eat(&t_end.to_bits().to_le_bytes());
+    eat(&tolerance.map_or(u64::MAX, f64::to_bits).to_le_bytes());
+    format!("{hash:016x}")
+}
+
+/// One walk to be written, or already written: its job folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Job {
+    pub model: String,
+    pub key: String,
+    pub dir: PathBuf,
+}
+
+impl Job {
+    /// The job for a model and run, under the bridge folder `bridge`.
+    pub fn new(
+        bridge: &Path,
+        model: &str,
+        source_text: Option<&str>,
+        t_end: f64,
+        tolerance: Option<f64>,
+    ) -> Self {
+        let key = key(model, source_text, t_end, tolerance);
+        let dir = bridge
+            .join("walks")
+            .join(WRITTEN)
+            .join(format!("{model}-{key}"));
+        Self {
+            model: model.to_owned(),
+            key,
+            dir,
+        }
+    }
+
+    pub fn walk_file(&self) -> PathBuf {
+        self.dir.join("walk.json")
+    }
+
+    /// Whether the walk was written, reviewed and checked: `done.json` is written last.
+    pub fn done(&self) -> bool {
+        self.dir.join("done.json").is_file() && self.walk_file().is_file()
+    }
+
+    /// **Save what the walk is about**: the report's data, the source, and the job's
+    /// description. Anything from an earlier attempt that did not finish is removed, so
+    /// the writer starts from nothing.
+    pub fn prepare(
+        &self,
+        data: &serde_json::Value,
+        source_text: Option<&str>,
+        t_end: f64,
+    ) -> Result<(), String> {
+        if self.dir.exists() {
+            std::fs::remove_dir_all(&self.dir)
+                .map_err(|e| format!("clear {}: {e}", self.dir.display()))?;
+        }
+        std::fs::create_dir_all(&self.dir)
+            .map_err(|e| format!("create {}: {e}", self.dir.display()))?;
+        let write = |name: &str, text: &str| {
+            let file = self.dir.join(name);
+            std::fs::write(&file, text).map_err(|e| format!("write {}: {e}", file.display()))
+        };
+        write("report.json", &data.to_string())?;
+        if let Some(text) = source_text {
+            write("source.mo", text)?;
+        }
+        let job = serde_json::json!({
+            "model": self.model,
+            "key": self.key,
+            "t_end": t_end,
+            "has_source": source_text.is_some(),
+        });
+        write(
+            "job.json",
+            &serde_json::to_string_pretty(&job).unwrap_or_default(),
+        )
+    }
+}
+
+/// **Check the walk in a job folder** against the folder's report, as the page and the
+/// window will: every stop resolves, every mark reads. Both prose forms are rendered, so a
+/// walk that opens in the window also exports. Returns the number of stops.
+///
+/// A written walk may not name a stop time: it is about the run it was written from, and a
+/// `t_end` would have the window start another.
+pub fn check_dir(dir: &Path) -> Result<usize, String> {
+    let report = dir.join("report.json");
+    let data: serde_json::Value = std::fs::read_to_string(&report)
+        .map_err(|e| format!("read {}: {e}", report.display()))
+        .and_then(|text| {
+            serde_json::from_str(&text).map_err(|e| format!("{}: {e}", report.display()))
+        })?;
+    let walk = read_walk(&dir.join("walk.json"))?;
+    if walk.t_end.is_some() {
+        return Err(
+            "the walk names a `t_end`: a written walk is about the run in report.json, so \
+             leave it out"
+                .to_owned(),
+        );
+    }
+    check_walk(&data, &data["simulation"], &walk, ProseForm::Markdown)?;
+    let stops = check_walk(&data, &data["simulation"], &walk, ProseForm::Html)?;
+    Ok(stops.len())
+}
+
+/// What writes the walks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Writer {
+    /// Claude Code's command line, run headless.
+    Claude(PathBuf),
+    /// A stand-in (`HRW_WALK_WRITER`), for tests.
+    Stand(PathBuf),
+}
+
+/// **Find what writes the walks**: `HRW_WALK_WRITER` if set; else `claude` on the PATH;
+/// else the one Claude Code's VS Code extension carries, newest version first. The
+/// extension installs no `claude` on the PATH, which is why its own is looked for.
+pub fn find_writer() -> Result<Writer, String> {
+    if let Some(stand) = std::env::var_os(WRITER_ENV) {
+        return Ok(Writer::Stand(PathBuf::from(stand)));
+    }
+    let exe = if cfg!(windows) {
+        "claude.exe"
+    } else {
+        "claude"
+    };
+    if let Some(path) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path) {
+            let candidate = dir.join(exe);
+            if candidate.is_file() {
+                return Ok(Writer::Claude(candidate));
+            }
+        }
+    }
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+    if let Some(home) = home {
+        let extensions = PathBuf::from(home).join(".vscode").join("extensions");
+        if let Some(claude) = newest_extension_claude(&extensions, exe) {
+            return Ok(Writer::Claude(claude));
+        }
+    }
+    Err(
+        "no Claude to write the walk: `claude` is not on the PATH, and Claude Code's VS Code \
+         extension was not found under ~/.vscode/extensions"
+            .to_owned(),
+    )
+}
+
+/// The `claude` inside the newest `anthropic.claude-code-<version>-<platform>` folder.
+fn newest_extension_claude(extensions: &Path, exe: &str) -> Option<PathBuf> {
+    let mut found: Vec<(Vec<u64>, PathBuf)> = std::fs::read_dir(extensions)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let rest = name.strip_prefix("anthropic.claude-code-")?;
+            let version: Vec<u64> = rest
+                .split('-')
+                .next()?
+                .split('.')
+                .map(|part| part.parse().ok())
+                .collect::<Option<_>>()?;
+            let claude = entry
+                .path()
+                .join("resources")
+                .join("native-binary")
+                .join(exe);
+            claude.is_file().then_some((version, claude))
+        })
+        .collect();
+    found.sort();
+    found.pop().map(|(_, claude)| claude)
+}
+
+/// The two passes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pass {
+    Write,
+    Review,
+}
+
+impl Pass {
+    pub fn name(self) -> &'static str {
+        match self {
+            Pass::Write => "write",
+            Pass::Review => "review",
+        }
+    }
+
+    /// What the pass's Claude is asked. The method is the guide's; this names the files.
+    fn prompt(self, dir: &Path, checker: &Path) -> String {
+        let guide = crate::manifest_path!("docs", "walk-writing.md");
+        let dir = dir.display();
+        let check = format!("{} --check-walk {dir}", checker.display());
+        match self {
+            Pass::Write => format!(
+                "Write a walk-through for the run in the job folder {dir}, following {guide} \
+                 (read it first, all of it). Write the walk to {dir}/walk.json and run \
+                 `{check}` until it passes. Change no other file. End with one line saying \
+                 what the walk is about."
+            ),
+            Pass::Review => format!(
+                "Review the walk-through {dir}/walk.json, following the section *The review \
+                 pass* of {guide} (read the whole guide first). Check every sentence against \
+                 {dir}/report.json and {dir}/source.mo; remove or hedge whatever they do not \
+                 show. Then run `{check}` until it passes. Change no other file. End with one \
+                 line per sentence you changed, saying why."
+            ),
+        }
+    }
+
+    /// The command for this pass.
+    fn command(self, writer: &Writer, dir: &Path, checker: &Path) -> Command {
+        match writer {
+            Writer::Stand(exe) => {
+                let mut command = Command::new(exe);
+                command.arg(self.name()).arg(dir).arg(checker);
+                command
+            }
+            Writer::Claude(claude) => {
+                let hrw = Path::new(env!("CARGO_MANIFEST_DIR"));
+                let repo = hrw.parent().unwrap_or(hrw);
+                // Reading anywhere in the repository; writing only in the job folder; and
+                // two commands, the checker and jq for the large report.
+                let dir_rule = format!("/{}/**", dir.display());
+                let mut command = Command::new(claude);
+                command
+                    .current_dir(hrw)
+                    .arg("-p")
+                    .arg(self.prompt(dir, checker))
+                    .arg("--permission-mode")
+                    .arg("dontAsk")
+                    .arg("--add-dir")
+                    .arg(repo)
+                    .arg(dir)
+                    .arg("--strict-mcp-config")
+                    .arg("--no-session-persistence")
+                    .arg("--allowedTools")
+                    .arg("Read")
+                    .arg("Grep")
+                    .arg("Glob")
+                    // An Edit rule covers every file-writing tool; a Write rule is ignored.
+                    .arg(format!("Edit({dir_rule})"))
+                    .arg("Bash(jq:*)")
+                    .arg(format!("Bash({} --check-walk:*)", checker.display()));
+                command
+            }
+        }
+    }
+}
+
+/// **Write the walk for a prepared job**: the write pass, then the review pass, each
+/// checked; `done.json` is written only when both passed. `checker` is an executable that
+/// takes `--check-walk <job folder>` (the GPUI window's own). Blocks for minutes: call it
+/// off the window's thread.
+pub fn write(job: &Job, writer: &Writer, checker: &Path) -> Result<PathBuf, String> {
+    run_pass(Pass::Write, job, writer, checker)?;
+    let walk = job.walk_file();
+    let draft = job.dir.join("walk.draft.json");
+    std::fs::copy(&walk, &draft).map_err(|e| format!("keep the draft: {e}"))?;
+    run_pass(Pass::Review, job, writer, checker)?;
+    let done = serde_json::json!({ "reviewed": true });
+    std::fs::write(job.dir.join("done.json"), done.to_string())
+        .map_err(|e| format!("write done.json: {e}"))?;
+    Ok(walk)
+}
+
+/// Run one pass, its output to `<pass>.log`, and check the walk it left.
+fn run_pass(pass: Pass, job: &Job, writer: &Writer, checker: &Path) -> Result<(), String> {
+    let log_file = job.dir.join(format!("{}.log", pass.name()));
+    let log = std::fs::File::create(&log_file)
+        .map_err(|e| format!("create {}: {e}", log_file.display()))?;
+    let err = log
+        .try_clone()
+        .map_err(|e| format!("{}: {e}", log_file.display()))?;
+    let mut child = pass
+        .command(writer, &job.dir, checker)
+        .stdin(Stdio::null())
+        .stdout(log)
+        .stderr(err)
+        .spawn()
+        .map_err(|e| format!("the {} pass did not start: {e}", pass.name()))?;
+    let started = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if started.elapsed() > PASS_LIMIT => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "the {} pass took longer than {} minutes and was stopped (its log: {})",
+                    pass.name(),
+                    PASS_LIMIT.as_secs() / 60,
+                    log_file.display()
+                ));
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(500)),
+            Err(e) => return Err(format!("the {} pass: {e}", pass.name())),
+        }
+    };
+    if !status.success() {
+        return Err(format!(
+            "the {} pass failed ({status}); its log: {}",
+            pass.name(),
+            log_file.display()
+        ));
+    }
+    check_dir(&job.dir).map(|_| ()).map_err(|problem| {
+        format!(
+            "after the {} pass the walk does not check: {problem} (log: {})",
+            pass.name(),
+            log_file.display()
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_changes_with_the_text_and_the_run_but_not_otherwise() {
+        let k = key("M", Some("model M end M;"), 2.0, None);
+        assert_eq!(k, key("M", Some("model M end M;"), 2.0, None));
+        assert_eq!(k.len(), 16);
+        assert_ne!(k, key("M", Some("model M  end M;"), 2.0, None));
+        assert_ne!(k, key("M", Some("model M end M;"), 3.0, None));
+        assert_ne!(k, key("M", Some("model M end M;"), 2.0, Some(1e-6)));
+        assert_ne!(k, key("N", Some("model M end M;"), 2.0, None));
+        // The separator: the fields do not run into each other.
+        assert_ne!(
+            key("ab", Some("c"), 1.0, None),
+            key("a", Some("bc"), 1.0, None)
+        );
+    }
+
+    #[test]
+    fn the_newest_extension_carries_the_claude_used() {
+        let root = std::env::temp_dir().join(format!("hrw-walk-writer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for version in ["2.1.9", "2.1.10", "2.0.99"] {
+            let bin = root
+                .join(format!("anthropic.claude-code-{version}-linux-x64"))
+                .join("resources")
+                .join("native-binary");
+            std::fs::create_dir_all(&bin).unwrap();
+            std::fs::write(bin.join("claude"), "").unwrap();
+        }
+        // A newer one with no binary in it is passed over, as is another extension.
+        std::fs::create_dir_all(root.join("anthropic.claude-code-3.0.0-linux-x64")).unwrap();
+        std::fs::create_dir_all(root.join("someone.else-9.9.9")).unwrap();
+        let found = newest_extension_claude(&root, "claude").expect("one is found");
+        assert!(
+            found.to_string_lossy().contains("claude-code-2.1.10-"),
+            "numeric order, not text order: {}",
+            found.display()
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_job_saves_its_report_and_a_walk_is_checked_against_it() {
+        let bridge = std::env::temp_dir().join(format!("hrw-walk-job-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bridge);
+        let job = Job::new(&bridge, "Tiny", Some("model Tiny end Tiny;"), 1.0, None);
+        assert!(job.dir.ends_with(format!("walks/written/Tiny-{}", job.key)));
+        let data = serde_json::json!({
+            "stages": [{ "key": "dae", "name": "DAE", "value": { "x": 1 } }],
+            "simulation": { "simulated": false },
+        });
+        job.prepare(&data, Some("model Tiny end Tiny;"), 1.0)
+            .unwrap();
+        assert!(job.dir.join("source.mo").is_file());
+        assert!(!job.done());
+        // No walk yet: the check says so.
+        assert!(check_dir(&job.dir).is_err());
+        let walk = |stops: serde_json::Value, t_end: Option<f64>| {
+            let mut walk = serde_json::json!({ "title": "t", "stops": stops });
+            if let Some(t) = t_end {
+                walk["t_end"] = t.into();
+            }
+            std::fs::write(job.walk_file(), walk.to_string()).unwrap();
+        };
+        walk(
+            serde_json::json!([{ "stage": "dae", "path": ["x"], "text": "x" }]),
+            None,
+        );
+        assert_eq!(check_dir(&job.dir), Ok(1));
+        walk(
+            serde_json::json!([{ "stage": "dae", "path": ["y"], "text": "y" }]),
+            None,
+        );
+        assert!(
+            check_dir(&job.dir)
+                .unwrap_err()
+                .contains("does not resolve")
+        );
+        walk(
+            serde_json::json!([{ "stage": "dae", "path": ["x"], "text": "x" }]),
+            Some(2.0),
+        );
+        assert!(check_dir(&job.dir).unwrap_err().contains("t_end"));
+        // Preparing again starts from nothing.
+        job.prepare(&data, None, 1.0).unwrap();
+        assert!(!job.walk_file().exists() && !job.dir.join("source.mo").exists());
+        let _ = std::fs::remove_dir_all(&bridge);
+    }
+
+    /// **The real writer, by hand**: both passes of Claude on a prepared job folder,
+    /// checked with the GPUI window's `--check-walk`. Costs minutes and Claude usage, so
+    /// it is ignored unless asked for:
+    /// `HRW_REAL_WALK_JOB=<job folder> cargo test -p hrw --lib real_writer -- --ignored`
+    /// (with `hrw/gpui` built, `cargo build` there).
+    #[test]
+    #[ignore]
+    fn real_writer() {
+        let dir = PathBuf::from(std::env::var_os("HRW_REAL_WALK_JOB").expect("HRW_REAL_WALK_JOB"));
+        let model = dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.rsplit_once('-'))
+            .map_or("Model", |(m, _)| m)
+            .to_owned();
+        let job = Job {
+            model,
+            key: String::new(),
+            dir,
+        };
+        let checker = Path::new(env!("CARGO_MANIFEST_DIR")).join("gpui/target/debug/hrw-gpui");
+        let writer = find_writer().expect("a writer");
+        let started = Instant::now();
+        let written = write(&job, &writer, &checker);
+        eprintln!("{:?} after {:?}", written, started.elapsed());
+        assert!(written.is_ok());
+    }
+
+    /// The passes, run by a stand-in writer: `done.json` comes only after both, and a pass
+    /// that leaves a walk failing the check is reported, never silently accepted.
+    #[cfg(unix)]
+    #[test]
+    fn both_passes_must_leave_a_walk_that_checks() {
+        use std::os::unix::fs::PermissionsExt;
+        let bridge = std::env::temp_dir().join(format!("hrw-walk-pass-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bridge);
+        std::fs::create_dir_all(&bridge).unwrap();
+        let data = serde_json::json!({
+            "stages": [{ "key": "dae", "name": "DAE", "value": { "x": 1 } }],
+            "simulation": { "simulated": false },
+        });
+        // `write` writes a good walk; `review` puts in the folder's `review-walk.json`.
+        let stand = bridge.join("stand.sh");
+        std::fs::write(
+            &stand,
+            "#!/bin/sh\n\
+             if [ \"$1\" = write ]; then cp \"$2/write-walk.json\" \"$2/walk.json\"; \
+             else cp \"$2/review-walk.json\" \"$2/walk.json\"; fi\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&stand, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let writer = Writer::Stand(stand);
+        let checker = Path::new("/bin/true");
+
+        let good = Job::new(&bridge, "Good", None, 1.0, None);
+        good.prepare(&data, None, 1.0).unwrap();
+        let walk_at = |path: &str| {
+            serde_json::json!({
+                "title": "t", "stops": [{ "stage": "dae", "path": [path], "text": "x" }],
+            })
+            .to_string()
+        };
+        std::fs::write(good.dir.join("write-walk.json"), walk_at("x")).unwrap();
+        std::fs::write(good.dir.join("review-walk.json"), walk_at("x")).unwrap();
+        assert_eq!(write(&good, &writer, checker), Ok(good.walk_file()));
+        assert!(good.done());
+        assert!(good.dir.join("walk.draft.json").is_file());
+        assert!(good.dir.join("write.log").is_file() && good.dir.join("review.log").is_file());
+
+        let bad = Job::new(&bridge, "Bad", None, 1.0, None);
+        bad.prepare(&data, None, 1.0).unwrap();
+        std::fs::write(bad.dir.join("write-walk.json"), walk_at("x")).unwrap();
+        std::fs::write(bad.dir.join("review-walk.json"), walk_at("nowhere")).unwrap();
+        let problem = write(&bad, &writer, checker).unwrap_err();
+        assert!(
+            problem.contains("after the review pass") && problem.contains("does not resolve"),
+            "{problem}"
+        );
+        assert!(!bad.done());
+        let _ = std::fs::remove_dir_all(&bridge);
+    }
+}

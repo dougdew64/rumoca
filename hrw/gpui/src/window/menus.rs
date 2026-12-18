@@ -99,6 +99,18 @@ impl HrwWindow {
             cx,
         ));
         file.push(Self::entry(
+            "write-walk",
+            if self.writing_walk() {
+                "Writing a walk for this run\u{2026}"
+            } else {
+                "Write a walk for this run"
+            },
+            None,
+            self.session.compiled.is_some() && !self.session.compiling && !self.writing_walk(),
+            |this, _, cx| this.write_walk(cx),
+            cx,
+        ));
+        file.push(Self::entry(
             "export-report",
             "Export compilation report",
             None,

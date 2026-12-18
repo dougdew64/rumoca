@@ -3469,3 +3469,121 @@ fn a_view_with_nothing_to_publish_is_not_named_as_published() {
     assert_eq!(shown["sub_view"], "Tree");
     assert_eq!(shown["view_published"], Value::Null, "{shown}");
 }
+
+/// *File → Write a walk for this run*, with a stand-in for Claude: with no run, the run
+/// comes first; then the walk is written in the background, opens when ready, and is said
+/// to be checked but not proven. Asked again, the one written opens rather than another
+/// being written. Export carries the open walk and the stop on screen. Must-fire: a writer
+/// that leaves a walk which does not check is reported, and nothing opens.
+#[cfg(unix)]
+#[test]
+fn a_walk_is_written_for_the_run_and_opens_when_ready() {
+    use hrw::walk_writer::Writer;
+    use std::os::unix::fs::PermissionsExt;
+    let mut app = app(91);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    // The stand-in copies one of two walks into the job folder, whichever this test says.
+    let scratch = std::env::temp_dir().join(format!("hrw-gpui-writer-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).unwrap();
+    let good = serde_json::json!({
+        "title": "Written",
+        "stops": [
+            { "stage": "flatten", "path": ["variables", "h"], "text": "h starts at {{at(h, start)}}." },
+            { "stage": "simulation", "plot": { "show": ["v"], "from": "start", "to": "event(1)" },
+              "text": "v until the first event." },
+        ],
+    });
+    let bad = serde_json::json!({
+        "title": "Wrong", "stops": [{ "stage": "flatten", "path": ["nowhere"], "text": "x" }],
+    });
+    std::fs::write(scratch.join("good.json"), good.to_string()).unwrap();
+    std::fs::write(scratch.join("bad.json"), bad.to_string()).unwrap();
+    let chosen = scratch.join("chosen");
+    let stand = scratch.join("writer.sh");
+    std::fs::write(
+        &stand,
+        format!(
+            "#!/bin/sh\ncp \"{}/$(cat {})\" \"$2/walk.json\"\n",
+            scratch.display(),
+            chosen.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&stand, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(&chosen, "good.json").unwrap();
+    let jobs = scratch.join("bridge");
+    view.update(cx, |w, _| {
+        w.use_walk_writer(Writer::Stand(stand.clone()), jobs.clone())
+    });
+    let notice = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
+    };
+
+    click(cx, "menu:File");
+    click(cx, "menu-item:write-walk");
+    assert!(
+        view.read_with(cx, |w, _| w.session.run == Run::Going),
+        "the run first"
+    );
+    assert!(notice(cx).contains("when it ends"), "{}", notice(cx));
+    let file = specimen("BouncingBall");
+    let path = file.clone();
+    let result = deep(move || {
+        hrw::worker::simulate_specimen(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
+    });
+    view.update(cx, |w, cx| {
+        w.hear_last(FromWorker::Simulated { path, result }, cx)
+    });
+    cx.run_until_parked();
+    assert!(
+        view.read_with(cx, |w, _| w.writing_walk()),
+        "{}",
+        notice(cx)
+    );
+    assert!(notice(cx).contains("in the background"), "{}", notice(cx));
+    until(cx, "the walk", |cx| {
+        view.read_with(cx, |w, _| {
+            matches!(w.walk_state(), Some((WalkState::Ready(_), _)))
+        })
+    });
+    assert!(!view.read_with(cx, |w, _| w.writing_walk()));
+    assert!(notice(cx).contains("not proven"), "{}", notice(cx));
+    assert_eq!(walk_stops(&view, cx).len(), 2);
+    inside(cx, "left", "walk", "the written walk's panel");
+    // Export carries it, at the stop on screen.
+    click(cx, "button:walk-next");
+    click(cx, "button:walk-next");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.exported_walk()),
+        Some(("Written".to_owned(), Some(1)))
+    );
+
+    // Asked again: the walk written is opened, and nothing is written.
+    std::fs::write(&chosen, "bad.json").unwrap();
+    view.update(cx, |w, cx| w.close_walk(cx));
+    click(cx, "menu:File");
+    click(cx, "menu-item:write-walk");
+    cx.run_until_parked();
+    assert!(notice(cx).contains("written earlier"), "{}", notice(cx));
+    assert!(!view.read_with(cx, |w, _| w.writing_walk()));
+    assert_eq!(walk_stops(&view, cx).len(), 2);
+
+    // Its job folder removed, it is written again, and this writer's walk does not check.
+    std::fs::remove_dir_all(jobs.join("walks")).unwrap();
+    view.update(cx, |w, cx| w.close_walk(cx));
+    click(cx, "menu:File");
+    click(cx, "menu-item:write-walk");
+    until(cx, "the refusal", |cx| {
+        notice(cx).contains("was not written")
+    });
+    assert!(notice(cx).contains("does not resolve"), "{}", notice(cx));
+    assert!(
+        view.read_with(cx, |w, _| w.walk_state().is_none()),
+        "nothing opened"
+    );
+    let _ = std::fs::remove_dir_all(&scratch);
+}

@@ -163,6 +163,7 @@ pub mod test_support;
 pub mod timing;
 pub mod tree_facts;
 pub mod walk_marks;
+pub mod walk_writer;
 pub mod worker;
 
 /// Headless UI tests (`docs/verification-plan.md` item 2). Test-only: the

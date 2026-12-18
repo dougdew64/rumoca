@@ -140,6 +140,16 @@ impl HrwWindow {
         cx.notify();
     }
 
+    /// The walk an export carries, and the stop on screen (from 0): only a walk whose
+    /// every stop resolved, since the page refuses any other.
+    pub(super) fn walk_for_export(&self) -> Option<(Walk, Option<usize>)> {
+        let walking = self.walking.as_ref()?;
+        match walking.state {
+            WalkState::Ready(_) => Some((walking.walk.clone(), walking.at)),
+            _ => None,
+        }
+    }
+
     /// Where the walk's check stands, and the stop on screen, for tests.
     pub fn walk_state(&self) -> Option<(&WalkState, Option<usize>)> {
         self.walking.as_ref().map(|w| (&w.state, w.at))

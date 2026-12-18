@@ -634,7 +634,11 @@ the next phase touches — is procedure and lives there.
 > VS Code tab. **The GPUI window shows the same walks** (2026-12-17: File → Open
 > walk-through…, or `cargo run -- <Model.mo> --walk <walk.json>`), checked by the same
 > `compile_report::check_walk`, in a panel above the source; `WALK=<file>` makes `shot`
-> draw each stop. **The guide** (`docs/ideas.md` #94) has begun: chapters in `docs/guide/*.md`, their
+> draw each stop. **Since 2026-12-18 Doug gets walks with one click**: *File → Write a walk
+> for this run* starts a headless Claude that follows [`docs/walk-writing.md`](docs/walk-writing.md),
+> a second pass reviews it, and the window opens it (`src/walk_writer.rs`); Export carries
+> the open walk to the report at the stop on screen. Questions about a walk are asked in the
+> chat, never in the window. **The guide** (`docs/ideas.md` #94) has begun: chapters in `docs/guide/*.md`, their
 > example walks in `docs/guide/examples/`, rendered by `hrw --guide [chapter] [--open]`
 > (`src/guide.rs`), which refuses a chapter whose code links or example stops do not resolve.
 > **Claude can see a page**

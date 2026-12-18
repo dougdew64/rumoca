@@ -1,6 +1,7 @@
 //! HRW's native window. From `hrw/gpui`: `cargo run`, or `cargo run -- <Model.mo>` to
 //! open a model at once, and `cargo run -- <Model.mo> --walk <walk.json>` to open a
-//! walk-through of it too.
+//! walk-through of it too. `--check-walk <job folder>` opens no window: it checks the walk
+//! Claude is writing there (`hrw::walk_writer`) and says what failed.
 
 use std::path::PathBuf;
 
@@ -9,9 +10,29 @@ use gpui::{
 };
 use hrw_gpui::window::{HrwWindow, bind_keys};
 
-const USAGE: &str = "usage: hrw-gpui [<Model.mo>] [--walk <walk.json>]";
+const USAGE: &str =
+    "usage: hrw-gpui [<Model.mo>] [--walk <walk.json>]\n       hrw-gpui --check-walk <job folder>";
 
 fn main() {
+    // The checker the walk writer's Claude runs, with no window: this program is the one
+    // whose window will open the walk, so its check is the window's.
+    let all: Vec<_> = std::env::args_os().skip(1).collect();
+    if all.first().is_some_and(|a| a == "--check-walk") {
+        let [_, dir] = all.as_slice() else {
+            eprintln!("hrw-gpui: --check-walk needs one job folder\n{USAGE}");
+            std::process::exit(2);
+        };
+        match hrw::walk_writer::check_dir(std::path::Path::new(dir)) {
+            Ok(stops) => {
+                println!("The walk checks: {stops} stops, every place, number and link resolved.");
+                std::process::exit(0);
+            }
+            Err(problem) => {
+                println!("{problem}");
+                std::process::exit(1);
+            }
+        }
+    }
     // The model is the one argument that is not `--walk` or its file.
     let mut first = None;
     let mut walk = None;
