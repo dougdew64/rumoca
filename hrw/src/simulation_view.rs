@@ -299,10 +299,56 @@ pub fn to_json(sim: Option<&ReportSimulation>, not_run: Option<&str>) -> Value {
     })
 }
 
+/// **The vertical span that fits some curves inside a time window**, padded by 5 %: what
+/// a walk's plot stop sets, so the y-axis fits the curves the stop is about over the
+/// times it looks at (Doug, 2026-12-17), not over the whole run. The report's page fits
+/// the same way (`report_plot`'s `fitY`). Samples that are `None` are skipped; with no
+/// spread, the span is one either side of the value.
+pub fn fitted_span<'a>(
+    times: &[f64],
+    curves: impl IntoIterator<Item = &'a [Option<f64>]>,
+    from: f64,
+    to: f64,
+) -> (f64, f64) {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for values in curves {
+        for (t, v) in times.iter().zip(values) {
+            if let Some(v) = v
+                && (from..=to).contains(t)
+            {
+                lo = lo.min(*v);
+                hi = hi.max(*v);
+            }
+        }
+    }
+    if lo >= hi {
+        let middle = if lo.is_finite() { lo } else { 0.0 };
+        return (middle - 1.0, middle + 1.0);
+    }
+    let pad = (hi - lo) * 0.05;
+    (lo - pad, hi + pad)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::plot_labels::StepRow;
+
+    /// Only the samples inside the window count, and a flat or empty window still gets a
+    /// span to draw in.
+    #[test]
+    fn a_span_fits_the_curves_inside_the_window() {
+        let times = [0.0, 1.0, 2.0, 3.0];
+        let a = [Some(0.0), Some(10.0), Some(20.0), Some(1000.0)];
+        let b = [Some(5.0), None, Some(-10.0), Some(0.0)];
+        let (lo, hi) = fitted_span(&times, [&a[..], &b[..]], 1.0, 2.0);
+        assert!(
+            (lo - -11.5).abs() < 1e-9 && (hi - 21.5).abs() < 1e-9,
+            "{lo} {hi}"
+        );
+        assert_eq!(fitted_span(&times, [&a[..]], 0.0, 0.5), (-1.0, 1.0));
+        assert_eq!(fitted_span(&times, [&a[..]], 9.0, 10.0), (-1.0, 1.0));
+    }
 
     fn data(steps: Vec<StepRow>) -> SimData {
         SimData {

@@ -631,7 +631,10 @@ the next phase touches — is procedure and lives there.
 > embedded source panel. **A report can carry a walk-through** (`--walk <file.json>`,
 > `compile_report::Walk`): stops Claude writes in answer to a question, each a stage and path
 > checked to resolve before the page is written, stepped with ◀ ▶; `--open` shows it in a
-> VS Code tab. **The guide** (`docs/ideas.md` #94) has begun: chapters in `docs/guide/*.md`, their
+> VS Code tab. **The GPUI window shows the same walks** (2026-12-17: File → Open
+> walk-through…, or `cargo run -- <Model.mo> --walk <walk.json>`), checked by the same
+> `compile_report::check_walk`, in a panel above the source; `WALK=<file>` makes `shot`
+> draw each stop. **The guide** (`docs/ideas.md` #94) has begun: chapters in `docs/guide/*.md`, their
 > example walks in `docs/guide/examples/`, rendered by `hrw --guide [chapter] [--open]`
 > (`src/guide.rs`), which refuses a chapter whose code links or example stops do not resolve.
 > **Claude can see a page**

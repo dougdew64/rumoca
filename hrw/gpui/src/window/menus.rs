@@ -91,6 +91,14 @@ impl HrwWindow {
             cx,
         ));
         file.push(Self::entry(
+            "open-walk",
+            "Open walk-through\u{2026}",
+            None,
+            true,
+            |this, _, cx| this.choose_walk(cx),
+            cx,
+        ));
+        file.push(Self::entry(
             "export-report",
             "Export compilation report",
             None,

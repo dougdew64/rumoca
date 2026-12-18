@@ -2819,6 +2819,26 @@ pub fn navigate<'a>(root: &'a Value, path: &[Seg]) -> Option<&'a Value> {
     Some(cur)
 }
 
+/// **A path as the report's page spells it** (object keys, and array indices as decimal
+/// strings: `compile_report::value_at`) **as segments**, decided by what each step meets
+/// in `root`: an index into an array, a key into an object. `None` when a step is missing,
+/// never a nearby node. A walk's stops are written this way, and HRW's window needs them
+/// as [`Seg`]s to open its trees.
+pub fn segs_of(root: &Value, steps: &[String]) -> Option<Vec<Seg>> {
+    let mut cur = root;
+    let mut segs = Vec::with_capacity(steps.len());
+    for step in steps {
+        let seg = match cur {
+            Value::Array(_) => Seg::Index(step.parse().ok()?),
+            Value::Object(_) => Seg::Key(step.clone()),
+            _ => return None,
+        };
+        cur = seg.get(cur)?;
+        segs.push(seg);
+    }
+    Some(segs)
+}
+
 // The span-ascent algorithm: run from the clicked node up to the root,
 // returning the tightest (deepest) enclosing `location` or `span`.
 //
@@ -2995,6 +3015,25 @@ fn shape(v: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A page path becomes segments by what each step meets: `"0"` indexes an array but
+    /// is a key in an object; a step that is not there is `None`.
+    #[test]
+    fn a_page_path_becomes_segments_by_what_it_meets() {
+        let root = serde_json::json!({ "vars": [ { "0": "key" } ] });
+        let path = |steps: &[&str]| steps.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            segs_of(&root, &path(&["vars", "0", "0"])),
+            Some(vec![
+                Seg::Key("vars".into()),
+                Seg::Index(0),
+                Seg::Key("0".into())
+            ])
+        );
+        assert_eq!(segs_of(&root, &path(&["vars", "1"])), None);
+        assert_eq!(segs_of(&root, &path(&["vars", "x"])), None);
+        assert_eq!(segs_of(&root, &[]), Some(Vec::new()));
+    }
 
     /// **A PANE selection emits neither the prose `kind` nor the prose sentinel.**
     ///

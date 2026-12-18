@@ -13,6 +13,7 @@ use gpui::{
     TestAppContext, TestDispatcher, Tiling, VisualTestContext, point, px, size,
 };
 use gpui_renderer_wgpu::CosmicTextSystem;
+use hrw::compile_report::CheckedStop;
 use hrw::compiled::Compiled;
 use hrw::links::FloatingWindow;
 use hrw::worker::{Answer, DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, StageKind};
@@ -20,7 +21,9 @@ use hrw_gpui::frame::MARGIN;
 use hrw_gpui::selection::Selection;
 use hrw_gpui::session::{Asked, Run, Session};
 use hrw_gpui::tree_view::TreeView;
-use hrw_gpui::window::{DIVIDER, HrwWindow, MIN_PANEL, OPENING_SPLIT, Tab, bind_keys, left_width};
+use hrw_gpui::window::{
+    DIVIDER, HrwWindow, MIN_PANEL, OPENING_SPLIT, Tab, WalkState, bind_keys, left_width,
+};
 use serde_json::Value;
 
 // ---- Helpers ----
@@ -2790,6 +2793,187 @@ fn a_failed_run_says_why() {
     cx.run_until_parked();
     inside(cx, "right", "run-error", "the reason");
     assert!(find(cx, "tab:view:Plots").is_none(), "and offers no plots");
+}
+
+// ---- A walk-through ----
+
+/// A walk's file, written where a test can open it.
+fn walk_file(name: &str, walk: Value) -> PathBuf {
+    let file = std::env::temp_dir().join(format!("hrw-gpui-{}-{name}.json", std::process::id()));
+    std::fs::write(&file, walk.to_string()).expect("the walk is written");
+    file
+}
+
+fn walk_stops(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> Vec<CheckedStop> {
+    view.read_with(cx, |w, _| match w.walk_state() {
+        Some((WalkState::Ready(stops), _)) => stops.clone(),
+        other => panic!("the walk is not ready: {other:?}"),
+    })
+}
+
+/// **A walk-through in the window** (Doug, 2026-12-17: the report's narration, in GPUI).
+/// A walk that reads the run starts one; once it ends the walk is checked against it; ▶
+/// opens a plot stop with only its curves over its window, then a stop in a stage's tree;
+/// a source link in the prose lights its line. Must-fire: before ▶ nothing is set up, and
+/// each stop changes what is on screen.
+#[test]
+fn a_walk_steps_through_its_stops() {
+    let mut app = app(41);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    let file = walk_file(
+        "bounce",
+        serde_json::json!({
+            "title": "One bounce",
+            "question": "What happens at the floor?",
+            "stops": [
+                { "stage": "simulation",
+                  "plot": { "show": ["v"], "from": "first(h <= 0) - 0.1", "to": "first(h <= 0) + 0.1" },
+                  "text": "**The bounce** at t = {{first(h <= 0):.3}} s.",
+                  "why": "It is [[src: reinit(v, -e * pre(v))]]." },
+                { "stage": "flatten", "path": ["variables", "h"], "text": "The height." },
+            ],
+        }),
+    );
+    view.update(cx, |w, cx| w.open_walk(file, cx));
+    cx.run_until_parked();
+    assert!(
+        view.read_with(cx, |w, _| w.session.run == Run::Going),
+        "a walk that reads the run starts one"
+    );
+    inside(cx, "left", "walk", "the panel, above the source");
+    // With the source hidden, it goes above the tabs instead.
+    cx.simulate_keystrokes("ctrl-b");
+    inside(cx, "right", "walk", "the panel, with the source hidden");
+    cx.simulate_keystrokes("ctrl-b");
+    let path = specimen("BouncingBall");
+    let run_file = path.clone();
+    let result = deep(move || {
+        hrw::worker::simulate_specimen(&run_file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
+    });
+    view.update(cx, |w, cx| {
+        w.hear_last(FromWorker::Simulated { path, result }, cx)
+    });
+    cx.run_until_parked();
+    let stops = walk_stops(&view, cx);
+    assert_eq!(stops.len(), 2);
+    assert!(find(cx, "walk-place").is_none(), "the question comes first");
+
+    click(cx, "button:walk-next");
+    let plot = stops[0].plot.clone().expect("a plot stop");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Simulation));
+        assert_eq!(w.view(StageKind::Simulation), "Plots");
+        assert_eq!(w.walk_state().map(|s| s.1), Some(Some(0)));
+    });
+    inside(cx, "right", "plot:trajectories", "the stop's plots");
+    let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
+    let (shown, x, _) = plots.read_with(cx, |p, _| p.on_screen());
+    assert_eq!(shown, ["v"]);
+    assert_eq!(x, (plot.from, plot.to));
+    inside(cx, "walk", "walk-place", "where the stop is");
+    inside(cx, "walk", "walk-why", "its Why");
+    // The source link in the Why lights the `reinit` line.
+    let why = stops[0].why.clone().unwrap_or_default();
+    let link = why
+        .split("](")
+        .nth(1)
+        .and_then(|rest| rest.split(')').next())
+        .expect("a link in the Why")
+        .to_owned();
+    assert!(link.starts_with("hrw://source/"), "{link}");
+    view.update(cx, |w, cx| w.follow_note_link(&link, cx));
+    let line: u32 = link.trim_start_matches("hrw://source/").parse().unwrap();
+    assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(line));
+
+    click(cx, "button:walk-next");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Flatten));
+        assert_eq!(w.view(StageKind::Flatten), "Tree");
+        assert_eq!(w.notice(), None, "the node was found");
+    });
+    // Past the last stop it wraps to the first.
+    click(cx, "button:walk-next");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.tab()),
+        Tab::Stage(StageKind::Simulation)
+    );
+    click(cx, "button:walk-close");
+    assert!(find(cx, "walk").is_none(), "put away");
+}
+
+/// **A walk that does not resolve against the run on screen shows why, and no stop**, as
+/// the report refuses to be written: here a condition the run never meets.
+#[test]
+fn a_walk_that_does_not_resolve_is_refused() {
+    let mut app = app(42);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    run(&view, "BouncingBall", cx);
+    let file = walk_file(
+        "never",
+        serde_json::json!({
+            "title": "Never",
+            "stops": [ { "stage": "simulation", "plot": { "show": ["h"] },
+                         "text": "It reaches {{first(h > 100)}}." } ],
+        }),
+    );
+    view.update(cx, |w, cx| w.open_walk(file, cx));
+    cx.run_until_parked();
+    assert!(
+        view.read_with(cx, |w, _| w.session.run != Run::Going),
+        "the run on screen suits a walk with no stop time"
+    );
+    let refused = view.read_with(cx, |w, _| match w.walk_state() {
+        Some((WalkState::Refused(why), None)) => why.clone(),
+        other => panic!("not refused: {other:?}"),
+    });
+    assert!(refused.contains("never > 100"), "{refused}");
+    inside(cx, "walk", "walk-refused", "the reason is shown");
+    click(cx, "button:walk-next");
+    assert!(find(cx, "walk-place").is_none(), "and no stop opens");
+}
+
+/// **The guide's walks through Drivetrain open every stop in the window**: tree stops in
+/// Flatten's view of the model's parts, and nodes of a stage's tree, each found (no notice).
+/// These are walks the report already proves (`guide`), so a stop the window cannot open
+/// is the window's defect.
+#[test]
+fn the_guides_walks_open_every_stop_in_the_window() {
+    let mut app = app(43);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open_with_library(&view, "Drivetrain", cx);
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/guide/examples");
+    for name in ["drivetrain-instance-tree", "drivetrain-r-v"] {
+        let file = examples.join(format!("{name}.json"));
+        view.update(cx, |w, cx| w.open_walk(file, cx));
+        cx.run_until_parked();
+        let stops = walk_stops(&view, cx);
+        assert!(!stops.is_empty(), "{name}");
+        for (i, stop) in stops.iter().enumerate() {
+            click(cx, "button:walk-next");
+            view.read_with(cx, |w, _| {
+                assert_eq!(w.notice(), None, "{name} stop {}: {}", i + 1, stop.place());
+                assert_eq!(w.walk_state().map(|s| s.1), Some(Some(i)));
+                if stop.tree.is_some() {
+                    assert_eq!(w.view(StageKind::Flatten), "FlatEquations");
+                }
+            });
+            if let Some(part) = &stop.tree {
+                // In sight up and down; a row may be wider than its column, which
+                // scrolls sideways.
+                let (row, column) = (bounds(cx, &format!("part:{part}")), bounds(cx, "parts"));
+                assert!(
+                    row.top() >= column.top() && row.bottom() <= column.bottom(),
+                    "{name} stop {}: `{part}` at {row:?}, outside {column:?}",
+                    i + 1
+                );
+            }
+        }
+    }
 }
 
 /// The run's settings: the slider is dragged, a tolerance chosen, and *from model*

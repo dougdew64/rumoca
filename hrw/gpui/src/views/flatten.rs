@@ -55,6 +55,21 @@ impl Part {
         }
     }
 
+    /// The parts from this one down to the one at `path`, in order; `None` when there is
+    /// no such part below this one.
+    fn chain(&self, path: &str) -> Option<Vec<&Self>> {
+        if self.path == path {
+            return Some(vec![self]);
+        }
+        for child in &self.children {
+            if let Some(mut below) = child.chain(path) {
+                below.insert(0, self);
+                return Some(below);
+            }
+        }
+        None
+    }
+
     /// The parts on display, each with its depth: this one, and those inside open ones.
     fn rows<'a>(&'a self, depth: usize, open: &HashSet<String>, out: &mut Vec<(usize, &'a Self)>) {
         out.push((depth, self));
@@ -398,6 +413,30 @@ impl StageView for FlatEquations {
     fn show_row(&mut self, row: usize, cx: &mut Context<Self>) {
         self.chosen = None;
         self.light([row], cx);
+    }
+
+    /// A walk's tree stop, as the report's page does it (`_revealTree`): every branch
+    /// from the root down to the part is open and every other branch closed, so the stop
+    /// shows the tree's shape around its own part; the part is chosen, and its equations
+    /// are lit as a click on its count would light them.
+    fn reveal_part(&mut self, path: &str, cx: &mut Context<Self>) -> bool {
+        let Some(chain) = self.tree.as_ref().and_then(|tree| tree.chain(path)) else {
+            return false;
+        };
+        let open: HashSet<String> = chain.iter().map(|part| part.path.clone()).collect();
+        let equations = chain.last().map(|part| part.equations.clone());
+        self.open = open;
+        self.chosen = Some(path.to_owned());
+        let mut rows = Vec::new();
+        if let Some(tree) = &self.tree {
+            tree.rows(0, &self.open, &mut rows);
+        }
+        if let Some(row) = rows.iter().position(|(_, part)| part.path == path) {
+            self.tree_scroll
+                .scroll_to_item(row, gpui::ScrollStrategy::Center);
+        }
+        self.light(equations.unwrap_or_default(), cx);
+        true
     }
 }
 

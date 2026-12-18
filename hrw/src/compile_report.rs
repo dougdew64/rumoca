@@ -1284,12 +1284,130 @@ fn path_step(step: &serde_json::Value) -> String {
     }
 }
 
+/// Which form a checked walk's prose is written in: HTML for the report's page, Markdown
+/// for HRW's window, which draws Markdown notes. The marks resolve the same in both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProseForm {
+    Html,
+    Markdown,
+}
+
+impl ProseForm {
+    fn render(
+        self,
+        text: &str,
+        run: Option<&crate::walk_marks::Run>,
+        source: Option<&[String]>,
+    ) -> Result<String, Vec<String>> {
+        match self {
+            Self::Html => crate::walk_marks::render(text, run, source),
+            Self::Markdown => crate::walk_marks::render_markdown(text, run, source),
+        }
+    }
+}
+
+/// **A stop that resolved**: where it leads, and its prose with every mark read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckedStop {
+    /// The stage's key, as the report spells it (`"dae"`), or `"simulation"`.
+    pub stage: String,
+    /// The stage's name as the tabs show it.
+    pub stage_name: String,
+    /// The path in the stage's value, as the page's `data-path` spells it.
+    pub path: Vec<String>,
+    /// A node of the Flatten view's instance tree.
+    pub tree: Option<String>,
+    /// A plot stop's curves and window.
+    pub plot: Option<CheckedPlot>,
+    /// The prose, in the form asked for.
+    pub prose: String,
+    pub why: Option<String>,
+}
+
+/// A plot stop's curves, and its window with the expressions evaluated.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckedPlot {
+    pub show: Vec<String>,
+    pub from: f64,
+    pub to: f64,
+}
+
+impl CheckedStop {
+    /// Where the stop is, in a line: `Simulation: low.n, low.a, t = 72.1 to 120`,
+    /// `Flatten: the tree > R.p`, `DAE: storage > variables > 0`.
+    pub fn place(&self) -> String {
+        let at = match (&self.plot, &self.tree) {
+            (Some(plot), _) => format!(
+                "{}, t = {} to {}",
+                plot.show.join(", "),
+                six_figures(plot.from),
+                six_figures(plot.to)
+            ),
+            (None, Some(node)) if node.is_empty() => "the tree > (root)".to_owned(),
+            (None, Some(node)) => format!("the tree > {node}"),
+            (None, None) if self.path.is_empty() => "(whole stage)".to_owned(),
+            (None, None) => self.path.join(" > "),
+        };
+        format!("{}: {at}", self.stage_name)
+    }
+}
+
+/// A number to six significant figures, trailing zeros dropped: what the page's
+/// `+x.toPrecision(6)` writes.
+fn six_figures(value: f64) -> String {
+    if value == 0.0 || !value.is_finite() {
+        return value.to_string();
+    }
+    let places = (5 - value.abs().log10().floor() as i64).max(0) as usize;
+    let text = format!("{value:.places$}");
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        text
+    }
+}
+
 /// Check every stop against the report's data and embed the walk, with its prose
 /// rendered. **Refuses the whole walk if any stop does not resolve**, naming each
 /// failure: a stop that pointed at nothing, or at the wrong node, is the exact
 /// failure the old HRW Answer had (right numbers, wrong places), and the page must
-/// never carry one. Resolution is [`value_at`], the lookup the hook uses.
+/// never carry one. The checking is [`check_walk`], which HRW's window uses too.
 pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), String> {
+    let stops = check_walk(data, &data["simulation"], walk, ProseForm::Html)?;
+    let stops: Vec<serde_json::Value> = stops
+        .into_iter()
+        .map(|stop| {
+            serde_json::json!({
+                "stage": stop.stage,
+                "stage_name": stop.stage_name,
+                "path": stop.path,
+                "tree": stop.tree,
+                "plot": stop.plot.map(|p| serde_json::json!({
+                    "show": p.show, "from": p.from, "to": p.to,
+                })),
+                "html": stop.prose,
+                "why_html": stop.why,
+            })
+        })
+        .collect();
+    data["walk"] = serde_json::json!({
+        "title": walk.title,
+        "question_html": walk.question.as_deref().map(prose_html),
+        "stops": stops,
+    });
+    Ok(())
+}
+
+/// **Check every stop of a walk** against a report's data (`page_data`) and a run (the
+/// page data's `simulation` object, `Null` when there is none), and resolve its prose in
+/// `form`. Every failure is named in the error, and one failure refuses the whole walk.
+/// Resolution is [`value_at`], the lookup the hook uses.
+pub fn check_walk(
+    data: &serde_json::Value,
+    simulation: &serde_json::Value,
+    walk: &Walk,
+    form: ProseForm,
+) -> Result<Vec<CheckedStop>, String> {
     let mut problems = Vec::new();
     let mut stops = Vec::new();
     if walk.stops.is_empty() {
@@ -1297,7 +1415,7 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
     }
     // What the prose's marks are resolved against (`walk_marks`): the run, and the
     // source's lines.
-    let run = crate::walk_marks::Run::from_report(&data["simulation"]);
+    let run = crate::walk_marks::Run::from_report(simulation);
     let source: Option<Vec<String>> = data["source_panel"]["lines"].as_array().map(|lines| {
         lines
             .iter()
@@ -1305,10 +1423,11 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
             .collect()
     });
     let prose = |text: &str, problems: &mut Vec<String>, stop: usize| {
-        crate::walk_marks::render(text, run.as_ref(), source.as_deref()).unwrap_or_else(|errors| {
-            problems.extend(errors.into_iter().map(|e| format!("stop {stop}: {e}")));
-            String::new()
-        })
+        form.render(text, run.as_ref(), source.as_deref())
+            .unwrap_or_else(|errors| {
+                problems.extend(errors.into_iter().map(|e| format!("stop {stop}: {e}")));
+                String::new()
+            })
     };
     for (i, stop) in walk.stops.iter().enumerate() {
         let path: Vec<String> = stop.path.iter().map(path_step).collect();
@@ -1317,16 +1436,17 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
             // plot stop, checked against the run.
             match plot_stop(stop, run.as_ref()) {
                 Ok(plot) => {
-                    let html = prose(&stop.text, &mut problems, i + 1);
+                    let prose_text = prose(&stop.text, &mut problems, i + 1);
                     let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
-                    stops.push(serde_json::json!({
-                        "stage": "simulation",
-                        "stage_name": "Simulation",
-                        "path": [],
-                        "plot": plot,
-                        "html": html,
-                        "why_html": why,
-                    }));
+                    stops.push(CheckedStop {
+                        stage: "simulation".to_owned(),
+                        stage_name: "Simulation".to_owned(),
+                        path: Vec::new(),
+                        tree: None,
+                        plot: Some(plot),
+                        prose: prose_text,
+                        why,
+                    });
                 }
                 Err(problem) => problems.push(format!("stop {}: {problem}", i + 1)),
             }
@@ -1373,17 +1493,18 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
                 continue;
             }
         }
-        let stage_name = stage["name"].clone();
-        let html = prose(&stop.text, &mut problems, i + 1);
+        let stage_name = stage["name"].as_str().unwrap_or(&stop.stage).to_owned();
+        let prose_text = prose(&stop.text, &mut problems, i + 1);
         let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
-        stops.push(serde_json::json!({
-            "stage": stop.stage,
-            "stage_name": stage_name,
-            "path": path,
-            "tree": stop.tree,
-            "html": html,
-            "why_html": why,
-        }));
+        stops.push(CheckedStop {
+            stage: stop.stage.clone(),
+            stage_name,
+            path,
+            tree: stop.tree.clone(),
+            plot: None,
+            prose: prose_text,
+            why,
+        });
     }
     if !problems.is_empty() {
         return Err(format!(
@@ -1391,22 +1512,13 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
             problems.join("\n  ")
         ));
     }
-    data["walk"] = serde_json::json!({
-        "title": walk.title,
-        "question_html": walk.question.as_deref().map(prose_html),
-        "stops": stops,
-    });
-    Ok(())
+    Ok(stops)
 }
 
 /// **A plot stop, checked against the run**: every curve it shows is a variable of the
 /// run, and its window, evaluated (`walk_marks::evaluate`), is a non-empty span that
-/// overlaps the run. Returns what the page needs: `{show, from, to}` with the window as
-/// numbers.
-fn plot_stop(
-    stop: &WalkStop,
-    run: Option<&crate::walk_marks::Run>,
-) -> Result<serde_json::Value, String> {
+/// overlaps the run.
+fn plot_stop(stop: &WalkStop, run: Option<&crate::walk_marks::Run>) -> Result<CheckedPlot, String> {
     let plot = stop
         .plot
         .as_ref()
@@ -1438,7 +1550,11 @@ fn plot_stop(
             "the window {from} to {to} is empty or outside the run ({start} to {end})"
         ));
     }
-    Ok(serde_json::json!({ "show": plot.show, "from": from, "to": to }))
+    Ok(CheckedPlot {
+        show: plot.show.clone(),
+        from,
+        to,
+    })
 }
 
 /// Prose to HTML, safely: everything is escaped first, then blank lines become
@@ -5060,6 +5176,42 @@ pub(crate) mod tests {
             ])),
         )
         .unwrap_err();
+        assert!(error.contains("no successful run"), "{error}");
+    }
+
+    /// **HRW's window checks a walk exactly as the page does**, with its prose in Markdown
+    /// and a source link it can follow; and each stop says where it is in one line.
+    #[test]
+    fn the_window_checks_a_walk_as_the_page_does() {
+        let data = plot_fixture();
+        let walk = walk_of(serde_json::json!([
+            { "stage": "simulation",
+              "plot": { "show": ["n"], "from": "first(n >= 1) - 1", "to": "end" },
+              "text": "It crosses 1 at t = {{first(n >= 1)}}.",
+              "why": "Because [[src: der(n) = n]]." },
+            { "stage": "flatten", "path": ["variables", "x"], "text": "**Peak** {{max(n):.1}}." },
+        ]));
+        let stops = check_walk(&data, &data["simulation"], &walk, ProseForm::Markdown)
+            .expect("every stop resolves");
+        assert_eq!(stops[0].prose, "It crosses 1 at t = 2.");
+        assert!(
+            stops[0]
+                .why
+                .as_deref()
+                .is_some_and(|why| why.contains("](hrw://source/2)")),
+            "{:?}",
+            stops[0].why
+        );
+        assert_eq!(stops[0].place(), "Simulation: n, t = 1 to 3");
+        assert_eq!(stops[1].prose, "**Peak** 1.5.");
+        assert!(
+            stops[1].place().ends_with(": variables > x"),
+            "{}",
+            stops[1].place()
+        );
+        // No run: the window's check refuses what the page's would.
+        let error =
+            check_walk(&data, &serde_json::Value::Null, &walk, ProseForm::Markdown).unwrap_err();
         assert!(error.contains("no successful run"), "{error}");
     }
 
