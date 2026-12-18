@@ -7064,3 +7064,17 @@ He asks questions here, in the chat, never in the window.
   sentences. The window says exactly that when a written walk opens.
 - **Export carries the open walk, opening at the stop on screen**, so a question that comes up
   mid-walk moves to the report beside the chat in one click.
+
+## 2026-12-18 (later) — the chat hears which walk stop and which curves are on screen
+
+Doug asked about "the highlighted variable" mid-walk, and Claude guessed wrong: nothing told
+the chat which stop or curve he meant, and the plot's names could not be selected to paste.
+
+- **The window's legend names are selectable text** (`selection::Area`); the dot beside each
+  hides or shows its curve, so selecting a name no longer toggles it. The window's heading says
+  so; the report page keeps its own, where a click on a name still toggles.
+- **`session.json` carries the open walk** (title, file, stop, the stop's place) **and the
+  curves on the trajectories plot** with their time window, and the prompt hook prints both
+  (`walk open:`, `plots show:`). Stepping a stop and toggling a curve are recorded actions,
+  so the file is rewritten; zooming is not, so the window can lag the screen, and the hook's
+  doc comment says so.

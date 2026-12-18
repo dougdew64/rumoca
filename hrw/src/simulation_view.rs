@@ -61,11 +61,22 @@ pub(crate) const STEP_AXIS: &str = "step size h  (log)";
 /// The BDF-order plot's y-axis label and series name, on both surfaces.
 pub(crate) const ORDER_AXIS: &str = "BDF order k";
 
-/// The legend heading over `n` trajectories, on both surfaces. (It began as the report's
-/// alone: egui's legend was its plot library's, which needed no heading.)
+/// The legend heading over `n` trajectories, on the report's page, where a click on a
+/// name hides or shows its curve. (It began as the report's alone: egui's legend was its
+/// plot library's, which needed no heading.)
 pub(crate) fn legend_heading(n: usize) -> String {
     format!(
         "{n} variable{} \u{2014} click a name to hide or show its curve",
+        if n == 1 { "" } else { "s" }
+    )
+}
+
+/// The legend heading in the GPUI window, whose names are text to select and copy, so
+/// a name can go into a question, and whose dots hide or show the curves (2026-12-18).
+pub fn window_legend_heading(n: usize) -> String {
+    format!(
+        "{n} variable{} \u{2014} click a dot to hide or show its curve; drag across a name, \
+         or double-click it, to select it",
         if n == 1 { "" } else { "s" }
     )
 }

@@ -3587,3 +3587,72 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     );
     let _ = std::fs::remove_dir_all(&scratch);
 }
+
+/// The plot legend's names are text that can be selected (to paste into a question), and
+/// selecting one does not hide its curve; its dot does. What `session.json` records says
+/// which curves are shown, and which walk stop is on screen.
+#[test]
+fn legend_names_select_and_the_session_names_the_curves_and_the_walk_stop() {
+    let mut app = app(92);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    run(&view, "BouncingBall", cx);
+    click(cx, "tab:view:Plots");
+    let name = bounds(cx, "legend-name:v");
+    let left = point(name.origin.x + px(1.0), name.center().y);
+    // Just past the last letter, as a hand would end it.
+    let right = point(name.origin.x + name.size.width - px(1.0), name.center().y);
+    drag(cx, left, right);
+    assert_eq!(selected(cx), "v");
+    let shown = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, cx| w.snapshot_with_plots(cx))["simulation"]["shown"].clone()
+    };
+    assert_eq!(
+        shown(cx),
+        serde_json::json!(["h", "v"]),
+        "selecting hid nothing"
+    );
+    click(cx, "legend:v");
+    assert_eq!(
+        shown(cx),
+        serde_json::json!(["h"]),
+        "the dot hides its curve"
+    );
+    assert_eq!(
+        view.read_with(cx, |w, cx| w.snapshot_with_plots(cx))["walk"],
+        Value::Null
+    );
+
+    let file = walk_file(
+        "session",
+        serde_json::json!({
+            "title": "Recorded",
+            "stops": [
+                { "stage": "flatten", "path": ["variables", "h"], "text": "The height." },
+                { "stage": "simulation", "plot": { "show": ["v"], "from": "start", "to": "end" },
+                  "text": "The speed." },
+            ],
+        }),
+    );
+    view.update(cx, |w, cx| w.open_walk(file.clone(), cx));
+    cx.run_until_parked();
+    let walk = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, cx| w.snapshot_with_plots(cx))["walk"].clone()
+    };
+    assert_eq!(walk(cx)["stop"], Value::Null, "at the question");
+    assert_eq!(walk(cx)["stops"], 2);
+    click(cx, "button:walk-next");
+    click(cx, "button:walk-next");
+    let now = walk(cx);
+    assert_eq!(now["title"], "Recorded");
+    assert_eq!(now["stop"], 2);
+    assert!(
+        now["place"]
+            .as_str()
+            .unwrap_or_default()
+            .starts_with("Simulation: v"),
+        "{now}"
+    );
+    assert_eq!(shown(cx), serde_json::json!(["v"]), "the stop's curves");
+}
