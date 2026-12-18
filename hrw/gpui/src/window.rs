@@ -18,7 +18,7 @@
 //! This file holds the window's state, its frame and the divider. Each panel is a file
 //! beside it: `menus`, `classes`, `dialogs`, `links`, `export`,
 //! `requests`, `purpose`, `source`, `log`, `stage`, `run`, `find`,
-//! `question`, `debug` and `walk`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
+//! `question`, `debug`, `walk` and `walk_writing`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
 
 mod classes;
 mod debug;
@@ -35,6 +35,7 @@ mod run;
 mod source;
 mod stage;
 mod walk;
+mod walk_writing;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -203,6 +204,13 @@ pub struct HrwWindow {
     plots: Option<Entity<Plots>>,
     /// The walk-through being shown, if any (`walk.rs`).
     walking: Option<walk::Walking>,
+    /// The keys of the walks Claude is writing now (`walk_writing.rs`).
+    walks_writing: Vec<String>,
+    /// A walk is to be written when the run going now has ended.
+    write_walk_after_run: bool,
+    /// What writes walks, and the folder their jobs go under, when a test chose them;
+    /// otherwise Claude, found when asked, and the bridge folder.
+    walk_writer: Option<(hrw::walk_writer::Writer, PathBuf)>,
     live: Live,
     classes: Classes,
     dialogs: Dialogs,
@@ -321,6 +329,9 @@ impl HrwWindow {
             log_scroll: UniformListScrollHandle::new(),
             plots: None,
             walking: None,
+            walks_writing: Vec::new(),
+            write_walk_after_run: false,
+            walk_writer: None,
             live: Live::default(),
             classes: Classes::default(),
             dialogs: Dialogs::new(cx),
@@ -388,6 +399,7 @@ impl HrwWindow {
         self.find.state.source_known = false;
         self.goal = None;
         self.export_after_run = false;
+        self.write_walk_after_run = false;
         self.source_mark = None;
         self.stay_on_log = false;
         self.plots = None;

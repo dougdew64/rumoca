@@ -1,0 +1,60 @@
+{
+  "title": "BouncingBall: what the solver does at a bounce",
+  "question": "A bounce is a jump in v. How does Rumoca find it, what does the solver do there, and which parts of the compile decided that?",
+  "stops": [
+    {
+      "stage": "simulation",
+      "plot": {
+        "show": [
+          "h",
+          "v"
+        ],
+        "from": "start",
+        "to": "end"
+      },
+      "text": "**The run.** The ball falls from h = {{at(h, start)}} m, bounces, and loses speed each time. Rumoca entered Event Mode {{event_count}} times in {{end}} s, the first at t = {{event(1):.4}} s.\n\nBetween events, h is smooth and v is a straight line. At each event v jumps: the plot breaks the curve there, at Rumoca's own event rows.\n\n**Before the next stop:** six events for three bounces. Why two per bounce?",
+      "why": "The model is two first-order equations, [[src: der(h) = v]] and [[src: der(v) = -g]], plus one `when` clause: [[src: when h <= 0 then]] [[src: reinit(v, -e * pre(v))]].\n\nThe equations are continuous; the `when` clause is not. It acts only at the instant its condition becomes true, and `reinit` gives the state v a new value there. Everything discontinuous in this run comes from those two lines."
+    },
+    {
+      "stage": "events",
+      "path": [
+        "roots",
+        0
+      ],
+      "text": "**Where the event comes from.** DAE construction turned `h <= 0` into a root: a function of the state whose sign change marks the event. Solve lowering then compiled it into [[hrw://stage/SolveLowering/node/events.root_conditions | root condition 0]], whose program loads h and outputs it.\n\nSo the event indicator is h itself. During integration the solver watches its sign, and when it changes inside a step, it locates the crossing.\n\nThe Simulation tab's Summary lists every event. Each one names root 0, `h <= 0`, as the root that crossed.",
+      "why": "A `when` condition is a Boolean, and a Boolean has no derivative, so the solver cannot locate it directly. A *root function* g(x, t) can be located: it is a continuous function whose zero is the event. Here g = h.\n\nThe two events per bounce are the two sign changes of g. First h falls through 0, which makes `h <= 0` true and fires the `reinit`. Then, with v now positive, h rises back through 0, so the condition turns false. The second event changes nothing; it only records that the condition is false again. This root's zero is counted as non-positive ([[hrw://stage/SolveLowering/node/events.root_zero_domains | its zero domain]]), matching `<=`."
+    },
+    {
+      "stage": "simulation",
+      "plot": {
+        "show": [
+          "v"
+        ],
+        "from": "event(1) - 0.02",
+        "to": "event(1) + 0.03"
+      },
+      "text": "**The first bounce, close up.** At t = {{event(1):.6}} s, v jumps from {{min(v, to event(1)):.4}} to {{max(v, from event(1), to event(1) + 0.001):.4}} m/s: the ratio is {{-max(v, from event(1), to event(1) + 0.001) / min(v, to event(1)):.3}}, the coefficient of restitution.\n\nThe solver diagnostics below show what integration did. Just before the bounce the step was {{at(solver.h, event(1) - 0.01)}} s at BDF order {{at(solver.order, event(1) - 0.01)}}. At the event it restarted at order {{at(solver.order, event(1))}} with a step of {{at(solver.h, event(1))}} s, the same size as the run's very first step, {{at(solver.h, start)}} s.\n\nThe second event follows about {{(event(2) - event(1)) * 1e15:.0}} × 10⁻¹⁵ s later, and integration restarts once more.\n\n**Before the next stop:** why must the solver throw away its history here?",
+      "why": "A BDF method of order k predicts the next value from the last k values: it fits a polynomial through them. That polynomial assumes the solution is smooth across those points. A `reinit` breaks that: v before the event and v after it belong to different smooth pieces.\n\nSo after an event the solver cannot use any value from before it. It starts again as it started at t = 0: order 1 (backward Euler), which needs only the current point, and a small first step. The diagnostics' dashed line is the step that overshot the event; the solver integrated it, located the crossing inside it, and kept only the part up to the event."
+    },
+    {
+      "stage": "simulation",
+      "plot": {
+        "show": [
+          "h"
+        ],
+        "from": "event(2)",
+        "to": "event(3)"
+      },
+      "text": "**Between bounces.** After the restart the step grows. From {{at(solver.h, event(2))}} s at the event, it reaches {{max(solver.h, from event(2), to event(3))}} s before the next bounce, at t = {{event(3):.4}} s. The order rises to {{max(solver.order, from event(2), to event(3))}} and stays there.\n\nAcross the whole run the order never goes above {{max(solver.order)}}.",
+      "why": "Between bounces the motion is free fall, so the exact solution is a quadratic in t: h(t) = h₀ + v₀(t − t₀) − g(t − t₀)²/2, and v is linear.\n\nA BDF method of order k is exact for any solution that is a polynomial of degree k or less. So BDF order 2 already integrates free fall without truncation error, and only round-off remains: a larger step costs no accuracy here. Whether that is also why the step grows as it does, and why the order stays at 2, depends on the solver's step and order rules, which these diagnostics do not show."
+    },
+    {
+      "stage": "index_reduction",
+      "path": [
+        "integrated"
+      ],
+      "text": "**What the solver integrates.** Index reduction's `integrated` list is h and v: two states, one for each `der()` in the model. Nothing needed reducing here, because the system is already an ODE.\n\nThis matters for the bounce. `reinit` may only be applied to a state, because it sets the starting value of an integration. v is a state, so the solver can restart from the new value, and the event needs nothing more from the compile.",
+      "why": "In Modelica, `reinit(x, expr)` re-initializes x, which must be a state (a variable appearing differentiated), at the instant a `when` clause fires. Specification section 8.3.6.\n\nAfter the event the solver needs a consistent starting point: values for every state. `reinit` supplies v, and h is unchanged. That is enough to start integrating again, which is the restart the previous two stops showed."
+    }
+  ]
+}

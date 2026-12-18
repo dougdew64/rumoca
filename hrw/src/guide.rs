@@ -406,6 +406,7 @@ fn build_example(
         &c.references,
         c.simulation.as_ref(),
         Some(walk),
+        None,
         Some(out.join("examples").join(format!("{name}.html"))),
     )
     .map(|_| ())

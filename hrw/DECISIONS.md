@@ -7042,3 +7042,25 @@ why). Built together, and the first walk written that way is
   one both surfaces follow.
 - **The Summary lists the moments** (each event with its cause and root, and when each restart
   began), so the facts a walk narrates are on a tab Doug can check it against.
+
+## 2026-12-18 — walks written on request, in the background
+
+Doug, after opening the BouncingBall walk through the file chooser and a mistyped command:
+walks should take no friction to get, and their files should be Claude's business, not his.
+He asks questions here, in the chat, never in the window.
+
+- **One click, never automatic.** He first wanted a walk for every run. Writing one takes
+  minutes, and a walk is tied to the model's text, so while a model is being edited every run
+  would start a write the next edit makes stale; Doug saw the same with models opened in quick
+  succession. *File → Write a walk for this run* writes one for the model and run on screen,
+  and asking again opens the one written (`walk_writer::Job`, keyed by name, text, stop time
+  and tolerance).
+- **A separate, headless Claude writes it** (`claude -p`, found on the PATH or inside Claude
+  Code's VS Code extension), following `docs/walk-writing.md`: the method the BouncingBall walk
+  was written by, which until now lived only in one conversation. It may read the repository,
+  write only its job folder, and run two commands, the window's own `--check-walk` and `jq`.
+- **A second pass reviews it as a sceptic**, because the check proves the numbers, lines and
+  links but not the sentences, and both claims the BouncingBall walk first got wrong were
+  sentences. The window says exactly that when a written walk opens.
+- **Export carries the open walk, opening at the stop on screen**, so a question that comes up
+  mid-walk moves to the report beside the chat in one click.

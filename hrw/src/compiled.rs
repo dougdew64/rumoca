@@ -145,27 +145,63 @@ impl Compiled {
     }
 
     /// Write this compile's report page, with the run it carries, to `out`; returns the
-    /// page's path. Nothing is compiled again.
+    /// page's path. Nothing is compiled again. `walk`: a walk-through to carry, and the
+    /// stop (from 0) the page opens at.
     pub fn export(
         &self,
         source_text: Option<&str>,
         simulation: Option<&ReportSimulation>,
+        walk: Option<(&crate::compile_report::Walk, Option<usize>)>,
         out: PathBuf,
     ) -> Result<PathBuf, String> {
-        // A library model's text is its declaring file's, which the page does not name.
-        let source_text = source_text.filter(|_| self.library_text.is_none());
-        crate::compile_report::export_report(
+        crate::compile_report::export_report_with_walk(
             &self.name(),
             &self.path.to_string_lossy(),
-            source_text,
+            self.page_source(source_text),
             &self.stages,
             self.sheet.as_ref(),
             &self.captures(),
             self.construction.as_ref(),
             &self.references,
             simulation,
+            walk.map(|(walk, _)| walk),
+            walk.and_then(|(_, start)| start),
             Some(out),
         )
+    }
+
+    /// The source text a page shows: none for a library model, whose text is its declaring
+    /// file's, which the page does not name.
+    fn page_source<'a>(&self, source_text: Option<&'a str>) -> Option<&'a str> {
+        source_text.filter(|_| self.library_text.is_none())
+    }
+
+    /// **The job for a walk Claude writes about this compile and `simulation`**
+    /// (`walk_writer`), under the bridge folder: keyed by the model, the text the page
+    /// shows, and the run's stop time and tolerance.
+    pub fn walk_job(
+        &self,
+        bridge: &std::path::Path,
+        source_text: Option<&str>,
+        simulation: &ReportSimulation,
+    ) -> crate::walk_writer::Job {
+        // A successful run carries its own settings; a failed one, what was asked of it.
+        let (t_end, tolerance) = match &simulation.result {
+            Ok(run) => (run.t_end, run.tolerance),
+            Err(_) => simulation.settings.unwrap_or((0.0, None)),
+        };
+        let source_text = self.page_source(source_text);
+        crate::walk_writer::Job::new(bridge, &self.name(), source_text, t_end, tolerance)
+    }
+
+    /// The report data a walk about this compile and `simulation` is written from: the
+    /// page's own, so the walk is checked against what the window and the page show.
+    pub fn walk_job_data(
+        &self,
+        source_text: Option<&str>,
+        simulation: &ReportSimulation,
+    ) -> serde_json::Value {
+        self.page_data(self.page_source(source_text), Some(simulation))
     }
 
     /// Everything this compile has to show (`compile_report::page_data`), with
@@ -251,5 +287,39 @@ mod tests {
             source.lines().nth(9).unwrap().contains("when h <= 0"),
             "line 10"
         );
+    }
+
+    /// `docs/walk-writing.md`'s worked example is a walk a written walk could be: it
+    /// checks, as the window's job folder checks it (`walk_writer::check_dir`), against a
+    /// real compile and run of BouncingBall to t = 2, and the job is keyed by the run's
+    /// own stop time.
+    #[test]
+    fn the_worked_example_walk_checks_against_a_real_run() {
+        let file = std::path::Path::new(crate::manifest_path!("specimens", "BouncingBall.mo"));
+        let message = crate::worker::compile_specimen(file, Vec::new()).expect("a compile");
+        let compiled = Compiled::from_message(message)
+            .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));
+        let run = crate::worker::simulate_specimen(file, "BouncingBall", 2.0, Vec::new());
+        let sim = crate::simulation_view::ReportSimulation {
+            result: run,
+            settings: None,
+        };
+        let source = std::fs::read_to_string(file).unwrap();
+        let bridge = std::env::temp_dir().join(format!("hrw-worked-walk-{}", std::process::id()));
+        let job = compiled.walk_job(&bridge, Some(&source), &sim);
+        assert_eq!(
+            job.key,
+            crate::walk_writer::key("BouncingBall", Some(&source), 2.0, None)
+        );
+        let data = compiled.walk_job_data(Some(&source), &sim);
+        job.prepare(&data, Some(&source), 2.0).unwrap();
+        std::fs::copy(
+            crate::manifest_path!("docs", "walk-examples", "bouncing-ball.json"),
+            job.walk_file(),
+        )
+        .unwrap();
+        let checked = crate::walk_writer::check_dir(&job.dir);
+        let _ = std::fs::remove_dir_all(&bridge);
+        assert_eq!(checked, Ok(5));
     }
 }

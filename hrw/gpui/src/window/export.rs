@@ -1,6 +1,7 @@
 //! *File → Export compilation report*: the compile on screen, as the page VS Code shows
 //! (`hrw::compile_report`). Nothing is compiled again. A report carries the model's run, so
-//! one is made first where there is none.
+//! one is made first where there is none, and the walk-through open in the window, opening
+//! at the stop on screen, so questions about it can be asked beside the page.
 
 use std::time::{Duration, Instant};
 
@@ -45,13 +46,16 @@ impl HrwWindow {
         hrw::diagnostics::record_action("export-report", name.clone());
         let ran = self.session.ran.clone();
         let source = self.session.source_text().map(str::to_owned);
+        let walk = self.walk_for_export();
         let folder = PathBuf::from(bridge::BRIDGE_DIR);
         let out = folder.join("reports").join(format!("{name}.html"));
         let model_file = compiled.path.to_string_lossy().into_owned();
         self.notice = Some(format!("Writing {name}\u{2019}s report\u{2026}"));
         // A large model's page takes a while to write, so it is written off this thread.
-        let writing = cx
-            .background_spawn(async move { compiled.export(source.as_deref(), ran.as_ref(), out) });
+        let writing = cx.background_spawn(async move {
+            let walk = walk.as_ref().map(|(walk, at)| (walk, *at));
+            compiled.export(source.as_deref(), ran.as_ref(), walk, out)
+        });
         cx.spawn(async move |this, cx| {
             let say = |notice: String, cx: &mut gpui::AsyncApp| {
                 let _ = this.update(cx, |this, cx| {
@@ -99,10 +103,11 @@ impl HrwWindow {
         .detach();
     }
 
-    /// A run has ended; the report may have been waiting for it.
+    /// A run has ended; the report, or a walk, may have been waiting for it.
     pub(super) fn run_ended(&mut self, cx: &mut Context<Self>) {
         if std::mem::take(&mut self.export_after_run) {
             self.export_report(cx);
         }
+        self.walk_run_ended(cx);
     }
 }

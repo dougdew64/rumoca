@@ -1,0 +1,199 @@
+//! *File → Write a walk for this run*: Claude writes a walk-through of the model and run
+//! on screen, in the background, and the window opens it when it is ready (Doug,
+//! 2026-12-18). The writing is `hrw::walk_writer`'s; this file only starts it, remembers
+//! what is being written, and opens the result.
+//!
+//! **One deliberate click per walk, never automatic.** A walk is keyed to the model's text
+//! and the run's settings, and while a model is being edited every run would start a write
+//! the next edit makes stale. So a walk is written only when asked for, and asking again
+//! for the same model and run opens the one already written.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use super::*;
+use hrw::walk_writer::{self, Job};
+
+/// What the status line says when a written walk opens: how far it was checked, and what
+/// was not proven.
+pub const WRITTEN_NOTE: &str = "Walk written by Claude and reread by a second pass. Its \
+     numbers, source lines and links are checked against this run; its sentences are not proven.";
+
+impl HrwWindow {
+    /// The walk job for the model and run on screen: `None` without a finished compile and
+    /// a successful run.
+    fn walk_job_on_screen(&self) -> Option<Job> {
+        let compiled = self
+            .session
+            .compiled
+            .as_ref()
+            .filter(|_| !self.session.compiling)?;
+        let ran = self.session.ran.as_ref().filter(|r| r.result.is_ok())?;
+        let bridge = match &self.walk_writer {
+            Some((_, folder)) => folder.clone(),
+            None => PathBuf::from(bridge::BRIDGE_DIR),
+        };
+        Some(compiled.walk_job(&bridge, self.session.source_text(), ran))
+    }
+
+    /// Whether a walk for the model and run on screen is being written now; the menu
+    /// says so.
+    pub fn writing_walk(&self) -> bool {
+        self.walk_job_on_screen()
+            .is_some_and(|job| self.walks_writing.contains(&job.key))
+    }
+
+    /// **Write a walk for the model and run on screen**, or open the one written before.
+    /// With no run yet, the run is made first and the walk asked for when it ends.
+    pub fn write_walk(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        let Some(compiled) = self
+            .session
+            .compiled
+            .clone()
+            .filter(|c| !self.session.compiling && c.model.is_some())
+        else {
+            self.notice = Some(
+                "Nothing to walk through: load a model and let it finish compiling".to_owned(),
+            );
+            return;
+        };
+        let name = compiled.name();
+        if self.session.run == Run::Going
+            || self.session.ran.is_none() && self.session.can_simulate()
+        {
+            if self.session.run != Run::Going {
+                self.simulate(cx);
+            }
+            self.write_walk_after_run = true;
+            self.notice = Some(format!(
+                "Simulating {name}; a walk will be written about the run when it ends"
+            ));
+            return;
+        }
+        let Some(ran) = self.session.ran.clone().filter(|r| r.result.is_ok()) else {
+            self.notice = Some(format!(
+                "No walk: {name} has no successful run to walk through"
+            ));
+            return;
+        };
+        let Some(job) = self.walk_job_on_screen() else {
+            return;
+        };
+        if job.done() {
+            self.open_walk(job.walk_file(), cx);
+            self.notice = Some(format!(
+                "The walk written earlier for this run. {WRITTEN_NOTE}"
+            ));
+            return;
+        }
+        if self.walks_writing.contains(&job.key) {
+            self.notice = Some(format!(
+                "A walk for {name}\u{2019}s run is being written; it opens here when ready"
+            ));
+            return;
+        }
+        let found = match self.walk_writer.clone() {
+            Some((writer, _)) => Ok(writer),
+            None => walk_writer::find_writer(),
+        };
+        let writer = match found {
+            Ok(writer) => writer,
+            Err(problem) => {
+                self.notice = Some(problem);
+                return;
+            }
+        };
+        // The pass's Claude checks its walk with this program's `--check-walk`.
+        let checker = match std::env::current_exe() {
+            Ok(exe) => exe,
+            Err(problem) => {
+                self.notice = Some(format!(
+                    "No walk: this program cannot find itself: {problem}"
+                ));
+                return;
+            }
+        };
+        hrw::diagnostics::record_action("write-walk", name.clone());
+        self.walks_writing.push(job.key.clone());
+        self.notice = Some(format!(
+            "Claude is writing a walk for {name}\u{2019}s run in the background. It takes a \
+             few minutes and opens here when ready."
+        ));
+        let source = self.session.source_text().map(str::to_owned);
+        let t_end = ran.result.as_ref().map_or(0.0, |run| run.t_end);
+        // The writing blocks for minutes, so it gets a thread of its own rather than one of
+        // GPUI's background threads; its result is collected below.
+        let result: Arc<Mutex<Option<Result<PathBuf, String>>>> = Arc::new(Mutex::new(None));
+        let slot = result.clone();
+        let thread_job = job.clone();
+        std::thread::spawn(move || {
+            let data = compiled.walk_job_data(source.as_deref(), &ran);
+            let written = thread_job
+                .prepare(&data, source.as_deref(), t_end)
+                .and_then(|()| walk_writer::write(&thread_job, &writer, &checker));
+            if let Ok(mut slot) = slot.lock() {
+                *slot = Some(written);
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let done = result.lock().ok().and_then(|mut slot| slot.take());
+                if let Some(written) = done {
+                    let _ = this.update(cx, |this, cx| this.walk_written(job, name, written, cx));
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// A walk's writing ended. It opens if its model and run are still on screen; if not,
+    /// it is kept, and asking again with them on screen opens it.
+    pub fn walk_written(
+        &mut self,
+        job: Job,
+        name: String,
+        written: Result<PathBuf, String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.walks_writing.retain(|key| *key != job.key);
+        match written {
+            Ok(file) => {
+                let on_screen = self.walk_job_on_screen().is_some_and(|j| j.key == job.key);
+                if on_screen {
+                    self.open_walk(file, cx);
+                    self.notice = Some(WRITTEN_NOTE.to_owned());
+                } else {
+                    self.notice = Some(format!(
+                        "The walk for {name} is ready. Open {name} with the same run and \
+                         choose File \u{2192} Write a walk for this run to see it."
+                    ));
+                }
+            }
+            Err(problem) => {
+                self.notice = Some(format!("The walk for {name} was not written: {problem}"));
+            }
+        }
+        cx.notify();
+    }
+
+    /// Write walks with `writer` rather than Claude, their jobs under `folder` rather than
+    /// the bridge folder: for tests, which must not touch the walks written for Doug.
+    pub fn use_walk_writer(&mut self, writer: walk_writer::Writer, folder: PathBuf) {
+        self.walk_writer = Some((writer, folder));
+    }
+
+    /// The walk an export would carry, and the stop it opens at: for tests.
+    pub fn exported_walk(&self) -> Option<(String, Option<usize>)> {
+        self.walk_for_export().map(|(walk, at)| (walk.title, at))
+    }
+
+    /// A run has ended; a walk may have been waiting for it.
+    pub(super) fn walk_run_ended(&mut self, cx: &mut Context<Self>) {
+        if std::mem::take(&mut self.write_walk_after_run) {
+            self.write_walk(cx);
+        }
+    }
+}
