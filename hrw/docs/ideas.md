@@ -2667,7 +2667,7 @@ table, `compile_specimen_shared`). Reach for more only where a test cannot be ma
 **3. CUT `t_end`, AND PAY FOR IT WITH A NON-VACUITY ASSERTION PER TEST.** Doug: for current
 purposes 0.1 s of simulated time is as useful as more. **The exception is any test asserting a
 PHENOMENON rather than that integration ran** — and `BouncingBall` is exactly that. A bounce is an
-**event**, so `has_discontinuities`, `discontinuity_segments` and the *"discontinuities render as
+**event**, so `has_discontinuities`, `event_segments` and the *"discontinuities render as
 discontinuities"* claim all require one to occur inside `t_end`. **Cut below the first bounce and
 every one of them passes while checking nothing.** So: name the phenomenon each simulation test
 depends on and assert it. That converts `t_end` from a number nobody dares touch into one anyone

@@ -129,14 +129,14 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**85 modules, 86,089 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**85 modules, 86,149 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 10,964 |
-| `worker.rs` | 7,319 |
+| `worker/tests.rs` | 10,985 |
+| `worker.rs` | 7,330 |
 | `doc_citations.rs` | 5,846 |
-| `compile_report.rs` | 5,302 |
+| `compile_report.rs` | 5,304 |
 | `bridge.rs` | 5,225 |
 | `fidelity.rs` | 3,598 |
 | `equation_sheet.rs` | 1,799 |
@@ -180,9 +180,9 @@ showing 48 equations. They are derived now, and
 | `node_link_check.rs` | 520 |
 | `pre_lowering_anim.rs` | 518 |
 | `source_tokens.rs` | 503 |
+| `simulation_view.rs` | 491 |
 | `instance_tree.rs` | 480 |
 | `index_reduction_view.rs` | 468 |
-| `simulation_view.rs` | 465 |
 | `stage_view.rs` | 462 |
 | `sweep_watchdog.rs` | 430 |
 | `finding.rs` | 415 |
@@ -218,7 +218,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **86,089** |
+| **total** | **86,149** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1707,7 +1707,7 @@ HRW depends on these Rumoca crates (all via path deps on `../crates/`):
 | `rumoca-ir-dae` | `Dae` and `DaeView`, reached only through `dae.inspect(…)`; `Equation` types for expression formatting |
 | `rumoca-phase-solve` | `preparation_trace` (transforms, route, selection); `LoweredSolveModel` |
 | `rumoca-ir-solve` | the lowered `SolveProblem`'s typed initialization plan |
-| `rumoca-sim` | `prepare_runtime_observed()` and `simulate_prepared_runtime_with_optional_step_records()` |
+| `rumoca-sim` | `prepare_runtime_observed()` and `simulate_prepared_runtime_observed()` |
 
 **Instrumentation discipline:** any modification to the Rumoca crates must be:
 

@@ -73,6 +73,9 @@ The lowering half is `lower_runtime_fmi_artifact_observed` in
 `simulate_with_optional_step_records` report each accepted step, and the latter's `Auto` arm is
 split into `prepare_runtime_observed` (lower, lending the lowered model to an observer) and
 `simulate_prepared_runtime_with_optional_step_records` (integrate that same artifact).
+`simulate_prepared_runtime_observed` is that integration reporting, beside the steps, the role
+the ME session gave each sample row (`MeTraceRole`: `Initialization`, `Nominal`, `EventLeft`,
+`Settled`), so a plot can find an event's two sides without guessing from the values.
 
 ---
 
@@ -183,8 +186,10 @@ for a state chosen by reduced selection, `state_coordinate`: the source scalar t
   `rumoca_sim::prepare_runtime_observed`, in `hrw/src/worker/preparation.rs`. Every tab from
   Simplify to Solve lowering is read from that one preparation.
 - **Run** integrates that same artifact:
-  `rumoca_sim::simulate_prepared_runtime_with_optional_step_records`, in `hrw/src/worker.rs`
-  (`simulate`). Step records exist only when BDF ran.
+  `rumoca_sim::simulate_prepared_runtime_observed`, in `hrw/src/worker.rs`
+  (`simulate`). Step records exist only when BDF ran; row roles exist on both integrators, and
+  the plots break a curve only between an `EventLeft` row and the `Settled` row after it
+  (`worker::event_segments`).
 - **A NaN retry** re-runs `simulate_with_diagnostics` with `nan_trace` on. That is a second
   preparation, and the log says so.
 

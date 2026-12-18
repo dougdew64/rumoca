@@ -221,10 +221,10 @@ pub struct SimData {
     pub state_coordinate: Vec<Option<String>>,
     /// True when the model has a **discrete update** — a `reinit` (`f_z`) or a
     /// `when`-clause assignment (`f_m`) — that can jump a variable's value at an
-    /// event. Only then does the plot break the polyline at discontinuities. A
-    /// bare zero-crossing with no update (BenchActuator has one, yet is smooth)
-    /// does *not* count, and a smooth model's coarse-but-steep transients (a stiff
-    /// current spike) must never be mistaken for jumps. See [`discontinuity_segments`].
+    /// event. A bare zero-crossing with no update (BenchActuator has one, yet is
+    /// smooth) does *not* count. Reported in the log and the bridge JSON; since
+    /// 2026-12-17 it no longer decides where a plot breaks, which Rumoca's
+    /// [`Self::trace_roles`] do (see [`event_segments`]).
     pub has_discontinuities: bool,
     /// Per-step solver diagnostics (t, h, order) from the integrator.
     ///
@@ -255,11 +255,20 @@ pub struct SimData {
     /// its samples stop early: Doug, 2026-12-17, scrolled a 300 s run to an empty plot,
     /// because VoidFeedback terminates at about 72.6 s.
     pub termination: Option<SimTermination>,
+    /// **Rumoca's role for each sample row** (`MeTraceRole`), aligned with `times`, or
+    /// `None` when Rumoca reported none (a model that terminated during initialization).
+    /// At an event the run publishes two rows at one instant, an `EventLeft` row (the
+    /// value just before) and a `Settled` row (the value after the event), and these
+    /// roles are how a plot finds them: see [`event_segments`].
+    pub trace_roles: Option<Vec<MeTraceRole>>,
 }
 
 /// Rumoca's record of a run a model ended with `terminate()`, re-exported so the window
 /// can name it without depending on the solver crate.
 pub use rumoca_solver::SimTermination;
+
+/// Rumoca's role for one sample row of a run, re-exported for the same reason.
+pub use rumoca_solver::fmi_me::step_observation::MeTraceRole;
 
 impl SimData {
     /// Variables carrying a non-finite value, with how many samples are affected.
@@ -379,51 +388,34 @@ impl SimData {
     }
 }
 
-/// Split a plotted trajectory into contiguous segments, breaking it where the
-/// value **jumps discontinuously** — a state reinitialized at an event (the ball's
-/// velocity flips at a bounce). Returns half-open index ranges into `values`;
-/// the caller draws one polyline per range so the plot never interpolates a *sloped*
-/// line across the jump ("discontinuities render as discontinuities").
+/// Split a run's rows into the runs a plot draws as separate lines: **a new line starts
+/// at each `Settled` row that follows an `EventLeft` row**, which is where Rumoca
+/// published both sides of one event instant. Returns half-open ranges over `0..n`,
+/// the same for every variable of the run.
 ///
-/// # Algorithm
+/// # Why it breaks there and nowhere else
 ///
-/// A break sits between `i-1` and `i` when `|Δ|` exceeds
-/// `max(range · 0.08, 6 · median|Δ|)` — a per-series threshold well above the
-/// smooth step yet well below any real reinit (for BouncingBall's `v` the two
-/// differ ~40x). Caller gates this on [`SimData::has_discontinuities`]; on a uniform
-/// output grid alone a jump is indistinguishable from an under-resolved steep transient.
+/// A line drawn from the `EventLeft` row to the `Settled` row would be a slope the
+/// trajectory never had: the two rows are a few ulps apart in time and, for a variable
+/// the event changes (`v` at a bounce), far apart in value. A variable the event leaves
+/// alone has equal values on both sides, so breaking it too draws nothing different.
 ///
-/// # Why `Vec<Range<usize>>` and not just "where are the jumps?"
+/// **No other break is made, because Rumoca reports no other discontinuity.** Until
+/// 2026-12-17 HRW guessed jumps from the values (a step more than 8 % of the range, or
+/// 6 times the median step), which split VoidFeedback's power spike, a steep but
+/// continuous curve, into single dots. The roles replace the guess.
 ///
-/// Returning segments (not break-points) lets the caller iterate directly:
-/// `for seg in segments { plot_line(&values[seg]); }` — no off-by-one arithmetic.
-pub fn discontinuity_segments(values: &[f64]) -> Vec<std::ops::Range<usize>> {
-    let n = values.len();
-    if n < 3 {
+/// With no roles, or roles that do not match the rows, the run is one line.
+pub fn event_segments(roles: Option<&[MeTraceRole]>, n: usize) -> Vec<std::ops::Range<usize>> {
+    let Some(roles) = roles.filter(|roles| roles.len() == n) else {
         return std::iter::once(0..n).collect();
-    }
-    let diffs: Vec<f64> = (1..n).map(|i| (values[i] - values[i - 1]).abs()).collect();
-    let (mut lo, mut hi) = (f64::MAX, f64::MIN);
-    for &v in values {
-        lo = lo.min(v);
-        hi = hi.max(v);
-    }
-    let mut sorted = diffs.clone();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let median = sorted[sorted.len() / 2];
-    const RANGE_FRACTION: f64 = 0.08;
-    const MEDIAN_MULTIPLIER: f64 = 6.0;
-    let threshold = ((hi - lo) * RANGE_FRACTION).max(MEDIAN_MULTIPLIER * median);
-    // A flat/degenerate series (threshold 0) has no meaningful jumps — one segment.
-    if threshold <= f64::EPSILON {
-        return std::iter::once(0..n).collect();
-    }
+    };
     let mut segments = Vec::new();
     let mut start = 0;
-    for (k, &d) in diffs.iter().enumerate() {
-        if d > threshold {
-            segments.push(start..k + 1); // segment ends at the pre-jump sample k
-            start = k + 1;
+    for i in 1..n {
+        if roles[i - 1] == MeTraceRole::EventLeft && roles[i] == MeTraceRole::Settled {
+            segments.push(start..i);
+            start = i;
         }
     }
     segments.push(start..n);
@@ -2287,9 +2279,10 @@ impl WorkerState {
     ///    prepared under observation, when this Run is for exactly that model,
     ///    document and text (see `RETAINED`). Otherwise the same observed
     ///    preparation runs here, and the log says the tabs describe an earlier one.
-    /// 3. **Integrate** — `rumoca_sim::simulate_prepared_runtime_with_optional_step_records`,
+    /// 3. **Integrate** — `rumoca_sim::simulate_prepared_runtime_observed`,
     ///    the integration half of the entry this called until 2026-11-26, so the
-    ///    integrator choice and the step records are unchanged.
+    ///    integrator choice and the step records are unchanged (it also reports
+    ///    Rumoca's row roles since 2026-12-17).
     ///
     /// # Why this changed (2026-11-26)
     ///
@@ -2457,10 +2450,9 @@ impl WorkerState {
         };
 
         // Check if the model has discrete updates (reinit / when-clause
-        // assignments) that cause discontinuous jumps. This flag controls
-        // whether the plot breaks its polylines at jumps (via
-        // `discontinuity_segments`). A bare zero-crossing without an update
-        // does NOT count — the trajectory is still continuous.
+        // assignments) that can jump a value at an event. Logged and published;
+        // where a plot breaks is decided by Rumoca's row roles (`event_segments`).
+        // A bare zero-crossing without an update does NOT count.
         let counts = crate::dae_counts::DaeCounts::of(&cr.dae);
         let has_discontinuities = counts.has_discontinuities();
         let n_states = counts.states;
@@ -2479,7 +2471,7 @@ impl WorkerState {
         );
 
         // --- Phase 3: Integrate (run the ODE/DAE solver) ---
-        // Rumoca API: `simulate_prepared_runtime_with_optional_step_records`
+        // Rumoca API: `simulate_prepared_runtime_observed`
         // integrates the runtime the preparation above produced (Auto picks BDF or
         // the RK-like solver, as the unobserved run does) from t=0 to t_end. The
         // options are `preparation_options`'s, the same ones lowering received.
@@ -2547,65 +2539,63 @@ impl WorkerState {
         // `OutputCapture` — so without one the trace lands in a terminal Doug is not
         // watching. It is started only for the retry, which happens only on a failure
         // already headed for the error path.
-        // **The step-recording integration, so the diagnostics plots have data**
-        // (2026-11-03, re-modelled after the v0.10.0 rebase disabled them; since
-        // 2026-11-27 `simulate_prepared_runtime_with_optional_step_records`, the
-        // integration half of `simulate_with_optional_step_records`'s `Auto` arm).
-        // `Auto` resolves through the same selector as `simulate_with_diagnostics`,
-        // so asking for the steps never changes which integrator runs. Two tests
-        // pin that observing changes nothing: `suite_core::step_observation` for
-        // `Bdf`, and rumoca-sim's
-        // `the_split_entry_integrates_exactly_as_the_unobserved_run` for this
-        // `Auto` split on the BDF path. *(Corrected 2026-11-28: this cited only the
-        // first, which never runs `Auto`. The RK-like fallback is not yet pinned.)*
+        // **The observed integration, so the diagnostics plots have data and the
+        // trajectory plots know where events are** (step records since 2026-11-03;
+        // `simulate_prepared_runtime_observed`, the integration half of
+        // `simulate_with_optional_step_records`'s `Auto` arm, since 2026-12-17, when it
+        // began reporting Rumoca's row roles too). `Auto` resolves through the same
+        // selector as `simulate_with_diagnostics`, so observing never changes which
+        // integrator runs. Two tests pin that observing changes nothing:
+        // `suite_core::step_observation` for `Bdf`, and rumoca-sim's
+        // `the_split_entry_integrates_exactly_as_the_unobserved_run` for this `Auto`
+        // split, on both the BDF and the RK-like path.
         //
-        // `None` is the backend saying it has no steps to report — the rk45 path
-        // never enters the ME session — and is kept distinct from `Some(empty)`,
-        // which would claim a solve that took no steps.
-        let (res, solver_steps) =
-            match rumoca_sim::simulate_prepared_runtime_with_optional_step_records(runtime, &opts) {
-                Ok(pair) => pair,
-                Err(e) => {
-                    let msg = format!("{e}");
-                    if !rumoca_sim::nan_trace::nan_trace_enabled()
-                        && rumoca_sim::nan_trace::error_suggests_nonfinite(&msg)
-                    {
-                        log(
-                            LogLevel::Info,
-                            "the error suggests a non-finite value \u{2014} re-running with \
+        // `steps: None` is the backend saying it has no steps to report (the RK-like
+        // run is not observed for its steps) and is kept distinct from `Some(empty)`,
+        // which would claim a solve that took no steps. Roles come from both.
+        let (res, run) = match rumoca_sim::simulate_prepared_runtime_observed(runtime, &opts) {
+            Ok(pair) => pair,
+            Err(e) => {
+                let msg = format!("{e}");
+                if !rumoca_sim::nan_trace::nan_trace_enabled()
+                    && rumoca_sim::nan_trace::error_suggests_nonfinite(&msg)
+                {
+                    log(
+                        LogLevel::Info,
+                        "the error suggests a non-finite value \u{2014} re-running with \
                          NaN tracing to name the variable"
-                                .to_owned(),
-                        );
-                        let mut capture = OutputCapture::start();
-                        rumoca_sim::nan_trace::set_nan_trace(true);
-                        let _ = rumoca_sim::simulate_with_diagnostics(&cr.dae, &opts);
-                        rumoca_sim::nan_trace::set_nan_trace(false);
-                        match capture.as_mut() {
-                            Some(cap) => {
-                                let (out, err) = cap.drain();
-                                for line in out.lines().chain(err.lines()) {
-                                    if !line.is_empty() {
-                                        log(LogLevel::Stderr, line.to_owned());
-                                    }
+                            .to_owned(),
+                    );
+                    let mut capture = OutputCapture::start();
+                    rumoca_sim::nan_trace::set_nan_trace(true);
+                    let _ = rumoca_sim::simulate_with_diagnostics(&cr.dae, &opts);
+                    rumoca_sim::nan_trace::set_nan_trace(false);
+                    match capture.as_mut() {
+                        Some(cap) => {
+                            let (out, err) = cap.drain();
+                            for line in out.lines().chain(err.lines()) {
+                                if !line.is_empty() {
+                                    log(LogLevel::Stderr, line.to_owned());
                                 }
                             }
-                            // Stating the absence rather than losing the trace quietly:
-                            // without a capture the report went somewhere Doug cannot see,
-                            // and a silent nothing here reads as "the trace found nothing".
-                            None => log(
-                                LogLevel::Info,
-                                "stderr could not be captured, so the NaN trace went to the \
-                             terminal rather than this log"
-                                    .to_owned(),
-                            ),
                         }
-                        drop(capture);
+                        // Stating the absence rather than losing the trace quietly:
+                        // without a capture the report went somewhere Doug cannot see,
+                        // and a silent nothing here reads as "the trace found nothing".
+                        None => log(
+                            LogLevel::Info,
+                            "stderr could not be captured, so the NaN trace went to the \
+                             terminal rather than this log"
+                                .to_owned(),
+                        ),
                     }
-                    drain_traces(&log);
-                    log(LogLevel::Error, format!("simulation failed: {msg}"));
-                    return Err(format!("simulation failed: {msg}"));
+                    drop(capture);
                 }
-            };
+                drain_traces(&log);
+                log(LogLevel::Error, format!("simulation failed: {msg}"));
+                return Err(format!("simulation failed: {msg}"));
+            }
+        };
         drain_traces(&log);
         log(
             LogLevel::StageEnd,
@@ -2615,6 +2605,26 @@ impl WorkerState {
                 res.times.len(),
             ),
         );
+
+        // Rumoca reports one role per row. A mismatch would be Rumoca breaking its
+        // own contract; it is said, and the plots then break nowhere rather than at
+        // rows the roles do not describe.
+        let trace_roles = match run.trace_roles {
+            Some(roles) if roles.len() != res.times.len() => {
+                log(
+                    LogLevel::Error,
+                    format!(
+                        "Rumoca reported {} row roles for {} rows, so the plots show no \
+                         event breaks",
+                        roles.len(),
+                        res.times.len()
+                    ),
+                );
+                None
+            }
+            roles => roles,
+        };
+        let solver_steps = run.steps;
 
         if let Some(stop) = &res.termination {
             log(
@@ -2655,6 +2665,7 @@ impl WorkerState {
             t_end,
             tolerance: tolerance_override,
             termination: res.termination,
+            trace_roles,
         })
     }
 
