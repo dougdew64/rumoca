@@ -129,14 +129,14 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**86 modules, 88,293 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**86 modules, 88,591 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,150 |
 | `worker.rs` | 7,457 |
 | `doc_citations.rs` | 5,846 |
-| `compile_report.rs` | 5,578 |
+| `compile_report.rs` | 5,692 |
 | `bridge.rs` | 5,264 |
 | `fidelity.rs` | 3,598 |
 | `equation_sheet.rs` | 1,799 |
@@ -152,13 +152,13 @@ showing 48 equations. They are derived now, and
 | `flatten_view.rs` | 1,084 |
 | `incidence_view.rs` | 1,077 |
 | `reduction_view.rs` | 1,033 |
+| `simulation_view.rs` | 1,000 |
 | `instance_view.rs` | 991 |
 | `worker/preparation.rs` | 976 |
 | `dae_expr_format.rs` | 971 |
 | `matching_ledger.rs` | 954 |
 | `links.rs` | 944 |
 | `field_help.rs` | 933 |
-| `simulation_view.rs` | 929 |
 | `connection_anim.rs` | 921 |
 | `walk_marks.rs` | 885 |
 | `tearing_anim.rs` | 863 |
@@ -170,12 +170,12 @@ showing 48 equations. They are derived now, and
 | `expr_format.rs` | 672 |
 | `asking.rs` | 661 |
 | `plot_labels.rs` | 655 |
+| `walk_writer.rs` | 655 |
 | `live_trace.rs` | 654 |
 | `playback.rs` | 631 |
 | `arch_doc.rs` | 629 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
-| `walk_writer.rs` | 554 |
 | `simplify_view.rs` | 536 |
 | `promote.rs` | 525 |
 | `source_view.rs` | 522 |
@@ -194,11 +194,11 @@ showing 48 equations. They are derived now, and
 | `structural_view.rs` | 386 |
 | `source_mentions.rs` | 376 |
 | `dae_counts.rs` | 367 |
+| `report_plot.rs` | 358 |
 | `colors.rs` | 356 |
-| `report_plot.rs` | 347 |
 | `error_blocks.rs` | 343 |
+| `compiled.rs` | 331 |
 | `equation_sheet_view.rs` | 331 |
-| `compiled.rs` | 330 |
 | `models.rs` | 317 |
 | `machine_policy.rs` | 311 |
 | `equation_text.rs` | 301 |
@@ -219,7 +219,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **88,293** |
+| **total** | **88,591** |
 <!-- END GENERATED module-sizes -->
 
 

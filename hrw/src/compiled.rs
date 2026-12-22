@@ -197,6 +197,7 @@ impl Compiled {
         };
         let source_text = self.page_source(source_text);
         crate::walk_writer::Job::new(bridge, &self.name(), source_text, t_end, tolerance)
+            .of_file(&self.path)
     }
 
     /// The report data a walk about this compile and `simulation` is written from: the

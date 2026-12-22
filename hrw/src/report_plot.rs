@@ -97,7 +97,8 @@ pub const PLOT_JS: &str = r#"
     const view = { x0: span[0], x1: span[1] };
     const plots = [];
     let followed = null;
-    const hidden = new Set();
+    // A large run starts with every curve hidden (`shown_at_first`, the window's rule).
+    const hidden = new Set(sim.shown_at_first === false ? sim.series.map((s) => s.name) : []);
 
     // One plot: a frame with axes, whose `draw` maps data to the current x view.
     function plot(height, yRange, yTicks, yLabel, drawData, hoverLabel) {
@@ -236,15 +237,24 @@ pub const PLOT_JS: &str = r#"
       swatch.style.background = s.color;
       item.append(swatch, s.name);
       item.dataset.name = s.name;
+      item.classList.toggle('off', hidden.has(s.name));
       item.addEventListener('click', () => {
         if (hidden.has(s.name)) hidden.delete(s.name); else hidden.add(s.name);
         item.classList.toggle('off', hidden.has(s.name));
+        noneShown();
         fitY(...fitTo);
         redraw();
       });
       items.append(item);
     }
     box.append(legend);
+    // While no curve is shown, the plot says why (`none_shown_note`).
+    const noneNote = el('p', 'sim-none-shown', sim.none_shown || '');
+    box.append(noneNote);
+    function noneShown() {
+      noneNote.hidden = !(sim.none_shown && hidden.size === sim.series.length);
+    }
+    noneShown();
     const label = sim.label;
     box.append(plot(sim.diagnostics ? 360 : 520, yRange, () => ticks(yRange[0], yRange[1], 6).map((y) => [y, fmt(y)]), 'value',
       (g, p) => {
@@ -333,6 +343,7 @@ pub const PLOT_JS: &str = r#"
       hidden.clear();
       for (const s of sim.series) if (!names.includes(s.name)) hidden.add(s.name);
       for (const item of items.children) item.classList.toggle('off', hidden.has(item.dataset.name));
+      noneShown();
       view.x0 = from;
       view.x1 = to;
       fitTo = [from, to];

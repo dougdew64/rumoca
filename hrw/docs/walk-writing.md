@@ -10,9 +10,17 @@ for this run*, `src/walk_writer.rs`), and by any session writing a walk by hand.
 
 HRW is for learning **the mathematics and algorithms of compiling and simulating Modelica models**
 as Rumoca implements them. A walk is a tour of one run that explains **what happened in the
-mathematics, and which features of the model or which stages of the compile caused it.** It is not
-about the engineering the model represents: a bouncing ball's walk is about root finding, events
-and BDF restarts, not about balls (Doug, 2026-12-17; `DECISIONS.md`).
+mathematics, and which features of the model or which stages of the compile caused it.** A bouncing
+ball's walk is about root finding, events and BDF restarts, not about balls (Doug, 2026-12-17;
+`DECISIONS.md`).
+
+**But the engineering decides where to look** (Doug, 2026-12-22). A walk chosen from the
+mathematics alone misses what the model is for: `Night` has 276 variables, and the ones its
+account is about, reactivity and six core powers, are mathematically no more eventful than the
+rest. So when the model has a project (*The model's project*, below), read it, choose the stops
+and curves it says matter, and give a stop a **story**: what the modelled system is doing there,
+from the project, beside `text`'s account of what Rumoca did. The pairing is the point: the reader
+can ask whether a feature of the run is the system's physics or the solver's doing.
 
 The reader is Doug: decades of C/C++, built a DAE export and a generated C solver for HIL rigs, so
 DAEs, integration and code generation are reminders; matching, BLT, tearing and index reduction
@@ -38,7 +46,34 @@ where it is your reasoning rather than something the data shows, say so in the s
     `stage` names (`dae`, `index_reduction`, `events`, `solve_lowering`, …).
   - `.source_panel.lines` — the source, line by line.
 - `source.mo` — the model's text (absent for a library model).
-- `job.json` — the model's name and stop time.
+- `job.json` — the model's name and stop time, and, when the model has a file, `model_file`
+  and `project`.
+
+## The model's project
+
+`project` is the git repository holding the model, or its folder when there is none, and you
+may read all of it. For a model of HCF (*How Chernobyl Failed*, `~/dev/hcf`) it holds:
+
+- the model's **folder**: the component models it is built from (`Rbmk.mo`) and a
+  `README.txt` saying what each model shows and **which variables to plot**. Read these first;
+  the model's author has already said what matters.
+- the **chapters** (`chapters/*.txt`) narrating what the models simulate, and each chapter's
+  **sources table** (`chapters/*-sources.md`) citing the documents behind every fact;
+- the project's own `CLAUDE.md`, which says how its facts are checked.
+
+Use the project for two things only:
+
+1. **Choosing.** Which question the walk asks, which moments get stops, which curves each stop
+   shows. Prefer what the project says matters over what is merely eventful.
+2. **Stories.** A stop's `story` says what the system is doing at that stop, in the project's
+   terms. **Every story names where it comes from** (`from`): the project file, and the source
+   that file cites for the fact, as precisely as it cites it. **Never write a story from memory**:
+   a fact the project does not state is left out, however sure you are. A number in a story is
+   still a mark read from the run, and where the run is the project's own model, say so ("the
+   model's calculation"), as the project does.
+
+A story describes; it does not explain Rumoca. What Rumoca and the solver did stays in `text`,
+checked against the run as always. A model without a project gets no stories.
 
 ## The walk file
 
@@ -49,6 +84,7 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 { "title": "…", "question": "…",
   "stops": [
     { "stage": "simulation", "plot": { "show": ["v"], "from": "event(1) - 0.02", "to": "event(1) + 0.03" },
+      "story": { "text": "…", "from": ["hcf/chapters/….txt", "INSAG-7, Annex I, p. 71"] },
       "text": "…", "why": "…" },
     { "stage": "events", "path": ["roots", 0], "text": "…", "why": "…" } ] }
 ```
@@ -65,10 +101,14 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
   `Events`, …), not by the stop keys; the node path is dotted, with `[i]` for an index.
 - **No `t_end`.** The walk is about the run in `report.json`.
 - `text` is what to look at; `why` is the mathematics behind it, shown beneath, open.
+- `story` (optional) is what the system is doing, from the model's project, shown above `text`
+  in its own band with its `from` beneath it. A story with an empty `from` is refused.
 
 ## The method
 
-1. **Read the run's summary, then the source.** Find what is *interesting to the mathematics*:
+1. **Read the model's project, if it has one, then the run's summary, then the source.** The
+   project says which variables and moments the model is for; choose among those first. Then
+   find what is *interesting to the mathematics*:
    events and why there are as many as there are, restarts, where the step size or the order
    changes, states that index reduction chose or demoted, equations that tearing or
    simplification removed, a variable whose curve breaks.
@@ -94,7 +134,8 @@ the solver's source and cite it. The two sentences the BouncingBall walk first g
 of this kind: *"loads h, the first state"*, when the program only loads h, and a reason for the
 step growing that the data did not show.
 
-Do not explain the physics of the system beyond what the mathematics needs.
+Do not explain the physics of the system in `text` or `why` beyond what the mathematics needs.
+The physics belongs in a stop's `story`, from the model's project, with its sources.
 
 ## The review pass
 
@@ -106,6 +147,8 @@ A second Claude rereads the finished walk, **as a sceptic, not as its author**. 
 - **Does each place show what the sentence says it shows?** Open the node in `report.json`.
 - **Is a word wrong?** "Rises" of a value that falls, "first" of one that is second, "always" of
   something seen three times.
+- **Is a story's every fact in the files its `from` names?** Open them. A fact found nowhere
+  there is removed, not hedged: a story is the project's claim, and a guess is not.
 
 Remove or hedge what fails; do not add new material. Then check the walk again.
 

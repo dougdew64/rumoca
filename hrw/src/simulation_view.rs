@@ -555,6 +555,10 @@ pub fn to_json_with_roots(
         "termination": termination_sentence(data),
         "times": data.times,
         "legend": legend_heading(series.len()),
+        // Whether the curves start shown, and what the plot says while none is: the
+        // window's rule, so the page and the window open a large run the same way.
+        "shown_at_first": shown_at_first(series.len()),
+        "none_shown": none_shown_note(series.len(), 0),
         "series": series,
         "x_span": x_span(data),
         "diagnostics_heading": DIAGNOSTICS_HEADING,
@@ -598,6 +602,48 @@ pub fn fitted_span<'a>(
     (lo - pad, hi + pad)
 }
 
+/// **The most curves the window's plot shows before the reader chooses.** One y-axis for
+/// `Night`'s 276 variables shows none of them: a few large ones flatten the rest (Doug,
+/// 2026-12-22). Up to this many, every curve starts shown, as before; past it, none does,
+/// and the reader picks from the legend or opens a walk, whose stops choose for him.
+pub const MOST_SHOWN_AT_FIRST: usize = 12;
+
+/// Whether a run's curves start shown, by how many there are ([`MOST_SHOWN_AT_FIRST`]).
+pub fn shown_at_first(curves: usize) -> bool {
+    curves <= MOST_SHOWN_AT_FIRST
+}
+
+/// What the window's plot says while no curve is shown, or `None` when one is.
+pub fn none_shown_note(curves: usize, shown: usize) -> Option<String> {
+    (curves > 0 && shown == 0).then(|| {
+        format!(
+            "No curve is shown: {curves} on one axis would hide one another. Click a dot in \
+             the legend to show a curve, or open a walk."
+        )
+    })
+}
+
+/// **A curve on a logarithmic axis**: each value's base-10 logarithm, and `None` where the
+/// value is zero or negative, which a logarithm cannot show. Drawn through the same
+/// gap-breaking as any curve, so no line is drawn across such a value. Reactivity is
+/// negative for much of `Night`, so those stretches are absent on a log axis, and the
+/// axis's heading ([`trajectory_axis`]) says so.
+pub fn log_values(values: &[Option<f64>]) -> Vec<Option<f64>> {
+    values
+        .iter()
+        .map(|v| v.filter(|v| *v > 0.0).map(f64::log10))
+        .collect()
+}
+
+/// The trajectories' axis heading, linear or logarithmic.
+pub fn trajectory_axis(log: bool) -> &'static str {
+    if log {
+        "value, log scale (zero and negative values are not drawn)"
+    } else {
+        "value"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -617,6 +663,28 @@ mod tests {
         );
         assert_eq!(fitted_span(&times, [&a[..]], 0.0, 0.5), (-1.0, 1.0));
         assert_eq!(fitted_span(&times, [&a[..]], 9.0, 10.0), (-1.0, 1.0));
+    }
+
+    /// **A large run starts with nothing plotted, a small one with everything**, and the
+    /// window says why when nothing is shown (Doug, 2026-12-22: `Night`'s 276 curves on one
+    /// axis). A log axis drops what a logarithm cannot show rather than inventing it.
+    #[test]
+    fn many_curves_start_hidden_and_a_log_axis_drops_what_it_cannot_show() {
+        assert!(shown_at_first(2));
+        assert!(shown_at_first(MOST_SHOWN_AT_FIRST));
+        assert!(!shown_at_first(276));
+        assert!(none_shown_note(276, 0).is_some_and(|n| n.contains("276")));
+        assert_eq!(none_shown_note(276, 1), None);
+        assert_eq!(
+            none_shown_note(0, 0),
+            None,
+            "a run with no curves has nothing to choose"
+        );
+
+        let logs = log_values(&[Some(100.0), Some(0.0), Some(-3.0), None, Some(0.01)]);
+        assert_eq!(logs, [Some(2.0), None, None, None, Some(-2.0)]);
+        assert!(trajectory_axis(true).contains("not drawn"));
+        assert_eq!(trajectory_axis(false), "value");
     }
 
     /// Solve lowering's record, holding two root programs with these spans and placements.
@@ -851,6 +919,9 @@ mod tests {
         );
         // The page's words are Rust's: the axes, and a legend sentence counting what it draws.
         assert_eq!(j["legend"], legend_heading(2));
+        // Two curves start shown; the note is there for when the reader hides both.
+        assert_eq!(j["shown_at_first"], true);
+        assert_eq!(j["none_shown"], none_shown_note(2, 0).unwrap());
         assert_eq!(j["diagnostics"]["step_axis"], STEP_AXIS);
         assert_eq!(j["diagnostics"]["order_axis"], ORDER_AXIS);
         assert_eq!(

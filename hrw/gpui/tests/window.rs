@@ -2929,6 +2929,91 @@ fn a_walk_steps_through_its_stops() {
     assert!(find(cx, "walk").is_none(), "put away");
 }
 
+/// **A stop's story comes first, in its own band with its sources, then Rumoca's account
+/// under its own heading** (Doug, 2026-12-22: "stacked, story first"). Must-fire: a stop
+/// with no story draws neither the band nor the headings.
+#[test]
+fn a_stops_story_is_drawn_above_rumocas_account() {
+    let mut app = app(107);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    let file = walk_file(
+        "story",
+        serde_json::json!({
+            "title": "Two layers",
+            "stops": [
+                { "stage": "flatten", "path": ["variables", "h"],
+                  "story": { "text": "The ball is a **height** above a floor.",
+                             "from": ["specimens/BouncingBall.mo", "a textbook, p. 1"] },
+                  "text": "Rumoca keeps h as a variable." },
+                { "stage": "flatten", "path": ["variables", "v"], "text": "And v." },
+            ],
+        }),
+    );
+    view.update(cx, |w, cx| w.open_walk(file, cx));
+    cx.run_until_parked();
+    assert_eq!(walk_stops(&view, cx).len(), 2);
+
+    click(cx, "button:walk-next");
+    inside(cx, "walk-prose", "walk-story", "the story band");
+    inside(cx, "walk-story", "walk-layer-system", "its heading");
+    inside(cx, "walk-story", "walk-story-from", "its sources");
+    let (band, rumoca) = (bounds(cx, "walk-story"), bounds(cx, "walk-layer-rumoca"));
+    assert!(
+        f(band.bottom()) <= f(rumoca.top()) + 0.5,
+        "the story is above Rumoca's heading: {} and {}",
+        f(band.bottom()),
+        f(rumoca.top())
+    );
+
+    click(cx, "button:walk-next");
+    assert!(find(cx, "walk-story").is_none(), "no story, no band");
+    assert!(
+        find(cx, "walk-layer-rumoca").is_none(),
+        "no story, no headings"
+    );
+}
+
+/// **A run with many curves starts with none plotted, and says so; a curve chosen from the
+/// legend shows; the axis can be logarithmic** (Doug, 2026-12-22: `Night`'s 276 curves on one
+/// axis). `CartesianPendulum` has 13 curves, one past `MOST_SHOWN_AT_FIRST`, and `y` is
+/// never positive, so a log axis has nothing of it to draw.
+#[test]
+fn many_curves_start_hidden_and_the_axis_can_be_logarithmic() {
+    let mut app = app(108);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "CartesianPendulum", cx);
+    run(&view, "CartesianPendulum", cx);
+    click(cx, "tab:view:Plots");
+    let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
+    let on_screen = |cx: &mut VisualTestContext| plots.read_with(cx, |p, _| p.on_screen());
+    assert!(on_screen(cx).0.is_empty(), "nothing is plotted at first");
+    inside(cx, "plots-page", "plot-none-shown", "the note says why");
+
+    click(cx, "legend:x");
+    assert_eq!(on_screen(cx).0, ["x"]);
+    assert!(
+        find(cx, "plot-none-shown").is_none(),
+        "a curve is shown, so no note"
+    );
+    let linear = on_screen(cx).2;
+
+    click(cx, "plot-log");
+    assert!(plots.read_with(cx, |p, _| p.log_scale()));
+    let logarithmic = on_screen(cx).2;
+    // x is at most 1, so its logarithm is at most 0 (plus the fit's 5 % margin), and the
+    // axis now reaches down through small positive values a linear one squashes at 0.
+    assert!(
+        logarithmic.1 < 0.5 && logarithmic.0 < -1.0,
+        "{logarithmic:?} (linear {linear:?})"
+    );
+    click(cx, "plot-log");
+    assert!(!plots.read_with(cx, |p, _| p.log_scale()));
+    assert_eq!(on_screen(cx).2, linear, "back to the linear fit");
+}
+
 /// **A walk that does not resolve against the run on screen shows why, and no stop**, as
 /// the report refuses to be written: here a condition the run never meets.
 #[test]

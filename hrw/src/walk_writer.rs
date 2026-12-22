@@ -73,6 +73,9 @@ pub struct Job {
     pub model: String,
     pub key: String,
     pub dir: PathBuf,
+    /// The model's file, when it has one: its project is what the writer may read for
+    /// what the model is *for* ([`Job::project`]).
+    pub model_file: Option<PathBuf>,
 }
 
 impl Job {
@@ -93,7 +96,35 @@ impl Job {
             model: model.to_owned(),
             key,
             dir,
+            model_file: None,
         }
+    }
+
+    /// The same job, for the model in `file`.
+    pub fn of_file(mut self, file: &Path) -> Self {
+        self.model_file = Some(file.to_path_buf());
+        self
+    }
+
+    /// **The model's project: the folder the writer may read for what the model is for**
+    /// (Doug, 2026-12-22). A walk chosen from the mathematics alone misses it: `Night`'s
+    /// reactivity and six core powers are what its account is about, and only HCF's
+    /// README, chapters and component models say so. So the writer reads the git
+    /// repository holding the model (`~/dev/hcf`), or the model's own folder when there
+    /// is none. Read only: the writer writes nothing outside the job folder.
+    pub fn project(&self) -> Option<PathBuf> {
+        let folder = self
+            .model_file
+            .as_ref()?
+            .canonicalize()
+            .ok()?
+            .parent()?
+            .to_path_buf();
+        let root = folder
+            .ancestors()
+            .find(|dir| dir.join(".git").exists())
+            .map(Path::to_path_buf);
+        Some(root.unwrap_or(folder))
     }
 
     pub fn walk_file(&self) -> PathBuf {
@@ -133,6 +164,8 @@ impl Job {
             "key": self.key,
             "t_end": t_end,
             "has_source": source_text.is_some(),
+            "model_file": self.model_file,
+            "project": self.project(),
         });
         write(
             "job.json",
@@ -252,29 +285,42 @@ impl Pass {
     }
 
     /// What the pass's Claude is asked. The method is the guide's; this names the files.
-    fn prompt(self, dir: &Path, checker: &Path) -> String {
+    fn prompt(self, job: &Job, checker: &Path) -> String {
         let guide = crate::manifest_path!("docs", "walk-writing.md");
-        let dir = dir.display();
+        let dir = job.dir.display();
         let check = format!("{} --check-walk {dir}", checker.display());
+        // Where the model's own account of itself is, when it has a file (the guide's
+        // section *The model's project* says what to do with it).
+        let project = match (job.project(), &job.model_file) {
+            (Some(project), Some(file)) => format!(
+                " The model's file is {}, in the project {}: read the project as the guide's \
+                 section *The model's project* says.",
+                file.display(),
+                project.display()
+            ),
+            _ => String::new(),
+        };
         match self {
             Pass::Write => format!(
                 "Write a walk-through for the run in the job folder {dir}, following {guide} \
-                 (read it first, all of it). Write the walk to {dir}/walk.json and run \
+                 (read it first, all of it).{project} Write the walk to {dir}/walk.json and run \
                  `{check}` until it passes. Change no other file. End with one line saying \
                  what the walk is about."
             ),
             Pass::Review => format!(
                 "Review the walk-through {dir}/walk.json, following the section *The review \
-                 pass* of {guide} (read the whole guide first). Check every sentence against \
-                 {dir}/report.json and {dir}/source.mo; remove or hedge whatever they do not \
-                 show. Then run `{check}` until it passes. Change no other file. End with one \
-                 line per sentence you changed, saying why."
+                 pass* of {guide} (read the whole guide first).{project} Check every sentence \
+                 against {dir}/report.json and {dir}/source.mo, and every story against the \
+                 files its `from` names; remove or hedge whatever they do not show. Then run \
+                 `{check}` until it passes. Change no other file. End with one line per \
+                 sentence you changed, saying why."
             ),
         }
     }
 
     /// The command for this pass.
-    fn command(self, writer: &Writer, dir: &Path, checker: &Path) -> Command {
+    fn command(self, writer: &Writer, job: &Job, checker: &Path) -> Command {
+        let dir = job.dir.as_path();
         match writer {
             Writer::Stand(exe) => {
                 let mut command = Command::new(exe);
@@ -291,12 +337,19 @@ impl Pass {
                 command
                     .current_dir(hrw)
                     .arg("-p")
-                    .arg(self.prompt(dir, checker))
+                    .arg(self.prompt(job, checker))
                     .arg("--permission-mode")
                     .arg("dontAsk")
                     .arg("--add-dir")
                     .arg(repo)
-                    .arg(dir)
+                    .arg(dir);
+                // The model's project, readable too, when it lies outside this repository.
+                if let Some(project) = job.project()
+                    && !project.starts_with(repo)
+                {
+                    command.arg(project);
+                }
+                command
                     .arg("--strict-mcp-config")
                     .arg("--no-session-persistence")
                     .arg("--allowedTools")
@@ -338,7 +391,7 @@ fn run_pass(pass: Pass, job: &Job, writer: &Writer, checker: &Path) -> Result<()
         .try_clone()
         .map_err(|e| format!("{}: {e}", log_file.display()))?;
     let mut child = pass
-        .command(writer, &job.dir, checker)
+        .command(writer, job, checker)
         .stdin(Stdio::null())
         .stdout(log)
         .stderr(err)
@@ -396,6 +449,53 @@ mod tests {
             key("ab", Some("c"), 1.0, None),
             key("a", Some("bc"), 1.0, None)
         );
+    }
+
+    /// **The writer may read the model's project, and write only its job folder.** The
+    /// project is the git repository holding the model (HCF for `Night`), so a walk can
+    /// choose its stops from what the model is for, and its stories can cite the files
+    /// they come from (Doug, 2026-12-22).
+    #[test]
+    fn the_writer_reads_the_models_project_and_writes_only_its_job() {
+        let root = std::env::temp_dir().join(format!("hrw-walk-project-{}", std::process::id()));
+        let models = root.join("models");
+        std::fs::create_dir_all(root.join(".git")).unwrap();
+        std::fs::create_dir_all(&models).unwrap();
+        let file = models.join("Night.mo");
+        std::fs::write(&file, "model Night end Night;").unwrap();
+        let root = root.canonicalize().unwrap();
+
+        let bridge =
+            std::env::temp_dir().join(format!("hrw-walk-project-b-{}", std::process::id()));
+        let job = Job::new(&bridge, "Night", None, 50.0, None).of_file(&file);
+        assert_eq!(job.project(), Some(root.clone()));
+
+        let checker = Path::new("/bin/hrw-gpui");
+        let command = Pass::Write.command(&Writer::Claude("claude".into()), &job, checker);
+        let args: Vec<String> = command
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        let after = |flag: &str| args.iter().position(|a| a == flag).unwrap();
+        let readable = &args[after("--add-dir") + 1..after("--strict-mcp-config")];
+        assert!(
+            readable.contains(&root.display().to_string()),
+            "the project is not readable: {readable:?}"
+        );
+        let edits: Vec<&String> = args.iter().filter(|a| a.starts_with("Edit(")).collect();
+        assert_eq!(edits.len(), 1, "{edits:?}");
+        assert!(
+            edits[0].contains(&job.dir.display().to_string()) && !edits[0].contains("models"),
+            "the writer may write only its job folder: {edits:?}"
+        );
+        let prompt = &args[after("-p") + 1];
+        assert!(
+            prompt.contains("The model's project") || prompt.contains("*The model's project*"),
+            "the prompt does not send the writer to the project: {prompt}"
+        );
+        // Without a file, there is no project to read.
+        assert_eq!(Job::new(&bridge, "Night", None, 50.0, None).project(), None);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -489,6 +589,7 @@ mod tests {
             model,
             key: String::new(),
             dir,
+            model_file: None,
         };
         let checker = Path::new(env!("CARGO_MANIFEST_DIR")).join("gpui/target/debug/hrw-gpui");
         let writer = find_writer().expect("a writer");
