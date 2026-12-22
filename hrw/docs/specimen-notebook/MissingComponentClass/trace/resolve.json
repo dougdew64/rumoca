@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 110,
+  "scope_id": 15,
   "name": {
     "text": "MissingComponentClass",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "part": {
-      "def_id": 104,
+      "def_id": 205,
       "type_id": null,
       "type_def_id": null,
       "name": "part",
@@ -154,7 +154,7 @@
       "constraining_modifications": []
     },
     "y": {
-      "def_id": 105,
+      "def_id": 206,
       "type_id": null,
       "type_def_id": 1,
       "name": "y",
@@ -395,6 +395,16 @@
           ]
         }
       ],
+      "unit_errors": {
+        "note": "errors the compiler reported against the OTHER files of this model's compile unit (its folder, which Rumoca loads with it), deduplicated. Not this model's problems unless it uses the class they name.",
+        "total": 1,
+        "distinct": [
+          {
+            "message": "unresolved component reference: 'missingGain'",
+            "occurrences": 1
+          }
+        ]
+      },
       "library_errors": {
         "note": "errors the compiler reported against LIBRARY sources, deduplicated. Not this model's problems and not why this compile failed — v0.10.0 rejects some MSL code that 0.9.20 accepted, which is a question for upstream rather than a fault in the model above.",
         "total": 150,

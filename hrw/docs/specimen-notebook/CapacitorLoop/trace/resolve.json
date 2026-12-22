@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 101,
+  "scope_id": 4,
   "name": {
     "text": "CapacitorLoop",
     "location": {
@@ -67,9 +67,9 @@
   "classes": {},
   "components": {
     "src": {
-      "def_id": 104,
+      "def_id": 145,
       "type_id": null,
-      "type_def_id": 6019,
+      "type_def_id": 6213,
       "name": "src",
       "name_token": {
         "text": "src",
@@ -302,9 +302,9 @@
       "constraining_modifications": []
     },
     "C": {
-      "def_id": 105,
+      "def_id": 146,
       "type_id": null,
-      "type_def_id": 4050,
+      "type_def_id": 4244,
       "name": "C",
       "name_token": {
         "text": "C",
@@ -537,9 +537,9 @@
       "constraining_modifications": []
     },
     "gnd": {
-      "def_id": 106,
+      "def_id": 147,
       "type_id": null,
-      "type_def_id": 4054,
+      "type_def_id": 4248,
       "name": "gnd",
       "name_token": {
         "text": "gnd",

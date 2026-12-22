@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 120,
+  "scope_id": 26,
   "name": {
     "text": "SingleInertia",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "J": {
-      "def_id": 104,
+      "def_id": 260,
       "type_id": null,
       "type_def_id": 1,
       "name": "J",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "tau": {
-      "def_id": 105,
+      "def_id": 261,
       "type_id": null,
       "type_def_id": 1,
       "name": "tau",
@@ -377,7 +377,7 @@
       "constraining_modifications": []
     },
     "phi": {
-      "def_id": 106,
+      "def_id": 262,
       "type_id": null,
       "type_def_id": 1,
       "name": "phi",
@@ -561,7 +561,7 @@
       "constraining_modifications": []
     },
     "w": {
-      "def_id": 107,
+      "def_id": 263,
       "type_id": null,
       "type_def_id": 1,
       "name": "w",

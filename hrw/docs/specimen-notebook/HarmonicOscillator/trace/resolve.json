@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 106,
+  "scope_id": 9,
   "name": {
     "text": "HarmonicOscillator",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "omega": {
-      "def_id": 104,
+      "def_id": 180,
       "type_id": null,
       "type_def_id": 1,
       "name": "omega",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "x": {
-      "def_id": 105,
+      "def_id": 181,
       "type_id": null,
       "type_def_id": 1,
       "name": "x",
@@ -406,7 +406,7 @@
       "constraining_modifications": []
     },
     "v": {
-      "def_id": 106,
+      "def_id": 182,
       "type_id": null,
       "type_def_id": 1,
       "name": "v",

@@ -1919,6 +1919,9 @@ pub struct WorkerState {
     /// mitigation and a fix produce identical green.** Withdrawn and removed 2026-08-26;
     /// `examples/repro_stale_resolve` is the evidence and would catch a recurrence.
     last_specimen_uri: Option<String>,
+    /// The other files of that specimen's compile unit (`register_specimen`), dropped
+    /// with it for the same reason.
+    last_sibling_uris: Vec<String>,
     /// Library roots currently loaded, so a specimen compile knows they're ready.
     libraries: Vec<PathBuf>,
     /// Guard for the thread-local tracing subscriber. This is an RAII guard —
@@ -2209,6 +2212,7 @@ impl WorkerState {
         WorkerState {
             session: Session::new(SessionConfig::default()),
             last_specimen_uri: None,
+            last_sibling_uris: Vec::new(),
             libraries: Vec::new(),
             tracing_guard: None,
         }
@@ -2371,10 +2375,10 @@ impl WorkerState {
         // For a specimen the remove/re-add is load-bearing — without it
         // `update_document` sees identical source text and short-circuits, returning
         // cached results, so armed breakpoints never fire and a source edit does not
-        // take effect on re-simulate.
+        // take effect on re-simulate. It comes with its compile unit, as in
+        // `compile_target` (`register_specimen`).
         if given_qualified.is_none() {
-            self.session.remove_document(&uri);
-            self.session.update_document(&uri, &source);
+            self.register_specimen(Path::new(&uri), &uri, &source);
         }
         // Rumoca API: `qualify_model_name` turns a simple name like "BouncingBall"
         // into a fully-qualified name (for top-level models these are the same;
@@ -2766,26 +2770,6 @@ impl WorkerState {
         }
     }
 
-    /// The URIs of the `specimens/` documents **the session itself** currently holds.
-    ///
-    /// **Exists for `the_session_holds_at_most_one_specimen_document`**, which turns
-    /// a doc-comment claim that had gone stale into a checked one.
-    ///
-    /// **Asks `Session::document_uris`, deliberately — NOT `last_specimen_uri`.**
-    /// The first draft returned the tracker, which is circular: the tracker is
-    /// HRW's *belief* about what is registered, so a test reading it would pass
-    /// even if the session held every specimen ever compiled. The claim is about
-    /// the session, so the session has to be the one asked.
-    #[cfg(test)]
-    fn specimen_document_uris(&self) -> Vec<String> {
-        self.session
-            .document_uris()
-            .into_iter()
-            .filter(|uri| uri.replace('\\', "/").contains("/specimens/"))
-            .map(ToOwned::to_owned)
-            .collect()
-    }
-
     /// Rebuild the session from scratch and load each library root as a
     /// durable source set.
     ///
@@ -2825,8 +2809,82 @@ impl WorkerState {
         self.session = session;
         // A fresh session holds no specimen document, so the tracker resets with it.
         self.last_specimen_uri = None;
+        self.last_sibling_uris.clear();
         self.libraries = roots;
         Ok(total)
+    }
+
+    /// Register a specimen **with its compile unit**, as Rumoca's own compiler does.
+    ///
+    /// Rumoca compiles a model file together with the other `.mo` files of its folder,
+    /// or with its whole package when the folder is one: that set is
+    /// `collect_compile_unit_source_files`, and `rumoca compile`, the language server
+    /// and the Python binding all load it (`crates/rumoca/src/compiler.rs`,
+    /// `load_local_compile_unit`). Until 2026-12-22 HRW registered the one file, so a
+    /// model whose library sat beside it compiled under `rumoca` and failed in HRW:
+    /// HCF's `Day.mo`, built from `Rbmk.mo` in the same folder, stopped at Resolve.
+    ///
+    /// **The specimen is removed and re-added; its siblings are only updated.** The
+    /// re-add makes the session treat the specimen as new, so its phases run again
+    /// (`compile_target` says why that matters). A sibling's unchanged text needs no
+    /// re-run, and changed text still takes effect.
+    ///
+    /// **The previous unit's siblings are dropped** when they are not part of this
+    /// one, for the reason `last_specimen_uri` gives: a document left in the session
+    /// is resolved with every later compile.
+    ///
+    /// **A file inside a loaded library takes no siblings.** Its folder belongs to the
+    /// library, whose documents the session already holds; the compiler skips the
+    /// unit for a file a source root serves (`loaded_source_root_document_uri`), and
+    /// loading the MSL's package tree as loose documents would hold it twice.
+    fn register_specimen(&mut self, path: &Path, uri: &str, source: &str) {
+        let siblings = self.compile_unit_siblings(path);
+        for previous in std::mem::take(&mut self.last_sibling_uris) {
+            if !siblings.contains(&previous) && previous != uri {
+                self.session.remove_document(&previous);
+            }
+        }
+        if let Some(prev) = self.last_specimen_uri.take()
+            && prev != uri
+            && !siblings.contains(&prev)
+        {
+            self.session.remove_document(&prev);
+        }
+        for sibling in &siblings {
+            // As the compiler does: a sibling nobody can read is skipped, and if the
+            // model needs it, resolution names what is missing.
+            if let Ok(text) = std::fs::read_to_string(sibling) {
+                self.session.update_document(sibling, &text);
+            }
+        }
+        self.session.remove_document(uri);
+        self.session.update_document(uri, source);
+        self.last_specimen_uri = Some(uri.to_owned());
+        self.last_sibling_uris = siblings;
+    }
+
+    /// The other files of `path`'s compile unit, by Rumoca's rule
+    /// (`collect_compile_unit_source_files`), as the URIs the session will hold them
+    /// under. Empty for a file inside a loaded library, or one Rumoca cannot place.
+    fn compile_unit_siblings(&self, path: &Path) -> Vec<String> {
+        let Ok(own) = path.canonicalize() else {
+            return Vec::new();
+        };
+        let in_library = self
+            .libraries
+            .iter()
+            .any(|root| root.canonicalize().is_ok_and(|root| own.starts_with(&root)));
+        if in_library {
+            return Vec::new();
+        }
+        let Ok(files) = rumoca_compile::parsing::collect_compile_unit_source_files(path) else {
+            return Vec::new();
+        };
+        files
+            .into_iter()
+            .filter(|file| file.canonicalize().ok().as_ref() != Some(&own))
+            .map(|file| file.to_string_lossy().to_string())
+            .collect()
     }
 
     /// Find the document declaring `qualified`, and hand back its source.
@@ -2958,9 +3016,8 @@ impl WorkerState {
         let uri = path.to_string_lossy().to_string();
         // Same reason as `compile`: an unchanged document short-circuits and the
         // phase code never re-executes, so nothing would be emitted and nothing
-        // would stop.
-        self.session.remove_document(&uri);
-        self.session.update_document(&uri, &source);
+        // would stop. The compile unit comes with it, as in `compile_target`.
+        self.register_specimen(path, &uri, &source);
         let qualified = self.session.qualify_model_name(&uri, model);
 
         // Gate the start, so the reader can arrive before the first frame does.
@@ -3248,18 +3305,10 @@ impl WorkerState {
         // would have the session hold the same file twice, and removing it later
         // would evict part of the library. (The history of the session rebuild
         // this replaced is under Resolve below.)
+        // A specimen comes with its compile unit, the files Rumoca's compiler loads
+        // beside it (`register_specimen`).
         if given_qualified.is_none() {
-            if let Some(prev) = self.last_specimen_uri.take()
-                && prev != uri
-            {
-                self.session.remove_document(&prev);
-            }
-            // Remove then re-add the specimen so the session treats it as new — without
-            // this, `update_document` sees identical source text and short-circuits,
-            // returning cached results (the registration code never re-runs).
-            self.session.remove_document(&uri);
-            self.session.update_document(&uri, &source);
-            self.last_specimen_uri = Some(uri.clone());
+            self.register_specimen(Path::new(&uri), &uri, &source);
         }
         // The session's text, not the file's: the errors' spans are offsets into the
         // text the session parsed, which is the expanded one when expansion ran.
@@ -3555,6 +3604,7 @@ impl WorkerState {
                                     Some(&tree.tree().source_map),
                                     &source,
                                     &uri,
+                                    &self.last_sibling_uris,
                                 ),
                                 "Session::strict_compile_resolved",
                             ),
@@ -4759,21 +4809,35 @@ fn diagnostics_to_json(
 /// way the warnings already are — **kept, not dropped**, because this JSON is read
 /// by Claude and an error the compiler reported is evidence even when it is not
 /// this model's. The split is by [`diagnostic_source`], which is identity.
+///
+/// **And a third bucket since 2026-12-22, `unit_errors`**: errors in the other files
+/// of the model's compile unit (`register_specimen`). Rumoca resolves the folder with
+/// the model, so a broken neighbour's error arrives too; filing it under
+/// `library_errors` would say it came from a library, and `UndefinedRef` would have
+/// reported `MissingComponentClass`'s `NoSuchBlock` as an MSL complaint.
 fn model_diagnostics_to_json(
     diags: &[rumoca_core::Diagnostic],
     map: Option<&rumoca_core::SourceMap>,
     source: &str,
     uri: &str,
+    unit: &[String],
 ) -> serde_json::Value {
     let own = rumoca_core::source_id_for_name(uri);
+    let neighbours: Vec<_> = unit
+        .iter()
+        .map(|file| rumoca_core::source_id_for_name(file))
+        .collect();
 
     let (all_errors, warnings): (Vec<_>, Vec<_>) = diags
         .iter()
         .cloned()
         .partition(|d| matches!(d.severity, rumoca_core::DiagnosticSeverity::Error));
-    let (errors, library_errors): (Vec<_>, Vec<_>) = all_errors
+    let (errors, others): (Vec<_>, Vec<_>) = all_errors
         .into_iter()
         .partition(|d| diagnostic_source(d) == Some(own));
+    let (unit_errors, library_errors): (Vec<_>, Vec<_>) = others
+        .into_iter()
+        .partition(|d| diagnostic_source(d).is_some_and(|id| neighbours.contains(&id)));
 
     /// Collapse repeats to one row with a count: the same MSL complaint arrives
     /// dozens of times and repeating it dozens of times helps nobody.
@@ -4789,6 +4853,13 @@ fn model_diagnostics_to_json(
 
     serde_json::json!({
         "errors": diagnostics_to_json(&errors, SpanFile::specimen(uri, source), map),
+        "unit_errors": {
+            "note": "errors the compiler reported against the OTHER files of this model's \
+                     compile unit (its folder, which Rumoca loads with it), deduplicated. \
+                     Not this model's problems unless it uses the class they name.",
+            "total": unit_errors.len(),
+            "distinct": distinct(&unit_errors),
+        },
         "library_errors": {
             "note": "errors the compiler reported against LIBRARY sources, deduplicated. \
                      Not this model's problems and not why this compile failed \u{2014} \

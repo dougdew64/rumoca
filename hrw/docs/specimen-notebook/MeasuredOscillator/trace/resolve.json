@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 109,
+  "scope_id": 14,
   "name": {
     "text": "MeasuredOscillator",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "m": {
-      "def_id": 104,
+      "def_id": 198,
       "type_id": null,
       "type_def_id": 1,
       "name": "m",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "k": {
-      "def_id": 105,
+      "def_id": 199,
       "type_id": null,
       "type_def_id": 1,
       "name": "k",
@@ -377,7 +377,7 @@
       "constraining_modifications": []
     },
     "T": {
-      "def_id": 106,
+      "def_id": 200,
       "type_id": null,
       "type_def_id": 1,
       "name": "T",
@@ -532,7 +532,7 @@
       "constraining_modifications": []
     },
     "x": {
-      "def_id": 107,
+      "def_id": 201,
       "type_id": null,
       "type_def_id": 1,
       "name": "x",
@@ -804,7 +804,7 @@
       "constraining_modifications": []
     },
     "v": {
-      "def_id": 108,
+      "def_id": 202,
       "type_id": null,
       "type_def_id": 1,
       "name": "v",
@@ -921,7 +921,7 @@
       "constraining_modifications": []
     },
     "v_meas": {
-      "def_id": 109,
+      "def_id": 203,
       "type_id": null,
       "type_def_id": 1,
       "name": "v_meas",
@@ -1193,7 +1193,7 @@
       "constraining_modifications": []
     },
     "v_filt": {
-      "def_id": 110,
+      "def_id": 204,
       "type_id": null,
       "type_def_id": 1,
       "name": "v_filt",
