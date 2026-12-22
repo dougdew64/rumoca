@@ -27,6 +27,9 @@ pub(super) struct Walking {
     prose: Option<Entity<Note>>,
     /// The stop's *Why*, drawn.
     why: Option<Entity<Note>>,
+    /// The stop's story, what the modelled system is doing (`hrw::compile_report::Story`),
+    /// drawn, with the sources it names.
+    story: Option<(Entity<Note>, String)>,
     /// Whether the *Why* is unfolded. It starts so, as on the page.
     why_open: bool,
     /// A run was started for this walk, so it is not started again if it fails.
@@ -51,6 +54,7 @@ impl Walking {
             stop.stage == "simulation"
                 || stop.text.contains("{{")
                 || stop.why.as_deref().is_some_and(|why| why.contains("{{"))
+                || stop.story.as_ref().is_some_and(|s| s.text.contains("{{"))
         })
     }
 
@@ -88,6 +92,7 @@ impl HrwWindow {
             at: None,
             prose: None,
             why: None,
+            story: None,
             why_open: true,
             ran: false,
         });
@@ -312,6 +317,7 @@ impl HrwWindow {
             Some(stop) => (Some(stop.prose.clone()), stop.why.clone()),
             None => (walking.walk.question.clone(), None),
         };
+        let story = stop.and_then(|stop| stop.story.clone());
         let note = |text: Option<String>, cx: &mut Context<Self>| {
             text.map(|text| {
                 let note = cx.new(|_| Note::new(&text).fitted());
@@ -324,9 +330,15 @@ impl HrwWindow {
         };
         let prose = note(prose, cx);
         let why = note(why, cx);
+        // The story's note, and its sources joined into one line to show beneath it.
+        let story = match story {
+            Some(story) => note(Some(story.prose), cx).map(|n| (n, story.from.join("; "))),
+            None => None,
+        };
         if let Some(walking) = &mut self.walking {
             walking.prose = prose;
             walking.why = why;
+            walking.story = story;
         }
     }
 
@@ -427,6 +439,40 @@ impl HrwWindow {
                 )
                 .when(why_open, |d| d.child(note))
         });
+        // The story, what the modelled system is doing, comes first in its own band, and
+        // Rumoca's account follows under its own heading: problem before mechanism, the
+        // order Doug chose on 2026-12-22. A stop with no story looks as it always did.
+        let layer = |name: &'static str, selector: &'static str| {
+            div()
+                .debug_selector(move || selector.into())
+                .text_size(theme::size(12.0))
+                .font_weight(gpui::FontWeight::BOLD)
+                .text_color(rgb(theme::WEAK))
+                .child(name)
+        };
+        let story = walking.story.clone().map(|(note, from)| {
+            div()
+                .debug_selector(|| "walk-story".into())
+                .mb_2()
+                .px_2()
+                .py_1()
+                .border_l_2()
+                .border_color(rgb(theme::QUOTED))
+                .bg(rgb(theme::RAISED))
+                .child(layer("IN THE SYSTEM", "walk-layer-system"))
+                .child(note)
+                .child(
+                    div()
+                        .debug_selector(|| "walk-story-from".into())
+                        .mt_1()
+                        .text_size(theme::size(12.0))
+                        .text_color(rgb(theme::WEAK))
+                        .child(format!("from {from}")),
+                )
+        });
+        let rumoca_heading = story
+            .is_some()
+            .then(|| layer("IN RUMOCA", "walk-layer-rumoca"));
         Some(
             div()
                 .debug_selector(|| "walk".into())
@@ -465,6 +511,8 @@ impl HrwWindow {
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scroll()
+                        .children(story)
+                        .children(rumoca_heading)
                         .children(walking.prose.clone())
                         .children(why),
                 )

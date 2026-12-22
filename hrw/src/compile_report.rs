@@ -1254,6 +1254,35 @@ pub struct WalkStop {
     /// at — shown beneath it, open, and collapsible. The same marks as `text`.
     #[serde(default)]
     pub why: Option<String>,
+    /// What the modelled system is doing at this stop, from the model's own project
+    /// (Doug, 2026-12-22: HCF's chapters for `Night`). Shown above `text`. See [`Story`].
+    #[serde(default)]
+    pub story: Option<Story>,
+}
+
+/// **The engineering layer of a stop**: what the system the model represents is doing
+/// here, as the model's project tells it, beside `text`'s account of what Rumoca did.
+///
+/// It exists because a walk chosen from the mathematics alone misses what the model is
+/// for: in `Night` the curves that carry the account are reactivity and the six cores'
+/// powers, and nothing mathematical marks them out from the other 270. The two layers
+/// stay apart so that each claim keeps its owner: `text` is checked against the run,
+/// and `story` is the project's claim, carried with where the project got it.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct Story {
+    /// The same marks as `text`, so a number in it is still read from the run.
+    pub text: String,
+    /// Where it comes from: the project's file, and the source that file cites
+    /// (`"hcf/chapters/ep2-ch12-the-last-minute.txt; INSAG-7, Annex I, p. 71"`). At least
+    /// one, or the walk is refused: an unsourced story is a claim from memory.
+    pub from: Vec<String>,
+}
+
+/// A [`Story`] whose marks resolved.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckedStory {
+    pub prose: String,
+    pub from: Vec<String>,
 }
 
 /// **A plot stop**: the curves to show and the time window, so the y-axis fits the
@@ -1359,6 +1388,8 @@ pub struct CheckedStop {
     /// The prose, in the form asked for.
     pub prose: String,
     pub why: Option<String>,
+    /// The engineering layer, shown above the prose.
+    pub story: Option<CheckedStory>,
 }
 
 /// A plot stop's curves, and its window with the expressions evaluated.
@@ -1424,6 +1455,9 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
                 })),
                 "html": stop.prose,
                 "why_html": stop.why,
+                "story": stop.story.map(|s| serde_json::json!({
+                    "html": s.prose, "from": s.from,
+                })),
             })
         })
         .collect();
@@ -1481,6 +1515,20 @@ pub fn check_walk(
                 String::new()
             })
     };
+    // A story's marks resolve like the prose's; one with no source is refused, because
+    // the layer is the project's claim and must say where the project got it.
+    let story = |stop: &WalkStop, problems: &mut Vec<String>, n: usize| {
+        let story = stop.story.as_ref()?;
+        if story.from.iter().all(|f| f.trim().is_empty()) {
+            problems.push(format!(
+                "stop {n}: a story must say where it comes from (`from`)"
+            ));
+        }
+        Some(CheckedStory {
+            prose: prose(&story.text, problems, n),
+            from: story.from.clone(),
+        })
+    };
     for (i, stop) in walk.stops.iter().enumerate() {
         let path: Vec<String> = stop.path.iter().map(path_step).collect();
         if stop.stage == "simulation" {
@@ -1490,6 +1538,7 @@ pub fn check_walk(
                 Ok(plot) => {
                     let prose_text = prose(&stop.text, &mut problems, i + 1);
                     let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
+                    let story = story(stop, &mut problems, i + 1);
                     stops.push(CheckedStop {
                         stage: "simulation".to_owned(),
                         stage_name: "Simulation".to_owned(),
@@ -1498,6 +1547,7 @@ pub fn check_walk(
                         plot: Some(plot),
                         prose: prose_text,
                         why,
+                        story,
                     });
                 }
                 Err(problem) => problems.push(format!("stop {}: {problem}", i + 1)),
@@ -1548,6 +1598,7 @@ pub fn check_walk(
         let stage_name = stage["name"].as_str().unwrap_or(&stop.stage).to_owned();
         let prose_text = prose(&stop.text, &mut problems, i + 1);
         let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
+        let story = story(stop, &mut problems, i + 1);
         stops.push(CheckedStop {
             stage: stop.stage.clone(),
             stage_name,
@@ -1556,6 +1607,7 @@ pub fn check_walk(
             plot: None,
             prose: prose_text,
             why,
+            story,
         });
     }
     if !problems.is_empty() {
@@ -1845,6 +1897,9 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .walk .walk-prose p { margin: 0.35rem 0; }
 .walk .walk-why { margin-top: 0.4rem; padding-left: 0.6rem; border-left: 2px solid var(--vscode-panel-border, #8886); }
 .walk .walk-why summary { cursor: pointer; opacity: 0.8; }
+.walk .walk-story { padding: 0.4rem 0.6rem; margin-bottom: 0.6rem; border-left: 3px solid var(--vscode-textLink-foreground, #3794ff); background: var(--vscode-textBlockQuote-background, #8882); }
+.walk .walk-layer { font-size: 0.8em; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; margin-bottom: 0.2rem; }
+.walk .walk-from { font-size: 0.85em; opacity: 0.7; margin-top: 0.3rem; }
 .walk a.walk-src { text-decoration: none; border-bottom: 1px dotted currentColor; }
 .follow .label { font-weight: 600; }
 .follow input { min-width: 16rem; }
@@ -2752,6 +2807,16 @@ const JS: &str = r#"
         ? `the tree > ${stop.tree || '(root)'}`
         : stop.path.length ? stop.path.join(' > ') : '(whole stage)');
       walkView.prose.innerHTML = stop.html;
+      // The engineering layer first, in its own band with its sources, then Rumoca's
+      // account under its own heading: problem before mechanism (Doug, 2026-12-22).
+      if (stop.story) {
+        const band = el('div', 'walk-story');
+        band.append(el('div', 'walk-layer', 'In the system'));
+        const body = el('div');
+        body.innerHTML = stop.story.html;
+        band.append(body, el('div', 'walk-from', 'from ' + stop.story.from.join('; ')));
+        walkView.prose.prepend(band, el('div', 'walk-layer', 'In Rumoca'));
+      }
       // The explanation behind the stop, beneath it: open, and the reader may close it.
       if (stop.why_html) {
         const why = el('details', 'walk-why');
@@ -5299,6 +5364,55 @@ pub(crate) mod tests {
         )
         .unwrap_err();
         assert!(error.contains("no successful run"), "{error}");
+    }
+
+    /// **A stop's story is checked like its prose, and must say where it comes from**
+    /// (Doug, 2026-12-22). The engineering layer is the model's project's claim, so a
+    /// story with no `from` is a claim from memory and the walk is refused; its numbers
+    /// are still read from the run, and the page carries the story with its sources.
+    #[test]
+    fn a_story_reads_the_run_and_names_its_sources() {
+        let mut data = plot_fixture();
+        let good = walk_of(serde_json::json!([
+            { "stage": "simulation",
+              "plot": { "show": ["n"] },
+              "story": { "text": "The count passes 1 at t = {{first(n >= 1)}}.",
+                         "from": ["project/chapter.txt", "Report, p. 3"] },
+              "text": "It crosses 1." },
+        ]));
+        attach_walk(&mut data, &good).expect("the story resolves");
+        let story = &data["walk"]["stops"][0]["story"];
+        assert_eq!(story["html"], "<p>The count passes 1 at t = 2.</p>");
+        assert_eq!(
+            story["from"],
+            serde_json::json!(["project/chapter.txt", "Report, p. 3"])
+        );
+        // A stop with no story carries none, so the page draws it as before.
+        let mut plain = plot_fixture();
+        attach_walk(
+            &mut plain,
+            &walk_of(serde_json::json!([
+                { "stage": "simulation", "plot": { "show": ["n"] }, "text": "a" }
+            ])),
+        )
+        .unwrap();
+        assert!(plain["walk"]["stops"][0]["story"].is_null());
+
+        let unsourced = walk_of(serde_json::json!([
+            { "stage": "simulation", "plot": { "show": ["n"] },
+              "story": { "text": "It is what it is.", "from": [] }, "text": "a" },
+            { "stage": "flatten", "path": ["variables", "x"],
+              "story": { "text": "{{first(n > 9)}}", "from": ["x"] }, "text": "b" },
+        ]));
+        let error = attach_walk(&mut plot_fixture(), &unsourced).unwrap_err();
+        assert!(
+            error.contains("stop 1: a story must say where it comes from"),
+            "{error}"
+        );
+        assert!(
+            error.contains("stop 2:"),
+            "a story's marks are checked: {error}"
+        );
     }
 
     /// **HRW's window checks a walk exactly as the page does**, with its prose in Markdown

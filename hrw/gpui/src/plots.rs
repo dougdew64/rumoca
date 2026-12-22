@@ -24,7 +24,7 @@ use serde_json::Value;
 use crate::selection::Area;
 use crate::theme;
 use crate::views::text;
-use crate::widgets::tip;
+use crate::widgets::{checkbox, tip};
 
 /// Room for the y labels (the same in every plot, so their time axes line up) and the
 /// x labels.
@@ -52,6 +52,10 @@ struct Curve {
     lines: Vec<Line>,
     /// The samples as recorded, for the readout: never an interpolated value.
     values: Vec<Option<f64>>,
+    /// The same curve for a logarithmic axis: each sample's base-10 logarithm, broken
+    /// wherever a sample is zero or negative (`hrw::simulation_view::log_values`).
+    log_lines: Vec<Line>,
+    log_values: Vec<Option<f64>>,
 }
 
 /// A curve as it goes to the screen.
@@ -92,6 +96,8 @@ pub struct Plots {
     curves: [Vec<Curve>; 3],
     shown: Vec<bool>,
     steps: Vec<SolverStep>,
+    /// Whether the trajectories' axis is logarithmic. The solver plots never change.
+    log: bool,
     axis_names: [String; 3],
     legend: String,
     warning: Option<String>,
@@ -193,11 +199,14 @@ impl Plots {
                     .flatten()
                     .map(Value::as_f64)
                     .collect();
+                let log_values = hrw::simulation_view::log_values(&values);
                 Curve {
                     name: text(&s["name"]).into(),
                     colour: theme::from_hex(&text(&s["color"])),
                     lines: trajectory_lines(&times, &values, &s["segments"]),
+                    log_lines: trajectory_lines(&times, &log_values, &s["segments"]),
                     values,
+                    log_values,
                 }
             })
             .collect();
@@ -213,14 +222,20 @@ impl Plots {
                 colour: theme::from_hex(&text(&d[colour])),
                 lines: solver_lines(&d[runs]),
                 values: Vec::new(),
+                log_lines: Vec::new(),
+                log_values: Vec::new(),
             }]
         };
         let full_x = match numbers(&simulation["x_span"])[..] {
             [lo, hi] => (lo, hi),
             _ => (0.0, 1.0),
         };
+        // A large run starts with nothing plotted: its curves on one axis would hide one
+        // another (`hrw::simulation_view::shown_at_first`).
+        let at_first = hrw::simulation_view::shown_at_first(trajectories.len());
         Some(Self {
-            shown: vec![true; trajectories.len()],
+            shown: vec![at_first; trajectories.len()],
+            log: false,
             curves: [
                 trajectories,
                 solver("step_size", "step_axis", "step_color"),
@@ -239,7 +254,7 @@ impl Plots {
                 })
                 .collect(),
             axis_names: [
-                "value".to_owned(),
+                hrw::simulation_view::trajectory_axis(false).to_owned(),
                 text(&d["step_axis"]),
                 text(&d["order_axis"]),
             ],
@@ -285,7 +300,7 @@ impl Plots {
         let shown: Vec<&[Option<f64>]> = self
             .visible(Panel::Trajectories)
             .into_iter()
-            .map(|curve| curve.values.as_slice())
+            .map(|curve| self.values_of(curve))
             .collect();
         let fitted = hrw::simulation_view::fitted_span(&self.times, shown, from, to);
         self.y = [Some(fitted), None, None];
@@ -307,6 +322,54 @@ impl Plots {
         self.followed.as_deref() == Some(curve.name.as_ref())
     }
 
+    /// What to say while no curve is shown (`hrw::simulation_view::none_shown_note`).
+    fn none_shown(&self) -> Option<String> {
+        let shown = self.shown.iter().filter(|on| **on).count();
+        hrw::simulation_view::none_shown_note(self.shown.len(), shown)
+    }
+
+    /// Whether the trajectories' axis is logarithmic, for tests.
+    pub fn log_scale(&self) -> bool {
+        self.log
+    }
+
+    /// Whether `panel` is drawn on a logarithmic axis: only the trajectories can be.
+    fn is_log(&self, panel: Panel) -> bool {
+        self.log && panel == Panel::Trajectories
+    }
+
+    /// A curve's lines as `panel` draws them: as recorded, or their logarithms.
+    fn lines_of<'a>(&self, panel: Panel, curve: &'a Curve) -> &'a [Line] {
+        if self.is_log(panel) {
+            &curve.log_lines
+        } else {
+            &curve.lines
+        }
+    }
+
+    /// A curve's samples on the trajectories' axis: as recorded, or their logarithms.
+    fn values_of<'a>(&self, curve: &'a Curve) -> &'a [Option<f64>] {
+        if self.log {
+            &curve.log_values
+        } else {
+            &curve.values
+        }
+    }
+
+    /// A height on the trajectories' axis as a value: on a log axis, ten to that power.
+    fn value_at_height(&self, y: f64) -> f64 {
+        if self.log { 10f64.powf(y) } else { y }
+    }
+
+    /// Switch the trajectories between a linear and a logarithmic axis. The height is
+    /// fitted again, since a span in one means nothing in the other.
+    pub fn set_log(&mut self, log: bool, cx: &mut Context<Self>) {
+        self.log = log;
+        self.axis_names[0] = hrw::simulation_view::trajectory_axis(log).to_owned();
+        self.y[Panel::Trajectories as usize] = None;
+        cx.notify();
+    }
+
     fn visible(&self, panel: Panel) -> Vec<&Curve> {
         self.curves[panel as usize]
             .iter()
@@ -323,7 +386,7 @@ impl Plots {
         }
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
         for curve in self.visible(panel) {
-            for p in curve.lines.iter().flat_map(|l| &l.points) {
+            for p in self.lines_of(panel, curve).iter().flat_map(|l| &l.points) {
                 lo = lo.min(p[1]);
                 hi = hi.max(p[1]);
             }
@@ -384,8 +447,9 @@ impl Plots {
         let (t, y) = self.data_at(panel, at);
         let label = match panel {
             Panel::Trajectories => {
+                // The recorded sample's value, or the height under the pointer as a value.
                 let nearest = self.nearest(t, at);
-                let value = nearest.map_or(y, |(_, _, value)| value);
+                let value = nearest.map_or(self.value_at_height(y), |(_, _, value)| value);
                 let name = nearest.map_or("", |(curve, _, _)| curve.name.as_ref());
                 trajectory_label(name, &self.times, nearest.map(|(_, i, _)| i), (t, value))
             }
@@ -408,12 +472,17 @@ impl Plots {
         let mut best: Option<(f64, &Curve, usize, f64)> = None;
         for curve in self.visible(Panel::Trajectories) {
             for i in [after.saturating_sub(1), after] {
-                let (Some(time), Some(Some(value))) = (self.times.get(i), curve.values.get(i))
-                else {
+                // Distance is measured on the axis (a logarithm, on a log axis); the value
+                // reported is the sample as recorded.
+                let (Some(time), Some(Some(height)), Some(Some(value))) = (
+                    self.times.get(i),
+                    self.values_of(curve).get(i),
+                    curve.values.get(i),
+                ) else {
                     continue;
                 };
                 let dx = (time - self.x.0) * per_x - px_x;
-                let dy = (y.1 - value) * per_y - px_y;
+                let dy = (y.1 - height) * per_y - px_y;
                 let distance = dx.hypot(dy);
                 if distance <= f64::from(REACH) && best.is_none_or(|b| distance < b.0) {
                     best = Some((distance, curve, i, *value));
@@ -428,10 +497,11 @@ impl Plots {
         let (x, y) = (self.x, self.y_span(panel));
         let mut curves = self.visible(panel);
         curves.sort_by_key(|c| self.is_followed(c)); // last is on top
+        let log = self.is_log(panel);
         let lines: Vec<Drawn> = curves
             .into_iter()
             .map(|c| Drawn {
-                lines: c.lines.clone(),
+                lines: self.lines_of(panel, c).to_vec(),
                 colour: if self.is_followed(c) {
                     theme::followed()
                 } else {
@@ -502,7 +572,7 @@ impl Plots {
                         inner
                     },
                     move |_, inner, window, cx| {
-                        paint(panel, inner, x, y, &lines, window, cx);
+                        paint(panel, log, inner, x, y, &lines, window, cx);
                     },
                 )
                 .size_full(),
@@ -618,7 +688,43 @@ impl Render for Plots {
                     .overflow_y_scroll()
                     .child(self.legend(cx)),
             )
-            .child(heading(&self.axis_names[0]))
+            .child(
+                // The axis heading, and beside it a check box for a logarithmic axis: one
+                // row, which takes the click, as the Log tab's tracing box does.
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .child(heading(&self.axis_names[0]))
+                    .child(
+                        div()
+                            .id("plot-log")
+                            .debug_selector(|| "plot-log".into())
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .cursor_pointer()
+                            .text_sm()
+                            .text_color(rgb(theme::WEAK))
+                            .tooltip(tip(
+                                "Draw the curves on a logarithmic axis, so values of very \
+                                 different sizes can be seen together",
+                            ))
+                            .child(checkbox(self.log))
+                            .child("Log scale")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let log = !this.log;
+                                this.set_log(log, cx);
+                            })),
+                    ),
+            )
+            .children(self.none_shown().map(|note| {
+                div()
+                    .debug_selector(|| "plot-none-shown".into())
+                    .flex_none()
+                    .text_color(rgb(theme::TEXT))
+                    .child(note)
+            }))
             .child(
                 // Takes the room the rest leaves, and never less than is readable: then
                 // the page scrolls. The panel fills it by position, because a percentage
@@ -796,8 +902,12 @@ pub fn thinned(points: &[[f64; 2]], x: Span, width: f32) -> Vec<[f64; 2]> {
     out
 }
 
+/// Draw one panel. `log` says its height axis holds base-10 logarithms, so its ticks are
+/// labelled as powers of ten.
+#[allow(clippy::too_many_arguments)]
 fn paint(
     panel: Panel,
+    log: bool,
     area: Bounds<Pixels>,
     x: Span,
     y: Span,
@@ -836,7 +946,11 @@ fn paint(
         label(text, at, TextAlign::Center, 80.0 * s);
     }
     for v in &y_ticks {
-        let text = tick_label(panel, *v, spacing(&y_ticks));
+        let text = if log {
+            log_step_tick(*v)
+        } else {
+            tick_label(panel, *v, spacing(&y_ticks))
+        };
         let at = point(area.left() - px(LEFT * s), at_y(*v) - px(8.0 * s));
         label(text, at, TextAlign::Right, LEFT * s - 6.0);
     }

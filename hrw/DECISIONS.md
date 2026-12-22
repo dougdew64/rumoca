@@ -7110,3 +7110,26 @@ convenience**: HRW compiled a different set of files than Rumoca does.
 - **`specimens/` now compiles as one unit**, broken specimens included, exactly as
   `rumoca compile specimens/BouncingBall.mo` does; the corpus outcome matrix and
   `a_broken_specimen_does_not_poison_the_next_compile` are unchanged.
+
+## 2026-12-22 (later) — walks read the model's project, and a stop can tell the system's story
+
+Doug: a walk of `Night` chosen from the mathematics alone would miss reactivity, which is what
+the model is for, and HCF already says what matters. *"This would enable me to work with you in
+a project such as HCF to develop narratives and supporting models, and then bring all of that
+to HRW for Rumoca-level analysis."*
+
+- **The writer reads the model's project**: the git repository holding the model file (its
+  folder when there is none), read only, beside the HRW repository (`walk_writer::Job::project`).
+  The guide's *The model's project* says what to read and what to use it for: choosing stops
+  and curves, and stories.
+- **A stop may carry a `story`** (`compile_report::Story`): what the modelled system is doing
+  there, from the project, with `from` naming the project file and the source it cites. A
+  story with no `from` refuses the walk; its numbers are marks read from the run; the review
+  removes any fact the cited files do not state. **Doug chose the layout: stacked, story
+  first**, in a tinted band with its sources, then Rumoca's account under its own heading, then
+  *Why*, in the window and on the page alike.
+- **A run of more than 12 curves starts with none plotted** (`simulation_view::shown_at_first`),
+  with a note saying why, in the window and on the page; a walk's stop still chooses its own.
+  **The window's trajectories can be drawn on a log axis** (a check box beside the axis
+  heading); zero and negative values are not drawn, and the heading says so. The page has no
+  log axis yet.
