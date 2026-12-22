@@ -907,49 +907,206 @@ fn a_memoised_source_root_parse_returns_the_same_documents() {
     );
 }
 
-/// **The session holds at most one specimen document, however many are compiled.**
+/// **The session holds the current specimen's compile unit and nothing left over.**
 ///
-/// `compile_target` removes the previous specimen before registering the next
-/// (`last_specimen_uri`), so the shared test session does not fill up with every
-/// specimen the suite has touched. Two doc comments claimed the opposite until
-/// 2026-08-21 — one of them explaining *why* a real test had to be restructured
-/// — and nothing could notice, because the claim was prose.
+/// `register_specimen` drops the previous specimen and its siblings before
+/// registering the next, so the shared test session does not fill up with every
+/// folder the suite has touched. Two doc comments claimed the opposite until
+/// 2026-08-21, and nothing could notice, because the claim was prose. Since
+/// 2026-12-22 a specimen brings its folder (Rumoca's compile unit), so the claim is
+/// "this folder's files, and no other folder's", checked against the session itself.
 ///
-/// **Uses a bare `WorkerState` with no libraries loaded**, so it costs ~0.06 s:
-/// the property is about document bookkeeping and needs no MSL. That is also the
-/// control `docs/ideas.md` #48 measured a compile at 0.03 s in.
+/// **Uses a bare `WorkerState` with no libraries loaded**, so it is cheap: the
+/// property is about document bookkeeping and needs no MSL.
 #[test]
-fn the_session_holds_at_most_one_specimen_document() {
+fn the_session_holds_only_the_current_compile_unit() {
     let mut w = WorkerState::new();
-    let dir = crate::manifest_path!("specimens");
-    // Three MSL-free specimens, so a bare session can resolve them.
-    let names = ["SingleInertia", "BouncingBall", "TwoLoops"];
-    let mut seen_uris = Vec::new();
-    for name in names {
-        let path = PathBuf::from(format!("{dir}/{name}.mo"));
-        let _ = w.compile(&path, &|_: FromWorker| {});
-        let held = w.specimen_document_uris();
+    let specimens = PathBuf::from(crate::manifest_path!("specimens"));
+    let other = std::env::temp_dir().join(format!("hrw-unit-switch-{}", std::process::id()));
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(
+        other.join("Lone.mo"),
+        "model Lone Real x(start = 1); equation der(x) = -x; end Lone;",
+    )
+    .unwrap();
+    let folder_mo_count = std::fs::read_dir(&specimens)
+        .unwrap()
+        .filter(|e| {
+            e.as_ref()
+                .is_ok_and(|e| e.path().extension().is_some_and(|x| x == "mo"))
+        })
+        .count();
+    // The session's own list, owned so the next compile may borrow the worker.
+    let held_uris = |w: &WorkerState| -> Vec<String> {
+        w.session
+            .document_uris()
+            .into_iter()
+            .map(ToOwned::to_owned)
+            .collect()
+    };
+    let in_folder = |uris: &[String], folder: &Path| {
+        let folder = folder.canonicalize().unwrap();
+        uris.iter()
+            .filter(|u| {
+                Path::new(u.as_str())
+                    .canonicalize()
+                    .is_ok_and(|p| p.starts_with(&folder))
+            })
+            .count()
+    };
+
+    // Two MSL-free specimens, then another folder, then back.
+    for name in ["SingleInertia", "BouncingBall"] {
+        let _ = w.compile(&specimens.join(format!("{name}.mo")), &|_: FromWorker| {});
+        let held = held_uris(&w);
         assert_eq!(
-            held.len(),
-            1,
-            "after compiling {name} the session held {} specimen documents, not 1: {held:?}",
-            held.len(),
+            in_folder(&held, &specimens),
+            folder_mo_count,
+            "after {name} the session should hold the specimens folder's {folder_mo_count} files: {held:?}"
         );
-        seen_uris.push(held[0].clone());
-    }
-    // Non-vacuity: each compile must actually have registered *its own* file,
-    // or "exactly one" would be satisfied by never replacing the first.
-    assert_eq!(
-        seen_uris.len(),
-        3,
-        "expected one registered URI per compile",
-    );
-    for (name, uri) in names.iter().zip(&seen_uris) {
         assert!(
-            uri.contains(name),
-            "compiling {name} left {uri} registered instead",
+            held.iter().any(|u| u.ends_with(&format!("{name}.mo"))),
+            "compiling {name} did not register it: {held:?}"
         );
     }
+    let _ = w.compile(&other.join("Lone.mo"), &|_: FromWorker| {});
+    let held = held_uris(&w);
+    assert_eq!(
+        in_folder(&held, &specimens),
+        0,
+        "the specimens folder outlived the switch to another folder: {held:?}"
+    );
+    assert_eq!(in_folder(&held, &other), 1, "{held:?}");
+    let _ = w.compile(&specimens.join("BouncingBall.mo"), &|_: FromWorker| {});
+    assert_eq!(
+        in_folder(&held_uris(&w), &other),
+        0,
+        "the other folder outlived the switch back"
+    );
+    let _ = std::fs::remove_dir_all(&other);
+}
+
+/// **A model whose library sits beside it compiles, as it does under `rumoca`.**
+///
+/// HCF's `Day.mo` is built from `Rbmk.mo` in the same folder. `rumoca compile
+/// Day.mo` loads the folder (`collect_compile_unit_source_files`) and succeeds;
+/// HRW registered the one file and stopped at Resolve, until 2026-12-22. This is
+/// that shape at its smallest: a package in one file, a model using it in another.
+#[test]
+fn a_library_beside_the_model_resolves() {
+    let dir = std::env::temp_dir().join(format!("hrw-unit-sibling-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Parts.mo"),
+        "package Parts\n  model Decay\n    parameter Real k = 2;\n    Real x(start = 1);\n  \
+         equation\n    der(x) = -k * x;\n  end Decay;\nend Parts;\n",
+    )
+    .unwrap();
+    let top = dir.join("Top.mo");
+    std::fs::write(&top, "model Top\n  Parts.Decay d;\nend Top;\n").unwrap();
+
+    let mut w = WorkerState::new();
+    let FromWorker::Compiled { stages, .. } = w.compile(&top, &|_: FromWorker| {}) else {
+        panic!("expected Compiled");
+    };
+    assert!(
+        stages.resolve.value.is_some(),
+        "Resolve failed with the library beside the model: {:?}",
+        stages.resolve.note
+    );
+    assert!(
+        stages.dae.value.is_some(),
+        "no DAE with the library beside the model: {:?}",
+        stages.dae.note
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **A broken neighbour's error is filed as the neighbour's, never as a library's.**
+///
+/// Rumoca resolves the whole compile unit, so a model that fails Resolve also gets
+/// the errors of a broken file beside it. `specimens/` holds two such files on
+/// purpose (`UndefinedRef`, `MissingComponentClass`), and on 2026-12-22 each began
+/// reporting the other's error under `library_errors`, whose note says LIBRARY.
+#[test]
+fn a_neighbours_error_is_not_reported_as_a_librarys() {
+    let dir = std::env::temp_dir().join(format!("hrw-unit-errors-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mine = dir.join("Mine.mo");
+    std::fs::write(
+        &mine,
+        "model Mine\n  Real y;\nequation\n  y = missingGain * time;\nend Mine;\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("Theirs.mo"),
+        "model Theirs\n  NoSuchBlock b;\nend Theirs;\n",
+    )
+    .unwrap();
+
+    let mut w = WorkerState::new();
+    let FromWorker::Compiled { stages, .. } = w.compile(&mine, &|_: FromWorker| {}) else {
+        panic!("expected Compiled");
+    };
+    let diagnostics =
+        &stages.resolve.value.as_ref().expect("a structured payload")["error"]["diagnostics"];
+    let text = |bucket: &str| diagnostics[bucket].to_string();
+    assert!(
+        text("errors").contains("missingGain"),
+        "the model's own error is missing: {diagnostics}"
+    );
+    assert!(
+        text("unit_errors").contains("NoSuchBlock"),
+        "the neighbour's error is not under unit_errors: {diagnostics}"
+    );
+    assert!(
+        !text("library_errors").contains("NoSuchBlock"),
+        "the neighbour's error is reported as a library's: {diagnostics}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// **A file inside a loaded library takes no siblings**, because the session
+/// already holds the library: loading its folder again as loose documents would
+/// hold every file twice. The compiler makes the same exception for a file a
+/// source root serves (`loaded_source_root_document_uri`). Asked of the session,
+/// not of HRW's tracker.
+#[test]
+fn a_file_inside_a_loaded_library_brings_no_siblings() {
+    let root = std::env::temp_dir().join(format!("hrw-unit-library-{}", std::process::id()));
+    let lib = root.join("Lib");
+    std::fs::create_dir_all(&lib).unwrap();
+    std::fs::write(lib.join("package.mo"), "package Lib\nend Lib;\n").unwrap();
+    std::fs::write(
+        lib.join("A.mo"),
+        "within Lib;\nmodel A\n  Real x(start = 1);\nequation\n  der(x) = -x;\nend A;\n",
+    )
+    .unwrap();
+    std::fs::write(
+        lib.join("B.mo"),
+        "within Lib;\nmodel B\n  Real y(start = 1);\nequation\n  der(y) = -y;\nend B;\n",
+    )
+    .unwrap();
+
+    let mut w = WorkerState::new();
+    w.load_libraries(vec![root.clone()]).unwrap();
+    let before = w.session.document_uris().len();
+    let _ = w.compile(&lib.join("A.mo"), &|_: FromWorker| {});
+    let after = w.session.document_uris().len();
+    assert!(
+        after <= before + 1,
+        "compiling a library file added {} documents, not at most itself",
+        after - before
+    );
+    // Non-vacuity: outside a library the same folder would bring its siblings.
+    assert_eq!(
+        WorkerState::new()
+            .compile_unit_siblings(&lib.join("A.mo"))
+            .len(),
+        2,
+        "the folder should be a compile unit of three files outside a library"
+    );
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// **A changed fingerprint must defeat the memo — the must-fire half.**
@@ -9785,7 +9942,11 @@ fn an_authored_tolerance_reaches_the_solver() {
                  end SingleInertia;"
             ),
         );
-        let path = dir.join(format!("SingleInertia_{tolerance}.mo"));
+        // A folder per variant: a folder is one compile unit (`register_specimen`),
+        // and two `SingleInertia` classes in one unit are a duplicate.
+        let variant = dir.join(tolerance);
+        std::fs::create_dir_all(&variant).expect("create variant dir");
+        let path = variant.join("SingleInertia.mo");
         std::fs::write(&path, src).expect("write variant");
         let sim = crate::worker::simulate_specimen(&path, "SingleInertia", 1.0, vec![])
             .expect("simulate variant");
@@ -10270,6 +10431,7 @@ fn a_resolve_failure_reports_the_strict_runs_diagnostics() {
         Some(&strict.tree().source_map),
         &source,
         &uri,
+        &w.last_sibling_uris,
     );
     assert_eq!(
         value["error"]["diagnostics"], expected,

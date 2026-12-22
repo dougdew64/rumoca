@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 113,
+  "scope_id": 18,
   "name": {
     "text": "NonlinearLoop",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "reference": {
-      "def_id": 104,
+      "def_id": 225,
       "type_id": null,
       "type_def_id": 1,
       "name": "reference",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "controllerGain": {
-      "def_id": 105,
+      "def_id": 226,
       "type_id": null,
       "type_def_id": 1,
       "name": "controllerGain",
@@ -377,7 +377,7 @@
       "constraining_modifications": []
     },
     "plantGain": {
-      "def_id": 106,
+      "def_id": 227,
       "type_id": null,
       "type_def_id": 1,
       "name": "plantGain",
@@ -532,7 +532,7 @@
       "constraining_modifications": []
     },
     "error": {
-      "def_id": 107,
+      "def_id": 228,
       "type_id": null,
       "type_def_id": 1,
       "name": "error",
@@ -649,7 +649,7 @@
       "constraining_modifications": []
     },
     "command": {
-      "def_id": 108,
+      "def_id": 229,
       "type_id": null,
       "type_def_id": 1,
       "name": "command",
@@ -766,7 +766,7 @@
       "constraining_modifications": []
     },
     "measurement": {
-      "def_id": 109,
+      "def_id": 230,
       "type_id": null,
       "type_def_id": 1,
       "name": "measurement",

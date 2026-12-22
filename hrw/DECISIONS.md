@@ -7093,3 +7093,20 @@ and the walk menu did not say which run it would describe.
 - **The walk menu names the stop time** ("Write a walk for the run to t = 50 s"), the run is
   made again first when the run on screen used other settings, and the status line names
   the run being written about.
+
+## 2026-12-22 — a model is compiled with its folder, as Rumoca compiles it
+
+Doug opened HCF's `Day.mo` and HRW stopped at Resolve: `Day` is built from `Rbmk.mo` in the
+same folder, which `rumoca compile Day.mo` finds and HRW did not. **An accuracy defect, not a
+convenience**: HRW compiled a different set of files than Rumoca does.
+
+- **A specimen is registered with its compile unit**, Rumoca's own rule
+  (`collect_compile_unit_source_files`: the folder's `.mo` files, or the enclosing package),
+  which the CLI, the language server and the Python binding all load. `worker.rs`'s
+  `register_specimen` serves the stage compile, the simulation and the live connection debug.
+- **The previous unit is dropped** when the next is registered, for the reason
+  `last_specimen_uri` records; and **a file inside a loaded library brings no siblings**, as
+  the compiler skips the unit for a file a source root serves.
+- **`specimens/` now compiles as one unit**, broken specimens included, exactly as
+  `rumoca compile specimens/BouncingBall.mo` does; the corpus outcome matrix and
+  `a_broken_specimen_does_not_poison_the_next_compile` are unchanged.

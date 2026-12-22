@@ -30,12 +30,12 @@ pub(crate) use crate::msl_roots;
 /// multiple tests would try to use the `Session` concurrently (which isn't
 /// thread-safe). The mutex serializes access.
 ///
-/// **The session holds at most ONE specimen document at a time**, not one per
-/// specimen the suite has touched: `compile_target` removes the previous
-/// specimen before registering the next (grep `last_specimen_uri`). This said
-/// "accumulates each specimen's document (distinct URIs)" until 2026-08-21,
+/// **The session holds ONE specimen's compile unit at a time** (its folder, as
+/// Rumoca's compiler loads it), not every file the suite has touched:
+/// `register_specimen` removes the previous unit before registering the next. This
+/// said "accumulates each specimen's document (distinct URIs)" until 2026-08-21,
 /// which stopped being true when that removal was added — checked now by
-/// `the_session_holds_at_most_one_specimen_document` rather than asserted.
+/// `the_session_holds_only_the_current_compile_unit` rather than asserted.
 ///
 /// **What a compile still inherits from the session's history is its resolved
 /// state**, which is why compiling the same specimen at two points in one

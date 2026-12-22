@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 102,
+  "scope_id": 5,
   "name": {
     "text": "CartesianPendulum",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "L": {
-      "def_id": 104,
+      "def_id": 148,
       "type_id": null,
       "type_def_id": 1,
       "name": "L",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "m": {
-      "def_id": 105,
+      "def_id": 149,
       "type_id": null,
       "type_def_id": 1,
       "name": "m",
@@ -377,7 +377,7 @@
       "constraining_modifications": []
     },
     "g": {
-      "def_id": 106,
+      "def_id": 150,
       "type_id": null,
       "type_def_id": 1,
       "name": "g",
@@ -532,7 +532,7 @@
       "constraining_modifications": []
     },
     "x": {
-      "def_id": 107,
+      "def_id": 151,
       "type_id": null,
       "type_def_id": 1,
       "name": "x",
@@ -716,7 +716,7 @@
       "constraining_modifications": []
     },
     "y": {
-      "def_id": 108,
+      "def_id": 152,
       "type_id": null,
       "type_def_id": 1,
       "name": "y",
@@ -900,7 +900,7 @@
       "constraining_modifications": []
     },
     "vx": {
-      "def_id": 109,
+      "def_id": 153,
       "type_id": null,
       "type_def_id": 1,
       "name": "vx",
@@ -1084,7 +1084,7 @@
       "constraining_modifications": []
     },
     "vy": {
-      "def_id": 110,
+      "def_id": 154,
       "type_id": null,
       "type_def_id": 1,
       "name": "vy",
@@ -1268,7 +1268,7 @@
       "constraining_modifications": []
     },
     "lambda": {
-      "def_id": 111,
+      "def_id": 155,
       "type_id": null,
       "type_def_id": 1,
       "name": "lambda",

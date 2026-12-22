@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 119,
+  "scope_id": 24,
   "name": {
     "text": "ScopedConnect",
     "location": {
@@ -66,8 +66,8 @@
   "imports": [],
   "classes": {
     "Segment": {
-      "def_id": 108,
-      "scope_id": 2,
+      "def_id": 256,
+      "scope_id": 25,
       "name": {
         "text": "Segment",
         "location": {
@@ -134,9 +134,9 @@
       "classes": {},
       "components": {
         "p": {
-          "def_id": 109,
+          "def_id": 257,
           "type_id": null,
-          "type_def_id": 5536,
+          "type_def_id": 5725,
           "name": "p",
           "name_token": {
             "text": "p",
@@ -277,9 +277,9 @@
           "constraining_modifications": []
         },
         "n": {
-          "def_id": 110,
+          "def_id": 258,
           "type_id": null,
-          "type_def_id": 5536,
+          "type_def_id": 5725,
           "name": "n",
           "name_token": {
             "text": "n",
@@ -420,9 +420,9 @@
           "constraining_modifications": []
         },
         "R": {
-          "def_id": 111,
+          "def_id": 259,
           "type_id": null,
-          "type_def_id": 4066,
+          "type_def_id": 4255,
           "name": "R",
           "name_token": {
             "text": "R",
@@ -859,9 +859,9 @@
   },
   "components": {
     "src": {
-      "def_id": 104,
+      "def_id": 252,
       "type_id": null,
-      "type_def_id": 6024,
+      "type_def_id": 6213,
       "name": "src",
       "name_token": {
         "text": "src",
@@ -1094,9 +1094,9 @@
       "constraining_modifications": []
     },
     "seg1": {
-      "def_id": 105,
+      "def_id": 253,
       "type_id": null,
-      "type_def_id": 108,
+      "type_def_id": 256,
       "name": "seg1",
       "name_token": {
         "text": "seg1",
@@ -1181,9 +1181,9 @@
       "constraining_modifications": []
     },
     "seg2": {
-      "def_id": 106,
+      "def_id": 254,
       "type_id": null,
-      "type_def_id": 108,
+      "type_def_id": 256,
       "name": "seg2",
       "name_token": {
         "text": "seg2",
@@ -1268,9 +1268,9 @@
       "constraining_modifications": []
     },
     "gnd": {
-      "def_id": 107,
+      "def_id": 255,
       "type_id": null,
-      "type_def_id": 4059,
+      "type_def_id": 4248,
       "name": "gnd",
       "name_token": {
         "text": "gnd",

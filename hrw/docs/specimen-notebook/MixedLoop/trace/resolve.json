@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 111,
+  "scope_id": 16,
   "name": {
     "text": "MixedLoop",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "reference": {
-      "def_id": 104,
+      "def_id": 207,
       "type_id": null,
       "type_def_id": 1,
       "name": "reference",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "sensorGain": {
-      "def_id": 105,
+      "def_id": 208,
       "type_id": null,
       "type_def_id": 1,
       "name": "sensorGain",
@@ -377,7 +377,7 @@
       "constraining_modifications": []
     },
     "controllerGain": {
-      "def_id": 106,
+      "def_id": 209,
       "type_id": null,
       "type_def_id": 1,
       "name": "controllerGain",
@@ -532,7 +532,7 @@
       "constraining_modifications": []
     },
     "plantGain": {
-      "def_id": 107,
+      "def_id": 210,
       "type_id": null,
       "type_def_id": 1,
       "name": "plantGain",
@@ -687,7 +687,7 @@
       "constraining_modifications": []
     },
     "outputGain": {
-      "def_id": 108,
+      "def_id": 211,
       "type_id": null,
       "type_def_id": 1,
       "name": "outputGain",
@@ -842,7 +842,7 @@
       "constraining_modifications": []
     },
     "setpoint": {
-      "def_id": 109,
+      "def_id": 212,
       "type_id": null,
       "type_def_id": 1,
       "name": "setpoint",
@@ -959,7 +959,7 @@
       "constraining_modifications": []
     },
     "error": {
-      "def_id": 110,
+      "def_id": 213,
       "type_id": null,
       "type_def_id": 1,
       "name": "error",
@@ -1076,7 +1076,7 @@
       "constraining_modifications": []
     },
     "command": {
-      "def_id": 111,
+      "def_id": 214,
       "type_id": null,
       "type_def_id": 1,
       "name": "command",
@@ -1193,7 +1193,7 @@
       "constraining_modifications": []
     },
     "measurement": {
-      "def_id": 112,
+      "def_id": 215,
       "type_id": null,
       "type_def_id": 1,
       "name": "measurement",
@@ -1310,7 +1310,7 @@
       "constraining_modifications": []
     },
     "result": {
-      "def_id": 113,
+      "def_id": 216,
       "type_id": null,
       "type_def_id": 1,
       "name": "result",

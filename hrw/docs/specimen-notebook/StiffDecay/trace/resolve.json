@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 122,
+  "scope_id": 28,
   "name": {
     "text": "StiffDecay",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "slowRate": {
-      "def_id": 104,
+      "def_id": 274,
       "type_id": null,
       "type_def_id": 1,
       "name": "slowRate",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "fastRate": {
-      "def_id": 105,
+      "def_id": 275,
       "type_id": null,
       "type_def_id": 1,
       "name": "fastRate",
@@ -377,7 +377,7 @@
       "constraining_modifications": []
     },
     "slow": {
-      "def_id": 106,
+      "def_id": 276,
       "type_id": null,
       "type_def_id": 1,
       "name": "slow",
@@ -561,7 +561,7 @@
       "constraining_modifications": []
     },
     "fast": {
-      "def_id": 107,
+      "def_id": 277,
       "type_id": null,
       "type_def_id": 1,
       "name": "fast",

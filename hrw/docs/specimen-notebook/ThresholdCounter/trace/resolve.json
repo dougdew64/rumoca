@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 123,
+  "scope_id": 29,
   "name": {
     "text": "ThresholdCounter",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "omega": {
-      "def_id": 104,
+      "def_id": 278,
       "type_id": null,
       "type_def_id": 1,
       "name": "omega",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "threshold": {
-      "def_id": 105,
+      "def_id": 279,
       "type_id": null,
       "type_def_id": 1,
       "name": "threshold",
@@ -377,7 +377,7 @@
       "constraining_modifications": []
     },
     "x": {
-      "def_id": 106,
+      "def_id": 280,
       "type_id": null,
       "type_def_id": 1,
       "name": "x",
@@ -649,7 +649,7 @@
       "constraining_modifications": []
     },
     "v": {
-      "def_id": 107,
+      "def_id": 281,
       "type_id": null,
       "type_def_id": 1,
       "name": "v",
@@ -921,7 +921,7 @@
       "constraining_modifications": []
     },
     "above": {
-      "def_id": 108,
+      "def_id": 282,
       "type_id": null,
       "type_def_id": 3,
       "name": "above",
@@ -1038,7 +1038,7 @@
       "constraining_modifications": []
     },
     "rises": {
-      "def_id": 109,
+      "def_id": 283,
       "type_id": null,
       "type_def_id": 2,
       "name": "rises",
@@ -1310,7 +1310,7 @@
       "constraining_modifications": []
     },
     "crossings": {
-      "def_id": 110,
+      "def_id": 284,
       "type_id": null,
       "type_def_id": 2,
       "name": "crossings",

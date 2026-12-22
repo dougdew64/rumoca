@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 125,
+  "scope_id": 31,
   "name": {
     "text": "TwoLoops",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "reference": {
-      "def_id": 104,
+      "def_id": 287,
       "type_id": null,
       "type_def_id": 1,
       "name": "reference",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "gainA": {
-      "def_id": 105,
+      "def_id": 288,
       "type_id": null,
       "type_def_id": 1,
       "name": "gainA",
@@ -377,7 +377,7 @@
       "constraining_modifications": []
     },
     "plantA": {
-      "def_id": 106,
+      "def_id": 289,
       "type_id": null,
       "type_def_id": 1,
       "name": "plantA",
@@ -532,7 +532,7 @@
       "constraining_modifications": []
     },
     "gainB": {
-      "def_id": 107,
+      "def_id": 290,
       "type_id": null,
       "type_def_id": 1,
       "name": "gainB",
@@ -687,7 +687,7 @@
       "constraining_modifications": []
     },
     "plantB": {
-      "def_id": 108,
+      "def_id": 291,
       "type_id": null,
       "type_def_id": 1,
       "name": "plantB",
@@ -842,7 +842,7 @@
       "constraining_modifications": []
     },
     "errorA": {
-      "def_id": 109,
+      "def_id": 292,
       "type_id": null,
       "type_def_id": 1,
       "name": "errorA",
@@ -959,7 +959,7 @@
       "constraining_modifications": []
     },
     "commandA": {
-      "def_id": 110,
+      "def_id": 293,
       "type_id": null,
       "type_def_id": 1,
       "name": "commandA",
@@ -1076,7 +1076,7 @@
       "constraining_modifications": []
     },
     "errorB": {
-      "def_id": 111,
+      "def_id": 294,
       "type_id": null,
       "type_def_id": 1,
       "name": "errorB",
@@ -1193,7 +1193,7 @@
       "constraining_modifications": []
     },
     "commandB": {
-      "def_id": 112,
+      "def_id": 295,
       "type_id": null,
       "type_def_id": 1,
       "name": "commandB",

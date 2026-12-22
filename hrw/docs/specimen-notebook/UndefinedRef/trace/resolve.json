@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 128,
+  "scope_id": 34,
   "name": {
     "text": "UndefinedRef",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "y": {
-      "def_id": 104,
+      "def_id": 300,
       "type_id": null,
       "type_def_id": 1,
       "name": "y",
@@ -347,6 +347,16 @@
           ]
         }
       ],
+      "unit_errors": {
+        "note": "errors the compiler reported against the OTHER files of this model's compile unit (its folder, which Rumoca loads with it), deduplicated. Not this model's problems unless it uses the class they name.",
+        "total": 1,
+        "distinct": [
+          {
+            "message": "unresolved type reference: 'NoSuchBlock'",
+            "occurrences": 1
+          }
+        ]
+      },
       "library_errors": {
         "note": "errors the compiler reported against LIBRARY sources, deduplicated. Not this model's problems and not why this compile failed — v0.10.0 rejects some MSL code that 0.9.20 accepted, which is a question for upstream rather than a fault in the model above.",
         "total": 150,

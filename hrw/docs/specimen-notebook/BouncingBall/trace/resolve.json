@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 100,
+  "scope_id": 3,
   "name": {
     "text": "BouncingBall",
     "location": {
@@ -67,7 +67,7 @@
   "classes": {},
   "components": {
     "g": {
-      "def_id": 104,
+      "def_id": 141,
       "type_id": null,
       "type_def_id": 1,
       "name": "g",
@@ -222,7 +222,7 @@
       "constraining_modifications": []
     },
     "e": {
-      "def_id": 105,
+      "def_id": 142,
       "type_id": null,
       "type_def_id": 1,
       "name": "e",
@@ -377,7 +377,7 @@
       "constraining_modifications": []
     },
     "h": {
-      "def_id": 106,
+      "def_id": 143,
       "type_id": null,
       "type_def_id": 1,
       "name": "h",
@@ -561,7 +561,7 @@
       "constraining_modifications": []
     },
     "v": {
-      "def_id": 107,
+      "def_id": 144,
       "type_id": null,
       "type_def_id": 1,
       "name": "v",

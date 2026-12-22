@@ -1,6 +1,6 @@
 {
-  "def_id": 98,
-  "scope_id": 1,
+  "def_id": 107,
+  "scope_id": 10,
   "name": {
     "text": "IncompatibleConnect",
     "location": {
@@ -66,8 +66,8 @@
   "imports": [],
   "classes": {
     "PinA": {
-      "def_id": 106,
-      "scope_id": 2,
+      "def_id": 185,
+      "scope_id": 11,
       "name": {
         "text": "PinA",
         "location": {
@@ -134,7 +134,7 @@
       "classes": {},
       "components": {
         "v": {
-          "def_id": 108,
+          "def_id": 187,
           "type_id": null,
           "type_def_id": 1,
           "name": "v",
@@ -236,7 +236,7 @@
           "constraining_modifications": []
         },
         "i": {
-          "def_id": 109,
+          "def_id": 188,
           "type_id": null,
           "type_def_id": 1,
           "name": "i",
@@ -391,8 +391,8 @@
       "partial_derivative": null
     },
     "PinB": {
-      "def_id": 107,
-      "scope_id": 3,
+      "def_id": 186,
+      "scope_id": 12,
       "name": {
         "text": "PinB",
         "location": {
@@ -459,7 +459,7 @@
       "classes": {},
       "components": {
         "v": {
-          "def_id": 110,
+          "def_id": 189,
           "type_id": null,
           "type_def_id": 1,
           "name": "v",
@@ -601,9 +601,9 @@
   },
   "components": {
     "a": {
-      "def_id": 104,
+      "def_id": 183,
       "type_id": null,
-      "type_def_id": 106,
+      "type_def_id": 185,
       "name": "a",
       "name_token": {
         "text": "a",
@@ -688,9 +688,9 @@
       "constraining_modifications": []
     },
     "b": {
-      "def_id": 105,
+      "def_id": 184,
       "type_id": null,
-      "type_def_id": 107,
+      "type_def_id": 186,
       "name": "b",
       "name_token": {
         "text": "b",
