@@ -382,6 +382,41 @@ A short **GSN** argument: *"this servo model is adequate for predicting step res
 over this operating domain"*, supported by the evidence from A–D and including an explicit
 **confidence argument** about what is not covered. Ten pages.
 
+## Three cases, and what each teaches
+
+**Added 2026-12-18, as Doug began fleshing out his study plan.** He remarked that he *"could
+probably focus my entire VVUQ education on Chernobyl."* That is nearly true of the concepts, and
+false of two skills the destination needs. So the plan uses three cases, each the only source for
+something:
+
+| case | what it teaches | what it cannot teach |
+|---|---|---|
+| **Chernobyl** (HCF, the "How Chernobyl Failed" project, outside this repository) | **the reasoning**: operating domain and leaving it, extrapolating beyond the data (labelled as such, per NASA-STD-7009), the validation hierarchy when the regime of interest can never be tested (ASME), credibility arguments with no referent, and a known model deficiency that never reached the operating rules (the positive scram effect, seen at Ignalina in 1983) | **validation against measurements**: the final seconds have no adequate referent, so comparing a model with data and quantifying the difference cannot be practised; and **coverage**: it is one scenario |
+| **the servo** (Stages A–E above) | **validation against real measurements**: `E = S - D`, `u_val`, model form error, measured again and again | the stakes, and anything about scenario populations |
+| **robot scenarios** (ISO 34502, ISO 34503, UL 4600; the robot-safety table above) | **coverage**: which scenarios to choose, arguing that the set covers the operating domain, and the safety case for an autonomous system | the depth of one well-documented failure |
+
+**Chernobyl is the anchor case, and the story an interviewer remembers.** It shows why every
+link of the chain matters. The accident was in part a VVUQ failure: the reactor was run in a state
+(low power, xenon-poisoned, fewer rods inserted than the rules required) that neither the
+designers' analysis nor the operators' understanding covered, and nothing flagged that the model
+had left its domain. **That is the scenario-validation question at its most lethal.**
+
+**The honest validation question for an HCF model** such as `Night` is therefore not *"does it
+match the data?"* but *"which parts rest on what evidence, and where does it extrapolate?"*
+Three kinds of review apply, in rising order of the expertise they need:
+
+1. **comparison with a referent**, where one exists (for Chernobyl, the INSAG-7 timeline);
+2. **checks any engineer can make**: units, conservation, signs (more void, more reactivity),
+   limiting cases, steady state;
+3. **subject-matter review** of the modelling assumptions, whose VVUQ role is to see that each
+   assumption is written down and reviewed by someone qualified, not to answer it alone.
+
+**The equations to review are the ones Rumoca solves**, which HRW's Flatten and DAE tabs show,
+not the ones in the `.mo` file.
+
+**This does not break the one-servo constraint below.** Chernobyl is a case study in reasoning,
+not a validation chain run in parallel with the servo.
+
 ## Two standing constraints on this programme
 
 **One servo, until Stage E has been completed once.** A walking biped confounds contact,
