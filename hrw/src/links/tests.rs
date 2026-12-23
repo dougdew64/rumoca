@@ -1556,3 +1556,26 @@ fn a_simulation_summary_link_is_refused() {
         Some(SubView::Summary)
     ));
 }
+
+/// **A walk link names one file in `walks/`, never a path** (Doug, 2026-12-23): the window
+/// has no file chooser for walks, so a walk Claude writes in the chat is opened by link,
+/// and the link can reach nothing outside that folder.
+#[test]
+fn a_walk_link_names_one_file_in_the_walks_folder() {
+    let link = parse_hrw_link("hrw://walk/why-h-is-a-state.json");
+    assert_eq!(
+        link,
+        Some(HrwLink::OpenWalk("why-h-is-a-state.json".to_owned()))
+    );
+    assert_eq!(link.unwrap().describe(), "walk/why-h-is-a-state.json");
+    for bad in [
+        "hrw://walk/",
+        "hrw://walk/.json",
+        "hrw://walk/notes.txt",
+        "hrw://walk/../secrets.json",
+        "hrw://walk/written/Night-model/walk.json",
+        "hrw://walk/a\\b.json",
+    ] {
+        assert_eq!(parse_hrw_link(bad), None, "{bad}");
+    }
+}

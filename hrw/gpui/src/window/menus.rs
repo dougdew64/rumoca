@@ -211,28 +211,6 @@ impl HrwWindow {
             cx,
         ));
         file.push(Self::entry(
-            "open-walk",
-            "Open walk-through\u{2026}",
-            None,
-            true,
-            |this, _, cx| this.choose_walk(cx),
-            cx,
-        ));
-        file.push(Self::entry(
-            "write-walk",
-            // The stop time is in the label, so the run a walk will be about is seen
-            // before minutes are spent on it.
-            if self.writing_walk() {
-                "Writing a walk\u{2026}".to_owned()
-            } else {
-                format!("Write a walk for the run to t = {} s", self.session.t_end)
-            },
-            None,
-            self.session.compiled.is_some() && !self.session.compiling && !self.writing_walk(),
-            |this, _, cx| this.write_walk(cx),
-            cx,
-        ));
-        file.push(Self::entry(
             "export-report",
             "Export report",
             None,

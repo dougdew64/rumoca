@@ -64,7 +64,7 @@ fn pictures() {
 
     // `PURPOSE=1` draws the left panel's note.
     if std::env::var_os("PURPOSE").is_some() {
-        let _ = window.update(&mut cx, |w, _, cx| w.show_left(LeftTab::Model, cx));
+        let _ = window.update(&mut cx, |w, _, cx| w.show_left(LeftTab::Purpose, cx));
         cx.run_until_parked();
     }
 

@@ -7256,3 +7256,22 @@ to HRW for Rumoca-level analysis."*
   walk panel's head is *Walk* and the open walk, which lists every walk written for the
   model, read as it opens, then ✕; ◀ ▶ and the status are a second row, so a long title is
   cut short instead of pushing ✕ down.
+
+## 2026-12-23 (night, later) — walks are HRW's data: one chooser, no files to find
+
+Doug: *"The walk files seem like they are HRW system data which you and HRW are
+maintaining. So, it's not clear why I should need to be aware of where those files are or
+need to open them explicitly."*
+
+- **The walk panel's chooser is the one place for walks.** With a model and no walk open the
+  panel is the chooser row alone; its list holds the model's walks and, at its foot, *Write
+  a model walk* and *Write a walk for the run to t = …*. The File menu's *Open
+  walk-through…* and *Write a walk* went, and so did the file chooser (and with it the
+  `ashpd` and `url` dependencies); the Model tab's buttons and list went, and the tab is
+  *Purpose* again, which Doug means to rework.
+- **Opening a model opens its newest model walk** written for the text as it is, at its
+  question (`walk::open_model_walk_if_due`). A run's walk never opens by itself: opening one
+  sets the stop time and starts a run, which waits for a click.
+- **`hrw://walk/<name.json>`** opens a walk Claude writes in the chat, from the bridge's
+  `walks/`: one file name, never a path. The two hand-written walks there were deleted;
+  their tracked copies are `docs/walk-examples/` and the guide's examples.

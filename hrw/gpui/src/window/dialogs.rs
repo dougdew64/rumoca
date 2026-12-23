@@ -424,7 +424,7 @@ fn about() -> gpui::AnyElement {
 }
 
 /// What each part of *Using HRW* is about, and its text.
-const USING_HRW: [(&str, &str); 7] = [
+const USING_HRW: [(&str, &str); 8] = [
     (
         "Look",
         "Open a model (File \u{2192} Open\u{2026}) and choose a stage. Each opens on its \
@@ -444,6 +444,13 @@ const USING_HRW: [(&str, &str); 7] = [
          Question Bar and press Ask, then type ? in the Claude Code chat. Claude gets the \
          question with what you pointed at and what was on screen. Answers are given in the \
          conversation, never here.",
+    ),
+    (
+        "Take a walk",
+        "The Walk row above the source lists the walks written for this model, and writes \
+         new ones: a model walk, about the model itself, or a walk through the run to the \
+         stop time shown. A model walk opens by itself when the model is opened. \u{25c0} \
+         and \u{25b6} step through a walk, and its links light what it talks about.",
     ),
     (
         "See what a stage changed",
