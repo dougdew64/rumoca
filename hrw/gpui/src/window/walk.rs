@@ -29,7 +29,8 @@ pub fn walk_section(area: &str) -> Option<&'static str> {
     match area {
         WALK_SYSTEM_AREA => Some("In the system"),
         WALK_RUMOCA_AREA => Some("In Rumoca"),
-        WALK_WHY_AREA => Some("Why"),
+        // The *Why* continues Rumoca's account, so its text is that section's.
+        WALK_WHY_AREA => Some("In Rumoca"),
         WALK_QUESTION_AREA => Some("the question"),
         _ => None,
     }
@@ -49,10 +50,11 @@ pub(super) struct Walking {
     /// The stop's story, what the modelled system is doing (`hrw::compile_report::Story`),
     /// drawn, with the sources it names.
     story: Option<(Entity<Note>, String)>,
-    /// Whether the *Why* is unfolded. It starts so, as on the page.
-    why_open: bool,
     /// Where the prose is scrolled to. Each new stop starts at its top.
     scroll: gpui::ScrollHandle,
+    /// What the walk must say about itself: written for an earlier version of the
+    /// model's text (`hrw::walk_writer::Fit::EditedSince`).
+    warning: Option<String>,
     /// A run was started for this walk, so it is not started again if it fails.
     ran: bool,
 }
@@ -114,8 +116,8 @@ impl HrwWindow {
             prose: None,
             why: None,
             story: None,
-            why_open: true,
             scroll: gpui::ScrollHandle::new(),
+            warning: None,
             ran: false,
         });
         self.check_walk(cx);
@@ -271,6 +273,8 @@ impl HrwWindow {
                 .walk
                 .t_end
                 .is_none_or(|wanted| ran_to.is_some_and(|t| (t - wanted).abs() < 1e-9));
+        // What the walk must say about itself, decided below with the check.
+        let mut warning = None;
         let state = if self.session.page.is_none() {
             WalkState::Waiting(if self.session.asked.is_none() {
                 "Open the model this walk is about.".to_owned()
@@ -291,18 +295,36 @@ impl HrwWindow {
             let page = self.session.page.clone().unwrap_or_default();
             let null = Value::Null;
             let run: &Value = simulation.as_deref().unwrap_or(&null);
-            match self.walking.as_ref() {
-                Some(walking) => match check_walk(&page, run, &walking.walk, ProseForm::Markdown) {
-                    Ok(stops) => WalkState::Ready(stops),
-                    Err(problem) => WalkState::Refused(problem),
-                },
-                None => return,
+            // A written walk's folder says which model and which text it was written for
+            // (`hrw::walk_writer::fit`): another model's walk is refused before its stops
+            // are checked, since its places may happen to resolve here too.
+            let open = self.session.compiled.as_ref().map(|c| c.name());
+            let fit = match (self.walking.as_ref(), open.as_deref()) {
+                (Some(walking), Some(open)) => {
+                    hrw::walk_writer::fit(&walking.file, open, self.session.source_text())
+                }
+                _ => hrw::walk_writer::Fit::Unknown,
+            };
+            warning = fit.warning().map(str::to_owned);
+            match (
+                self.walking.as_ref(),
+                fit.refusal(open.as_deref().unwrap_or_default()),
+            ) {
+                (Some(_), Some(refusal)) => WalkState::Refused(refusal),
+                (Some(walking), None) => {
+                    match check_walk(&page, run, &walking.walk, ProseForm::Markdown) {
+                        Ok(stops) => WalkState::Ready(stops),
+                        Err(problem) => WalkState::Refused(problem),
+                    }
+                }
+                (None, _) => return,
             }
         };
         let Some(walking) = &mut self.walking else {
             return;
         };
         walking.state = state;
+        walking.warning = warning;
         let at = walking.at.filter(|i| *i < walking.stops().len());
         if matches!(walking.state, WalkState::Ready(_)) {
             self.show_walk_stop(at, cx);
@@ -452,7 +474,11 @@ impl HrwWindow {
         };
         let file = walking.file.display().to_string();
         let area = Area::new("walk");
+        // The title and ◀ ▶, with room above and below (Doug, 2026-12-23).
         let head = div()
+            .debug_selector(|| "walk-head".into())
+            .py_2()
+            .mb_1()
             .flex()
             .flex_wrap()
             .items_center()
@@ -484,37 +510,14 @@ impl HrwWindow {
                     .tooltip(tip(format!("Put this walk-through away ({file})")))
                     .on_click(cx.listener(|this, _, _, cx| this.close_walk(cx))),
             );
-        let why_open = walking.why_open;
-        // **The *Why* belongs to Rumoca's account**: it is the mathematics behind that
-        // section's text. So it sits inside that section, indented beneath the text, under
-        // a smaller heading of its own that folds it away (Doug, 2026-12-23: a *Why* level
-        // with the other two headings could not be told apart from a third section).
+        // **The *Why* is more of Rumoca's account**, not a section of its own (Doug,
+        // 2026-12-23): it is the mathematics behind that section's text, so it simply
+        // continues it, a paragraph's space below, with no heading.
         let why = walking.why.clone().map(|note| {
             div()
-                .debug_selector(|| "walk-why-section".into())
-                .mt_3()
-                .pl_4()
-                .child(
-                    div()
-                        .id("walk-why")
-                        .debug_selector(|| "walk-why".into())
-                        .mb_1()
-                        .cursor_pointer()
-                        .font_weight(gpui::FontWeight::BOLD)
-                        .text_color(rgb(theme::TEXT))
-                        .child(if why_open {
-                            "\u{25be} Why"
-                        } else {
-                            "\u{25b8} Why"
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if let Some(walking) = &mut this.walking {
-                                walking.why_open = !walking.why_open;
-                            }
-                            cx.notify();
-                        })),
-                )
-                .when(why_open, |d| d.child(note))
+                .debug_selector(|| "walk-why".into())
+                .mt_2()
+                .child(note)
         });
         // The story, what the modelled system is doing, comes first in its own band, and
         // Rumoca's account follows under its own heading: problem before mechanism, the
@@ -526,15 +529,35 @@ impl HrwWindow {
         // **Headings bright, text muted** (Doug, 2026-12-23): the headings are what the eye
         // finds first, and the text below them is `theme::MUTED`, set once on the box that
         // holds every section.
+        //
+        // **A heading outranks a bold lead-in in the text** (Doug, 2026-12-23: "In Rumoca"
+        // read weaker than **The run.** beneath it). So it is white, a little larger than
+        // the text, in capitals, with a rule beneath it across the section.
         let layer = |name: &'static str, selector: &'static str| {
             div()
                 .debug_selector(move || selector.into())
-                .mb_1()
-                .text_size(theme::size(12.0))
+                .mb_2()
+                .pb_1()
+                .border_b_1()
+                .border_color(rgb(theme::LINE))
+                // 25 % smaller than the 17 it was (Doug, 2026-12-23); still larger than the
+                // text, and the rule and capitals carry the rest.
+                .text_size(theme::size(13.0))
                 .font_weight(gpui::FontWeight::BOLD)
-                .text_color(rgb(theme::TEXT))
+                .text_color(rgb(0xffffff))
                 .child(name)
         };
+        // **On screen**: where the stop points, under a heading like the others (Doug,
+        // 2026-12-23: the line was valuable but said nothing of what it was).
+        let place = place.map(|place| {
+            div().child(layer("ON SCREEN", "walk-layer-place")).child(
+                div()
+                    .debug_selector(|| "walk-place".into())
+                    .font_family(theme::MONO)
+                    .text_size(theme::size(13.0))
+                    .child(place),
+            )
+        });
         // A small grey line: the story's sources, or the sentence saying there is none.
         let small = |selector: &'static str, words: String| {
             div()
@@ -590,18 +613,18 @@ impl HrwWindow {
                 .flex_col()
                 .gap_1()
                 .child(head)
-                .children(place.map(|place| {
-                    div()
-                        .debug_selector(|| "walk-place".into())
-                        .font_family(theme::MONO)
-                        .text_size(theme::size(13.0))
-                        .text_color(rgb(theme::WEAK))
-                        .child(place)
-                }))
                 .children(refused.map(|problem| {
                     area.words(problem, cx)
                         .debug_selector(|| "walk-refused".into())
                         .text_color(rgb(theme::ERROR))
+                }))
+                // Written for an earlier text of this model: said above every stop, so
+                // no stop is read as current without it.
+                .children(walking.warning.clone().map(|warning| {
+                    div()
+                        .debug_selector(|| "walk-warning".into())
+                        .text_color(rgb(theme::CODE))
+                        .child(format!("\u{26a0} {warning}"))
                 }))
                 .child(
                     // The prose scrolls inside the panel when it is longer than the room.
@@ -617,6 +640,7 @@ impl HrwWindow {
                         .flex_col()
                         .gap_4()
                         .text_color(rgb(theme::MUTED))
+                        .children(place)
                         .children(story)
                         .child(rumoca),
                 )

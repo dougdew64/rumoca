@@ -2885,19 +2885,24 @@ fn a_walk_steps_through_its_stops() {
     let (shown, x, _) = plots.read_with(cx, |p, _| p.on_screen());
     assert_eq!(shown, ["v"]);
     assert_eq!(x, (plot.from, plot.to));
+    // Where the stop is, under its own heading (Doug, 2026-12-23).
     inside(cx, "walk", "walk-place", "where the stop is");
-    inside(cx, "walk", "walk-why", "its Why");
-    // The Why is part of Rumoca's section, indented beneath its text (Doug, 2026-12-23: a
-    // Why level with the headings could not be told from a third section).
+    assert!(
+        f(bounds(cx, "walk-layer-place").bottom()) <= f(bounds(cx, "walk-place").top()) + 0.5,
+        "the place sits under its heading"
+    );
+    // The Why continues Rumoca's account: inside its section, under its text, level with
+    // it, with no heading of its own (Doug, 2026-12-23).
     inside(
         cx,
         "walk-rumoca",
-        "walk-why-section",
+        "walk-why",
         "the Why, within Rumoca's account",
     );
-    assert!(
-        f(bounds(cx, "walk-why").left()) > f(bounds(cx, "walk-layer-rumoca").left()) + 4.0,
-        "the Why is indented under Rumoca's heading"
+    assert_eq!(
+        f(bounds(cx, "walk-why").left()),
+        f(bounds(cx, "walk-layer-rumoca").left()),
+        "the Why is not indented: it is more of the same text"
     );
     // The source link in the Why lights the `reinit` line.
     let why = stops[0].why.clone().unwrap_or_default();
@@ -3016,6 +3021,63 @@ fn a_stops_story_is_drawn_above_rumocas_account() {
     view.update(cx, |w, cx| w.show_walk_stop(None, cx));
     cx.run_until_parked();
     assert!(find(cx, "walk-story").is_none() && find(cx, "walk-layer-rumoca").is_none());
+}
+
+/// **A written walk opens only on its own model, and says so when the model has changed
+/// since** (Doug, 2026-12-23). The walk here is one stop on a whole stage, which resolves
+/// on any model, so only its folder's record can tell which model it was written for.
+#[test]
+fn a_walk_opens_only_on_its_model_and_warns_when_the_model_changed() {
+    let mut app = app(110);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    let job = std::env::temp_dir().join(format!("hrw-gpui-fit-{}", std::process::id()));
+    std::fs::create_dir_all(&job).unwrap();
+    let walk = job.join("walk.json");
+    std::fs::write(
+        &walk,
+        serde_json::json!({
+            "title": "Any model",
+            "stops": [ { "stage": "flatten", "text": "The flat model." } ],
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let source = std::fs::read_to_string(specimen("BouncingBall")).unwrap();
+    let record = |cx: &mut VisualTestContext, model: &str, text: &str| {
+        std::fs::write(job.join("job.json"), format!(r#"{{"model": "{model}"}}"#)).unwrap();
+        std::fs::write(job.join("source.mo"), text).unwrap();
+        view.update(cx, |w, cx| w.open_walk(walk.clone(), cx));
+        cx.run_until_parked();
+        view.read_with(cx, |w, _| w.walk_state().map(|s| s.0.clone()))
+    };
+
+    // Written for another model: refused, though its one stop would resolve here.
+    match record(
+        cx,
+        "HarmonicOscillator",
+        "model HarmonicOscillator end HarmonicOscillator;",
+    ) {
+        Some(WalkState::Refused(why)) => assert!(why.contains("`HarmonicOscillator`"), "{why}"),
+        other => panic!("another model's walk opened: {other:?}"),
+    }
+    // Written for this model's earlier text: it opens, and says so.
+    assert!(matches!(
+        record(cx, "BouncingBall", "model BouncingBall end BouncingBall;"),
+        Some(WalkState::Ready(_))
+    ));
+    inside(cx, "walk", "walk-warning", "the warning");
+    // Written for the text on screen: it opens, and says nothing.
+    assert!(matches!(
+        record(cx, "BouncingBall", &source),
+        Some(WalkState::Ready(_))
+    ));
+    assert!(
+        find(cx, "walk-warning").is_none(),
+        "a current walk carries no warning"
+    );
+    let _ = std::fs::remove_dir_all(&job);
 }
 
 /// **A drag in one section of a walk selects in that section alone, and pointing at it

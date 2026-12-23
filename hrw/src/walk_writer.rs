@@ -200,6 +200,73 @@ pub fn check_dir(dir: &Path) -> Result<usize, String> {
     Ok(stops.len())
 }
 
+/// **Whether a walk belongs to the model on screen**, as far as its job folder can say.
+///
+/// The stop checks (`compile_report::check_walk`) refuse almost every walk opened on the
+/// wrong model, but not all: one whose places are whole stages, or variables two models
+/// share, resolves and then describes the other model. And a walk of an earlier version
+/// of the same model can resolve while its prose describes equations since changed
+/// (Doug, 2026-12-23). A written walk's folder records both: `job.json`'s `model`, and
+/// `source.mo`, the text it was written from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Fit {
+    /// Its folder records the model on screen and the text it has.
+    Fits,
+    /// Not a written walk, or its folder records nothing to compare: the stop checks
+    /// are its only protection.
+    Unknown,
+    /// Written for another model.
+    OtherModel { written_for: String },
+    /// Written for this model's source as it was before an edit.
+    EditedSince,
+}
+
+impl Fit {
+    /// Why a walk is refused outright: written for another model.
+    pub fn refusal(&self, open: &str) -> Option<String> {
+        match self {
+            Fit::OtherModel { written_for } => Some(format!(
+                "This walk is for `{written_for}`, and `{open}` is open. Open `{written_for}` \
+                 to take it."
+            )),
+            _ => None,
+        }
+    }
+
+    /// What a walk that still opens must say about itself: written for older text.
+    pub fn warning(&self) -> Option<&'static str> {
+        match self {
+            Fit::EditedSince => Some(
+                "Written for an earlier version of this model's source: some statements may \
+                 no longer hold. Write a walk for this run to get a current one.",
+            ),
+            _ => None,
+        }
+    }
+}
+
+/// [`Fit`] of the walk in `walk_file` to the model `model`, whose source is `source_text`.
+pub fn fit(walk_file: &Path, model: &str, source_text: Option<&str>) -> Fit {
+    let Some(dir) = walk_file.parent() else {
+        return Fit::Unknown;
+    };
+    let job: Option<serde_json::Value> = std::fs::read_to_string(dir.join("job.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok());
+    let Some(written_for) = job.as_ref().and_then(|j| j["model"].as_str()) else {
+        return Fit::Unknown;
+    };
+    if written_for != model {
+        return Fit::OtherModel {
+            written_for: written_for.to_owned(),
+        };
+    }
+    match (std::fs::read_to_string(dir.join("source.mo")), source_text) {
+        (Ok(then), Some(now)) if then != now => Fit::EditedSince,
+        _ => Fit::Fits,
+    }
+}
+
 /// What writes the walks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Writer {
@@ -449,6 +516,40 @@ mod tests {
             key("ab", Some("c"), 1.0, None),
             key("a", Some("bc"), 1.0, None)
         );
+    }
+
+    /// **A written walk knows its model and the text it was written from**, so the window
+    /// can refuse one for another model and warn about one for an edited model, which the
+    /// stop checks alone may let through (Doug, 2026-12-23).
+    #[test]
+    fn a_walk_knows_which_model_and_which_text_it_was_written_for() {
+        let dir = std::env::temp_dir().join(format!("hrw-walk-fit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let walk = dir.join("walk.json");
+        std::fs::write(dir.join("job.json"), r#"{"model": "Night"}"#).unwrap();
+        std::fs::write(dir.join("source.mo"), "model Night end Night;").unwrap();
+
+        assert_eq!(
+            fit(&walk, "Night", Some("model Night end Night;")),
+            Fit::Fits
+        );
+        let other = fit(&walk, "Day", Some("model Day end Day;"));
+        assert_eq!(
+            other,
+            Fit::OtherModel {
+                written_for: "Night".into()
+            }
+        );
+        assert!(other.refusal("Day").is_some_and(|r| r.contains("`Night`")));
+        let edited = fit(&walk, "Night", Some("model Night Real x; end Night;"));
+        assert_eq!(edited, Fit::EditedSince);
+        assert!(edited.warning().is_some() && edited.refusal("Night").is_none());
+        // A hand-written walk, with no job folder around it, is not judged.
+        let loose = std::env::temp_dir()
+            .join("hrw-no-such-folder")
+            .join("walk.json");
+        assert_eq!(fit(&loose, "Night", None), Fit::Unknown);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// **The writer may read the model's project, and write only its job folder.** The

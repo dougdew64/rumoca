@@ -1897,18 +1897,18 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
   background: var(--vscode-editor-background, Canvas); border-bottom: 1px solid var(--vscode-panel-border, #8884); }
 .follow { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 .walk { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--vscode-panel-border, #8884); }
-.walk .walk-head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.walk .walk-head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; padding: 0.5rem 0; margin-bottom: 0.25rem; }
 .walk .walk-title { font-weight: 600; margin-right: 0.5rem; }
 .walk .walk-where { font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.8; }
 .walk .walk-prose { max-height: 30vh; overflow: auto; }
 .walk .walk-prose p { margin: 0.35rem 0; }
-/* The Why is part of Rumoca's section: indented beneath its text, under a smaller heading
-   (Doug, 2026-12-23), as in the window. */
-.walk .walk-why { margin: 0.8rem 0 0 1.2rem; }
-.walk .walk-why summary { cursor: pointer; font-weight: 600; }
+/* The Why continues Rumoca's text, a paragraph below, with no heading (Doug, 2026-12-23). */
+.walk .walk-why { margin-top: 0.5rem; }
+.walk .walk-prose .walk-where { margin-bottom: 1rem; }
 .walk .walk-story { margin-bottom: 1rem; }
 /* Headings bright and text muted (Doug, 2026-12-23), as in the window. */
-.walk .walk-layer { font-size: 0.8em; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 0.2rem; }
+/* A heading outranks a bold lead-in in the text: larger, in capitals, a rule beneath. */
+.walk .walk-layer { font-size: 0.8em; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; margin-bottom: 0.4rem; padding-bottom: 0.15rem; border-bottom: 1px solid var(--vscode-panel-border, #8886); }
 .walk .walk-text, .walk .walk-body { opacity: 0.8; }
 .walk .walk-from { font-size: 0.85em; opacity: 0.7; margin-top: 0.3rem; }
 .walk a.walk-src { text-decoration: none; border-bottom: 1px dotted currentColor; }
@@ -2834,15 +2834,14 @@ const JS: &str = r#"
       } else {
         band.append(el('div', 'walk-from', walk.no_story));
       }
-      walkView.prose.prepend(band, el('div', 'walk-layer', 'In Rumoca'));
-      // The explanation behind the stop, beneath it: open, and the reader may close it.
+      // Where the stop points, under a heading like the others (Doug, 2026-12-23).
+      walkView.prose.prepend(el('div', 'walk-layer', 'On screen'), walkView.where,
+        band, el('div', 'walk-layer', 'In Rumoca'));
+      // The Why continues Rumoca's account, a paragraph below it, with no heading of its
+      // own (Doug, 2026-12-23).
       if (stop.why_html) {
-        const why = el('details', 'walk-why');
-        why.open = true;
-        why.append(el('summary', null, 'Why'));
-        const body = el('div', 'walk-body');
-        body.innerHTML = stop.why_html;
-        why.append(body);
+        const why = el('div', 'walk-why walk-body');
+        why.innerHTML = stop.why_html;
         walkView.prose.append(why);
       }
       for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
@@ -5245,7 +5244,7 @@ pub(crate) mod tests {
         assert_eq!(out["status1"], "Stop 1 of 2");
         assert_eq!(
             out["layers1"],
-            serde_json::json!(["In the system", "In Rumoca"])
+            serde_json::json!(["On screen", "In the system", "In Rumoca"])
         );
         assert_eq!(out["no_story1"], NO_STORY);
         assert_eq!(out["where1"], "Flatten: equations > 0 > text");
@@ -5514,8 +5513,9 @@ pub(crate) mod tests {
           const plot = sim.querySelector('.sim-plot');
           out.y_labels = [...plot.querySelectorAll('.axis text')].map((t) => t.textContent);
           // The x axis starts at the window, not at the run's start.
-          const why = panel.querySelector('details.walk-why');
-          out.why_open = !!why && why.open;
+          // The Why continues Rumoca's text, shown, with no fold of its own.
+          const why = panel.querySelector('.walk-why');
+          out.why_shown = !!why && why.offsetParent !== null && !panel.querySelector('details');
           const link = panel.querySelector('a.walk-src');
           link.click(); await wait(20);
           const lit = document.querySelector('.sp-line.lit');
@@ -5548,7 +5548,7 @@ pub(crate) mod tests {
             labels.first() == Some(&"1"),
             "the time axis starts at the window: {labels:?}"
         );
-        assert_eq!(out["why_open"], true);
+        assert_eq!(out["why_shown"], true);
         assert!(
             out["lit"]
                 .as_str()

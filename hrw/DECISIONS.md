@@ -7154,3 +7154,13 @@ to HRW for Rumoca-level analysis."*
   had shared one selection area, so a drag in one section lit the same lines in the others,
   and a walk's text pointed at was reported as *the specimen's purpose note*, a false origin.
   It is now `PointOrigin::Walk`, naming the section.
+- **The walk's headings, again (Doug, same day)**: the place line kept, under an **On screen**
+  heading; headings now larger, white and ruled, because they had read weaker than a bold
+  lead-in such as **The run.** in the text; and the *Why* no longer a sub-section but more of
+  *In Rumoca*'s text, a paragraph below it.
+- **A written walk opens only on its own model** (`walk_writer::fit`): its folder's
+  `job.json` names the model, and a walk for another is refused before its stops are
+  checked, since a stop on a whole stage or a shared variable name resolves on any model.
+  A walk written for an earlier text of the same model (`source.mo` differs) opens with a
+  warning above its stops. Hand-written walks have no folder record and keep only the stop
+  checks.
