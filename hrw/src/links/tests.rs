@@ -1363,6 +1363,44 @@ fn a_simulate_link_parses_with_and_without_a_stop_time() {
     assert_eq!(HrwLink::Simulate(Some(2.0)).describe(), "simulate/2");
 }
 
+/// **`hrw://plot` names the curves and, if it likes, the window**, and round-trips through
+/// `describe`. A malformed one does not parse at all, so nothing half-applies it.
+#[test]
+fn a_plot_link_names_its_curves_and_window() {
+    let link = parse_hrw_link("hrw://plot/soviet.P_MW,grs.P_MW?from=40&to=45.5");
+    assert_eq!(
+        link,
+        Some(HrwLink::Plot {
+            names: vec!["soviet.P_MW".to_owned(), "grs.P_MW".to_owned()],
+            from: Some(40.0),
+            to: Some(45.5),
+        })
+    );
+    assert_eq!(
+        link.unwrap().describe(),
+        "plot/soviet.P_MW,grs.P_MW?from=40&to=45.5"
+    );
+    let whole = parse_hrw_link("hrw://plot/a.c[2]").unwrap();
+    assert_eq!(
+        whole,
+        HrwLink::Plot {
+            names: vec!["a.c[2]".to_owned()],
+            from: None,
+            to: None
+        }
+    );
+    assert_eq!(whole.describe(), "plot/a.c[2]");
+    for bad in [
+        "hrw://plot/",
+        "hrw://plot/a,,b",
+        "hrw://plot/a?from=soon",
+        "hrw://plot/a?zoom=2",
+        "hrw://plot/a?from",
+    ] {
+        assert_eq!(parse_hrw_link(bad), None, "{bad}");
+    }
+}
+
 /// A sub-view slug is resolved **against its stage**, so the same word means
 /// different things in different stages and a wrong pairing does not navigate.
 #[test]

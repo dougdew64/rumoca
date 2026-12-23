@@ -282,6 +282,20 @@ pub enum HrwLink {
     /// confidently-wrong shape this repository spends most of its rules on, and a refusal
     /// is the same choice `PointAtNode` makes for a path that does not resolve.
     Simulate(Option<f64>),
+    /// `hrw://plot/<name>,<name>…[?from=<t>&to=<t>]` — put exactly these curves on the
+    /// run's plot, over this time window, with the height fitted to them, as a walk's plot
+    /// stop does (Doug, 2026-12-23: an answer that speaks of curves should set them up,
+    /// rather than describe where to click). Without `from` and `to`, the whole run.
+    ///
+    /// **Refused whole, never half-applied**: no run on screen, a name the run does not
+    /// have, or an empty window each leave the plots as they were and say why by name.
+    /// Showing the curves that do exist and dropping one silently would set up a plot the
+    /// answer did not describe.
+    Plot {
+        names: Vec<String>,
+        from: Option<f64>,
+        to: Option<f64>,
+    },
     /// `hrw://notebook/<name.nb>` — open a Wolfram notebook in Wolfram Desktop.
     ///
     /// The cross-platform labs route through a notebook, and a plain markdown link to
@@ -519,7 +533,9 @@ impl HrwLink {
             | Self::Follow(_)
             // Simulating needs a model to simulate, and `simulate_from_link` says so by
             // name rather than starting a run of nothing.
-            | Self::Simulate(_) => true,
+            | Self::Simulate(_)
+            // A plot is of a model's run.
+            | Self::Plot { .. } => true,
         }
     }
 
@@ -562,6 +578,15 @@ impl HrwLink {
             Self::Follow(name) => format!("follow/{name}"),
             Self::Simulate(None) => "simulate".to_owned(),
             Self::Simulate(Some(t)) => format!("simulate/{t}"),
+            Self::Plot { names, from, to } => {
+                let window = match (from, to) {
+                    (Some(from), Some(to)) => format!("?from={from}&to={to}"),
+                    (Some(from), None) => format!("?from={from}"),
+                    (None, Some(to)) => format!("?to={to}"),
+                    (None, None) => String::new(),
+                };
+                format!("plot/{}{window}", names.join(","))
+            }
             Self::OpenNotebook(name) => format!("notebook/{name}"),
             Self::OpenDoc(name) => format!("doc/{name}"),
             Self::OpenSource(target) => format!("src/{target}"),
@@ -570,6 +595,31 @@ impl HrwLink {
             Self::OpenWindow(w) => format!("window/{}", w.slug()),
         }
     }
+}
+
+/// `<name>,<name>…[?from=<t>&to=<t>]`, the tail of a plot link. `None` for no names, an
+/// empty name, a key other than `from` and `to`, or a time that is not a number: a link
+/// that does not parse reports as unknown rather than doing half of what it says.
+fn parse_plot(rest: &str) -> Option<HrwLink> {
+    let (names, query) = match rest.split_once('?') {
+        Some((names, query)) => (names, Some(query)),
+        None => (rest, None),
+    };
+    let names: Vec<String> = names.split(',').map(|n| n.trim().to_owned()).collect();
+    if names.iter().any(String::is_empty) {
+        return None;
+    }
+    let (mut from, mut to) = (None, None);
+    for pair in query.into_iter().flat_map(|q| q.split('&')) {
+        let (key, value) = pair.split_once('=')?;
+        let value = value.parse::<f64>().ok()?;
+        match key {
+            "from" => from = Some(value),
+            "to" => to = Some(value),
+            _ => return None,
+        }
+    }
+    Some(HrwLink::Plot { names, from, to })
 }
 
 /// Parse an `hrw://` URL into a navigation action, or `None` if malformed.
@@ -623,6 +673,7 @@ pub fn parse_hrw_link(url: &str) -> Option<HrwLink> {
         // Longest patterns first: `splitn` caps the segment count, so the node form
         // must be matched before the shorter stage forms can swallow it.
         ["follow", name] => Some(HrwLink::Follow((*name).to_owned())),
+        ["plot", rest] => parse_plot(rest),
         ["simulate"] => Some(HrwLink::Simulate(None)),
         // Parsed here, range-checked at dispatch. A non-numeric tail fails to parse and the
         // link reports as unknown; an out-of-range number parses and is refused by name, so

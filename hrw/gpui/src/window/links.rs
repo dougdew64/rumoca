@@ -98,6 +98,7 @@ impl HrwWindow {
                 }
             }
             HrwLink::Simulate(t_end) => self.simulate_from_link(t_end, cx),
+            HrwLink::Plot { names, from, to } => self.plot_from_link(names, from, to, cx),
             HrwLink::OpenWindow(window) => self.open_dialog(window, cx),
             HrwLink::OpenLab { lab, .. } => self.notice = Some(links::lab_not_shown(&lab)),
             // `carry_outside` has done these.
@@ -143,6 +144,47 @@ impl HrwWindow {
         } else if self.tab == Tab::Log {
             self.select(Tab::Stage(self.stage), cx);
         }
+    }
+
+    /// **`hrw://plot`**: these curves alone, over this window, with the height fitted to
+    /// them (`Plots::show_stop`, as a walk's plot stop). Refused whole, with the reason in
+    /// the status line, when there is no run on screen, a name is not one of the run's, or
+    /// the window is empty or misses the run.
+    fn plot_from_link(
+        &mut self,
+        names: Vec<String>,
+        from: Option<f64>,
+        to: Option<f64>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(plots) = self.plots.clone() else {
+            self.notice = Some(
+                "nothing was plotted \u{2014} there is no run on screen. Run the model first \
+                 (\u{25b6}, or hrw://simulate)."
+                    .to_owned(),
+            );
+            return;
+        };
+        let (missing, span) = plots.read_with(cx, |p, _| (p.missing(&names), p.full_span()));
+        if !missing.is_empty() {
+            self.notice = Some(format!(
+                "nothing was plotted \u{2014} the run has no variable {}",
+                missing.join(", ")
+            ));
+            return;
+        }
+        let (from, to) = (from.unwrap_or(span.0), to.unwrap_or(span.1));
+        if from >= to || to <= span.0 || from >= span.1 {
+            self.notice = Some(format!(
+                "nothing was plotted \u{2014} the window {from} to {to} is empty or outside \
+                 the run ({} to {})",
+                span.0, span.1
+            ));
+            return;
+        }
+        self.views.insert(StageKind::Simulation, "Plots".to_owned());
+        self.select(Tab::Stage(StageKind::Simulation), cx);
+        plots.update(cx, |p, cx| p.show_stop(&names, from, to, cx));
     }
 
     fn simulate_from_link(&mut self, t_end: Option<f64>, cx: &mut Context<Self>) {
