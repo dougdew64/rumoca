@@ -90,28 +90,21 @@
           "row": 0,
           "source_owner": 0,
           "before_equation": "0 = 0 - (src.p.i + src.n.i)",
-          "after_equation": "0 = src.n.i + src.i"
-        },
-        {
-          "owner": 1,
-          "row": 1,
-          "source_owner": 1,
-          "before_equation": "0 = src.i - src.p.i",
-          "after_equation": "0 = src.p.i - src.i"
+          "after_equation": "0 = src.n.i + src.p.i"
         },
         {
           "owner": 4,
           "row": 4,
           "source_owner": 4,
           "before_equation": "0 = 0 - (C.p.i + C.n.i)",
-          "after_equation": "0 = C.n.i - src.i"
+          "after_equation": "0 = C.n.i - src.p.i"
         },
         {
           "owner": 5,
           "row": 5,
           "source_owner": 5,
           "before_equation": "0 = C.i - C.p.i",
-          "after_equation": "0 = C.i + src.i"
+          "after_equation": "0 = C.i + src.p.i"
         },
         {
           "owner": 6,
@@ -125,7 +118,7 @@
           "row": 7,
           "source_owner": 7,
           "before_equation": "0 = C.i - C.C*der(C.v)",
-          "after_equation": "0 = -src.i - C.C*der(C.v)"
+          "after_equation": "0 = -src.p.i - C.C*der(C.v)"
         },
         {
           "owner": 8,
@@ -139,14 +132,14 @@
           "row": 9,
           "source_owner": 9,
           "before_equation": "0 = src.p.i + C.p.i",
-          "after_equation": "0 = C.p.i + src.i"
+          "after_equation": "0 = C.p.i + src.p.i"
         },
         {
           "owner": 10,
           "row": 10,
           "source_owner": 10,
           "before_equation": "0 = src.n.i + C.n.i + gnd.p.i",
-          "after_equation": "0 = -src.i + src.i + gnd.p.i"
+          "after_equation": "0 = -src.p.i + src.p.i + gnd.p.i"
         },
         {
           "owner": 11,
@@ -254,26 +247,10 @@
       "classes": [
         {
           "quotiented": {
-            "representative": "src.i",
+            "representative": "src.p.v",
             "eliminated": [
               {
-                "name": "src.p.i",
-                "negated": false
-              },
-              {
-                "name": "src.n.i",
-                "negated": true
-              },
-              {
-                "name": "C.i",
-                "negated": true
-              },
-              {
-                "name": "C.p.i",
-                "negated": true
-              },
-              {
-                "name": "C.n.i",
+                "name": "C.p.v",
                 "negated": false
               }
             ],
@@ -282,11 +259,27 @@
         },
         {
           "quotiented": {
-            "representative": "src.p.v",
+            "representative": "src.p.i",
             "eliminated": [
               {
-                "name": "C.p.v",
+                "name": "src.n.i",
+                "negated": true
+              },
+              {
+                "name": "src.i",
                 "negated": false
+              },
+              {
+                "name": "C.p.i",
+                "negated": true
+              },
+              {
+                "name": "C.n.i",
+                "negated": false
+              },
+              {
+                "name": "C.i",
+                "negated": true
               }
             ],
             "retained_states": []

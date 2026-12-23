@@ -1,5 +1,5 @@
 {
-  "schema_version": 93,
+  "schema_version": 97,
   "layout": {
     "bindings": {
       "phi": {
@@ -240,12 +240,12 @@
             ],
             "program_spans": [
               {
-                "source": 4283070296693111216,
+                "source": "4283070296693111216",
                 "start": 346,
                 "end": 358
               },
               {
-                "source": 4283070296693111216,
+                "source": "4283070296693111216",
                 "start": 362,
                 "end": 378
               }
@@ -307,6 +307,21 @@
         "causal_solution_certified": true
       },
       "event": {
+        "simultaneous_plan": {
+          "blocks": []
+        },
+        "simultaneous_block_indices": [],
+        "value_projection_plan": {
+          "blocks": []
+        },
+        "rows": [],
+        "causal_seed_rows": [],
+        "static_causal_seed_rows": [],
+        "dynamic_causal_seed_rows": [],
+        "value_stages": [],
+        "causal_solution_certified": true
+      },
+      "accepted_step_assertions": {
         "simultaneous_plan": {
           "blocks": []
         },

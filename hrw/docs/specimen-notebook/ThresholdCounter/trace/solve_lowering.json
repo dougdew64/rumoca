@@ -1,5 +1,5 @@
 {
-  "schema_version": 93,
+  "schema_version": 97,
   "layout": {
     "bindings": {
       "x": {
@@ -305,12 +305,12 @@
             ],
             "program_spans": [
               {
-                "source": 7752468083646500013,
+                "source": "7752468083646500013",
                 "start": 2191,
                 "end": 2201
               },
               {
-                "source": 7752468083646500013,
+                "source": "7752468083646500013",
                 "start": 2205,
                 "end": 2228
               }
@@ -372,6 +372,21 @@
         "causal_solution_certified": true
       },
       "event": {
+        "simultaneous_plan": {
+          "blocks": []
+        },
+        "simultaneous_block_indices": [],
+        "value_projection_plan": {
+          "blocks": []
+        },
+        "rows": [],
+        "causal_seed_rows": [],
+        "static_causal_seed_rows": [],
+        "dynamic_causal_seed_rows": [],
+        "value_stages": [],
+        "causal_solution_certified": true
+      },
+      "accepted_step_assertions": {
         "simultaneous_plan": {
           "blocks": []
         },
@@ -565,7 +580,7 @@
       ],
       "program_spans": [
         {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2232,
           "end": 2253
         }
@@ -673,7 +688,7 @@
       ],
       "program_spans": [
         {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2232,
           "end": 2253
         }
@@ -923,22 +938,22 @@
       ],
       "program_spans": [
         {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2232,
           "end": 2253
         },
         {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2240,
           "end": 2253
         },
         {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2262,
           "end": 2273
         },
         {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2326,
           "end": 2339
         }
@@ -1150,7 +1165,7 @@
           }
         ],
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2283,
           "end": 2288
         },
@@ -1307,7 +1322,7 @@
           }
         ],
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2349,
           "end": 2358
         },
@@ -1380,7 +1395,7 @@
       ],
       "program_spans": [
         {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2240,
           "end": 2253
         }

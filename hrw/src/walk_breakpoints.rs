@@ -16,31 +16,31 @@ const LINE_STOPS: &[(&str, usize, &str)] = &[
     // (2) the snapshot is saved, and the shift is about to run.
     (
         "crates/rumoca-phase-instantiate/src/lib.rs",
-        1881,
+        1907,
         "shift_modifications_down(ctx, &comp.name);",
     ),
     // (4) populate is done: the declaration's modifiers are in the map.
     (
         "crates/rumoca-phase-instantiate/src/lib.rs",
-        1897,
+        1923,
         "let record_projected_keys = if let Some(binding) = record_binding {",
     ),
     // (5) about to build the class body.
     (
         "crates/rumoca-phase-instantiate/src/lib.rs",
-        1943,
+        1969,
         "let result = instantiate_class(tree, nested_class, Some(instance_id), None, ctx, overlay);",
     ),
     // (6) about to restore the snapshot.
     (
         "crates/rumoca-phase-instantiate/src/lib.rs",
-        1953,
+        1979,
         "ctx.mod_env_mut().active = mod_env_snapshot;",
     ),
     // (8) what `extract_binding` returned.
     (
         "crates/rumoca-phase-instantiate/src/attributes.rs",
-        28,
+        29,
         "let binding_path = ast::QualifiedName::from_ident(&comp.name);",
     ),
 ];

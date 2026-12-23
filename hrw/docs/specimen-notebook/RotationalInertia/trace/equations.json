@@ -106,7 +106,9 @@
           "structured": false,
           "text": "0 = torque.flange.phi - inertia.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            8
+          ]
         }
       ]
     },
@@ -123,7 +125,9 @@
           "structured": false,
           "text": "0 = torque.flange.tau + inertia.flange_a.tau",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            8
+          ]
         }
       ]
     },
@@ -253,17 +257,17 @@
       "unit": "N.m"
     },
     {
-      "id": "tau.y",
-      "kind": "output",
-      "derivative_evidence": null,
-      "start": "0",
-      "unit": null
-    },
-    {
       "id": "tau.k",
       "kind": "parameter",
       "derivative_evidence": null,
       "start": "1",
+      "unit": null
+    },
+    {
+      "id": "tau.y",
+      "kind": "output",
+      "derivative_evidence": null,
+      "start": "0",
       "unit": null
     }
   ]

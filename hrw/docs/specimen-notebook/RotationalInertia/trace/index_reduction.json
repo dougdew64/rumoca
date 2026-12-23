@@ -65,7 +65,7 @@
         "unknown": "inertia.flange_a.tau"
       },
       {
-        "equation": "f_x[8] (SI.Torque tau)",
+        "equation": "f_x[8] (torque)",
         "id": "f_x[8]",
         "unknown": "torque.flange.tau"
       },
@@ -75,7 +75,7 @@
         "unknown": "tau.y"
       },
       {
-        "equation": "f_x[10] (SI.Angle phi)",
+        "equation": "f_x[10] (torque)",
         "id": "f_x[10]",
         "unknown": "torque.flange.phi"
       },
@@ -152,7 +152,7 @@
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[8] (SI.Torque tau)",
+        "equation": "f_x[8] (torque)",
         "id": "f_x[8]",
         "unknown": "torque.flange.tau"
       },
@@ -166,7 +166,7 @@
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[10] (SI.Angle phi)",
+        "equation": "f_x[10] (torque)",
         "id": "f_x[10]",
         "unknown": "torque.flange.phi"
       }
@@ -266,7 +266,7 @@
           "owner": 7
         },
         {
-          "equation": "f_x[8] (SI.Torque tau)",
+          "equation": "f_x[8] (torque)",
           "id": "f_x[8]",
           "unknowns": [
             1,
@@ -286,7 +286,7 @@
           "owner": 9
         },
         {
-          "equation": "f_x[10] (SI.Angle phi)",
+          "equation": "f_x[10] (torque)",
           "id": "f_x[10]",
           "unknowns": [
             7
@@ -363,7 +363,7 @@
         "unknown": "inertia.flange_a.tau"
       },
       {
-        "equation": "f_x[8] (SI.Torque tau)",
+        "equation": "f_x[8] (torque)",
         "id": "f_x[8]",
         "unknown": "torque.flange.tau"
       },
@@ -373,7 +373,7 @@
         "unknown": "tau.y"
       },
       {
-        "equation": "f_x[10] (SI.Angle phi)",
+        "equation": "f_x[10] (torque)",
         "id": "f_x[10]",
         "unknown": "torque.flange.phi"
       },
@@ -450,7 +450,7 @@
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[8] (SI.Torque tau)",
+        "equation": "f_x[8] (torque)",
         "id": "f_x[8]",
         "unknown": "torque.flange.tau"
       },
@@ -464,7 +464,7 @@
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[10] (SI.Angle phi)",
+        "equation": "f_x[10] (torque)",
         "id": "f_x[10]",
         "unknown": "torque.flange.phi"
       }
@@ -564,7 +564,7 @@
           "owner": 7
         },
         {
-          "equation": "f_x[8] (SI.Torque tau)",
+          "equation": "f_x[8] (torque)",
           "id": "f_x[8]",
           "unknowns": [
             1,
@@ -584,7 +584,7 @@
           "owner": 9
         },
         {
-          "equation": "f_x[10] (SI.Angle phi)",
+          "equation": "f_x[10] (torque)",
           "id": "f_x[10]",
           "unknowns": [
             7

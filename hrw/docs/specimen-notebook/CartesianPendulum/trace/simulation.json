@@ -12,7 +12,7 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 1.0,
-      "final": 0.7935737263492152,
+      "final": 0.7935737263492042,
       "min": -0.999999999997142,
       "max": 1.0
     },
@@ -21,7 +21,7 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -0.6084741086095784,
+      "final": -0.6084741086095927,
       "min": -0.9999999824939164,
       "max": 0.0
     },
@@ -30,99 +30,99 @@
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 2.1023783163134104,
-      "min": -4.429463225420909,
-      "max": 4.429462800708913
+      "final": 2.1023783163134793,
+      "min": -4.429463225420965,
+      "max": 4.429462800708928
     },
     {
       "name": "vy",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.741927998358152,
-      "min": -2.7480561002672346,
-      "max": 2.7480149298046
+      "final": 2.7419279983581393,
+      "min": -2.748056100267293,
+      "max": 2.7480149298046648
     },
     {
       "name": "lambda",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 17.90729473854512,
+      "final": 17.907294738545474,
       "min": 0.0,
-      "max": 29.430145054870046
+      "max": 29.43014505487017
     },
     {
       "name": "$formal_derivative.1.x",
       "is_state": false,
       "state_coordinate": null,
       "initial": -0.0,
-      "final": 2.1023783163134104,
-      "min": -4.429463225420909,
-      "max": 4.429462800708913
+      "final": 2.1023783163134793,
+      "min": -4.429463225420965,
+      "max": 4.429462800708928
     },
     {
       "name": "$formal_derivative.2.x",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -14.210758614500945,
-      "min": -14.715127885593445,
-      "max": 14.715142175482814
+      "final": -14.210758614501032,
+      "min": -14.715127885593487,
+      "max": 14.715142175483134
     },
     {
       "name": "$formal_derivative.1.y",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": 2.741927998358152,
-      "min": -2.7480561002672346,
-      "max": 2.7480149298046
+      "final": 2.7419279983581393,
+      "min": -2.748056100267293,
+      "max": 2.7480149298046648
     },
     {
       "name": "$formal_derivative.2.y",
       "is_state": false,
       "state_coordinate": null,
       "initial": -9.81,
-      "final": 1.086125203645233,
+      "final": 1.0861252036457072,
       "min": -9.81,
-      "max": 19.620144465358734
+      "max": 19.62014446535923
     },
     {
       "name": "$formal_derivative.1.vx",
       "is_state": false,
       "state_coordinate": null,
       "initial": 0.0,
-      "final": -14.210758614500945,
-      "min": -14.715127885593445,
-      "max": 14.715142175482814
+      "final": -14.210758614501032,
+      "min": -14.715127885593487,
+      "max": 14.715142175483134
     },
     {
       "name": "$formal_derivative.1.vy",
       "is_state": false,
       "state_coordinate": null,
       "initial": -9.81,
-      "final": 1.086125203645233,
+      "final": 1.0861252036457072,
       "min": -9.81,
-      "max": 19.620144465358734
+      "max": 19.62014446535923
     },
     {
       "name": "$state_coordinates[1]",
       "is_state": true,
       "state_coordinate": "y",
       "initial": 0.0,
-      "final": 0.7935737263492152,
-      "min": -0.9098733949581768,
-      "max": 0.7935737263492152
+      "final": 0.7935737263492042,
+      "min": -0.9098733949094492,
+      "max": 0.7935737263492042
     },
     {
       "name": "$state_coordinates[2]",
       "is_state": true,
       "state_coordinate": "der(y)",
       "initial": 0.0,
-      "final": 2.1023783163134104,
-      "min": -4.429463225420909,
-      "max": 4.429462800708913
+      "final": 2.1023783163134793,
+      "min": -4.429463225420965,
+      "max": 4.429462800708928
     }
   ]
 }

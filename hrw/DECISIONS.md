@@ -7309,3 +7309,49 @@ program i; now Rumoca's `program_index_for_output`), roots named from another pr
 record or text, a crossing past the roots called a root rather than a delay, and a run's walk
 whose sentences described another run with no warning, in the window or on a shared page.
 Six items left open are listed there.
+
+## 2026-12-23 (night) — The 0.11.1 rebase: what changed, and what HRW had to follow
+
+**Target.** The `v0.11.1` tag (`efcc9a7d2`), from the `v0.11.0` tag (`e357a1369`). Upstream `main`
+has moved past it; the rule is a tag. `pre-0.11.1-rebase` tags the old tip, and the work is on
+`hrw-rebase-0.11.1`. 430 of our commits replayed over 136 upstream ones; 33 crate files had
+changed on both sides, and nine conflicts were resolved by hand, all by keeping both sides
+(upstream's fields, exports or code beside ours). One crates-only follow-up records upstream's
+new state-selection route (`dbd1c33e5`).
+
+**The one change that reaches almost everything: a `SourceId` and a `DefId` are decimal strings
+in JSON** (upstream 5ee8dab2e, SPEC_0007's 64-bit id rule). Every HRW read of them with
+`as_u64()` returned `None` silently: spans named no file, DefId navigation and the "declared in
+class" link went dead. They read through `bridge::wide_id` now, which takes either form, and the
+tests that caught each one are named on it. **DefIds are content-derived**, so Resolve and the
+tree the compile instantiates from agree; the instance card said the opposite and was corrected,
+and `tree_facts::def_index_for` still withholds labels from later stages until every specimen is
+checked (an open item).
+
+**Step 3d, upstream's diff of the path that simulates**, read by a review agent and checked where
+it mattered:
+- **State selection gained a route**, `prepare_with_input_derivatives` (ac419bdb7): a singular
+  system reading an input gets `der(u)` and is prepared again. Our trace recorded nothing for it;
+  `SelectionRoute::InputDerivativesAdded` / `…Trimmed` now do, tested on upstream's own model.
+- **A `partial` root class is refused at state selection** (MLS §4.6), so two MSL classes stop
+  earlier than before (`BooleanMIMOs`, `Icons.Block`); the fidelity test pins where.
+- **Solve lowering re-tears in three ways after BLT**, not one (`retear_unproven_blocks`,
+  `tear_merged_blocks`, `clipped_feedback::reduce`); HRW's note on a run's tearing names all
+  three and says it does not tell them apart.
+- **Instantiate numbers instances in a different order** (upstream's extends-order change), so
+  the guide's Instantiate chapter and its walk now quote component 20 for `R.v` and 23 for
+  `R.p.v`.
+- **Not yet observed:** at a sample tick coinciding with a relation, the ME session runs a
+  second right-limit pass inside one event boundary (20d68e715), which HRW reports as one event;
+  and a step can now skip its indicator scan (d9a39b8d0). Neither is wrong on screen; both are
+  noted for the events lab.
+- None of `upstream-issues.md`'s entries looks fixed; D3 and E3 are to be re-tested (step 3c).
+
+**The traces** (31 specimens): no stage outcome or note changed; run values moved only by
+round-off (≤ 1e-12). **Found on the way: Drivetrain's and GearWithBrake's state-selection search
+records a different number of candidate trials in a debug and a release build** (the same
+selection and result; deterministic within a build), so traces are generated in debug, as the
+verifier runs and as `updating-rumoca.md` already said.
+
+Also: the window's `[patch]` for `diffsol` went, since Rumoca now depends on its fork directly;
+five Instantiate breakpoint lines moved; field help regenerated.

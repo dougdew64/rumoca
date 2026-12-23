@@ -167,7 +167,9 @@
           "structured": false,
           "text": "0 = src.p.v - R.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            8
+          ]
         },
         {
           "id": "f_x[20]",
@@ -176,7 +178,9 @@
           "structured": false,
           "text": "0 = R.n.v - C.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            9
+          ]
         },
         {
           "id": "f_x[21]",
@@ -185,7 +189,9 @@
           "structured": false,
           "text": "0 = C.n.v - src.n.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            10
+          ]
         },
         {
           "id": "f_x[22]",
@@ -194,7 +200,9 @@
           "structured": false,
           "text": "0 = src.n.v - gnd.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            10
+          ]
         }
       ]
     },
@@ -211,7 +219,9 @@
           "structured": false,
           "text": "0 = src.p.i + R.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            8
+          ]
         },
         {
           "id": "f_x[17]",
@@ -220,7 +230,9 @@
           "structured": false,
           "text": "0 = R.n.i + C.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            9
+          ]
         },
         {
           "id": "f_x[18]",
@@ -229,7 +241,9 @@
           "structured": false,
           "text": "0 = C.n.i + src.n.i + gnd.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            10
+          ]
         }
       ]
     }
@@ -245,11 +259,11 @@
   },
   "variables": [
     {
-      "id": "src.i",
-      "kind": "algebraic",
+      "id": "src.V",
+      "kind": "parameter",
       "derivative_evidence": null,
-      "start": "0",
-      "unit": "A"
+      "start": "1",
+      "unit": "V"
     },
     {
       "id": "src.v",
@@ -287,18 +301,32 @@
       "unit": "A"
     },
     {
-      "id": "src.V",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "1",
-      "unit": "V"
-    },
-    {
-      "id": "R.i",
+      "id": "src.i",
       "kind": "algebraic",
       "derivative_evidence": null,
       "start": "0",
       "unit": "A"
+    },
+    {
+      "id": "R.R",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "1",
+      "unit": "Ohm"
+    },
+    {
+      "id": "R.T_ref",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "300.15",
+      "unit": "K"
+    },
+    {
+      "id": "R.alpha",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "1/K"
     },
     {
       "id": "R.v",
@@ -336,6 +364,13 @@
       "unit": "A"
     },
     {
+      "id": "R.i",
+      "kind": "algebraic",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "A"
+    },
+    {
       "id": "R.useHeatPort",
       "kind": "parameter",
       "derivative_evidence": null,
@@ -364,39 +399,11 @@
       "unit": "K"
     },
     {
-      "id": "R.R",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "1",
-      "unit": "Ohm"
-    },
-    {
-      "id": "R.T_ref",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "300.15",
-      "unit": "K"
-    },
-    {
-      "id": "R.alpha",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "0",
-      "unit": "1/K"
-    },
-    {
       "id": "R.R_actual",
       "kind": "algebraic",
       "derivative_evidence": null,
       "start": "0",
       "unit": "Ohm"
-    },
-    {
-      "id": "C.i",
-      "kind": "algebraic",
-      "derivative_evidence": null,
-      "start": "0",
-      "unit": "A"
     },
     {
       "id": "C.v",
@@ -431,6 +438,13 @@
     },
     {
       "id": "C.n.i",
+      "kind": "algebraic",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "A"
+    },
+    {
+      "id": "C.i",
       "kind": "algebraic",
       "derivative_evidence": null,
       "start": "0",

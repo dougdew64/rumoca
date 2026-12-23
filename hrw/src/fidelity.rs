@@ -3516,15 +3516,34 @@ mod tests {
              failing to flatten is a different and much larger finding:\n  {}",
             empty_detail.join("\n  "),
         );
+        // # SINCE v0.11.1: TWO OF THOSE THREE ARE REFUSED EARLIER, AS PARTIAL ROOTS
+        //
+        // *2026-12-23.* Upstream now refuses a `partial` root class at state selection
+        // (MLS §4.6, `state_selection::prepare`), so `BooleanMIMOs` and `Icons.Block`
+        // have no Simplify, Structural or Index reduction either, and say why. The
+        // count is unchanged; where they stop moved, which is what this pins.
         assert_eq!(
             names(&|s| s.empties == ["Initialization"] && s.lowering_failed),
+            vec!["Modelica.Blocks.Types.ExternalCombiTable1D"],
+            "refused by solve lowering, and so with no initialization plan:\n  {}",
+            empty_detail.join("\n  "),
+        );
+        assert_eq!(
+            names(&|s| {
+                s.empties
+                    == [
+                        "Simplify",
+                        "Structural",
+                        "Index reduction",
+                        "Initialization",
+                    ]
+                    && s.lowering_failed
+            }),
             vec![
                 "Modelica.Blocks.Interfaces.BooleanMIMOs",
                 "Modelica.Blocks.Icons.Block",
-                "Modelica.Blocks.Types.ExternalCombiTable1D",
             ],
-            "these three are refused by solve lowering, and so have no initialization \
-             plan:\n  {}",
+            "the partial root classes, refused at state selection:\n  {}",
             empty_detail.join("\n  "),
         );
         assert_eq!(

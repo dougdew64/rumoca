@@ -80,7 +80,7 @@ counter. In Drivetrain:
 | 1 | class instance | Drivetrain's own body | none: this is the root |
 | 15 | component instance | `R`, declared in Drivetrain | class instance 1 |
 | 16 | class instance | `R`'s modified Resistor | component instance 15 |
-| 18 | component instance | `R.v`, declared in that body | class instance 16 |
+| 20 | component instance | `R.v`, declared in that body | class instance 16 |
 
 "Owner" means parent in this tree, not anything about memory or lifetime. *(If an analogy helps:
 a C++ member held by value, `struct Drivetrain { Resistor R; };`, lives inside its owner and is

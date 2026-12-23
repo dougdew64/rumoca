@@ -8,15 +8,6 @@
   "t_final": 2.0,
   "variables": [
     {
-      "name": "src.i",
-      "is_state": false,
-      "state_coordinate": null,
-      "initial": -0.05,
-      "final": 5.97645914979239e-10,
-      "min": -0.05,
-      "max": 4.5092343992081395e-9
-    },
-    {
       "name": "src.v",
       "is_state": false,
       "state_coordinate": null,
@@ -62,13 +53,13 @@
       "max": 0.05
     },
     {
-      "name": "R.i",
+      "name": "src.i",
       "is_state": false,
       "state_coordinate": null,
-      "initial": 0.05,
-      "final": -5.97645914979239e-10,
-      "min": -4.5092343992081395e-9,
-      "max": 0.05
+      "initial": -0.05,
+      "final": 5.97645914979239e-10,
+      "min": -0.05,
+      "max": 4.5092343992081395e-9
     },
     {
       "name": "R.v",
@@ -116,6 +107,15 @@
       "max": 4.5092343992081395e-9
     },
     {
+      "name": "R.i",
+      "is_state": false,
+      "state_coordinate": null,
+      "initial": 0.05,
+      "final": -5.97645914979239e-10,
+      "min": -4.5092343992081395e-9,
+      "max": 0.05
+    },
+    {
       "name": "R.LossPower",
       "is_state": false,
       "state_coordinate": null,
@@ -141,15 +141,6 @@
       "final": 100.0,
       "min": 100.0,
       "max": 100.0
-    },
-    {
-      "name": "C.i",
-      "is_state": false,
-      "state_coordinate": null,
-      "initial": 0.05,
-      "final": -5.97645914979239e-10,
-      "min": -4.5092343992081395e-9,
-      "max": 0.05
     },
     {
       "name": "C.v",
@@ -195,6 +186,15 @@
       "final": 5.97645914979239e-10,
       "min": -0.05,
       "max": 4.5092343992081395e-9
+    },
+    {
+      "name": "C.i",
+      "is_state": false,
+      "state_coordinate": null,
+      "initial": 0.05,
+      "final": -5.97645914979239e-10,
+      "min": -4.5092343992081395e-9,
+      "max": 0.05
     },
     {
       "name": "gnd.p.v",

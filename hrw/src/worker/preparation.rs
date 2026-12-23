@@ -65,7 +65,9 @@ pub(super) struct LoweredFacts {
 ///
 /// **Why the Structural tab's tearing is not enough** (2026-11-28). The
 /// structural phase proposes a tearing, and solve lowering re-tears any block
-/// whose causal steps it cannot prove safe (`proven_tearing::retear_unproven_blocks`).
+/// whose causal steps it cannot prove safe (`proven_tearing::retear_unproven_blocks`);
+/// since 0.11.1 it also tears blocks it merges from an execution-read cycle and can
+/// rewrite a torn block of clipped feedback as an assignment.
 /// `ProportionalLoop`'s structural plan solves `error` from
 /// `command = controllerGain*error`, which divides by a parameter, so the run
 /// tears `error` instead of `command`. Showing only the structural plan taught
@@ -276,10 +278,16 @@ fn run_tearing_note(structural: &serde_json::Value, run: &serde_json::Value) -> 
                 .collect()
         })
         .unwrap_or_default();
-    let mut note = "solve lowering re-tore this block (proven_tearing::retear_unproven_blocks): \
-                    a causal step divides by the coefficient of the unknown it isolates, and \
-                    Rumoca admits one only with a proof that the coefficient is nonzero \
-                    (SPEC_0043 §4)"
+    // Since 0.11.1 three rewrites after BLT can change a block's tearing, and the run
+    // records which block changed but not which rewrite did it (rebase, 2026-12-23).
+    let mut note = "solve lowering changed this block's tearing after the structural plan, \
+                    by one of three rewrites HRW does not tell apart: re-tearing a block \
+                    whose causal steps lack a proof that the coefficient they divide by is \
+                    nonzero (proven_tearing::retear_unproven_blocks, SPEC_0043 §4), tearing \
+                    blocks merged from an execution-read cycle \
+                    (proven_tearing::tear_merged_blocks), or rewriting a torn block of \
+                    clipped affine feedback as an explicit assignment \
+                    (clipped_feedback::reduce)"
         .to_owned();
     if !dropped.is_empty() {
         // A comparison of the two plans, not a list of the steps that lacked a
@@ -892,6 +900,12 @@ fn route_name(route: &SelectionRoute) -> &'static str {
         SelectionRoute::LoopClosureReduced => "loop closure reduced without the reducer",
         SelectionRoute::ReducerAccepted => "reducer accepted the system",
         SelectionRoute::InertStatesDemoted => "inert states demoted, prepared again",
+        SelectionRoute::InputDerivativesAdded => {
+            "singular: input derivatives der(u) added, prepared again"
+        }
+        SelectionRoute::InputDerivativesTrimmed => {
+            "unread input derivatives dropped, prepared again"
+        }
         SelectionRoute::RecoveredViaFormal => "singular system recovered via formal derivatives",
         SelectionRoute::PreferencesDecided => "no manifold: StateSelect preferences decided",
         SelectionRoute::RetainedNoSmallerBasis => "retained: no smaller formal basis",

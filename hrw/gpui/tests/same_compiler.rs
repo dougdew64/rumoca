@@ -18,11 +18,14 @@ fn read(file: &Path) -> toml::Table {
         .unwrap_or_else(|e| panic!("{}: {e}", file.display()))
 }
 
+/// This window states exactly the patches Rumoca's workspace states: none since 0.11.1,
+/// when Rumoca's `diffsol` fork became a direct dependency rather than a `[patch]` (which
+/// applies only where it is stated). Which `diffsol` is linked is checked with every
+/// other package by `the_compiler_is_built_from_rumocas_versions`.
 #[test]
 fn the_patches_are_rumocas() {
     let ours = read(&here("Cargo.toml"));
     let rumocas = read(&here("../../Cargo.toml"));
-    assert!(rumocas.contains_key("patch"), "Rumoca states its patches");
     assert_eq!(
         ours.get("patch"),
         rumocas.get("patch"),

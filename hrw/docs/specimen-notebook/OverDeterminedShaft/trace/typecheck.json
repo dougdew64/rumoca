@@ -6,7 +6,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 15568178902979327691,
+          "source": "15568178902979327691",
           "start": 1296,
           "end": 1302
         },
@@ -14,12 +14,12 @@
           {
             "ident": "J",
             "span": {
-              "source": 15568178902979327691,
+              "source": "15568178902979327691",
               "start": 1296,
               "end": 1302
             },
             "subs": [],
-            "def_id": 99
+            "def_id": "13290354446514629829"
           }
         ]
       },
@@ -38,13 +38,13 @@
         "end_column": 19,
         "start": 1296,
         "end": 1302,
-        "source": 15568178902979327691
+        "source": "15568178902979327691"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 8,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -67,7 +67,7 @@
             "end_column": 12,
             "start": 1286,
             "end": 1295,
-            "source": 15568178902979327691
+            "source": "15568178902979327691"
           },
           "token_number": 21,
           "token_type": 48
@@ -88,13 +88,13 @@
               "end_column": 25,
               "start": 1305,
               "end": 1308,
-              "source": 15568178902979327691
+              "source": "15568178902979327691"
             },
             "token_number": 25,
             "token_type": 68
           },
           "span": {
-            "source": 15568178902979327691,
+            "source": "15568178902979327691",
             "start": 1305,
             "end": 1308
           }
@@ -121,18 +121,19 @@
               "end_column": 25,
               "start": 1305,
               "end": 1308,
-              "source": 15568178902979327691
+              "source": "15568178902979327691"
             },
             "token_number": 25,
             "token_type": 68
           },
           "span": {
-            "source": 15568178902979327691,
+            "source": "15568178902979327691",
             "start": 1305,
             "end": 1308
           }
         }
       },
+      "binding_level": 1,
       "binding_source": null,
       "binding_source_scope": null,
       "attribute_source_scopes": {},
@@ -156,7 +157,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 15568178902979327691,
+          "source": "15568178902979327691",
           "start": 1342,
           "end": 1350
         },
@@ -164,12 +165,12 @@
           {
             "ident": "tau",
             "span": {
-              "source": 15568178902979327691,
+              "source": "15568178902979327691",
               "start": 1342,
               "end": 1350
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "11646288609501357857"
           }
         ]
       },
@@ -188,13 +189,13 @@
         "end_column": 21,
         "start": 1342,
         "end": 1350,
-        "source": 15568178902979327691
+        "source": "15568178902979327691"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 8,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -217,7 +218,7 @@
             "end_column": 12,
             "start": 1332,
             "end": 1341,
-            "source": 15568178902979327691
+            "source": "15568178902979327691"
           },
           "token_number": 28,
           "token_type": 48
@@ -238,13 +239,13 @@
               "end_column": 27,
               "start": 1353,
               "end": 1356,
-              "source": 15568178902979327691
+              "source": "15568178902979327691"
             },
             "token_number": 32,
             "token_type": 68
           },
           "span": {
-            "source": 15568178902979327691,
+            "source": "15568178902979327691",
             "start": 1353,
             "end": 1356
           }
@@ -271,18 +272,19 @@
               "end_column": 27,
               "start": 1353,
               "end": 1356,
-              "source": 15568178902979327691
+              "source": "15568178902979327691"
             },
             "token_number": 32,
             "token_type": 68
           },
           "span": {
-            "source": 15568178902979327691,
+            "source": "15568178902979327691",
             "start": 1353,
             "end": 1356
           }
         }
       },
+      "binding_level": 1,
       "binding_source": null,
       "binding_source_scope": null,
       "attribute_source_scopes": {},
@@ -306,7 +308,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 15568178902979327691,
+          "source": "15568178902979327691",
           "start": 1377,
           "end": 1385
         },
@@ -314,12 +316,12 @@
           {
             "ident": "phi",
             "span": {
-              "source": 15568178902979327691,
+              "source": "15568178902979327691",
               "start": 1377,
               "end": 1385
             },
             "subs": [],
-            "def_id": 101
+            "def_id": "14212685088515413596"
           }
         ]
       },
@@ -338,13 +340,13 @@
         "end_column": 11,
         "start": 1377,
         "end": 1385,
-        "source": 15568178902979327691
+        "source": "15568178902979327691"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 8,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -373,17 +375,20 @@
               "end_column": 23,
               "start": 1394,
               "end": 1397,
-              "source": 15568178902979327691
+              "source": "15568178902979327691"
             },
             "token_number": 40,
             "token_type": 68
           },
           "span": {
-            "source": 15568178902979327691,
+            "source": "15568178902979327691",
             "start": 1394,
             "end": 1397
           }
         }
+      },
+      "start_origin": {
+        "Level": 1
       },
       "fixed": null,
       "min": null,
@@ -418,7 +423,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 15568178902979327691,
+          "source": "15568178902979327691",
           "start": 1410,
           "end": 1416
         },
@@ -426,12 +431,12 @@
           {
             "ident": "w",
             "span": {
-              "source": 15568178902979327691,
+              "source": "15568178902979327691",
               "start": 1410,
               "end": 1416
             },
             "subs": [],
-            "def_id": 102
+            "def_id": "13290340152863463086"
           }
         ]
       },
@@ -450,13 +455,13 @@
         "end_column": 9,
         "start": 1410,
         "end": 1416,
-        "source": 15568178902979327691
+        "source": "15568178902979327691"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 8,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -485,17 +490,20 @@
               "end_column": 21,
               "start": 1425,
               "end": 1428,
-              "source": 15568178902979327691
+              "source": "15568178902979327691"
             },
             "token_number": 49,
             "token_type": 68
           },
           "span": {
-            "source": 15568178902979327691,
+            "source": "15568178902979327691",
             "start": 1425,
             "end": 1428
           }
         }
+      },
+      "start_origin": {
+        "Level": 1
       },
       "fixed": null,
       "min": null,
@@ -529,7 +537,7 @@
     "1": {
       "instance_id": 1,
       "owner_component_id": null,
-      "class_def_id": 98,
+      "class_def_id": "11161786180725841148",
       "qualified_name": {
         "parts": []
       },
@@ -561,7 +569,7 @@
                             "end_column": 6,
                             "start": 1461,
                             "end": 1464,
-                            "source": 15568178902979327691
+                            "source": "15568178902979327691"
                           },
                           "token_number": 54,
                           "token_type": 15
@@ -570,7 +578,7 @@
                       }
                     ],
                     "span": {
-                      "source": 15568178902979327691,
+                      "source": "15568178902979327691",
                       "start": 1461,
                       "end": 1464
                     }
@@ -590,7 +598,7 @@
                                 "end_column": 10,
                                 "start": 1465,
                                 "end": 1468,
-                                "source": 15568178902979327691
+                                "source": "15568178902979327691"
                               },
                               "token_number": 56,
                               "token_type": 64
@@ -599,7 +607,7 @@
                           }
                         ],
                         "span": {
-                          "source": 15568178902979327691,
+                          "source": "15568178902979327691",
                           "start": 1465,
                           "end": 1468
                         }
@@ -608,7 +616,7 @@
                   ],
                   "is_partial_application": false,
                   "span": {
-                    "source": 15568178902979327691,
+                    "source": "15568178902979327691",
                     "start": 1461,
                     "end": 1469
                   }
@@ -628,7 +636,7 @@
                           "end_column": 15,
                           "start": 1472,
                           "end": 1473,
-                          "source": 15568178902979327691
+                          "source": "15568178902979327691"
                         },
                         "token_number": 59,
                         "token_type": 64
@@ -637,7 +645,7 @@
                     }
                   ],
                   "span": {
-                    "source": 15568178902979327691,
+                    "source": "15568178902979327691",
                     "start": 1472,
                     "end": 1473
                   }
@@ -658,7 +666,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 15568178902979327691,
+            "source": "15568178902979327691",
             "start": 1461,
             "end": 1473
           }
@@ -683,7 +691,7 @@
                               "end_column": 4,
                               "start": 1477,
                               "end": 1478,
-                              "source": 15568178902979327691
+                              "source": "15568178902979327691"
                             },
                             "token_number": 61,
                             "token_type": 64
@@ -692,7 +700,7 @@
                         }
                       ],
                       "span": {
-                        "source": 15568178902979327691,
+                        "source": "15568178902979327691",
                         "start": 1477,
                         "end": 1478
                       }
@@ -713,7 +721,7 @@
                                 "end_column": 10,
                                 "start": 1481,
                                 "end": 1484,
-                                "source": 15568178902979327691
+                                "source": "15568178902979327691"
                               },
                               "token_number": 63,
                               "token_type": 15
@@ -722,7 +730,7 @@
                           }
                         ],
                         "span": {
-                          "source": 15568178902979327691,
+                          "source": "15568178902979327691",
                           "start": 1481,
                           "end": 1484
                         }
@@ -742,7 +750,7 @@
                                     "end_column": 12,
                                     "start": 1485,
                                     "end": 1486,
-                                    "source": 15568178902979327691
+                                    "source": "15568178902979327691"
                                   },
                                   "token_number": 65,
                                   "token_type": 64
@@ -751,7 +759,7 @@
                               }
                             ],
                             "span": {
-                              "source": 15568178902979327691,
+                              "source": "15568178902979327691",
                               "start": 1485,
                               "end": 1486
                             }
@@ -760,14 +768,14 @@
                       ],
                       "is_partial_application": false,
                       "span": {
-                        "source": 15568178902979327691,
+                        "source": "15568178902979327691",
                         "start": 1481,
                         "end": 1487
                       }
                     }
                   },
                   "span": {
-                    "source": 15568178902979327691,
+                    "source": "15568178902979327691",
                     "start": 1477,
                     "end": 1487
                   }
@@ -787,7 +795,7 @@
                           "end_column": 19,
                           "start": 1490,
                           "end": 1493,
-                          "source": 15568178902979327691
+                          "source": "15568178902979327691"
                         },
                         "token_number": 68,
                         "token_type": 64
@@ -796,7 +804,7 @@
                     }
                   ],
                   "span": {
-                    "source": 15568178902979327691,
+                    "source": "15568178902979327691",
                     "start": 1490,
                     "end": 1493
                   }
@@ -817,7 +825,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 15568178902979327691,
+            "source": "15568178902979327691",
             "start": 1477,
             "end": 1493
           }
@@ -839,7 +847,7 @@
                           "end_column": 4,
                           "start": 1497,
                           "end": 1498,
-                          "source": 15568178902979327691
+                          "source": "15568178902979327691"
                         },
                         "token_number": 70,
                         "token_type": 64
@@ -848,7 +856,7 @@
                     }
                   ],
                   "span": {
-                    "source": 15568178902979327691,
+                    "source": "15568178902979327691",
                     "start": 1497,
                     "end": 1498
                   }
@@ -869,7 +877,7 @@
                             "end_column": 10,
                             "start": 1501,
                             "end": 1504,
-                            "source": 15568178902979327691
+                            "source": "15568178902979327691"
                           },
                           "token_number": 72,
                           "token_type": 15
@@ -878,7 +886,7 @@
                       }
                     ],
                     "span": {
-                      "source": 15568178902979327691,
+                      "source": "15568178902979327691",
                       "start": 1501,
                       "end": 1504
                     }
@@ -898,7 +906,7 @@
                                 "end_column": 14,
                                 "start": 1505,
                                 "end": 1508,
-                                "source": 15568178902979327691
+                                "source": "15568178902979327691"
                               },
                               "token_number": 74,
                               "token_type": 64
@@ -907,7 +915,7 @@
                           }
                         ],
                         "span": {
-                          "source": 15568178902979327691,
+                          "source": "15568178902979327691",
                           "start": 1505,
                           "end": 1508
                         }
@@ -916,7 +924,7 @@
                   ],
                   "is_partial_application": false,
                   "span": {
-                    "source": 15568178902979327691,
+                    "source": "15568178902979327691",
                     "start": 1501,
                     "end": 1509
                   }
@@ -937,7 +945,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 15568178902979327691,
+            "source": "15568178902979327691",
             "start": 1497,
             "end": 1509
           }
@@ -952,6 +960,11 @@
     }
   },
   "is_partial": false,
+  "root_class_span": {
+    "source": "15568178902979327691",
+    "start": 6,
+    "end": 25
+  },
   "class_type": "Model",
   "root_description": "A shaft with one equation too many — DELIBERATELY BROKEN",
   "disabled_components": [],
@@ -974,12 +987,12 @@
     "8": 0
   },
   "type_ids_by_def_id": {
-    "1": 0,
-    "2": 1,
-    "3": 2,
-    "4": 3,
-    "6": 4,
-    "98": 7
+    "346638879791662762": 4,
+    "6428995330539498168": 2,
+    "6539946174086453837": 3,
+    "11161786180725841148": 7,
+    "11347299125693657990": 1,
+    "12318057861927693240": 0
   },
   "enumeration_type_roots": [
     5,
@@ -993,5 +1006,6 @@
     }
   },
   "enumeration_types": [],
+  "record_constructors": {},
   "next_id": 5
 }

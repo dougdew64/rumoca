@@ -1,5 +1,5 @@
 {
-  "predefined_string_declaration": 4,
+  "predefined_string_declaration": "6539946174086453837",
   "predefined_types": {
     "real": 0,
     "integer": 1,
@@ -74,12 +74,12 @@
       "dimensions": []
     },
     "57": {
-      "nominal_type": 18,
+      "nominal_type": 0,
       "canonical_type": 0,
       "dimensions": []
     },
     "58": {
-      "nominal_type": 0,
+      "nominal_type": 18,
       "canonical_type": 0,
       "dimensions": []
     }
@@ -88,37 +88,37 @@
     50
   ],
   "type_ids_by_def_id": {
-    "1": 0,
-    "2": 1,
-    "3": 2,
-    "4": 3,
-    "6": 4,
-    "98": 7,
-    "108": 14,
-    "110": 16,
-    "111": 17,
-    "112": 18,
-    "113": 19,
-    "115": 20,
-    "117": 21,
-    "118": 22,
-    "119": 23,
-    "120": 24,
-    "125": 29,
-    "131": 30,
-    "132": 31,
-    "133": 32,
-    "134": 33,
-    "135": 34,
-    "136": 35,
-    "145": 36,
-    "147": 37,
-    "148": 38,
-    "149": 39,
-    "150": 40,
-    "151": 41,
-    "152": 42,
-    "153": 43
+    "346638879791662762": 4,
+    "817946241971236748": 7,
+    "1468107667646987311": 20,
+    "1932637161683037565": 29,
+    "2352530049147752372": 31,
+    "2352533347682637005": 32,
+    "3638352666049041809": 19,
+    "6428995330539498168": 2,
+    "6509442634488933923": 22,
+    "6539946174086453837": 3,
+    "6556302553205127558": 18,
+    "6899334816411010129": 41,
+    "6909298393983773158": 40,
+    "7107615949292949686": 42,
+    "7168167596012699195": 38,
+    "7972188570180328803": 24,
+    "8035648314994664368": 30,
+    "8061750847651022761": 33,
+    "8074440373920599558": 37,
+    "8530414827818856086": 43,
+    "9313743476373285747": 23,
+    "10293243975546930034": 34,
+    "10706973686026256905": 17,
+    "11347299125693657990": 1,
+    "11796994080675213504": 16,
+    "12318057861927693240": 0,
+    "12900646120630856203": 14,
+    "15346544915035021541": 39,
+    "17368104563014848052": 35,
+    "17539339635697584095": 36,
+    "18072088166798080543": 21
   },
   "enumeration_type_roots": [
     5,
@@ -131,7 +131,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 16773711586059280972,
+          "source": "16773711586059280972",
           "start": 105,
           "end": 117
         },
@@ -139,37 +139,37 @@
           {
             "ident": "inertia",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "11985974180583998913"
           },
           {
             "ident": "flange_a",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
             "subs": [],
-            "def_id": 143
+            "def_id": "1623314486938621672"
           },
           {
             "ident": "phi",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
             "subs": [],
-            "def_id": 137
+            "def_id": "5702973043737006248"
           }
         ]
       },
       "source_span": {
-        "source": 16773711586059280972,
+        "source": "16773711586059280972",
         "start": 105,
         "end": 117
       },
@@ -208,7 +208,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 16773711586059280972,
+          "source": "16773711586059280972",
           "start": 162,
           "end": 175
         },
@@ -216,37 +216,37 @@
           {
             "ident": "inertia",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "11985974180583998913"
           },
           {
             "ident": "flange_a",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
             "subs": [],
-            "def_id": 143
+            "def_id": "1623314486938621672"
           },
           {
             "ident": "tau",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
             "subs": [],
-            "def_id": 138
+            "def_id": "8068669068223676141"
           }
         ]
       },
       "source_span": {
-        "source": 16773711586059280972,
+        "source": "16773711586059280972",
         "start": 162,
         "end": 175
       },
@@ -285,7 +285,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 16773711586059280972,
+          "source": "16773711586059280972",
           "start": 105,
           "end": 117
         },
@@ -293,37 +293,37 @@
           {
             "ident": "inertia",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "11985974180583998913"
           },
           {
             "ident": "flange_b",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
             "subs": [],
-            "def_id": 144
+            "def_id": "1623317785473506305"
           },
           {
             "ident": "phi",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
             "subs": [],
-            "def_id": 137
+            "def_id": "5702973043737006248"
           }
         ]
       },
       "source_span": {
-        "source": 16773711586059280972,
+        "source": "16773711586059280972",
         "start": 105,
         "end": 117
       },
@@ -362,7 +362,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 16773711586059280972,
+          "source": "16773711586059280972",
           "start": 162,
           "end": 175
         },
@@ -370,37 +370,37 @@
           {
             "ident": "inertia",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "11985974180583998913"
           },
           {
             "ident": "flange_b",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
             "subs": [],
-            "def_id": 144
+            "def_id": "1623317785473506305"
           },
           {
             "ident": "tau",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
             "subs": [],
-            "def_id": 138
+            "def_id": "8068669068223676141"
           }
         ]
       },
       "source_span": {
-        "source": 16773711586059280972,
+        "source": "16773711586059280972",
         "start": 162,
         "end": 175
       },
@@ -439,7 +439,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 10383162805277989159,
+          "source": "10383162805277989159",
           "start": 165,
           "end": 177
         },
@@ -447,27 +447,27 @@
           {
             "ident": "inertia",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 165,
               "end": 177
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "11985974180583998913"
           },
           {
             "ident": "J",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 165,
               "end": 177
             },
             "subs": [],
-            "def_id": 126
+            "def_id": "10101060367926959658"
           }
         ]
       },
       "source_span": {
-        "source": 10383162805277989159,
+        "source": "10383162805277989159",
         "start": 165,
         "end": 177
       },
@@ -482,7 +482,7 @@
             "end_column": 12,
             "start": 155,
             "end": 164,
-            "source": 10383162805277989159
+            "source": "10383162805277989159"
           },
           "token_number": 19,
           "token_type": 48
@@ -499,11 +499,14 @@
             "Integer": 1
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 191,
             "end": 192
           }
         }
+      },
+      "start_origin": {
+        "Level": 2
       },
       "fixed": null,
       "min": {
@@ -512,7 +515,7 @@
             "Integer": 0
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 182,
             "end": 183
           }
@@ -531,12 +534,13 @@
             "Real": 1.0
           },
           "span": {
-            "source": 880872813973583783,
+            "source": "880872813973583783",
             "start": 268,
             "end": 271
           }
         }
       },
+      "binding_level": 1,
       "binding_from_modification": true,
       "evaluate": false,
       "evaluate_refused": false,
@@ -554,7 +558,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 10383162805277989159,
+          "source": "10383162805277989159",
           "start": 373,
           "end": 385
         },
@@ -562,27 +566,27 @@
           {
             "ident": "inertia",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 373,
               "end": 385
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "11985974180583998913"
           },
           {
             "ident": "phi",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 373,
               "end": 385
             },
             "subs": [],
-            "def_id": 128
+            "def_id": "11737231728738778543"
           }
         ]
       },
       "source_span": {
-        "source": 10383162805277989159,
+        "source": "10383162805277989159",
         "start": 373,
         "end": 385
       },
@@ -621,7 +625,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 10383162805277989159,
+          "source": "10383162805277989159",
           "start": 530,
           "end": 550
         },
@@ -629,27 +633,27 @@
           {
             "ident": "inertia",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 530,
               "end": 550
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "11985974180583998913"
           },
           {
             "ident": "w",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 530,
               "end": 550
             },
             "subs": [],
-            "def_id": 129
+            "def_id": "10101030681112997961"
           }
         ]
       },
       "source_span": {
-        "source": 10383162805277989159,
+        "source": "10383162805277989159",
         "start": 530,
         "end": 550
       },
@@ -688,7 +692,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 10383162805277989159,
+          "source": "10383162805277989159",
           "start": 710,
           "end": 734
         },
@@ -696,27 +700,27 @@
           {
             "ident": "inertia",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 710,
               "end": 734
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "11985974180583998913"
           },
           {
             "ident": "a",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 710,
               "end": 734
             },
             "subs": [],
-            "def_id": 130
+            "def_id": "10101015287950203007"
           }
         ]
       },
       "source_span": {
-        "source": 10383162805277989159,
+        "source": "10383162805277989159",
         "start": 710,
         "end": 734
       },
@@ -755,7 +759,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 13844103839494831887,
+          "source": "13844103839494831887",
           "start": 256,
           "end": 274
         },
@@ -763,27 +767,27 @@
           {
             "ident": "torque",
             "span": {
-              "source": 13844103839494831887,
+              "source": "13844103839494831887",
               "start": 256,
               "end": 274
             },
             "subs": [],
-            "def_id": 101
+            "def_id": "10080716735223936755"
           },
           {
             "ident": "useSupport",
             "span": {
-              "source": 13844103839494831887,
+              "source": "13844103839494831887",
               "start": 256,
               "end": 274
             },
             "subs": [],
-            "def_id": 139
+            "def_id": "6324473263990067026"
           }
         ]
       },
       "source_span": {
-        "source": 13844103839494831887,
+        "source": "13844103839494831887",
         "start": 256,
         "end": 274
       },
@@ -798,7 +802,7 @@
             "end_column": 12,
             "start": 246,
             "end": 255,
-            "source": 13844103839494831887
+            "source": "13844103839494831887"
           },
           "token_number": 13,
           "token_type": 48
@@ -815,7 +819,7 @@
             "Boolean": false
           },
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 275,
             "end": 280
           }
@@ -836,12 +840,13 @@
             "Boolean": false
           },
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 275,
             "end": 280
           }
         }
       },
+      "binding_level": 2,
       "binding_from_modification": false,
       "evaluate": true,
       "evaluate_refused": false,
@@ -859,7 +864,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 16773711586059280972,
+          "source": "16773711586059280972",
           "start": 105,
           "end": 117
         },
@@ -867,37 +872,37 @@
           {
             "ident": "torque",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
             "subs": [],
-            "def_id": 101
+            "def_id": "10080716735223936755"
           },
           {
             "ident": "flange",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
             "subs": [],
-            "def_id": 140
+            "def_id": "7425400093845204613"
           },
           {
             "ident": "phi",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
             "subs": [],
-            "def_id": 137
+            "def_id": "5702973043737006248"
           }
         ]
       },
       "source_span": {
-        "source": 16773711586059280972,
+        "source": "16773711586059280972",
         "start": 105,
         "end": 117
       },
@@ -936,7 +941,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 16773711586059280972,
+          "source": "16773711586059280972",
           "start": 162,
           "end": 175
         },
@@ -944,37 +949,37 @@
           {
             "ident": "torque",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
             "subs": [],
-            "def_id": 101
+            "def_id": "10080716735223936755"
           },
           {
             "ident": "flange",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
             "subs": [],
-            "def_id": 140
+            "def_id": "7425400093845204613"
           },
           {
             "ident": "tau",
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
             "subs": [],
-            "def_id": 138
+            "def_id": "8068669068223676141"
           }
         ]
       },
       "source_span": {
-        "source": 16773711586059280972,
+        "source": "16773711586059280972",
         "start": 162,
         "end": 175
       },
@@ -1013,7 +1018,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 13844103839494831887,
+          "source": "13844103839494831887",
           "start": 815,
           "end": 835
         },
@@ -1021,27 +1026,27 @@
           {
             "ident": "torque",
             "span": {
-              "source": 13844103839494831887,
+              "source": "13844103839494831887",
               "start": 815,
               "end": 835
             },
             "subs": [],
-            "def_id": 101
+            "def_id": "10080716735223936755"
           },
           {
             "ident": "phi_support",
             "span": {
-              "source": 13844103839494831887,
+              "source": "13844103839494831887",
               "start": 815,
               "end": 835
             },
             "subs": [],
-            "def_id": 142
+            "def_id": "15402275370115246399"
           }
         ]
       },
       "source_span": {
-        "source": 13844103839494831887,
+        "source": "13844103839494831887",
         "start": 815,
         "end": 835
       },
@@ -1080,7 +1085,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 14877195194095120915,
+          "source": "14877195194095120915",
           "start": 204,
           "end": 244
         },
@@ -1088,27 +1093,27 @@
           {
             "ident": "torque",
             "span": {
-              "source": 14877195194095120915,
+              "source": "14877195194095120915",
               "start": 204,
               "end": 244
             },
             "subs": [],
-            "def_id": 101
+            "def_id": "10080716735223936755"
           },
           {
             "ident": "tau",
             "span": {
-              "source": 14877195194095120915,
+              "source": "14877195194095120915",
               "start": 204,
               "end": 244
             },
             "subs": [],
-            "def_id": 146
+            "def_id": "10431185378539889476"
           }
         ]
       },
       "source_span": {
-        "source": 14877195194095120915,
+        "source": "14877195194095120915",
         "start": 204,
         "end": 244
       },
@@ -1124,7 +1129,7 @@
             "end_column": 30,
             "start": 182,
             "end": 187,
-            "source": 1521325907604347945
+            "source": "1521325907604347945"
           },
           "token_number": 18,
           "token_type": 39
@@ -1156,13 +1161,121 @@
       "oc_record_path": null,
       "oc_eq_constraint_size": null
     },
-    "tau.y": {
+    "tau.k": {
       "instance_id": 28,
+      "name": "tau.k",
+      "component_ref": {
+        "local": false,
+        "span": {
+          "source": "17884960713661238361",
+          "start": 6707,
+          "end": 6713
+        },
+        "parts": [
+          {
+            "ident": "tau",
+            "span": {
+              "source": "17884960713661238361",
+              "start": 6707,
+              "end": 6713
+            },
+            "subs": [],
+            "def_id": "16911803716704444537"
+          },
+          {
+            "ident": "k",
+            "span": {
+              "source": "17884960713661238361",
+              "start": 6707,
+              "end": 6713
+            },
+            "subs": [],
+            "def_id": "16350338929010701731"
+          }
+        ]
+      },
+      "source_span": {
+        "source": "17884960713661238361",
+        "start": 6707,
+        "end": 6713
+      },
+      "type_id": 57,
+      "variability": {
+        "Parameter": {
+          "text": "parameter",
+          "location": {
+            "start_line": 165,
+            "start_column": 5,
+            "end_line": 165,
+            "end_column": 14,
+            "start": 6697,
+            "end": 6706,
+            "source": "17884960713661238361"
+          },
+          "token_number": 1257,
+          "token_type": 48
+        }
+      },
+      "causality": "Empty",
+      "flow": false,
+      "stream": false,
+      "dims": [],
+      "connected": false,
+      "start": {
+        "Literal": {
+          "value": {
+            "Integer": 1
+          },
+          "span": {
+            "source": "17884960713661238361",
+            "start": 6720,
+            "end": 6721
+          }
+        }
+      },
+      "start_origin": {
+        "Level": 2
+      },
+      "fixed": null,
+      "min": null,
+      "max": null,
+      "nominal": null,
+      "quantity": null,
+      "unit": null,
+      "display_unit": null,
+      "description": "Constant output value",
+      "state_select": "Default",
+      "binding": {
+        "Literal": {
+          "value": {
+            "Real": 1.0
+          },
+          "span": {
+            "source": "880872813973583783",
+            "start": 372,
+            "end": 375
+          }
+        }
+      },
+      "binding_level": 1,
+      "binding_from_modification": true,
+      "evaluate": false,
+      "evaluate_refused": false,
+      "is_discrete_type": false,
+      "is_primitive": true,
+      "from_expandable_connector": false,
+      "is_overconstrained": false,
+      "is_protected": false,
+      "oc_record_path": null,
+      "oc_eq_constraint_size": null
+    },
+    "tau.y": {
+      "instance_id": 29,
       "name": "tau.y",
       "component_ref": {
         "local": false,
         "span": {
-          "source": 1521325907604347945,
+          "source": "1521325907604347945",
           "start": 10427,
           "end": 10439
         },
@@ -1170,31 +1283,31 @@
           {
             "ident": "tau",
             "span": {
-              "source": 1521325907604347945,
+              "source": "1521325907604347945",
               "start": 10427,
               "end": 10439
             },
             "subs": [],
-            "def_id": 102
+            "def_id": "16911803716704444537"
           },
           {
             "ident": "y",
             "span": {
-              "source": 1521325907604347945,
+              "source": "1521325907604347945",
               "start": 10427,
               "end": 10439
             },
             "subs": [],
-            "def_id": 114
+            "def_id": "9624243609014854957"
           }
         ]
       },
       "source_span": {
-        "source": 1521325907604347945,
+        "source": "1521325907604347945",
         "start": 10427,
         "end": 10439
       },
-      "type_id": 57,
+      "type_id": 58,
       "variability": "Empty",
       "causality": {
         "Output": {
@@ -1206,7 +1319,7 @@
             "end_column": 32,
             "start": 1157,
             "end": 1163,
-            "source": 1521325907604347945
+            "source": "1521325907604347945"
           },
           "token_number": 257,
           "token_type": 46
@@ -1237,110 +1350,6 @@
       "is_protected": false,
       "oc_record_path": null,
       "oc_eq_constraint_size": null
-    },
-    "tau.k": {
-      "instance_id": 29,
-      "name": "tau.k",
-      "component_ref": {
-        "local": false,
-        "span": {
-          "source": 17884960713661238361,
-          "start": 6707,
-          "end": 6713
-        },
-        "parts": [
-          {
-            "ident": "tau",
-            "span": {
-              "source": 17884960713661238361,
-              "start": 6707,
-              "end": 6713
-            },
-            "subs": [],
-            "def_id": 102
-          },
-          {
-            "ident": "k",
-            "span": {
-              "source": 17884960713661238361,
-              "start": 6707,
-              "end": 6713
-            },
-            "subs": [],
-            "def_id": 116
-          }
-        ]
-      },
-      "source_span": {
-        "source": 17884960713661238361,
-        "start": 6707,
-        "end": 6713
-      },
-      "type_id": 58,
-      "variability": {
-        "Parameter": {
-          "text": "parameter",
-          "location": {
-            "start_line": 165,
-            "start_column": 5,
-            "end_line": 165,
-            "end_column": 14,
-            "start": 6697,
-            "end": 6706,
-            "source": 17884960713661238361
-          },
-          "token_number": 1257,
-          "token_type": 48
-        }
-      },
-      "causality": "Empty",
-      "flow": false,
-      "stream": false,
-      "dims": [],
-      "connected": false,
-      "start": {
-        "Literal": {
-          "value": {
-            "Integer": 1
-          },
-          "span": {
-            "source": 17884960713661238361,
-            "start": 6720,
-            "end": 6721
-          }
-        }
-      },
-      "fixed": null,
-      "min": null,
-      "max": null,
-      "nominal": null,
-      "quantity": null,
-      "unit": null,
-      "display_unit": null,
-      "description": "Constant output value",
-      "state_select": "Default",
-      "binding": {
-        "Literal": {
-          "value": {
-            "Real": 1.0
-          },
-          "span": {
-            "source": 880872813973583783,
-            "start": 372,
-            "end": 375
-          }
-        }
-      },
-      "binding_from_modification": true,
-      "evaluate": false,
-      "evaluate_refused": false,
-      "is_discrete_type": false,
-      "is_primitive": true,
-      "from_expandable_connector": false,
-      "is_overconstrained": false,
-      "is_protected": false,
-      "oc_record_path": null,
-      "oc_eq_constraint_size": null
     }
   },
   "record_instances": {},
@@ -1359,8 +1368,25 @@
     "torque.flange.tau": "Real",
     "torque.phi_support": "Real",
     "torque.tau": "Real",
-    "tau.y": "Real",
-    "tau.k": "Real"
+    "tau.k": "Real",
+    "tau.y": "Real"
+  },
+  "variable_declared_type_names": {
+    "inertia.flange_a.phi": "Modelica.Units.SI.Angle",
+    "inertia.flange_a.tau": "Modelica.Units.SI.Torque",
+    "inertia.flange_b.phi": "Modelica.Units.SI.Angle",
+    "inertia.flange_b.tau": "Modelica.Units.SI.Torque",
+    "inertia.J": "Modelica.Units.SI.Inertia",
+    "inertia.phi": "Modelica.Units.SI.Angle",
+    "inertia.w": "Modelica.Units.SI.AngularVelocity",
+    "inertia.a": "Modelica.Units.SI.AngularAcceleration",
+    "torque.useSupport": "Boolean",
+    "torque.flange.phi": "Modelica.Units.SI.Angle",
+    "torque.flange.tau": "Modelica.Units.SI.Torque",
+    "torque.phi_support": "Modelica.Units.SI.Angle",
+    "torque.tau": "Modelica.Blocks.Interfaces.RealInput",
+    "tau.k": "Real",
+    "tau.y": "Modelica.Blocks.Interfaces.RealOutput"
   },
   "variable_final_flags": {},
   "equations": [
@@ -1375,7 +1401,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 373,
                     "end": 385
                   },
@@ -1383,22 +1409,22 @@
                     {
                       "ident": "inertia",
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 373,
                         "end": 385
                       },
                       "subs": [],
-                      "def_id": 100
+                      "def_id": "11985974180583998913"
                     },
                     {
                       "ident": "phi",
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 373,
                         "end": 385
                       },
                       "subs": [],
-                      "def_id": 128
+                      "def_id": "11737231728738778543"
                     }
                   ]
                 },
@@ -1408,7 +1434,7 @@
               },
               "subscripts": [],
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 881,
                 "end": 884
               }
@@ -1421,7 +1447,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 16773711586059280972,
+                    "source": "16773711586059280972",
                     "start": 105,
                     "end": 117
                   },
@@ -1429,32 +1455,32 @@
                     {
                       "ident": "inertia",
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 105,
                         "end": 117
                       },
                       "subs": [],
-                      "def_id": 100
+                      "def_id": "11985974180583998913"
                     },
                     {
                       "ident": "flange_a",
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 105,
                         "end": 117
                       },
                       "subs": [],
-                      "def_id": 143
+                      "def_id": "1623314486938621672"
                     },
                     {
                       "ident": "phi",
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 105,
                         "end": 117
                       },
                       "subs": [],
-                      "def_id": 137
+                      "def_id": "5702973043737006248"
                     }
                   ]
                 },
@@ -1464,21 +1490,21 @@
               },
               "subscripts": [],
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 887,
                 "end": 899
               }
             }
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 881,
             "end": 884
           }
         }
       },
       "span": {
-        "source": 10383162805277989159,
+        "source": "10383162805277989159",
         "start": 881,
         "end": 899
       },
@@ -1500,7 +1526,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 373,
                     "end": 385
                   },
@@ -1508,22 +1534,22 @@
                     {
                       "ident": "inertia",
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 373,
                         "end": 385
                       },
                       "subs": [],
-                      "def_id": 100
+                      "def_id": "11985974180583998913"
                     },
                     {
                       "ident": "phi",
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 373,
                         "end": 385
                       },
                       "subs": [],
-                      "def_id": 128
+                      "def_id": "11737231728738778543"
                     }
                   ]
                 },
@@ -1533,7 +1559,7 @@
               },
               "subscripts": [],
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 903,
                 "end": 906
               }
@@ -1546,7 +1572,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 16773711586059280972,
+                    "source": "16773711586059280972",
                     "start": 105,
                     "end": 117
                   },
@@ -1554,32 +1580,32 @@
                     {
                       "ident": "inertia",
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 105,
                         "end": 117
                       },
                       "subs": [],
-                      "def_id": 100
+                      "def_id": "11985974180583998913"
                     },
                     {
                       "ident": "flange_b",
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 105,
                         "end": 117
                       },
                       "subs": [],
-                      "def_id": 144
+                      "def_id": "1623317785473506305"
                     },
                     {
                       "ident": "phi",
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 105,
                         "end": 117
                       },
                       "subs": [],
-                      "def_id": 137
+                      "def_id": "5702973043737006248"
                     }
                   ]
                 },
@@ -1589,21 +1615,21 @@
               },
               "subscripts": [],
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 909,
                 "end": 921
               }
             }
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 903,
             "end": 906
           }
         }
       },
       "span": {
-        "source": 10383162805277989159,
+        "source": "10383162805277989159",
         "start": 903,
         "end": 921
       },
@@ -1625,7 +1651,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 530,
                     "end": 550
                   },
@@ -1633,22 +1659,22 @@
                     {
                       "ident": "inertia",
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 530,
                         "end": 550
                       },
                       "subs": [],
-                      "def_id": 100
+                      "def_id": "11985974180583998913"
                     },
                     {
                       "ident": "w",
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 530,
                         "end": 550
                       },
                       "subs": [],
-                      "def_id": 129
+                      "def_id": "10101030681112997961"
                     }
                   ]
                 },
@@ -1658,7 +1684,7 @@
               },
               "subscripts": [],
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 926
               }
@@ -1675,7 +1701,7 @@
                       "component_ref": {
                         "local": false,
                         "span": {
-                          "source": 10383162805277989159,
+                          "source": "10383162805277989159",
                           "start": 373,
                           "end": 385
                         },
@@ -1683,22 +1709,22 @@
                           {
                             "ident": "inertia",
                             "span": {
-                              "source": 10383162805277989159,
+                              "source": "10383162805277989159",
                               "start": 373,
                               "end": 385
                             },
                             "subs": [],
-                            "def_id": 100
+                            "def_id": "11985974180583998913"
                           },
                           {
                             "ident": "phi",
                             "span": {
-                              "source": 10383162805277989159,
+                              "source": "10383162805277989159",
                               "start": 373,
                               "end": 385
                             },
                             "subs": [],
-                            "def_id": 128
+                            "def_id": "11737231728738778543"
                           }
                         ]
                       },
@@ -1708,7 +1734,7 @@
                     },
                     "subscripts": [],
                     "span": {
-                      "source": 10383162805277989159,
+                      "source": "10383162805277989159",
                       "start": 933,
                       "end": 936
                     }
@@ -1716,21 +1742,21 @@
                 }
               ],
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 929,
                 "end": 937
               }
             }
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 925,
             "end": 926
           }
         }
       },
       "span": {
-        "source": 10383162805277989159,
+        "source": "10383162805277989159",
         "start": 925,
         "end": 937
       },
@@ -1752,7 +1778,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 710,
                     "end": 734
                   },
@@ -1760,22 +1786,22 @@
                     {
                       "ident": "inertia",
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 710,
                         "end": 734
                       },
                       "subs": [],
-                      "def_id": 100
+                      "def_id": "11985974180583998913"
                     },
                     {
                       "ident": "a",
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 710,
                         "end": 734
                       },
                       "subs": [],
-                      "def_id": 130
+                      "def_id": "10101015287950203007"
                     }
                   ]
                 },
@@ -1785,7 +1811,7 @@
               },
               "subscripts": [],
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 941,
                 "end": 942
               }
@@ -1802,7 +1828,7 @@
                       "component_ref": {
                         "local": false,
                         "span": {
-                          "source": 10383162805277989159,
+                          "source": "10383162805277989159",
                           "start": 530,
                           "end": 550
                         },
@@ -1810,22 +1836,22 @@
                           {
                             "ident": "inertia",
                             "span": {
-                              "source": 10383162805277989159,
+                              "source": "10383162805277989159",
                               "start": 530,
                               "end": 550
                             },
                             "subs": [],
-                            "def_id": 100
+                            "def_id": "11985974180583998913"
                           },
                           {
                             "ident": "w",
                             "span": {
-                              "source": 10383162805277989159,
+                              "source": "10383162805277989159",
                               "start": 530,
                               "end": 550
                             },
                             "subs": [],
-                            "def_id": 129
+                            "def_id": "10101030681112997961"
                           }
                         ]
                       },
@@ -1835,7 +1861,7 @@
                     },
                     "subscripts": [],
                     "span": {
-                      "source": 10383162805277989159,
+                      "source": "10383162805277989159",
                       "start": 949,
                       "end": 950
                     }
@@ -1843,21 +1869,21 @@
                 }
               ],
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 945,
                 "end": 951
               }
             }
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 941,
             "end": 942
           }
         }
       },
       "span": {
-        "source": 10383162805277989159,
+        "source": "10383162805277989159",
         "start": 941,
         "end": 951
       },
@@ -1882,7 +1908,7 @@
                     "component_ref": {
                       "local": false,
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 165,
                         "end": 177
                       },
@@ -1890,22 +1916,22 @@
                         {
                           "ident": "inertia",
                           "span": {
-                            "source": 10383162805277989159,
+                            "source": "10383162805277989159",
                             "start": 165,
                             "end": 177
                           },
                           "subs": [],
-                          "def_id": 100
+                          "def_id": "11985974180583998913"
                         },
                         {
                           "ident": "J",
                           "span": {
-                            "source": 10383162805277989159,
+                            "source": "10383162805277989159",
                             "start": 165,
                             "end": 177
                           },
                           "subs": [],
-                          "def_id": 126
+                          "def_id": "10101060367926959658"
                         }
                       ]
                     },
@@ -1915,7 +1941,7 @@
                   },
                   "subscripts": [],
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 955,
                     "end": 956
                   }
@@ -1928,7 +1954,7 @@
                     "component_ref": {
                       "local": false,
                       "span": {
-                        "source": 10383162805277989159,
+                        "source": "10383162805277989159",
                         "start": 710,
                         "end": 734
                       },
@@ -1936,22 +1962,22 @@
                         {
                           "ident": "inertia",
                           "span": {
-                            "source": 10383162805277989159,
+                            "source": "10383162805277989159",
                             "start": 710,
                             "end": 734
                           },
                           "subs": [],
-                          "def_id": 100
+                          "def_id": "11985974180583998913"
                         },
                         {
                           "ident": "a",
                           "span": {
-                            "source": 10383162805277989159,
+                            "source": "10383162805277989159",
                             "start": 710,
                             "end": 734
                           },
                           "subs": [],
-                          "def_id": 130
+                          "def_id": "10101015287950203007"
                         }
                       ]
                     },
@@ -1961,14 +1987,14 @@
                   },
                   "subscripts": [],
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 957,
                     "end": 958
                   }
                 }
               },
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 955,
                 "end": 958
               }
@@ -1984,7 +2010,7 @@
                     "component_ref": {
                       "local": false,
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 162,
                         "end": 175
                       },
@@ -1992,32 +2018,32 @@
                         {
                           "ident": "inertia",
                           "span": {
-                            "source": 16773711586059280972,
+                            "source": "16773711586059280972",
                             "start": 162,
                             "end": 175
                           },
                           "subs": [],
-                          "def_id": 100
+                          "def_id": "11985974180583998913"
                         },
                         {
                           "ident": "flange_a",
                           "span": {
-                            "source": 16773711586059280972,
+                            "source": "16773711586059280972",
                             "start": 162,
                             "end": 175
                           },
                           "subs": [],
-                          "def_id": 143
+                          "def_id": "1623314486938621672"
                         },
                         {
                           "ident": "tau",
                           "span": {
-                            "source": 16773711586059280972,
+                            "source": "16773711586059280972",
                             "start": 162,
                             "end": 175
                           },
                           "subs": [],
-                          "def_id": 138
+                          "def_id": "8068669068223676141"
                         }
                       ]
                     },
@@ -2027,7 +2053,7 @@
                   },
                   "subscripts": [],
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 961,
                     "end": 973
                   }
@@ -2040,7 +2066,7 @@
                     "component_ref": {
                       "local": false,
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 162,
                         "end": 175
                       },
@@ -2048,32 +2074,32 @@
                         {
                           "ident": "inertia",
                           "span": {
-                            "source": 16773711586059280972,
+                            "source": "16773711586059280972",
                             "start": 162,
                             "end": 175
                           },
                           "subs": [],
-                          "def_id": 100
+                          "def_id": "11985974180583998913"
                         },
                         {
                           "ident": "flange_b",
                           "span": {
-                            "source": 16773711586059280972,
+                            "source": "16773711586059280972",
                             "start": 162,
                             "end": 175
                           },
                           "subs": [],
-                          "def_id": 144
+                          "def_id": "1623317785473506305"
                         },
                         {
                           "ident": "tau",
                           "span": {
-                            "source": 16773711586059280972,
+                            "source": "16773711586059280972",
                             "start": 162,
                             "end": 175
                           },
                           "subs": [],
-                          "def_id": 138
+                          "def_id": "8068669068223676141"
                         }
                       ]
                     },
@@ -2083,28 +2109,28 @@
                   },
                   "subscripts": [],
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 976,
                     "end": 988
                   }
                 }
               },
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 961,
                 "end": 988
               }
             }
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 955,
             "end": 958
           }
         }
       },
       "span": {
-        "source": 10383162805277989159,
+        "source": "10383162805277989159",
         "start": 955,
         "end": 988
       },
@@ -2126,7 +2152,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 13844103839494831887,
+                    "source": "13844103839494831887",
                     "start": 815,
                     "end": 835
                   },
@@ -2134,22 +2160,22 @@
                     {
                       "ident": "torque",
                       "span": {
-                        "source": 13844103839494831887,
+                        "source": "13844103839494831887",
                         "start": 815,
                         "end": 835
                       },
                       "subs": [],
-                      "def_id": 101
+                      "def_id": "10080716735223936755"
                     },
                     {
                       "ident": "phi_support",
                       "span": {
-                        "source": 13844103839494831887,
+                        "source": "13844103839494831887",
                         "start": 815,
                         "end": 835
                       },
                       "subs": [],
-                      "def_id": 142
+                      "def_id": "15402275370115246399"
                     }
                   ]
                 },
@@ -2159,7 +2185,7 @@
               },
               "subscripts": [],
               "span": {
-                "source": 13844103839494831887,
+                "source": "13844103839494831887",
                 "start": 910,
                 "end": 921
               }
@@ -2171,21 +2197,21 @@
                 "Integer": 0
               },
               "span": {
-                "source": 13844103839494831887,
+                "source": "13844103839494831887",
                 "start": 924,
                 "end": 925
               }
             }
           },
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 910,
             "end": 921
           }
         }
       },
       "span": {
-        "source": 13844103839494831887,
+        "source": "13844103839494831887",
         "start": 910,
         "end": 925
       },
@@ -2207,7 +2233,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 16773711586059280972,
+                    "source": "16773711586059280972",
                     "start": 162,
                     "end": 175
                   },
@@ -2215,32 +2241,32 @@
                     {
                       "ident": "torque",
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 162,
                         "end": 175
                       },
                       "subs": [],
-                      "def_id": 101
+                      "def_id": "10080716735223936755"
                     },
                     {
                       "ident": "flange",
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 162,
                         "end": 175
                       },
                       "subs": [],
-                      "def_id": 140
+                      "def_id": "7425400093845204613"
                     },
                     {
                       "ident": "tau",
                       "span": {
-                        "source": 16773711586059280972,
+                        "source": "16773711586059280972",
                         "start": 162,
                         "end": 175
                       },
                       "subs": [],
-                      "def_id": 138
+                      "def_id": "8068669068223676141"
                     }
                   ]
                 },
@@ -2250,7 +2276,7 @@
               },
               "subscripts": [],
               "span": {
-                "source": 14877195194095120915,
+                "source": "14877195194095120915",
                 "start": 406,
                 "end": 416
               }
@@ -2266,7 +2292,7 @@
                     "component_ref": {
                       "local": false,
                       "span": {
-                        "source": 14877195194095120915,
+                        "source": "14877195194095120915",
                         "start": 204,
                         "end": 244
                       },
@@ -2274,22 +2300,22 @@
                         {
                           "ident": "torque",
                           "span": {
-                            "source": 14877195194095120915,
+                            "source": "14877195194095120915",
                             "start": 204,
                             "end": 244
                           },
                           "subs": [],
-                          "def_id": 101
+                          "def_id": "10080716735223936755"
                         },
                         {
                           "ident": "tau",
                           "span": {
-                            "source": 14877195194095120915,
+                            "source": "14877195194095120915",
                             "start": 204,
                             "end": 244
                           },
                           "subs": [],
-                          "def_id": 146
+                          "def_id": "10431185378539889476"
                         }
                       ]
                     },
@@ -2299,28 +2325,28 @@
                   },
                   "subscripts": [],
                   "span": {
-                    "source": 14877195194095120915,
+                    "source": "14877195194095120915",
                     "start": 420,
                     "end": 423
                   }
                 }
               },
               "span": {
-                "source": 14877195194095120915,
+                "source": "14877195194095120915",
                 "start": 419,
                 "end": 423
               }
             }
           },
           "span": {
-            "source": 14877195194095120915,
+            "source": "14877195194095120915",
             "start": 406,
             "end": 416
           }
         }
       },
       "span": {
-        "source": 14877195194095120915,
+        "source": "14877195194095120915",
         "start": 406,
         "end": 423
       },
@@ -2342,7 +2368,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 1521325907604347945,
+                    "source": "1521325907604347945",
                     "start": 10427,
                     "end": 10439
                   },
@@ -2350,32 +2376,32 @@
                     {
                       "ident": "tau",
                       "span": {
-                        "source": 1521325907604347945,
+                        "source": "1521325907604347945",
                         "start": 10427,
                         "end": 10439
                       },
                       "subs": [],
-                      "def_id": 102
+                      "def_id": "16911803716704444537"
                     },
                     {
                       "ident": "y",
                       "span": {
-                        "source": 1521325907604347945,
+                        "source": "1521325907604347945",
                         "start": 10427,
                         "end": 10439
                       },
                       "subs": [],
-                      "def_id": 114
+                      "def_id": "9624243609014854957"
                     }
                   ]
                 },
                 "resolved_function": null,
-                "instance_id": 28,
+                "instance_id": 29,
                 "generated": false
               },
               "subscripts": [],
               "span": {
-                "source": 17884960713661238361,
+                "source": "17884960713661238361",
                 "start": 6893,
                 "end": 6894
               }
@@ -2388,7 +2414,7 @@
                 "component_ref": {
                   "local": false,
                   "span": {
-                    "source": 17884960713661238361,
+                    "source": "17884960713661238361",
                     "start": 6707,
                     "end": 6713
                   },
@@ -2396,46 +2422,46 @@
                     {
                       "ident": "tau",
                       "span": {
-                        "source": 17884960713661238361,
+                        "source": "17884960713661238361",
                         "start": 6707,
                         "end": 6713
                       },
                       "subs": [],
-                      "def_id": 102
+                      "def_id": "16911803716704444537"
                     },
                     {
                       "ident": "k",
                       "span": {
-                        "source": 17884960713661238361,
+                        "source": "17884960713661238361",
                         "start": 6707,
                         "end": 6713
                       },
                       "subs": [],
-                      "def_id": 116
+                      "def_id": "16350338929010701731"
                     }
                   ]
                 },
                 "resolved_function": null,
-                "instance_id": 29,
+                "instance_id": 28,
                 "generated": false
               },
               "subscripts": [],
               "span": {
-                "source": 17884960713661238361,
+                "source": "17884960713661238361",
                 "start": 6897,
                 "end": 6898
               }
             }
           },
           "span": {
-            "source": 17884960713661238361,
+            "source": "17884960713661238361",
             "start": 6893,
             "end": 6894
           }
         }
       },
       "span": {
-        "source": 17884960713661238361,
+        "source": "17884960713661238361",
         "start": 6893,
         "end": 6898
       },
@@ -2461,9 +2487,9 @@
               },
               "subscripts": [],
               "span": {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "880872813973583783",
+                "start": 427,
+                "end": 433
               }
             }
           },
@@ -2478,23 +2504,23 @@
               },
               "subscripts": [],
               "span": {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "880872813973583783",
+                "start": 427,
+                "end": 433
               }
             }
           },
           "span": {
-            "source": 16773711586059280972,
-            "start": 162,
-            "end": 175
+            "source": "880872813973583783",
+            "start": 427,
+            "end": 433
           }
         }
       },
       "span": {
-        "source": 16773711586059280972,
-        "start": 162,
-        "end": 175
+        "source": "880872813973583783",
+        "start": 427,
+        "end": 433
       },
       "origin": {
         "FlowSum": {
@@ -2518,7 +2544,7 @@
               },
               "subscripts": [],
               "span": {
-                "source": 880872813973583783,
+                "source": "880872813973583783",
                 "start": 397,
                 "end": 400
               }
@@ -2535,21 +2561,21 @@
               },
               "subscripts": [],
               "span": {
-                "source": 880872813973583783,
+                "source": "880872813973583783",
                 "start": 397,
                 "end": 400
               }
             }
           },
           "span": {
-            "source": 880872813973583783,
+            "source": "880872813973583783",
             "start": 397,
             "end": 400
           }
         }
       },
       "span": {
-        "source": 880872813973583783,
+        "source": "880872813973583783",
         "start": 397,
         "end": 400
       },
@@ -2576,9 +2602,9 @@
               },
               "subscripts": [],
               "span": {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "880872813973583783",
+                "start": 427,
+                "end": 433
               }
             }
           },
@@ -2593,23 +2619,23 @@
               },
               "subscripts": [],
               "span": {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "880872813973583783",
+                "start": 427,
+                "end": 433
               }
             }
           },
           "span": {
-            "source": 16773711586059280972,
-            "start": 105,
-            "end": 117
+            "source": "880872813973583783",
+            "start": 427,
+            "end": 433
           }
         }
       },
       "span": {
-        "source": 16773711586059280972,
-        "start": 105,
-        "end": 117
+        "source": "880872813973583783",
+        "start": 427,
+        "end": 433
       },
       "origin": {
         "Connection": {
@@ -2631,14 +2657,14 @@
           },
           "subscripts": [],
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 162,
             "end": 175
           }
         }
       },
       "span": {
-        "source": 16773711586059280972,
+        "source": "16773711586059280972",
         "start": 162,
         "end": 175
       },
@@ -2660,6 +2686,11 @@
   "when_chains": [],
   "functions": {},
   "is_partial": false,
+  "root_class_span": {
+    "source": "880872813973583783",
+    "start": 6,
+    "end": 23
+  },
   "class_type": "Model",
   "model_description": "single inertia driven by an ideal torque source, via MSL",
   "definite_roots": [],
@@ -2669,7 +2700,7 @@
   "parameter_branch_selections": [
     {
       "span": {
-        "source": 13844103839494831887,
+        "source": "13844103839494831887",
         "start": 890,
         "end": 900
       },
@@ -2706,175 +2737,175 @@
   "instance_relations": {
     "5": {
       "owner": 4,
-      "declaration": 132,
+      "declaration": "2352530049147752372",
       "indices": [],
       "kind": "Class"
     },
     "9": {
       "owner": 8,
-      "declaration": 133,
+      "declaration": "2352533347682637005",
       "indices": [],
       "kind": "Class"
     },
     "3": {
       "owner": 2,
-      "declaration": 125,
+      "declaration": "1932637161683037565",
       "indices": [],
       "kind": "Class"
     },
     "21": {
       "owner": 20,
-      "declaration": 133,
+      "declaration": "2352533347682637005",
       "indices": [],
       "kind": "Class"
     },
     "18": {
       "owner": 17,
-      "declaration": 145,
+      "declaration": "17539339635697584095",
       "indices": [],
       "kind": "Class"
     },
     "27": {
       "owner": 26,
-      "declaration": 115,
+      "declaration": "1468107667646987311",
       "indices": [],
       "kind": "Class"
     },
     "1": {
       "owner": null,
-      "declaration": 98,
+      "declaration": "817946241971236748",
       "indices": [],
       "kind": "Class"
     },
     "2": {
       "owner": 1,
-      "declaration": 100,
+      "declaration": "11985974180583998913",
       "indices": [],
       "kind": "Aggregate"
     },
     "4": {
       "owner": 3,
-      "declaration": 143,
+      "declaration": "1623314486938621672",
       "indices": [],
       "kind": "Aggregate"
     },
     "6": {
       "owner": 5,
-      "declaration": 137,
+      "declaration": "5702973043737006248",
       "indices": [],
       "kind": "Materialized"
     },
     "7": {
       "owner": 5,
-      "declaration": 138,
+      "declaration": "8068669068223676141",
       "indices": [],
       "kind": "Materialized"
     },
     "8": {
       "owner": 3,
-      "declaration": 144,
+      "declaration": "1623317785473506305",
       "indices": [],
       "kind": "Aggregate"
     },
     "10": {
       "owner": 9,
-      "declaration": 137,
+      "declaration": "5702973043737006248",
       "indices": [],
       "kind": "Materialized"
     },
     "11": {
       "owner": 9,
-      "declaration": 138,
+      "declaration": "8068669068223676141",
       "indices": [],
       "kind": "Materialized"
     },
     "12": {
       "owner": 3,
-      "declaration": 126,
+      "declaration": "10101060367926959658",
       "indices": [],
       "kind": "Materialized"
     },
     "13": {
       "owner": 3,
-      "declaration": 127,
+      "declaration": "7706027886704681761",
       "indices": [],
       "kind": "Aggregate"
     },
     "14": {
       "owner": 3,
-      "declaration": 128,
+      "declaration": "11737231728738778543",
       "indices": [],
       "kind": "Materialized"
     },
     "15": {
       "owner": 3,
-      "declaration": 129,
+      "declaration": "10101030681112997961",
       "indices": [],
       "kind": "Materialized"
     },
     "16": {
       "owner": 3,
-      "declaration": 130,
+      "declaration": "10101015287950203007",
       "indices": [],
       "kind": "Materialized"
     },
     "17": {
       "owner": 1,
-      "declaration": 101,
+      "declaration": "10080716735223936755",
       "indices": [],
       "kind": "Aggregate"
     },
     "19": {
       "owner": 18,
-      "declaration": 139,
+      "declaration": "6324473263990067026",
       "indices": [],
       "kind": "Materialized"
     },
     "20": {
       "owner": 18,
-      "declaration": 140,
+      "declaration": "7425400093845204613",
       "indices": [],
       "kind": "Aggregate"
     },
     "22": {
       "owner": 21,
-      "declaration": 137,
+      "declaration": "5702973043737006248",
       "indices": [],
       "kind": "Materialized"
     },
     "23": {
       "owner": 21,
-      "declaration": 138,
+      "declaration": "8068669068223676141",
       "indices": [],
       "kind": "Materialized"
     },
     "24": {
       "owner": 18,
-      "declaration": 142,
+      "declaration": "15402275370115246399",
       "indices": [],
       "kind": "Materialized"
     },
     "25": {
       "owner": 18,
-      "declaration": 146,
+      "declaration": "10431185378539889476",
       "indices": [],
       "kind": "Materialized"
     },
     "26": {
       "owner": 1,
-      "declaration": 102,
+      "declaration": "16911803716704444537",
       "indices": [],
       "kind": "Aggregate"
     },
     "28": {
       "owner": 27,
-      "declaration": 114,
+      "declaration": "16350338929010701731",
       "indices": [],
       "kind": "Materialized"
     },
     "29": {
       "owner": 27,
-      "declaration": 116,
+      "declaration": "9624243609014854957",
       "indices": [],
       "kind": "Materialized"
     }

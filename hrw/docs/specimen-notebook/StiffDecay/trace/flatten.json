@@ -1,5 +1,5 @@
 {
-  "predefined_string_declaration": 4,
+  "predefined_string_declaration": "6539946174086453837",
   "predefined_types": {
     "real": 0,
     "integer": 1,
@@ -16,12 +16,12 @@
   },
   "enumeration_types": [],
   "type_ids_by_def_id": {
-    "1": 0,
-    "2": 1,
-    "3": 2,
-    "4": 3,
-    "6": 4,
-    "98": 7
+    "346638879791662762": 4,
+    "6428995330539498168": 2,
+    "6539946174086453837": 3,
+    "11347299125693657990": 1,
+    "12318057861927693240": 0,
+    "15906996702738283129": 7
   },
   "enumeration_type_roots": [
     5,
@@ -34,7 +34,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 4638277334299042526,
+          "source": "4638277334299042526",
           "start": 253,
           "end": 266
         },
@@ -42,17 +42,17 @@
           {
             "ident": "slowRate",
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 253,
               "end": 266
             },
             "subs": [],
-            "def_id": 99
+            "def_id": "2452722669062692159"
           }
         ]
       },
       "source_span": {
-        "source": 4638277334299042526,
+        "source": "4638277334299042526",
         "start": 253,
         "end": 266
       },
@@ -67,7 +67,7 @@
             "end_column": 12,
             "start": 243,
             "end": 252,
-            "source": 4638277334299042526
+            "source": "4638277334299042526"
           },
           "token_number": 4,
           "token_type": 48
@@ -84,7 +84,7 @@
             "Real": 1.0
           },
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 269,
             "end": 272
           }
@@ -105,12 +105,13 @@
             "Real": 1.0
           },
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 269,
             "end": 272
           }
         }
       },
+      "binding_level": 1,
       "binding_from_modification": false,
       "evaluate": false,
       "evaluate_refused": false,
@@ -128,7 +129,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 4638277334299042526,
+          "source": "4638277334299042526",
           "start": 335,
           "end": 348
         },
@@ -136,17 +137,17 @@
           {
             "ident": "fastRate",
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 335,
               "end": 348
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "4007481252702056516"
           }
         ]
       },
       "source_span": {
-        "source": 4638277334299042526,
+        "source": "4638277334299042526",
         "start": 335,
         "end": 348
       },
@@ -161,7 +162,7 @@
             "end_column": 12,
             "start": 325,
             "end": 334,
-            "source": 4638277334299042526
+            "source": "4638277334299042526"
           },
           "token_number": 11,
           "token_type": 48
@@ -178,7 +179,7 @@
             "Real": 1000.0
           },
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 351,
             "end": 357
           }
@@ -199,12 +200,13 @@
             "Real": 1000.0
           },
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 351,
             "end": 357
           }
         }
       },
+      "binding_level": 1,
       "binding_from_modification": false,
       "evaluate": false,
       "evaluate_refused": false,
@@ -222,7 +224,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 4638277334299042526,
+          "source": "4638277334299042526",
           "start": 415,
           "end": 424
         },
@@ -230,17 +232,17 @@
           {
             "ident": "slow",
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 415,
               "end": 424
             },
             "subs": [],
-            "def_id": 101
+            "def_id": "5143908338744531165"
           }
         ]
       },
       "source_span": {
-        "source": 4638277334299042526,
+        "source": "4638277334299042526",
         "start": 415,
         "end": 424
       },
@@ -257,11 +259,14 @@
             "Real": 1.0
           },
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 433,
             "end": 436
           }
         }
+      },
+      "start_origin": {
+        "Level": 1
       },
       "fixed": null,
       "min": null,
@@ -290,7 +295,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 4638277334299042526,
+          "source": "4638277334299042526",
           "start": 476,
           "end": 485
         },
@@ -298,17 +303,17 @@
           {
             "ident": "fast",
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 476,
               "end": 485
             },
             "subs": [],
-            "def_id": 102
+            "def_id": "2126514870554022566"
           }
         ]
       },
       "source_span": {
-        "source": 4638277334299042526,
+        "source": "4638277334299042526",
         "start": 476,
         "end": 485
       },
@@ -325,11 +330,14 @@
             "Real": 1.0
           },
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 494,
             "end": 497
           }
         }
+      },
+      "start_origin": {
+        "Level": 1
       },
       "fixed": null,
       "min": null,
@@ -361,6 +369,12 @@
     "slow": "Real",
     "fast": "Real"
   },
+  "variable_declared_type_names": {
+    "slowRate": "Real",
+    "fastRate": "Real",
+    "slow": "Real",
+    "fast": "Real"
+  },
   "variable_final_flags": {},
   "equations": [
     {
@@ -378,7 +392,7 @@
                       "component_ref": {
                         "local": false,
                         "span": {
-                          "source": 4638277334299042526,
+                          "source": "4638277334299042526",
                           "start": 415,
                           "end": 424
                         },
@@ -386,12 +400,12 @@
                           {
                             "ident": "slow",
                             "span": {
-                              "source": 4638277334299042526,
+                              "source": "4638277334299042526",
                               "start": 415,
                               "end": 424
                             },
                             "subs": [],
-                            "def_id": 101
+                            "def_id": "5143908338744531165"
                           }
                         ]
                       },
@@ -401,7 +415,7 @@
                     },
                     "subscripts": [],
                     "span": {
-                      "source": 4638277334299042526,
+                      "source": "4638277334299042526",
                       "start": 558,
                       "end": 562
                     }
@@ -409,7 +423,7 @@
                 }
               ],
               "span": {
-                "source": 4638277334299042526,
+                "source": "4638277334299042526",
                 "start": 554,
                 "end": 563
               }
@@ -428,7 +442,7 @@
                         "component_ref": {
                           "local": false,
                           "span": {
-                            "source": 4638277334299042526,
+                            "source": "4638277334299042526",
                             "start": 253,
                             "end": 266
                           },
@@ -436,12 +450,12 @@
                             {
                               "ident": "slowRate",
                               "span": {
-                                "source": 4638277334299042526,
+                                "source": "4638277334299042526",
                                 "start": 253,
                                 "end": 266
                               },
                               "subs": [],
-                              "def_id": 99
+                              "def_id": "2452722669062692159"
                             }
                           ]
                         },
@@ -451,7 +465,7 @@
                       },
                       "subscripts": [],
                       "span": {
-                        "source": 4638277334299042526,
+                        "source": "4638277334299042526",
                         "start": 567,
                         "end": 575
                       }
@@ -464,7 +478,7 @@
                         "component_ref": {
                           "local": false,
                           "span": {
-                            "source": 4638277334299042526,
+                            "source": "4638277334299042526",
                             "start": 415,
                             "end": 424
                           },
@@ -472,12 +486,12 @@
                             {
                               "ident": "slow",
                               "span": {
-                                "source": 4638277334299042526,
+                                "source": "4638277334299042526",
                                 "start": 415,
                                 "end": 424
                               },
                               "subs": [],
-                              "def_id": 101
+                              "def_id": "5143908338744531165"
                             }
                           ]
                         },
@@ -487,35 +501,35 @@
                       },
                       "subscripts": [],
                       "span": {
-                        "source": 4638277334299042526,
+                        "source": "4638277334299042526",
                         "start": 578,
                         "end": 582
                       }
                     }
                   },
                   "span": {
-                    "source": 4638277334299042526,
+                    "source": "4638277334299042526",
                     "start": 567,
                     "end": 582
                   }
                 }
               },
               "span": {
-                "source": 4638277334299042526,
+                "source": "4638277334299042526",
                 "start": 566,
                 "end": 582
               }
             }
           },
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 554,
             "end": 563
           }
         }
       },
       "span": {
-        "source": 4638277334299042526,
+        "source": "4638277334299042526",
         "start": 554,
         "end": 582
       },
@@ -541,7 +555,7 @@
                       "component_ref": {
                         "local": false,
                         "span": {
-                          "source": 4638277334299042526,
+                          "source": "4638277334299042526",
                           "start": 476,
                           "end": 485
                         },
@@ -549,12 +563,12 @@
                           {
                             "ident": "fast",
                             "span": {
-                              "source": 4638277334299042526,
+                              "source": "4638277334299042526",
                               "start": 476,
                               "end": 485
                             },
                             "subs": [],
-                            "def_id": 102
+                            "def_id": "2126514870554022566"
                           }
                         ]
                       },
@@ -564,7 +578,7 @@
                     },
                     "subscripts": [],
                     "span": {
-                      "source": 4638277334299042526,
+                      "source": "4638277334299042526",
                       "start": 590,
                       "end": 594
                     }
@@ -572,7 +586,7 @@
                 }
               ],
               "span": {
-                "source": 4638277334299042526,
+                "source": "4638277334299042526",
                 "start": 586,
                 "end": 595
               }
@@ -591,7 +605,7 @@
                         "component_ref": {
                           "local": false,
                           "span": {
-                            "source": 4638277334299042526,
+                            "source": "4638277334299042526",
                             "start": 335,
                             "end": 348
                           },
@@ -599,12 +613,12 @@
                             {
                               "ident": "fastRate",
                               "span": {
-                                "source": 4638277334299042526,
+                                "source": "4638277334299042526",
                                 "start": 335,
                                 "end": 348
                               },
                               "subs": [],
-                              "def_id": 100
+                              "def_id": "4007481252702056516"
                             }
                           ]
                         },
@@ -614,7 +628,7 @@
                       },
                       "subscripts": [],
                       "span": {
-                        "source": 4638277334299042526,
+                        "source": "4638277334299042526",
                         "start": 599,
                         "end": 607
                       }
@@ -627,7 +641,7 @@
                         "component_ref": {
                           "local": false,
                           "span": {
-                            "source": 4638277334299042526,
+                            "source": "4638277334299042526",
                             "start": 476,
                             "end": 485
                           },
@@ -635,12 +649,12 @@
                             {
                               "ident": "fast",
                               "span": {
-                                "source": 4638277334299042526,
+                                "source": "4638277334299042526",
                                 "start": 476,
                                 "end": 485
                               },
                               "subs": [],
-                              "def_id": 102
+                              "def_id": "2126514870554022566"
                             }
                           ]
                         },
@@ -650,35 +664,35 @@
                       },
                       "subscripts": [],
                       "span": {
-                        "source": 4638277334299042526,
+                        "source": "4638277334299042526",
                         "start": 610,
                         "end": 614
                       }
                     }
                   },
                   "span": {
-                    "source": 4638277334299042526,
+                    "source": "4638277334299042526",
                     "start": 599,
                     "end": 614
                   }
                 }
               },
               "span": {
-                "source": 4638277334299042526,
+                "source": "4638277334299042526",
                 "start": 598,
                 "end": 614
               }
             }
           },
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 586,
             "end": 595
           }
         }
       },
       "span": {
-        "source": 4638277334299042526,
+        "source": "4638277334299042526",
         "start": 586,
         "end": 614
       },
@@ -700,6 +714,11 @@
   "when_chains": [],
   "functions": {},
   "is_partial": false,
+  "root_class_span": {
+    "source": "4638277334299042526",
+    "start": 6,
+    "end": 16
+  },
   "class_type": "Model",
   "model_description": "Two decaying modes whose rates differ by a factor of a thousand",
   "definite_roots": [],
@@ -730,31 +749,31 @@
   "instance_relations": {
     "1": {
       "owner": null,
-      "declaration": 98,
+      "declaration": "15906996702738283129",
       "indices": [],
       "kind": "Class"
     },
     "2": {
       "owner": 1,
-      "declaration": 99,
+      "declaration": "2452722669062692159",
       "indices": [],
       "kind": "Materialized"
     },
     "3": {
       "owner": 1,
-      "declaration": 100,
+      "declaration": "4007481252702056516",
       "indices": [],
       "kind": "Materialized"
     },
     "4": {
       "owner": 1,
-      "declaration": 101,
+      "declaration": "5143908338744531165",
       "indices": [],
       "kind": "Materialized"
     },
     "5": {
       "owner": 1,
-      "declaration": 102,
+      "declaration": "2126514870554022566",
       "indices": [],
       "kind": "Materialized"
     }

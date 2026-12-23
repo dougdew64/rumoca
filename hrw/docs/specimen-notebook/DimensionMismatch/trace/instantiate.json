@@ -6,7 +6,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 4772140177513510410,
+          "source": "4772140177513510410",
           "start": 423,
           "end": 433
         },
@@ -14,12 +14,12 @@
           {
             "ident": "small",
             "span": {
-              "source": 4772140177513510410,
+              "source": "4772140177513510410",
               "start": 423,
               "end": 433
             },
             "subs": [],
-            "def_id": 99
+            "def_id": "1895375184250820639"
           }
         ]
       },
@@ -38,7 +38,7 @@
         "end_column": 13,
         "start": 423,
         "end": 433,
-        "source": 4772140177513510410
+        "source": "4772140177513510410"
       },
       "dims": [
         2
@@ -46,7 +46,7 @@
       "dims_expr": [],
       "type_id": 0,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -75,13 +75,13 @@
               "end_column": 0,
               "start": 0,
               "end": 0,
-              "source": 0
+              "source": "0"
             },
             "token_number": 0,
             "token_type": 0
           },
           "span": {
-            "source": 4772140177513510410,
+            "source": "4772140177513510410",
             "start": 423,
             "end": 433
           }
@@ -120,7 +120,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 4772140177513510410,
+          "source": "4772140177513510410",
           "start": 440,
           "end": 448
         },
@@ -128,12 +128,12 @@
           {
             "ident": "big",
             "span": {
-              "source": 4772140177513510410,
+              "source": "4772140177513510410",
               "start": 440,
               "end": 448
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "2591767549389784054"
           }
         ]
       },
@@ -152,7 +152,7 @@
         "end_column": 11,
         "start": 440,
         "end": 448,
-        "source": 4772140177513510410
+        "source": "4772140177513510410"
       },
       "dims": [
         3
@@ -160,7 +160,7 @@
       "dims_expr": [],
       "type_id": 0,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -189,13 +189,13 @@
               "end_column": 0,
               "start": 0,
               "end": 0,
-              "source": 0
+              "source": "0"
             },
             "token_number": 0,
             "token_type": 0
           },
           "span": {
-            "source": 4772140177513510410,
+            "source": "4772140177513510410",
             "start": 440,
             "end": 448
           }
@@ -233,7 +233,7 @@
     "1": {
       "instance_id": 1,
       "owner_component_id": null,
-      "class_def_id": 98,
+      "class_def_id": "1307958606894740295",
       "qualified_name": {
         "parts": []
       },
@@ -264,7 +264,7 @@
                           "end_column": 8,
                           "start": 464,
                           "end": 469,
-                          "source": 4772140177513510410
+                          "source": "4772140177513510410"
                         },
                         "token_number": 22,
                         "token_type": 64
@@ -273,7 +273,7 @@
                     }
                   ],
                   "span": {
-                    "source": 4772140177513510410,
+                    "source": "4772140177513510410",
                     "start": 464,
                     "end": 469
                   }
@@ -293,7 +293,7 @@
                           "end_column": 14,
                           "start": 472,
                           "end": 475,
-                          "source": 4772140177513510410
+                          "source": "4772140177513510410"
                         },
                         "token_number": 24,
                         "token_type": 64
@@ -302,7 +302,7 @@
                     }
                   ],
                   "span": {
-                    "source": 4772140177513510410,
+                    "source": "4772140177513510410",
                     "start": 472,
                     "end": 475
                   }
@@ -323,7 +323,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 4772140177513510410,
+            "source": "4772140177513510410",
             "start": 464,
             "end": 475
           }
@@ -345,7 +345,7 @@
                           "end_column": 6,
                           "start": 479,
                           "end": 482,
-                          "source": 4772140177513510410
+                          "source": "4772140177513510410"
                         },
                         "token_number": 26,
                         "token_type": 64
@@ -354,7 +354,7 @@
                     }
                   ],
                   "span": {
-                    "source": 4772140177513510410,
+                    "source": "4772140177513510410",
                     "start": 479,
                     "end": 482
                   }
@@ -375,13 +375,13 @@
                             "end_column": 13,
                             "start": 486,
                             "end": 489,
-                            "source": 4772140177513510410
+                            "source": "4772140177513510410"
                           },
                           "token_number": 29,
                           "token_type": 68
                         },
                         "span": {
-                          "source": 4772140177513510410,
+                          "source": "4772140177513510410",
                           "start": 486,
                           "end": 489
                         }
@@ -399,13 +399,13 @@
                             "end_column": 18,
                             "start": 491,
                             "end": 494,
-                            "source": 4772140177513510410
+                            "source": "4772140177513510410"
                           },
                           "token_number": 31,
                           "token_type": 68
                         },
                         "span": {
-                          "source": 4772140177513510410,
+                          "source": "4772140177513510410",
                           "start": 491,
                           "end": 494
                         }
@@ -423,13 +423,13 @@
                             "end_column": 23,
                             "start": 496,
                             "end": 499,
-                            "source": 4772140177513510410
+                            "source": "4772140177513510410"
                           },
                           "token_number": 33,
                           "token_type": 68
                         },
                         "span": {
-                          "source": 4772140177513510410,
+                          "source": "4772140177513510410",
                           "start": 496,
                           "end": 499
                         }
@@ -438,7 +438,7 @@
                   ],
                   "kind": "Array",
                   "span": {
-                    "source": 4772140177513510410,
+                    "source": "4772140177513510410",
                     "start": 485,
                     "end": 500
                   }
@@ -459,7 +459,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 4772140177513510410,
+            "source": "4772140177513510410",
             "start": 479,
             "end": 500
           }
@@ -474,14 +474,19 @@
     }
   },
   "is_partial": false,
+  "root_class_span": {
+    "source": "4772140177513510410",
+    "start": 6,
+    "end": 23
+  },
   "class_type": "Model",
   "root_description": "Assigns a 3-vector to a 2-vector — DELIBERATELY BROKEN",
   "disabled_components": [],
   "each_modifier_bindings": [],
   "array_parent_dims": {},
   "array_component_declarations": [
-    99,
-    100
+    "1895375184250820639",
+    "2591767549389784054"
   ],
   "outer_prefix_to_inner": {},
   "inner_outer_to_parent_inner": {},
@@ -492,5 +497,6 @@
   "enumeration_type_roots": [],
   "effective_types": {},
   "enumeration_types": [],
+  "record_constructors": {},
   "next_id": 3
 }

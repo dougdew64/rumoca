@@ -1101,12 +1101,12 @@ mod tests {
         assert_eq!(name(component("15")), "R");
         assert_eq!(component("15")["owner_class_id"], 1);
         assert_eq!(class("16")["owner_component_id"], 15);
-        assert_eq!(name(component("18")), "R.v");
-        assert_eq!(component("18")["owner_class_id"], 16);
-        assert_eq!(name(component("19")), "R.p");
-        assert_eq!(class("20")["owner_component_id"], 19);
-        assert_eq!(name(component("21")), "R.p.v");
-        assert_eq!(component("21")["owner_class_id"], 20);
+        assert_eq!(name(component("20")), "R.v");
+        assert_eq!(component("20")["owner_class_id"], 16);
+        assert_eq!(name(component("21")), "R.p");
+        assert_eq!(class("22")["owner_component_id"], 21);
+        assert_eq!(name(component("23")), "R.p.v");
+        assert_eq!(component("23")["owner_class_id"], 22);
 
         // "48 class instances and 175 component instances", and R owns exactly one.
         assert_eq!(classes.len(), 48);
@@ -1220,11 +1220,9 @@ mod tests {
             tref_view["binding"]["in_declaration"], true,
             "its own default"
         );
-        // class_def_id is in the numbering of the tree the compile instantiates
-        // from, not Resolve's: R's type is 4070 at Resolve and 149 here. The card
-        // says so rather than looking 149 up in Resolve's index (where it names
-        // something else entirely).
-        assert_eq!(view["classes"]["16"]["def_id"], 149);
+        // Since 0.11.1 a DefId is derived from the definition itself, so R's type has
+        // the same DefId at Resolve and here, and the card says so. (The two trees
+        // numbered DefIds separately before: 4070 at Resolve, 149 here.)
         let resolve = report["stages"]
             .as_array()
             .unwrap()
@@ -1232,9 +1230,9 @@ mod tests {
             .find(|s| s["key"] == "resolve")
             .map(|s| &s["value"])
             .unwrap();
-        assert_ne!(
-            resolve["components"]["R"]["type_def_id"], 149,
-            "the two numberings differ, or the card's sentence is wrong"
+        assert_eq!(
+            view["classes"]["16"]["def_id"], resolve["components"]["R"]["type_def_id"],
+            "one DefId for one definition, or the card's sentence is wrong"
         );
 
         // The six disabled parts.

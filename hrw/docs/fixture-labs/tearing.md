@@ -68,7 +68,7 @@ then hover over the orange block.
 
 **Expected:** the block's tooltip lists the structural plan (tear `command`, residual `f_x[0]`), and
 then *"the run iterates on a different plan"*, with **run tear vars `error`** and **run residual
-equations `f_x[2]`**. A note begins *"solve lowering re-tore this block"*.
+equations `f_x[2]`**. A note begins *"solve lowering changed this block's tearing"*.
 
 Falsified if: the tooltip says *"the run iterates on this same plan"*, or the run's tear variable
 is `command`.

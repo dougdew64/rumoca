@@ -27,7 +27,7 @@
       ],
       "rows": [
         {
-          "equation": "f_x[0] (Real v)",
+          "equation": "f_x[0] (a)",
           "id": "f_x[0]",
           "unknowns": [
             0,
@@ -79,7 +79,7 @@
     ],
     "matching": [
       {
-        "equation": "f_x[0] (Real v)",
+        "equation": "f_x[0] (a)",
         "id": "f_x[0]",
         "unknown": "a.v"
       },

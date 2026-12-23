@@ -29,7 +29,7 @@
       {
         "equation": "f_x[1] (i = p.i)",
         "id": "f_x[1]",
-        "unknown": "src.p.i"
+        "unknown": "src.i"
       },
       {
         "equation": "f_x[2] (v = p.v - n.v)",
@@ -104,7 +104,7 @@
       {
         "equation": "f_x[16] (v = R_actual*i)",
         "id": "f_x[16]",
-        "unknown": "src.i"
+        "unknown": "src.p.i"
       },
       {
         "equation": "f_x[17] (LossPower = v*i)",
@@ -117,77 +117,77 @@
         "unknown": "src.n.v"
       },
       {
-        "equation": "f_x[19] (SI.Current i)",
+        "equation": "f_x[19] (p)",
         "id": "f_x[19]",
         "unknown": "seg1.R.p.i"
       },
       {
-        "equation": "f_x[20] (SI.Current i)",
+        "equation": "f_x[20] (R)",
         "id": "f_x[20]",
         "unknown": "seg1.n.i"
       },
       {
-        "equation": "f_x[21] (SI.Current i)",
+        "equation": "f_x[21] (p)",
         "id": "f_x[21]",
         "unknown": "seg2.R.p.i"
       },
       {
-        "equation": "f_x[22] (SI.Current i)",
+        "equation": "f_x[22] (R)",
         "id": "f_x[22]",
         "unknown": "seg2.n.i"
       },
       {
-        "equation": "f_x[23] (SI.Current i)",
+        "equation": "f_x[23] (p)",
         "id": "f_x[23]",
         "unknown": "seg1.p.i"
       },
       {
-        "equation": "f_x[24] (SI.Current i)",
+        "equation": "f_x[24] (p)",
         "id": "f_x[24]",
         "unknown": "seg2.p.i"
       },
       {
-        "equation": "f_x[25] (SI.Current i)",
+        "equation": "f_x[25] (R)",
         "id": "f_x[25]",
         "unknown": "gnd.p.i"
       },
       {
-        "equation": "f_x[26] (SI.ElectricPotential v)",
+        "equation": "f_x[26] (p)",
         "id": "f_x[26]",
         "unknown": "seg1.p.v"
       },
       {
-        "equation": "f_x[27] (SI.ElectricPotential v)",
+        "equation": "f_x[27] (p)",
         "id": "f_x[27]",
         "unknown": "seg1.R.p.v"
       },
       {
-        "equation": "f_x[28] (SI.ElectricPotential v)",
+        "equation": "f_x[28] (p)",
         "id": "f_x[28]",
         "unknown": "seg1.R.n.v"
       },
       {
-        "equation": "f_x[29] (SI.ElectricPotential v)",
+        "equation": "f_x[29] (p)",
         "id": "f_x[29]",
         "unknown": "seg2.p.v"
       },
       {
-        "equation": "f_x[30] (SI.ElectricPotential v)",
+        "equation": "f_x[30] (p)",
         "id": "f_x[30]",
         "unknown": "seg2.R.p.v"
       },
       {
-        "equation": "f_x[31] (SI.ElectricPotential v)",
+        "equation": "f_x[31] (R)",
         "id": "f_x[31]",
         "unknown": "seg2.R.n.v"
       },
       {
-        "equation": "f_x[32] (SI.ElectricPotential v)",
+        "equation": "f_x[32] (R)",
         "id": "f_x[32]",
         "unknown": "seg2.n.v"
       },
       {
-        "equation": "f_x[33] (SI.ElectricPotential v)",
+        "equation": "f_x[33] (R)",
         "id": "f_x[33]",
         "unknown": "gnd.p.v"
       }
@@ -254,7 +254,7 @@
           "seg1.R.v",
           "seg1.n.v",
           "seg2.R.v",
-          "src.i"
+          "src.p.i"
         ],
         "tearing": {
           "tear_vars": [
@@ -275,7 +275,7 @@
             {
               "equation": "f_x[9] (v = R_actual*i)",
               "id": "f_x[9]",
-              "variable": "src.i"
+              "variable": "src.p.i"
             },
             {
               "equation": "f_x[13] (v = p.v - n.v)",
@@ -287,7 +287,7 @@
         "run_tearing": {
           "tear_vars": [
             "seg1.n.v",
-            "src.i"
+            "src.p.i"
           ],
           "residual_equations": [
             "f_x[9] (v = R_actual*i)",
@@ -313,7 +313,7 @@
           ],
           "same_as_structural": false,
           "source": "solve lowering's continuous.algebraic_projection_plan: the tearing the simulation's Newton iterates on",
-          "note": "solve lowering re-tore this block (proven_tearing::retear_unproven_blocks): a causal step divides by the coefficient of the unknown it isolates, and Rumoca admits one only with a proof that the coefficient is nonzero (SPEC_0043 §4); of the structural plan's steps, the run's plan does not contain f_x[6] solving seg1.n.v, f_x[9] solving src.i"
+          "note": "solve lowering changed this block's tearing after the structural plan, by one of three rewrites HRW does not tell apart: re-tearing a block whose causal steps lack a proof that the coefficient they divide by is nonzero (proven_tearing::retear_unproven_blocks, SPEC_0043 §4), tearing blocks merged from an execution-read cycle (proven_tearing::tear_merged_blocks), or rewriting a torn block of clipped affine feedback as an explicit assignment (clipped_feedback::reduce); of the structural plan's steps, the run's plan does not contain f_x[6] solving seg1.n.v, f_x[9] solving src.p.i"
         }
       },
       {
@@ -328,7 +328,7 @@
         "size": 1,
         "equation": "f_x[1] (i = p.i)",
         "id": "f_x[1]",
-        "unknown": "src.p.i"
+        "unknown": "src.i"
       },
       {
         "kind": "scalar",
@@ -382,105 +382,105 @@
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[19] (SI.Current i)",
+        "equation": "f_x[19] (p)",
         "id": "f_x[19]",
         "unknown": "seg1.R.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[20] (SI.Current i)",
+        "equation": "f_x[20] (R)",
         "id": "f_x[20]",
         "unknown": "seg1.n.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[21] (SI.Current i)",
+        "equation": "f_x[21] (p)",
         "id": "f_x[21]",
         "unknown": "seg2.R.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[22] (SI.Current i)",
+        "equation": "f_x[22] (R)",
         "id": "f_x[22]",
         "unknown": "seg2.n.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[23] (SI.Current i)",
+        "equation": "f_x[23] (p)",
         "id": "f_x[23]",
         "unknown": "seg1.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[24] (SI.Current i)",
+        "equation": "f_x[24] (p)",
         "id": "f_x[24]",
         "unknown": "seg2.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[25] (SI.Current i)",
+        "equation": "f_x[25] (R)",
         "id": "f_x[25]",
         "unknown": "gnd.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[26] (SI.ElectricPotential v)",
+        "equation": "f_x[26] (p)",
         "id": "f_x[26]",
         "unknown": "seg1.p.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[27] (SI.ElectricPotential v)",
+        "equation": "f_x[27] (p)",
         "id": "f_x[27]",
         "unknown": "seg1.R.p.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[28] (SI.ElectricPotential v)",
+        "equation": "f_x[28] (p)",
         "id": "f_x[28]",
         "unknown": "seg1.R.n.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[29] (SI.ElectricPotential v)",
+        "equation": "f_x[29] (p)",
         "id": "f_x[29]",
         "unknown": "seg2.p.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[30] (SI.ElectricPotential v)",
+        "equation": "f_x[30] (p)",
         "id": "f_x[30]",
         "unknown": "seg2.R.p.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[31] (SI.ElectricPotential v)",
+        "equation": "f_x[31] (R)",
         "id": "f_x[31]",
         "unknown": "seg2.R.n.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[32] (SI.ElectricPotential v)",
+        "equation": "f_x[32] (R)",
         "id": "f_x[32]",
         "unknown": "seg2.n.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[33] (SI.ElectricPotential v)",
+        "equation": "f_x[33] (R)",
         "id": "f_x[33]",
         "unknown": "gnd.p.v"
       }
@@ -489,22 +489,22 @@
       "n_eq": 34,
       "n_var": 34,
       "unknown_names": [
-        "src.i",
         "src.v",
         "src.p.v",
         "src.p.i",
         "src.n.v",
         "src.n.i",
+        "src.i",
         "seg1.p.v",
         "seg1.p.i",
         "seg1.n.v",
         "seg1.n.i",
-        "seg1.R.i",
         "seg1.R.v",
         "seg1.R.p.v",
         "seg1.R.p.i",
         "seg1.R.n.v",
         "seg1.R.n.i",
+        "seg1.R.i",
         "seg1.R.LossPower",
         "seg1.R.T_heatPort",
         "seg1.R.R_actual",
@@ -512,12 +512,12 @@
         "seg2.p.i",
         "seg2.n.v",
         "seg2.n.i",
-        "seg2.R.i",
         "seg2.R.v",
         "seg2.R.p.v",
         "seg2.R.p.i",
         "seg2.R.n.v",
         "seg2.R.n.i",
+        "seg2.R.i",
         "seg2.R.LossPower",
         "seg2.R.T_heatPort",
         "seg2.R.R_actual",
@@ -529,28 +529,28 @@
           "equation": "f_x[0] (0 = p.i + n.i)",
           "id": "f_x[0]",
           "unknowns": [
-            0,
-            5
+            2,
+            4
           ],
-          "equation_text": "0 = src.n.i + src.i",
+          "equation_text": "0 = src.n.i + src.p.i",
           "owner": 0
         },
         {
           "equation": "f_x[1] (i = p.i)",
           "id": "f_x[1]",
           "unknowns": [
-            0,
-            3
+            2,
+            5
           ],
-          "equation_text": "0 = src.p.i - src.i",
+          "equation_text": "0 = src.i - src.p.i",
           "owner": 1
         },
         {
           "equation": "f_x[2] (v = p.v - n.v)",
           "id": "f_x[2]",
           "unknowns": [
-            1,
-            2
+            0,
+            1
           ],
           "equation_text": "0 = src.v - (src.p.v - 0)",
           "owner": 2
@@ -559,7 +559,7 @@
           "equation": "f_x[3] (v = V)",
           "id": "f_x[3]",
           "unknowns": [
-            1
+            0
           ],
           "equation_text": "0 = src.v - src.V",
           "owner": 3
@@ -568,29 +568,29 @@
           "equation": "f_x[4] (0 = p.i + n.i)",
           "id": "f_x[4]",
           "unknowns": [
-            0,
-            15
+            2,
+            14
           ],
-          "equation_text": "0 = seg1.R.n.i - src.i",
+          "equation_text": "0 = seg1.R.n.i - src.p.i",
           "owner": 4
         },
         {
           "equation": "f_x[5] (i = p.i)",
           "id": "f_x[5]",
           "unknowns": [
-            0,
-            10
+            2,
+            15
           ],
-          "equation_text": "0 = seg1.R.i + src.i",
+          "equation_text": "0 = seg1.R.i + src.p.i",
           "owner": 5
         },
         {
           "equation": "f_x[6] (v = p.v - n.v)",
           "id": "f_x[6]",
           "unknowns": [
-            2,
+            1,
             8,
-            11
+            10
           ],
           "equation_text": "0 = seg1.R.v - (src.p.v - seg1.n.v)",
           "owner": 6
@@ -618,42 +618,42 @@
           "equation": "f_x[9] (v = R_actual*i)",
           "id": "f_x[9]",
           "unknowns": [
-            0,
-            11,
+            2,
+            10,
             18
           ],
-          "equation_text": "0 = seg1.R.v - seg1.R.R_actual*-src.i",
+          "equation_text": "0 = seg1.R.v - seg1.R.R_actual*-src.p.i",
           "owner": 9
         },
         {
           "equation": "f_x[10] (LossPower = v*i)",
           "id": "f_x[10]",
           "unknowns": [
-            0,
-            11,
+            2,
+            10,
             16
           ],
-          "equation_text": "0 = seg1.R.LossPower - seg1.R.v*-src.i",
+          "equation_text": "0 = seg1.R.LossPower - seg1.R.v*-src.p.i",
           "owner": 10
         },
         {
           "equation": "f_x[11] (0 = p.i + n.i)",
           "id": "f_x[11]",
           "unknowns": [
-            0,
-            28
+            2,
+            27
           ],
-          "equation_text": "0 = seg2.R.n.i - src.i",
+          "equation_text": "0 = seg2.R.n.i - src.p.i",
           "owner": 11
         },
         {
           "equation": "f_x[12] (i = p.i)",
           "id": "f_x[12]",
           "unknowns": [
-            0,
-            23
+            2,
+            28
           ],
-          "equation_text": "0 = seg2.R.i + src.i",
+          "equation_text": "0 = seg2.R.i + src.p.i",
           "owner": 12
         },
         {
@@ -661,7 +661,7 @@
           "id": "f_x[13]",
           "unknowns": [
             8,
-            24
+            23
           ],
           "equation_text": "0 = seg2.R.v - (seg1.n.v - 0)",
           "owner": 13
@@ -689,135 +689,135 @@
           "equation": "f_x[16] (v = R_actual*i)",
           "id": "f_x[16]",
           "unknowns": [
-            0,
-            24,
+            2,
+            23,
             31
           ],
-          "equation_text": "0 = seg2.R.v - seg2.R.R_actual*-src.i",
+          "equation_text": "0 = seg2.R.v - seg2.R.R_actual*-src.p.i",
           "owner": 16
         },
         {
           "equation": "f_x[17] (LossPower = v*i)",
           "id": "f_x[17]",
           "unknowns": [
-            0,
-            24,
+            2,
+            23,
             29
           ],
-          "equation_text": "0 = seg2.R.LossPower - seg2.R.v*-src.i",
+          "equation_text": "0 = seg2.R.LossPower - seg2.R.v*-src.p.i",
           "owner": 17
         },
         {
           "equation": "f_x[18] (p.v = 0)",
           "id": "f_x[18]",
           "unknowns": [
-            4
+            3
           ],
           "equation_text": "0 = src.n.v - 0",
           "owner": 18
         },
         {
-          "equation": "f_x[19] (SI.Current i)",
+          "equation": "f_x[19] (p)",
           "id": "f_x[19]",
           "unknowns": [
-            0,
-            13
+            2,
+            12
           ],
-          "equation_text": "0 = seg1.R.p.i + src.i",
+          "equation_text": "0 = seg1.R.p.i + src.p.i",
           "owner": 19
         },
         {
-          "equation": "f_x[20] (SI.Current i)",
+          "equation": "f_x[20] (R)",
           "id": "f_x[20]",
           "unknowns": [
-            0,
+            2,
             9
           ],
-          "equation_text": "0 = seg1.n.i - src.i",
+          "equation_text": "0 = seg1.n.i - src.p.i",
           "owner": 20
         },
         {
-          "equation": "f_x[21] (SI.Current i)",
+          "equation": "f_x[21] (p)",
           "id": "f_x[21]",
           "unknowns": [
-            0,
-            26
+            2,
+            25
           ],
-          "equation_text": "0 = seg2.R.p.i + src.i",
+          "equation_text": "0 = seg2.R.p.i + src.p.i",
           "owner": 21
         },
         {
-          "equation": "f_x[22] (SI.Current i)",
+          "equation": "f_x[22] (R)",
           "id": "f_x[22]",
           "unknowns": [
-            0,
+            2,
             22
           ],
-          "equation_text": "0 = seg2.n.i - src.i",
+          "equation_text": "0 = seg2.n.i - src.p.i",
           "owner": 22
         },
         {
-          "equation": "f_x[23] (SI.Current i)",
+          "equation": "f_x[23] (p)",
           "id": "f_x[23]",
           "unknowns": [
-            0,
+            2,
             7
           ],
-          "equation_text": "0 = seg1.p.i + src.i",
+          "equation_text": "0 = seg1.p.i + src.p.i",
           "owner": 23
         },
         {
-          "equation": "f_x[24] (SI.Current i)",
+          "equation": "f_x[24] (p)",
           "id": "f_x[24]",
           "unknowns": [
-            0,
+            2,
             20
           ],
-          "equation_text": "0 = seg2.p.i + src.i",
+          "equation_text": "0 = seg2.p.i + src.p.i",
           "owner": 24
         },
         {
-          "equation": "f_x[25] (SI.Current i)",
+          "equation": "f_x[25] (R)",
           "id": "f_x[25]",
           "unknowns": [
-            0,
+            2,
             33
           ],
-          "equation_text": "0 = src.i + -src.i + gnd.p.i",
+          "equation_text": "0 = src.p.i + -src.p.i + gnd.p.i",
           "owner": 25
         },
         {
-          "equation": "f_x[26] (SI.ElectricPotential v)",
+          "equation": "f_x[26] (p)",
           "id": "f_x[26]",
           "unknowns": [
-            2,
+            1,
             6
           ],
           "equation_text": "0 = seg1.p.v - src.p.v",
           "owner": 26
         },
         {
-          "equation": "f_x[27] (SI.ElectricPotential v)",
+          "equation": "f_x[27] (p)",
           "id": "f_x[27]",
           "unknowns": [
-            2,
-            12
+            1,
+            11
           ],
           "equation_text": "0 = seg1.R.p.v - src.p.v",
           "owner": 27
         },
         {
-          "equation": "f_x[28] (SI.ElectricPotential v)",
+          "equation": "f_x[28] (p)",
           "id": "f_x[28]",
           "unknowns": [
             8,
-            14
+            13
           ],
           "equation_text": "0 = seg1.R.n.v - seg1.n.v",
           "owner": 28
         },
         {
-          "equation": "f_x[29] (SI.ElectricPotential v)",
+          "equation": "f_x[29] (p)",
           "id": "f_x[29]",
           "unknowns": [
             8,
@@ -827,26 +827,26 @@
           "owner": 29
         },
         {
-          "equation": "f_x[30] (SI.ElectricPotential v)",
+          "equation": "f_x[30] (p)",
           "id": "f_x[30]",
           "unknowns": [
             8,
-            25
+            24
           ],
           "equation_text": "0 = seg2.R.p.v - seg1.n.v",
           "owner": 30
         },
         {
-          "equation": "f_x[31] (SI.ElectricPotential v)",
+          "equation": "f_x[31] (R)",
           "id": "f_x[31]",
           "unknowns": [
-            27
+            26
           ],
           "equation_text": "0 = seg2.R.n.v - 0",
           "owner": 31
         },
         {
-          "equation": "f_x[32] (SI.ElectricPotential v)",
+          "equation": "f_x[32] (R)",
           "id": "f_x[32]",
           "unknowns": [
             21
@@ -855,7 +855,7 @@
           "owner": 32
         },
         {
-          "equation": "f_x[33] (SI.ElectricPotential v)",
+          "equation": "f_x[33] (R)",
           "id": "f_x[33]",
           "unknowns": [
             32
@@ -890,7 +890,7 @@
       {
         "equation": "f_x[1] (i = p.i)",
         "id": "f_x[1]",
-        "unknown": "src.p.i"
+        "unknown": "src.i"
       },
       {
         "equation": "f_x[2] (v = p.v - n.v)",
@@ -965,7 +965,7 @@
       {
         "equation": "f_x[16] (v = R_actual*i)",
         "id": "f_x[16]",
-        "unknown": "src.i"
+        "unknown": "src.p.i"
       },
       {
         "equation": "f_x[17] (LossPower = v*i)",
@@ -978,77 +978,77 @@
         "unknown": "src.n.v"
       },
       {
-        "equation": "f_x[19] (SI.Current i)",
+        "equation": "f_x[19] (p)",
         "id": "f_x[19]",
         "unknown": "seg1.R.p.i"
       },
       {
-        "equation": "f_x[20] (SI.Current i)",
+        "equation": "f_x[20] (R)",
         "id": "f_x[20]",
         "unknown": "seg1.n.i"
       },
       {
-        "equation": "f_x[21] (SI.Current i)",
+        "equation": "f_x[21] (p)",
         "id": "f_x[21]",
         "unknown": "seg2.R.p.i"
       },
       {
-        "equation": "f_x[22] (SI.Current i)",
+        "equation": "f_x[22] (R)",
         "id": "f_x[22]",
         "unknown": "seg2.n.i"
       },
       {
-        "equation": "f_x[23] (SI.Current i)",
+        "equation": "f_x[23] (p)",
         "id": "f_x[23]",
         "unknown": "seg1.p.i"
       },
       {
-        "equation": "f_x[24] (SI.Current i)",
+        "equation": "f_x[24] (p)",
         "id": "f_x[24]",
         "unknown": "seg2.p.i"
       },
       {
-        "equation": "f_x[25] (SI.Current i)",
+        "equation": "f_x[25] (R)",
         "id": "f_x[25]",
         "unknown": "gnd.p.i"
       },
       {
-        "equation": "f_x[26] (SI.ElectricPotential v)",
+        "equation": "f_x[26] (p)",
         "id": "f_x[26]",
         "unknown": "seg1.p.v"
       },
       {
-        "equation": "f_x[27] (SI.ElectricPotential v)",
+        "equation": "f_x[27] (p)",
         "id": "f_x[27]",
         "unknown": "seg1.R.p.v"
       },
       {
-        "equation": "f_x[28] (SI.ElectricPotential v)",
+        "equation": "f_x[28] (p)",
         "id": "f_x[28]",
         "unknown": "seg1.R.n.v"
       },
       {
-        "equation": "f_x[29] (SI.ElectricPotential v)",
+        "equation": "f_x[29] (p)",
         "id": "f_x[29]",
         "unknown": "seg2.p.v"
       },
       {
-        "equation": "f_x[30] (SI.ElectricPotential v)",
+        "equation": "f_x[30] (p)",
         "id": "f_x[30]",
         "unknown": "seg2.R.p.v"
       },
       {
-        "equation": "f_x[31] (SI.ElectricPotential v)",
+        "equation": "f_x[31] (R)",
         "id": "f_x[31]",
         "unknown": "seg2.R.n.v"
       },
       {
-        "equation": "f_x[32] (SI.ElectricPotential v)",
+        "equation": "f_x[32] (R)",
         "id": "f_x[32]",
         "unknown": "seg2.n.v"
       },
       {
-        "equation": "f_x[33] (SI.ElectricPotential v)",
+        "equation": "f_x[33] (R)",
         "id": "f_x[33]",
         "unknown": "gnd.p.v"
       }
@@ -1115,7 +1115,7 @@
           "seg1.R.v",
           "seg1.n.v",
           "seg2.R.v",
-          "src.i"
+          "src.p.i"
         ],
         "tearing": {
           "tear_vars": [
@@ -1136,7 +1136,7 @@
             {
               "equation": "f_x[9] (v = R_actual*i)",
               "id": "f_x[9]",
-              "variable": "src.i"
+              "variable": "src.p.i"
             },
             {
               "equation": "f_x[13] (v = p.v - n.v)",
@@ -1148,7 +1148,7 @@
         "run_tearing": {
           "tear_vars": [
             "seg1.n.v",
-            "src.i"
+            "src.p.i"
           ],
           "residual_equations": [
             "f_x[9] (v = R_actual*i)",
@@ -1174,7 +1174,7 @@
           ],
           "same_as_structural": false,
           "source": "solve lowering's continuous.algebraic_projection_plan: the tearing the simulation's Newton iterates on",
-          "note": "solve lowering re-tore this block (proven_tearing::retear_unproven_blocks): a causal step divides by the coefficient of the unknown it isolates, and Rumoca admits one only with a proof that the coefficient is nonzero (SPEC_0043 §4); of the structural plan's steps, the run's plan does not contain f_x[6] solving seg1.n.v, f_x[9] solving src.i"
+          "note": "solve lowering changed this block's tearing after the structural plan, by one of three rewrites HRW does not tell apart: re-tearing a block whose causal steps lack a proof that the coefficient they divide by is nonzero (proven_tearing::retear_unproven_blocks, SPEC_0043 §4), tearing blocks merged from an execution-read cycle (proven_tearing::tear_merged_blocks), or rewriting a torn block of clipped affine feedback as an explicit assignment (clipped_feedback::reduce); of the structural plan's steps, the run's plan does not contain f_x[6] solving seg1.n.v, f_x[9] solving src.p.i"
         }
       },
       {
@@ -1189,7 +1189,7 @@
         "size": 1,
         "equation": "f_x[1] (i = p.i)",
         "id": "f_x[1]",
-        "unknown": "src.p.i"
+        "unknown": "src.i"
       },
       {
         "kind": "scalar",
@@ -1243,105 +1243,105 @@
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[19] (SI.Current i)",
+        "equation": "f_x[19] (p)",
         "id": "f_x[19]",
         "unknown": "seg1.R.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[20] (SI.Current i)",
+        "equation": "f_x[20] (R)",
         "id": "f_x[20]",
         "unknown": "seg1.n.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[21] (SI.Current i)",
+        "equation": "f_x[21] (p)",
         "id": "f_x[21]",
         "unknown": "seg2.R.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[22] (SI.Current i)",
+        "equation": "f_x[22] (R)",
         "id": "f_x[22]",
         "unknown": "seg2.n.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[23] (SI.Current i)",
+        "equation": "f_x[23] (p)",
         "id": "f_x[23]",
         "unknown": "seg1.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[24] (SI.Current i)",
+        "equation": "f_x[24] (p)",
         "id": "f_x[24]",
         "unknown": "seg2.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[25] (SI.Current i)",
+        "equation": "f_x[25] (R)",
         "id": "f_x[25]",
         "unknown": "gnd.p.i"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[26] (SI.ElectricPotential v)",
+        "equation": "f_x[26] (p)",
         "id": "f_x[26]",
         "unknown": "seg1.p.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[27] (SI.ElectricPotential v)",
+        "equation": "f_x[27] (p)",
         "id": "f_x[27]",
         "unknown": "seg1.R.p.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[28] (SI.ElectricPotential v)",
+        "equation": "f_x[28] (p)",
         "id": "f_x[28]",
         "unknown": "seg1.R.n.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[29] (SI.ElectricPotential v)",
+        "equation": "f_x[29] (p)",
         "id": "f_x[29]",
         "unknown": "seg2.p.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[30] (SI.ElectricPotential v)",
+        "equation": "f_x[30] (p)",
         "id": "f_x[30]",
         "unknown": "seg2.R.p.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[31] (SI.ElectricPotential v)",
+        "equation": "f_x[31] (R)",
         "id": "f_x[31]",
         "unknown": "seg2.R.n.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[32] (SI.ElectricPotential v)",
+        "equation": "f_x[32] (R)",
         "id": "f_x[32]",
         "unknown": "seg2.n.v"
       },
       {
         "kind": "scalar",
         "size": 1,
-        "equation": "f_x[33] (SI.ElectricPotential v)",
+        "equation": "f_x[33] (R)",
         "id": "f_x[33]",
         "unknown": "gnd.p.v"
       }
@@ -1350,22 +1350,22 @@
       "n_eq": 34,
       "n_var": 34,
       "unknown_names": [
-        "src.i",
         "src.v",
         "src.p.v",
         "src.p.i",
         "src.n.v",
         "src.n.i",
+        "src.i",
         "seg1.p.v",
         "seg1.p.i",
         "seg1.n.v",
         "seg1.n.i",
-        "seg1.R.i",
         "seg1.R.v",
         "seg1.R.p.v",
         "seg1.R.p.i",
         "seg1.R.n.v",
         "seg1.R.n.i",
+        "seg1.R.i",
         "seg1.R.LossPower",
         "seg1.R.T_heatPort",
         "seg1.R.R_actual",
@@ -1373,12 +1373,12 @@
         "seg2.p.i",
         "seg2.n.v",
         "seg2.n.i",
-        "seg2.R.i",
         "seg2.R.v",
         "seg2.R.p.v",
         "seg2.R.p.i",
         "seg2.R.n.v",
         "seg2.R.n.i",
+        "seg2.R.i",
         "seg2.R.LossPower",
         "seg2.R.T_heatPort",
         "seg2.R.R_actual",
@@ -1390,28 +1390,28 @@
           "equation": "f_x[0] (0 = p.i + n.i)",
           "id": "f_x[0]",
           "unknowns": [
-            0,
-            5
+            2,
+            4
           ],
-          "equation_text": "0 = src.n.i + src.i",
+          "equation_text": "0 = src.n.i + src.p.i",
           "owner": 0
         },
         {
           "equation": "f_x[1] (i = p.i)",
           "id": "f_x[1]",
           "unknowns": [
-            0,
-            3
+            2,
+            5
           ],
-          "equation_text": "0 = src.p.i - src.i",
+          "equation_text": "0 = src.i - src.p.i",
           "owner": 1
         },
         {
           "equation": "f_x[2] (v = p.v - n.v)",
           "id": "f_x[2]",
           "unknowns": [
-            1,
-            2
+            0,
+            1
           ],
           "equation_text": "0 = src.v - (src.p.v - 0)",
           "owner": 2
@@ -1420,7 +1420,7 @@
           "equation": "f_x[3] (v = V)",
           "id": "f_x[3]",
           "unknowns": [
-            1
+            0
           ],
           "equation_text": "0 = src.v - src.V",
           "owner": 3
@@ -1429,29 +1429,29 @@
           "equation": "f_x[4] (0 = p.i + n.i)",
           "id": "f_x[4]",
           "unknowns": [
-            0,
-            15
+            2,
+            14
           ],
-          "equation_text": "0 = seg1.R.n.i - src.i",
+          "equation_text": "0 = seg1.R.n.i - src.p.i",
           "owner": 4
         },
         {
           "equation": "f_x[5] (i = p.i)",
           "id": "f_x[5]",
           "unknowns": [
-            0,
-            10
+            2,
+            15
           ],
-          "equation_text": "0 = seg1.R.i + src.i",
+          "equation_text": "0 = seg1.R.i + src.p.i",
           "owner": 5
         },
         {
           "equation": "f_x[6] (v = p.v - n.v)",
           "id": "f_x[6]",
           "unknowns": [
-            2,
+            1,
             8,
-            11
+            10
           ],
           "equation_text": "0 = seg1.R.v - (src.p.v - seg1.n.v)",
           "owner": 6
@@ -1479,42 +1479,42 @@
           "equation": "f_x[9] (v = R_actual*i)",
           "id": "f_x[9]",
           "unknowns": [
-            0,
-            11,
+            2,
+            10,
             18
           ],
-          "equation_text": "0 = seg1.R.v - seg1.R.R_actual*-src.i",
+          "equation_text": "0 = seg1.R.v - seg1.R.R_actual*-src.p.i",
           "owner": 9
         },
         {
           "equation": "f_x[10] (LossPower = v*i)",
           "id": "f_x[10]",
           "unknowns": [
-            0,
-            11,
+            2,
+            10,
             16
           ],
-          "equation_text": "0 = seg1.R.LossPower - seg1.R.v*-src.i",
+          "equation_text": "0 = seg1.R.LossPower - seg1.R.v*-src.p.i",
           "owner": 10
         },
         {
           "equation": "f_x[11] (0 = p.i + n.i)",
           "id": "f_x[11]",
           "unknowns": [
-            0,
-            28
+            2,
+            27
           ],
-          "equation_text": "0 = seg2.R.n.i - src.i",
+          "equation_text": "0 = seg2.R.n.i - src.p.i",
           "owner": 11
         },
         {
           "equation": "f_x[12] (i = p.i)",
           "id": "f_x[12]",
           "unknowns": [
-            0,
-            23
+            2,
+            28
           ],
-          "equation_text": "0 = seg2.R.i + src.i",
+          "equation_text": "0 = seg2.R.i + src.p.i",
           "owner": 12
         },
         {
@@ -1522,7 +1522,7 @@
           "id": "f_x[13]",
           "unknowns": [
             8,
-            24
+            23
           ],
           "equation_text": "0 = seg2.R.v - (seg1.n.v - 0)",
           "owner": 13
@@ -1550,135 +1550,135 @@
           "equation": "f_x[16] (v = R_actual*i)",
           "id": "f_x[16]",
           "unknowns": [
-            0,
-            24,
+            2,
+            23,
             31
           ],
-          "equation_text": "0 = seg2.R.v - seg2.R.R_actual*-src.i",
+          "equation_text": "0 = seg2.R.v - seg2.R.R_actual*-src.p.i",
           "owner": 16
         },
         {
           "equation": "f_x[17] (LossPower = v*i)",
           "id": "f_x[17]",
           "unknowns": [
-            0,
-            24,
+            2,
+            23,
             29
           ],
-          "equation_text": "0 = seg2.R.LossPower - seg2.R.v*-src.i",
+          "equation_text": "0 = seg2.R.LossPower - seg2.R.v*-src.p.i",
           "owner": 17
         },
         {
           "equation": "f_x[18] (p.v = 0)",
           "id": "f_x[18]",
           "unknowns": [
-            4
+            3
           ],
           "equation_text": "0 = src.n.v - 0",
           "owner": 18
         },
         {
-          "equation": "f_x[19] (SI.Current i)",
+          "equation": "f_x[19] (p)",
           "id": "f_x[19]",
           "unknowns": [
-            0,
-            13
+            2,
+            12
           ],
-          "equation_text": "0 = seg1.R.p.i + src.i",
+          "equation_text": "0 = seg1.R.p.i + src.p.i",
           "owner": 19
         },
         {
-          "equation": "f_x[20] (SI.Current i)",
+          "equation": "f_x[20] (R)",
           "id": "f_x[20]",
           "unknowns": [
-            0,
+            2,
             9
           ],
-          "equation_text": "0 = seg1.n.i - src.i",
+          "equation_text": "0 = seg1.n.i - src.p.i",
           "owner": 20
         },
         {
-          "equation": "f_x[21] (SI.Current i)",
+          "equation": "f_x[21] (p)",
           "id": "f_x[21]",
           "unknowns": [
-            0,
-            26
+            2,
+            25
           ],
-          "equation_text": "0 = seg2.R.p.i + src.i",
+          "equation_text": "0 = seg2.R.p.i + src.p.i",
           "owner": 21
         },
         {
-          "equation": "f_x[22] (SI.Current i)",
+          "equation": "f_x[22] (R)",
           "id": "f_x[22]",
           "unknowns": [
-            0,
+            2,
             22
           ],
-          "equation_text": "0 = seg2.n.i - src.i",
+          "equation_text": "0 = seg2.n.i - src.p.i",
           "owner": 22
         },
         {
-          "equation": "f_x[23] (SI.Current i)",
+          "equation": "f_x[23] (p)",
           "id": "f_x[23]",
           "unknowns": [
-            0,
+            2,
             7
           ],
-          "equation_text": "0 = seg1.p.i + src.i",
+          "equation_text": "0 = seg1.p.i + src.p.i",
           "owner": 23
         },
         {
-          "equation": "f_x[24] (SI.Current i)",
+          "equation": "f_x[24] (p)",
           "id": "f_x[24]",
           "unknowns": [
-            0,
+            2,
             20
           ],
-          "equation_text": "0 = seg2.p.i + src.i",
+          "equation_text": "0 = seg2.p.i + src.p.i",
           "owner": 24
         },
         {
-          "equation": "f_x[25] (SI.Current i)",
+          "equation": "f_x[25] (R)",
           "id": "f_x[25]",
           "unknowns": [
-            0,
+            2,
             33
           ],
-          "equation_text": "0 = src.i + -src.i + gnd.p.i",
+          "equation_text": "0 = src.p.i + -src.p.i + gnd.p.i",
           "owner": 25
         },
         {
-          "equation": "f_x[26] (SI.ElectricPotential v)",
+          "equation": "f_x[26] (p)",
           "id": "f_x[26]",
           "unknowns": [
-            2,
+            1,
             6
           ],
           "equation_text": "0 = seg1.p.v - src.p.v",
           "owner": 26
         },
         {
-          "equation": "f_x[27] (SI.ElectricPotential v)",
+          "equation": "f_x[27] (p)",
           "id": "f_x[27]",
           "unknowns": [
-            2,
-            12
+            1,
+            11
           ],
           "equation_text": "0 = seg1.R.p.v - src.p.v",
           "owner": 27
         },
         {
-          "equation": "f_x[28] (SI.ElectricPotential v)",
+          "equation": "f_x[28] (p)",
           "id": "f_x[28]",
           "unknowns": [
             8,
-            14
+            13
           ],
           "equation_text": "0 = seg1.R.n.v - seg1.n.v",
           "owner": 28
         },
         {
-          "equation": "f_x[29] (SI.ElectricPotential v)",
+          "equation": "f_x[29] (p)",
           "id": "f_x[29]",
           "unknowns": [
             8,
@@ -1688,26 +1688,26 @@
           "owner": 29
         },
         {
-          "equation": "f_x[30] (SI.ElectricPotential v)",
+          "equation": "f_x[30] (p)",
           "id": "f_x[30]",
           "unknowns": [
             8,
-            25
+            24
           ],
           "equation_text": "0 = seg2.R.p.v - seg1.n.v",
           "owner": 30
         },
         {
-          "equation": "f_x[31] (SI.ElectricPotential v)",
+          "equation": "f_x[31] (R)",
           "id": "f_x[31]",
           "unknowns": [
-            27
+            26
           ],
           "equation_text": "0 = seg2.R.n.v - 0",
           "owner": 31
         },
         {
-          "equation": "f_x[32] (SI.ElectricPotential v)",
+          "equation": "f_x[32] (R)",
           "id": "f_x[32]",
           "unknowns": [
             21
@@ -1716,7 +1716,7 @@
           "owner": 32
         },
         {
-          "equation": "f_x[33] (SI.ElectricPotential v)",
+          "equation": "f_x[33] (R)",
           "id": "f_x[33]",
           "unknowns": [
             32

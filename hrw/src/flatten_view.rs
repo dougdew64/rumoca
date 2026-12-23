@@ -650,15 +650,15 @@ mod tests {
     fn var_ref(name: &str) -> Value {
         json!({ "VarRef": { "name": { "name": name, "component_ref": null,
             "resolved_function": null, "instance_id": null, "generated": false },
-            "subscripts": [], "span": { "source": 1, "start": 0, "end": 0 } } })
+            "subscripts": [], "span": { "source": "1", "start": 0, "end": 0 } } })
     }
 
     fn sub(a: Value, b: Value) -> Value {
-        json!({ "Binary": { "op": "Sub", "lhs": a, "rhs": b, "span": { "source": 1, "start": 0, "end": 0 } } })
+        json!({ "Binary": { "op": "Sub", "lhs": a, "rhs": b, "span": { "source": "1", "start": 0, "end": 0 } } })
     }
 
     fn add(a: Value, b: Value) -> Value {
-        json!({ "Binary": { "op": "Add", "lhs": a, "rhs": b, "span": { "source": 1, "start": 0, "end": 0 } } })
+        json!({ "Binary": { "op": "Add", "lhs": a, "rhs": b, "span": { "source": "1", "start": 0, "end": 0 } } })
     }
 
     fn connect(a: &[&str], b: &[&str], line: u64) -> Value {

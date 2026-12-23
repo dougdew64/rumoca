@@ -329,7 +329,9 @@
           "structured": false,
           "text": "0 = src.p.v - R.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            10
+          ]
         },
         {
           "id": "f_x[42]",
@@ -338,7 +340,9 @@
           "structured": false,
           "text": "0 = R.n.v - L.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            11
+          ]
         },
         {
           "id": "f_x[43]",
@@ -347,7 +351,9 @@
           "structured": false,
           "text": "0 = L.n.v - emf.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            12
+          ]
         },
         {
           "id": "f_x[44]",
@@ -356,7 +362,9 @@
           "structured": false,
           "text": "0 = emf.n.v - src.n.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            13
+          ]
         },
         {
           "id": "f_x[45]",
@@ -365,7 +373,9 @@
           "structured": false,
           "text": "0 = src.n.v - gnd.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            13
+          ]
         },
         {
           "id": "f_x[46]",
@@ -374,7 +384,9 @@
           "structured": false,
           "text": "0 = emf.flange.phi - load.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            15
+          ]
         }
       ]
     },
@@ -400,7 +412,9 @@
           "structured": false,
           "text": "0 = src.p.i + R.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            10
+          ]
         },
         {
           "id": "f_x[36]",
@@ -409,7 +423,9 @@
           "structured": false,
           "text": "0 = R.n.i + L.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            11
+          ]
         },
         {
           "id": "f_x[37]",
@@ -418,7 +434,9 @@
           "structured": false,
           "text": "0 = L.n.i + emf.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            12
+          ]
         },
         {
           "id": "f_x[38]",
@@ -427,7 +445,9 @@
           "structured": false,
           "text": "0 = emf.n.i + src.n.i + gnd.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            13
+          ]
         },
         {
           "id": "f_x[39]",
@@ -436,7 +456,9 @@
           "structured": false,
           "text": "0 = emf.flange.tau + load.flange_a.tau",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            15
+          ]
         }
       ]
     },
@@ -486,11 +508,11 @@
   },
   "variables": [
     {
-      "id": "src.i",
-      "kind": "algebraic",
+      "id": "src.V",
+      "kind": "parameter",
       "derivative_evidence": null,
-      "start": "0",
-      "unit": "A"
+      "start": "1",
+      "unit": "V"
     },
     {
       "id": "src.v",
@@ -528,18 +550,32 @@
       "unit": "A"
     },
     {
-      "id": "src.V",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "1",
-      "unit": "V"
-    },
-    {
-      "id": "R.i",
+      "id": "src.i",
       "kind": "algebraic",
       "derivative_evidence": null,
       "start": "0",
       "unit": "A"
+    },
+    {
+      "id": "R.R",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "1",
+      "unit": "Ohm"
+    },
+    {
+      "id": "R.T_ref",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "300.15",
+      "unit": "K"
+    },
+    {
+      "id": "R.alpha",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "1/K"
     },
     {
       "id": "R.v",
@@ -577,6 +613,13 @@
       "unit": "A"
     },
     {
+      "id": "R.i",
+      "kind": "algebraic",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "A"
+    },
+    {
       "id": "R.useHeatPort",
       "kind": "parameter",
       "derivative_evidence": null,
@@ -605,42 +648,11 @@
       "unit": "K"
     },
     {
-      "id": "R.R",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "1",
-      "unit": "Ohm"
-    },
-    {
-      "id": "R.T_ref",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "300.15",
-      "unit": "K"
-    },
-    {
-      "id": "R.alpha",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "0",
-      "unit": "1/K"
-    },
-    {
       "id": "R.R_actual",
       "kind": "algebraic",
       "derivative_evidence": null,
       "start": "0",
       "unit": "Ohm"
-    },
-    {
-      "id": "L.i",
-      "kind": "state",
-      "derivative_evidence": {
-        "equation_id": "f_x[15]",
-        "equation_text": "0 = L.L*der(L.i) - L.v"
-      },
-      "start": "0",
-      "unit": "A"
     },
     {
       "id": "L.v",
@@ -674,6 +686,16 @@
       "id": "L.n.i",
       "kind": "algebraic",
       "derivative_evidence": null,
+      "start": "0",
+      "unit": "A"
+    },
+    {
+      "id": "L.i",
+      "kind": "state",
+      "derivative_evidence": {
+        "equation_id": "f_x[15]",
+        "equation_text": "0 = L.L*der(L.i) - L.v"
+      },
       "start": "0",
       "unit": "A"
     },

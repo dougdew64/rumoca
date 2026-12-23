@@ -483,12 +483,20 @@
       "classes": [
         {
           "quotiented": {
-            "representative": "L.i",
+            "representative": "src.p.v",
             "eliminated": [
               {
-                "name": "src.i",
-                "negated": true
-              },
+                "name": "R.p.v",
+                "negated": false
+              }
+            ],
+            "retained_states": []
+          }
+        },
+        {
+          "quotiented": {
+            "representative": "L.i",
+            "eliminated": [
               {
                 "name": "src.p.i",
                 "negated": true
@@ -498,8 +506,8 @@
                 "negated": false
               },
               {
-                "name": "R.i",
-                "negated": false
+                "name": "src.i",
+                "negated": true
               },
               {
                 "name": "R.p.i",
@@ -508,6 +516,10 @@
               {
                 "name": "R.n.i",
                 "negated": true
+              },
+              {
+                "name": "R.i",
+                "negated": false
               },
               {
                 "name": "L.p.i",
@@ -528,18 +540,6 @@
               {
                 "name": "emf.n.i",
                 "negated": true
-              }
-            ],
-            "retained_states": []
-          }
-        },
-        {
-          "quotiented": {
-            "representative": "src.p.v",
-            "eliminated": [
-              {
-                "name": "R.p.v",
-                "negated": false
               }
             ],
             "retained_states": []

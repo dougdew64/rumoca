@@ -3,18 +3,18 @@
     "n_eq": 14,
     "n_var": 14,
     "unknown_names": [
-      "src.i",
       "src.v",
       "src.p.v",
       "src.p.i",
       "src.n.v",
       "src.n.i",
-      "C.i",
+      "src.i",
       "der(C.v)",
       "C.p.v",
       "C.p.i",
       "C.n.v",
       "C.n.i",
+      "C.i",
       "gnd.p.v",
       "gnd.p.i"
     ],
@@ -23,28 +23,28 @@
         "equation": "f_x[0] (0 = p.i + n.i)",
         "id": "f_x[0]",
         "unknowns": [
-          0,
-          5
+          2,
+          4
         ],
-        "equation_text": "0 = src.n.i + src.i",
+        "equation_text": "0 = src.n.i + src.p.i",
         "owner": 0
       },
       {
         "equation": "f_x[1] (i = p.i)",
         "id": "f_x[1]",
         "unknowns": [
-          0,
-          3
+          2,
+          5
         ],
-        "equation_text": "0 = src.p.i - src.i",
+        "equation_text": "0 = src.i - src.p.i",
         "owner": 1
       },
       {
         "equation": "f_x[2] (v = p.v - n.v)",
         "id": "f_x[2]",
         "unknowns": [
-          1,
-          2
+          0,
+          1
         ],
         "equation_text": "0 = src.v - (src.p.v - 0)",
         "owner": 2
@@ -53,7 +53,7 @@
         "equation": "f_x[3] (v = V)",
         "id": "f_x[3]",
         "unknowns": [
-          1
+          0
         ],
         "equation_text": "0 = src.v - src.V",
         "owner": 3
@@ -62,27 +62,27 @@
         "equation": "f_x[4] (0 = p.i + n.i)",
         "id": "f_x[4]",
         "unknowns": [
-          0,
-          11
+          2,
+          10
         ],
-        "equation_text": "0 = C.n.i - src.i",
+        "equation_text": "0 = C.n.i - src.p.i",
         "owner": 4
       },
       {
         "equation": "f_x[5] (i = p.i)",
         "id": "f_x[5]",
         "unknowns": [
-          0,
-          6
+          2,
+          11
         ],
-        "equation_text": "0 = C.i + src.i",
+        "equation_text": "0 = C.i + src.p.i",
         "owner": 5
       },
       {
         "equation": "f_x[6] (v = p.v - n.v)",
         "id": "f_x[6]",
         "unknowns": [
-          2
+          1
         ],
         "equation_text": "0 = C.v - (src.p.v - 0)",
         "owner": 6
@@ -91,62 +91,62 @@
         "equation": "f_x[7] (i = C*der(v))",
         "id": "f_x[7]",
         "unknowns": [
-          0,
-          7
+          2,
+          6
         ],
-        "equation_text": "0 = -src.i - C.C*der(C.v)",
+        "equation_text": "0 = -src.p.i - C.C*der(C.v)",
         "owner": 7
       },
       {
         "equation": "f_x[8] (p.v = 0)",
         "id": "f_x[8]",
         "unknowns": [
-          4
+          3
         ],
         "equation_text": "0 = src.n.v - 0",
         "owner": 8
       },
       {
-        "equation": "f_x[9] (SI.Current i)",
+        "equation": "f_x[9] (src)",
         "id": "f_x[9]",
-        "unknowns": [
-          0,
-          9
-        ],
-        "equation_text": "0 = C.p.i + src.i",
-        "owner": 9
-      },
-      {
-        "equation": "f_x[10] (SI.Current i)",
-        "id": "f_x[10]",
-        "unknowns": [
-          0,
-          13
-        ],
-        "equation_text": "0 = -src.i + src.i + gnd.p.i",
-        "owner": 10
-      },
-      {
-        "equation": "f_x[11] (SI.ElectricPotential v)",
-        "id": "f_x[11]",
         "unknowns": [
           2,
           8
+        ],
+        "equation_text": "0 = C.p.i + src.p.i",
+        "owner": 9
+      },
+      {
+        "equation": "f_x[10] (src)",
+        "id": "f_x[10]",
+        "unknowns": [
+          2,
+          13
+        ],
+        "equation_text": "0 = -src.p.i + src.p.i + gnd.p.i",
+        "owner": 10
+      },
+      {
+        "equation": "f_x[11] (src)",
+        "id": "f_x[11]",
+        "unknowns": [
+          1,
+          7
         ],
         "equation_text": "0 = C.p.v - src.p.v",
         "owner": 11
       },
       {
-        "equation": "f_x[12] (SI.ElectricPotential v)",
+        "equation": "f_x[12] (src)",
         "id": "f_x[12]",
         "unknowns": [
-          10
+          9
         ],
         "equation_text": "0 = C.n.v - 0",
         "owner": 12
       },
       {
-        "equation": "f_x[13] (SI.ElectricPotential v)",
+        "equation": "f_x[13] (src)",
         "id": "f_x[13]",
         "unknowns": [
           12
@@ -181,7 +181,7 @@
     {
       "equation": "f_x[1] (i = p.i)",
       "id": "f_x[1]",
-      "unknown": "src.p.i"
+      "unknown": "src.i"
     },
     {
       "equation": "f_x[2] (v = p.v - n.v)",
@@ -214,27 +214,27 @@
       "unknown": "src.n.v"
     },
     {
-      "equation": "f_x[9] (SI.Current i)",
+      "equation": "f_x[9] (src)",
       "id": "f_x[9]",
       "unknown": "C.p.i"
     },
     {
-      "equation": "f_x[10] (SI.Current i)",
+      "equation": "f_x[10] (src)",
       "id": "f_x[10]",
-      "unknown": "src.i"
+      "unknown": "src.p.i"
     },
     {
-      "equation": "f_x[11] (SI.ElectricPotential v)",
+      "equation": "f_x[11] (src)",
       "id": "f_x[11]",
       "unknown": "C.p.v"
     },
     {
-      "equation": "f_x[12] (SI.ElectricPotential v)",
+      "equation": "f_x[12] (src)",
       "id": "f_x[12]",
       "unknown": "C.n.v"
     },
     {
-      "equation": "f_x[13] (SI.ElectricPotential v)",
+      "equation": "f_x[13] (src)",
       "id": "f_x[13]",
       "unknown": "gnd.p.v"
     }

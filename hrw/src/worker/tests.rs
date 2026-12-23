@@ -3814,7 +3814,7 @@ fn the_dae_stage_indexes_its_sources_and_publishes_no_source_text() {
             serde_json::Value::Object(map) => {
                 for (key, child) in map {
                     if key == "source"
-                        && let Some(id) = child.as_u64()
+                        && let Some(id) = crate::bridge::wide_id(child)
                     {
                         seen += 1;
                         if !by_id.contains_key(&id) {
@@ -10398,7 +10398,7 @@ fn the_structural_tab_shows_the_runs_tearing_beside_the_structural_one() {
     assert_eq!(run["tear_vars"], serde_json::json!(["error"]), "{run}");
     assert_eq!(run["same_as_structural"], false, "{run}");
     let note = run["note"].as_str().unwrap_or_default();
-    assert!(note.contains("re-tore"), "{note}");
+    assert!(note.contains("changed this block's tearing"), "{note}");
     assert!(
         note.contains("does not contain f_x[1] solving error"),
         "{note}"

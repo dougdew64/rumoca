@@ -1,5 +1,5 @@
 {
-  "schema_version": 55,
+  "schema_version": 59,
   "source_map": {
     "hrw_note": "Published by HRW, not by Rumoca's Serialize. Rumoca's node carries every registered file's full text; this one carries the id-to-file index for the files this DAE's spans name, and no text. Names are workspace-relative, so source_id_for_name(file) does NOT equal source_id the way Rumoca's own node requires (SPEC_0029 §3a) — resolve a span by its source_id, never by re-deriving one from the name.",
     "registered_files": 2586,
@@ -12,7 +12,7 @@
     ]
   },
   "storage": {
-    "predefined_string_declaration": 4,
+    "predefined_string_declaration": "6539946174086453837",
     "value_types": [
       {
         "scalar": "real",
@@ -44,7 +44,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 5408464780212017865,
+          "source": "5408464780212017865",
           "start": 1514,
           "end": 1520
         }
@@ -52,7 +52,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 5408464780212017865,
+          "source": "5408464780212017865",
           "start": 1537,
           "end": 1540
         }
@@ -60,7 +60,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 5408464780212017865,
+          "source": "5408464780212017865",
           "start": 1582,
           "end": 1583
         }
@@ -75,7 +75,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1514,
             "end": 1520
           }
@@ -84,7 +84,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 5408464780212017865,
+              "source": "5408464780212017865",
               "start": 1514,
               "end": 1520
             },
@@ -92,17 +92,23 @@
               {
                 "ident": "x",
                 "span": {
-                  "source": 5408464780212017865,
+                  "source": "5408464780212017865",
                   "start": 1514,
                   "end": 1520
                 },
                 "subs": [],
-                "def_id": 99
+                "def_id": "12214762056709604333"
               }
             ]
           },
           "binding": null,
           "start": 0,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
           "fixed": null,
           "min": null,
           "max": null,
@@ -112,6 +118,12 @@
           "state_select": "Default",
           "description": null,
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -129,7 +141,7 @@
           "binders": [
             {
               "provenance": {
-                "Source": 100
+                "Source": "14237962886098983928"
               },
               "id": 0,
               "display_name": "i",
@@ -142,7 +154,7 @@
         "provenance": {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1558,
             "end": 1559
           }
@@ -224,7 +236,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1537,
             "end": 1540
           }
@@ -232,7 +244,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1576,
             "end": 1585
           }
@@ -240,7 +252,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1582,
             "end": 1583
           }
@@ -248,7 +260,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1576,
             "end": 1585
           }
@@ -256,7 +268,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1589,
             "end": 1593
           }
@@ -264,7 +276,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1591,
             "end": 1592
           }
@@ -272,7 +284,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1589,
             "end": 1593
           }
@@ -280,7 +292,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1588,
             "end": 1593
           }
@@ -288,7 +300,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 5408464780212017865,
+            "source": "5408464780212017865",
             "start": 1576,
             "end": 1585
           }
@@ -303,7 +315,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 5408464780212017865,
+              "source": "5408464780212017865",
               "start": 1582,
               "end": 1583
             }
@@ -316,7 +328,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 5408464780212017865,
+              "source": "5408464780212017865",
               "start": 1591,
               "end": 1592
             }
@@ -335,7 +347,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 5408464780212017865,
+              "source": "5408464780212017865",
               "start": 1558,
               "end": 1559
             }
@@ -360,5 +372,6 @@
     "previous_values": [],
     "terminals": [],
     "delays": []
-  }
+  },
+  "partial_root": null
 }

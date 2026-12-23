@@ -1,5 +1,5 @@
 {
-  "schema_version": 93,
+  "schema_version": 97,
   "layout": {
     "bindings": {
       "error": {
@@ -307,17 +307,17 @@
             ],
             "program_spans": [
               {
-                "source": 16342562026599975374,
+                "source": "16342562026599975374",
                 "start": 1249,
                 "end": 1280
               },
               {
-                "source": 16342562026599975374,
+                "source": "16342562026599975374",
                 "start": 1284,
                 "end": 1316
               },
               {
-                "source": 16342562026599975374,
+                "source": "16342562026599975374",
                 "start": 1320,
                 "end": 1363
               }
@@ -515,17 +515,17 @@
             ],
             "program_spans": [
               {
-                "source": 16342562026599975374,
+                "source": "16342562026599975374",
                 "start": 1249,
                 "end": 1280
               },
               {
-                "source": 16342562026599975374,
+                "source": "16342562026599975374",
                 "start": 1284,
                 "end": 1316
               },
               {
-                "source": 16342562026599975374,
+                "source": "16342562026599975374",
                 "start": 1320,
                 "end": 1363
               }
@@ -775,6 +775,21 @@
         "causal_solution_certified": true
       },
       "event": {
+        "simultaneous_plan": {
+          "blocks": []
+        },
+        "simultaneous_block_indices": [],
+        "value_projection_plan": {
+          "blocks": []
+        },
+        "rows": [],
+        "causal_seed_rows": [],
+        "static_causal_seed_rows": [],
+        "dynamic_causal_seed_rows": [],
+        "value_stages": [],
+        "causal_solution_certified": true
+      },
+      "accepted_step_assertions": {
         "simultaneous_plan": {
           "blocks": []
         },

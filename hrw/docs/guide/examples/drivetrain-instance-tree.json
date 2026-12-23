@@ -26,7 +26,7 @@
     {
       "stage": "flatten",
       "tree": "R.p.v",
-      "text": "**Three levels down: `R.p.v`, a leaf.** A leaf is a variable of a built-in type, with no class body of its own, so it becomes one flat variable.\n\nIn the tables, its owner chain is: component 21 (`R.p.v`) is owned by class instance 20, which belongs to component 19 (`R.p`), owned by class instance 16, which belongs to component 15 (`R`), owned by class instance 1, the root. Following owner links upward from any component reaches the root."
+      "text": "**Three levels down: `R.p.v`, a leaf.** A leaf is a variable of a built-in type, with no class body of its own, so it becomes one flat variable.\n\nIn the tables, its owner chain is: component 23 (`R.p.v`) is owned by class instance 22, which belongs to component 21 (`R.p`), owned by class instance 16, which belongs to component 15 (`R`), owned by class instance 1, the root. Following owner links upward from any component reaches the root."
     },
     {
       "stage": "flatten",

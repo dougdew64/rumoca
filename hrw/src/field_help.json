@@ -7,6 +7,9 @@
     "absent_parameters": {
       "rumoca-ir-dae": "Parameter ordinals that may arrive without a value (MLS §12.4.4 read at the use): strictly increasing. A read of such a parameter is the checked read; only `PassAssigned` forwards its state unchecked."
     },
+    "accepted_step_assertions": {
+      "rumoca-ir-solve": "The closure the unclocked error-assertion conditions read: what an accepted integrator step settles to check them (MLS §8.3.7)."
+    },
     "action_clock_lanes": {
       "rumoca-ir-solve": "The time events the component announces and stops at. The activation parameter of each clock-owned assertion program."
     },
@@ -43,6 +46,12 @@
     },
     "algebraic_dependent": {
       "rumoca-ir-solve": "Whether the relation memory is refreshed from the algebraic coordinate after the event commit."
+    },
+    "algebraic_names": {
+      "rumoca-ir-solve": "Names of the DAE variables that are the algebraic variables `a`."
+    },
+    "algebraic_variables": {
+      "rumoca-ir-solve": "The algebraic variables, as indices of the component's variables; resolved when the mode is attached to its component."
     },
     "algebraics": {
       "rumoca-phase-solve": "Algebraic coordinates already expanded, including coupled-loop members.",
@@ -110,8 +119,8 @@
     "assertion_slots": {
       "rumoca-phase-solve": "Every call-scoped assertion output after the result leaves, in owner output order: the owner's own predicates, its own message values, then each nested call's complete slot tuple."
     },
-    "assertions": {
-      "rumoca-phase-solve": "Assertion slots of calls the iterations reach, carried after the targets (see [`FoldAssertions`])."
+    "assigned_parameters": {
+      "rumoca-phase-solve": "Parameters that may arrive absent, read in the region: their assigned states cross the region boundary as state captures (#686)."
     },
     "assignment_leaf_dependencies": {
       "rumoca-ir-solve": "Issued once every program exists; see [`LeafDependencies`]."
@@ -167,6 +176,10 @@
       "rumoca-ir-ast": "True if binding came from a modification rather than declaration.",
       "rumoca-ir-flat": "True if binding came from a modification rather than declaration."
     },
+    "binding_level": {
+      "rumoca-ir-ast": "The hierarchy level the binding was set on (MLS §8.6.2): the level of the modifier that set it, or this component's own level for a binding its declaration writes.",
+      "rumoca-ir-flat": "The model component hierarchy level the binding was set on (MLS §8.6.2)."
+    },
     "binding_source": {
       "rumoca-ir-ast": "Symbolic binding before evaluation for structural queries. Declarations and modifications retain their binding equation here when instantiation resolves a different value into `binding`. Flattening uses this source to preserve dependencies on changeable parent parameters."
     },
@@ -204,6 +217,15 @@
     "by_variable": {
       "rumoca-phase-structural": "Residual ordinals by the variables their walks compared against."
     },
+    "calculated": {
+      "rumoca-ir-solve": "Parameter storage slots of calculated parameters."
+    },
+    "call": {
+      "rumoca-ir-solve": "Index of the call (`PureCall` or `PureCallDirectional`) in the program."
+    },
+    "call_states": {
+      "rumoca-phase-solve": "The assigned states each issued call returned (#686), in its owner's state-output order; empty for an owner that carries none."
+    },
     "callee_provenance": {
       "rumoca-ir-solve": "Source span of the callee's call occurrence."
     },
@@ -211,10 +233,14 @@
       "rumoca-phase-solve": "Calls the scope computes whatever its inputs are, in walk order."
     },
     "carried": {
-      "rumoca-ir-dae": "The state is carried to the returned record, not checked here."
+      "rumoca-ir-dae": "The state is carried to the returned record, not checked here.",
+      "rumoca-phase-solve": "Which result leaves the owner returns as assigned states (#686); empty for every owner that carries none."
     },
     "carried_definitions": {
       "rumoca-ir-dae": "Definitions issued by a carried assigned-state action, increasing: each holds a value or its absence."
+    },
+    "carried_results": {
+      "rumoca-phase-solve": "The owner's carried states (#686): a `CarryAssigned` stores its value's states into the state outputs named here."
     },
     "causal_sequence": {
       "rumoca-phase-structural": "Causal solve order: `(equation, variable)` pairs solved in sequence once the tear variables are known."
@@ -242,6 +268,9 @@
     "checked": {
       "rumoca-phase-solve": "The checked block the functions belong to: what the GALEC oracle evaluates an expression of the block against."
     },
+    "checked_reads": {
+      "rumoca-phase-solve": "The own assertion slot of each checked read of a parameter that may arrive absent (#686)."
+    },
     "child": {
       "rumoca-ir-flat": "Child node."
     },
@@ -251,8 +280,14 @@
     "class_def_id": {
       "rumoca-ir-ast": "DefId of the class definition this instance was instantiated from."
     },
+    "class_file": {
+      "rumoca-ir-ast": "Source file of the instantiated class."
+    },
     "class_kind": {
       "rumoca-ir-ast": "Specialized class kind (model, record, connector, function, etc.)."
+    },
+    "class_name": {
+      "rumoca-ir-ast": "Qualified name of the class instantiated, after redeclarations."
     },
     "class_overrides": {
       "rumoca-ir-ast": "Active replaceable class/package redeclare overrides for this component instance. Keys are the DefIds of the redeclared local classes (e.g., `Medium`). Values retain the source alias text, effective target DefId, and the redeclare value component reference. Populated during instantiation so downstream phases can apply instance-specific package/class constants consistently (MLS §7.3)."
@@ -339,7 +374,8 @@
       "rumoca-ir-flat": "Structured component reference that produced this flattened variable. The rendered flat name is display/protocol data. Compiler logic that needs path structure or resolved identity should use this reference instead of reparsing `name`."
     },
     "components": {
-      "rumoca-ir-ast": "Instance data for components, keyed by their InstanceId."
+      "rumoca-ir-ast": "Instance data for components, keyed by their InstanceId.",
+      "rumoca-ir-solve": "The phasor's two operands when each is a visible scalar up to sign; `None` for an angle of operands that are not both visible scalars. The cosine of an angle is recorded only with its components."
     },
     "composed": {
       "rumoca-ir-solve": "Composed coordinates per (access, source), `None` when whole."
@@ -423,6 +459,15 @@
     "copy_of": {
       "rumoca-ir-solve": "The slot the output copies unchanged, when it is exactly one load."
     },
+    "count": {
+      "rumoca-ir-solve": "Width of the range."
+    },
+    "covered_clock_assertion_programs": {
+      "rumoca-ir-solve": "Error observations owned by an exact checked, scheduled RHS call."
+    },
+    "dae_mode": {
+      "rumoca-ir-solve": "The fmi-ls-dae DAE mode: the deployment exposes the algebraic variables and residuals of the component's DAE mode, so the component must have one."
+    },
     "dead": {
       "rumoca-ir-solve": "Operations that are neither planned nor emitted; empty when none is."
     },
@@ -439,6 +484,9 @@
       "rumoca-ir-dae": "The source `input`/`output` prefix. An exported `Input` or `Output` causality requires the same declared causality (SPEC_0040 DAE-C24).",
       "rumoca-ir-solve": "The declared prefix where it differs from `causality`; construction refuses one the exported causality already states."
     },
+    "declared_class": {
+      "rumoca-ir-ast": "Qualified name of the class the declaration names."
+    },
     "def_id": {
       "rumoca-ir-ast": "Resolved definition ID (populated by resolve phase). For simple type names, this is the DefId of the class being referenced. For qualified type names (e.g., `Medium.AbsolutePressure`), this may be the DefId of the first part if full resolution fails (partial resolution). Partial resolution indicates the name is valid but depends on a replaceable type parameter that will be resolved during instantiation (MLS §7.3)."
     },
@@ -447,6 +495,15 @@
     },
     "default_tolerance": {
       "rumoca-ir-solve": "Relative and absolute tolerance of the local error when the importer defines none (the FMI setup tolerance replaces it otherwise); equal to the native simulation's default tolerance."
+    },
+    "deferred_outputs": {
+      "rumoca-phase-solve": "The result outputs whose record assembles at least one carried field."
+    },
+    "deferred_results": {
+      "rumoca-phase-solve": "Result definitions whose record assembles a carried field: the owner stores their other fields after the body, never the whole record."
+    },
+    "defined_by": {
+      "rumoca-ir-solve": "Index of the operation that defines the range, read by the call alone."
     },
     "definite": {
       "rumoca-phase-solve": "Variables definitely written on every path so far (Startup's boundary saturation reads this)."
@@ -466,21 +523,31 @@
     "delay_time_rhs": {
       "rumoca-ir-solve": "Delay amount evaluated at the query time."
     },
+    "delays": {
+      "rumoca-phase-solve": "Delayed values already followed into their sources."
+    },
     "delta": {
       "rumoca-ir-solve": "The faithful wire delta of this plan against the primary system, issued once by [`ChartPlanDelta::diff`] at construction or kept from decoding."
     },
     "dependencies": {
-      "rumoca-ir-solve": "Per-output seed dependencies of each JVP program read so far; `None` when the program's dependencies are not derivable."
+      "rumoca-ir-solve": "The knowns the residual depends on; resolved when the mode is attached to its component. `None` where they are not derivable."
     },
     "dependents": {
       "rumoca-phase-solve": "Initialization definitions and numeric dependent bindings, ordered so each update follows the parameter definitions it reads."
+    },
+    "derivative_dependencies": {
+      "rumoca-ir-solve": "Per state, as an index of the component's variables: the knowns its derivative depends on; resolved when the mode is attached."
+    },
+    "derivative_reads": {
+      "rumoca-ir-solve": "What each state derivative scalar reads, by solver Y slot of its state; issued by the lowering."
     },
     "description": {
       "rumoca-ir-ast": "Optional declaration description string (`\"...\"` after component declaration).",
       "rumoca-ir-flat": "Optional declaration description string (`\"...\"` after declaration)."
     },
     "dimensions": {
-      "rumoca-ir-ast": "Array dimensions."
+      "rumoca-ir-ast": "Array dimensions.",
+      "rumoca-ir-solve": "Row-major dimensions of the owner; empty for a scalar equation."
     },
     "dims": {
       "rumoca-ir-ast": "Array dimensions (None means unknown size, e.g., from `:` subscript).",
@@ -524,7 +591,8 @@
     },
     "domain": {
       "rumoca-ir-dae": "The compact domain this transition iterates. A function body carries an optional domain because a body outside every loop has none. A loop capability is minted from the domain it was begun with, so it keeps that domain itself rather than reading the body's option back and asserting that a loop always has one.",
-      "rumoca-ir-flat": "Compact index domain in source binder declaration order."
+      "rumoca-ir-flat": "Compact index domain in source binder declaration order.",
+      "rumoca-phase-structural": "The family domain whose every point `value` is evaluated at, in the row-major element order of `target`; absent for a whole definition."
     },
     "dropped": {
       "rumoca-ir-solve": "Output slots whose stores are dead; empty when none is."
@@ -556,7 +624,8 @@
     },
     "elements": {
       "rumoca-ir-ast": "Public named elements with their interfaces (recursive).",
-      "rumoca-phase-solve": "Element facts, under guard conjunctions as for `under`."
+      "rumoca-phase-solve": "Element facts, under guard conjunctions as for `under`.",
+      "rumoca-phase-structural": "One definition per scalar, when the scalars come from separate rows (the matched rows of an array a `for` loop defines element by element)."
     },
     "else_branch": {
       "rumoca-ir-ast": "The else branch expression",
@@ -567,6 +636,9 @@
     },
     "empty": {
       "rumoca-ir-solve": "Issued from the operation rule and captured source witnesses."
+    },
+    "end": {
+      "rumoca-ir-solve": "A representable one-past value for the static domain."
     },
     "end_name_token": {
       "rumoca-ir-ast": "Token for the class name in \"end ClassName;\" (for rename support)"
@@ -672,6 +744,9 @@
     "expr": {
       "rumoca-ir-ast": "The modification expression."
     },
+    "extends": {
+      "rumoca-ir-ast": "Qualified names of the classes the instantiated class extends, transitively, in declaration order."
+    },
     "external": {
       "rumoca-ir-ast": "External function declaration (MLS §12.9). Only meaningful for function classes."
     },
@@ -703,7 +778,7 @@
       "rumoca-ir-ast": "Optional filter condition"
     },
     "final_": {
-      "rumoca-ir-ast": "True if the modification has `final` prefix (MLS §7.2.6)."
+      "rumoca-ir-ast": "The field does not allow a modification (`final`, by its declaration or an extends clause's modification): MLS 3.7 §12.6 makes it no input of the constructor; it keeps its binding."
     },
     "final_attributes": {
       "rumoca-ir-ast": "Set of attribute names that are marked as final (e.g., \"start\" if `final start = 1.0`) When a derived class tries to override these attributes, an error should be raised"
@@ -717,6 +792,9 @@
     "first_equation_index": {
       "rumoca-ir-flat": "First equation index in the corresponding flat equation vector."
     },
+    "first_output": {
+      "rumoca-ir-solve": "The expression's scalars in the attribute programs' outputs: one (for all elements) or one per element of the target."
+    },
     "first_row": {
       "rumoca-phase-structural": "First incidence row the family occupies. Published because the compact form names no individual equation, so a consumer checking that the blocks **partition** the equations has no other way to learn which rows this block accounts for. `origin` is a description and the two counts are a size; neither locates the family in the incidence."
     },
@@ -727,6 +805,9 @@
     "flow": {
       "rumoca-ir-ast": "Flow prefix (for connectors).",
       "rumoca-ir-flat": "Flow prefix."
+    },
+    "flush": {
+      "rumoca-ir-solve": "Held values stored before the operation runs."
     },
     "fold_guard_base": {
       "rumoca-phase-solve": "Prefix of `activation_path` already enforced by the owning compact fold. Nested folds materialize only guards introduced after this point."
@@ -740,6 +821,9 @@
     "formal_aliases": {
       "rumoca-phase-solve": "The formal-derivative application of the STRUCT-T02 quotient on the primary candidate, with every class it left unchanged; empty when the source basis is retained.",
       "rumoca-phase-structural": "The second, formal-derivative application of the quotient on the reduced candidate Solve lowering executes, when one exists."
+    },
+    "forward_to": {
+      "rumoca-ir-solve": "Per register: the slot a value computed only to be stored is computed straight into."
     },
     "from": {
       "rumoca-ir-ast": "Source state name."
@@ -805,11 +889,17 @@
     "guarded_jacobian_v": {
       "rumoca-ir-solve": "Program `i` differentiates guarded assignment `i`, output for output."
     },
+    "guarded_settle_replay": {
+      "rumoca-ir-solve": "The compact input snapshot for a clock whose inner settle can reuse a successful guarded pass at identical coordinates."
+    },
     "guarded_targets": {
       "rumoca-ir-solve": "Per guarded-assignment output, in program order: its target."
     },
     "guards": {
       "rumoca-phase-solve": "The branch guards the emitted fold runs under: a fold lowered inside one selected arm is not available to a sibling arm."
+    },
+    "has_default": {
+      "rumoca-ir-ast": "The field has a declared binding, which an omitted argument takes."
     },
     "has_explicit_binding": {
       "rumoca-ir-ast": "True if an explicit binding equation (= value) was provided in the declaration This distinguishes `constant Real c = 0;` (has_explicit_binding=true) from `constant Real c;` (has_explicit_binding=false, even though start may have a default)"
@@ -819,6 +909,9 @@
     },
     "has_unapplied_redeclare": {
       "rumoca-ir-ast": "A nested component redeclaration has not yet been applied by Instantiate. Descendant dimension facts must remain unknown until it is consumed."
+    },
+    "held": {
+      "rumoca-ir-solve": "For a deferred store operation, what replaces it; `None` renders the operation as it is."
     },
     "held_discretes": {
       "rumoca-phase-solve": "Whether the row reads an unsettled discrete it holds fixed."
@@ -870,6 +963,9 @@
     "inherited_members": {
       "rumoca-ir-ast": "Effective members contributed by resolved extends clauses. `InheritedMember::Ambiguous` records an ambiguous inherited name without choosing one base."
     },
+    "initial_algebraic_variables": {
+      "rumoca-ir-solve": "The initial algebraic variables `a_init`: the states with `initial = \"approx\"` and the algebraic variables, as indices of the component's variables; resolved when the mode is attached."
+    },
     "initial_algorithm_keyword": {
       "rumoca-ir-ast": "Token for \"initial algorithm\" keyword (if present)"
     },
@@ -908,11 +1004,20 @@
     "inline_calls": {
       "rumoca-phase-structural": "STRUCT-T10(b): source call nodes replaced by their substituted body."
     },
+    "inline_of": {
+      "rumoca-ir-solve": "Per register: the index of the operation printed at its one use."
+    },
     "inner": {
       "rumoca-ir-ast": "True if declared with 'inner' prefix (provides instance to outer references)"
     },
     "inner_outer_to_parent_inner": {
       "rumoca-ir-ast": "Mapping from inner-outer component paths to their parent inner paths (MLS §5.4). When a component is declared `inner outer` (e.g., `inner outer StateGraphRoot stateGraphRoot`), it bridges two scopes: it serves as `inner` for children and as `outer` referencing the parent. Same-level connections involving the `inner outer` component should redirect to the parent's inner for flow equation scoping (e.g., `makeProduct.stateGraphRoot` → `stateGraphRoot`)."
+    },
+    "input": {
+      "rumoca-ir-solve": "Index of the input in the call's `input_starts`."
+    },
+    "input_derivatives": {
+      "rumoca-phase-structural": "Inputs that get a derivative input `der(u)`."
     },
     "input_scalar_names": {
       "rumoca-ir-solve": "One name and shape per input declaration; scalar names are derived."
@@ -954,6 +1059,9 @@
     },
     "interval_counter": {
       "rumoca-ir-flat": "Interval counter (clocked Integer expression)."
+    },
+    "intervals": {
+      "rumoca-ir-solve": "The Integer interval of each register, by register index."
     },
     "intervals_since_event": {
       "rumoca-ir-solve": "Intervals begun since the latest state event."
@@ -1061,6 +1169,12 @@
     "last_event": {
       "rumoca-ir-solve": "Time of each indicator's latest state event."
     },
+    "layout": {
+      "rumoca-ir-solve": "The solver Y and parameter scalar counts of the storage layout the mode was lowered for."
+    },
+    "leaves": {
+      "rumoca-phase-solve": "Every result leaf in result-layout order: its value or state index."
+    },
     "ledger": {
       "rumoca-phase-solve": "The exact facts known about registers (a literal value, an exact Integer value, the operand a register negates), the owner of every allocated range, and the register budget."
     },
@@ -1068,7 +1182,7 @@
       "rumoca-ir-solve": "Per output, the work of its slice so far."
     },
     "level": {
-      "rumoca-ir-ast": "Optional assertion level (AssertionLevel.error or .warning).",
+      "rumoca-ir-ast": "The model component hierarchy level this modification was written on: 1 for a modifier in the top-level model, one more for each component level below it (MLS §8.6.2). Every constructor takes it, so a modification cannot enter the environment without one, and it is carried unchanged as the modification is shifted down to its target.",
       "rumoca-ir-flat": "Optional assertion level expression."
     },
     "lhs_pattern": {
@@ -1095,6 +1209,9 @@
     },
     "loaded": {
       "rumoca-ir-solve": "Slots some running operation loads; empty when every slot is."
+    },
+    "loaded_slots": {
+      "rumoca-ir-solve": "The slot of every load, in operation order."
     },
     "local": {
       "rumoca-ir-ast": "Whether this reference starts with a `.` (local lookup)."
@@ -1210,6 +1327,9 @@
     "modifications": {
       "rumoca-ir-ast": "Component modifications (e.g., R=10 in `Resistor R1(R=10)`) Maps parameter name to its modified value expression"
     },
+    "modifiers": {
+      "rumoca-ir-ast": "The modifiers written on the declaration, in source order."
+    },
     "n_equations": {
       "rumoca-phase-structural": "Number of equations in the analyzed system."
     },
@@ -1217,7 +1337,7 @@
       "rumoca-phase-structural": "Number of unknowns in the analyzed system."
     },
     "name": {
-      "rumoca-ir-ast": "The parameter name token (with source location)",
+      "rumoca-ir-ast": "The modified element as written (`bound`, `x.start`); empty when the modifier names none.",
       "rumoca-ir-flat": "Globally unique variable name."
     },
     "name_map": {
@@ -1364,7 +1484,7 @@
     "outputs": {
       "rumoca-ir-ast": "Output variables being assigned (for `(a, b) := func(x)` style calls)",
       "rumoca-ir-flat": "Output variables (left-hand side variables).",
-      "rumoca-phase-solve": "Declarations with the `Output` role."
+      "rumoca-phase-solve": "One per carried result leaf, result-layout order."
     },
     "overdetermined_type": {
       "rumoca-ir-flat": "Reference to the overdetermined type."
@@ -1393,6 +1513,9 @@
     "owner_operand_extra": {
       "rumoca-ir-dae": "Extra target packed operands produced by owner replays (three per model owner, two per function owner)."
     },
+    "p": {
+      "rumoca-ir-solve": "Per parameter storage slot: the input or parameter."
+    },
     "package_constant_ambiguities": {
       "rumoca-ir-flat": "Package constants read by declaration identity alone while two or more packages expose them with different values (MLS 3.7 section 7.3): the value used is the last exposure recorded, which may not be the package the read meant. Reported as a warning, never used for semantics."
     },
@@ -1401,6 +1524,12 @@
     },
     "packed_value_counts": {
       "rumoca-ir-dae": "Packed scalar width of every value type, derived once at freeze."
+    },
+    "parameter": {
+      "rumoca-ir-solve": "The DAE name of the parameter, where the expression is one."
+    },
+    "parameter_attributes": {
+      "rumoca-ir-solve": "The parameter-dependent attributes of the component's variables (com.yacoda.fmi-ls-param-attr), exported by the same target."
     },
     "parameter_branch_selections": {
       "rumoca-ir-ast": "If-equations whose branch instantiation selected by evaluating component references (SPEC_0040 DAE-C22).",
@@ -1412,7 +1541,11 @@
     "parameter_nominals": {
       "rumoca-phase-solve": "The declared `nominal` of each `fixed = false` parameter scalar the projection solves, keyed by P-slot index (MLS §4.8.1)."
     },
+    "parameter_states": {
+      "rumoca-phase-solve": "The states of each parameter that may arrive absent (#686), one per leaf: its reads go through them, checked or forwarded."
+    },
     "parameters": {
+      "rumoca-ir-ast": "The parameters and constants that are direct members of the instance.",
       "rumoca-ir-solve": "Parameter storage indices an event writes: discrete values, relation and condition memory, `pre` copies, and clock activation lanes.",
       "rumoca-phase-solve": "Parameter slots a projection unknown defines (`fixed = false`)."
     },
@@ -1431,6 +1564,9 @@
     "partial_derivative": {
       "rumoca-ir-ast": "Partial-derivative definition `f = der(g, u1, ...)` (MLS §12.7.2). A class carrying this has no body of its own: its meaning is the derivative of `g`, never `g` itself."
     },
+    "partial_root": {
+      "rumoca-ir-dae": "Set when the root class is declared `partial` (MLS §4.6). The class compiles and is classified, but it is not a simulation model, so Solve lowering refuses it (`EL008`)."
+    },
     "parts": {
       "rumoca-ir-ast": "The parts of the reference (e.g., `a.b.c` has 3 parts)."
     },
@@ -1441,7 +1577,7 @@
       "rumoca-ir-solve": "Passes followed."
     },
     "path": {
-      "rumoca-ir-ast": "The full path being imported."
+      "rumoca-ir-ast": "Instance path of the member, e.g. `d[2].bound` (display only)."
     },
     "pending": {
       "rumoca-phase-structural": "Expressions whose derivative is still to be followed."
@@ -1453,7 +1589,10 @@
       "rumoca-ir-solve": "Tick `k` is `(phase_numerator + k * period_numerator) / denominator`."
     },
     "phasor": {
-      "rumoca-ir-solve": "For a scalar whose defining equation makes it the angle of a phasor, or the cosine of that angle, the phasor's component scalars; `None` for every other visible scalar."
+      "rumoca-ir-solve": "For a scalar whose defining equation makes it the angle of a phasor, or the cosine of that angle, that fact; `None` for every other visible scalar."
+    },
+    "physical": {
+      "rumoca-ir-dae": "Declared physical attributes of the source declaration."
     },
     "pinned": {
       "rumoca-ir-ast": "Declarations an outer modification already gave a value.",
@@ -1469,7 +1608,8 @@
       "rumoca-ir-solve": "The positional reading of `sources` every executor uses: where each position reads its value, the side an exact zero takes, and the relation memory a crossing reseeds (SPEC_0044 ME-EVENT-005)."
     },
     "point": {
-      "rumoca-ir-solve": "The integer map-point register of a `MappedPrimal` check only."
+      "rumoca-ir-solve": "The integer map-point register of a `MappedPrimal` check only.",
+      "rumoca-phase-structural": "Row-major point of `domain` at which `value` gives the coordinate's first scalar; scalar `i` is `value` at point `point + i`."
     },
     "point_count": {
       "rumoca-phase-structural": "Number of domain points the family covers."
@@ -1512,6 +1652,9 @@
     },
     "primary_reconstructed_scalar": {
       "rumoca-phase-solve": "Scalar the primary basis reconstructs (its Dependent coordinate)."
+    },
+    "print_layout": {
+      "rumoca-ir-solve": "What a C printer reads beside the program, built on first use; see [`print_layout::PrintLayout`]."
     },
     "priority": {
       "rumoca-ir-ast": "Priority of this transition (MLS §17.1: \"priority >= 1\"). Lower number = higher priority. Default: 1",
@@ -1608,11 +1751,17 @@
     "reads": {
       "rumoca-ir-solve": "Composed relations per (argument register, access)."
     },
+    "reads_parameters": {
+      "rumoca-ir-solve": "Whether the expression reads parameters; otherwise it is constant."
+    },
     "real_eighths": {
       "rumoca-ir-dae": "Eighths, so the payload is a dyadic rational. The Real payload is deliberately not an arbitrary double. The workspace builds `serde_json` without its `float_roundtrip` feature (root `Cargo.toml` asks only for `preserve_order`), and its default number parser can land one ULP away from the correctly rounded value: reading back `-122.50221691932535` yields the neighbouring double, whose own shortest form is `-122.50221691932536`. That is a payload-fidelity defect of the name-tagged codec, not an ordinal defect — `bincode` carries the eight raw bytes and is unaffected — so this harness draws Reals from the domain both codecs represent exactly and leaves the defect to be fixed where it lives, in the workspace dependency declaration."
     },
     "real_free": {
       "rumoca-phase-solve": "The functions whose evaluation involves no Real value at any depth (see `real_free_functions`)."
+    },
+    "record_constructors": {
+      "rumoca-ir-ast": "MLS 3.7 §12.6: each record class's constructor inputs, in order, from the record's effective components. Instantiation issues it for every record class of the tree, so a later phase binds a constructor call by reading it rather than walking the record again."
     },
     "record_field_prefixes": {
       "rumoca-ir-dae": "Per record type, the running sum of its field packed widths (one entry past the last field), derived once at freeze; `None` for a non-record or a record whose layout does not fit."
@@ -1632,8 +1781,14 @@
     "redeclare": {
       "rumoca-ir-ast": "True if the modification is a redeclaration (MLS §7.3)."
     },
+    "redeclare_modifiers": {
+      "rumoca-ir-ast": "A modifier of the declaration is a `redeclare`."
+    },
     "redeclare_target_def_id": {
       "rumoca-ir-ast": "Resolved inherited class slot replaced by this declaration (MLS §7.3). This is semantic identity, not a same-spelling heuristic. It is populated by name resolution after the containing class's extends graph is available."
+    },
+    "redeclared": {
+      "rumoca-ir-ast": "The instantiated class differs from the declared class."
     },
     "redeclared_by_modification": {
       "rumoca-ir-ast": "True once an `extends` modification has redeclared this inherited component (MLS §7.3, `extends Base(redeclare C a[2])`). This records the redeclaration's presence. Type and dimension application are separate from other component prefixes and modifiers."
@@ -1662,6 +1817,9 @@
     "refresh_profile": {
       "rumoca-phase-solve": "The execution family the model is lowered for."
     },
+    "regions": {
+      "rumoca-ir-solve": "For each operation: the flows of its region bodies, analysed under the intervals of their captures and binders: a map one; a fold its transition, then its predicate when it has one; a conditional or an assigned conditional two, true then false; an assertion its message."
+    },
     "register_listed_twice": {
       "rumoca-ir-solve": "Whether the last reader lists the register more than once."
     },
@@ -1674,6 +1832,9 @@
     },
     "removed_edges": {
       "rumoca-ir-flat": "Edges removed from the spanning tree (will use equalityConstraint)."
+    },
+    "repeatable_guarded_rhs": {
+      "rumoca-ir-solve": "The clocked RHS reads the same coordinate on each inner settle pass. Keep settling derived equations without reevaluating the guarded RHS."
     },
     "report": {
       "rumoca-phase-structural": "Every class the quotient considered: those it collapsed, and those it left unchanged with the reason. Read from the plan the quotient applied."
@@ -1696,6 +1857,9 @@
     },
     "residual_equations": {
       "rumoca-phase-structural": "Residual equation labels, one per tear variable."
+    },
+    "residual_owners": {
+      "rumoca-ir-solve": "The number of leading owners that are residuals; the others are initial equations."
     },
     "residual_rows": {
       "rumoca-ir-solve": "Residual rows forming the reduced Newton system driven to zero over the tear variables. A subset of the block's `rows`."
@@ -1730,6 +1894,10 @@
     "role": {
       "rumoca-ir-solve": "`search`, `announced_time`, or `static`.",
       "rumoca-phase-structural": "How the runtime must enforce it."
+    },
+    "root_class_span": {
+      "rumoca-ir-ast": "Where the root class is declared (its name token), when the source has one: the span a refusal of the root class points at.",
+      "rumoca-ir-flat": "Where the root class is declared (its name token), when the source has one: the span a refusal of the root class points at."
     },
     "root_description": {
       "rumoca-ir-ast": "Optional description string from the root class declaration."
@@ -1785,6 +1953,9 @@
     "safety": {
       "rumoca-ir-solve": "`safety` of `factor = safety * err^exponent`."
     },
+    "same_as": {
+      "rumoca-ir-solve": "Per register: the register whose storage an `update_element` writes in place, resolved to the root of a chain of such updates."
+    },
     "same_tick_definitions": {
       "rumoca-phase-solve": "Exact same-tick definitions (SOLVE-C57), derived once per DAE. Program granularity consults it while lowering, and the issued order replays it."
     },
@@ -1793,6 +1964,7 @@
     },
     "scalar_count": {
       "rumoca-ir-flat": "Number of scalar equations this represents (MLS §8.4). For array equations like `x[n] = expr`, this is n. For scalar equations, this is 1. Used for balance checking per MLS §4.7.",
+      "rumoca-ir-solve": "Number of scalars, the product of `dimensions`.",
       "rumoca-phase-solve": "The number of scalar columns; the names live in the layout bindings."
     },
     "scalar_storable": {
@@ -1832,11 +2004,17 @@
     "seed_rows": {
       "rumoca-ir-solve": "Discrete equation rows seeded before the first algebraic refresh, in issued dependency order (initial_seed_rows.rs), with their P targets."
     },
+    "seeded_clock_literals": {
+      "rumoca-ir-solve": "Literals to restore when a host can write the entire parameter vector."
+    },
     "seeds": {
       "rumoca-ir-solve": "Seed index of each slot over `[solver-y | parameter]`."
     },
     "select": {
       "rumoca-phase-structural": "`StateSelect` as declared, which decides whether the reduction is even allowed to consider demoting this member (MLS 3.6 §4.8.9)."
+    },
+    "served": {
+      "rumoca-ir-solve": "Whether a register is already served without a temporary (`alias_of`, `forward_to` or `same_as`)."
     },
     "sets": {
       "rumoca-ir-flat": "All connection sets, indexed by a representative variable name."
@@ -1858,9 +2036,6 @@
     },
     "single_pass": {
       "rumoca-ir-solve": "Compiler certificate that one ordered clocked pass is the complete event iteration for this model. False keeps the standard fixed point."
-    },
-    "single_settle": {
-      "rumoca-ir-solve": "The same issued partition is acyclic, so one discrete settle pass is the complete fixed point; false keeps the standard settle loop."
     },
     "sites": {
       "rumoca-ir-solve": "Static `Call` operations in the caller's body, regions included."
@@ -1956,6 +2131,7 @@
     "span": {
       "rumoca-ir-ast": "Exact source range of the complete call, including delimiters.",
       "rumoca-ir-flat": "Where the constant was read, when the read carries a source location.",
+      "rumoca-ir-solve": "Source span of the equation that owns the residual.",
       "rumoca-phase-structural": "Producer source span for rejection diagnostics."
     },
     "spans": {
@@ -1975,6 +2151,9 @@
       "rumoca-ir-flat": "Start value attribute.",
       "rumoca-phase-structural": "The `start` attribute as written, or `None` when the declaration omits it and takes the MLS 3.6 §4.8 Real default of zero."
     },
+    "start_confidence": {
+      "rumoca-ir-dae": "How confident the `start` is as a guess (MLS §8.6.2), scalarized as `fixed` is: empty when nothing writes a start, so a default stands in for one; a single value broadcasts over every element; otherwise one value per element, which a generated coordinate vector needs because each of its elements carries the start of a different declaration."
+    },
     "start_has_each": {
       "rumoca-ir-ast": "True if the start modifier has `each` prefix (for array components)"
     },
@@ -1984,17 +2163,27 @@
     "start_is_modification": {
       "rumoca-ir-ast": "True if start value is from a modification (start=x), false if from binding (= x)"
     },
+    "start_origin": {
+      "rumoca-ir-ast": "Where the start attribute was written (MLS §8.6.2): the level of the modifier that set it, this component's own level for a start its declaration writes, or the type. `None` when nothing writes a start.",
+      "rumoca-ir-flat": "Where the start was written (MLS §8.6.2); `None` when the declaration writes no start and `start` holds only a default."
+    },
     "starts": {
       "rumoca-ir-solve": "`starts[i]` is the first scalar ordinal of `runs[i]`."
     },
     "state": {
       "rumoca-phase-structural": "Whether each variable ordinal is declared a continuous state."
     },
+    "state_arguments": {
+      "rumoca-ir-solve": "Assigned states handed to the owner, in its state-input order (#686): whether each forwarded record field was written."
+    },
     "state_coordinate": {
       "rumoca-ir-solve": "For a scalar of a generated state that a reduced state selection integrates, the source scalar it equals; `None` for every other visible scalar, each of which is its own declaration."
     },
     "state_coordinates": {
       "rumoca-phase-structural": "The integrated aggregate state of a formal state candidate and the source scalar each of its scalars equals, naming variables of `view`; `None` for every system no formal selection finalized."
+    },
+    "state_destinations": {
+      "rumoca-ir-solve": "Assigned states the owner returns, in its state-output order."
     },
     "state_jacobian": {
       "rumoca-ir-solve": "The state Jacobian `d(der)/d(states)`, derived from `derivative` through the algebraic projection ([`StructuralPattern::derive_state_jacobian`])."
@@ -2006,6 +2195,9 @@
       "rumoca-ir-ast": "State selection hint.",
       "rumoca-ir-flat": "State selection hint."
     },
+    "state_start_confidence": {
+      "rumoca-phase-solve": "How confident each state scalar's start is as a guess, keyed by Y-slot index (MLS §8.6.2); a state whose declaration gives no start has no entry."
+    },
     "statement": {
       "rumoca-ir-ast": "The statement from the AST."
     },
@@ -2014,7 +2206,7 @@
     },
     "states": {
       "rumoca-ir-ast": "States in this state machine.",
-      "rumoca-ir-solve": "The state domain every index was proven against.",
+      "rumoca-ir-solve": "The assigned states the owner returned (#686), in its state-output order.",
       "rumoca-phase-solve": "Declarations with the `State` role."
     },
     "status_bindings": {
@@ -2073,6 +2265,9 @@
     "summaries": {
       "rumoca-phase-solve": "What a call can do (faults, effects), callee first."
     },
+    "surface": {
+      "rumoca-ir-solve": "Bitwise parameter history used to recognize repeats during event iteration."
+    },
     "synchronize": {
       "rumoca-ir-ast": "Whether to synchronize with sub-state machines of the target state. Default: false"
     },
@@ -2090,7 +2285,7 @@
     },
     "target": {
       "rumoca-ir-ast": "The target being modified (e.g., \"x\" or \"x.start\")",
-      "rumoca-ir-solve": "Solver-Y index the step assigns.",
+      "rumoca-ir-solve": "The target variable, by index of the component's variables.",
       "rumoca-phase-solve": "The algebraic variable whose every scalar the family defines."
     },
     "target_expression": {
@@ -2222,11 +2417,17 @@
       "rumoca-ir-solve": "Projection blocks whose own unknowns a relation under `noEvent` switches, with no root to localize it (SPEC_0044 ME-EVENT-008, ES016). Construction warns about each; a projection of such a block that fails is a typed fold of the relation, never a generic failure.",
       "rumoca-phase-solve": "ES016 facts: blocks whose own unknowns a `noEvent` relation switches."
     },
+    "unread": {
+      "rumoca-ir-solve": "Per register: whether the C reads it."
+    },
     "unresolved": {
       "rumoca-ir-ast": "Names of modification targets the hierarchy does not resolve: every constant of such a name may be modified, so none is read at its declared value."
     },
     "unrolled": {
       "rumoca-ir-solve": "Per operation: the pass count when it is a loop emitted unrolled."
+    },
+    "unset": {
+      "rumoca-ir-solve": "Per solver Y slot of any other FMI variable: that variable."
     },
     "unused_captures": {
       "rumoca-ir-solve": "The captures of each running conditional that neither arm loads, by operation."
@@ -2260,7 +2461,10 @@
     },
     "value": {
       "rumoca-ir-ast": "The expression value of the modification. This is the resolved/evaluated form used for semantic checks during instantiation (e.g., conditional component activation).",
-      "rumoca-phase-structural": "Signed terms whose sum is the stated value."
+      "rumoca-phase-structural": "The coordinate's value, or its first scalar's when `elements` is set."
+    },
+    "value_inputs": {
+      "rumoca-phase-solve": "The owner's value inputs: every input leaf of a parameter that is not absent. An absent parameter is a state input only, so no caller has a value to pass for a field the executed path may not have written."
     },
     "value_parameter_indices": {
       "rumoca-ir-solve": "Runtime-managed P slot receiving the delayed value for each row."
@@ -2294,6 +2498,9 @@
     "variable_declarations": {
       "rumoca-ir-solve": "Canonical typed DAE declarations in the same dense identity order."
     },
+    "variable_declared_type_names": {
+      "rumoca-ir-flat": "The class each variable was declared with, before resolving short-class aliases (e.g. `Modelica.Units.SI.Force` where `variable_type_names` holds `Real`); absent for a built-in type. Descriptive metadata."
+    },
     "variable_final_flags": {
       "rumoca-ir-flat": "Flat-output `final` qualifier flags keyed by variable name (MLS §7.2.6). When present and true, codegen should emit `final` before the declaration prefix."
     },
@@ -2311,7 +2518,8 @@
       "rumoca-ir-flat": "Declared flat-output type name for each variable (e.g., Boolean, Integer, MyEnum). Keys match `variables` and values preserve resolved type identity for rendering."
     },
     "variables": {
-      "rumoca-ir-flat": "Variables in this sub-partition and their owning source occurrences."
+      "rumoca-ir-flat": "Variables in this sub-partition and their owning source occurrences.",
+      "rumoca-ir-solve": "Indices of the component's variables, ascending."
     },
     "violated": {
       "rumoca-ir-solve": "Whether a register or output the classification proved present was absent: the sharing declines as a whole."
@@ -2344,7 +2552,7 @@
       "rumoca-phase-structural": "`wrap(u) = ext(u)`: a Modelica body that reaches an impure callee."
     },
     "y": {
-      "rumoca-ir-solve": "Solver-Y length; the point occupies slots `0..y`."
+      "rumoca-ir-solve": "Per solver Y slot: the state or algebraic variable an importer sets."
     },
     "y_indices": {
       "rumoca-ir-solve": "Solver-Y indices of the block's unknowns."
@@ -2462,6 +2670,18 @@
         "type_def_id": "DefId of the component's type class (e.g., for `RealInput u`, this is the DefId of RealInput). None for built-in types (Real, Integer, Boolean, String). Populated during name resolution, used by instantiate phase for O(1) type lookup.",
         "type_id": "Type of this component, resolved during type checking. None when first parsed, populated during type checking."
       },
+      "ComponentProvenance": {
+        "class_file": "Source file of the instantiated class.",
+        "class_name": "Qualified name of the class instantiated, after redeclarations.",
+        "class_overrides": "Replaceable classes inside the instance are selected differently from their declarations.",
+        "declared_class": "Qualified name of the class the declaration names.",
+        "extends": "Qualified names of the classes the instantiated class extends, transitively, in declaration order.",
+        "modifiers": "The modifiers written on the declaration, in source order.",
+        "parameters": "The parameters and constants that are direct members of the instance.",
+        "path": "Instance path, e.g. `plant.sub` or `d[2]` (display only).",
+        "redeclare_modifiers": "A modifier of the declaration is a `redeclare`.",
+        "redeclared": "The instantiated class differs from the declared class."
+      },
       "ComponentRefPart": {
         "def_id": "Exact declaration reached by this segment. Resolve fills static paths; Instantiate fills segments deferred across replaceable-class boundaries before constructing instance IR."
       },
@@ -2553,6 +2773,7 @@
         "attribute_source_scopes": "Lexical scopes where attribute modifiers were written, keyed by attribute name (`start`, `min`, `max`, `nominal`).",
         "binding": "Binding equation value (resolved).",
         "binding_from_modification": "True if binding came from a modification rather than declaration.",
+        "binding_level": "The hierarchy level the binding was set on (MLS §8.6.2): the level of the modifier that set it, or this component's own level for a binding its declaration writes.",
         "binding_source": "Symbolic binding before evaluation for structural queries. Declarations and modifications retain their binding equation here when instantiation resolves a different value into `binding`. Flattening uses this source to preserve dependencies on changeable parent parameters.",
         "binding_source_scope": "Lexical scope where a modification-derived binding was written. Used during flattening to qualify symbolic modifier references according to MLS §7.2.4 without path-depth heuristics.",
         "causality": "Causality (input, output, or default).",
@@ -2588,6 +2809,7 @@
         "quantity": "Quantity string attribute.",
         "source_location": "Source location of the component declaration that created this instance.",
         "start": "Start value attribute.",
+        "start_origin": "Where the start attribute was written (MLS §8.6.2): the level of the modifier that set it, this component's own level for a start its declaration writes, or the type. `None` when nothing writes a start.",
         "state_select": "State selection hint.",
         "stream": "Stream prefix (for connectors).",
         "type_def_id": "DefId of the declared component type when available from resolve phase. Builtin types typically do not have a DefId.",
@@ -2619,6 +2841,8 @@
         "is_partial": "True if the root model is declared with the `partial` keyword. MLS §4.7: Partial models are incomplete and shouldn't be balance-checked.",
         "next_id": "Number of occurrence identities allocated so far. Allocation is one-based because `InstanceId::UNSET` reserves zero, so this is also the last identity handed out.",
         "outer_prefix_to_inner": "Mapping from outer-prefixed paths to their corresponding inner paths (MLS §5.4). When an outer component `initialStep.stateGraphRoot` references inner `stateGraphRoot`, equations/connections using the outer prefix are redirected to the inner path.",
+        "record_constructors": "MLS 3.7 §12.6: each record class's constructor inputs, in order, from the record's effective components. Instantiation issues it for every record class of the tree, so a later phase binds a constructor call by reading it rather than walking the record again.",
+        "root_class_span": "Where the root class is declared (its name token), when the source has one: the span a refusal of the root class points at.",
         "root_description": "Optional description string from the root class declaration.",
         "synthesized_inner_messages": "Diagnostic messages attached to synthesized inner classes (MLS §5.4). Populated from each synthesized class's `missingInnerMessage` annotation when present, so the synthesized-inner warning can surface the class author's own guidance instead of a generic notice.",
         "synthesized_inners": "Names of inner declarations synthesized during instantiation retry (MLS §5.4). Populated when `outer` components had no matching `inner` and automatic synthesis succeeded.",
@@ -2667,12 +2891,20 @@
       "ModificationValue": {
         "each": "True if the modification has `each` prefix.",
         "final_": "True if the modification has `final` prefix.",
+        "level": "The model component hierarchy level this modification was written on: 1 for a modifier in the top-level model, one more for each component level below it (MLS §8.6.2). Every constructor takes it, so a modification cannot enter the environment without one, and it is carried unchanged as the modification is shifted down to its target.",
         "source": "Optional source expression before eager resolution. When present, this preserves the symbolic modifier form (`k = parentK`) so downstream flat-output generation can keep parameter propagation relationships instead of hard-coding evaluated defaults.",
         "source_scope": "Optional lexical scope where the modifier expression was written. MLS §7.2.4: component modifications are evaluated in the scope where the modification appears, which may differ from the modified component's scope.",
         "value": "The expression value of the modification. This is the resolved/evaluated form used for semantic checks during instantiation (e.g., conditional component activation)."
       },
+      "ModifierProvenance": {
+        "name": "The modified element as written (`bound`, `x.start`); empty when the modifier names none."
+      },
       "Name": {
         "def_id": "Resolved definition ID (populated by resolve phase). For simple type names, this is the DefId of the class being referenced. For qualified type names (e.g., `Medium.AbsolutePressure`), this may be the DefId of the first part if full resolution fails (partial resolution). Partial resolution indicates the name is valid but depends on a replaceable type parameter that will be resolved during instantiation (MLS §7.3)."
+      },
+      "ParameterProvenance": {
+        "name": "Member name (`bound`).",
+        "path": "Instance path of the member, e.g. `d[2].bound` (display only)."
       },
       "PartialDerivative": {
         "function": "The differentiated function, looked up as in a short class definition.",
@@ -2680,6 +2912,11 @@
       },
       "QualifiedName": {
         "parts": "Sequence of (name, subscripts) pairs."
+      },
+      "RecordConstructorInput": {
+        "final_": "The field does not allow a modification (`final`, by its declaration or an extends clause's modification): MLS 3.7 §12.6 makes it no input of the constructor; it keeps its binding.",
+        "has_default": "The field has a declared binding, which an omitted argument takes.",
+        "name": "The field's name."
       },
       "Scope": {
         "imports": "Imports in this scope (MLS §13.2).",
@@ -2748,7 +2985,8 @@
       },
       "Dae": {
         "active_discrete_scalar_count": "DAE-owned derived metric: discrete coordinate scalars referenced by the finalized checked expression graph.",
-        "external_tables": "Loaded native table descriptors (MLS §12.9.7 ExternalObject handles) that the constructor fold produced, keyed by the opaque integer id each handle parameter binds to. The solver interpolates these with its native table operators instead of calling foreign C code."
+        "external_tables": "Loaded native table descriptors (MLS §12.9.7 ExternalObject handles) that the constructor fold produced, keyed by the opaque integer id each handle parameter binds to. The solver interpolates these with its native table operators instead of calling foreign C code.",
+        "partial_root": "Set when the root class is declared `partial` (MLS §4.6). The class compiles and is classified, but it is not a simulation model, so Solve lowering refuses it (`EL008`)."
       },
       "DiscreteValueOwnerEntry": {
         "observed": "The targets are unread observations of a continuous-time definition, evaluated at every output point (SPEC_0022 EXPR-012)."
@@ -2812,7 +3050,9 @@
         "declared_causality": "The source `input`/`output` prefix. An exported `Input` or `Output` causality requires the same declared causality (SPEC_0040 DAE-C24).",
         "display_unit": "The declared `displayUnit` attribute (MLS §4.9.3.1): the unit a tool presents the value in, distinct from the `unit` it is computed in.",
         "enumeration": "The declaration of the enumeration type of an enumeration variable (MLS §4.9.5), so a consumer that exposes the variable names its literals.",
-        "evaluable": "A `final` or `Evaluate=true` parameter or constant whose declaration binding is evaluable (MLS §4.5, §18.6; SPEC_0040 STRUCT-T10)."
+        "evaluable": "A `final` or `Evaluate=true` parameter or constant whose declaration binding is evaluable (MLS §4.5, §18.6; SPEC_0040 STRUCT-T10).",
+        "physical": "Declared physical attributes of the source declaration.",
+        "start_confidence": "How confident the `start` is as a guess (MLS §8.6.2), scalarized as `fixed` is: empty when nothing writes a start, so a default stands in for one; a single value broadcasts over every element; otherwise one value per element, which a generated coordinate vector needs because each of its elements carries the start of a different declaration."
       },
       "WireIds": {
         "next_wire_expression": "Emitted-record cursor over `wire.expressions.nodes`. It trails `expressions.len()` (the source-ordinal cursor) by six for every replayed model owner.",
@@ -2936,11 +3176,13 @@
         "predefined_types": "Exact canonical identities for predefined scalar types.",
         "record_instances": "Resolved record containers retained for record-equation lowering. Record fields remain the authoritative Flat variables. This table only preserves the compact type identity discarded when containers expand.",
         "record_types": "Resolved field layout for each record declaration used by an instance. This is type metadata, not callable-function reachability. Record equations use it to preserve one tensor equation per declared field.",
+        "root_class_span": "Where the root class is declared (its name token), when the source has one: the span a refusal of the root class points at.",
         "structured_equations": "Structured source equation families for regular equations.",
         "top_level_connectors": "Names of public top-level components whose class type is `connector` (MLS §4.7). Per MLS §4.7, only flow variables in top-level public connector components count toward the local equation size for balance checking. Components of type `model` or `block` (like Delta in transformers) are NOT interface connectors even if they contain connectors internally.",
         "top_level_input_components": "Names of public top-level components declared with `input` causality. Fields of these components (e.g., `state.phase` from `input Record state`) are external inputs and should NOT be promoted to algebraic unknowns, unlike sub-component inputs from type interfaces (MLS §4.4.2.2).",
         "top_level_output_components": "Public top-level components declared with `output` causality. Their record fields inherit the public interface prefix under MLS §4.4.2.2, independently of their runtime role (SPEC_0040 DAE-C24).",
         "type_ids_by_def_id": "Exact nominal type identity keyed by resolved declaration provenance.",
+        "variable_declared_type_names": "The class each variable was declared with, before resolving short-class aliases (e.g. `Modelica.Units.SI.Force` where `variable_type_names` holds `Real`); absent for a built-in type. Descriptive metadata.",
         "variable_final_flags": "Flat-output `final` qualifier flags keyed by variable name (MLS §7.2.6). When present and true, codegen should emit `final` before the declaration prefix.",
         "variable_type_names": "Declared flat-output type name for each variable (e.g., Boolean, Integer, MyEnum). Keys match `variables` and values preserve resolved type identity for rendering.",
         "variables": "All variables with globally unique names.",
@@ -2995,6 +3237,7 @@
       "Variable": {
         "binding": "Binding equation value.",
         "binding_from_modification": "True if binding came from a modification rather than declaration.",
+        "binding_level": "The model component hierarchy level the binding was set on (MLS §8.6.2).",
         "causality": "Causality (input, output, or empty).",
         "component_ref": "Structured component reference that produced this flattened variable. The rendered flat name is display/protocol data. Compiler logic that needs path structure or resolved identity should use this reference instead of reparsing `name`.",
         "connected": "True if this variable is used in connection equations.",
@@ -3020,6 +3263,7 @@
         "quantity": "Quantity string attribute.",
         "source_span": "Source span for the component declaration that produced this flat variable.",
         "start": "Start value attribute.",
+        "start_origin": "Where the start was written (MLS §8.6.2); `None` when the declaration writes no start and `start` holds only a default.",
         "state_select": "State selection hint.",
         "stream": "Stream prefix.",
         "type_id": "Reference to the type in the TypeTable.",
@@ -3103,6 +3347,7 @@
         "work": "The operations followed passes of this owner's derivation may still walk; see [`FOLLOWED_WORK_BUDGET`]."
       },
       "ContinuousRefreshOwners": {
+        "accepted_step_assertions": "The closure the unclocked error-assertion conditions read: what an accepted integrator step settles to check them (MLS §8.3.7).",
         "native_assignment": "The stateless native value schedule or why the problem has none; `None` until [`issue_native_assignment_schedule`] runs."
       },
       "ContinuousSolveArtifacts": {
@@ -3124,6 +3369,9 @@
       "Declaration": {
         "local_budget_bytes": "The most bytes of simultaneously live register values the target may keep in non-memory locals at a program point. Live values beyond it are placed in explicit workspace cells. A register costs its scalar count times its element size: binary64 and Integer 8, binary32 4, Boolean 8. Required by version two, with no default.",
         "max_call_partition_operations": "The most root operations one issued call partition may hold. Regions stay atomic and each partition retains one root frame; this bounds neither expanded instructions nor frame bytes. Required by version two; absence decodes so a version one file reaches the migration refusal."
+      },
+      "DeferredStores": {
+        "end": "Held values stored at the end of the program."
       },
       "Defined": {
         "ranges": "Written ranges `(start, len)`, in program order."
@@ -3179,14 +3427,57 @@
         "projected": "Output cells already projected. Projecting a cell evaluates every input relation's guards, and the family and the views it captured never change, so each cell is projected once however many registers, walk operations, or consumers reach it. The other families select their sources arithmetically and retain no cells."
       },
       "FaultFlow": {
-        "pass_lanes": "For a loop operation: the exactness of the operations of one pass."
+        "intervals": "The Integer interval of each register, by register index.",
+        "pass_lanes": "For a loop operation: the exactness of the operations of one pass.",
+        "regions": "For each operation: the flows of its region bodies, analysed under the intervals of their captures and binders: a map one; a fold its transition, then its predicate when it has one; a conditional or an assigned conditional two, true then false; an assertion its message."
+      },
+      "FmiAttribute": {
+        "target": "The target variable, by index of the component's variables."
+      },
+      "FmiAttributeInput": {
+        "first_output": "The expression's scalars in the attribute programs' outputs: one (for all elements) or one per element of the target.",
+        "parameter": "The DAE name of the parameter, where the expression is one.",
+        "reads_parameters": "Whether the expression reads parameters; otherwise it is constant.",
+        "target": "The DAE name of the target variable."
       },
       "FmiCCodegenView": {
         "binding_execution": "Whole-program evaluation and lifecycle-specific commits share one owner.",
+        "dae_mode": "The fmi-ls-dae DAE mode of the component, or why it has none.",
         "discrete_order": "The evaluation orders of the parameter-determined discrete rows.",
         "state_reinitializations": "Per published declaration: whether a source event may reset its state.",
         "update_levels": "The dependency levels of the parameter bindings.",
         "update_order": "The dependency order of the parameter-binding programs."
+      },
+      "FmiComponent": {
+        "dae_mode": "The fmi-ls-dae DAE mode lowered from the same prepared DAE, or why there is none."
+      },
+      "FmiDaeDependencies": {
+        "variables": "Indices of the component's variables, ascending."
+      },
+      "FmiDaeMode": {
+        "algebraic_names": "Names of the DAE variables that are the algebraic variables `a`.",
+        "algebraic_variables": "The algebraic variables, as indices of the component's variables; resolved when the mode is attached to its component.",
+        "derivative_dependencies": "Per state, as an index of the component's variables: the knowns its derivative depends on; resolved when the mode is attached.",
+        "derivative_reads": "What each state derivative scalar reads, by solver Y slot of its state; issued by the lowering.",
+        "initial_algebraic_variables": "The initial algebraic variables `a_init`: the states with `initial = \"approx\"` and the algebraic variables, as indices of the component's variables; resolved when the mode is attached.",
+        "layout": "The solver Y and parameter scalar counts of the storage layout the mode was lowered for.",
+        "parameter_attributes": "The parameter-dependent attributes of the component's variables (com.yacoda.fmi-ls-param-attr), exported by the same target.",
+        "reads": "What each output of `programs` reads.",
+        "residual_owners": "The number of leading owners that are residuals; the others are initial equations."
+      },
+      "FmiDaeReads": {
+        "p": "Parameter storage slots.",
+        "y": "Solver Y slots."
+      },
+      "FmiDaeResidual": {
+        "dependencies": "The knowns the residual depends on; resolved when the mode is attached to its component. `None` where they are not derivable.",
+        "dimensions": "Row-major dimensions of the owner; empty for a scalar equation.",
+        "first_output": "Ordinal of the first scalar of this residual in the programs' outputs.",
+        "scalar_count": "Number of scalars, the product of `dimensions`.",
+        "span": "Source span of the equation that owns the residual."
+      },
+      "FmiDeploymentCapabilities": {
+        "dae_mode": "The fmi-ls-dae DAE mode: the deployment exposes the algebraic variables and residuals of the component's DAE mode, so the component must have one."
       },
       "FmiEventIndicatorInventory": {
         "plan": "The positional reading of `sources` every executor uses: where each position reads its value, the side an exact zero takes, and the relation memory a crossing reseeds (SPEC_0044 ME-EVENT-005)."
@@ -3196,6 +3487,9 @@
         "enumeration": "The declaration of the enumeration type of an `Enumeration` declaration (MLS §4.9.5).",
         "evaluable": "A parameter whose value is fixed at translation (MLS §4.5, §18.3).",
         "text_start": "The literal start of each scalar of a `String` declaration."
+      },
+      "FoldLimit": {
+        "end": "A representable one-past value for the static domain."
       },
       "Followed": {
         "execution_reads": "Issued for a whole body only. Inside a followed pass of a region they are not consulted: the operation that owns the region already reads every capture and its control (see `execution_reads`).",
@@ -3248,10 +3542,19 @@
         "update_rhs": "Explicit assignments evaluated rather than solved.",
         "update_targets": "The coordinate each `update_rhs` program writes, in program order."
       },
+      "Inlining": {
+        "served": "Whether a register is already served without a temporary (`alias_of`, `forward_to` or `same_as`)."
+      },
       "JacobianStructure": {
         "column_rows": "The immutable pattern's rows per column, derived only when a consumer needs the coordinate view. Clone keeps the established owned-cache behavior: an initialized view is copied; an unused view stays unused.",
         "column_slots": "`column_rows` bound to `compact`: per column, each listed row's slot. `None` when some listed entry has no slot in the compact layout.",
         "compact": "Compact storage layout shared by every matrix in this pattern."
+      },
+      "Knowns": {
+        "calculated": "Parameter storage slots of calculated parameters.",
+        "p": "Per parameter storage slot: the input or parameter.",
+        "unset": "Per solver Y slot of any other FMI variable: that variable.",
+        "y": "Per solver Y slot: the state or algebraic variable an importer sets."
       },
       "LanePrograms": {
         "dependencies": "Per-output seed dependencies of each JVP program read so far; `None` when the program's dependencies are not derivable."
@@ -3265,6 +3568,10 @@
       },
       "ModeReads": {
         "model": "The problem and artifacts the visited blocks belong to."
+      },
+      "OpDeferral": {
+        "flush": "Held values stored before the operation runs.",
+        "held": "For a deferred store operation, what replaces it; `None` renders the operation as it is."
       },
       "OutputReads": {
         "columns": "Solver-Y columns the output itself reads.",
@@ -3284,6 +3591,12 @@
         "targets": "Per requested output, its store and stored register.",
         "whole": "The work of the whole program, which a declined output weighs."
       },
+      "PassedCallInput": {
+        "call": "Index of the call (`PureCall` or `PureCallDirectional`) in the program.",
+        "count": "Width of the range.",
+        "defined_by": "Index of the operation that defines the range, read by the call alone.",
+        "input": "Index of the input in the call's `input_starts`."
+      },
       "PeriodicClock": {
         "activation": "The hidden parameter that reads 1 while this clock ticks.",
         "phase_numerator": "Tick `k` is `(phase_numerator + k * period_numerator) / denominator`."
@@ -3294,8 +3607,14 @@
       "PreParamBinding": {
         "clock_schedule": "Owning periodic clock for MLS §16 `previous()` history. `None` denotes ordinary Modelica `pre()` history and is committed after every event. A scheduled binding is committed only when this clock ticks, so unrelated roots and other clocks cannot advance its history."
       },
+      "Program": {
+        "forward_to": "Registers already computed straight into a slot."
+      },
       "ProgramBuilder": {
         "map": "Program register to the segment register holding its value."
+      },
+      "ProgramCall": {
+        "states": "The assigned states the owner returned (#686), in its state-output order."
       },
       "ProjectionJacobianApplication": {
         "compact": "The compact storage order of the block pattern every placement addresses."
@@ -3340,11 +3659,13 @@
         "action_clock_lanes": "The time events the component announces and stops at. The activation parameter of each clock-owned assertion program.",
         "condition_memories": "The parameters actions read at their event-entry value.",
         "condition_memory_rows": "Per discrete output: whether it is a condition memory, the rows initialization seeds with `pre` following the current value.",
+        "covered_clock_assertion_programs": "Error observations owned by an exact checked, scheduled RHS call.",
         "discrete_input_runs": "Source storage runs of discrete-valued external inputs. A discrete-time input changes only at events (MLS §4.5), so a change the importer makes between Co-Simulation steps is an event at the next step's first instant.",
         "discrete_targets": "Per discrete output: its parameter target.",
         "entry": "Event-entry storage for the C projection of this profile.",
         "entry_pre_rows": "Per discrete output: whether its `pre` reads the event-entry value in every pass (`DiscreteEventPreMode::EventEntry`). Every other row, a `Fixed` one included, reads the event entry in the first pass and the previous pass after it, as the pre lanes advance.",
         "guarded_clocks": "Per guarded-assignment output: the periodic clock that owns it, which gates it to that clock's ticks and to the first pass of an event.",
+        "guarded_settle_replay": "The compact input snapshot for a clock whose inner settle can reuse a successful guarded pass at identical coordinates.",
         "guarded_targets": "Per guarded-assignment output, in program order: its target.",
         "iteration_lanes": "The pre bindings (indices into `pre_bindings`) an event pass advances and whose settlement ends the iteration.",
         "observation_reads_y": "Whether an observation row reads a solver coordinate, so the algebraic refresh and the rows alternate until they agree.",
@@ -3352,13 +3673,15 @@
         "pre_bindings": "Destination and source of every pre binding, in binding order.",
         "pre_commit_needs_snapshot": "Parameter-backed pre reads that alias a destination require the pre-commit snapshot to preserve simultaneous history assignment.",
         "pulse_rows": "Pulse-memory outputs and their checked producing programs. Only these programs are evaluated when the event releases its clock pulses.",
+        "repeatable_guarded_rhs": "The clocked RHS reads the same coordinate on each inner settle pass. Keep settling derived equations without reevaluating the guarded RHS.",
         "root_neighborhoods": "Per root output: the outputs reading a coordinate it reads, itself included (ME-EVENT-008 mode search).",
         "roots": "Per root output: whether and how it is evaluated in Event Mode.",
         "runtime_targets": "Targets of the runtime assignments and of the post-commit assignments, in output order.",
         "schedule": "The event iteration schedule the component walks (ME-EVENT-006).",
         "seed_rows": "Discrete equation rows seeded before the first algebraic refresh, in issued dependency order (initial_seed_rows.rs), with their P targets.",
+        "seeded_clock_literals": "Literals to restore when a host can write the entire parameter vector.",
         "single_pass": "Compiler certificate that one ordered clocked pass is the complete event iteration for this model. False keeps the standard fixed point.",
-        "single_settle": "The same issued partition is acyclic, so one discrete settle pass is the complete fixed point; false keeps the standard settle loop."
+        "surface": "Bitwise parameter history used to recognize repeats during event iteration."
       },
       "ScalarEventRoot": {
         "algebraic_dependent": "Whether the relation memory is refreshed from the algebraic coordinate after the event commit.",
@@ -3443,7 +3766,12 @@
         "continuation": "An early-exit predicate over the carried tuple, the captures and the binder values of the pass about to run, evaluated before each pass; the first false value ends the loop with the current tuple (MLS §11.2.3). The producer proves that every skipped pass would leave the tuple unchanged, so the domain stays the static capacity while a run-time bound such as `i <= n` decides how many passes execute.",
         "indices": "Scalar Integer registers containing one-based Modelica coordinates.",
         "origin": "Zero-based checked IR origin.",
-        "point": "The integer map-point register of a `MappedPrimal` check only."
+        "point": "The integer map-point register of a `MappedPrimal` check only.",
+        "state_arguments": "Assigned states handed to the owner, in its state-input order (#686): whether each forwarded record field was written.",
+        "state_destinations": "Assigned states the owner returns, in its state-output order."
+      },
+      "SolvePhasor": {
+        "components": "The phasor's two operands when each is a visible scalar up to sign; `None` for an angle of operands that are not both visible scalars. The cosine of an angle is recorded only with its components."
       },
       "SolveProgramRegion": {
         "broadcast_input": "The input slot the body stores unchanged as its one output, issued at construction (see [`Self::broadcast_input`])."
@@ -3459,11 +3787,18 @@
         "starts": "`starts[i]` is the first scalar ordinal of `runs[i]`."
       },
       "SolveVariableMeta": {
-        "phasor": "For a scalar whose defining equation makes it the angle of a phasor, or the cosine of that angle, the phasor's component scalars; `None` for every other visible scalar.",
+        "phasor": "For a scalar whose defining equation makes it the angle of a phasor, or the cosine of that angle, that fact; `None` for every other visible scalar.",
         "state_coordinate": "For a scalar of a generated state that a reduced state selection integrates, the source scalar it equals; `None` for every other visible scalar, each of which is its own declaration."
       },
       "StagedRefreshStep": {
         "seed_rows": "The seed rows, whose targets [`projection_seed_rescue_targets`] restores when a seed is unavailable."
+      },
+      "StorageLayout": {
+        "forward_to": "Per register: the slot a value computed only to be stored is computed straight into.",
+        "inline_of": "Per register: the index of the operation printed at its one use.",
+        "loaded_slots": "The slot of every load, in operation order.",
+        "same_as": "Per register: the register whose storage an `update_element` writes in place, resolved to the root of a chain of such updates.",
+        "unread": "Per register: whether the C reads it."
       },
       "StructuredDiscreteUpdate": {
         "node_index": "Absolute index into [`DiscreteSolveSystem::structured_rhs`] nodes."
@@ -3513,6 +3848,9 @@
         "source": "The step's tangent is `-b / a`: `b` the row's tangent with the target held, `a` the coefficient of the target, taken from the last lane, which seeds the target alone.",
         "target": "Solver-Y index the step assigns."
       },
+      "TypedProgram": {
+        "print_layout": "What a C printer reads beside the program, built on first use; see [`print_layout::PrintLayout`]."
+      },
       "TypedProgramBuilder": {
         "map_body": "Whether this builder is a map body, the only scope that may map a finite check.",
         "numbered_values": "Whether repeated scalar computations share a register; a replayed wire keeps every recorded register."
@@ -3546,8 +3884,18 @@
       },
       "CalleeInterface": {
         "assertion_slots": "Every call-scoped assertion output after the result leaves, in owner output order: the owner's own predicates, its own message values, then each nested call's complete slot tuple.",
+        "carried": "Which result leaves the owner returns as assigned states (#686); empty for every owner that carries none.",
         "recursive": "Whether an invocation can enter a SOLVE-C62 recursive group, whose body no caller may expand in place.",
         "scalar_storable": "Whether this function and every function it transitively calls reads only Integer values scalar row storage holds exactly and converts no Real to an Integer, derived once when the owner is registered."
+      },
+      "CarriedStates": {
+        "deferred_outputs": "The result outputs whose record assembles at least one carried field.",
+        "inputs": "One per leaf of every parameter that may arrive absent, parameter order.",
+        "leaves": "Every result leaf in result-layout order: its value or state index.",
+        "outputs": "One per carried result leaf, result-layout order.",
+        "parameters": "Each absent parameter's ordinal and its range of state inputs.",
+        "value_inputs": "The owner's value inputs: every input leaf of a parameter that is not absent. An absent parameter is a state input only, so no caller has a value to pass for a field the executed path may not have written.",
+        "values": "Each carried (conditional, value) and its range of state outputs."
       },
       "Case": {
         "lowers": "Whether the typed program accepts the expression; an out-of-range constant subscript is refused at construction instead."
@@ -3599,6 +3947,9 @@
         "definite": "Variables definitely written on every path so far (Startup's boundary saturation reads this).",
         "slots": "The method's slots, at a method's top level only: block slots then locals. A region has none and reads only captured values."
       },
+      "EnvironmentRequirements": {
+        "assigned_parameters": "Parameters that may arrive absent, read in the region: their assigned states cross the region boundary as state captures (#686)."
+      },
       "EventUpdate": {
         "event_clock": "The MLS §16.3 event clock whose tick guards this update, if any."
       },
@@ -3607,14 +3958,16 @@
       },
       "ExpressionLowerer": {
         "assertion_slots": "Kind of each entry of `predicate_values`, in owner output order.",
+        "call_states": "The assigned states each issued call returned (#686), in its owner's state-output order; empty for an owner that carries none.",
+        "carried_results": "The owner's carried states (#686): a `CarryAssigned` stores its value's states into the state outputs named here.",
+        "checked_reads": "The own assertion slot of each checked read of a parameter that may arrive absent (#686).",
+        "deferred_results": "Result definitions whose record assembles a carried field: the owner stores their other fields after the body, never the whole record.",
         "eager": "Eagerly demanded calls and correlated conditionals not yet issued.",
         "fold_parameters": "Exact DAE assignment-group membership for demand-ordered definitions.",
         "function_values": "Values of the function's construction-issued SSA definitions. The key is the definition identity the DAE issued, not the assigned value alone: one function value owns a distinct definition for every redefinition, for a loop's entry parameter, and for a loop's output. Keying by definition is what lets a read name the exact reaching definition, so a demand that arrives before its defining statement was lowered resolves that definition instead of an unrelated live value.",
         "implied_guards": "The tests the early-exit predicate of the fold whose body this is names. A conditional statement whose guard consists of them is always taken.",
+        "parameter_states": "The states of each parameter that may arrive absent (#686), one per leaf: its reads go through them, checked or forwarded.",
         "totality": "Whether each expression evaluates without failure or effect (see `total_conditionals`)."
-      },
-      "FoldIteration": {
-        "assertions": "Assertion slots of calls the iterations reach, carried after the targets (see [`FoldAssertions`])."
       },
       "FoldTransition": {
         "continuation": "A bounded `while` fold's predicate over the carried state.",
@@ -3641,6 +3994,7 @@
       },
       "InitialIncidence": {
         "algebraics": "Algebraic coordinates already expanded, including coupled-loop members.",
+        "delays": "Delayed values already followed into their sources.",
         "expanded": "State derivatives already followed, so a derivative that reads itself through its own defining row terminates.",
         "substituted": "Parameter bindings already followed, so a diamond is walked once."
       },
@@ -3654,7 +4008,8 @@
       },
       "InitializationUnknownSpace": {
         "parameter_nominals": "The declared `nominal` of each `fixed = false` parameter scalar the projection solves, keyed by P-slot index (MLS §4.8.1).",
-        "settled_discretes": "Discrete coordinates (by variable index) whose MLS §8.6 initial value is a definition reading only `time`, inputs, given states, parameters the projection does not solve, and other such coordinates. The runtime applies those definitions before every projection pass, so the projection reads them, and their `pre` storage, as known values."
+        "settled_discretes": "Discrete coordinates (by variable index) whose MLS §8.6 initial value is a definition reading only `time`, inputs, given states, parameters the projection does not solve, and other such coordinates. The runtime applies those definitions before every projection pass, so the projection reads them, and their `pre` storage, as known values.",
+        "state_start_confidence": "How confident each state scalar's start is as a guess, keyed by Y-slot index (MLS §8.6.2); a state whose declaration gives no start has no entry."
       },
       "LoweredClocks": {
         "variable_triggers": "The event clock, and its tick condition, of every variable an event clock owns."
@@ -3774,6 +4129,9 @@
         "text": "The installed renderer's text for the equation that owns this row, if one is installed: [`set_equation_renderer`]'s for a residual equation, [`set_family_renderer`]'s for a structured family.",
         "unknowns": "Column indices of the unknowns this row mentions, ascending."
       },
+      "CausalSeed": {
+        "domain": "The family domain whose every point `value` is evaluated at, in the row-major element order of `target`; absent for a whole definition."
+      },
       "ClockCoincidence": {
         "coincident_pairs": "Cross-identity pairs proved coincident, stored as `(low, high)`."
       },
@@ -3805,6 +4163,12 @@
       },
       "DifferentialStructure": {
         "invariant_columns": "Columns whose coordinate is a parameter-constant algebraic. Their offset is pinned to zero and their derivatives are always available as the zero constant, so a differentiated equation that reads one never raises its order."
+      },
+      "ExactDefinition": {
+        "domain": "Structured domain whose binders `value` reads, if any.",
+        "elements": "One definition per scalar, when the scalars come from separate rows (the matched rows of an array a `for` loop defines element by element).",
+        "point": "Row-major point of `domain` at which `value` gives the coordinate's first scalar; scalar `i` is `value` at point `point + i`.",
+        "value": "The coordinate's value, or its first scalar's when `elements` is set."
       },
       "ExpressionRebuilder": {
         "inline_calls": "STRUCT-T10(b): source call nodes replaced by their substituted body.",
@@ -3889,7 +4253,8 @@
         "structural": "Structural matching and BLT analysis issued while this exact finalized DAE was admitted by structural preparation."
       },
       "RebuildRequest": {
-        "inert_states": "STRUCT-T04: states declared algebraic whose derivative reads rebuild as zero."
+        "inert_states": "STRUCT-T04: states declared algebraic whose derivative reads rebuild as zero.",
+        "input_derivatives": "Inputs that get a derivative input `der(u)`."
       },
       "ReductionEvent": {
         "scope": "Which application of the quotient left the class unchanged."

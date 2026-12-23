@@ -1,5 +1,5 @@
 {
-  "schema_version": 93,
+  "schema_version": 97,
   "layout": {
     "bindings": {
       "x": {
@@ -219,7 +219,7 @@
             ],
             "program_spans": [
               {
-                "source": 7901817617377633324,
+                "source": "7901817617377633324",
                 "start": 1559,
                 "end": 1569
               }
@@ -289,7 +289,7 @@
             ],
             "program_spans": [
               {
-                "source": 7901817617377633324,
+                "source": "7901817617377633324",
                 "start": 1559,
                 "end": 1569
               }
@@ -524,17 +524,17 @@
             ],
             "program_spans": [
               {
-                "source": 7901817617377633324,
+                "source": "7901817617377633324",
                 "start": 1522,
                 "end": 1532
               },
               {
-                "source": 7901817617377633324,
+                "source": "7901817617377633324",
                 "start": 1536,
                 "end": 1555
               },
               {
-                "source": 7901817617377633324,
+                "source": "7901817617377633324",
                 "start": 1573,
                 "end": 1606
               }
@@ -724,6 +724,21 @@
         "value_stages": [],
         "causal_solution_certified": true
       },
+      "accepted_step_assertions": {
+        "simultaneous_plan": {
+          "blocks": []
+        },
+        "simultaneous_block_indices": [],
+        "value_projection_plan": {
+          "blocks": []
+        },
+        "rows": [],
+        "causal_seed_rows": [],
+        "static_causal_seed_rows": [],
+        "dynamic_causal_seed_rows": [],
+        "value_stages": [],
+        "causal_solution_certified": true
+      },
       "clock_events": []
     }
   },
@@ -763,7 +778,7 @@
             ],
             "program_spans": [
               {
-                "source": 7901817617377633324,
+                "source": "7901817617377633324",
                 "start": 1334,
                 "end": 1345
               }

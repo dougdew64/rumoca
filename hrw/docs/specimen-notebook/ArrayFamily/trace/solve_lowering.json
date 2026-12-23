@@ -1,5 +1,5 @@
 {
-  "schema_version": 93,
+  "schema_version": 97,
   "layout": {
     "bindings": {
       "x": {
@@ -16,7 +16,7 @@
     },
     "shape_spans": {
       "x": {
-        "source": 5408464780212017865,
+        "source": "5408464780212017865",
         "start": 1514,
         "end": 1520
       }
@@ -86,7 +86,7 @@
               "binders": [
                 {
                   "provenance": {
-                    "Source": 100
+                    "Source": "14237962886098983928"
                   },
                   "id": 0,
                   "display_name": "i",
@@ -143,7 +143,7 @@
               "scalar_fallback": "Exact"
             },
             "span": {
-              "source": 5408464780212017865,
+              "source": "5408464780212017865",
               "start": 1558,
               "end": 1559
             }
@@ -199,6 +199,21 @@
         "causal_solution_certified": true
       },
       "event": {
+        "simultaneous_plan": {
+          "blocks": []
+        },
+        "simultaneous_block_indices": [],
+        "value_projection_plan": {
+          "blocks": []
+        },
+        "rows": [],
+        "causal_seed_rows": [],
+        "static_causal_seed_rows": [],
+        "dynamic_causal_seed_rows": [],
+        "value_stages": [],
+        "causal_solution_certified": true
+      },
+      "accepted_step_assertions": {
         "simultaneous_plan": {
           "blocks": []
         },

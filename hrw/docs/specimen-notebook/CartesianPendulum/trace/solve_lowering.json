@@ -1,5 +1,5 @@
 {
-  "schema_version": 93,
+  "schema_version": 97,
   "layout": {
     "bindings": {
       "$state_coordinates": {
@@ -100,7 +100,7 @@
     },
     "shape_spans": {
       "$state_coordinates": {
-        "source": 14621390840147601926,
+        "source": "14621390840147601926",
         "start": 418,
         "end": 424
       }
@@ -1084,52 +1084,52 @@
             ],
             "program_spans": [
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 630,
                 "end": 641
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 645,
                 "end": 656
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 660,
                 "end": 685
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 689,
                 "end": 722
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 726,
                 "end": 747
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 630,
                 "end": 641
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 645,
                 "end": 656
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 726,
                 "end": 747
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 726,
                 "end": 747
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 418,
                 "end": 424
               }
@@ -1977,52 +1977,52 @@
             ],
             "program_spans": [
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 630,
                 "end": 641
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 645,
                 "end": 656
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 660,
                 "end": 685
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 689,
                 "end": 722
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 726,
                 "end": 747
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 630,
                 "end": 641
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 645,
                 "end": 656
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 726,
                 "end": 747
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 726,
                 "end": 747
               },
               {
-                "source": 14621390840147601926,
+                "source": "14621390840147601926",
                 "start": 418,
                 "end": 424
               }
@@ -2098,7 +2098,7 @@
               "scalar_fallback": "Exact"
             },
             "span": {
-              "source": 14621390840147601926,
+              "source": "14621390840147601926",
               "start": 418,
               "end": 424
             }
@@ -3285,6 +3285,21 @@
         "value_stages": [],
         "causal_solution_certified": true
       },
+      "accepted_step_assertions": {
+        "simultaneous_plan": {
+          "blocks": []
+        },
+        "simultaneous_block_indices": [],
+        "value_projection_plan": {
+          "blocks": []
+        },
+        "rows": [],
+        "causal_seed_rows": [],
+        "static_causal_seed_rows": [],
+        "dynamic_causal_seed_rows": [],
+        "value_stages": [],
+        "causal_solution_certified": true
+      },
       "clock_events": []
     },
     "reduced_chart_set": {
@@ -3366,7 +3381,7 @@
                     [
                       9,
                       {
-                        "source": 14621390840147601926,
+                        "source": "14621390840147601926",
                         "start": 373,
                         "end": 379
                       }
@@ -3510,7 +3525,7 @@
                       "scalar_fallback": "Exact"
                     },
                     "span": {
-                      "source": 14621390840147601926,
+                      "source": "14621390840147601926",
                       "start": 373,
                       "end": 379
                     }
@@ -4158,6 +4173,27 @@
                 "causal_solution_certified": true
               },
               "event": {
+                "simultaneous_blocks": {
+                  "Replace": []
+                },
+                "simultaneous_block_indices": {
+                  "Replace": []
+                },
+                "value_projection_blocks": {
+                  "Replace": []
+                },
+                "rows": {
+                  "Replace": []
+                },
+                "causal_seed_rows": [],
+                "static_causal_seed_rows": [],
+                "dynamic_causal_seed_rows": [],
+                "value_stages": {
+                  "Replace": []
+                },
+                "causal_solution_certified": true
+              },
+              "accepted_step_assertions": {
                 "simultaneous_blocks": {
                   "Replace": []
                 },

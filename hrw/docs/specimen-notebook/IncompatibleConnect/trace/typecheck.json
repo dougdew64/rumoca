@@ -6,7 +6,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 5617290238699501581,
+          "source": "5617290238699501581",
           "start": 1721,
           "end": 1727
         },
@@ -14,12 +14,12 @@
           {
             "ident": "a",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1721,
               "end": 1727
             },
             "subs": [],
-            "def_id": 99
+            "def_id": "3032116331439744294"
           }
         ]
       },
@@ -38,13 +38,13 @@
         "end_column": 9,
         "start": 1721,
         "end": 1727,
-        "source": 5617290238699501581
+        "source": "5617290238699501581"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 10,
       "type_name": "PinA",
-      "type_def_id": 101,
+      "type_def_id": "6754337566112460594",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -95,7 +95,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 5617290238699501581,
+          "source": "5617290238699501581",
           "start": 1591,
           "end": 1597
         },
@@ -103,22 +103,22 @@
           {
             "ident": "a",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1591,
               "end": 1597
             },
             "subs": [],
-            "def_id": 99
+            "def_id": "3032116331439744294"
           },
           {
             "ident": "v",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1591,
               "end": 1597
             },
             "subs": [],
-            "def_id": 103
+            "def_id": "7101953838153469569"
           }
         ]
       },
@@ -141,13 +141,13 @@
         "end_column": 11,
         "start": 1591,
         "end": 1597,
-        "source": 5617290238699501581
+        "source": "5617290238699501581"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 11,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -180,13 +180,13 @@
               "end_column": 0,
               "start": 0,
               "end": 0,
-              "source": 0
+              "source": "0"
             },
             "token_number": 0,
             "token_type": 0
           },
           "span": {
-            "source": 5617290238699501581,
+            "source": "5617290238699501581",
             "start": 1591,
             "end": 1597
           }
@@ -225,7 +225,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 5617290238699501581,
+          "source": "5617290238699501581",
           "start": 1608,
           "end": 1614
         },
@@ -233,22 +233,22 @@
           {
             "ident": "a",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1608,
               "end": 1614
             },
             "subs": [],
-            "def_id": 99
+            "def_id": "3032116331439744294"
           },
           {
             "ident": "i",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1608,
               "end": 1614
             },
             "subs": [],
-            "def_id": 104
+            "def_id": "7101928549386020716"
           }
         ]
       },
@@ -271,13 +271,13 @@
         "end_column": 16,
         "start": 1608,
         "end": 1614,
-        "source": 5617290238699501581
+        "source": "5617290238699501581"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 11,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -310,13 +310,13 @@
               "end_column": 0,
               "start": 0,
               "end": 0,
-              "source": 0
+              "source": "0"
             },
             "token_number": 0,
             "token_type": 0
           },
           "span": {
-            "source": 5617290238699501581,
+            "source": "5617290238699501581",
             "start": 1608,
             "end": 1614
           }
@@ -355,7 +355,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 5617290238699501581,
+          "source": "5617290238699501581",
           "start": 1731,
           "end": 1737
         },
@@ -363,12 +363,12 @@
           {
             "ident": "b",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1731,
               "end": 1737
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "3032115231928116083"
           }
         ]
       },
@@ -387,13 +387,13 @@
         "end_column": 9,
         "start": 1731,
         "end": 1737,
-        "source": 5617290238699501581
+        "source": "5617290238699501581"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 12,
       "type_name": "PinB",
-      "type_def_id": 102,
+      "type_def_id": "6754336466600832383",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -444,7 +444,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 5617290238699501581,
+          "source": "5617290238699501581",
           "start": 1698,
           "end": 1704
         },
@@ -452,22 +452,22 @@
           {
             "ident": "b",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1698,
               "end": 1704
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "3032115231928116083"
           },
           {
             "ident": "v",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1698,
               "end": 1704
             },
             "subs": [],
-            "def_id": 105
+            "def_id": "5152866068007268284"
           }
         ]
       },
@@ -490,13 +490,13 @@
         "end_column": 11,
         "start": 1698,
         "end": 1704,
-        "source": 5617290238699501581
+        "source": "5617290238699501581"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 11,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -529,13 +529,13 @@
               "end_column": 0,
               "start": 0,
               "end": 0,
-              "source": 0
+              "source": "0"
             },
             "token_number": 0,
             "token_type": 0
           },
           "span": {
-            "source": 5617290238699501581,
+            "source": "5617290238699501581",
             "start": 1698,
             "end": 1704
           }
@@ -573,7 +573,7 @@
     "3": {
       "instance_id": 3,
       "owner_component_id": 2,
-      "class_def_id": 101,
+      "class_def_id": "6754337566112460594",
       "qualified_name": {
         "parts": [
           [
@@ -606,7 +606,7 @@
     "7": {
       "instance_id": 7,
       "owner_component_id": 6,
-      "class_def_id": 102,
+      "class_def_id": "6754336466600832383",
       "qualified_name": {
         "parts": [
           [
@@ -639,7 +639,7 @@
     "1": {
       "instance_id": 1,
       "owner_component_id": null,
-      "class_def_id": 98,
+      "class_def_id": "3486352008955551446",
       "qualified_name": {
         "parts": []
       },
@@ -676,7 +676,7 @@
           },
           "connector_type": null,
           "span": {
-            "source": 5617290238699501581,
+            "source": "5617290238699501581",
             "start": 1758,
             "end": 1759
           },
@@ -688,6 +688,11 @@
     }
   },
   "is_partial": false,
+  "root_class_span": {
+    "source": "5617290238699501581",
+    "start": 6,
+    "end": 25
+  },
   "class_type": "Model",
   "root_description": "Connects two structurally different connectors — DELIBERATELY BROKEN",
   "disabled_components": [],
@@ -714,14 +719,14 @@
     "12": 9
   },
   "type_ids_by_def_id": {
-    "1": 0,
-    "2": 1,
-    "3": 2,
-    "4": 3,
-    "6": 4,
-    "98": 7,
-    "101": 8,
-    "102": 9
+    "346638879791662762": 4,
+    "3486352008955551446": 7,
+    "6428995330539498168": 2,
+    "6539946174086453837": 3,
+    "6754336466600832383": 9,
+    "6754337566112460594": 8,
+    "11347299125693657990": 1,
+    "12318057861927693240": 0
   },
   "enumeration_type_roots": [
     5,
@@ -745,5 +750,6 @@
     }
   },
   "enumeration_types": [],
+  "record_constructors": {},
   "next_id": 8
 }

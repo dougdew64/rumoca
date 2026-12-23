@@ -3,27 +3,27 @@
     "n_eq": 97,
     "n_var": 97,
     "unknown_names": [
-      "src.i",
       "src.v",
       "src.p.v",
       "src.p.i",
       "src.n.v",
       "src.n.i",
-      "R.i",
+      "src.i",
       "R.v",
       "R.p.v",
       "R.p.i",
       "R.n.v",
       "R.n.i",
+      "R.i",
       "R.LossPower",
       "R.T_heatPort",
       "R.R_actual",
-      "der(L.i)",
       "L.v",
       "L.p.v",
       "L.p.i",
       "L.n.v",
       "L.n.i",
+      "der(L.i)",
       "emf.v",
       "emf.i",
       "der(emf.phi)",
@@ -136,7 +136,7 @@
         "equation": "f_x[3] (0 = p.i + n.i)",
         "id": "f_x[3]",
         "unknowns": [
-          5
+          4
         ],
         "equation_text": "0 = src.n.i - L.i",
         "owner": 3
@@ -145,7 +145,7 @@
         "equation": "f_x[4] (i = p.i)",
         "id": "f_x[4]",
         "unknowns": [
-          0
+          5
         ],
         "equation_text": "0 = src.i + L.i",
         "owner": 4
@@ -154,8 +154,8 @@
         "equation": "f_x[5] (v = p.v - n.v)",
         "id": "f_x[5]",
         "unknowns": [
-          1,
-          2
+          0,
+          1
         ],
         "equation_text": "0 = src.v - (src.p.v - 0)",
         "owner": 5
@@ -164,7 +164,7 @@
         "equation": "f_x[6] (v = V)",
         "id": "f_x[6]",
         "unknowns": [
-          1
+          0
         ],
         "equation_text": "0 = src.v - src.V",
         "owner": 6
@@ -173,7 +173,7 @@
         "equation": "f_x[7] (0 = p.i + n.i)",
         "id": "f_x[7]",
         "unknowns": [
-          9
+          8
         ],
         "equation_text": "0 = R.p.i - L.i",
         "owner": 7
@@ -182,7 +182,7 @@
         "equation": "f_x[8] (i = p.i)",
         "id": "f_x[8]",
         "unknowns": [
-          6
+          11
         ],
         "equation_text": "0 = R.i - L.i",
         "owner": 8
@@ -191,9 +191,9 @@
         "equation": "f_x[9] (v = p.v - n.v)",
         "id": "f_x[9]",
         "unknowns": [
-          2,
-          7,
-          10
+          1,
+          6,
+          9
         ],
         "equation_text": "0 = R.v - (src.p.v - R.n.v)",
         "owner": 9
@@ -221,7 +221,7 @@
         "equation": "f_x[12] (v = R_actual*i)",
         "id": "f_x[12]",
         "unknowns": [
-          7,
+          6,
           14
         ],
         "equation_text": "0 = R.v - R.R_actual*L.i",
@@ -231,7 +231,7 @@
         "equation": "f_x[13] (LossPower = v*i)",
         "id": "f_x[13]",
         "unknowns": [
-          7,
+          6,
           12
         ],
         "equation_text": "0 = R.LossPower - R.v*L.i",
@@ -241,7 +241,7 @@
         "equation": "f_x[14] (0 = p.i + n.i)",
         "id": "f_x[14]",
         "unknowns": [
-          20
+          19
         ],
         "equation_text": "0 = L.n.i + L.i",
         "owner": 14
@@ -250,7 +250,7 @@
         "equation": "f_x[15] (i = p.i)",
         "id": "f_x[15]",
         "unknowns": [
-          18
+          17
         ],
         "equation_text": "0 = L.p.i - L.i",
         "owner": 15
@@ -259,9 +259,9 @@
         "equation": "f_x[16] (v = p.v - n.v)",
         "id": "f_x[16]",
         "unknowns": [
-          10,
-          16,
-          19
+          9,
+          15,
+          18
         ],
         "equation_text": "0 = L.v - (R.n.v - L.n.v)",
         "owner": 16
@@ -271,7 +271,7 @@
         "id": "f_x[17]",
         "unknowns": [
           15,
-          16
+          20
         ],
         "equation_text": "0 = L.L*der(L.i) - L.v",
         "owner": 17
@@ -309,7 +309,7 @@
         "equation": "f_x[21] (v = p.v - n.v)",
         "id": "f_x[21]",
         "unknowns": [
-          19,
+          18,
           21
         ],
         "equation_text": "0 = emf.v - (L.n.v - 0)",
@@ -395,7 +395,7 @@
         "equation": "f_x[30] (p.v = 0)",
         "id": "f_x[30]",
         "unknowns": [
-          4
+          3
         ],
         "equation_text": "0 = src.n.v - 0",
         "owner": 30
@@ -761,7 +761,7 @@
         "owner": 67
       },
       {
-        "equation": "f_x[68] (SI.Torque tau)",
+        "equation": "f_x[68] (internalSupport)",
         "id": "f_x[68]",
         "unknowns": [
           25,
@@ -771,7 +771,7 @@
         "owner": 68
       },
       {
-        "equation": "f_x[69] (SI.Torque tau)",
+        "equation": "f_x[69] (internalSupportR)",
         "id": "f_x[69]",
         "unknowns": [
           58,
@@ -781,7 +781,7 @@
         "owner": 69
       },
       {
-        "equation": "f_x[70] (SI.Force f)",
+        "equation": "f_x[70] (fixedT)",
         "id": "f_x[70]",
         "unknowns": [
           65,
@@ -791,25 +791,25 @@
         "owner": 70
       },
       {
-        "equation": "f_x[71] (SI.Current i)",
+        "equation": "f_x[71] (src)",
         "id": "f_x[71]",
         "unknowns": [
-          3
+          2
         ],
         "equation_text": "0 = src.p.i + L.i",
         "owner": 71
       },
       {
-        "equation": "f_x[72] (SI.Current i)",
+        "equation": "f_x[72] (R)",
         "id": "f_x[72]",
         "unknowns": [
-          11
+          10
         ],
         "equation_text": "0 = R.n.i + L.i",
         "owner": 72
       },
       {
-        "equation": "f_x[73] (SI.Current i)",
+        "equation": "f_x[73] (L)",
         "id": "f_x[73]",
         "unknowns": [
           28
@@ -818,7 +818,7 @@
         "owner": 73
       },
       {
-        "equation": "f_x[74] (SI.Current i)",
+        "equation": "f_x[74] (emf)",
         "id": "f_x[74]",
         "unknowns": [
           40
@@ -827,7 +827,7 @@
         "owner": 74
       },
       {
-        "equation": "f_x[75] (SI.Torque tau)",
+        "equation": "f_x[75] (emf)",
         "id": "f_x[75]",
         "unknowns": [
           25,
@@ -837,7 +837,7 @@
         "owner": 75
       },
       {
-        "equation": "f_x[76] (SI.Torque tau)",
+        "equation": "f_x[76] (rotor)",
         "id": "f_x[76]",
         "unknowns": [
           44,
@@ -847,7 +847,7 @@
         "owner": 76
       },
       {
-        "equation": "f_x[77] (SI.Torque tau)",
+        "equation": "f_x[77] (gear)",
         "id": "f_x[77]",
         "unknowns": [
           51,
@@ -857,7 +857,7 @@
         "owner": 77
       },
       {
-        "equation": "f_x[78] (SI.Torque tau)",
+        "equation": "f_x[78] (shaft)",
         "id": "f_x[78]",
         "unknowns": [
           58,
@@ -867,7 +867,7 @@
         "owner": 78
       },
       {
-        "equation": "f_x[79] (SI.Force f)",
+        "equation": "f_x[79] (r2t)",
         "id": "f_x[79]",
         "unknowns": [
           65,
@@ -877,7 +877,7 @@
         "owner": 79
       },
       {
-        "equation": "f_x[80] (SI.Force f)",
+        "equation": "f_x[80] (load)",
         "id": "f_x[80]",
         "unknowns": [
           82,
@@ -887,7 +887,7 @@
         "owner": 80
       },
       {
-        "equation": "f_x[81] (SI.Force f)",
+        "equation": "f_x[81] (mount)",
         "id": "f_x[81]",
         "unknowns": [
           82,
@@ -897,7 +897,7 @@
         "owner": 81
       },
       {
-        "equation": "f_x[82] (SI.Angle phi)",
+        "equation": "f_x[82] (internalSupport)",
         "id": "f_x[82]",
         "unknowns": [
           33,
@@ -907,7 +907,7 @@
         "owner": 82
       },
       {
-        "equation": "f_x[83] (SI.Angle phi)",
+        "equation": "f_x[83] (internalSupportR)",
         "id": "f_x[83]",
         "unknowns": [
           67,
@@ -917,7 +917,7 @@
         "owner": 83
       },
       {
-        "equation": "f_x[84] (SI.Position s)",
+        "equation": "f_x[84] (fixedT)",
         "id": "f_x[84]",
         "unknowns": [
           71,
@@ -927,37 +927,37 @@
         "owner": 84
       },
       {
-        "equation": "f_x[85] (SI.ElectricPotential v)",
+        "equation": "f_x[85] (src)",
         "id": "f_x[85]",
         "unknowns": [
-          2,
-          8
+          1,
+          7
         ],
         "equation_text": "0 = R.p.v - src.p.v",
         "owner": 85
       },
       {
-        "equation": "f_x[86] (SI.ElectricPotential v)",
+        "equation": "f_x[86] (R)",
         "id": "f_x[86]",
         "unknowns": [
-          10,
-          17
+          9,
+          16
         ],
         "equation_text": "0 = L.p.v - R.n.v",
         "owner": 86
       },
       {
-        "equation": "f_x[87] (SI.ElectricPotential v)",
+        "equation": "f_x[87] (L)",
         "id": "f_x[87]",
         "unknowns": [
-          19,
+          18,
           27
         ],
         "equation_text": "0 = emf.p.v - L.n.v",
         "owner": 87
       },
       {
-        "equation": "f_x[88] (SI.ElectricPotential v)",
+        "equation": "f_x[88] (emf)",
         "id": "f_x[88]",
         "unknowns": [
           29
@@ -966,7 +966,7 @@
         "owner": 88
       },
       {
-        "equation": "f_x[89] (SI.ElectricPotential v)",
+        "equation": "f_x[89] (emf)",
         "id": "f_x[89]",
         "unknowns": [
           39
@@ -975,7 +975,7 @@
         "owner": 89
       },
       {
-        "equation": "f_x[90] (SI.Angle phi)",
+        "equation": "f_x[90] (emf)",
         "id": "f_x[90]",
         "unknowns": [
           31
@@ -984,7 +984,7 @@
         "owner": 90
       },
       {
-        "equation": "f_x[91] (SI.Angle phi)",
+        "equation": "f_x[91] (rotor)",
         "id": "f_x[91]",
         "unknowns": [
           48
@@ -993,7 +993,7 @@
         "owner": 91
       },
       {
-        "equation": "f_x[92] (SI.Angle phi)",
+        "equation": "f_x[92] (gear)",
         "id": "f_x[92]",
         "unknowns": [
           50
@@ -1002,7 +1002,7 @@
         "owner": 92
       },
       {
-        "equation": "f_x[93] (SI.Angle phi)",
+        "equation": "f_x[93] (shaft)",
         "id": "f_x[93]",
         "unknowns": [
           62
@@ -1011,7 +1011,7 @@
         "owner": 93
       },
       {
-        "equation": "f_x[94] (SI.Position s)",
+        "equation": "f_x[94] (r2t)",
         "id": "f_x[94]",
         "unknowns": [
           64,
@@ -1021,7 +1021,7 @@
         "owner": 94
       },
       {
-        "equation": "f_x[95] (SI.Position s)",
+        "equation": "f_x[95] (load)",
         "id": "f_x[95]",
         "unknowns": [
           81,
@@ -1031,7 +1031,7 @@
         "owner": 95
       },
       {
-        "equation": "f_x[96] (SI.Position s)",
+        "equation": "f_x[96] (mount)",
         "id": "f_x[96]",
         "unknowns": [
           90,
@@ -1494,147 +1494,147 @@
       "unknown": "mount.lossPower"
     },
     {
-      "equation": "f_x[68] (SI.Torque tau)",
+      "equation": "f_x[68] (internalSupport)",
       "id": "f_x[68]",
       "unknown": "emf.fixed.flange.tau"
     },
     {
-      "equation": "f_x[69] (SI.Torque tau)",
+      "equation": "f_x[69] (internalSupportR)",
       "id": "f_x[69]",
       "unknown": "r2t.fixedR.flange.tau"
     },
     {
-      "equation": "f_x[70] (SI.Force f)",
+      "equation": "f_x[70] (fixedT)",
       "id": "f_x[70]",
       "unknown": "r2t.fixedT.flange.f"
     },
     {
-      "equation": "f_x[71] (SI.Current i)",
+      "equation": "f_x[71] (src)",
       "id": "f_x[71]",
       "unknown": "src.p.i"
     },
     {
-      "equation": "f_x[72] (SI.Current i)",
+      "equation": "f_x[72] (R)",
       "id": "f_x[72]",
       "unknown": "R.n.i"
     },
     {
-      "equation": "f_x[73] (SI.Current i)",
+      "equation": "f_x[73] (L)",
       "id": "f_x[73]",
       "unknown": "emf.p.i"
     },
     {
-      "equation": "f_x[74] (SI.Current i)",
+      "equation": "f_x[74] (emf)",
       "id": "f_x[74]",
       "unknown": "gnd.p.i"
     },
     {
-      "equation": "f_x[75] (SI.Torque tau)",
+      "equation": "f_x[75] (emf)",
       "id": "f_x[75]",
       "unknown": "rotor.flange_a.tau"
     },
     {
-      "equation": "f_x[76] (SI.Torque tau)",
+      "equation": "f_x[76] (rotor)",
       "id": "f_x[76]",
       "unknown": "gear.flange_a.tau"
     },
     {
-      "equation": "f_x[77] (SI.Torque tau)",
+      "equation": "f_x[77] (gear)",
       "id": "f_x[77]",
       "unknown": "shaft.flange_a.tau"
     },
     {
-      "equation": "f_x[78] (SI.Torque tau)",
+      "equation": "f_x[78] (shaft)",
       "id": "f_x[78]",
       "unknown": "r2t.flangeR.tau"
     },
     {
-      "equation": "f_x[79] (SI.Force f)",
+      "equation": "f_x[79] (r2t)",
       "id": "f_x[79]",
       "unknown": "load.flange_a.f"
     },
     {
-      "equation": "f_x[80] (SI.Force f)",
+      "equation": "f_x[80] (load)",
       "id": "f_x[80]",
       "unknown": "mount.flange_a.f"
     },
     {
-      "equation": "f_x[81] (SI.Force f)",
+      "equation": "f_x[81] (mount)",
       "id": "f_x[81]",
       "unknown": "load.flange_b.f"
     },
     {
-      "equation": "f_x[82] (SI.Angle phi)",
+      "equation": "f_x[82] (internalSupport)",
       "id": "f_x[82]",
       "unknown": "emf.internalSupport.flange.phi"
     },
     {
-      "equation": "f_x[83] (SI.Angle phi)",
+      "equation": "f_x[83] (internalSupportR)",
       "id": "f_x[83]",
       "unknown": "r2t.fixedR.flange.phi"
     },
     {
-      "equation": "f_x[84] (SI.Position s)",
+      "equation": "f_x[84] (fixedT)",
       "id": "f_x[84]",
       "unknown": "r2t.fixedT.flange.s"
     },
     {
-      "equation": "f_x[85] (SI.ElectricPotential v)",
+      "equation": "f_x[85] (src)",
       "id": "f_x[85]",
       "unknown": "R.p.v"
     },
     {
-      "equation": "f_x[86] (SI.ElectricPotential v)",
+      "equation": "f_x[86] (R)",
       "id": "f_x[86]",
       "unknown": "L.p.v"
     },
     {
-      "equation": "f_x[87] (SI.ElectricPotential v)",
+      "equation": "f_x[87] (L)",
       "id": "f_x[87]",
       "unknown": "L.n.v"
     },
     {
-      "equation": "f_x[88] (SI.ElectricPotential v)",
+      "equation": "f_x[88] (emf)",
       "id": "f_x[88]",
       "unknown": "emf.n.v"
     },
     {
-      "equation": "f_x[89] (SI.ElectricPotential v)",
+      "equation": "f_x[89] (emf)",
       "id": "f_x[89]",
       "unknown": "gnd.p.v"
     },
     {
-      "equation": "f_x[90] (SI.Angle phi)",
+      "equation": "f_x[90] (emf)",
       "id": "f_x[90]",
       "unknown": "emf.flange.phi"
     },
     {
-      "equation": "f_x[91] (SI.Angle phi)",
+      "equation": "f_x[91] (rotor)",
       "id": "f_x[91]",
       "unknown": "gear.flange_a.phi"
     },
     {
-      "equation": "f_x[92] (SI.Angle phi)",
+      "equation": "f_x[92] (gear)",
       "id": "f_x[92]",
       "unknown": "gear.flange_b.phi"
     },
     {
-      "equation": "f_x[93] (SI.Angle phi)",
+      "equation": "f_x[93] (shaft)",
       "id": "f_x[93]",
       "unknown": "r2t.flangeR.phi"
     },
     {
-      "equation": "f_x[94] (SI.Position s)",
+      "equation": "f_x[94] (r2t)",
       "id": "f_x[94]",
       "unknown": "load.flange_a.s"
     },
     {
-      "equation": "f_x[95] (SI.Position s)",
+      "equation": "f_x[95] (load)",
       "id": "f_x[95]",
       "unknown": "mount.flange_a.s"
     },
     {
-      "equation": "f_x[96] (SI.Position s)",
+      "equation": "f_x[96] (mount)",
       "id": "f_x[96]",
       "unknown": "wall.flange.s"
     }

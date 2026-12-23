@@ -87,7 +87,7 @@
         ],
         "same_as_structural": false,
         "source": "solve lowering's continuous.algebraic_projection_plan: the tearing the simulation's Newton iterates on",
-        "note": "solve lowering re-tore this block (proven_tearing::retear_unproven_blocks): a causal step divides by the coefficient of the unknown it isolates, and Rumoca admits one only with a proof that the coefficient is nonzero (SPEC_0043 §4); of the structural plan's steps, the run's plan does not contain f_x[1] solving error, f_x[2] solving measurement"
+        "note": "solve lowering changed this block's tearing after the structural plan, by one of three rewrites HRW does not tell apart: re-tearing a block whose causal steps lack a proof that the coefficient they divide by is nonzero (proven_tearing::retear_unproven_blocks, SPEC_0043 §4), tearing blocks merged from an execution-read cycle (proven_tearing::tear_merged_blocks), or rewriting a torn block of clipped affine feedback as an explicit assignment (clipped_feedback::reduce); of the structural plan's steps, the run's plan does not contain f_x[1] solving error, f_x[2] solving measurement"
       }
     }
   ],

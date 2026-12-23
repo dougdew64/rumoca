@@ -8,15 +8,6 @@
   "t_final": 2.0,
   "variables": [
     {
-      "name": "motor.phi",
-      "is_state": false,
-      "state_coordinate": null,
-      "initial": -0.0,
-      "final": 0.5235174981294749,
-      "min": -0.0,
-      "max": 0.846936883647889
-    },
-    {
       "name": "motor.flange.phi",
       "is_state": false,
       "state_coordinate": null,
@@ -42,6 +33,15 @@
       "final": 0.0,
       "min": 0.0,
       "max": 0.0
+    },
+    {
+      "name": "motor.phi",
+      "is_state": false,
+      "state_coordinate": null,
+      "initial": -0.0,
+      "final": 0.5235174981294749,
+      "min": -0.0,
+      "max": 0.846936883647889
     },
     {
       "name": "motor.w",

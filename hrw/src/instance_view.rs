@@ -40,8 +40,10 @@ impl SourceFiles {
     pub fn from_dae(dae: &Value, root: &Path) -> Self {
         let mut files = HashMap::new();
         for entry in dae["source_map"]["files"].as_array().into_iter().flatten() {
-            let (Some(id), Some(name)) = (entry["source_id"].as_u64(), entry["file"].as_str())
-            else {
+            let (Some(id), Some(name)) = (
+                crate::bridge::wide_id(&entry["source_id"]),
+                entry["file"].as_str(),
+            ) else {
                 continue;
             };
             let text = std::fs::read_to_string(root.join(name))
@@ -70,7 +72,9 @@ impl SourceFiles {
     /// Where a span (`{source, start, end}`) points: the file, its line, and the text
     /// it covers, each present only when known.
     fn place(&self, span: &Value) -> Value {
-        let Some((name, text)) = span["source"].as_u64().and_then(|id| self.files.get(&id)) else {
+        let Some((name, text)) =
+            crate::bridge::wide_id(&span["source"]).and_then(|id| self.files.get(&id))
+        else {
             return json!({ "file": null });
         };
         let file = name.rsplit('/').next().unwrap_or(name);
@@ -115,8 +119,10 @@ fn last_segment(name: &str) -> &str {
 /// Modelica a binding written outside its declaration can only come from a
 /// modification, such as an extends clause's (`ConditionalHeatPort(T=T_ref)`).
 fn in_declaration(declared: &Value, binding: &Value, files: &SourceFiles) -> Value {
-    let (Some(d_src), Some(b_src)) = (declared["source"].as_u64(), binding["source"].as_u64())
-    else {
+    let (Some(d_src), Some(b_src)) = (
+        crate::bridge::wide_id(&declared["source"]),
+        crate::bridge::wide_id(&binding["source"]),
+    ) else {
         return Value::Null;
     };
     if d_src != b_src {
@@ -245,15 +251,16 @@ fn no_equations(class: &Value, owner: Option<&Value>) -> String {
     }
 }
 
-/// What `class_def_id` is, and why the view does not name it: it is a DefId in the
-/// numbering of the tree the compile instantiates from, which is not the Resolve
-/// stage's (Drivetrain's Resistor is 149 here and 4070 there; see
-/// `tree_facts::def_index_for`).
+/// What `class_def_id` is. **Since 0.11.1 a DefId is derived from the definition
+/// itself** (upstream 5ee8dab2e), so Resolve and the tree the compile instantiates from
+/// give a definition the same one: Drivetrain's Resistor is the same 64-bit id in both.
+/// Before, the two trees numbered DefIds separately (149 here, 4070 at Resolve), and
+/// this sentence said so; it would now be false (rebase, 2026-12-23).
 fn def_note(id: u64) -> String {
     format!(
-        "{id}: the definition this body copies, as a DefId in the numbering of the tree the \
-         compile instantiates from. That is not the Resolve stage\u{2019}s numbering, so the \
-         report does not look it up there; source_scope names the class."
+        "{id}: the definition this body copies, as a DefId. A DefId is derived from the \
+         definition itself, so Resolve gives it the same number; source_scope names the \
+         class."
     )
 }
 
@@ -415,9 +422,8 @@ pub fn build(instantiate: &Value, files: &SourceFiles) -> Option<Value> {
         if class["equations"].as_array().is_some_and(Vec::is_empty) {
             class["no_equations"] = json!(no_equations(class, owner));
         }
-        class["def_note"] = class["def_id"]
-            .as_u64()
-            .map_or(Value::Null, |id| json!(def_note(id)));
+        class["def_note"] =
+            crate::bridge::wide_id(&class["def_id"]).map_or(Value::Null, |id| json!(def_note(id)));
     }
 
     Some(json!({
@@ -968,7 +974,7 @@ mod tests {
             out["def_row"]
                 .as_str()
                 .unwrap()
-                .starts_with("149: the definition this body copies, as a DefId in the numbering"),
+                .starts_with("149: the definition this body copies, as a DefId."),
             "{}",
             out["def_row"]
         );

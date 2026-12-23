@@ -5103,7 +5103,7 @@ fn collect_span_sources(v: &serde_json::Value, out: &mut BTreeSet<u64>) {
         serde_json::Value::Object(map) => {
             for (k, val) in map {
                 if k == "source"
-                    && let Some(n) = val.as_u64()
+                    && let Some(n) = crate::bridge::wide_id(val)
                 {
                     out.insert(n);
                 }
@@ -6650,7 +6650,7 @@ fn collect_def_ids(v: &serde_json::Value, out: &mut BTreeSet<u64>) {
         serde_json::Value::Object(map) => {
             for (k, val) in map {
                 if is_def_id_key(k)
-                    && let Some(n) = val.as_u64()
+                    && let Some(n) = crate::bridge::wide_id(val)
                 {
                     out.insert(n);
                 }

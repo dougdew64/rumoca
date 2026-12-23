@@ -1,5 +1,5 @@
 {
-  "schema_version": 55,
+  "schema_version": 59,
   "source_map": {
     "hrw_note": "Published by HRW, not by Rumoca's Serialize. Rumoca's node carries every registered file's full text; this one carries the id-to-file index for the files this DAE's spans name, and no text. Names are workspace-relative, so source_id_for_name(file) does NOT equal source_id the way Rumoca's own node requires (SPEC_0029 §3a) — resolve a span by its source_id, never by re-deriving one from the name.",
     "registered_files": 2586,
@@ -12,7 +12,7 @@
     ]
   },
   "storage": {
-    "predefined_string_declaration": 4,
+    "predefined_string_declaration": "6539946174086453837",
     "value_types": [
       {
         "scalar": "real",
@@ -42,7 +42,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 1742,
           "end": 1752
         }
@@ -50,7 +50,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 1948,
           "end": 1961
         }
@@ -58,7 +58,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2003,
           "end": 2016
         }
@@ -73,7 +73,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1742,
             "end": 1752
           }
@@ -82,7 +82,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1742,
               "end": 1752
             },
@@ -90,17 +90,18 @@
               {
                 "ident": "omega",
                 "span": {
-                  "source": 7752468083646500013,
+                  "source": "7752468083646500013",
                   "start": 1742,
                   "end": 1752
                 },
                 "subs": [],
-                "def_id": 99
+                "def_id": "385837604713552598"
               }
             ]
           },
           "binding": 0,
           "start": 1,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -110,6 +111,12 @@
           "state_select": "Default",
           "description": "angular frequency",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "parameter",
           "declared_causality": "none",
           "is_tunable": true,
@@ -126,7 +133,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1791,
             "end": 1805
           }
@@ -135,7 +142,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1791,
               "end": 1805
             },
@@ -143,17 +150,18 @@
               {
                 "ident": "threshold",
                 "span": {
-                  "source": 7752468083646500013,
+                  "source": "7752468083646500013",
                   "start": 1791,
                   "end": 1805
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "10244327238626002298"
               }
             ]
           },
           "binding": 2,
           "start": 3,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -163,6 +171,12 @@
           "state_select": "Default",
           "description": "level the position is compared against",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "parameter",
           "declared_causality": "none",
           "is_tunable": true,
@@ -179,7 +193,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1856,
             "end": 1862
           }
@@ -188,7 +202,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1856,
               "end": 1862
             },
@@ -196,17 +210,23 @@
               {
                 "ident": "x",
                 "span": {
-                  "source": 7752468083646500013,
+                  "source": "7752468083646500013",
                   "start": 1856,
                   "end": 1862
                 },
                 "subs": [],
-                "def_id": 101
+                "def_id": "17965764871538695365"
               }
             ]
           },
           "binding": null,
           "start": 4,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
           "fixed": [
             true
           ],
@@ -218,6 +238,12 @@
           "state_select": "Default",
           "description": "position",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -234,7 +260,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1902,
             "end": 1908
           }
@@ -243,7 +269,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1902,
               "end": 1908
             },
@@ -251,17 +277,23 @@
               {
                 "ident": "v",
                 "span": {
-                  "source": 7752468083646500013,
+                  "source": "7752468083646500013",
                   "start": 1902,
                   "end": 1908
                 },
                 "subs": [],
-                "def_id": 102
+                "def_id": "17965767070561951787"
               }
             ]
           },
           "binding": null,
           "start": 5,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
           "fixed": [
             true
           ],
@@ -273,6 +305,12 @@
           "state_select": "Default",
           "description": "velocity",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -289,7 +327,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1948,
             "end": 1961
           }
@@ -298,7 +336,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1948,
               "end": 1961
             },
@@ -306,17 +344,18 @@
               {
                 "ident": "above",
                 "span": {
-                  "source": 7752468083646500013,
+                  "source": "7752468083646500013",
                   "start": 1948,
                   "end": 1961
                 },
                 "subs": [],
-                "def_id": 103
+                "def_id": "15221140823510616964"
               }
             ]
           },
           "binding": null,
           "start": 6,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -326,6 +365,12 @@
           "state_select": "Default",
           "description": "the position is above the threshold",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Boolean"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -342,7 +387,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2003,
             "end": 2016
           }
@@ -351,7 +396,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 2003,
               "end": 2016
             },
@@ -359,17 +404,23 @@
               {
                 "ident": "rises",
                 "span": {
-                  "source": 7752468083646500013,
+                  "source": "7752468083646500013",
                   "start": 2003,
                   "end": 2016
                 },
                 "subs": [],
-                "def_id": 104
+                "def_id": "13578363113482375739"
               }
             ]
           },
           "binding": null,
           "start": 7,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
           "fixed": [
             true
           ],
@@ -381,6 +432,12 @@
           "state_select": "Default",
           "description": "upward crossings, counted with edge",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Integer"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -397,7 +454,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2083,
             "end": 2100
           }
@@ -406,7 +463,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 2083,
               "end": 2100
             },
@@ -414,17 +471,23 @@
               {
                 "ident": "crossings",
                 "span": {
-                  "source": 7752468083646500013,
+                  "source": "7752468083646500013",
                   "start": 2083,
                   "end": 2100
                 },
                 "subs": [],
-                "def_id": 105
+                "def_id": "14402188368569135216"
               }
             ]
           },
           "binding": null,
           "start": 8,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
           "fixed": [
             true
           ],
@@ -436,6 +499,12 @@
           "state_select": "Default",
           "description": "crossings in either direction, counted with change",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Integer"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -693,7 +762,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1755,
             "end": 1757
           }
@@ -701,7 +770,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1755,
             "end": 1757
           }
@@ -709,7 +778,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1808,
             "end": 1811
           }
@@ -717,7 +786,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1808,
             "end": 1811
           }
@@ -725,7 +794,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1871,
             "end": 1872
           }
@@ -733,7 +802,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1917,
             "end": 1918
           }
@@ -741,7 +810,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1948,
             "end": 1961
           }
@@ -749,7 +818,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2025,
             "end": 2026
           }
@@ -757,7 +826,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2109,
             "end": 2110
           }
@@ -765,7 +834,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2191,
             "end": 2197
           }
@@ -773,7 +842,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2200,
             "end": 2201
           }
@@ -781,7 +850,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2191,
             "end": 2197
           }
@@ -789,7 +858,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2205,
             "end": 2211
           }
@@ -797,7 +866,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2215,
             "end": 2220
           }
@@ -805,7 +874,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2223,
             "end": 2224
           }
@@ -813,7 +882,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2215,
             "end": 2224
           }
@@ -821,7 +890,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2227,
             "end": 2228
           }
@@ -829,7 +898,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2215,
             "end": 2228
           }
@@ -837,7 +906,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2214,
             "end": 2228
           }
@@ -845,7 +914,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2205,
             "end": 2211
           }
@@ -853,7 +922,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2240,
             "end": 2241
           }
@@ -861,7 +930,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2244,
             "end": 2253
           }
@@ -869,7 +938,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2240,
             "end": 2253
           }
@@ -877,7 +946,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2267,
             "end": 2272
           }
@@ -887,7 +956,7 @@
             "generated": "pre_value_lowering"
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2262,
             "end": 2273
           }
@@ -897,7 +966,7 @@
             "generated": "pre_value_lowering"
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2262,
             "end": 2273
           }
@@ -907,7 +976,7 @@
             "generated": "pre_value_lowering"
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2262,
             "end": 2273
           }
@@ -915,7 +984,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2291,
             "end": 2301
           }
@@ -923,7 +992,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2304,
             "end": 2305
           }
@@ -931,7 +1000,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2291,
             "end": 2305
           }
@@ -939,7 +1008,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2333,
             "end": 2338
           }
@@ -949,7 +1018,7 @@
             "generated": "pre_value_lowering"
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2326,
             "end": 2339
           }
@@ -959,7 +1028,7 @@
             "generated": "pre_value_lowering"
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2326,
             "end": 2339
           }
@@ -967,7 +1036,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2361,
             "end": 2375
           }
@@ -975,7 +1044,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2378,
             "end": 2379
           }
@@ -983,7 +1052,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2361,
             "end": 2379
           }
@@ -999,7 +1068,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 2191,
               "end": 2201
             }
@@ -1012,7 +1081,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 2205,
               "end": 2228
             }
@@ -1041,7 +1110,7 @@
                 "provenance": {
                   "origin": "source",
                   "span": {
-                    "source": 7752468083646500013,
+                    "source": "7752468083646500013",
                     "start": 2232,
                     "end": 2253
                   }
@@ -1051,7 +1120,7 @@
             "provenance": {
               "origin": "source",
               "span": {
-                "source": 7752468083646500013,
+                "source": "7752468083646500013",
                 "start": 2232,
                 "end": 2253
               }
@@ -1063,7 +1132,7 @@
         "provenance": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2232,
             "end": 2253
           }
@@ -1090,7 +1159,7 @@
                 "provenance": {
                   "origin": "source",
                   "span": {
-                    "source": 7752468083646500013,
+                    "source": "7752468083646500013",
                     "start": 2283,
                     "end": 2288
                   }
@@ -1100,7 +1169,7 @@
             "provenance": {
               "origin": "source",
               "span": {
-                "source": 7752468083646500013,
+                "source": "7752468083646500013",
                 "start": 2262,
                 "end": 2273
               }
@@ -1112,7 +1181,7 @@
         "provenance": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2262,
             "end": 2266
           }
@@ -1139,7 +1208,7 @@
                 "provenance": {
                   "origin": "source",
                   "span": {
-                    "source": 7752468083646500013,
+                    "source": "7752468083646500013",
                     "start": 2349,
                     "end": 2358
                   }
@@ -1149,7 +1218,7 @@
             "provenance": {
               "origin": "source",
               "span": {
-                "source": 7752468083646500013,
+                "source": "7752468083646500013",
                 "start": 2326,
                 "end": 2339
               }
@@ -1161,7 +1230,7 @@
         "provenance": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2326,
             "end": 2332
           }
@@ -1176,7 +1245,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 2240,
               "end": 2253
             }
@@ -1192,7 +1261,7 @@
         "provenance": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2240,
             "end": 2253
           }
@@ -1205,7 +1274,7 @@
         "provenance": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2262,
             "end": 2273
           }
@@ -1218,7 +1287,7 @@
         "provenance": {
           "origin": "source",
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2326,
             "end": 2339
           }
@@ -1233,7 +1302,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 2240,
               "end": 2253
             }
@@ -1249,5 +1318,6 @@
     "previous_values": [],
     "terminals": [],
     "delays": []
-  }
+  },
+  "partial_root": null
 }

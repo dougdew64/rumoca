@@ -635,7 +635,9 @@
           "structured": false,
           "text": "0 = src.p.v - R.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            30
+          ]
         },
         {
           "id": "f_x[86]",
@@ -644,7 +646,9 @@
           "structured": false,
           "text": "0 = R.n.v - L.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            31
+          ]
         },
         {
           "id": "f_x[87]",
@@ -653,7 +657,9 @@
           "structured": false,
           "text": "0 = L.n.v - emf.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            32
+          ]
         },
         {
           "id": "f_x[88]",
@@ -662,7 +668,9 @@
           "structured": false,
           "text": "0 = emf.n.v - src.n.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            33
+          ]
         },
         {
           "id": "f_x[89]",
@@ -671,7 +679,9 @@
           "structured": false,
           "text": "0 = src.n.v - gnd.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            33
+          ]
         },
         {
           "id": "f_x[90]",
@@ -680,7 +690,9 @@
           "structured": false,
           "text": "0 = emf.flange.phi - rotor.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            36
+          ]
         },
         {
           "id": "f_x[91]",
@@ -689,7 +701,9 @@
           "structured": false,
           "text": "0 = rotor.flange_b.phi - gear.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            37
+          ]
         },
         {
           "id": "f_x[92]",
@@ -698,7 +712,9 @@
           "structured": false,
           "text": "0 = gear.flange_b.phi - shaft.flange_a.phi",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            38
+          ]
         },
         {
           "id": "f_x[93]",
@@ -707,7 +723,9 @@
           "structured": false,
           "text": "0 = shaft.flange_b.phi - r2t.flangeR.phi",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            39
+          ]
         },
         {
           "id": "f_x[94]",
@@ -716,7 +734,9 @@
           "structured": false,
           "text": "0 = r2t.flangeT.s - load.flange_a.s",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            41
+          ]
         },
         {
           "id": "f_x[95]",
@@ -725,7 +745,9 @@
           "structured": false,
           "text": "0 = load.flange_b.s - mount.flange_a.s",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            42
+          ]
         },
         {
           "id": "f_x[96]",
@@ -734,7 +756,9 @@
           "structured": false,
           "text": "0 = mount.flange_b.s - wall.flange.s",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            43
+          ]
         }
       ]
     },
@@ -778,7 +802,9 @@
           "structured": false,
           "text": "0 = src.p.i + R.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            30
+          ]
         },
         {
           "id": "f_x[72]",
@@ -787,7 +813,9 @@
           "structured": false,
           "text": "0 = R.n.i + L.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            31
+          ]
         },
         {
           "id": "f_x[73]",
@@ -796,7 +824,9 @@
           "structured": false,
           "text": "0 = L.n.i + emf.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            32
+          ]
         },
         {
           "id": "f_x[74]",
@@ -805,7 +835,9 @@
           "structured": false,
           "text": "0 = emf.n.i + src.n.i + gnd.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            33
+          ]
         },
         {
           "id": "f_x[75]",
@@ -814,7 +846,9 @@
           "structured": false,
           "text": "0 = emf.flange.tau + rotor.flange_a.tau",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            36
+          ]
         },
         {
           "id": "f_x[76]",
@@ -823,7 +857,9 @@
           "structured": false,
           "text": "0 = rotor.flange_b.tau + gear.flange_a.tau",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            37
+          ]
         },
         {
           "id": "f_x[77]",
@@ -832,7 +868,9 @@
           "structured": false,
           "text": "0 = gear.flange_b.tau + shaft.flange_a.tau",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            38
+          ]
         },
         {
           "id": "f_x[78]",
@@ -841,7 +879,9 @@
           "structured": false,
           "text": "0 = shaft.flange_b.tau + r2t.flangeR.tau",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            39
+          ]
         },
         {
           "id": "f_x[79]",
@@ -850,7 +890,9 @@
           "structured": false,
           "text": "0 = r2t.flangeT.f + load.flange_a.f",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            41
+          ]
         },
         {
           "id": "f_x[80]",
@@ -859,7 +901,9 @@
           "structured": false,
           "text": "0 = load.flange_b.f + mount.flange_a.f",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            42
+          ]
         },
         {
           "id": "f_x[81]",
@@ -868,7 +912,9 @@
           "structured": false,
           "text": "0 = mount.flange_b.f + wall.flange.f",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            43
+          ]
         }
       ]
     },
@@ -919,11 +965,11 @@
   },
   "variables": [
     {
-      "id": "src.i",
-      "kind": "algebraic",
+      "id": "src.V",
+      "kind": "parameter",
       "derivative_evidence": null,
-      "start": "0",
-      "unit": "A"
+      "start": "1",
+      "unit": "V"
     },
     {
       "id": "src.v",
@@ -961,18 +1007,32 @@
       "unit": "A"
     },
     {
-      "id": "src.V",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "1",
-      "unit": "V"
-    },
-    {
-      "id": "R.i",
+      "id": "src.i",
       "kind": "algebraic",
       "derivative_evidence": null,
       "start": "0",
       "unit": "A"
+    },
+    {
+      "id": "R.R",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "1",
+      "unit": "Ohm"
+    },
+    {
+      "id": "R.T_ref",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "300.15",
+      "unit": "K"
+    },
+    {
+      "id": "R.alpha",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "1/K"
     },
     {
       "id": "R.v",
@@ -1010,6 +1070,13 @@
       "unit": "A"
     },
     {
+      "id": "R.i",
+      "kind": "algebraic",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "A"
+    },
+    {
       "id": "R.useHeatPort",
       "kind": "parameter",
       "derivative_evidence": null,
@@ -1038,42 +1105,11 @@
       "unit": "K"
     },
     {
-      "id": "R.R",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "1",
-      "unit": "Ohm"
-    },
-    {
-      "id": "R.T_ref",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "300.15",
-      "unit": "K"
-    },
-    {
-      "id": "R.alpha",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "0",
-      "unit": "1/K"
-    },
-    {
       "id": "R.R_actual",
       "kind": "algebraic",
       "derivative_evidence": null,
       "start": "0",
       "unit": "Ohm"
-    },
-    {
-      "id": "L.i",
-      "kind": "state",
-      "derivative_evidence": {
-        "equation_id": "f_x[17]",
-        "equation_text": "0 = L.L*der(L.i) - L.v"
-      },
-      "start": "0",
-      "unit": "A"
     },
     {
       "id": "L.v",
@@ -1107,6 +1143,16 @@
       "id": "L.n.i",
       "kind": "algebraic",
       "derivative_evidence": null,
+      "start": "0",
+      "unit": "A"
+    },
+    {
+      "id": "L.i",
+      "kind": "state",
+      "derivative_evidence": {
+        "equation_id": "f_x[17]",
+        "equation_text": "0 = L.L*der(L.i) - L.v"
+      },
       "start": "0",
       "unit": "A"
     },
@@ -1616,6 +1662,13 @@
       "unit": "rad/m"
     },
     {
+      "id": "load.m",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "1",
+      "unit": "kg"
+    },
+    {
       "id": "load.s",
       "kind": "state",
       "derivative_evidence": {
@@ -1659,13 +1712,6 @@
       "derivative_evidence": null,
       "start": "0",
       "unit": "N"
-    },
-    {
-      "id": "load.m",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "1",
-      "unit": "kg"
     },
     {
       "id": "load.v",
@@ -1744,20 +1790,6 @@
       "unit": "N"
     },
     {
-      "id": "mount.useHeatPort",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "false",
-      "unit": null
-    },
-    {
-      "id": "mount.lossPower",
-      "kind": "algebraic",
-      "derivative_evidence": null,
-      "start": "0",
-      "unit": "W"
-    },
-    {
       "id": "mount.c",
       "kind": "parameter",
       "derivative_evidence": null,
@@ -1777,6 +1809,20 @@
       "derivative_evidence": null,
       "start": "0",
       "unit": "m"
+    },
+    {
+      "id": "mount.useHeatPort",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "false",
+      "unit": null
+    },
+    {
+      "id": "mount.lossPower",
+      "kind": "algebraic",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "W"
     },
     {
       "id": "mount.f_c",

@@ -194,7 +194,9 @@
           "structured": false,
           "text": "0 = seg1.p.v - seg1.R.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            24
+          ]
         },
         {
           "id": "f_x[27]",
@@ -203,7 +205,9 @@
           "structured": false,
           "text": "0 = seg1.R.p.v - src.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            24
+          ]
         },
         {
           "id": "f_x[28]",
@@ -212,7 +216,9 @@
           "structured": false,
           "text": "0 = seg1.R.n.v - seg1.n.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            24
+          ]
         },
         {
           "id": "f_x[29]",
@@ -221,7 +227,9 @@
           "structured": false,
           "text": "0 = seg1.n.v - seg2.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            24
+          ]
         },
         {
           "id": "f_x[30]",
@@ -230,7 +238,9 @@
           "structured": false,
           "text": "0 = seg2.p.v - seg2.R.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            24
+          ]
         },
         {
           "id": "f_x[31]",
@@ -239,7 +249,9 @@
           "structured": false,
           "text": "0 = seg2.R.n.v - seg2.n.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            25
+          ]
         },
         {
           "id": "f_x[32]",
@@ -248,7 +260,9 @@
           "structured": false,
           "text": "0 = seg2.n.v - src.n.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            25
+          ]
         },
         {
           "id": "f_x[33]",
@@ -257,7 +271,9 @@
           "structured": false,
           "text": "0 = src.n.v - gnd.p.v",
           "origin": "generated DAE object (connection equation)",
-          "source_lines": []
+          "source_lines": [
+            25
+          ]
         }
       ]
     },
@@ -274,7 +290,9 @@
           "structured": false,
           "text": "0 = -seg1.p.i + seg1.R.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            24
+          ]
         },
         {
           "id": "f_x[20]",
@@ -283,7 +301,9 @@
           "structured": false,
           "text": "0 = seg1.R.n.i + -seg1.n.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            25
+          ]
         },
         {
           "id": "f_x[21]",
@@ -292,7 +312,9 @@
           "structured": false,
           "text": "0 = -seg2.p.i + seg2.R.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            24
+          ]
         },
         {
           "id": "f_x[22]",
@@ -301,7 +323,9 @@
           "structured": false,
           "text": "0 = seg2.R.n.i + -seg2.n.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            25
+          ]
         },
         {
           "id": "f_x[23]",
@@ -310,7 +334,9 @@
           "structured": false,
           "text": "0 = src.p.i + seg1.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            24
+          ]
         },
         {
           "id": "f_x[24]",
@@ -319,7 +345,9 @@
           "structured": false,
           "text": "0 = seg1.n.i + seg2.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            24
+          ]
         },
         {
           "id": "f_x[25]",
@@ -328,7 +356,9 @@
           "structured": false,
           "text": "0 = seg2.n.i + src.n.i + gnd.p.i",
           "origin": "generated DAE object (flow-balance equation)",
-          "source_lines": []
+          "source_lines": [
+            25
+          ]
         }
       ]
     }
@@ -344,11 +374,11 @@
   },
   "variables": [
     {
-      "id": "src.i",
-      "kind": "algebraic",
+      "id": "src.V",
+      "kind": "parameter",
       "derivative_evidence": null,
-      "start": "0",
-      "unit": "A"
+      "start": "1",
+      "unit": "V"
     },
     {
       "id": "src.v",
@@ -386,11 +416,11 @@
       "unit": "A"
     },
     {
-      "id": "src.V",
-      "kind": "parameter",
+      "id": "src.i",
+      "kind": "algebraic",
       "derivative_evidence": null,
-      "start": "1",
-      "unit": "V"
+      "start": "0",
+      "unit": "A"
     },
     {
       "id": "seg1.p.v",
@@ -421,11 +451,25 @@
       "unit": "A"
     },
     {
-      "id": "seg1.R.i",
-      "kind": "algebraic",
+      "id": "seg1.R.R",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "1",
+      "unit": "Ohm"
+    },
+    {
+      "id": "seg1.R.T_ref",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "300.15",
+      "unit": "K"
+    },
+    {
+      "id": "seg1.R.alpha",
+      "kind": "parameter",
       "derivative_evidence": null,
       "start": "0",
-      "unit": "A"
+      "unit": "1/K"
     },
     {
       "id": "seg1.R.v",
@@ -463,6 +507,13 @@
       "unit": "A"
     },
     {
+      "id": "seg1.R.i",
+      "kind": "algebraic",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "A"
+    },
+    {
       "id": "seg1.R.useHeatPort",
       "kind": "parameter",
       "derivative_evidence": null,
@@ -489,27 +540,6 @@
       "derivative_evidence": null,
       "start": "288.15",
       "unit": "K"
-    },
-    {
-      "id": "seg1.R.R",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "1",
-      "unit": "Ohm"
-    },
-    {
-      "id": "seg1.R.T_ref",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "300.15",
-      "unit": "K"
-    },
-    {
-      "id": "seg1.R.alpha",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "0",
-      "unit": "1/K"
     },
     {
       "id": "seg1.R.R_actual",
@@ -547,11 +577,25 @@
       "unit": "A"
     },
     {
-      "id": "seg2.R.i",
-      "kind": "algebraic",
+      "id": "seg2.R.R",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "1",
+      "unit": "Ohm"
+    },
+    {
+      "id": "seg2.R.T_ref",
+      "kind": "parameter",
+      "derivative_evidence": null,
+      "start": "300.15",
+      "unit": "K"
+    },
+    {
+      "id": "seg2.R.alpha",
+      "kind": "parameter",
       "derivative_evidence": null,
       "start": "0",
-      "unit": "A"
+      "unit": "1/K"
     },
     {
       "id": "seg2.R.v",
@@ -589,6 +633,13 @@
       "unit": "A"
     },
     {
+      "id": "seg2.R.i",
+      "kind": "algebraic",
+      "derivative_evidence": null,
+      "start": "0",
+      "unit": "A"
+    },
+    {
       "id": "seg2.R.useHeatPort",
       "kind": "parameter",
       "derivative_evidence": null,
@@ -615,27 +666,6 @@
       "derivative_evidence": null,
       "start": "288.15",
       "unit": "K"
-    },
-    {
-      "id": "seg2.R.R",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "1",
-      "unit": "Ohm"
-    },
-    {
-      "id": "seg2.R.T_ref",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "300.15",
-      "unit": "K"
-    },
-    {
-      "id": "seg2.R.alpha",
-      "kind": "parameter",
-      "derivative_evidence": null,
-      "start": "0",
-      "unit": "1/K"
     },
     {
       "id": "seg2.R.R_actual",

@@ -164,8 +164,6 @@ debug = "line-tables-only"
 opt-level = 1
 debug = "line-tables-only"
 
-# **REQUIRED, and silent when missing.** A `[patch]` applies only in the workspace that
-# states it, so without this the public `diffsol` is used and models that simulate in
-# HRW fail here. `tests/same_compiler.rs` fails when this differs from Rumoca's.
-[patch.crates-io]
-diffsol = { git = "https://github.com/CogniPilot/diffsol", rev = "80ffcb582680128916e8e2deedb3ac8eacfe5e61" }
+# No `[patch]`: since 0.11.1 Rumoca depends on its `diffsol` fork directly, not through a
+# patch that applied only in Rumoca's workspace, so this window builds the same one
+# (`tests/same_compiler.rs` checks the patches, and every package's source, against Rumoca's).

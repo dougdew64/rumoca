@@ -129,35 +129,35 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**87 modules, 91,323 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**87 modules, 91,381 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,247 |
-| `worker.rs` | 7,522 |
+| `worker.rs` | 7,519 |
 | `compile_report.rs` | 6,258 |
 | `doc_citations.rs` | 5,846 |
-| `bridge.rs` | 5,264 |
-| `fidelity.rs` | 3,598 |
+| `bridge.rs` | 5,280 |
+| `fidelity.rs` | 3,617 |
 | `equation_sheet.rs` | 1,799 |
 | `context_hook.rs` | 1,601 |
 | `links/tests.rs` | 1,585 |
 | `stage_summaries.rs` | 1,546 |
 | `diagnostics.rs` | 1,484 |
-| `guide.rs` | 1,296 |
+| `guide.rs` | 1,294 |
 | `survey.rs` | 1,261 |
 | `lib.rs` | 1,240 |
 | `matching_anim.rs` | 1,233 |
 | `simulation_view.rs` | 1,204 |
+| `tree_facts.rs` | 1,137 |
 | `walk_writer.rs` | 1,135 |
-| `tree_facts.rs` | 1,129 |
 | `flatten_view.rs` | 1,084 |
 | `incidence_view.rs` | 1,077 |
 | `walk_marks.rs` | 1,069 |
 | `reduction_view.rs` | 1,033 |
 | `links.rs` | 1,013 |
-| `instance_view.rs` | 991 |
-| `worker/preparation.rs` | 976 |
+| `instance_view.rs` | 997 |
+| `worker/preparation.rs` | 990 |
 | `dae_expr_format.rs` | 971 |
 | `matching_ledger.rs` | 954 |
 | `field_help.rs` | 933 |
@@ -220,7 +220,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **91,323** |
+| **total** | **91,381** |
 <!-- END GENERATED module-sizes -->
 
 

@@ -3012,6 +3012,22 @@ fn shape(v: &Value) -> Value {
     }
 }
 
+/// **A 64-bit id as Rumoca's JSON carries it**: a `SourceId` or a `DefId`, which since
+/// 0.11.1 are written as decimal strings (`"source": "1234…"`, SPEC_0007's 64-bit id
+/// rule), and a plain number in HRW's own older traces and in its own publications.
+/// `None` for anything else.
+///
+/// **Read every such id through this, never with `as_u64()` alone**: on 0.11.1 that
+/// returns `None` for every id, silently, and a span names no file (found by
+/// `the_dae_stage_indexes_its_sources_and_publishes_no_source_text`, 2026-12-23).
+pub fn wide_id(value: &Value) -> Option<u64> {
+    match value {
+        Value::Number(n) => n.as_u64(),
+        Value::String(s) => s.parse().ok(),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

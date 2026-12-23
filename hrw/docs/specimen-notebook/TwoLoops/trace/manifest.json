@@ -2,8 +2,8 @@
   "model": "TwoLoops",
   "specimen": "specimens/TwoLoops.mo",
   "specimen_fnv1a": "5955efec1865143e",
-  "rumoca_rev": "37b79f367",
-  "rumoca_version": "0.11.0",
+  "rumoca_rev": "dbd1c33e5",
+  "rumoca_version": "0.11.1",
   "stages": {
     "parse": {
       "has_ir": true,

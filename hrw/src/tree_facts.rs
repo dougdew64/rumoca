@@ -165,9 +165,10 @@ pub(crate) fn nav_target(
 ) -> Option<String> {
     // Fields whose name ends with `_def_id` or similar carry DefIds.
     if is_def_id_key(key) {
-        // Look up the numeric id in the def_index (populated by the worker from
-        // Rumoca's resolver output). `as_u64()` returns None for non-number values.
-        if let Some(info) = def_index.get(&scalar.as_u64()?) {
+        // Look up the id in the def_index (populated by the worker from Rumoca's
+        // resolver output). A DefId is a decimal string in Rumoca's JSON since
+        // 0.11.1, so it is read through `bridge::wide_id`.
+        if let Some(info) = def_index.get(&crate::bridge::wide_id(scalar)?) {
             // Only class definitions are navigable — you can "go to" a class,
             // but not to a variable or built-in.
             return (info.kind == crate::worker::DefKind::Class).then(|| info.name.clone());
@@ -245,7 +246,9 @@ pub(crate) fn def_annotation(
         return None;
     }
     // `DefInfo::label` returns "kind name" (e.g., "model Inertia").
-    def_index.get(&scalar.as_u64()?).map(DefInfo::label)
+    def_index
+        .get(&crate::bridge::wide_id(scalar)?)
+        .map(DefInfo::label)
 }
 
 /// For each variable, the class that declares it — when that is not the
@@ -286,7 +289,7 @@ pub fn declaring_classes(
         let class = components
             .get(head)
             .and_then(|c| c.get("type_def_id"))
-            .and_then(serde_json::Value::as_u64)
+            .and_then(crate::bridge::wide_id)
             .and_then(|id| def_index.get(&id))
             .filter(|info| matches!(info.kind, DefKind::Class))
             .map(|info| info.name.clone());
@@ -304,6 +307,11 @@ pub fn declaring_classes(
 /// Flatten tree would label a DefId with another definition's name and send *Go to* to
 /// the wrong class, in the inspector and in what the bridge publishes. So every other
 /// stage gets none.
+///
+/// **Since 0.11.1 DefIds are derived from the definition itself**, so the two trees
+/// should agree and this guard may now withhold correct labels (Drivetrain's Resistor
+/// is one id in both). Withholding is safe; lifting it waits on checking that every
+/// specimen's DefIds agree (`docs/tech-debt.md`, open items of 2026-12-23).
 pub fn def_index_for(
     stage: Option<StageKind>,
     def_index: &BTreeMap<u64, DefInfo>,

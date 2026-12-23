@@ -8,15 +8,6 @@
   "t_final": 2.0,
   "variables": [
     {
-      "name": "src.i",
-      "is_state": false,
-      "state_coordinate": null,
-      "initial": -0.05,
-      "final": -0.05,
-      "min": -0.05,
-      "max": -0.05
-    },
-    {
       "name": "src.v",
       "is_state": false,
       "state_coordinate": null,
@@ -62,6 +53,15 @@
       "max": 0.05
     },
     {
+      "name": "src.i",
+      "is_state": false,
+      "state_coordinate": null,
+      "initial": -0.05,
+      "final": -0.05,
+      "min": -0.05,
+      "max": -0.05
+    },
+    {
       "name": "seg1.p.v",
       "is_state": false,
       "state_coordinate": null,
@@ -96,15 +96,6 @@
       "final": -0.05,
       "min": -0.05,
       "max": -0.05
-    },
-    {
-      "name": "seg1.R.i",
-      "is_state": false,
-      "state_coordinate": null,
-      "initial": 0.05,
-      "final": 0.05,
-      "min": 0.05,
-      "max": 0.05
     },
     {
       "name": "seg1.R.v",
@@ -150,6 +141,15 @@
       "final": -0.05,
       "min": -0.05,
       "max": -0.05
+    },
+    {
+      "name": "seg1.R.i",
+      "is_state": false,
+      "state_coordinate": null,
+      "initial": 0.05,
+      "final": 0.05,
+      "min": 0.05,
+      "max": 0.05
     },
     {
       "name": "seg1.R.LossPower",
@@ -215,15 +215,6 @@
       "max": -0.05
     },
     {
-      "name": "seg2.R.i",
-      "is_state": false,
-      "state_coordinate": null,
-      "initial": 0.05,
-      "final": 0.05,
-      "min": 0.05,
-      "max": 0.05
-    },
-    {
       "name": "seg2.R.v",
       "is_state": false,
       "state_coordinate": null,
@@ -267,6 +258,15 @@
       "final": -0.05,
       "min": -0.05,
       "max": -0.05
+    },
+    {
+      "name": "seg2.R.i",
+      "is_state": false,
+      "state_coordinate": null,
+      "initial": 0.05,
+      "final": 0.05,
+      "min": 0.05,
+      "max": 0.05
     },
     {
       "name": "seg2.R.LossPower",

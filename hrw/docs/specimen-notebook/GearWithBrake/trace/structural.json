@@ -3,10 +3,10 @@
     "n_eq": 44,
     "n_var": 44,
     "unknown_names": [
-      "der(motor.phi)",
       "motor.flange.phi",
       "motor.flange.tau",
       "motor.phi_support",
+      "der(motor.phi)",
       "motor.w",
       "motor.tau",
       "rotor.flange_a.phi",
@@ -60,7 +60,7 @@
         "equation": "f_x[1] (phi_support = 0)",
         "id": "f_x[1]",
         "unknowns": [
-          3
+          2
         ],
         "equation_text": "0 = motor.phi_support - 0",
         "owner": 1
@@ -69,7 +69,7 @@
         "equation": "f_x[2] (w = der(phi))",
         "id": "f_x[2]",
         "unknowns": [
-          0,
+          3,
           4
         ],
         "equation_text": "0 = motor.w - der(motor.phi)",
@@ -79,7 +79,7 @@
         "equation": "f_x[3] (tau = -flange.tau)",
         "id": "f_x[3]",
         "unknowns": [
-          2,
+          1,
           5
         ],
         "equation_text": "0 = motor.tau + motor.flange.tau",
@@ -89,7 +89,7 @@
         "equation": "f_x[4] (tau = tau_constant)",
         "id": "f_x[4]",
         "unknowns": [
-          2
+          1
         ],
         "equation_text": "0 = -motor.flange.tau - motor.tau_constant",
         "owner": 4
@@ -135,7 +135,7 @@
         "equation": "f_x[9] (J*a = flange_a.tau + flange_b.tau)",
         "id": "f_x[9]",
         "unknowns": [
-          2,
+          1,
           9,
           12
         ],
@@ -362,17 +362,17 @@
         "owner": 32
       },
       {
-        "equation": "f_x[33] (SI.Torque tau)",
+        "equation": "f_x[33] (motor)",
         "id": "f_x[33]",
         "unknowns": [
-          2,
+          1,
           7
         ],
         "equation_text": "0 = rotor.flange_a.tau + motor.flange.tau",
         "owner": 33
       },
       {
-        "equation": "f_x[34] (SI.Torque tau)",
+        "equation": "f_x[34] (rotor)",
         "id": "f_x[34]",
         "unknowns": [
           9,
@@ -382,7 +382,7 @@
         "owner": 34
       },
       {
-        "equation": "f_x[35] (SI.Torque tau)",
+        "equation": "f_x[35] (gear)",
         "id": "f_x[35]",
         "unknowns": [
           16,
@@ -392,7 +392,7 @@
         "owner": 35
       },
       {
-        "equation": "f_x[36] (SI.Torque tau)",
+        "equation": "f_x[36] (load)",
         "id": "f_x[36]",
         "unknowns": [
           23,
@@ -403,7 +403,7 @@
         "owner": 36
       },
       {
-        "equation": "f_x[37] (SI.Torque tau)",
+        "equation": "f_x[37] (spring)",
         "id": "f_x[37]",
         "unknowns": [
           30,
@@ -413,16 +413,16 @@
         "owner": 37
       },
       {
-        "equation": "f_x[38] (SI.Angle phi)",
+        "equation": "f_x[38] (motor)",
         "id": "f_x[38]",
         "unknowns": [
-          1
+          0
         ],
         "equation_text": "0 = motor.flange.phi - rotor.phi",
         "owner": 38
       },
       {
-        "equation": "f_x[39] (SI.Angle phi)",
+        "equation": "f_x[39] (rotor)",
         "id": "f_x[39]",
         "unknowns": [
           13
@@ -431,7 +431,7 @@
         "owner": 39
       },
       {
-        "equation": "f_x[40] (SI.Angle phi)",
+        "equation": "f_x[40] (gear)",
         "id": "f_x[40]",
         "unknowns": [
           15
@@ -440,7 +440,7 @@
         "owner": 40
       },
       {
-        "equation": "f_x[41] (SI.Angle phi)",
+        "equation": "f_x[41] (load)",
         "id": "f_x[41]",
         "unknowns": [
           31
@@ -449,7 +449,7 @@
         "owner": 41
       },
       {
-        "equation": "f_x[42] (SI.Angle phi)",
+        "equation": "f_x[42] (load)",
         "id": "f_x[42]",
         "unknowns": [
           40
@@ -458,7 +458,7 @@
         "owner": 42
       },
       {
-        "equation": "f_x[43] (SI.Angle phi)",
+        "equation": "f_x[43] (spring)",
         "id": "f_x[43]",
         "unknowns": [
           33,
@@ -781,57 +781,57 @@
       "unknown": "brakeTorque.flange.tau"
     },
     {
-      "equation": "f_x[33] (SI.Torque tau)",
+      "equation": "f_x[33] (motor)",
       "id": "f_x[33]",
       "unknown": "rotor.flange_a.tau"
     },
     {
-      "equation": "f_x[34] (SI.Torque tau)",
+      "equation": "f_x[34] (rotor)",
       "id": "f_x[34]",
       "unknown": "gear.flange_a.tau"
     },
     {
-      "equation": "f_x[35] (SI.Torque tau)",
+      "equation": "f_x[35] (gear)",
       "id": "f_x[35]",
       "unknown": "load.flange_a.tau"
     },
     {
-      "equation": "f_x[36] (SI.Torque tau)",
+      "equation": "f_x[36] (load)",
       "id": "f_x[36]",
       "unknown": "load.flange_b.tau"
     },
     {
-      "equation": "f_x[37] (SI.Torque tau)",
+      "equation": "f_x[37] (spring)",
       "id": "f_x[37]",
       "unknown": "frame.flange.tau"
     },
     {
-      "equation": "f_x[38] (SI.Angle phi)",
+      "equation": "f_x[38] (motor)",
       "id": "f_x[38]",
       "unknown": "motor.flange.phi"
     },
     {
-      "equation": "f_x[39] (SI.Angle phi)",
+      "equation": "f_x[39] (rotor)",
       "id": "f_x[39]",
       "unknown": "gear.flange_a.phi"
     },
     {
-      "equation": "f_x[40] (SI.Angle phi)",
+      "equation": "f_x[40] (gear)",
       "id": "f_x[40]",
       "unknown": "gear.flange_b.phi"
     },
     {
-      "equation": "f_x[41] (SI.Angle phi)",
+      "equation": "f_x[41] (load)",
       "id": "f_x[41]",
       "unknown": "spring.flange_a.phi"
     },
     {
-      "equation": "f_x[42] (SI.Angle phi)",
+      "equation": "f_x[42] (load)",
       "id": "f_x[42]",
       "unknown": "brakeTorque.flange.phi"
     },
     {
-      "equation": "f_x[43] (SI.Angle phi)",
+      "equation": "f_x[43] (spring)",
       "id": "f_x[43]",
       "unknown": "frame.flange.phi"
     }

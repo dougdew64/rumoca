@@ -1,5 +1,5 @@
 {
-  "schema_version": 55,
+  "schema_version": 59,
   "source_map": {
     "hrw_note": "Published by HRW, not by Rumoca's Serialize. Rumoca's node carries every registered file's full text; this one carries the id-to-file index for the files this DAE's spans name, and no text. Names are workspace-relative, so source_id_for_name(file) does NOT equal source_id the way Rumoca's own node requires (SPEC_0029 §3a) — resolve a span by its source_id, never by re-deriving one from the name.",
     "registered_files": 2586,
@@ -12,7 +12,7 @@
     ]
   },
   "storage": {
-    "predefined_string_declaration": 4,
+    "predefined_string_declaration": "6539946174086453837",
     "value_types": [
       {
         "scalar": "real",
@@ -28,7 +28,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 4638277334299042526,
+          "source": "4638277334299042526",
           "start": 253,
           "end": 266
         }
@@ -43,7 +43,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 253,
             "end": 266
           }
@@ -52,7 +52,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 253,
               "end": 266
             },
@@ -60,17 +60,18 @@
               {
                 "ident": "slowRate",
                 "span": {
-                  "source": 4638277334299042526,
+                  "source": "4638277334299042526",
                   "start": 253,
                   "end": 266
                 },
                 "subs": [],
-                "def_id": 99
+                "def_id": "2452722669062692159"
               }
             ]
           },
           "binding": 0,
           "start": 1,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -80,6 +81,12 @@
           "state_select": "Default",
           "description": "decay rate of the mode that carries the answer",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "parameter",
           "declared_causality": "none",
           "is_tunable": true,
@@ -96,7 +103,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 335,
             "end": 348
           }
@@ -105,7 +112,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 335,
               "end": 348
             },
@@ -113,17 +120,18 @@
               {
                 "ident": "fastRate",
                 "span": {
-                  "source": 4638277334299042526,
+                  "source": "4638277334299042526",
                   "start": 335,
                   "end": 348
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "4007481252702056516"
               }
             ]
           },
           "binding": 2,
           "start": 3,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -133,6 +141,12 @@
           "state_select": "Default",
           "description": "decay rate of the mode that vanishes almost at once",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "parameter",
           "declared_causality": "none",
           "is_tunable": true,
@@ -149,7 +163,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 415,
             "end": 424
           }
@@ -158,7 +172,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 415,
               "end": 424
             },
@@ -166,17 +180,23 @@
               {
                 "ident": "slow",
                 "span": {
-                  "source": 4638277334299042526,
+                  "source": "4638277334299042526",
                   "start": 415,
                   "end": 424
                 },
                 "subs": [],
-                "def_id": 101
+                "def_id": "5143908338744531165"
               }
             ]
           },
           "binding": null,
           "start": 4,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
           "fixed": null,
           "min": null,
           "max": null,
@@ -186,6 +206,12 @@
           "state_select": "Default",
           "description": "the mode that carries the answer",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -202,7 +228,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 476,
             "end": 485
           }
@@ -211,7 +237,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 476,
               "end": 485
             },
@@ -219,17 +245,23 @@
               {
                 "ident": "fast",
                 "span": {
-                  "source": 4638277334299042526,
+                  "source": "4638277334299042526",
                   "start": 476,
                   "end": 485
                 },
                 "subs": [],
-                "def_id": 102
+                "def_id": "2126514870554022566"
               }
             ]
           },
           "binding": null,
           "start": 5,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
           "fixed": null,
           "min": null,
           "max": null,
@@ -239,6 +271,12 @@
           "state_select": "Default",
           "description": "the mode that is gone almost immediately",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -378,7 +416,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 269,
             "end": 272
           }
@@ -386,7 +424,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 269,
             "end": 272
           }
@@ -394,7 +432,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 351,
             "end": 357
           }
@@ -402,7 +440,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 351,
             "end": 357
           }
@@ -410,7 +448,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 433,
             "end": 436
           }
@@ -418,7 +456,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 494,
             "end": 497
           }
@@ -426,7 +464,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 554,
             "end": 563
           }
@@ -434,7 +472,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 567,
             "end": 575
           }
@@ -442,7 +480,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 578,
             "end": 582
           }
@@ -450,7 +488,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 567,
             "end": 582
           }
@@ -458,7 +496,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 566,
             "end": 582
           }
@@ -466,7 +504,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 554,
             "end": 563
           }
@@ -474,7 +512,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 586,
             "end": 595
           }
@@ -482,7 +520,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 599,
             "end": 607
           }
@@ -490,7 +528,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 610,
             "end": 614
           }
@@ -498,7 +536,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 599,
             "end": 614
           }
@@ -506,7 +544,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 598,
             "end": 614
           }
@@ -514,7 +552,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 4638277334299042526,
+            "source": "4638277334299042526",
             "start": 586,
             "end": 595
           }
@@ -530,7 +568,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 554,
               "end": 582
             }
@@ -543,7 +581,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 4638277334299042526,
+              "source": "4638277334299042526",
               "start": 586,
               "end": 614
             }
@@ -568,5 +606,6 @@
     "previous_values": [],
     "terminals": [],
     "delays": []
-  }
+  },
+  "partial_root": null
 }

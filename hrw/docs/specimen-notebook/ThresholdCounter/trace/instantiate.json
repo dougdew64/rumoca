@@ -6,7 +6,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 1742,
           "end": 1752
         },
@@ -14,12 +14,12 @@
           {
             "ident": "omega",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1742,
               "end": 1752
             },
             "subs": [],
-            "def_id": 99
+            "def_id": "385837604713552598"
           }
         ]
       },
@@ -38,13 +38,13 @@
         "end_column": 23,
         "start": 1742,
         "end": 1752,
-        "source": 7752468083646500013
+        "source": "7752468083646500013"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 0,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -67,7 +67,7 @@
             "end_column": 12,
             "start": 1732,
             "end": 1741,
-            "source": 7752468083646500013
+            "source": "7752468083646500013"
           },
           "token_number": 25,
           "token_type": 48
@@ -88,13 +88,13 @@
               "end_column": 0,
               "start": 0,
               "end": 0,
-              "source": 0
+              "source": "0"
             },
             "token_number": 0,
             "token_type": 0
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1755,
             "end": 1757
           }
@@ -121,18 +121,19 @@
               "end_column": 0,
               "start": 0,
               "end": 0,
-              "source": 0
+              "source": "0"
             },
             "token_number": 0,
             "token_type": 0
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1755,
             "end": 1757
           }
         }
       },
+      "binding_level": 1,
       "binding_source": {
         "Terminal": {
           "terminal_type": "UnsignedInteger",
@@ -145,13 +146,13 @@
               "end_column": 28,
               "start": 1755,
               "end": 1757,
-              "source": 7752468083646500013
+              "source": "7752468083646500013"
             },
             "token_number": 29,
             "token_type": 67
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1755,
             "end": 1757
           }
@@ -179,7 +180,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 1791,
           "end": 1805
         },
@@ -187,12 +188,12 @@
           {
             "ident": "threshold",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1791,
               "end": 1805
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "10244327238626002298"
           }
         ]
       },
@@ -211,13 +212,13 @@
         "end_column": 27,
         "start": 1791,
         "end": 1805,
-        "source": 7752468083646500013
+        "source": "7752468083646500013"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 0,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -240,7 +241,7 @@
             "end_column": 12,
             "start": 1781,
             "end": 1790,
-            "source": 7752468083646500013
+            "source": "7752468083646500013"
           },
           "token_number": 32,
           "token_type": 48
@@ -261,13 +262,13 @@
               "end_column": 33,
               "start": 1808,
               "end": 1811,
-              "source": 7752468083646500013
+              "source": "7752468083646500013"
             },
             "token_number": 36,
             "token_type": 68
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1808,
             "end": 1811
           }
@@ -294,18 +295,19 @@
               "end_column": 33,
               "start": 1808,
               "end": 1811,
-              "source": 7752468083646500013
+              "source": "7752468083646500013"
             },
             "token_number": 36,
             "token_type": 68
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1808,
             "end": 1811
           }
         }
       },
+      "binding_level": 1,
       "binding_source": null,
       "binding_source_scope": null,
       "attribute_source_scopes": {},
@@ -329,7 +331,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 1856,
           "end": 1862
         },
@@ -337,12 +339,12 @@
           {
             "ident": "x",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1856,
               "end": 1862
             },
             "subs": [],
-            "def_id": 101
+            "def_id": "17965764871538695365"
           }
         ]
       },
@@ -361,13 +363,13 @@
         "end_column": 9,
         "start": 1856,
         "end": 1862,
-        "source": 7752468083646500013
+        "source": "7752468083646500013"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 0,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -396,17 +398,20 @@
               "end_column": 19,
               "start": 1871,
               "end": 1872,
-              "source": 7752468083646500013
+              "source": "7752468083646500013"
             },
             "token_number": 44,
             "token_type": 67
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1871,
             "end": 1872
           }
         }
+      },
+      "start_origin": {
+        "Level": 1
       },
       "fixed": [
         true
@@ -443,7 +448,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 1902,
           "end": 1908
         },
@@ -451,12 +456,12 @@
           {
             "ident": "v",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1902,
               "end": 1908
             },
             "subs": [],
-            "def_id": 102
+            "def_id": "17965767070561951787"
           }
         ]
       },
@@ -475,13 +480,13 @@
         "end_column": 9,
         "start": 1902,
         "end": 1908,
-        "source": 7752468083646500013
+        "source": "7752468083646500013"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 0,
       "type_name": "Real",
-      "type_def_id": 1,
+      "type_def_id": "12318057861927693240",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -510,17 +515,20 @@
               "end_column": 19,
               "start": 1917,
               "end": 1918,
-              "source": 7752468083646500013
+              "source": "7752468083646500013"
             },
             "token_number": 57,
             "token_type": 67
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1917,
             "end": 1918
           }
         }
+      },
+      "start_origin": {
+        "Level": 1
       },
       "fixed": [
         true
@@ -557,7 +565,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 1948,
           "end": 1961
         },
@@ -565,12 +573,12 @@
           {
             "ident": "above",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 1948,
               "end": 1961
             },
             "subs": [],
-            "def_id": 103
+            "def_id": "15221140823510616964"
           }
         ]
       },
@@ -589,13 +597,13 @@
         "end_column": 16,
         "start": 1948,
         "end": 1961,
-        "source": 7752468083646500013
+        "source": "7752468083646500013"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 2,
       "type_name": "Boolean",
-      "type_def_id": 3,
+      "type_def_id": "6428995330539498168",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -624,13 +632,13 @@
               "end_column": 0,
               "start": 0,
               "end": 0,
-              "source": 0
+              "source": "0"
             },
             "token_number": 0,
             "token_type": 0
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 1948,
             "end": 1961
           }
@@ -669,7 +677,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2003,
           "end": 2016
         },
@@ -677,12 +685,12 @@
           {
             "ident": "rises",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 2003,
               "end": 2016
             },
             "subs": [],
-            "def_id": 104
+            "def_id": "13578363113482375739"
           }
         ]
       },
@@ -701,13 +709,13 @@
         "end_column": 16,
         "start": 2003,
         "end": 2016,
-        "source": 7752468083646500013
+        "source": "7752468083646500013"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 1,
       "type_name": "Integer",
-      "type_def_id": 2,
+      "type_def_id": "11347299125693657990",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -736,17 +744,20 @@
               "end_column": 26,
               "start": 2025,
               "end": 2026,
-              "source": 7752468083646500013
+              "source": "7752468083646500013"
             },
             "token_number": 74,
             "token_type": 67
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2025,
             "end": 2026
           }
         }
+      },
+      "start_origin": {
+        "Level": 1
       },
       "fixed": [
         true
@@ -783,7 +794,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 7752468083646500013,
+          "source": "7752468083646500013",
           "start": 2083,
           "end": 2100
         },
@@ -791,12 +802,12 @@
           {
             "ident": "crossings",
             "span": {
-              "source": 7752468083646500013,
+              "source": "7752468083646500013",
               "start": 2083,
               "end": 2100
             },
             "subs": [],
-            "def_id": 105
+            "def_id": "14402188368569135216"
           }
         ]
       },
@@ -815,13 +826,13 @@
         "end_column": 20,
         "start": 2083,
         "end": 2100,
-        "source": 7752468083646500013
+        "source": "7752468083646500013"
       },
       "dims": [],
       "dims_expr": [],
       "type_id": 1,
       "type_name": "Integer",
-      "type_def_id": 2,
+      "type_def_id": "11347299125693657990",
       "type_reference_root_def_id": null,
       "declaration_source_scope": {
         "parts": [
@@ -850,17 +861,20 @@
               "end_column": 30,
               "start": 2109,
               "end": 2110,
-              "source": 7752468083646500013
+              "source": "7752468083646500013"
             },
             "token_number": 87,
             "token_type": 67
           },
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2109,
             "end": 2110
           }
         }
+      },
+      "start_origin": {
+        "Level": 1
       },
       "fixed": [
         true
@@ -896,7 +910,7 @@
     "1": {
       "instance_id": 1,
       "owner_component_id": null,
-      "class_def_id": 98,
+      "class_def_id": "8149375415786917500",
       "qualified_name": {
         "parts": []
       },
@@ -928,7 +942,7 @@
                             "end_column": 6,
                             "start": 2191,
                             "end": 2194,
-                            "source": 7752468083646500013
+                            "source": "7752468083646500013"
                           },
                           "token_number": 96,
                           "token_type": 15
@@ -937,7 +951,7 @@
                       }
                     ],
                     "span": {
-                      "source": 7752468083646500013,
+                      "source": "7752468083646500013",
                       "start": 2191,
                       "end": 2194
                     }
@@ -957,7 +971,7 @@
                                 "end_column": 8,
                                 "start": 2195,
                                 "end": 2196,
-                                "source": 7752468083646500013
+                                "source": "7752468083646500013"
                               },
                               "token_number": 98,
                               "token_type": 64
@@ -966,7 +980,7 @@
                           }
                         ],
                         "span": {
-                          "source": 7752468083646500013,
+                          "source": "7752468083646500013",
                           "start": 2195,
                           "end": 2196
                         }
@@ -975,7 +989,7 @@
                   ],
                   "is_partial_application": false,
                   "span": {
-                    "source": 7752468083646500013,
+                    "source": "7752468083646500013",
                     "start": 2191,
                     "end": 2197
                   }
@@ -995,7 +1009,7 @@
                           "end_column": 13,
                           "start": 2200,
                           "end": 2201,
-                          "source": 7752468083646500013
+                          "source": "7752468083646500013"
                         },
                         "token_number": 101,
                         "token_type": 64
@@ -1004,7 +1018,7 @@
                     }
                   ],
                   "span": {
-                    "source": 7752468083646500013,
+                    "source": "7752468083646500013",
                     "start": 2200,
                     "end": 2201
                   }
@@ -1025,7 +1039,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2191,
             "end": 2201
           }
@@ -1048,7 +1062,7 @@
                             "end_column": 6,
                             "start": 2205,
                             "end": 2208,
-                            "source": 7752468083646500013
+                            "source": "7752468083646500013"
                           },
                           "token_number": 103,
                           "token_type": 15
@@ -1057,7 +1071,7 @@
                       }
                     ],
                     "span": {
-                      "source": 7752468083646500013,
+                      "source": "7752468083646500013",
                       "start": 2205,
                       "end": 2208
                     }
@@ -1077,7 +1091,7 @@
                                 "end_column": 8,
                                 "start": 2209,
                                 "end": 2210,
-                                "source": 7752468083646500013
+                                "source": "7752468083646500013"
                               },
                               "token_number": 105,
                               "token_type": 64
@@ -1086,7 +1100,7 @@
                           }
                         ],
                         "span": {
-                          "source": 7752468083646500013,
+                          "source": "7752468083646500013",
                           "start": 2209,
                           "end": 2210
                         }
@@ -1095,7 +1109,7 @@
                   ],
                   "is_partial_application": false,
                   "span": {
-                    "source": 7752468083646500013,
+                    "source": "7752468083646500013",
                     "start": 2205,
                     "end": 2211
                   }
@@ -1124,7 +1138,7 @@
                                       "end_column": 18,
                                       "start": 2215,
                                       "end": 2220,
-                                      "source": 7752468083646500013
+                                      "source": "7752468083646500013"
                                     },
                                     "token_number": 109,
                                     "token_type": 64
@@ -1133,7 +1147,7 @@
                                 }
                               ],
                               "span": {
-                                "source": 7752468083646500013,
+                                "source": "7752468083646500013",
                                 "start": 2215,
                                 "end": 2220
                               }
@@ -1151,20 +1165,20 @@
                                   "end_column": 22,
                                   "start": 2223,
                                   "end": 2224,
-                                  "source": 7752468083646500013
+                                  "source": "7752468083646500013"
                                 },
                                 "token_number": 111,
                                 "token_type": 67
                               },
                               "span": {
-                                "source": 7752468083646500013,
+                                "source": "7752468083646500013",
                                 "start": 2223,
                                 "end": 2224
                               }
                             }
                           },
                           "span": {
-                            "source": 7752468083646500013,
+                            "source": "7752468083646500013",
                             "start": 2215,
                             "end": 2224
                           }
@@ -1184,7 +1198,7 @@
                                   "end_column": 26,
                                   "start": 2227,
                                   "end": 2228,
-                                  "source": 7752468083646500013
+                                  "source": "7752468083646500013"
                                 },
                                 "token_number": 113,
                                 "token_type": 64
@@ -1193,21 +1207,21 @@
                             }
                           ],
                           "span": {
-                            "source": 7752468083646500013,
+                            "source": "7752468083646500013",
                             "start": 2227,
                             "end": 2228
                           }
                         }
                       },
                       "span": {
-                        "source": 7752468083646500013,
+                        "source": "7752468083646500013",
                         "start": 2215,
                         "end": 2228
                       }
                     }
                   },
                   "span": {
-                    "source": 7752468083646500013,
+                    "source": "7752468083646500013",
                     "start": 2214,
                     "end": 2228
                   }
@@ -1228,7 +1242,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2205,
             "end": 2228
           }
@@ -1250,7 +1264,7 @@
                           "end_column": 8,
                           "start": 2232,
                           "end": 2237,
-                          "source": 7752468083646500013
+                          "source": "7752468083646500013"
                         },
                         "token_number": 115,
                         "token_type": 64
@@ -1259,7 +1273,7 @@
                     }
                   ],
                   "span": {
-                    "source": 7752468083646500013,
+                    "source": "7752468083646500013",
                     "start": 2232,
                     "end": 2237
                   }
@@ -1282,7 +1296,7 @@
                               "end_column": 12,
                               "start": 2240,
                               "end": 2241,
-                              "source": 7752468083646500013
+                              "source": "7752468083646500013"
                             },
                             "token_number": 117,
                             "token_type": 64
@@ -1291,7 +1305,7 @@
                         }
                       ],
                       "span": {
-                        "source": 7752468083646500013,
+                        "source": "7752468083646500013",
                         "start": 2240,
                         "end": 2241
                       }
@@ -1311,7 +1325,7 @@
                               "end_column": 24,
                               "start": 2244,
                               "end": 2253,
-                              "source": 7752468083646500013
+                              "source": "7752468083646500013"
                             },
                             "token_number": 119,
                             "token_type": 64
@@ -1320,14 +1334,14 @@
                         }
                       ],
                       "span": {
-                        "source": 7752468083646500013,
+                        "source": "7752468083646500013",
                         "start": 2244,
                         "end": 2253
                       }
                     }
                   },
                   "span": {
-                    "source": 7752468083646500013,
+                    "source": "7752468083646500013",
                     "start": 2240,
                     "end": 2253
                   }
@@ -1348,7 +1362,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2232,
             "end": 2253
           }
@@ -1372,7 +1386,7 @@
                               "end_column": 12,
                               "start": 2262,
                               "end": 2266,
-                              "source": 7752468083646500013
+                              "source": "7752468083646500013"
                             },
                             "token_number": 122,
                             "token_type": 64
@@ -1381,7 +1395,7 @@
                         }
                       ],
                       "span": {
-                        "source": 7752468083646500013,
+                        "source": "7752468083646500013",
                         "start": 2262,
                         "end": 2266
                       }
@@ -1401,7 +1415,7 @@
                                   "end_column": 18,
                                   "start": 2267,
                                   "end": 2272,
-                                  "source": 7752468083646500013
+                                  "source": "7752468083646500013"
                                 },
                                 "token_number": 124,
                                 "token_type": 64
@@ -1410,7 +1424,7 @@
                             }
                           ],
                           "span": {
-                            "source": 7752468083646500013,
+                            "source": "7752468083646500013",
                             "start": 2267,
                             "end": 2272
                           }
@@ -1419,7 +1433,7 @@
                     ],
                     "is_partial_application": false,
                     "span": {
-                      "source": 7752468083646500013,
+                      "source": "7752468083646500013",
                       "start": 2262,
                       "end": 2273
                     }
@@ -1442,7 +1456,7 @@
                                   "end_column": 10,
                                   "start": 2283,
                                   "end": 2288,
-                                  "source": 7752468083646500013
+                                  "source": "7752468083646500013"
                                 },
                                 "token_number": 127,
                                 "token_type": 64
@@ -1451,7 +1465,7 @@
                             }
                           ],
                           "span": {
-                            "source": 7752468083646500013,
+                            "source": "7752468083646500013",
                             "start": 2283,
                             "end": 2288
                           }
@@ -1475,7 +1489,7 @@
                                         "end_column": 16,
                                         "start": 2291,
                                         "end": 2294,
-                                        "source": 7752468083646500013
+                                        "source": "7752468083646500013"
                                       },
                                       "token_number": 129,
                                       "token_type": 64
@@ -1484,7 +1498,7 @@
                                   }
                                 ],
                                 "span": {
-                                  "source": 7752468083646500013,
+                                  "source": "7752468083646500013",
                                   "start": 2291,
                                   "end": 2294
                                 }
@@ -1504,7 +1518,7 @@
                                             "end_column": 22,
                                             "start": 2295,
                                             "end": 2300,
-                                            "source": 7752468083646500013
+                                            "source": "7752468083646500013"
                                           },
                                           "token_number": 131,
                                           "token_type": 64
@@ -1513,7 +1527,7 @@
                                       }
                                     ],
                                     "span": {
-                                      "source": 7752468083646500013,
+                                      "source": "7752468083646500013",
                                       "start": 2295,
                                       "end": 2300
                                     }
@@ -1522,7 +1536,7 @@
                               ],
                               "is_partial_application": false,
                               "span": {
-                                "source": 7752468083646500013,
+                                "source": "7752468083646500013",
                                 "start": 2291,
                                 "end": 2301
                               }
@@ -1540,20 +1554,20 @@
                                   "end_column": 27,
                                   "start": 2304,
                                   "end": 2305,
-                                  "source": 7752468083646500013
+                                  "source": "7752468083646500013"
                                 },
                                 "token_number": 134,
                                 "token_type": 67
                               },
                               "span": {
-                                "source": 7752468083646500013,
+                                "source": "7752468083646500013",
                                 "start": 2304,
                                 "end": 2305
                               }
                             }
                           },
                           "span": {
-                            "source": 7752468083646500013,
+                            "source": "7752468083646500013",
                             "start": 2291,
                             "end": 2305
                           }
@@ -1578,7 +1592,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2262,
             "end": 2266
           }
@@ -1602,7 +1616,7 @@
                               "end_column": 14,
                               "start": 2326,
                               "end": 2332,
-                              "source": 7752468083646500013
+                              "source": "7752468083646500013"
                             },
                             "token_number": 140,
                             "token_type": 64
@@ -1611,7 +1625,7 @@
                         }
                       ],
                       "span": {
-                        "source": 7752468083646500013,
+                        "source": "7752468083646500013",
                         "start": 2326,
                         "end": 2332
                       }
@@ -1631,7 +1645,7 @@
                                   "end_column": 20,
                                   "start": 2333,
                                   "end": 2338,
-                                  "source": 7752468083646500013
+                                  "source": "7752468083646500013"
                                 },
                                 "token_number": 142,
                                 "token_type": 64
@@ -1640,7 +1654,7 @@
                             }
                           ],
                           "span": {
-                            "source": 7752468083646500013,
+                            "source": "7752468083646500013",
                             "start": 2333,
                             "end": 2338
                           }
@@ -1649,7 +1663,7 @@
                     ],
                     "is_partial_application": false,
                     "span": {
-                      "source": 7752468083646500013,
+                      "source": "7752468083646500013",
                       "start": 2326,
                       "end": 2339
                     }
@@ -1672,7 +1686,7 @@
                                   "end_column": 14,
                                   "start": 2349,
                                   "end": 2358,
-                                  "source": 7752468083646500013
+                                  "source": "7752468083646500013"
                                 },
                                 "token_number": 145,
                                 "token_type": 64
@@ -1681,7 +1695,7 @@
                             }
                           ],
                           "span": {
-                            "source": 7752468083646500013,
+                            "source": "7752468083646500013",
                             "start": 2349,
                             "end": 2358
                           }
@@ -1705,7 +1719,7 @@
                                         "end_column": 20,
                                         "start": 2361,
                                         "end": 2364,
-                                        "source": 7752468083646500013
+                                        "source": "7752468083646500013"
                                       },
                                       "token_number": 147,
                                       "token_type": 64
@@ -1714,7 +1728,7 @@
                                   }
                                 ],
                                 "span": {
-                                  "source": 7752468083646500013,
+                                  "source": "7752468083646500013",
                                   "start": 2361,
                                   "end": 2364
                                 }
@@ -1734,7 +1748,7 @@
                                             "end_column": 30,
                                             "start": 2365,
                                             "end": 2374,
-                                            "source": 7752468083646500013
+                                            "source": "7752468083646500013"
                                           },
                                           "token_number": 149,
                                           "token_type": 64
@@ -1743,7 +1757,7 @@
                                       }
                                     ],
                                     "span": {
-                                      "source": 7752468083646500013,
+                                      "source": "7752468083646500013",
                                       "start": 2365,
                                       "end": 2374
                                     }
@@ -1752,7 +1766,7 @@
                               ],
                               "is_partial_application": false,
                               "span": {
-                                "source": 7752468083646500013,
+                                "source": "7752468083646500013",
                                 "start": 2361,
                                 "end": 2375
                               }
@@ -1770,20 +1784,20 @@
                                   "end_column": 35,
                                   "start": 2378,
                                   "end": 2379,
-                                  "source": 7752468083646500013
+                                  "source": "7752468083646500013"
                                 },
                                 "token_number": 152,
                                 "token_type": 67
                               },
                               "span": {
-                                "source": 7752468083646500013,
+                                "source": "7752468083646500013",
                                 "start": 2378,
                                 "end": 2379
                               }
                             }
                           },
                           "span": {
-                            "source": 7752468083646500013,
+                            "source": "7752468083646500013",
                             "start": 2361,
                             "end": 2379
                           }
@@ -1808,7 +1822,7 @@
           },
           "source_scope_id": 1,
           "span": {
-            "source": 7752468083646500013,
+            "source": "7752468083646500013",
             "start": 2326,
             "end": 2332
           }
@@ -1823,6 +1837,11 @@
     }
   },
   "is_partial": false,
+  "root_class_span": {
+    "source": "7752468083646500013",
+    "start": 6,
+    "end": 22
+  },
   "class_type": "Model",
   "root_description": "Counts how often an oscillation crosses a threshold, upward and either way",
   "disabled_components": [],
@@ -1838,5 +1857,6 @@
   "enumeration_type_roots": [],
   "effective_types": {},
   "enumeration_types": [],
+  "record_constructors": {},
   "next_id": 8
 }

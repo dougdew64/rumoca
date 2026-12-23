@@ -1,74 +1,74 @@
 {
-  "schema_version": 93,
+  "schema_version": 97,
   "layout": {
     "bindings": {
-      "src.i": {
+      "src.v": {
         "Y": {
           "index": 0,
           "byte_offset": 0
         }
       },
-      "src.v": {
+      "src.p.v": {
         "Y": {
           "index": 1,
           "byte_offset": 8
         }
       },
-      "src.p.v": {
+      "src.p.i": {
         "Y": {
           "index": 2,
           "byte_offset": 16
         }
       },
-      "src.p.i": {
+      "src.n.v": {
         "Y": {
           "index": 3,
           "byte_offset": 24
         }
       },
-      "src.n.v": {
+      "src.n.i": {
         "Y": {
           "index": 4,
           "byte_offset": 32
         }
       },
-      "src.n.i": {
+      "src.i": {
         "Y": {
           "index": 5,
           "byte_offset": 40
         }
       },
-      "C.i": {
+      "C.v": {
         "Y": {
           "index": 6,
           "byte_offset": 48
         }
       },
-      "C.v": {
+      "C.p.v": {
         "Y": {
           "index": 7,
           "byte_offset": 56
         }
       },
-      "C.p.v": {
+      "C.p.i": {
         "Y": {
           "index": 8,
           "byte_offset": 64
         }
       },
-      "C.p.i": {
+      "C.n.v": {
         "Y": {
           "index": 9,
           "byte_offset": 72
         }
       },
-      "C.n.v": {
+      "C.n.i": {
         "Y": {
           "index": 10,
           "byte_offset": 80
         }
       },
-      "C.n.i": {
+      "C.i": {
         "Y": {
           "index": 11,
           "byte_offset": 88
@@ -106,6 +106,17 @@
   },
   "solve_layout": {
     "variable_storage_runs": [
+      {
+        "base": {
+          "P": {
+            "index": 0,
+            "byte_offset": 0
+          }
+        },
+        "scalar_count": 1,
+        "role": "Parameter",
+        "value_kind": "Real"
+      },
       {
         "base": {
           "Y": {
@@ -170,17 +181,6 @@
         },
         "scalar_count": 1,
         "role": "Algebraic",
-        "value_kind": "Real"
-      },
-      {
-        "base": {
-          "P": {
-            "index": 0,
-            "byte_offset": 0
-          }
-        },
-        "scalar_count": 1,
-        "role": "Parameter",
         "value_kind": "Real"
       },
       {
@@ -285,36 +285,6 @@
     ],
     "variable_declarations": [
       {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "event_discontinuous"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
         "role": "Parameter",
         "value_kind": "Real",
         "time_domain": "static"
@@ -337,12 +307,42 @@
       {
         "role": "Algebraic",
         "value_kind": "Real",
+        "time_domain": "event_discontinuous"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
         "time_domain": "continuous_time"
       },
       {
         "role": "Algebraic",
         "value_kind": "Real",
         "time_domain": "event_discontinuous"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
       },
       {
         "role": "Algebraic",
@@ -391,13 +391,13 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 5
+                    "index": 4
                   }
                 },
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 0
+                    "index": 2
                   }
                 },
                 {
@@ -418,34 +418,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 3
-                  }
-                },
-                {
-                  "LoadY": {
-                    "dst": 1,
-                    "index": 0
-                  }
-                },
-                {
-                  "Binary": {
-                    "dst": 2,
-                    "op": "Sub",
-                    "lhs": 0,
-                    "rhs": 1
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 2
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 1
+                    "index": 5
                   }
                 },
                 {
@@ -472,7 +445,34 @@
                 {
                   "LoadY": {
                     "dst": 0,
+                    "index": 0
+                  }
+                },
+                {
+                  "LoadY": {
+                    "dst": 1,
                     "index": 1
+                  }
+                },
+                {
+                  "Binary": {
+                    "dst": 2,
+                    "op": "Sub",
+                    "lhs": 0,
+                    "rhs": 1
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 2
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 0
                   }
                 },
                 {
@@ -499,61 +499,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 11
-                  }
-                },
-                {
-                  "LoadY": {
-                    "dst": 1,
-                    "index": 0
-                  }
-                },
-                {
-                  "Binary": {
-                    "dst": 2,
-                    "op": "Sub",
-                    "lhs": 0,
-                    "rhs": 1
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 2
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 6
-                  }
-                },
-                {
-                  "LoadY": {
-                    "dst": 1,
-                    "index": 0
-                  }
-                },
-                {
-                  "Binary": {
-                    "dst": 2,
-                    "op": "Add",
-                    "lhs": 0,
-                    "rhs": 1
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 2
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 7
+                    "index": 10
                   }
                 },
                 {
@@ -580,46 +526,13 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 0
-                  }
-                },
-                {
-                  "Unary": {
-                    "dst": 1,
-                    "op": "Neg",
-                    "arg": 0
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 1
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 4
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 0
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 9
+                    "index": 11
                   }
                 },
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 0
+                    "index": 2
                   }
                 },
                 {
@@ -640,7 +553,94 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 0
+                    "index": 6
+                  }
+                },
+                {
+                  "LoadY": {
+                    "dst": 1,
+                    "index": 1
+                  }
+                },
+                {
+                  "Binary": {
+                    "dst": 2,
+                    "op": "Sub",
+                    "lhs": 0,
+                    "rhs": 1
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 2
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 2
+                  }
+                },
+                {
+                  "Unary": {
+                    "dst": 1,
+                    "op": "Neg",
+                    "arg": 0
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 1
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 3
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 0
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 8
+                  }
+                },
+                {
+                  "LoadY": {
+                    "dst": 1,
+                    "index": 2
+                  }
+                },
+                {
+                  "Binary": {
+                    "dst": 2,
+                    "op": "Add",
+                    "lhs": 0,
+                    "rhs": 1
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 2
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 2
                   }
                 },
                 {
@@ -653,7 +653,7 @@
                 {
                   "LoadY": {
                     "dst": 2,
-                    "index": 0
+                    "index": 2
                   }
                 },
                 {
@@ -688,13 +688,13 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 8
+                    "index": 7
                   }
                 },
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 2
+                    "index": 1
                   }
                 },
                 {
@@ -715,7 +715,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 10
+                    "index": 9
                   }
                 },
                 {
@@ -740,74 +740,74 @@
             ],
             "program_spans": [
               {
-                "source": 2769899009535713388,
+                "source": "2769899009535713388",
                 "start": 224,
                 "end": 237
               },
               {
-                "source": 2769899009535713388,
+                "source": "2769899009535713388",
                 "start": 241,
                 "end": 248
               },
               {
-                "source": 18390250018824270476,
+                "source": "18390250018824270476",
                 "start": 407,
                 "end": 420
               },
               {
-                "source": 5054978072937110061,
+                "source": "5054978072937110061",
                 "start": 257,
                 "end": 262
               },
               {
-                "source": 2769899009535713388,
+                "source": "2769899009535713388",
                 "start": 224,
                 "end": 237
               },
               {
-                "source": 2769899009535713388,
+                "source": "2769899009535713388",
                 "start": 241,
                 "end": 248
               },
               {
-                "source": 18390250018824270476,
+                "source": "18390250018824270476",
                 "start": 407,
                 "end": 420
               },
               {
-                "source": 16108588099749691911,
+                "source": "16108588099749691911",
                 "start": 200,
                 "end": 212
               },
               {
-                "source": 2609301896917617192,
+                "source": "2609301896917617192",
                 "start": 222,
                 "end": 229
               },
               {
-                "source": 15508185773615376835,
-                "start": 477,
-                "end": 489
+                "source": "16248393023170784400",
+                "start": 424,
+                "end": 427
               },
               {
-                "source": 6051448600711416507,
-                "start": 477,
-                "end": 489
+                "source": "16248393023170784400",
+                "start": 447,
+                "end": 450
               },
               {
-                "source": 15508185773615376835,
-                "start": 112,
-                "end": 134
+                "source": "16248393023170784400",
+                "start": 424,
+                "end": 427
               },
               {
-                "source": 6051448600711416507,
-                "start": 112,
-                "end": 134
+                "source": "16248393023170784400",
+                "start": 447,
+                "end": 450
               },
               {
-                "source": 6051448600711416507,
-                "start": 112,
-                "end": 134
+                "source": "16248393023170784400",
+                "start": 447,
+                "end": 450
               }
             ],
             "output_placements": {
@@ -818,9 +818,9 @@
             "program_occurrences": [
               {
                 "class_equation": {
-                  "scope": 12,
+                  "class": "8652680120593200026",
                   "span": {
-                    "source": 2769899009535713388,
+                    "source": "2769899009535713388",
                     "start": 224,
                     "end": 237
                   }
@@ -830,9 +830,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 12,
+                  "class": "8652680120593200026",
                   "span": {
-                    "source": 2769899009535713388,
+                    "source": "2769899009535713388",
                     "start": 241,
                     "end": 248
                   }
@@ -842,9 +842,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 15,
+                  "class": "5065598991571241482",
                   "span": {
-                    "source": 18390250018824270476,
+                    "source": "18390250018824270476",
                     "start": 407,
                     "end": 420
                   }
@@ -854,9 +854,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 17,
+                  "class": "3048278305924549219",
                   "span": {
-                    "source": 5054978072937110061,
+                    "source": "5054978072937110061",
                     "start": 257,
                     "end": 262
                   }
@@ -866,9 +866,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 12,
+                  "class": "8652680120593200026",
                   "span": {
-                    "source": 2769899009535713388,
+                    "source": "2769899009535713388",
                     "start": 224,
                     "end": 237
                   }
@@ -878,9 +878,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 12,
+                  "class": "8652680120593200026",
                   "span": {
-                    "source": 2769899009535713388,
+                    "source": "2769899009535713388",
                     "start": 241,
                     "end": 248
                   }
@@ -890,9 +890,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 15,
+                  "class": "5065598991571241482",
                   "span": {
-                    "source": 18390250018824270476,
+                    "source": "18390250018824270476",
                     "start": 407,
                     "end": 420
                   }
@@ -902,9 +902,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 6,
+                  "class": "6249976841503314417",
                   "span": {
-                    "source": 16108588099749691911,
+                    "source": "16108588099749691911",
                     "start": 200,
                     "end": 212
                   }
@@ -914,9 +914,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 7,
+                  "class": "14349227981398182180",
                   "span": {
-                    "source": 2609301896917617192,
+                    "source": "2609301896917617192",
                     "start": 222,
                     "end": 229
                   }
@@ -943,7 +943,7 @@
               7
             ],
             "y_indices": [
-              0
+              2
             ],
             "tearing": null
           }
@@ -952,6 +952,17 @@
           "Explicit": {
             "rows": [
               0
+            ],
+            "y_indices": [
+              4
+            ],
+            "tearing": null
+          }
+        },
+        {
+          "Explicit": {
+            "rows": [
+              1
             ],
             "y_indices": [
               5
@@ -962,21 +973,10 @@
         {
           "Explicit": {
             "rows": [
-              1
-            ],
-            "y_indices": [
-              3
-            ],
-            "tearing": null
-          }
-        },
-        {
-          "Explicit": {
-            "rows": [
               3
             ],
             "y_indices": [
-              1
+              0
             ],
             "tearing": null
           }
@@ -987,7 +987,7 @@
               2
             ],
             "y_indices": [
-              2
+              1
             ],
             "tearing": null
           }
@@ -996,6 +996,17 @@
           "Explicit": {
             "rows": [
               4
+            ],
+            "y_indices": [
+              10
+            ],
+            "tearing": null
+          }
+        },
+        {
+          "Explicit": {
+            "rows": [
+              5
             ],
             "y_indices": [
               11
@@ -1006,21 +1017,10 @@
         {
           "Explicit": {
             "rows": [
-              5
-            ],
-            "y_indices": [
-              6
-            ],
-            "tearing": null
-          }
-        },
-        {
-          "Explicit": {
-            "rows": [
               6
             ],
             "y_indices": [
-              7
+              6
             ],
             "tearing": null
           }
@@ -1031,7 +1031,7 @@
               8
             ],
             "y_indices": [
-              4
+              3
             ],
             "tearing": null
           }
@@ -1042,7 +1042,7 @@
               9
             ],
             "y_indices": [
-              9
+              8
             ],
             "tearing": null
           }
@@ -1064,7 +1064,7 @@
               11
             ],
             "y_indices": [
-              8
+              7
             ],
             "tearing": null
           }
@@ -1075,7 +1075,7 @@
               12
             ],
             "y_indices": [
-              10
+              9
             ],
             "tearing": null
           }
@@ -1102,13 +1102,13 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 5
+                    "index": 4
                   }
                 },
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 0
+                    "index": 2
                   }
                 },
                 {
@@ -1129,34 +1129,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 3
-                  }
-                },
-                {
-                  "LoadY": {
-                    "dst": 1,
-                    "index": 0
-                  }
-                },
-                {
-                  "Binary": {
-                    "dst": 2,
-                    "op": "Sub",
-                    "lhs": 0,
-                    "rhs": 1
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 2
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 1
+                    "index": 5
                   }
                 },
                 {
@@ -1183,7 +1156,34 @@
                 {
                   "LoadY": {
                     "dst": 0,
+                    "index": 0
+                  }
+                },
+                {
+                  "LoadY": {
+                    "dst": 1,
                     "index": 1
+                  }
+                },
+                {
+                  "Binary": {
+                    "dst": 2,
+                    "op": "Sub",
+                    "lhs": 0,
+                    "rhs": 1
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 2
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 0
                   }
                 },
                 {
@@ -1210,61 +1210,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 11
-                  }
-                },
-                {
-                  "LoadY": {
-                    "dst": 1,
-                    "index": 0
-                  }
-                },
-                {
-                  "Binary": {
-                    "dst": 2,
-                    "op": "Sub",
-                    "lhs": 0,
-                    "rhs": 1
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 2
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 6
-                  }
-                },
-                {
-                  "LoadY": {
-                    "dst": 1,
-                    "index": 0
-                  }
-                },
-                {
-                  "Binary": {
-                    "dst": 2,
-                    "op": "Add",
-                    "lhs": 0,
-                    "rhs": 1
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 2
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 7
+                    "index": 10
                   }
                 },
                 {
@@ -1291,46 +1237,13 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 0
-                  }
-                },
-                {
-                  "Unary": {
-                    "dst": 1,
-                    "op": "Neg",
-                    "arg": 0
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 1
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 4
-                  }
-                },
-                {
-                  "StoreOutput": {
-                    "src": 0
-                  }
-                }
-              ],
-              [
-                {
-                  "LoadY": {
-                    "dst": 0,
-                    "index": 9
+                    "index": 11
                   }
                 },
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 0
+                    "index": 2
                   }
                 },
                 {
@@ -1351,7 +1264,94 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 0
+                    "index": 6
+                  }
+                },
+                {
+                  "LoadY": {
+                    "dst": 1,
+                    "index": 1
+                  }
+                },
+                {
+                  "Binary": {
+                    "dst": 2,
+                    "op": "Sub",
+                    "lhs": 0,
+                    "rhs": 1
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 2
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 2
+                  }
+                },
+                {
+                  "Unary": {
+                    "dst": 1,
+                    "op": "Neg",
+                    "arg": 0
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 1
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 3
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 0
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 8
+                  }
+                },
+                {
+                  "LoadY": {
+                    "dst": 1,
+                    "index": 2
+                  }
+                },
+                {
+                  "Binary": {
+                    "dst": 2,
+                    "op": "Add",
+                    "lhs": 0,
+                    "rhs": 1
+                  }
+                },
+                {
+                  "StoreOutput": {
+                    "src": 2
+                  }
+                }
+              ],
+              [
+                {
+                  "LoadY": {
+                    "dst": 0,
+                    "index": 2
                   }
                 },
                 {
@@ -1364,7 +1364,7 @@
                 {
                   "LoadY": {
                     "dst": 2,
-                    "index": 0
+                    "index": 2
                   }
                 },
                 {
@@ -1399,13 +1399,13 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 8
+                    "index": 7
                   }
                 },
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 2
+                    "index": 1
                   }
                 },
                 {
@@ -1426,7 +1426,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 10
+                    "index": 9
                   }
                 },
                 {
@@ -1451,74 +1451,74 @@
             ],
             "program_spans": [
               {
-                "source": 2769899009535713388,
+                "source": "2769899009535713388",
                 "start": 224,
                 "end": 237
               },
               {
-                "source": 2769899009535713388,
+                "source": "2769899009535713388",
                 "start": 241,
                 "end": 248
               },
               {
-                "source": 18390250018824270476,
+                "source": "18390250018824270476",
                 "start": 407,
                 "end": 420
               },
               {
-                "source": 5054978072937110061,
+                "source": "5054978072937110061",
                 "start": 257,
                 "end": 262
               },
               {
-                "source": 2769899009535713388,
+                "source": "2769899009535713388",
                 "start": 224,
                 "end": 237
               },
               {
-                "source": 2769899009535713388,
+                "source": "2769899009535713388",
                 "start": 241,
                 "end": 248
               },
               {
-                "source": 18390250018824270476,
+                "source": "18390250018824270476",
                 "start": 407,
                 "end": 420
               },
               {
-                "source": 16108588099749691911,
+                "source": "16108588099749691911",
                 "start": 200,
                 "end": 212
               },
               {
-                "source": 2609301896917617192,
+                "source": "2609301896917617192",
                 "start": 222,
                 "end": 229
               },
               {
-                "source": 15508185773615376835,
-                "start": 477,
-                "end": 489
+                "source": "16248393023170784400",
+                "start": 424,
+                "end": 427
               },
               {
-                "source": 6051448600711416507,
-                "start": 477,
-                "end": 489
+                "source": "16248393023170784400",
+                "start": 447,
+                "end": 450
               },
               {
-                "source": 15508185773615376835,
-                "start": 112,
-                "end": 134
+                "source": "16248393023170784400",
+                "start": 424,
+                "end": 427
               },
               {
-                "source": 6051448600711416507,
-                "start": 112,
-                "end": 134
+                "source": "16248393023170784400",
+                "start": 447,
+                "end": 450
               },
               {
-                "source": 6051448600711416507,
-                "start": 112,
-                "end": 134
+                "source": "16248393023170784400",
+                "start": 447,
+                "end": 450
               }
             ],
             "output_placements": {
@@ -1529,9 +1529,9 @@
             "program_occurrences": [
               {
                 "class_equation": {
-                  "scope": 12,
+                  "class": "8652680120593200026",
                   "span": {
-                    "source": 2769899009535713388,
+                    "source": "2769899009535713388",
                     "start": 224,
                     "end": 237
                   }
@@ -1541,9 +1541,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 12,
+                  "class": "8652680120593200026",
                   "span": {
-                    "source": 2769899009535713388,
+                    "source": "2769899009535713388",
                     "start": 241,
                     "end": 248
                   }
@@ -1553,9 +1553,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 15,
+                  "class": "5065598991571241482",
                   "span": {
-                    "source": 18390250018824270476,
+                    "source": "18390250018824270476",
                     "start": 407,
                     "end": 420
                   }
@@ -1565,9 +1565,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 17,
+                  "class": "3048278305924549219",
                   "span": {
-                    "source": 5054978072937110061,
+                    "source": "5054978072937110061",
                     "start": 257,
                     "end": 262
                   }
@@ -1577,9 +1577,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 12,
+                  "class": "8652680120593200026",
                   "span": {
-                    "source": 2769899009535713388,
+                    "source": "2769899009535713388",
                     "start": 224,
                     "end": 237
                   }
@@ -1589,9 +1589,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 12,
+                  "class": "8652680120593200026",
                   "span": {
-                    "source": 2769899009535713388,
+                    "source": "2769899009535713388",
                     "start": 241,
                     "end": 248
                   }
@@ -1601,9 +1601,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 15,
+                  "class": "5065598991571241482",
                   "span": {
-                    "source": 18390250018824270476,
+                    "source": "18390250018824270476",
                     "start": 407,
                     "end": 420
                   }
@@ -1613,9 +1613,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 6,
+                  "class": "6249976841503314417",
                   "span": {
-                    "source": 16108588099749691911,
+                    "source": "16108588099749691911",
                     "start": 200,
                     "end": 212
                   }
@@ -1625,9 +1625,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 7,
+                  "class": "14349227981398182180",
                   "span": {
-                    "source": 2609301896917617192,
+                    "source": "2609301896917617192",
                     "start": 222,
                     "end": 229
                   }
@@ -1665,7 +1665,7 @@
                   7
                 ],
                 "y_indices": [
-                  0
+                  2
                 ],
                 "tearing": null
               }
@@ -1674,6 +1674,17 @@
               "Explicit": {
                 "rows": [
                   0
+                ],
+                "y_indices": [
+                  4
+                ],
+                "tearing": null
+              }
+            },
+            {
+              "Explicit": {
+                "rows": [
+                  1
                 ],
                 "y_indices": [
                   5
@@ -1684,21 +1695,10 @@
             {
               "Explicit": {
                 "rows": [
-                  1
-                ],
-                "y_indices": [
-                  3
-                ],
-                "tearing": null
-              }
-            },
-            {
-              "Explicit": {
-                "rows": [
                   3
                 ],
                 "y_indices": [
-                  1
+                  0
                 ],
                 "tearing": null
               }
@@ -1709,7 +1709,7 @@
                   2
                 ],
                 "y_indices": [
-                  2
+                  1
                 ],
                 "tearing": null
               }
@@ -1718,6 +1718,17 @@
               "Explicit": {
                 "rows": [
                   4
+                ],
+                "y_indices": [
+                  10
+                ],
+                "tearing": null
+              }
+            },
+            {
+              "Explicit": {
+                "rows": [
+                  5
                 ],
                 "y_indices": [
                   11
@@ -1728,21 +1739,10 @@
             {
               "Explicit": {
                 "rows": [
-                  5
-                ],
-                "y_indices": [
-                  6
-                ],
-                "tearing": null
-              }
-            },
-            {
-              "Explicit": {
-                "rows": [
                   6
                 ],
                 "y_indices": [
-                  7
+                  6
                 ],
                 "tearing": null
               }
@@ -1753,7 +1753,7 @@
                   8
                 ],
                 "y_indices": [
-                  4
+                  3
                 ],
                 "tearing": null
               }
@@ -1764,7 +1764,7 @@
                   9
                 ],
                 "y_indices": [
-                  9
+                  8
                 ],
                 "tearing": null
               }
@@ -1786,7 +1786,7 @@
                   11
                 ],
                 "y_indices": [
-                  8
+                  7
                 ],
                 "tearing": null
               }
@@ -1797,7 +1797,7 @@
                   12
                 ],
                 "y_indices": [
-                  10
+                  9
                 ],
                 "tearing": null
               }
@@ -1836,18 +1836,18 @@
         },
         "rows": [
           {
-            "owner_id": 1,
+            "owner_id": 0,
             "source": {
               "node": 0,
               "program": 3
             },
             "equation_index": 3,
             "output_offset": 0,
-            "target_index": 1,
-            "assignment_target": 1,
+            "target_index": 0,
+            "assignment_target": 0,
             "assignment_shape": {
               "Direct": {
-                "target_y_index": 1,
+                "target_y_index": 0,
                 "expr_reg": 1,
                 "target_scale": 1.0,
                 "expr_eval_len": 2
@@ -1857,18 +1857,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 0,
+            "owner_id": 2,
             "source": {
               "node": 0,
               "program": 7
             },
             "equation_index": 7,
             "output_offset": 0,
-            "target_index": 0,
-            "assignment_target": 0,
+            "target_index": 2,
+            "assignment_target": 2,
             "assignment_shape": {
               "Zero": {
-                "target_y_index": 0,
+                "target_y_index": 2,
                 "expr_eval_len": 2
               }
             },
@@ -1876,18 +1876,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 4,
+            "owner_id": 3,
             "source": {
               "node": 0,
               "program": 8
             },
             "equation_index": 8,
             "output_offset": 0,
-            "target_index": 4,
-            "assignment_target": 4,
+            "target_index": 3,
+            "assignment_target": 3,
             "assignment_shape": {
               "Zero": {
-                "target_y_index": 4,
+                "target_y_index": 3,
                 "expr_eval_len": 1
               }
             },
@@ -1895,18 +1895,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 10,
+            "owner_id": 9,
             "source": {
               "node": 0,
               "program": 12
             },
             "equation_index": 12,
             "output_offset": 0,
-            "target_index": 10,
-            "assignment_target": 10,
+            "target_index": 9,
+            "assignment_target": 9,
             "assignment_shape": {
               "Zero": {
-                "target_y_index": 10,
+                "target_y_index": 9,
                 "expr_eval_len": 1
               }
             },
@@ -1933,18 +1933,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 2,
+            "owner_id": 1,
             "source": {
               "node": 0,
               "program": 2
             },
             "equation_index": 2,
             "output_offset": 0,
-            "target_index": 2,
-            "assignment_target": 2,
+            "target_index": 1,
+            "assignment_target": 1,
             "assignment_shape": {
               "Direct": {
-                "target_y_index": 2,
+                "target_y_index": 1,
                 "expr_reg": 0,
                 "target_scale": -1.0,
                 "expr_eval_len": 1
@@ -1954,18 +1954,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 5,
+            "owner_id": 4,
             "source": {
               "node": 0,
               "program": 0
             },
             "equation_index": 0,
             "output_offset": 0,
-            "target_index": 5,
-            "assignment_target": 5,
+            "target_index": 4,
+            "assignment_target": 4,
             "assignment_shape": {
               "Affine": {
-                "target_y_index": 5,
+                "target_y_index": 4,
                 "offset_reg": 1,
                 "coefficient_reg": null,
                 "offset_scale": 1.0,
@@ -1977,18 +1977,39 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 3,
+            "owner_id": 5,
             "source": {
               "node": 0,
               "program": 1
             },
             "equation_index": 1,
             "output_offset": 0,
-            "target_index": 3,
-            "assignment_target": 3,
+            "target_index": 5,
+            "assignment_target": 5,
             "assignment_shape": {
               "Direct": {
-                "target_y_index": 3,
+                "target_y_index": 5,
+                "expr_reg": 1,
+                "target_scale": 1.0,
+                "expr_eval_len": 2
+              }
+            },
+            "direct_assignment_certified": true,
+            "exact_assignment_certified": true
+          },
+          {
+            "owner_id": 10,
+            "source": {
+              "node": 0,
+              "program": 4
+            },
+            "equation_index": 4,
+            "output_offset": 0,
+            "target_index": 10,
+            "assignment_target": 10,
+            "assignment_shape": {
+              "Direct": {
+                "target_y_index": 10,
                 "expr_reg": 1,
                 "target_scale": 1.0,
                 "expr_eval_len": 2
@@ -2001,36 +2022,15 @@
             "owner_id": 11,
             "source": {
               "node": 0,
-              "program": 4
-            },
-            "equation_index": 4,
-            "output_offset": 0,
-            "target_index": 11,
-            "assignment_target": 11,
-            "assignment_shape": {
-              "Direct": {
-                "target_y_index": 11,
-                "expr_reg": 1,
-                "target_scale": 1.0,
-                "expr_eval_len": 2
-              }
-            },
-            "direct_assignment_certified": true,
-            "exact_assignment_certified": true
-          },
-          {
-            "owner_id": 6,
-            "source": {
-              "node": 0,
               "program": 5
             },
             "equation_index": 5,
             "output_offset": 0,
-            "target_index": 6,
-            "assignment_target": 6,
+            "target_index": 11,
+            "assignment_target": 11,
             "assignment_shape": {
               "Affine": {
-                "target_y_index": 6,
+                "target_y_index": 11,
                 "offset_reg": 1,
                 "coefficient_reg": null,
                 "offset_scale": 1.0,
@@ -2042,18 +2042,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 9,
+            "owner_id": 8,
             "source": {
               "node": 0,
               "program": 9
             },
             "equation_index": 9,
             "output_offset": 0,
-            "target_index": 9,
-            "assignment_target": 9,
+            "target_index": 8,
+            "assignment_target": 8,
             "assignment_shape": {
               "Affine": {
-                "target_y_index": 9,
+                "target_y_index": 8,
                 "offset_reg": 1,
                 "coefficient_reg": null,
                 "offset_scale": 1.0,
@@ -2088,18 +2088,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 7,
+            "owner_id": 6,
             "source": {
               "node": 0,
               "program": 6
             },
             "equation_index": 6,
             "output_offset": 0,
-            "target_index": 7,
-            "assignment_target": 7,
+            "target_index": 6,
+            "assignment_target": 6,
             "assignment_shape": {
               "Direct": {
-                "target_y_index": 7,
+                "target_y_index": 6,
                 "expr_reg": 1,
                 "target_scale": 1.0,
                 "expr_eval_len": 2
@@ -2109,18 +2109,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 8,
+            "owner_id": 7,
             "source": {
               "node": 0,
               "program": 11
             },
             "equation_index": 11,
             "output_offset": 0,
-            "target_index": 8,
-            "assignment_target": 8,
+            "target_index": 7,
+            "assignment_target": 7,
             "assignment_shape": {
               "Direct": {
-                "target_y_index": 8,
+                "target_y_index": 7,
                 "expr_reg": 1,
                 "target_scale": 1.0,
                 "expr_eval_len": 2
@@ -2240,6 +2240,21 @@
         "causal_solution_certified": true
       },
       "event": {
+        "simultaneous_plan": {
+          "blocks": []
+        },
+        "simultaneous_block_indices": [],
+        "value_projection_plan": {
+          "blocks": []
+        },
+        "rows": [],
+        "causal_seed_rows": [],
+        "static_causal_seed_rows": [],
+        "dynamic_causal_seed_rows": [],
+        "value_stages": [],
+        "causal_solution_certified": true
+      },
+      "accepted_step_assertions": {
         "simultaneous_plan": {
           "blocks": []
         },

@@ -1,5 +1,5 @@
 {
-  "schema_version": 93,
+  "schema_version": 97,
   "layout": {
     "bindings": {
       "inertia.phi": {
@@ -245,17 +245,6 @@
       },
       {
         "base": {
-          "Y": {
-            "index": 11,
-            "byte_offset": 88
-          }
-        },
-        "scalar_count": 1,
-        "role": "Output",
-        "value_kind": "Real"
-      },
-      {
-        "base": {
           "P": {
             "index": 2,
             "byte_offset": 16
@@ -263,6 +252,17 @@
         },
         "scalar_count": 1,
         "role": "Parameter",
+        "value_kind": "Real"
+      },
+      {
+        "base": {
+          "Y": {
+            "index": 11,
+            "byte_offset": 88
+          }
+        },
+        "scalar_count": 1,
+        "role": "Output",
         "value_kind": "Real"
       }
     ],
@@ -333,14 +333,14 @@
         "time_domain": "event_discontinuous"
       },
       {
-        "role": "Output",
-        "value_kind": "Real",
-        "time_domain": "event_discontinuous"
-      },
-      {
         "role": "Parameter",
         "value_kind": "Real",
         "time_domain": "static"
+      },
+      {
+        "role": "Output",
+        "value_kind": "Real",
+        "time_domain": "event_discontinuous"
       }
     ],
     "state_scalar_count": 2,
@@ -646,52 +646,52 @@
             ],
             "program_spans": [
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 881,
                 "end": 899
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 903,
                 "end": 921
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 955,
                 "end": 988
               },
               {
-                "source": 13844103839494831887,
+                "source": "13844103839494831887",
                 "start": 910,
                 "end": 925
               },
               {
-                "source": 14877195194095120915,
+                "source": "14877195194095120915",
                 "start": 406,
                 "end": 423
               },
               {
-                "source": 17884960713661238361,
+                "source": "17884960713661238361",
                 "start": 6893,
                 "end": 6898
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "880872813973583783",
+                "start": 427,
+                "end": 433
               },
               {
-                "source": 880872813973583783,
+                "source": "880872813973583783",
                 "start": 397,
                 "end": 400
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "880872813973583783",
+                "start": 427,
+                "end": 433
               },
               {
-                "source": 16773711586059280972,
+                "source": "16773711586059280972",
                 "start": 162,
                 "end": 175
               }
@@ -763,9 +763,9 @@
             "program_occurrences": [
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 881,
                     "end": 899
                   }
@@ -775,9 +775,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 903,
                     "end": 921
                   }
@@ -787,9 +787,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 955,
                     "end": 988
                   }
@@ -799,9 +799,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 25,
+                  "class": "8061750847651022761",
                   "span": {
-                    "source": 13844103839494831887,
+                    "source": "13844103839494831887",
                     "start": 910,
                     "end": 925
                   }
@@ -811,9 +811,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 29,
+                  "class": "17539339635697584095",
                   "span": {
-                    "source": 14877195194095120915,
+                    "source": "14877195194095120915",
                     "start": 406,
                     "end": 423
                   }
@@ -823,9 +823,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 11,
+                  "class": "1468107667646987311",
                   "span": {
-                    "source": 17884960713661238361,
+                    "source": "17884960713661238361",
                     "start": 6893,
                     "end": 6898
                   }
@@ -1235,52 +1235,52 @@
             ],
             "program_spans": [
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 881,
                 "end": 899
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 903,
                 "end": 921
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 955,
                 "end": 988
               },
               {
-                "source": 13844103839494831887,
+                "source": "13844103839494831887",
                 "start": 910,
                 "end": 925
               },
               {
-                "source": 14877195194095120915,
+                "source": "14877195194095120915",
                 "start": 406,
                 "end": 423
               },
               {
-                "source": 17884960713661238361,
+                "source": "17884960713661238361",
                 "start": 6893,
                 "end": 6898
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "880872813973583783",
+                "start": 427,
+                "end": 433
               },
               {
-                "source": 880872813973583783,
+                "source": "880872813973583783",
                 "start": 397,
                 "end": 400
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "880872813973583783",
+                "start": 427,
+                "end": 433
               },
               {
-                "source": 16773711586059280972,
+                "source": "16773711586059280972",
                 "start": 162,
                 "end": 175
               }
@@ -1352,9 +1352,9 @@
             "program_occurrences": [
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 881,
                     "end": 899
                   }
@@ -1364,9 +1364,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 903,
                     "end": 921
                   }
@@ -1376,9 +1376,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 955,
                     "end": 988
                   }
@@ -1388,9 +1388,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 25,
+                  "class": "8061750847651022761",
                   "span": {
-                    "source": 13844103839494831887,
+                    "source": "13844103839494831887",
                     "start": 910,
                     "end": 925
                   }
@@ -1400,9 +1400,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 29,
+                  "class": "17539339635697584095",
                   "span": {
-                    "source": 14877195194095120915,
+                    "source": "14877195194095120915",
                     "start": 406,
                     "end": 423
                   }
@@ -1412,9 +1412,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 11,
+                  "class": "1468107667646987311",
                   "span": {
-                    "source": 17884960713661238361,
+                    "source": "17884960713661238361",
                     "start": 6893,
                     "end": 6898
                   }
@@ -1471,12 +1471,12 @@
             ],
             "program_spans": [
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 941,
                 "end": 951
               }
@@ -1489,9 +1489,9 @@
             "program_occurrences": [
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 925,
                     "end": 937
                   }
@@ -1501,9 +1501,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 941,
                     "end": 951
                   }
@@ -2088,6 +2088,21 @@
         "causal_solution_certified": true
       },
       "event": {
+        "simultaneous_plan": {
+          "blocks": []
+        },
+        "simultaneous_block_indices": [],
+        "value_projection_plan": {
+          "blocks": []
+        },
+        "rows": [],
+        "causal_seed_rows": [],
+        "static_causal_seed_rows": [],
+        "dynamic_causal_seed_rows": [],
+        "value_stages": [],
+        "causal_solution_certified": true
+      },
+      "accepted_step_assertions": {
         "simultaneous_plan": {
           "blocks": []
         },

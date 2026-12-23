@@ -16,7 +16,7 @@
           "text": "0 = a.v - b.v",
           "origin": "generated DAE object (connection equation)",
           "source_lines": [
-            28
+            39
           ]
         }
       ]

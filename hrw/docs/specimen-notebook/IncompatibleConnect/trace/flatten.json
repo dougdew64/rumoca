@@ -1,5 +1,5 @@
 {
-  "predefined_string_declaration": 4,
+  "predefined_string_declaration": "6539946174086453837",
   "predefined_types": {
     "real": 0,
     "integer": 1,
@@ -26,14 +26,14 @@
   },
   "enumeration_types": [],
   "type_ids_by_def_id": {
-    "1": 0,
-    "2": 1,
-    "3": 2,
-    "4": 3,
-    "6": 4,
-    "98": 7,
-    "101": 8,
-    "102": 9
+    "346638879791662762": 4,
+    "3486352008955551446": 7,
+    "6428995330539498168": 2,
+    "6539946174086453837": 3,
+    "6754336466600832383": 9,
+    "6754337566112460594": 8,
+    "11347299125693657990": 1,
+    "12318057861927693240": 0
   },
   "enumeration_type_roots": [
     5,
@@ -46,7 +46,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 5617290238699501581,
+          "source": "5617290238699501581",
           "start": 1591,
           "end": 1597
         },
@@ -54,27 +54,27 @@
           {
             "ident": "a",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1591,
               "end": 1597
             },
             "subs": [],
-            "def_id": 99
+            "def_id": "3032116331439744294"
           },
           {
             "ident": "v",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1591,
               "end": 1597
             },
             "subs": [],
-            "def_id": 103
+            "def_id": "7101953838153469569"
           }
         ]
       },
       "source_span": {
-        "source": 5617290238699501581,
+        "source": "5617290238699501581",
         "start": 1591,
         "end": 1597
       },
@@ -91,7 +91,7 @@
             "Real": 0.0
           },
           "span": {
-            "source": 5617290238699501581,
+            "source": "5617290238699501581",
             "start": 1591,
             "end": 1597
           }
@@ -124,7 +124,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 5617290238699501581,
+          "source": "5617290238699501581",
           "start": 1608,
           "end": 1614
         },
@@ -132,27 +132,27 @@
           {
             "ident": "a",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1608,
               "end": 1614
             },
             "subs": [],
-            "def_id": 99
+            "def_id": "3032116331439744294"
           },
           {
             "ident": "i",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1608,
               "end": 1614
             },
             "subs": [],
-            "def_id": 104
+            "def_id": "7101928549386020716"
           }
         ]
       },
       "source_span": {
-        "source": 5617290238699501581,
+        "source": "5617290238699501581",
         "start": 1608,
         "end": 1614
       },
@@ -169,7 +169,7 @@
             "Real": 0.0
           },
           "span": {
-            "source": 5617290238699501581,
+            "source": "5617290238699501581",
             "start": 1608,
             "end": 1614
           }
@@ -202,7 +202,7 @@
       "component_ref": {
         "local": false,
         "span": {
-          "source": 5617290238699501581,
+          "source": "5617290238699501581",
           "start": 1698,
           "end": 1704
         },
@@ -210,27 +210,27 @@
           {
             "ident": "b",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1698,
               "end": 1704
             },
             "subs": [],
-            "def_id": 100
+            "def_id": "3032115231928116083"
           },
           {
             "ident": "v",
             "span": {
-              "source": 5617290238699501581,
+              "source": "5617290238699501581",
               "start": 1698,
               "end": 1704
             },
             "subs": [],
-            "def_id": 105
+            "def_id": "5152866068007268284"
           }
         ]
       },
       "source_span": {
-        "source": 5617290238699501581,
+        "source": "5617290238699501581",
         "start": 1698,
         "end": 1704
       },
@@ -247,7 +247,7 @@
             "Real": 0.0
           },
           "span": {
-            "source": 5617290238699501581,
+            "source": "5617290238699501581",
             "start": 1698,
             "end": 1704
           }
@@ -282,6 +282,11 @@
     "a.i": "Real",
     "b.v": "Real"
   },
+  "variable_declared_type_names": {
+    "a.v": "Real",
+    "a.i": "Real",
+    "b.v": "Real"
+  },
   "variable_final_flags": {},
   "equations": [
     {
@@ -299,9 +304,9 @@
               },
               "subscripts": [],
               "span": {
-                "source": 5617290238699501581,
-                "start": 1591,
-                "end": 1597
+                "source": "5617290238699501581",
+                "start": 1758,
+                "end": 1759
               }
             }
           },
@@ -316,23 +321,23 @@
               },
               "subscripts": [],
               "span": {
-                "source": 5617290238699501581,
-                "start": 1591,
-                "end": 1597
+                "source": "5617290238699501581",
+                "start": 1758,
+                "end": 1759
               }
             }
           },
           "span": {
-            "source": 5617290238699501581,
-            "start": 1591,
-            "end": 1597
+            "source": "5617290238699501581",
+            "start": 1758,
+            "end": 1759
           }
         }
       },
       "span": {
-        "source": 5617290238699501581,
-        "start": 1591,
-        "end": 1597
+        "source": "5617290238699501581",
+        "start": 1758,
+        "end": 1759
       },
       "origin": {
         "Connection": {
@@ -354,14 +359,14 @@
           },
           "subscripts": [],
           "span": {
-            "source": 5617290238699501581,
+            "source": "5617290238699501581",
             "start": 1608,
             "end": 1614
           }
         }
       },
       "span": {
-        "source": 5617290238699501581,
+        "source": "5617290238699501581",
         "start": 1608,
         "end": 1614
       },
@@ -384,14 +389,14 @@
           },
           "subscripts": [],
           "span": {
-            "source": 5617290238699501581,
+            "source": "5617290238699501581",
             "start": 1608,
             "end": 1614
           }
         }
       },
       "span": {
-        "source": 5617290238699501581,
+        "source": "5617290238699501581",
         "start": 1608,
         "end": 1614
       },
@@ -413,6 +418,11 @@
   "when_chains": [],
   "functions": {},
   "is_partial": false,
+  "root_class_span": {
+    "source": "5617290238699501581",
+    "start": 6,
+    "end": 25
+  },
   "class_type": "Model",
   "model_description": "Connects two structurally different connectors — DELIBERATELY BROKEN",
   "definite_roots": [],
@@ -446,49 +456,49 @@
   "instance_relations": {
     "3": {
       "owner": 2,
-      "declaration": 101,
+      "declaration": "6754337566112460594",
       "indices": [],
       "kind": "Class"
     },
     "7": {
       "owner": 6,
-      "declaration": 102,
+      "declaration": "6754336466600832383",
       "indices": [],
       "kind": "Class"
     },
     "1": {
       "owner": null,
-      "declaration": 98,
+      "declaration": "3486352008955551446",
       "indices": [],
       "kind": "Class"
     },
     "2": {
       "owner": 1,
-      "declaration": 99,
+      "declaration": "3032116331439744294",
       "indices": [],
       "kind": "Aggregate"
     },
     "4": {
       "owner": 3,
-      "declaration": 103,
+      "declaration": "7101953838153469569",
       "indices": [],
       "kind": "Materialized"
     },
     "5": {
       "owner": 3,
-      "declaration": 104,
+      "declaration": "7101928549386020716",
       "indices": [],
       "kind": "Materialized"
     },
     "6": {
       "owner": 1,
-      "declaration": 100,
+      "declaration": "3032115231928116083",
       "indices": [],
       "kind": "Aggregate"
     },
     "8": {
       "owner": 7,
-      "declaration": 105,
+      "declaration": "5152866068007268284",
       "indices": [],
       "kind": "Materialized"
     }

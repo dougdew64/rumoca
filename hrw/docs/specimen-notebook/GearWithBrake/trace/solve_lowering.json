@@ -1,5 +1,5 @@
 {
-  "schema_version": 93,
+  "schema_version": 97,
   "layout": {
     "bindings": {
       "$state_coordinates": {
@@ -8,25 +8,25 @@
           "byte_offset": 0
         }
       },
-      "motor.phi": {
+      "motor.flange.phi": {
         "Y": {
           "index": 2,
           "byte_offset": 16
         }
       },
-      "motor.flange.phi": {
+      "motor.flange.tau": {
         "Y": {
           "index": 3,
           "byte_offset": 24
         }
       },
-      "motor.flange.tau": {
+      "motor.phi_support": {
         "Y": {
           "index": 4,
           "byte_offset": 32
         }
       },
-      "motor.phi_support": {
+      "motor.phi": {
         "Y": {
           "index": 5,
           "byte_offset": 40
@@ -392,31 +392,31 @@
           "byte_offset": 40
         }
       },
-      "spring.phi_nominal": {
+      "spring.c": {
         "P": {
           "index": 6,
           "byte_offset": 48
         }
       },
-      "spring.useHeatPort": {
+      "spring.d": {
         "P": {
           "index": 7,
           "byte_offset": 56
         }
       },
-      "spring.c": {
+      "spring.phi_rel0": {
         "P": {
           "index": 8,
           "byte_offset": 64
         }
       },
-      "spring.d": {
+      "spring.phi_nominal": {
         "P": {
           "index": 9,
           "byte_offset": 72
         }
       },
-      "spring.phi_rel0": {
+      "spring.useHeatPort": {
         "P": {
           "index": 10,
           "byte_offset": 80
@@ -460,7 +460,7 @@
     },
     "shape_spans": {
       "$state_coordinates": {
-        "source": 12415032339925089371,
+        "source": "12415032339925089371",
         "start": 251,
         "end": 267
       }
@@ -472,17 +472,6 @@
     "variable_storage_runs": [
       {
         "base": {
-          "Y": {
-            "index": 2,
-            "byte_offset": 16
-          }
-        },
-        "scalar_count": 1,
-        "role": "Algebraic",
-        "value_kind": "Real"
-      },
-      {
-        "base": {
           "P": {
             "index": 0,
             "byte_offset": 0
@@ -491,6 +480,17 @@
         "scalar_count": 1,
         "role": "Parameter",
         "value_kind": "Boolean"
+      },
+      {
+        "base": {
+          "Y": {
+            "index": 2,
+            "byte_offset": 16
+          }
+        },
+        "scalar_count": 1,
+        "role": "Algebraic",
+        "value_kind": "Real"
       },
       {
         "base": {
@@ -835,6 +835,39 @@
       },
       {
         "base": {
+          "P": {
+            "index": 6,
+            "byte_offset": 48
+          }
+        },
+        "scalar_count": 1,
+        "role": "Parameter",
+        "value_kind": "Real"
+      },
+      {
+        "base": {
+          "P": {
+            "index": 7,
+            "byte_offset": 56
+          }
+        },
+        "scalar_count": 1,
+        "role": "Parameter",
+        "value_kind": "Real"
+      },
+      {
+        "base": {
+          "P": {
+            "index": 8,
+            "byte_offset": 64
+          }
+        },
+        "scalar_count": 1,
+        "role": "Parameter",
+        "value_kind": "Real"
+      },
+      {
+        "base": {
           "Y": {
             "index": 29,
             "byte_offset": 232
@@ -924,50 +957,6 @@
       {
         "base": {
           "P": {
-            "index": 6,
-            "byte_offset": 48
-          }
-        },
-        "scalar_count": 1,
-        "role": "Parameter",
-        "value_kind": "Real"
-      },
-      {
-        "base": {
-          "P": {
-            "index": 7,
-            "byte_offset": 56
-          }
-        },
-        "scalar_count": 1,
-        "role": "Parameter",
-        "value_kind": "Boolean"
-      },
-      {
-        "base": {
-          "Y": {
-            "index": 37,
-            "byte_offset": 296
-          }
-        },
-        "scalar_count": 1,
-        "role": "Algebraic",
-        "value_kind": "Real"
-      },
-      {
-        "base": {
-          "P": {
-            "index": 8,
-            "byte_offset": 64
-          }
-        },
-        "scalar_count": 1,
-        "role": "Parameter",
-        "value_kind": "Real"
-      },
-      {
-        "base": {
-          "P": {
             "index": 9,
             "byte_offset": 72
           }
@@ -985,6 +974,17 @@
         },
         "scalar_count": 1,
         "role": "Parameter",
+        "value_kind": "Boolean"
+      },
+      {
+        "base": {
+          "Y": {
+            "index": 37,
+            "byte_offset": 296
+          }
+        },
+        "scalar_count": 1,
+        "role": "Algebraic",
         "value_kind": "Real"
       },
       {
@@ -1298,6 +1298,81 @@
     ],
     "variable_declarations": [
       {
+        "role": "Parameter",
+        "value_kind": "Boolean",
+        "time_domain": "static"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "event_discontinuous"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Parameter",
+        "value_kind": "Real",
+        "time_domain": "static"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Parameter",
+        "value_kind": "Real",
+        "time_domain": "static"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
         "role": "Algebraic",
         "value_kind": "Real",
         "time_domain": "continuous_time"
@@ -1306,6 +1381,16 @@
         "role": "Parameter",
         "value_kind": "Boolean",
         "time_domain": "static"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
+      },
+      {
+        "role": "Algebraic",
+        "value_kind": "Real",
+        "time_domain": "continuous_time"
       },
       {
         "role": "Algebraic",
@@ -1379,33 +1464,8 @@
       },
       {
         "role": "Parameter",
-        "value_kind": "Boolean",
+        "value_kind": "Real",
         "time_domain": "static"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "event_discontinuous"
       },
       {
         "role": "Parameter",
@@ -1413,54 +1473,9 @@
         "time_domain": "static"
       },
       {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
         "role": "Parameter",
         "value_kind": "Real",
         "time_domain": "static"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
-      },
-      {
-        "role": "Algebraic",
-        "value_kind": "Real",
-        "time_domain": "continuous_time"
       },
       {
         "role": "Algebraic",
@@ -1516,21 +1531,6 @@
         "role": "Algebraic",
         "value_kind": "Real",
         "time_domain": "continuous_time"
-      },
-      {
-        "role": "Parameter",
-        "value_kind": "Real",
-        "time_domain": "static"
-      },
-      {
-        "role": "Parameter",
-        "value_kind": "Real",
-        "time_domain": "static"
-      },
-      {
-        "role": "Parameter",
-        "value_kind": "Real",
-        "time_domain": "static"
       },
       {
         "role": "Algebraic",
@@ -1715,7 +1715,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 2
+                    "index": 5
                   }
                 },
                 {
@@ -1742,7 +1742,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 5
+                    "index": 4
                   }
                 },
                 {
@@ -1788,7 +1788,7 @@
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 4
+                    "index": 3
                   }
                 },
                 {
@@ -1809,7 +1809,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 4
+                    "index": 3
                   }
                 },
                 {
@@ -1971,7 +1971,7 @@
                 {
                   "LoadY": {
                     "dst": 3,
-                    "index": 4
+                    "index": 3
                   }
                 },
                 {
@@ -2508,7 +2508,7 @@
                 {
                   "LoadP": {
                     "dst": 1,
-                    "index": 8
+                    "index": 6
                   }
                 },
                 {
@@ -2520,7 +2520,7 @@
                 {
                   "LoadP": {
                     "dst": 3,
-                    "index": 10
+                    "index": 8
                   }
                 },
                 {
@@ -2563,7 +2563,7 @@
                 {
                   "LoadP": {
                     "dst": 1,
-                    "index": 9
+                    "index": 7
                   }
                 },
                 {
@@ -2909,7 +2909,7 @@
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 4
+                    "index": 3
                   }
                 },
                 {
@@ -3059,7 +3059,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 3
+                    "index": 2
                   }
                 },
                 {
@@ -3622,287 +3622,287 @@
             ],
             "program_spans": [
               {
-                "source": 5485815455539410908,
+                "source": "5485815455539410908",
                 "start": 346,
                 "end": 376
               },
               {
-                "source": 13844103839494831887,
+                "source": "13844103839494831887",
                 "start": 910,
                 "end": 925
               },
               {
-                "source": 7375536514882185587,
+                "source": "7375536514882185587",
                 "start": 469,
                 "end": 481
               },
               {
-                "source": 7375536514882185587,
+                "source": "7375536514882185587",
                 "start": 485,
                 "end": 502
               },
               {
-                "source": 7375536514882185587,
+                "source": "7375536514882185587",
                 "start": 506,
                 "end": 524
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 881,
                 "end": 899
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 903,
                 "end": 921
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 941,
                 "end": 951
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 955,
                 "end": 988
               },
               {
-                "source": 9204583512431594438,
+                "source": "9204583512431594438",
                 "start": 1054,
                 "end": 1069
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 476,
                 "end": 510
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 514,
                 "end": 548
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 552,
                 "end": 571
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 575,
                 "end": 612
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 881,
                 "end": 899
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 903,
                 "end": 921
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 941,
                 "end": 951
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 955,
                 "end": 988
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1355,
                 "end": 1392
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1396,
                 "end": 1416
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1420,
                 "end": 1438
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1442,
                 "end": 1460
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1464,
                 "end": 1483
               },
               {
-                "source": 1236933358284710647,
+                "source": "1236933358284710647",
                 "start": 645,
                 "end": 675
               },
               {
-                "source": 1236933358284710647,
+                "source": "1236933358284710647",
                 "start": 679,
                 "end": 694
               },
               {
-                "source": 1236933358284710647,
+                "source": "1236933358284710647",
                 "start": 698,
                 "end": 717
               },
               {
-                "source": 1236933358284710647,
+                "source": "1236933358284710647",
                 "start": 721,
                 "end": 744
               },
               {
-                "source": 16206293870977540163,
+                "source": "16206293870977540163",
                 "start": 316,
                 "end": 333
               },
               {
-                "source": 13844103839494831887,
+                "source": "13844103839494831887",
                 "start": 910,
                 "end": 925
               },
               {
-                "source": 14877195194095120915,
+                "source": "14877195194095120915",
                 "start": 406,
                 "end": 423
               },
               {
-                "source": 2870916914346496452,
+                "source": "2870916914346496452",
                 "start": 3255,
                 "end": 3350
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2691,
+                "end": 2696
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2732,
+                "end": 2737
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2774,
+                "end": 2778
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2870,
+                "end": 2874
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2913,
+                "end": 2919
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2691,
+                "end": 2696
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2732,
+                "end": 2737
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2774,
+                "end": 2778
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2870,
+                "end": 2874
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2870,
+                "end": 2874
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2913,
+                "end": 2919
               },
               {
-                "source": 5485815455539410908,
+                "source": "5485815455539410908",
                 "start": 346,
                 "end": 376
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 476,
                 "end": 510
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 476,
                 "end": 510
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 514,
                 "end": 548
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 514,
                 "end": 548
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 552,
                 "end": 571
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 552,
                 "end": 571
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1355,
                 "end": 1392
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1355,
                 "end": 1392
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1396,
                 "end": 1416
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 251,
                 "end": 267
               }
@@ -3915,9 +3915,9 @@
             "program_occurrences": [
               {
                 "class_equation": {
-                  "scope": 33,
+                  "class": "9718966248139555028",
                   "span": {
-                    "source": 5485815455539410908,
+                    "source": "5485815455539410908",
                     "start": 346,
                     "end": 376
                   }
@@ -3927,9 +3927,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 31,
+                  "class": "8061750847651022761",
                   "span": {
-                    "source": 13844103839494831887,
+                    "source": "13844103839494831887",
                     "start": 910,
                     "end": 925
                   }
@@ -3939,9 +3939,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 37,
+                  "class": "10210818649810469959",
                   "span": {
-                    "source": 7375536514882185587,
+                    "source": "7375536514882185587",
                     "start": 469,
                     "end": 481
                   }
@@ -3951,9 +3951,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 37,
+                  "class": "10210818649810469959",
                   "span": {
-                    "source": 7375536514882185587,
+                    "source": "7375536514882185587",
                     "start": 485,
                     "end": 502
                   }
@@ -3963,9 +3963,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 37,
+                  "class": "10210818649810469959",
                   "span": {
-                    "source": 7375536514882185587,
+                    "source": "7375536514882185587",
                     "start": 506,
                     "end": 524
                   }
@@ -3975,9 +3975,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 881,
                     "end": 899
                   }
@@ -3987,9 +3987,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 903,
                     "end": 921
                   }
@@ -3999,9 +3999,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 925,
                     "end": 937
                   }
@@ -4011,9 +4011,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 941,
                     "end": 951
                   }
@@ -4023,9 +4023,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 955,
                     "end": 988
                   }
@@ -4035,9 +4035,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 32,
+                  "class": "4673597987695643002",
                   "span": {
-                    "source": 9204583512431594438,
+                    "source": "9204583512431594438",
                     "start": 1054,
                     "end": 1069
                   }
@@ -4047,9 +4047,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 21,
+                  "class": "5964463090773706025",
                   "span": {
-                    "source": 5181458756478690987,
+                    "source": "5181458756478690987",
                     "start": 476,
                     "end": 510
                   }
@@ -4059,9 +4059,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 21,
+                  "class": "5964463090773706025",
                   "span": {
-                    "source": 5181458756478690987,
+                    "source": "5181458756478690987",
                     "start": 514,
                     "end": 548
                   }
@@ -4071,9 +4071,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 21,
+                  "class": "5964463090773706025",
                   "span": {
-                    "source": 5181458756478690987,
+                    "source": "5181458756478690987",
                     "start": 552,
                     "end": 571
                   }
@@ -4083,9 +4083,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 21,
+                  "class": "5964463090773706025",
                   "span": {
-                    "source": 5181458756478690987,
+                    "source": "5181458756478690987",
                     "start": 575,
                     "end": 612
                   }
@@ -4095,9 +4095,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 881,
                     "end": 899
                   }
@@ -4107,9 +4107,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 903,
                     "end": 921
                   }
@@ -4119,9 +4119,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 925,
                     "end": 937
                   }
@@ -4131,9 +4131,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 941,
                     "end": 951
                   }
@@ -4143,9 +4143,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 955,
                     "end": 988
                   }
@@ -4155,9 +4155,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1355,
                     "end": 1392
                   }
@@ -4167,9 +4167,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1396,
                     "end": 1416
                   }
@@ -4179,9 +4179,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1420,
                     "end": 1438
                   }
@@ -4191,9 +4191,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1442,
                     "end": 1460
                   }
@@ -4203,9 +4203,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1464,
                     "end": 1483
                   }
@@ -4215,9 +4215,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 23,
+                  "class": "9157381063569958213",
                   "span": {
-                    "source": 1236933358284710647,
+                    "source": "1236933358284710647",
                     "start": 645,
                     "end": 675
                   }
@@ -4227,9 +4227,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 23,
+                  "class": "9157381063569958213",
                   "span": {
-                    "source": 1236933358284710647,
+                    "source": "1236933358284710647",
                     "start": 679,
                     "end": 694
                   }
@@ -4239,9 +4239,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 23,
+                  "class": "9157381063569958213",
                   "span": {
-                    "source": 1236933358284710647,
+                    "source": "1236933358284710647",
                     "start": 698,
                     "end": 717
                   }
@@ -4251,9 +4251,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 23,
+                  "class": "9157381063569958213",
                   "span": {
-                    "source": 1236933358284710647,
+                    "source": "1236933358284710647",
                     "start": 721,
                     "end": 744
                   }
@@ -4263,9 +4263,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "14171119202169982533",
                   "span": {
-                    "source": 16206293870977540163,
+                    "source": "16206293870977540163",
                     "start": 316,
                     "end": 333
                   }
@@ -4275,9 +4275,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 31,
+                  "class": "8061750847651022761",
                   "span": {
-                    "source": 13844103839494831887,
+                    "source": "13844103839494831887",
                     "start": 910,
                     "end": 925
                   }
@@ -4287,9 +4287,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 38,
+                  "class": "17539339635697584095",
                   "span": {
-                    "source": 14877195194095120915,
+                    "source": "14877195194095120915",
                     "start": 406,
                     "end": 423
                   }
@@ -4413,7 +4413,7 @@
               0
             ],
             "y_indices": [
-              2
+              5
             ],
             "tearing": null
           }
@@ -4424,7 +4424,7 @@
               1
             ],
             "y_indices": [
-              5
+              4
             ],
             "tearing": null
           }
@@ -4457,7 +4457,7 @@
               4
             ],
             "y_indices": [
-              4
+              3
             ],
             "tearing": null
           }
@@ -4795,7 +4795,7 @@
               38
             ],
             "y_indices": [
-              3
+              2
             ],
             "tearing": null
           }
@@ -4976,7 +4976,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 2
+                    "index": 5
                   }
                 },
                 {
@@ -5003,7 +5003,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 5
+                    "index": 4
                   }
                 },
                 {
@@ -5049,7 +5049,7 @@
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 4
+                    "index": 3
                   }
                 },
                 {
@@ -5070,7 +5070,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 4
+                    "index": 3
                   }
                 },
                 {
@@ -5232,7 +5232,7 @@
                 {
                   "LoadY": {
                     "dst": 3,
-                    "index": 4
+                    "index": 3
                   }
                 },
                 {
@@ -5769,7 +5769,7 @@
                 {
                   "LoadP": {
                     "dst": 1,
-                    "index": 8
+                    "index": 6
                   }
                 },
                 {
@@ -5781,7 +5781,7 @@
                 {
                   "LoadP": {
                     "dst": 3,
-                    "index": 10
+                    "index": 8
                   }
                 },
                 {
@@ -5824,7 +5824,7 @@
                 {
                   "LoadP": {
                     "dst": 1,
-                    "index": 9
+                    "index": 7
                   }
                 },
                 {
@@ -6170,7 +6170,7 @@
                 {
                   "LoadY": {
                     "dst": 1,
-                    "index": 4
+                    "index": 3
                   }
                 },
                 {
@@ -6320,7 +6320,7 @@
                 {
                   "LoadY": {
                     "dst": 0,
-                    "index": 3
+                    "index": 2
                   }
                 },
                 {
@@ -6883,287 +6883,287 @@
             ],
             "program_spans": [
               {
-                "source": 5485815455539410908,
+                "source": "5485815455539410908",
                 "start": 346,
                 "end": 376
               },
               {
-                "source": 13844103839494831887,
+                "source": "13844103839494831887",
                 "start": 910,
                 "end": 925
               },
               {
-                "source": 7375536514882185587,
+                "source": "7375536514882185587",
                 "start": 469,
                 "end": 481
               },
               {
-                "source": 7375536514882185587,
+                "source": "7375536514882185587",
                 "start": 485,
                 "end": 502
               },
               {
-                "source": 7375536514882185587,
+                "source": "7375536514882185587",
                 "start": 506,
                 "end": 524
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 881,
                 "end": 899
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 903,
                 "end": 921
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 941,
                 "end": 951
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 955,
                 "end": 988
               },
               {
-                "source": 9204583512431594438,
+                "source": "9204583512431594438",
                 "start": 1054,
                 "end": 1069
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 476,
                 "end": 510
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 514,
                 "end": 548
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 552,
                 "end": 571
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 575,
                 "end": 612
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 881,
                 "end": 899
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 903,
                 "end": 921
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 941,
                 "end": 951
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 955,
                 "end": 988
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1355,
                 "end": 1392
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1396,
                 "end": 1416
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1420,
                 "end": 1438
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1442,
                 "end": 1460
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1464,
                 "end": 1483
               },
               {
-                "source": 1236933358284710647,
+                "source": "1236933358284710647",
                 "start": 645,
                 "end": 675
               },
               {
-                "source": 1236933358284710647,
+                "source": "1236933358284710647",
                 "start": 679,
                 "end": 694
               },
               {
-                "source": 1236933358284710647,
+                "source": "1236933358284710647",
                 "start": 698,
                 "end": 717
               },
               {
-                "source": 1236933358284710647,
+                "source": "1236933358284710647",
                 "start": 721,
                 "end": 744
               },
               {
-                "source": 16206293870977540163,
+                "source": "16206293870977540163",
                 "start": 316,
                 "end": 333
               },
               {
-                "source": 13844103839494831887,
+                "source": "13844103839494831887",
                 "start": 910,
                 "end": 925
               },
               {
-                "source": 14877195194095120915,
+                "source": "14877195194095120915",
                 "start": 406,
                 "end": 423
               },
               {
-                "source": 2870916914346496452,
+                "source": "2870916914346496452",
                 "start": 3255,
                 "end": 3350
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2691,
+                "end": 2696
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2732,
+                "end": 2737
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2774,
+                "end": 2778
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2870,
+                "end": 2874
               },
               {
-                "source": 16773711586059280972,
-                "start": 162,
-                "end": 175
+                "source": "2870916914346496452",
+                "start": 2913,
+                "end": 2919
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2691,
+                "end": 2696
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2732,
+                "end": 2737
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2774,
+                "end": 2778
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2870,
+                "end": 2874
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2870,
+                "end": 2874
               },
               {
-                "source": 16773711586059280972,
-                "start": 105,
-                "end": 117
+                "source": "2870916914346496452",
+                "start": 2913,
+                "end": 2919
               },
               {
-                "source": 5485815455539410908,
+                "source": "5485815455539410908",
                 "start": 346,
                 "end": 376
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 476,
                 "end": 510
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 476,
                 "end": 510
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 514,
                 "end": 548
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 514,
                 "end": 548
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 552,
                 "end": 571
               },
               {
-                "source": 5181458756478690987,
+                "source": "5181458756478690987",
                 "start": 552,
                 "end": 571
               },
               {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1355,
                 "end": 1392
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1355,
                 "end": 1392
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 1396,
                 "end": 1416
               },
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 251,
                 "end": 267
               }
@@ -7176,9 +7176,9 @@
             "program_occurrences": [
               {
                 "class_equation": {
-                  "scope": 33,
+                  "class": "9718966248139555028",
                   "span": {
-                    "source": 5485815455539410908,
+                    "source": "5485815455539410908",
                     "start": 346,
                     "end": 376
                   }
@@ -7188,9 +7188,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 31,
+                  "class": "8061750847651022761",
                   "span": {
-                    "source": 13844103839494831887,
+                    "source": "13844103839494831887",
                     "start": 910,
                     "end": 925
                   }
@@ -7200,9 +7200,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 37,
+                  "class": "10210818649810469959",
                   "span": {
-                    "source": 7375536514882185587,
+                    "source": "7375536514882185587",
                     "start": 469,
                     "end": 481
                   }
@@ -7212,9 +7212,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 37,
+                  "class": "10210818649810469959",
                   "span": {
-                    "source": 7375536514882185587,
+                    "source": "7375536514882185587",
                     "start": 485,
                     "end": 502
                   }
@@ -7224,9 +7224,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 37,
+                  "class": "10210818649810469959",
                   "span": {
-                    "source": 7375536514882185587,
+                    "source": "7375536514882185587",
                     "start": 506,
                     "end": 524
                   }
@@ -7236,9 +7236,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 881,
                     "end": 899
                   }
@@ -7248,9 +7248,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 903,
                     "end": 921
                   }
@@ -7260,9 +7260,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 925,
                     "end": 937
                   }
@@ -7272,9 +7272,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 941,
                     "end": 951
                   }
@@ -7284,9 +7284,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 955,
                     "end": 988
                   }
@@ -7296,9 +7296,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 32,
+                  "class": "4673597987695643002",
                   "span": {
-                    "source": 9204583512431594438,
+                    "source": "9204583512431594438",
                     "start": 1054,
                     "end": 1069
                   }
@@ -7308,9 +7308,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 21,
+                  "class": "5964463090773706025",
                   "span": {
-                    "source": 5181458756478690987,
+                    "source": "5181458756478690987",
                     "start": 476,
                     "end": 510
                   }
@@ -7320,9 +7320,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 21,
+                  "class": "5964463090773706025",
                   "span": {
-                    "source": 5181458756478690987,
+                    "source": "5181458756478690987",
                     "start": 514,
                     "end": 548
                   }
@@ -7332,9 +7332,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 21,
+                  "class": "5964463090773706025",
                   "span": {
-                    "source": 5181458756478690987,
+                    "source": "5181458756478690987",
                     "start": 552,
                     "end": 571
                   }
@@ -7344,9 +7344,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 21,
+                  "class": "5964463090773706025",
                   "span": {
-                    "source": 5181458756478690987,
+                    "source": "5181458756478690987",
                     "start": 575,
                     "end": 612
                   }
@@ -7356,9 +7356,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 881,
                     "end": 899
                   }
@@ -7368,9 +7368,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 903,
                     "end": 921
                   }
@@ -7380,9 +7380,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 925,
                     "end": 937
                   }
@@ -7392,9 +7392,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 941,
                     "end": 951
                   }
@@ -7404,9 +7404,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 22,
+                  "class": "1932637161683037565",
                   "span": {
-                    "source": 10383162805277989159,
+                    "source": "10383162805277989159",
                     "start": 955,
                     "end": 988
                   }
@@ -7416,9 +7416,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1355,
                     "end": 1392
                   }
@@ -7428,9 +7428,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1396,
                     "end": 1416
                   }
@@ -7440,9 +7440,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1420,
                     "end": 1438
                   }
@@ -7452,9 +7452,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1442,
                     "end": 1460
                   }
@@ -7464,9 +7464,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 30,
+                  "class": "6620925157656113657",
                   "span": {
-                    "source": 12415032339925089371,
+                    "source": "12415032339925089371",
                     "start": 1464,
                     "end": 1483
                   }
@@ -7476,9 +7476,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 23,
+                  "class": "9157381063569958213",
                   "span": {
-                    "source": 1236933358284710647,
+                    "source": "1236933358284710647",
                     "start": 645,
                     "end": 675
                   }
@@ -7488,9 +7488,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 23,
+                  "class": "9157381063569958213",
                   "span": {
-                    "source": 1236933358284710647,
+                    "source": "1236933358284710647",
                     "start": 679,
                     "end": 694
                   }
@@ -7500,9 +7500,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 23,
+                  "class": "9157381063569958213",
                   "span": {
-                    "source": 1236933358284710647,
+                    "source": "1236933358284710647",
                     "start": 698,
                     "end": 717
                   }
@@ -7512,9 +7512,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 23,
+                  "class": "9157381063569958213",
                   "span": {
-                    "source": 1236933358284710647,
+                    "source": "1236933358284710647",
                     "start": 721,
                     "end": 744
                   }
@@ -7524,9 +7524,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 20,
+                  "class": "14171119202169982533",
                   "span": {
-                    "source": 16206293870977540163,
+                    "source": "16206293870977540163",
                     "start": 316,
                     "end": 333
                   }
@@ -7536,9 +7536,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 31,
+                  "class": "8061750847651022761",
                   "span": {
-                    "source": 13844103839494831887,
+                    "source": "13844103839494831887",
                     "start": 910,
                     "end": 925
                   }
@@ -7548,9 +7548,9 @@
               },
               {
                 "class_equation": {
-                  "scope": 38,
+                  "class": "17539339635697584095",
                   "span": {
-                    "source": 14877195194095120915,
+                    "source": "14877195194095120915",
                     "start": 406,
                     "end": 423
                   }
@@ -7654,7 +7654,7 @@
             ],
             "program_spans": [
               {
-                "source": 12415032339925089371,
+                "source": "12415032339925089371",
                 "start": 251,
                 "end": 267
               }
@@ -7756,7 +7756,7 @@
                   0
                 ],
                 "y_indices": [
-                  2
+                  5
                 ],
                 "tearing": null
               }
@@ -7767,7 +7767,7 @@
                   1
                 ],
                 "y_indices": [
-                  5
+                  4
                 ],
                 "tearing": null
               }
@@ -7800,7 +7800,7 @@
                   4
                 ],
                 "y_indices": [
-                  4
+                  3
                 ],
                 "tearing": null
               }
@@ -8138,7 +8138,7 @@
                   38
                 ],
                 "y_indices": [
-                  3
+                  2
                 ],
                 "tearing": null
               }
@@ -8452,7 +8452,7 @@
                   0
                 ],
                 "y_indices": [
-                  2
+                  5
                 ],
                 "tearing": null
               }
@@ -8463,7 +8463,7 @@
                   1
                 ],
                 "y_indices": [
-                  5
+                  4
                 ],
                 "tearing": null
               }
@@ -8496,7 +8496,7 @@
                   4
                 ],
                 "y_indices": [
-                  4
+                  3
                 ],
                 "tearing": null
               }
@@ -8834,7 +8834,7 @@
                   38
                 ],
                 "y_indices": [
-                  3
+                  2
                 ],
                 "tearing": null
               }
@@ -9008,18 +9008,18 @@
         },
         "rows": [
           {
-            "owner_id": 5,
+            "owner_id": 4,
             "source": {
               "node": 0,
               "program": 1
             },
             "equation_index": 1,
             "output_offset": 0,
-            "target_index": 5,
-            "assignment_target": 5,
+            "target_index": 4,
+            "assignment_target": 4,
             "assignment_shape": {
               "Zero": {
-                "target_y_index": 5,
+                "target_y_index": 4,
                 "expr_eval_len": 1
               }
             },
@@ -9027,18 +9027,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 4,
+            "owner_id": 3,
             "source": {
               "node": 0,
               "program": 4
             },
             "equation_index": 4,
             "output_offset": 0,
-            "target_index": 4,
-            "assignment_target": 4,
+            "target_index": 3,
+            "assignment_target": 3,
             "assignment_shape": {
               "Additive": {
-                "target_y_index": 4,
+                "target_y_index": 3,
                 "offset_terms": [
                   [
                     2,
@@ -9844,18 +9844,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 2,
+            "owner_id": 5,
             "source": {
               "node": 0,
               "program": 0
             },
             "equation_index": 0,
             "output_offset": 0,
-            "target_index": 2,
-            "assignment_target": 2,
+            "target_index": 5,
+            "assignment_target": 5,
             "assignment_shape": {
               "Direct": {
-                "target_y_index": 2,
+                "target_y_index": 5,
                 "expr_reg": 1,
                 "target_scale": 1.0,
                 "expr_eval_len": 2
@@ -9907,18 +9907,18 @@
             "exact_assignment_certified": true
           },
           {
-            "owner_id": 3,
+            "owner_id": 2,
             "source": {
               "node": 0,
               "program": 38
             },
             "equation_index": 38,
             "output_offset": 0,
-            "target_index": 3,
-            "assignment_target": 3,
+            "target_index": 2,
+            "assignment_target": 2,
             "assignment_shape": {
               "Direct": {
-                "target_y_index": 3,
+                "target_y_index": 2,
                 "expr_reg": 1,
                 "target_scale": 1.0,
                 "expr_eval_len": 2
@@ -10565,7 +10565,7 @@
                   4
                 ],
                 "y_indices": [
-                  4
+                  3
                 ],
                 "tearing": null
               }
@@ -10709,7 +10709,7 @@
                   4
                 ],
                 "y_indices": [
-                  4
+                  3
                 ],
                 "tearing": null
               }
@@ -10814,18 +10814,18 @@
         },
         "rows": [
           {
-            "owner_id": 4,
+            "owner_id": 3,
             "source": {
               "node": 0,
               "program": 4
             },
             "equation_index": 4,
             "output_offset": 0,
-            "target_index": 4,
-            "assignment_target": 4,
+            "target_index": 3,
+            "assignment_target": 3,
             "assignment_shape": {
               "Additive": {
-                "target_y_index": 4,
+                "target_y_index": 3,
                 "offset_terms": [
                   [
                     2,
@@ -11343,6 +11343,21 @@
         ],
         "causal_solution_certified": true
       },
+      "accepted_step_assertions": {
+        "simultaneous_plan": {
+          "blocks": []
+        },
+        "simultaneous_block_indices": [],
+        "value_projection_plan": {
+          "blocks": []
+        },
+        "rows": [],
+        "causal_seed_rows": [],
+        "static_causal_seed_rows": [],
+        "dynamic_causal_seed_rows": [],
+        "value_stages": [],
+        "causal_solution_certified": true
+      },
       "clock_events": []
     }
   },
@@ -11773,17 +11788,17 @@
       ],
       "program_spans": [
         {
-          "source": 2870916914346496452,
+          "source": "2870916914346496452",
           "start": 3297,
           "end": 3307
         },
         {
-          "source": 2870916914346496452,
+          "source": "2870916914346496452",
           "start": 3082,
           "end": 3099
         },
         {
-          "source": 2870916914346496452,
+          "source": "2870916914346496452",
           "start": 3136,
           "end": 3159
         }
@@ -12174,7 +12189,7 @@
           }
         ],
         "span": {
-          "source": 2870916914346496452,
+          "source": "2870916914346496452",
           "start": 3109,
           "end": 3116
         },
@@ -12390,17 +12405,17 @@
       ],
       "program_spans": [
         {
-          "source": 2870916914346496452,
+          "source": "2870916914346496452",
           "start": 3297,
           "end": 3307
         },
         {
-          "source": 2870916914346496452,
+          "source": "2870916914346496452",
           "start": 3082,
           "end": 3099
         },
         {
-          "source": 2870916914346496452,
+          "source": "2870916914346496452",
           "start": 3136,
           "end": 3159
         }

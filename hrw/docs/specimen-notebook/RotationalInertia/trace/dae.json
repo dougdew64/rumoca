@@ -1,5 +1,5 @@
 {
-  "schema_version": 55,
+  "schema_version": 59,
   "source_map": {
     "hrw_note": "Published by HRW, not by Rumoca's Serialize. Rumoca's node carries every registered file's full text; this one carries the id-to-file index for the files this DAE's spans name, and no text. Names are workspace-relative, so source_id_for_name(file) does NOT equal source_id the way Rumoca's own node requires (SPEC_0029 §3a) — resolve a span by its source_id, never by re-deriving one from the name.",
     "registered_files": 2586,
@@ -42,7 +42,7 @@
     ]
   },
   "storage": {
-    "predefined_string_declaration": 4,
+    "predefined_string_declaration": "6539946174086453837",
     "value_types": [
       {
         "scalar": "real",
@@ -121,7 +121,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 16773711586059280972,
+          "source": "16773711586059280972",
           "start": 105,
           "end": 117
         }
@@ -129,7 +129,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 16773711586059280972,
+          "source": "16773711586059280972",
           "start": 162,
           "end": 175
         }
@@ -137,7 +137,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 10383162805277989159,
+          "source": "10383162805277989159",
           "start": 165,
           "end": 177
         }
@@ -145,7 +145,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 10383162805277989159,
+          "source": "10383162805277989159",
           "start": 530,
           "end": 550
         }
@@ -153,7 +153,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 10383162805277989159,
+          "source": "10383162805277989159",
           "start": 710,
           "end": 734
         }
@@ -161,7 +161,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 13844103839494831887,
+          "source": "13844103839494831887",
           "start": 256,
           "end": 274
         }
@@ -169,7 +169,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 14877195194095120915,
+          "source": "14877195194095120915",
           "start": 204,
           "end": 244
         }
@@ -177,15 +177,7 @@
       {
         "origin": "source",
         "span": {
-          "source": 1521325907604347945,
-          "start": 10427,
-          "end": 10439
-        }
-      },
-      {
-        "origin": "source",
-        "span": {
-          "source": 17884960713661238361,
+          "source": "17884960713661238361",
           "start": 6707,
           "end": 6713
         }
@@ -193,7 +185,15 @@
       {
         "origin": "source",
         "span": {
-          "source": 10383162805277989159,
+          "source": "1521325907604347945",
+          "start": 10427,
+          "end": 10439
+        }
+      },
+      {
+        "origin": "source",
+        "span": {
+          "source": "10383162805277989159",
           "start": 191,
           "end": 192
         }
@@ -208,7 +208,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 105,
             "end": 117
           }
@@ -217,7 +217,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
@@ -225,37 +225,38 @@
               {
                 "ident": "inertia",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 105,
                   "end": 117
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "11985974180583998913"
               },
               {
                 "ident": "flange_a",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 105,
                   "end": 117
                 },
                 "subs": [],
-                "def_id": 143
+                "def_id": "1623314486938621672"
               },
               {
                 "ident": "phi",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 105,
                   "end": 117
                 },
                 "subs": [],
-                "def_id": 137
+                "def_id": "5702973043737006248"
               }
             ]
           },
           "binding": null,
           "start": 0,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -265,6 +266,12 @@
           "state_select": "Default",
           "description": "Absolute rotation angle of flange",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "Angle",
+            "type_name": "Modelica.Units.SI.Angle"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -281,7 +288,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 162,
             "end": 175
           }
@@ -290,7 +297,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
@@ -298,37 +305,38 @@
               {
                 "ident": "inertia",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 162,
                   "end": 175
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "11985974180583998913"
               },
               {
                 "ident": "flange_a",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 162,
                   "end": 175
                 },
                 "subs": [],
-                "def_id": 143
+                "def_id": "1623314486938621672"
               },
               {
                 "ident": "tau",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 162,
                   "end": 175
                 },
                 "subs": [],
-                "def_id": 138
+                "def_id": "8068669068223676141"
               }
             ]
           },
           "binding": null,
           "start": 1,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -338,6 +346,12 @@
           "state_select": "Default",
           "description": "Cut torque in the flange",
           "enumeration": null,
+          "physical": {
+            "flow": true,
+            "stream": false,
+            "quantity": "Torque",
+            "type_name": "Modelica.Units.SI.Torque"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -354,7 +368,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 105,
             "end": 117
           }
@@ -363,7 +377,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
@@ -371,37 +385,38 @@
               {
                 "ident": "inertia",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 105,
                   "end": 117
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "11985974180583998913"
               },
               {
                 "ident": "flange_b",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 105,
                   "end": 117
                 },
                 "subs": [],
-                "def_id": 144
+                "def_id": "1623317785473506305"
               },
               {
                 "ident": "phi",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 105,
                   "end": 117
                 },
                 "subs": [],
-                "def_id": 137
+                "def_id": "5702973043737006248"
               }
             ]
           },
           "binding": null,
           "start": 2,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -411,6 +426,12 @@
           "state_select": "Default",
           "description": "Absolute rotation angle of flange",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "Angle",
+            "type_name": "Modelica.Units.SI.Angle"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -427,7 +448,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 162,
             "end": 175
           }
@@ -436,7 +457,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
@@ -444,37 +465,38 @@
               {
                 "ident": "inertia",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 162,
                   "end": 175
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "11985974180583998913"
               },
               {
                 "ident": "flange_b",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 162,
                   "end": 175
                 },
                 "subs": [],
-                "def_id": 144
+                "def_id": "1623317785473506305"
               },
               {
                 "ident": "tau",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 162,
                   "end": 175
                 },
                 "subs": [],
-                "def_id": 138
+                "def_id": "8068669068223676141"
               }
             ]
           },
           "binding": null,
           "start": 3,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -484,6 +506,12 @@
           "state_select": "Default",
           "description": "Cut torque in the flange",
           "enumeration": null,
+          "physical": {
+            "flow": true,
+            "stream": false,
+            "quantity": "Torque",
+            "type_name": "Modelica.Units.SI.Torque"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -500,7 +528,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 165,
             "end": 177
           }
@@ -509,7 +537,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 165,
               "end": 177
             },
@@ -517,27 +545,33 @@
               {
                 "ident": "inertia",
                 "span": {
-                  "source": 10383162805277989159,
+                  "source": "10383162805277989159",
                   "start": 165,
                   "end": 177
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "11985974180583998913"
               },
               {
                 "ident": "J",
                 "span": {
-                  "source": 10383162805277989159,
+                  "source": "10383162805277989159",
                   "start": 165,
                   "end": 177
                 },
                 "subs": [],
-                "def_id": 126
+                "def_id": "10101060367926959658"
               }
             ]
           },
           "binding": 4,
           "start": 5,
+          "start_confidence": [
+            {
+              "number": 2,
+              "own_level": 2
+            }
+          ],
           "fixed": null,
           "min": 6,
           "max": null,
@@ -547,6 +581,12 @@
           "state_select": "Default",
           "description": "Moment of inertia",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "MomentOfInertia",
+            "type_name": "Modelica.Units.SI.Inertia"
+          },
           "causality": "parameter",
           "declared_causality": "none",
           "is_tunable": true,
@@ -563,7 +603,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 373,
             "end": 385
           }
@@ -572,7 +612,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 373,
               "end": 385
             },
@@ -580,27 +620,28 @@
               {
                 "ident": "inertia",
                 "span": {
-                  "source": 10383162805277989159,
+                  "source": "10383162805277989159",
                   "start": 373,
                   "end": 385
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "11985974180583998913"
               },
               {
                 "ident": "phi",
                 "span": {
-                  "source": 10383162805277989159,
+                  "source": "10383162805277989159",
                   "start": 373,
                   "end": 385
                 },
                 "subs": [],
-                "def_id": 128
+                "def_id": "11737231728738778543"
               }
             ]
           },
           "binding": null,
           "start": 7,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -610,6 +651,12 @@
           "state_select": "Default",
           "description": "Absolute rotation angle of component",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "Angle",
+            "type_name": "Modelica.Units.SI.Angle"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -626,7 +673,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 530,
             "end": 550
           }
@@ -635,7 +682,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 530,
               "end": 550
             },
@@ -643,27 +690,28 @@
               {
                 "ident": "inertia",
                 "span": {
-                  "source": 10383162805277989159,
+                  "source": "10383162805277989159",
                   "start": 530,
                   "end": 550
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "11985974180583998913"
               },
               {
                 "ident": "w",
                 "span": {
-                  "source": 10383162805277989159,
+                  "source": "10383162805277989159",
                   "start": 530,
                   "end": 550
                 },
                 "subs": [],
-                "def_id": 129
+                "def_id": "10101030681112997961"
               }
             ]
           },
           "binding": null,
           "start": 8,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -673,6 +721,12 @@
           "state_select": "Default",
           "description": "Absolute angular velocity of component (= der(phi))",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "AngularVelocity",
+            "type_name": "Modelica.Units.SI.AngularVelocity"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -689,7 +743,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 710,
             "end": 734
           }
@@ -698,7 +752,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 710,
               "end": 734
             },
@@ -706,27 +760,28 @@
               {
                 "ident": "inertia",
                 "span": {
-                  "source": 10383162805277989159,
+                  "source": "10383162805277989159",
                   "start": 710,
                   "end": 734
                 },
                 "subs": [],
-                "def_id": 100
+                "def_id": "11985974180583998913"
               },
               {
                 "ident": "a",
                 "span": {
-                  "source": 10383162805277989159,
+                  "source": "10383162805277989159",
                   "start": 710,
                   "end": 734
                 },
                 "subs": [],
-                "def_id": 130
+                "def_id": "10101015287950203007"
               }
             ]
           },
           "binding": null,
           "start": 9,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -736,6 +791,12 @@
           "state_select": "Default",
           "description": "Absolute angular acceleration of component (= der(w))",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "AngularAcceleration",
+            "type_name": "Modelica.Units.SI.AngularAcceleration"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -752,7 +813,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 256,
             "end": 274
           }
@@ -761,7 +822,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 13844103839494831887,
+              "source": "13844103839494831887",
               "start": 256,
               "end": 274
             },
@@ -769,27 +830,28 @@
               {
                 "ident": "torque",
                 "span": {
-                  "source": 13844103839494831887,
+                  "source": "13844103839494831887",
                   "start": 256,
                   "end": 274
                 },
                 "subs": [],
-                "def_id": 101
+                "def_id": "10080716735223936755"
               },
               {
                 "ident": "useSupport",
                 "span": {
-                  "source": 13844103839494831887,
+                  "source": "13844103839494831887",
                   "start": 256,
                   "end": 274
                 },
                 "subs": [],
-                "def_id": 139
+                "def_id": "6324473263990067026"
               }
             ]
           },
           "binding": 10,
           "start": 11,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -799,6 +861,12 @@
           "state_select": "Default",
           "description": "= true, if support flange enabled, otherwise implicitly grounded",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Boolean"
+          },
           "causality": "parameter",
           "declared_causality": "none",
           "is_tunable": false,
@@ -815,7 +883,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 105,
             "end": 117
           }
@@ -824,7 +892,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 105,
               "end": 117
             },
@@ -832,37 +900,38 @@
               {
                 "ident": "torque",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 105,
                   "end": 117
                 },
                 "subs": [],
-                "def_id": 101
+                "def_id": "10080716735223936755"
               },
               {
                 "ident": "flange",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 105,
                   "end": 117
                 },
                 "subs": [],
-                "def_id": 140
+                "def_id": "7425400093845204613"
               },
               {
                 "ident": "phi",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 105,
                   "end": 117
                 },
                 "subs": [],
-                "def_id": 137
+                "def_id": "5702973043737006248"
               }
             ]
           },
           "binding": null,
           "start": 12,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -872,6 +941,12 @@
           "state_select": "Default",
           "description": "Absolute rotation angle of flange",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "Angle",
+            "type_name": "Modelica.Units.SI.Angle"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -888,7 +963,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 162,
             "end": 175
           }
@@ -897,7 +972,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             },
@@ -905,37 +980,38 @@
               {
                 "ident": "torque",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 162,
                   "end": 175
                 },
                 "subs": [],
-                "def_id": 101
+                "def_id": "10080716735223936755"
               },
               {
                 "ident": "flange",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 162,
                   "end": 175
                 },
                 "subs": [],
-                "def_id": 140
+                "def_id": "7425400093845204613"
               },
               {
                 "ident": "tau",
                 "span": {
-                  "source": 16773711586059280972,
+                  "source": "16773711586059280972",
                   "start": 162,
                   "end": 175
                 },
                 "subs": [],
-                "def_id": 138
+                "def_id": "8068669068223676141"
               }
             ]
           },
           "binding": null,
           "start": 13,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -945,6 +1021,12 @@
           "state_select": "Default",
           "description": "Cut torque in the flange",
           "enumeration": null,
+          "physical": {
+            "flow": true,
+            "stream": false,
+            "quantity": "Torque",
+            "type_name": "Modelica.Units.SI.Torque"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -961,7 +1043,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 815,
             "end": 835
           }
@@ -970,7 +1052,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 13844103839494831887,
+              "source": "13844103839494831887",
               "start": 815,
               "end": 835
             },
@@ -978,27 +1060,28 @@
               {
                 "ident": "torque",
                 "span": {
-                  "source": 13844103839494831887,
+                  "source": "13844103839494831887",
                   "start": 815,
                   "end": 835
                 },
                 "subs": [],
-                "def_id": 101
+                "def_id": "10080716735223936755"
               },
               {
                 "ident": "phi_support",
                 "span": {
-                  "source": 13844103839494831887,
+                  "source": "13844103839494831887",
                   "start": 815,
                   "end": 835
                 },
                 "subs": [],
-                "def_id": 142
+                "def_id": "15402275370115246399"
               }
             ]
           },
           "binding": null,
           "start": 14,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -1008,6 +1091,12 @@
           "state_select": "Default",
           "description": "Absolute angle of support flange",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "Angle",
+            "type_name": "Modelica.Units.SI.Angle"
+          },
           "causality": "local",
           "declared_causality": "none",
           "is_tunable": false,
@@ -1024,7 +1113,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 14877195194095120915,
+            "source": "14877195194095120915",
             "start": 204,
             "end": 244
           }
@@ -1033,7 +1122,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 14877195194095120915,
+              "source": "14877195194095120915",
               "start": 204,
               "end": 244
             },
@@ -1041,27 +1130,28 @@
               {
                 "ident": "torque",
                 "span": {
-                  "source": 14877195194095120915,
+                  "source": "14877195194095120915",
                   "start": 204,
                   "end": 244
                 },
                 "subs": [],
-                "def_id": 101
+                "def_id": "10080716735223936755"
               },
               {
                 "ident": "tau",
                 "span": {
-                  "source": 14877195194095120915,
+                  "source": "14877195194095120915",
                   "start": 204,
                   "end": 244
                 },
                 "subs": [],
-                "def_id": 146
+                "def_id": "10431185378539889476"
               }
             ]
           },
           "binding": null,
           "start": 15,
+          "start_confidence": [],
           "fixed": null,
           "min": null,
           "max": null,
@@ -1071,71 +1161,14 @@
           "state_select": "Default",
           "description": "Accelerating torque acting at flange (= -flange.tau)",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Modelica.Blocks.Interfaces.RealInput"
+          },
           "causality": "local",
           "declared_causality": "input",
-          "is_tunable": false,
-          "is_held": false,
-          "evaluable": false,
-          "origin": "source"
-        }
-      },
-      {
-        "name": "tau.y",
-        "role": "output",
-        "variability": "continuous",
-        "value_type": 7,
-        "declaration": {
-          "origin": "source",
-          "span": {
-            "source": 1521325907604347945,
-            "start": 10427,
-            "end": 10439
-          }
-        },
-        "attributes": {
-          "component_ref": {
-            "local": false,
-            "span": {
-              "source": 1521325907604347945,
-              "start": 10427,
-              "end": 10439
-            },
-            "parts": [
-              {
-                "ident": "tau",
-                "span": {
-                  "source": 1521325907604347945,
-                  "start": 10427,
-                  "end": 10439
-                },
-                "subs": [],
-                "def_id": 102
-              },
-              {
-                "ident": "y",
-                "span": {
-                  "source": 1521325907604347945,
-                  "start": 10427,
-                  "end": 10439
-                },
-                "subs": [],
-                "def_id": 114
-              }
-            ]
-          },
-          "binding": null,
-          "start": 16,
-          "fixed": null,
-          "min": null,
-          "max": null,
-          "nominal": null,
-          "unit": null,
-          "display_unit": null,
-          "state_select": "Default",
-          "description": "Connector of Real output signal",
-          "enumeration": null,
-          "causality": "local",
-          "declared_causality": "output",
           "is_tunable": false,
           "is_held": false,
           "evaluable": false,
@@ -1146,11 +1179,11 @@
         "name": "tau.k",
         "role": "parameter",
         "variability": "parameter",
-        "value_type": 8,
+        "value_type": 7,
         "declaration": {
           "origin": "source",
           "span": {
-            "source": 17884960713661238361,
+            "source": "17884960713661238361",
             "start": 6707,
             "end": 6713
           }
@@ -1159,7 +1192,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": 17884960713661238361,
+              "source": "17884960713661238361",
               "start": 6707,
               "end": 6713
             },
@@ -1167,27 +1200,33 @@
               {
                 "ident": "tau",
                 "span": {
-                  "source": 17884960713661238361,
+                  "source": "17884960713661238361",
                   "start": 6707,
                   "end": 6713
                 },
                 "subs": [],
-                "def_id": 102
+                "def_id": "16911803716704444537"
               },
               {
                 "ident": "k",
                 "span": {
-                  "source": 17884960713661238361,
+                  "source": "17884960713661238361",
                   "start": 6707,
                   "end": 6713
                 },
                 "subs": [],
-                "def_id": 116
+                "def_id": "16350338929010701731"
               }
             ]
           },
-          "binding": 17,
-          "start": 18,
+          "binding": 16,
+          "start": 17,
+          "start_confidence": [
+            {
+              "number": 2,
+              "own_level": 2
+            }
+          ],
           "fixed": null,
           "min": null,
           "max": null,
@@ -1197,9 +1236,85 @@
           "state_select": "Default",
           "description": "Constant output value",
           "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
           "causality": "parameter",
           "declared_causality": "none",
           "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "tau.y",
+        "role": "output",
+        "variability": "continuous",
+        "value_type": 8,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "1521325907604347945",
+            "start": 10427,
+            "end": 10439
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "1521325907604347945",
+              "start": 10427,
+              "end": 10439
+            },
+            "parts": [
+              {
+                "ident": "tau",
+                "span": {
+                  "source": "1521325907604347945",
+                  "start": 10427,
+                  "end": 10439
+                },
+                "subs": [],
+                "def_id": "16911803716704444537"
+              },
+              {
+                "ident": "y",
+                "span": {
+                  "source": "1521325907604347945",
+                  "start": 10427,
+                  "end": 10439
+                },
+                "subs": [],
+                "def_id": "9624243609014854957"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 18,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Connector of Real output signal",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Modelica.Blocks.Interfaces.RealOutput"
+          },
+          "causality": "local",
+          "declared_causality": "output",
+          "is_tunable": false,
           "is_held": false,
           "evaluable": false,
           "origin": "source"
@@ -1353,17 +1468,17 @@
         },
         {
           "literal": {
-            "real": 0.0
-          }
-        },
-        {
-          "literal": {
             "real": 1.0
           }
         },
         {
           "literal": {
             "integer": 1
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
           }
         },
         {
@@ -1517,12 +1632,12 @@
         },
         {
           "coordinate": {
-            "algebraic": 13
+            "algebraic": 14
           }
         },
         {
           "coordinate": {
-            "parameter": 14
+            "parameter": 13
           }
         },
         {
@@ -1551,7 +1666,7 @@
         },
         {
           "coordinate": {
-            "algebraic": 13
+            "algebraic": 14
           }
         },
         {
@@ -1595,7 +1710,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 105,
             "end": 117
           }
@@ -1605,7 +1720,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 162,
             "end": 175
           }
@@ -1615,7 +1730,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 105,
             "end": 117
           }
@@ -1625,7 +1740,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 162,
             "end": 175
           }
@@ -1633,7 +1748,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 880872813973583783,
+            "source": "880872813973583783",
             "start": 268,
             "end": 271
           }
@@ -1641,7 +1756,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 191,
             "end": 192
           }
@@ -1649,7 +1764,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 182,
             "end": 183
           }
@@ -1659,7 +1774,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 373,
             "end": 385
           }
@@ -1669,7 +1784,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 530,
             "end": 550
           }
@@ -1679,7 +1794,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 710,
             "end": 734
           }
@@ -1687,7 +1802,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 275,
             "end": 280
           }
@@ -1695,7 +1810,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 275,
             "end": 280
           }
@@ -1705,7 +1820,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 105,
             "end": 117
           }
@@ -1715,7 +1830,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 162,
             "end": 175
           }
@@ -1725,7 +1840,7 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 815,
             "end": 835
           }
@@ -1735,25 +1850,15 @@
             "generated": "default_start"
           },
           "span": {
-            "source": 14877195194095120915,
+            "source": "14877195194095120915",
             "start": 204,
             "end": 244
           }
         },
         {
-          "origin": {
-            "generated": "default_start"
-          },
-          "span": {
-            "source": 1521325907604347945,
-            "start": 10427,
-            "end": 10439
-          }
-        },
-        {
           "origin": "source",
           "span": {
-            "source": 880872813973583783,
+            "source": "880872813973583783",
             "start": 372,
             "end": 375
           }
@@ -1761,15 +1866,25 @@
         {
           "origin": "source",
           "span": {
-            "source": 17884960713661238361,
+            "source": "17884960713661238361",
             "start": 6720,
             "end": 6721
           }
         },
         {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "1521325907604347945",
+            "start": 10427,
+            "end": 10439
+          }
+        },
+        {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 881,
             "end": 884
           }
@@ -1777,7 +1892,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 887,
             "end": 899
           }
@@ -1785,7 +1900,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 881,
             "end": 884
           }
@@ -1793,7 +1908,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 903,
             "end": 906
           }
@@ -1801,7 +1916,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 909,
             "end": 921
           }
@@ -1809,7 +1924,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 903,
             "end": 906
           }
@@ -1817,7 +1932,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 925,
             "end": 926
           }
@@ -1825,7 +1940,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 929,
             "end": 937
           }
@@ -1833,7 +1948,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 925,
             "end": 926
           }
@@ -1841,7 +1956,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 941,
             "end": 942
           }
@@ -1849,7 +1964,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 945,
             "end": 951
           }
@@ -1857,7 +1972,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 941,
             "end": 942
           }
@@ -1865,7 +1980,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 955,
             "end": 956
           }
@@ -1873,7 +1988,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 957,
             "end": 958
           }
@@ -1881,7 +1996,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 955,
             "end": 958
           }
@@ -1889,7 +2004,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 961,
             "end": 973
           }
@@ -1897,7 +2012,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 976,
             "end": 988
           }
@@ -1905,7 +2020,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 961,
             "end": 988
           }
@@ -1913,7 +2028,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 10383162805277989159,
+            "source": "10383162805277989159",
             "start": 955,
             "end": 958
           }
@@ -1921,7 +2036,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 910,
             "end": 921
           }
@@ -1929,7 +2044,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 924,
             "end": 925
           }
@@ -1937,7 +2052,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 13844103839494831887,
+            "source": "13844103839494831887",
             "start": 910,
             "end": 921
           }
@@ -1945,7 +2060,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 14877195194095120915,
+            "source": "14877195194095120915",
             "start": 406,
             "end": 416
           }
@@ -1953,7 +2068,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 14877195194095120915,
+            "source": "14877195194095120915",
             "start": 420,
             "end": 423
           }
@@ -1961,7 +2076,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 14877195194095120915,
+            "source": "14877195194095120915",
             "start": 419,
             "end": 423
           }
@@ -1969,7 +2084,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 14877195194095120915,
+            "source": "14877195194095120915",
             "start": 406,
             "end": 416
           }
@@ -1977,7 +2092,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 17884960713661238361,
+            "source": "17884960713661238361",
             "start": 6893,
             "end": 6894
           }
@@ -1985,7 +2100,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 17884960713661238361,
+            "source": "17884960713661238361",
             "start": 6897,
             "end": 6898
           }
@@ -1993,7 +2108,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 17884960713661238361,
+            "source": "17884960713661238361",
             "start": 6893,
             "end": 6894
           }
@@ -2001,17 +2116,17 @@
         {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
-            "start": 162,
-            "end": 175
+            "source": "880872813973583783",
+            "start": 427,
+            "end": 433
           }
         },
         {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
-            "start": 162,
-            "end": 175
+            "source": "880872813973583783",
+            "start": 427,
+            "end": 433
           }
         },
         {
@@ -2019,15 +2134,15 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": 16773711586059280972,
-            "start": 162,
-            "end": 175
+            "source": "880872813973583783",
+            "start": 427,
+            "end": 433
           }
         },
         {
           "origin": "source",
           "span": {
-            "source": 880872813973583783,
+            "source": "880872813973583783",
             "start": 397,
             "end": 400
           }
@@ -2035,7 +2150,7 @@
         {
           "origin": "source",
           "span": {
-            "source": 880872813973583783,
+            "source": "880872813973583783",
             "start": 397,
             "end": 400
           }
@@ -2045,7 +2160,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": 880872813973583783,
+            "source": "880872813973583783",
             "start": 397,
             "end": 400
           }
@@ -2053,17 +2168,17 @@
         {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
-            "start": 105,
-            "end": 117
+            "source": "880872813973583783",
+            "start": 427,
+            "end": 433
           }
         },
         {
           "origin": "source",
           "span": {
-            "source": 16773711586059280972,
-            "start": 105,
-            "end": 117
+            "source": "880872813973583783",
+            "start": 427,
+            "end": 433
           }
         },
         {
@@ -2071,9 +2186,9 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": 16773711586059280972,
-            "start": 105,
-            "end": 117
+            "source": "880872813973583783",
+            "start": 427,
+            "end": 433
           }
         },
         {
@@ -2081,7 +2196,7 @@
             "generated": "unconnected_flow_equation"
           },
           "span": {
-            "source": 16773711586059280972,
+            "source": "16773711586059280972",
             "start": 162,
             "end": 175
           }
@@ -2097,16 +2212,16 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 881,
               "end": 899
             }
           },
           "occurrence": {
             "class_equation": {
-              "scope": 20,
+              "class": "1932637161683037565",
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 881,
                 "end": 899
               }
@@ -2122,16 +2237,16 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 903,
               "end": 921
             }
           },
           "occurrence": {
             "class_equation": {
-              "scope": 20,
+              "class": "1932637161683037565",
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 903,
                 "end": 921
               }
@@ -2147,16 +2262,16 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 925,
               "end": 937
             }
           },
           "occurrence": {
             "class_equation": {
-              "scope": 20,
+              "class": "1932637161683037565",
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 925,
                 "end": 937
               }
@@ -2172,16 +2287,16 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 941,
               "end": 951
             }
           },
           "occurrence": {
             "class_equation": {
-              "scope": 20,
+              "class": "1932637161683037565",
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 941,
                 "end": 951
               }
@@ -2197,16 +2312,16 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 10383162805277989159,
+              "source": "10383162805277989159",
               "start": 955,
               "end": 988
             }
           },
           "occurrence": {
             "class_equation": {
-              "scope": 20,
+              "class": "1932637161683037565",
               "span": {
-                "source": 10383162805277989159,
+                "source": "10383162805277989159",
                 "start": 955,
                 "end": 988
               }
@@ -2222,16 +2337,16 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 13844103839494831887,
+              "source": "13844103839494831887",
               "start": 910,
               "end": 925
             }
           },
           "occurrence": {
             "class_equation": {
-              "scope": 25,
+              "class": "8061750847651022761",
               "span": {
-                "source": 13844103839494831887,
+                "source": "13844103839494831887",
                 "start": 910,
                 "end": 925
               }
@@ -2247,16 +2362,16 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 14877195194095120915,
+              "source": "14877195194095120915",
               "start": 406,
               "end": 423
             }
           },
           "occurrence": {
             "class_equation": {
-              "scope": 29,
+              "class": "17539339635697584095",
               "span": {
-                "source": 14877195194095120915,
+                "source": "14877195194095120915",
                 "start": 406,
                 "end": 423
               }
@@ -2272,16 +2387,16 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": 17884960713661238361,
+              "source": "17884960713661238361",
               "start": 6893,
               "end": 6898
             }
           },
           "occurrence": {
             "class_equation": {
-              "scope": 11,
+              "class": "1468107667646987311",
               "span": {
-                "source": 17884960713661238361,
+                "source": "17884960713661238361",
                 "start": 6893,
                 "end": 6898
               }
@@ -2299,9 +2414,9 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": 16773711586059280972,
-              "start": 162,
-              "end": 175
+              "source": "880872813973583783",
+              "start": 427,
+              "end": 433
             }
           }
         }
@@ -2314,7 +2429,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": 880872813973583783,
+              "source": "880872813973583783",
               "start": 397,
               "end": 400
             }
@@ -2329,9 +2444,9 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": 16773711586059280972,
-              "start": 105,
-              "end": 117
+              "source": "880872813973583783",
+              "start": 427,
+              "end": 433
             }
           }
         }
@@ -2344,7 +2459,7 @@
               "generated": "unconnected_flow_equation"
             },
             "span": {
-              "source": 16773711586059280972,
+              "source": "16773711586059280972",
               "start": 162,
               "end": 175
             }
@@ -2369,5 +2484,6 @@
     "previous_values": [],
     "terminals": [],
     "delays": []
-  }
+  },
+  "partial_root": null
 }
