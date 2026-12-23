@@ -3,7 +3,8 @@
 //!
 //! Drawn from the page data's `simulation` object (`hrw::simulation_view::to_json`), which
 //! the compilation report draws too: the curves, where each breaks at a jump, their
-//! colours, and the solver's steps with their labels.
+//! colours, the solver's steps with their labels, and a marker for each event Rumoca
+//! entered Event Mode for. An open walk adds its moments in the system (`set_moments`).
 //!
 //! **How a canvas works in GPUI.** `canvas(prepaint, paint)` is a box you draw yourself.
 //! `prepaint` runs once its size is known, and `paint` gets a window to draw rectangles,
@@ -89,6 +90,29 @@ struct SolverStep {
     label: String,
 }
 
+/// **A vertical line at one time**: an event Rumoca entered Event Mode for
+/// (`hrw::simulation_view` words it), or a walk's moment in the modelled system
+/// (`hrw::compile_report::CheckedMoment`). `detail` is what the pointer shows on it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Marker {
+    pub t: f64,
+    pub label: String,
+    pub detail: String,
+}
+
+/// How near a marker's line the pointer must be to show its detail, in pixels.
+const MARKER_REACH: f32 = 4.0;
+
+/// A marker as it goes to the screen: where, in what colour, dashed (Rumoca's) or solid
+/// (the system's), and the label drawn beside it, if any.
+#[derive(Clone)]
+struct Mark {
+    t: f64,
+    colour: Rgba,
+    dashed: bool,
+    label: Option<String>,
+}
+
 /// The plots, and what the reader has done to them: zoom, hidden curves, the pointer.
 pub struct Plots {
     times: Arc<Vec<f64>>,
@@ -98,6 +122,16 @@ pub struct Plots {
     steps: Vec<SolverStep>,
     /// Whether the trajectories' axis is logarithmic. The solver plots never change.
     log: bool,
+    /// The run's events, from the page data (`markers`), drawn dashed in every plot.
+    events: Vec<Marker>,
+    /// Whether the events are drawn: the *Events* check box.
+    show_events: bool,
+    /// The open walk's moments in the system (`set_moments`), drawn solid and labelled.
+    moments: Vec<Marker>,
+    event_colour: Rgba,
+    moment_colour: Rgba,
+    events_toggle: String,
+    events_tip: String,
     axis_names: [String; 3],
     legend: String,
     warning: Option<String>,
@@ -233,9 +267,28 @@ impl Plots {
         // A large run starts with nothing plotted: its curves on one axis would hide one
         // another (`hrw::simulation_view::shown_at_first`).
         let at_first = hrw::simulation_view::shown_at_first(trajectories.len());
+        let events = simulation["markers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|m| {
+                Some(Marker {
+                    t: m["t"].as_f64()?,
+                    label: text(&m["label"]),
+                    detail: text(&m["detail"]),
+                })
+            })
+            .collect();
         Some(Self {
             shown: vec![at_first; trajectories.len()],
             log: false,
+            events,
+            show_events: true,
+            moments: Vec::new(),
+            event_colour: theme::from_hex(&text(&simulation["event_color"])),
+            moment_colour: theme::from_hex(&text(&simulation["moment_color"])),
+            events_toggle: text(&simulation["events_toggle"]),
+            events_tip: text(&simulation["events_toggle_tip"]),
             curves: [
                 trajectories,
                 solver("step_size", "step_axis", "step_color"),
@@ -305,6 +358,84 @@ impl Plots {
         let fitted = hrw::simulation_view::fitted_span(&self.times, shown, from, to);
         self.y = [Some(fitted), None, None];
         cx.notify();
+    }
+
+    /// **Mark a walk's moments in the system** (`hrw::compile_report::check_moments`), or
+    /// with an empty list, mark none. They stay until replaced: a walk's moments hold for
+    /// every stop.
+    pub fn set_moments(&mut self, moments: Vec<Marker>, cx: &mut Context<Self>) {
+        self.moments = moments;
+        cx.notify();
+    }
+
+    /// Show or hide the run's event markers, as the *Events* check box does.
+    pub fn set_show_events(&mut self, show: bool, cx: &mut Context<Self>) {
+        self.show_events = show;
+        cx.notify();
+    }
+
+    /// The markers that would be drawn now, for tests: the events' times (none while the
+    /// check box is off) and the moments' labels.
+    pub fn markers_on_screen(&self) -> (Vec<f64>, Vec<String>) {
+        let events = if self.show_events {
+            self.events.iter().map(|m| m.t).collect()
+        } else {
+            Vec::new()
+        };
+        (
+            events,
+            self.moments.iter().map(|m| m.label.clone()).collect(),
+        )
+    }
+
+    /// What the pointer would show at `t` on the trajectories, for tests: the readout a
+    /// marker adds, if one is there.
+    pub fn marker_detail_at(&self, t: f64) -> Option<String> {
+        let area = self.areas[Panel::Trajectories as usize].get();
+        let x = area.left()
+            + px(((t - self.x.0) / (self.x.1 - self.x.0)) as f32 * f32::from(area.size.width));
+        self.marker_near(Panel::Trajectories, x)
+            .map(|m| m.detail.clone())
+    }
+
+    /// The marker whose line is within [`MARKER_REACH`] of window x `at_x` in `panel`: a
+    /// moment before an event, since the system's are fewer and drawn over Rumoca's.
+    fn marker_near(&self, panel: Panel, at_x: Pixels) -> Option<&Marker> {
+        let area = self.areas[panel as usize].get();
+        let width = f64::from(f32::from(area.size.width));
+        let near = |m: &&Marker| {
+            let x = (m.t - self.x.0) / (self.x.1 - self.x.0) * width;
+            (x - f64::from(f32::from(at_x - area.left()))).abs() <= f64::from(MARKER_REACH)
+        };
+        let events: &[Marker] = if self.show_events { &self.events } else { &[] };
+        self.moments
+            .iter()
+            .find(near)
+            .or_else(|| events.iter().find(near))
+    }
+
+    /// The markers inside the time span on screen, as `panel` draws them: events dashed,
+    /// moments solid, and only the trajectories' moments labelled.
+    fn marks(&self, panel: Panel) -> Vec<Mark> {
+        let inside = |m: &&Marker| m.t >= self.x.0 && m.t <= self.x.1;
+        let events: &[Marker] = if self.show_events { &self.events } else { &[] };
+        let mut marks: Vec<Mark> = events
+            .iter()
+            .filter(inside)
+            .map(|m| Mark {
+                t: m.t,
+                colour: self.event_colour,
+                dashed: true,
+                label: None,
+            })
+            .collect();
+        marks.extend(self.moments.iter().filter(inside).map(|m| Mark {
+            t: m.t,
+            colour: self.moment_colour,
+            dashed: false,
+            label: (panel == Panel::Trajectories).then(|| m.label.clone()),
+        }));
+        marks
     }
 
     /// What is on screen, for tests: the shown curves' names, the time span, and the
@@ -455,6 +586,11 @@ impl Plots {
             }
             Panel::StepSize | Panel::Order => solver_label(&self.steps, panel, t, y),
         };
+        // A marker under the pointer says what it is, above the usual reading.
+        let label = match self.marker_near(panel, at.x) {
+            Some(marker) => format!("{}\n\n{label}", marker.detail),
+            None => label,
+        };
         Some((panel, at, label))
     }
 
@@ -510,6 +646,7 @@ impl Plots {
                 width: px(if self.is_followed(c) { 3.0 } else { 1.6 }),
             })
             .collect();
+        let marks = self.marks(panel);
         div()
             .id(panel.name())
             .debug_selector(move || panel.name().into())
@@ -572,7 +709,7 @@ impl Plots {
                         inner
                     },
                     move |_, inner, window, cx| {
-                        paint(panel, log, inner, x, y, &lines, window, cx);
+                        paint(panel, log, inner, x, y, &lines, &marks, window, cx);
                     },
                 )
                 .size_full(),
@@ -716,7 +853,28 @@ impl Render for Plots {
                                 let log = !this.log;
                                 this.set_log(log, cx);
                             })),
-                    ),
+                    )
+                    // Only a run with events has markers to show or hide.
+                    .when(!self.events.is_empty(), |row| {
+                        row.child(
+                            div()
+                                .id("plot-events")
+                                .debug_selector(|| "plot-events".into())
+                                .flex()
+                                .items_center()
+                                .gap_1()
+                                .cursor_pointer()
+                                .text_sm()
+                                .text_color(rgb(theme::WEAK))
+                                .tooltip(tip(self.events_tip.clone()))
+                                .child(checkbox(self.show_events))
+                                .child(self.events_toggle.clone())
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    let show = !this.show_events;
+                                    this.set_show_events(show, cx);
+                                })),
+                        )
+                    }),
             )
             .children(self.none_shown().map(|note| {
                 div()
@@ -912,6 +1070,7 @@ fn paint(
     x: Span,
     y: Span,
     curves: &[Drawn],
+    marks: &[Mark],
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -964,6 +1123,8 @@ fn paint(
         window.paint_quad(fill(line, grid));
     }
     window.with_content_mask(Some(ContentMask { bounds: area }), |window| {
+        // The markers first, so every curve is drawn over them.
+        paint_marks(marks, area, at_x, s, window, cx);
         for Drawn {
             lines,
             colour,
@@ -1001,6 +1162,76 @@ fn paint(
             }
         }
     });
+}
+
+/// **Draw the markers**: each a vertical line the plot's height, dashed for Rumoca's events
+/// and solid for the system's moments. A labelled one has its words beside its top, in
+/// its colour; a label that would run into the one before it in its row drops to the next
+/// row, so labels never overlap. `at_x` turns a time into a window x.
+fn paint_marks(
+    marks: &[Mark],
+    area: Bounds<Pixels>,
+    at_x: impl Fn(f64) -> Pixels,
+    s: f32,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    // Where each row's last label ends.
+    let mut row_ends: Vec<Pixels> = Vec::new();
+    for mark in marks {
+        let x = at_x(mark.t);
+        let mut path = PathBuilder::stroke(px(if mark.dashed { 1.0 } else { 1.5 }));
+        if mark.dashed {
+            path = path.dash_array(&[px(4.0), px(3.0)]);
+        }
+        path.move_to(point(x, area.top()));
+        path.line_to(point(x, area.bottom()));
+        if let Ok(path) = path.build() {
+            window.paint_path(path, mark.colour);
+        }
+        let Some(words) = &mark.label else { continue };
+        let run = TextRun {
+            len: words.len(),
+            font: font(theme::SANS),
+            color: mark.colour.into(),
+            ..Default::default()
+        };
+        let line =
+            window
+                .text_system()
+                .shape_line(words.clone().into(), px(11.0 * s), &[run], None);
+        // Right of its line, or left of it where the plot ends too soon.
+        let start = if x + px(3.0) + line.width > area.right() {
+            x - px(3.0) - line.width
+        } else {
+            x + px(3.0)
+        };
+        let row = match row_ends.iter().position(|end| *end < start) {
+            Some(row) => row,
+            None => {
+                row_ends.push(px(0.0));
+                row_ends.len() - 1
+            }
+        };
+        row_ends[row] = start + line.width + px(6.0);
+        let at = point(start, area.top() + px(2.0 + row as f32 * 14.0 * s));
+        // On the plot's own background, so the lines behind it do not cross the words. A
+        // filled path, not a quad: GPUI draws a layer's paths over its quads, so a quad
+        // would sit under the dashed lines however late it was painted.
+        let (left, top) = (at.x - px(2.0), at.y);
+        let (right, bottom) = (start + line.width + px(2.0), at.y + px(14.0 * s));
+        let mut backing = PathBuilder::fill();
+        backing.move_to(point(left, top));
+        backing.line_to(point(right, top));
+        backing.line_to(point(right, bottom));
+        backing.line_to(point(left, bottom));
+        backing.close();
+        if let Ok(backing) = backing.build() {
+            window.paint_path(backing, rgb(theme::CANVAS));
+        }
+        // A label that cannot be drawn leaves the line itself.
+        let _ = line.paint(at, px(14.0 * s), TextAlign::Left, None, window, cx);
+    }
 }
 
 /// A lone sample's dot, as a multiple of its curve's line width (a radius).

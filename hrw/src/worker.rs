@@ -266,6 +266,13 @@ pub struct SimData {
     /// conditions crossed, by their position in Solve lowering's `events.root_conditions`.
     /// `None` when Rumoca reported none, exactly when [`Self::trace_roles`] is `None`.
     pub events: Option<Vec<SimEvent>>,
+    /// **The compile unit's files as this run compiled them**: each file's URI and
+    /// text, the model's own file first, then the other files of its compile unit
+    /// (`register_specimen`). Solve lowering's spans name a file by its URI's source id,
+    /// so a root condition written in a neighbour, such as `h >= h_fail` in `Rbmk.mo`
+    /// beside `Night.mo`, is named from here (`simulation_view::root_sources`). Until
+    /// 2026-12-23 only the model's own file was searched, and those roots went unnamed.
+    pub unit_sources: Vec<(String, String)>,
 }
 
 /// **Rumoca's record of one event** (`MeEventRecord`), field for field. A copy rather
@@ -2377,7 +2384,8 @@ impl WorkerState {
         // cached results, so armed breakpoints never fire and a source edit does not
         // take effect on re-simulate. It comes with its compile unit, as in
         // `compile_target` (`register_specimen`).
-        if given_qualified.is_none() {
+        let specimen = given_qualified.is_none();
+        if specimen {
             self.register_specimen(Path::new(&uri), &uri, &source);
         }
         // Rumoca API: `qualify_model_name` turns a simple name like "BouncingBall"
@@ -2712,6 +2720,7 @@ impl WorkerState {
             events: run
                 .events
                 .map(|events| events.iter().map(SimEvent::from).collect()),
+            unit_sources: self.unit_sources(&uri, &source, specimen),
         })
     }
 
@@ -2885,6 +2894,26 @@ impl WorkerState {
             .filter(|file| file.canonicalize().ok().as_ref() != Some(&own))
             .map(|file| file.to_string_lossy().to_string())
             .collect()
+    }
+
+    /// The compile unit as the session holds it: the model's own file (`uri`, whose
+    /// `source` was just compiled), then, for a specimen, each other file registered
+    /// with it, with the text the session compiled (`Document::content`). A library
+    /// model registers no neighbours, so it has none. A file the session does not hold
+    /// is left out rather than read again from disk, where it may since have changed.
+    fn unit_sources(&self, uri: &str, source: &str, specimen: bool) -> Vec<(String, String)> {
+        let mut files = vec![(uri.to_owned(), source.to_owned())];
+        let siblings = if specimen {
+            self.last_sibling_uris.as_slice()
+        } else {
+            &[]
+        };
+        for sibling in siblings {
+            if let Some(document) = self.session.get_document(sibling) {
+                files.push((sibling.clone(), document.content.to_string()));
+            }
+        }
+        files
     }
 
     /// Find the document declaring `qualified`, and hand back its source.

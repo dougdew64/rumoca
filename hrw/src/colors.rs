@@ -163,6 +163,15 @@ pub const SOLVER_STEP_SIZE: Colour = Colour::from_rgb(70, 130, 230);
 /// Solver diagnostics plot — BDF order (k) line.
 pub const SOLVER_BDF_ORDER: Colour = Colour::from_rgb(230, 130, 70);
 
+/// The plots' marker for an event Rumoca entered Event Mode for: drawn dashed, in the
+/// equation sheet's colour for an event equation, so "event" has one colour.
+pub const EVENT_MARKER: Colour = EQ_CAT_EVENT;
+
+/// The plots' marker for a walk's moment in the modelled system (`compile_report::Moment`):
+/// drawn solid, in a coral no other plot line uses, so the system's record never reads as
+/// Rumoca's.
+pub const MOMENT_MARKER: Colour = Colour::from_rgb(0xFF, 0x8A, 0x65);
+
 /// Syntax colour for a Modelica token, or `None` to use the default text colour.
 ///
 /// Deliberately restrained. This is a *reading* surface inside an observatory,

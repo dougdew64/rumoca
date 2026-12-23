@@ -380,19 +380,17 @@ impl Session {
                     settings: Some(self.run_settings),
                 };
                 // Each root an event crossed is named by its source, as the report names
-                // it: Solve lowering's span, in the file on screen.
+                // it: Solve lowering's span, in the compile unit's files as the run
+                // compiled them (`SimData::unit_sources`).
                 let lowering = self
                     .compiled
                     .as_ref()
                     .and_then(|c| c.stages.solve_lowering.value.as_ref());
-                let name = self
-                    .asked
-                    .as_ref()
-                    .map(|a| a.id().to_string_lossy().into_owned());
-                let roots = hrw::simulation_view::root_sources(
-                    lowering,
-                    name.as_deref().zip(self.source_text.as_deref()),
-                );
+                let unit: &[(String, String)] = match &run.result {
+                    Ok(data) => &data.unit_sources,
+                    Err(_) => &[],
+                };
+                let roots = hrw::simulation_view::root_sources(lowering, unit);
                 self.run = Run::Done(Arc::new(hrw::simulation_view::to_json_with_roots(
                     Some(&run),
                     None,
