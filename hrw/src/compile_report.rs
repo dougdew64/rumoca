@@ -1399,6 +1399,13 @@ pub struct Story {
 pub const NO_STORY: &str = "No story for this stop: the walk cites nothing from the \
                             model's project here.";
 
+/// **What a page says about how far its walks are checked** (Doug, 2026-12-23: a page shared
+/// with someone else must not let them read a cited story as a verified one). Shown under
+/// the walk panel's head on every page that carries a walk.
+pub const WALK_CHECKED_NOTE: &str = "Written by Claude. Its numbers, source lines and links \
+     are checked against the compile and run on this page; its sentences, including the In \
+     the system stories and what they cite, are not.";
+
 /// A [`Story`] whose marks resolved.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckedStory {
@@ -1647,6 +1654,7 @@ fn walk_json(data: &serde_json::Value, walk: &Walk) -> Result<serde_json::Value,
         "title": walk.title,
         "question_html": walk.question.as_deref().map(prose_html),
         "no_story": NO_STORY,
+        "checked_note": WALK_CHECKED_NOTE,
         "stops": stops,
         "moments": moments,
     }))
@@ -2093,6 +2101,7 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .walk .walk-title { font-weight: 600; margin-right: 0.5rem; }
 .walk .walk-chooser { font: inherit; font-weight: 600; margin-right: 0.5rem; color: inherit;
   background: var(--vscode-dropdown-background, transparent); border: 1px solid var(--vscode-panel-border, #8886); border-radius: 4px; }
+.walk .walk-checked { font-size: 0.85em; opacity: 0.7; margin: -0.5rem 0 0.75rem; }
 .walk .walk-left-out { opacity: 0.75; font-size: 0.9em; margin-top: 0.25rem; }
 .walk .walk-where { font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.8; }
 .walk .walk-prose { max-height: 30vh; overflow: auto; }
@@ -3031,7 +3040,9 @@ const JS: &str = r#"
     head.append(walkView.prev, walkView.next, walkView.status);
     walkView.where = el('div', 'walk-where');
     walkView.prose = el('div', 'walk-prose');
-    walkPanel.append(head, walkView.where, walkView.prose);
+    // How far the walk is checked, said on the page itself, since a page may be read by
+    // someone who has not been told (`WALK_CHECKED_NOTE`).
+    walkPanel.append(head, el('div', 'walk-checked', walk.checked_note || ''), walkView.where, walkView.prose);
     // A walk that failed its check is named, not silently missing from a shared page.
     for (const missing of data.walks_left_out || []) {
       walkPanel.append(el('div', 'walk-left-out', 'Not included: ' + missing));
@@ -5507,6 +5518,7 @@ pub(crate) mod tests {
           const next = panel.querySelector('button[title="Next stop"]');
           const prev = panel.querySelector('button[title="Previous stop"]');
           out.before = panel.querySelector('.walk-status').textContent;
+          out.checked = panel.querySelector('.walk-checked').textContent;
           // The walk comes first; Find variable sits between it and the tabs.
           out.walk_first = !!(panel
             .compareDocumentPosition(document.querySelector('.follow')) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -5535,6 +5547,8 @@ pub(crate) mod tests {
         let out: serde_json::Value = serde_json::from_str(&result)
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(out["before"], "2 stops \u{2014} press \u{25b6} to begin");
+        // Must-fire: a shared page says how far its walk is checked.
+        assert_eq!(out["checked"], WALK_CHECKED_NOTE);
         assert_eq!(out["walk_first"], true, "Find variable sits below the walk");
         assert_eq!(out["question"], "<p>Why is <code>x</code> here?</p>");
         assert_eq!(out["status1"], "Stop 1 of 2");
