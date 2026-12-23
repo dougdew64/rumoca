@@ -7279,3 +7279,7 @@ need to open them explicitly."*
   its chooser entry reads *Write … again*. The new walk is written beside the old one
   (`walk_writer::Job::staged`, a `.next` folder listed nowhere) and replaces it only once
   both passes and the check have passed, so a rewrite that fails leaves the old walk.
+- **A page says how far its walks are checked** (Doug: pages are shared now): under the
+  walk panel's head, `compile_report::WALK_CHECKED_NOTE` says the numbers, source lines and
+  links are checked against the page's compile and run, and the sentences and stories are
+  not. Someone sent a page has no other way to tell.
