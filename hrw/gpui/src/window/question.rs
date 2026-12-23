@@ -121,10 +121,15 @@ impl HrwWindow {
         if text.trim().is_empty() {
             return;
         }
-        let origin = match Selection::area(cx).as_ref() {
+        let area = Selection::area(cx);
+        let origin = match area.as_ref() {
             source::SOURCE_AREA => PointOrigin::SpecimenSource,
             log::LOG_AREA => PointOrigin::Log,
             crate::markdown::NOTE_AREA => PointOrigin::SpecimenPurpose,
+            // A walk's sections each select in their own area, and say which they are.
+            other if walk::walk_section(other).is_some() => PointOrigin::Walk {
+                section: walk::walk_section(other).unwrap_or_default().to_owned(),
+            },
             _ => PointOrigin::StagePane {
                 stage: self.stage,
                 sub_view: self.sub_view_slug(),

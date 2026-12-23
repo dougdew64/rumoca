@@ -7150,3 +7150,7 @@ to HRW for Rumoca-level analysis."*
   (`theme::MUTED`), space between sections, no bar and no tint on *In the system*, and the
   *Why* nested inside *In Rumoca*, indented under its own smaller heading, because it
   explains that section's text and level with the headings it read as a third section.
+- **Each walk section selects on its own** (`markdown::Note::named`): every note in the window
+  had shared one selection area, so a drag in one section lit the same lines in the others,
+  and a walk's text pointed at was reported as *the specimen's purpose note*, a false origin.
+  It is now `PointOrigin::Walk`, naming the section.

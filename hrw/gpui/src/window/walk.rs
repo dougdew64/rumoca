@@ -16,6 +16,25 @@ use crate::markdown::{LinkClicked, Note};
 use hrw::compile_report::{CheckedStop, ProseForm, Walk, check_walk, read_walk};
 use links::Then;
 
+/// The selection areas of a walk's text, one per section, so a drag in one section selects
+/// nothing in another (`markdown::Note::named`).
+const WALK_SYSTEM_AREA: &str = "walk-system";
+const WALK_RUMOCA_AREA: &str = "walk-rumoca";
+const WALK_WHY_AREA: &str = "walk-why";
+const WALK_QUESTION_AREA: &str = "walk-question";
+
+/// **The section a selection in a walk came from**, by its area, for the question's
+/// context: `None` when the area is not a walk's.
+pub fn walk_section(area: &str) -> Option<&'static str> {
+    match area {
+        WALK_SYSTEM_AREA => Some("In the system"),
+        WALK_RUMOCA_AREA => Some("In Rumoca"),
+        WALK_WHY_AREA => Some("Why"),
+        WALK_QUESTION_AREA => Some("the question"),
+        _ => None,
+    }
+}
+
 /// A walk the window is showing.
 pub(super) struct Walking {
     file: PathBuf,
@@ -361,9 +380,11 @@ impl HrwWindow {
             None => (walking.walk.question.clone(), None),
         };
         let story = stop.and_then(|stop| stop.story.clone());
-        let note = |text: Option<String>, cx: &mut Context<Self>| {
+        // Each section selects in an area of its own (`WALK_AREAS`), so a drag in one
+        // selects nothing in another.
+        let note = |text: Option<String>, area: &'static str, cx: &mut Context<Self>| {
             text.map(|text| {
-                let note = cx.new(|_| Note::new(&text).fitted());
+                let note = cx.new(|_| Note::new(&text).fitted().named(area));
                 cx.subscribe(&note, |this, _, LinkClicked(target), cx| {
                     this.follow_note_link(target, cx);
                 })
@@ -371,11 +392,18 @@ impl HrwWindow {
                 note
             })
         };
-        let prose = note(prose, cx);
-        let why = note(why, cx);
+        let prose_area = if stop.is_some() {
+            WALK_RUMOCA_AREA
+        } else {
+            WALK_QUESTION_AREA
+        };
+        let prose = note(prose, prose_area, cx);
+        let why = note(why, WALK_WHY_AREA, cx);
         // The story's note, and its sources joined into one line to show beneath it.
         let story = match story {
-            Some(story) => note(Some(story.prose), cx).map(|n| (n, story.from.join("; "))),
+            Some(story) => {
+                note(Some(story.prose), WALK_SYSTEM_AREA, cx).map(|n| (n, story.from.join("; ")))
+            }
             None => None,
         };
         if let Some(walking) = &mut self.walking {

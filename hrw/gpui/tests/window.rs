@@ -3018,6 +3018,61 @@ fn a_stops_story_is_drawn_above_rumocas_account() {
     assert!(find(cx, "walk-story").is_none() && find(cx, "walk-layer-rumoca").is_none());
 }
 
+/// **A drag in one section of a walk selects in that section alone, and pointing at it
+/// names the section** (Doug, 2026-12-23: a drag in one section also lit lines in the
+/// others). The three sections shared one selection area, so line 1 of one was line 1 of
+/// all; and a walk's text was reported as coming from the specimen's purpose note.
+#[test]
+fn a_drag_in_one_walk_section_selects_in_no_other() {
+    let mut app = app(109);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    let file = walk_file(
+        "sections",
+        serde_json::json!({
+            "title": "Sections",
+            "stops": [
+                { "stage": "flatten", "path": ["variables", "h"],
+                  "story": { "text": "Storyword storyword storyword.", "from": ["x"] },
+                  "text": "Rumocaword rumocaword rumocaword.",
+                  "why": "Whyword whyword whyword." },
+            ],
+        }),
+    );
+    view.update(cx, |w, cx| w.open_walk(file, cx));
+    cx.run_until_parked();
+    click(cx, "button:walk-next");
+
+    // Across the line beneath a heading: the section's first line of text.
+    // Returns where the drag began, on the selected text, for the right click.
+    let across = |cx: &mut VisualTestContext, heading: &str| {
+        let h = bounds(cx, heading);
+        let y = h.bottom() + px(12.0);
+        let start = point(h.left() + px(1.0), y);
+        drag(cx, start, point(h.left() + px(200.0), y));
+        start
+    };
+    let point_at = |cx: &mut VisualTestContext, at| {
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+        cx.run_until_parked();
+        click(cx, "menu-item:point-at-selection");
+        bridge_file("focus.json")["selection"]["from"].clone()
+    };
+
+    let at = across(cx, "walk-layer-system");
+    let text = selected(cx);
+    assert!(text.to_lowercase().contains("storyword"), "{text:?}");
+    assert!(!text.to_lowercase().contains("rumocaword"), "{text:?}");
+    assert_eq!(point_at(cx, at), "the walk-through: In the system");
+
+    let at = across(cx, "walk-layer-rumoca");
+    let text = selected(cx);
+    assert!(text.to_lowercase().contains("rumocaword"), "{text:?}");
+    assert!(!text.to_lowercase().contains("storyword"), "{text:?}");
+    assert_eq!(point_at(cx, at), "the walk-through: In Rumoca");
+}
+
 /// **A run with many curves starts with none plotted, and says so; a curve chosen from the
 /// legend shows; the axis can be logarithmic** (Doug, 2026-12-22: `Night`'s 276 curves on one
 /// axis). `CartesianPendulum` has 13 curves, one past `MOST_SHOWN_AT_FIRST`, and `y` is

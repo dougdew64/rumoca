@@ -71,6 +71,10 @@ pub enum PointOrigin {
     // list. It went with the list on 2026-12-04 (models are opened from the File menu).
     /// The compile log.
     Log,
+    /// A section of the open walk-through: `"In the system"`, `"In Rumoca"`, `"Why"`, or
+    /// `"the question"`. Added 2026-12-23: until then a walk's text selected as the
+    /// specimen's purpose note, and was reported as coming from it.
+    Walk { section: String },
 }
 
 impl PointOrigin {
@@ -88,6 +92,7 @@ impl PointOrigin {
             Self::SpecimenSource => "the specimen's Modelica source".to_owned(),
             Self::SpecimenPurpose => "the specimen's purpose note".to_owned(),
             Self::Log => "the compile log".to_owned(),
+            Self::Walk { section } => format!("the walk-through: {section}"),
         }
     }
 }
