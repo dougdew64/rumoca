@@ -246,7 +246,7 @@ impl HrwWindow {
     }
 
     /// Write the settings down. In a test's window they are only kept in memory.
-    fn keep_settings(&mut self) {
+    pub(super) fn keep_settings(&mut self) {
         if let Some(file) = &self.settings_file
             && let Err(problem) = self.settings.write(file)
         {

@@ -3,6 +3,25 @@
 use super::*;
 use hrw::links::FloatingWindow;
 
+/// A recent model as File → Open recent names it: a file's name with its folder's
+/// (`Night.mo — models`), so two files of one name can be told apart; a library model's
+/// qualified name.
+pub fn recent_label(asked: &Asked) -> String {
+    match asked {
+        Asked::File(path) => {
+            let folder = path
+                .parent()
+                .and_then(|p| p.file_name())
+                .map(|f| f.to_string_lossy().into_owned());
+            match folder {
+                Some(folder) => format!("{} \u{2014} {folder}", asked.name()),
+                None => asked.name(),
+            }
+        }
+        Asked::Library(name) => name.clone(),
+    }
+}
+
 impl HrwWindow {
     /// A button that opens a drop-down under itself.
     pub(super) fn dropdown(
@@ -54,6 +73,55 @@ impl HrwWindow {
             .into_any_element()
     }
 
+    /// **File → Open recent**: a heading, then the models opened most recently
+    /// (`Settings::recent`), the latest first, each opened again by a click. A file no
+    /// longer there is shown, greyed, rather than dropped without a word. An entry can't be
+    /// made with [`Self::entry`], whose action is a plain function: each of these carries
+    /// its own model, so its action is a closure that captures it (`move`).
+    fn recent_entries(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+        // GPUI wants each element's id to live as long as the program.
+        const IDS: [&str; crate::settings::RECENT_KEPT] =
+            ["recent-0", "recent-1", "recent-2", "recent-3", "recent-4"];
+        let mut entries = vec![
+            div()
+                .debug_selector(|| "menu-heading:recent".into())
+                .px_3()
+                .pt_1()
+                .text_sm()
+                .text_color(rgb(theme::WEAK))
+                .child("Open recent")
+                .into_any_element(),
+        ];
+        if self.settings.recent.is_empty() {
+            entries.push(
+                menu_item("recent-none", "\u{2003}No models yet", None, false).into_any_element(),
+            );
+        }
+        for (id, asked) in IDS.iter().zip(&self.settings.recent) {
+            let there = match asked {
+                Asked::File(path) => path.exists(),
+                Asked::Library(_) => true,
+            };
+            let asked = asked.clone();
+            entries.push(
+                menu_item(id, format!("\u{2003}{}", recent_label(&asked)), None, there)
+                    .tooltip(tip(match &asked {
+                        Asked::File(path) if there => path.display().to_string(),
+                        Asked::File(path) => format!("{} is no longer there", path.display()),
+                        Asked::Library(name) => format!("{name}, from a loaded library"),
+                    }))
+                    .when(there, |item| {
+                        item.on_click(cx.listener(move |this, _, _, cx| {
+                            this.menu = None;
+                            this.open(asked.clone(), cx);
+                        }))
+                    })
+                    .into_any_element(),
+            );
+        }
+        entries
+    }
+
     pub(super) fn menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let can_reload = self.can_reload();
         let mut file = vec![
@@ -73,15 +141,16 @@ impl HrwWindow {
                 |this, _, cx| this.show_dialog(Some(FloatingWindow::OpenLibrary), cx),
                 cx,
             ),
-            Self::entry(
-                "reload",
-                "Reload",
-                Some("Ctrl+R"),
-                can_reload,
-                |this, _, cx| this.reload(cx),
-                cx,
-            ),
         ];
+        file.extend(self.recent_entries(cx));
+        file.push(Self::entry(
+            "reload",
+            "Reload",
+            Some("Ctrl+R"),
+            can_reload,
+            |this, _, cx| this.reload(cx),
+            cx,
+        ));
         file.push(Self::entry(
             "point-at-model",
             "Point at this model",

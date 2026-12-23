@@ -375,6 +375,9 @@ impl HrwWindow {
         let same_model = self.session.asked.as_ref() == Some(&asked);
         self.walk_meets_model(same_model);
         hrw::diagnostics::record_action("specimen", asked.id().display().to_string());
+        // File → Open recent lists it from now on, however it was opened.
+        self.settings.remember(&asked);
+        self.keep_settings();
         self.session.open(asked);
         self.forget_model(same_model, cx);
         self.check_walk(cx);

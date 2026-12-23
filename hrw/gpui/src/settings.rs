@@ -1,17 +1,25 @@
 //! **What the reader has set**, kept between sessions in `.hrw-bridge/gpui-settings.json`:
-//! the text size and the Modelica libraries. No drawing.
+//! the text size, the Modelica libraries, and the models opened most recently (File → Open
+//! recent). No drawing.
 
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::session::Asked;
+
 /// How small and how large the text can be made, as a multiple of normal.
 pub const SCALE: (f64, f64) = (0.75, 3.0);
+
+/// How many recently opened models File → Open recent offers (Doug, 2026-12-23: five).
+pub const RECENT_KEPT: usize = 5;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub scale: f64,
     pub libraries: Vec<PathBuf>,
+    /// The models opened most recently, the latest first, at most [`RECENT_KEPT`].
+    pub recent: Vec<Asked>,
 }
 
 impl Default for Settings {
@@ -19,6 +27,7 @@ impl Default for Settings {
         Self {
             scale: 1.0,
             libraries: hrw::msl_roots(),
+            recent: Vec::new(),
         }
     }
 }
@@ -52,7 +61,27 @@ impl Settings {
             let roots = roots.iter().filter_map(Value::as_str);
             settings.libraries = roots.map(PathBuf::from).collect();
         }
+        // Each `{"file": path}` or `{"library": name}`; anything else is skipped.
+        if let Some(recent) = saved["recent"].as_array() {
+            settings.recent = recent
+                .iter()
+                .filter_map(|r| match (r["file"].as_str(), r["library"].as_str()) {
+                    (Some(file), _) => Some(Asked::File(PathBuf::from(file))),
+                    (None, Some(name)) => Some(Asked::Library(name.to_owned())),
+                    _ => None,
+                })
+                .take(RECENT_KEPT)
+                .collect();
+        }
         (settings, None)
+    }
+
+    /// **Put a model at the top of the recent list**: moved there if it is already on it,
+    /// and the oldest dropped past [`RECENT_KEPT`].
+    pub fn remember(&mut self, asked: &Asked) {
+        self.recent.retain(|r| r != asked);
+        self.recent.insert(0, asked.clone());
+        self.recent.truncate(RECENT_KEPT);
     }
 
     /// Only what differs from the default is written, so that a default can still change.
@@ -64,6 +93,17 @@ impl Settings {
         }
         if self.libraries != default.libraries {
             saved.insert("libraries".into(), json!(self.libraries));
+        }
+        if !self.recent.is_empty() {
+            let recent: Vec<Value> = self
+                .recent
+                .iter()
+                .map(|r| match r {
+                    Asked::File(path) => json!({ "file": path }),
+                    Asked::Library(name) => json!({ "library": name }),
+                })
+                .collect();
+            saved.insert("recent".into(), Value::Array(recent));
         }
         if let Some(folder) = file.parent() {
             std::fs::create_dir_all(folder)?;
@@ -106,6 +146,37 @@ mod tests {
         assert_eq!(Settings::read(&file).0.scale, SCALE.1, "out of range");
         let _ = std::fs::remove_file(&file);
         assert_eq!(Settings::read(&file), (Settings::default(), None), "absent");
+    }
+
+    /// **The recent list keeps the latest five, newest first, each once**, files and
+    /// library models alike, and survives a write and a read.
+    #[test]
+    fn the_recent_list_keeps_the_last_five_opened() {
+        let mut settings = Settings::default();
+        let file = |n: usize| Asked::File(PathBuf::from(format!("/m/M{n}.mo")));
+        for n in 0..7 {
+            settings.remember(&file(n));
+        }
+        assert_eq!(
+            settings.recent,
+            [file(6), file(5), file(4), file(3), file(2)],
+            "the latest five, newest first"
+        );
+        settings.remember(&file(3));
+        assert_eq!(settings.recent[0], file(3), "opened again, it moves up");
+        assert_eq!(
+            settings.recent.len(),
+            RECENT_KEPT,
+            "and is not listed twice"
+        );
+        let library = Asked::Library("Modelica.Blocks.Examples.PID_Controller".to_owned());
+        settings.remember(&library);
+        let name = format!("hrw-settings-recent-{}.json", std::process::id());
+        let kept = std::env::temp_dir().join(name);
+        settings.write(&kept).expect("written");
+        assert_eq!(Settings::read(&kept).0.recent, settings.recent);
+        assert_eq!(Settings::read(&kept).0.recent[0], library);
+        let _ = std::fs::remove_file(&kept);
     }
 
     /// A file that is there and cannot be read says so; silence would let the next saved

@@ -3207,6 +3207,46 @@ fn a_walk_that_does_not_resolve_is_refused() {
     assert!(find(cx, "walk-place").is_none(), "and no stop opens");
 }
 
+/// **File → Open recent offers the models opened lately, newest first, and opens one
+/// again** (Doug, 2026-12-23). Must-fire: before anything is opened it lists none, and the
+/// entry clicked is the model that opens.
+#[test]
+fn open_recent_lists_the_last_models_and_opens_one() {
+    let mut app = app(110);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    click(cx, "menu:File");
+    inside(cx, "menu", "menu-heading:recent", "the heading");
+    assert!(find(cx, "menu-item:recent-none").is_some(), "nothing yet");
+    assert!(find(cx, "menu-item:recent-0").is_none());
+    click(cx, "menu:File");
+    open(&view, "BouncingBall", cx);
+    open(&view, "Drivetrain", cx);
+    let recent = view.read_with(cx, |w, _| w.settings().recent.clone());
+    assert_eq!(
+        recent,
+        [
+            Asked::File(specimen("Drivetrain")),
+            Asked::File(specimen("BouncingBall"))
+        ]
+    );
+    click(cx, "menu:File");
+    assert!(find(cx, "menu-item:recent-none").is_none());
+    assert!(
+        find(cx, "menu-item:recent-2").is_none(),
+        "two models, two entries"
+    );
+    click(cx, "menu-item:recent-1");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.session.asked.clone()),
+        Some(Asked::File(specimen("BouncingBall"))),
+        "the second entry opens the first model"
+    );
+    assert!(find(cx, "menu").is_none(), "and the menu closes");
+    let top = view.read_with(cx, |w, _| w.settings().recent[0].clone());
+    assert_eq!(top, Asked::File(specimen("BouncingBall")), "now the latest");
+}
+
 /// **The plots mark each event Rumoca entered Event Mode for, and a walk's moments in the
 /// system** (Doug, 2026-12-23). Every event of the run is a marker, the *Events* box hides
 /// and shows them, and the pointer on one names its cause and the condition that crossed.
