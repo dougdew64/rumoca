@@ -7283,3 +7283,11 @@ need to open them explicitly."*
   walk panel's head, `compile_report::WALK_CHECKED_NOTE` says the numbers, source lines and
   links are checked against the page's compile and run, and the sentences and stories are
   not. Someone sent a page has no other way to tell.
+
+## 2026-12-23 (night, last) — HCF is the context for learning Rumoca
+
+Doug: *"the HCF project breathed new life into HRW by giving me an interesting context for
+learning Rumoca. That context helps me, a lot. We're going to continue in that HCF
+direction."* The goal is unchanged (the mathematics and algorithms of Modelica compilation
+and simulation); HCF's models (`Night.mo`, `Day.mo`) are where the questions come from, and
+walks keep Rumoca's account primary with HCF's story as its sourced context.
