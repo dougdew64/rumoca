@@ -105,6 +105,44 @@ impl HrwWindow {
     /// Choose a walk's file (`.json`; Claude writes them to `hrw/.hrw-bridge/walks/`) and
     /// open it.
     pub(super) fn choose_walk(&mut self, cx: &mut Context<Self>) {
+        // On Linux the desktop's chooser is asked directly, so it can open in the walks
+        // folder and show `walk.json` files (Doug, 2026-12-23); GPUI's own request can
+        // name neither. Elsewhere, GPUI's.
+        #[cfg(target_os = "linux")]
+        {
+            let folder = self.walks_folder();
+            cx.spawn(async move |this, cx| {
+                let answer = ask_desktop_for_walk(folder).await;
+                let _ = this.update(cx, |this, cx| match answer {
+                    Ok(Some(path)) => this.open_walk(path, cx),
+                    Ok(None) => {}
+                    Err(problem) => {
+                        this.notice = Some(format!("No file chooser: {problem}"));
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
+        #[cfg(not(target_os = "linux"))]
+        self.choose_walk_with_gpui(cx);
+    }
+
+    /// The folder walks live in: `walks/` under the bridge folder, where Claude writes
+    /// them, with the written ones in `walks/written/<Model>-<key>/walk.json`.
+    pub fn walks_folder(&self) -> PathBuf {
+        let bridge = match &self.walk_writer {
+            Some((_, folder)) => folder.clone(),
+            None => PathBuf::from(bridge::BRIDGE_DIR),
+        };
+        let walks = bridge.join("walks");
+        // The chooser wants a full path; a missing folder is still a place to start.
+        walks.canonicalize().unwrap_or(walks)
+    }
+
+    /// GPUI's own chooser: no starting folder and no filter.
+    #[cfg(not(target_os = "linux"))]
+    fn choose_walk_with_gpui(&mut self, cx: &mut Context<Self>) {
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -447,7 +485,10 @@ impl HrwWindow {
         });
         // The story, what the modelled system is doing, comes first in its own band, and
         // Rumoca's account follows under its own heading: problem before mechanism, the
-        // order Doug chose on 2026-12-22. A stop with no story looks as it always did.
+        // order Doug chose on 2026-12-22. **Every stop has both headings** (Doug,
+        // 2026-12-23): a stop with no story says so, because knowing there is nothing
+        // to say about the system there is itself information. The question, before the
+        // first stop, has neither.
         let layer = |name: &'static str, selector: &'static str| {
             div()
                 .debug_selector(move || selector.into())
@@ -456,8 +497,17 @@ impl HrwWindow {
                 .text_color(rgb(theme::WEAK))
                 .child(name)
         };
-        let story = walking.story.clone().map(|(note, from)| {
+        // A small grey line: the story's sources, or the sentence saying there is none.
+        let small = |selector: &'static str, words: String| {
             div()
+                .debug_selector(move || selector.into())
+                .mt_1()
+                .text_size(theme::size(12.0))
+                .text_color(rgb(theme::WEAK))
+                .child(words)
+        };
+        let story = stop.is_some().then(|| {
+            let band = div()
                 .debug_selector(|| "walk-story".into())
                 .mb_2()
                 .px_2()
@@ -465,18 +515,18 @@ impl HrwWindow {
                 .border_l_2()
                 .border_color(rgb(theme::QUOTED))
                 .bg(rgb(theme::RAISED))
-                .child(layer("IN THE SYSTEM", "walk-layer-system"))
-                .child(note)
-                .child(
-                    div()
-                        .debug_selector(|| "walk-story-from".into())
-                        .mt_1()
-                        .text_size(theme::size(12.0))
-                        .text_color(rgb(theme::WEAK))
-                        .child(format!("from {from}")),
-                )
+                .child(layer("IN THE SYSTEM", "walk-layer-system"));
+            match walking.story.clone() {
+                Some((note, from)) => band
+                    .child(note)
+                    .child(small("walk-story-from", format!("from {from}"))),
+                None => band.child(small(
+                    "walk-no-story",
+                    hrw::compile_report::NO_STORY.to_owned(),
+                )),
+            }
         });
-        let rumoca_heading = story
+        let rumoca_heading = stop
             .is_some()
             .then(|| layer("IN RUMOCA", "walk-layer-rumoca"));
         Some(
@@ -529,5 +579,40 @@ impl HrwWindow {
                 )
                 .into_any_element(),
         )
+    }
+}
+
+/// **Ask the desktop's file chooser for a walk**, opening in `folder` and showing only
+/// `walk.json` files, with every `.json` one filter away (hand-written walks have other
+/// names, such as `bouncing-ball.json`). `Ok(None)` when the reader cancels.
+///
+/// This is the XDG desktop portal's *Open File* request, the one GPUI makes for its own
+/// chooser, with the two options GPUI leaves out. An `async fn` returns a future: nothing
+/// runs until the caller `.await`s it, as a C++20 coroutine is resumed by its awaiter.
+#[cfg(target_os = "linux")]
+async fn ask_desktop_for_walk(folder: PathBuf) -> Result<Option<PathBuf>, String> {
+    use ashpd::desktop::file_chooser::{FileFilter, OpenFileRequest};
+    let walks = FileFilter::new("Walks (walk.json)").glob("walk.json");
+    let any = FileFilter::new("Every walk file (*.json)").glob("*.json");
+    let request = OpenFileRequest::default()
+        .title("Open a walk-through")
+        .accept_label("Open")
+        .modal(true)
+        .filters([walks.clone(), any])
+        .current_filter(walks)
+        .current_folder(&folder)
+        .map_err(|e| format!("{}: {e}", folder.display()))?
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    match request.response() {
+        Ok(chosen) => Ok(chosen
+            .uris()
+            .iter()
+            .filter_map(|uri| url::Url::parse(uri.as_str()).ok())
+            .find_map(|uri| uri.to_file_path().ok())),
+        // The reader closed the chooser.
+        Err(ashpd::Error::Response(_)) => Ok(None),
+        Err(e) => Err(e.to_string()),
     }
 }

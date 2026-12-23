@@ -7133,3 +7133,16 @@ to HRW for Rumoca-level analysis."*
   **The window's trajectories can be drawn on a log axis** (a check box beside the axis
   heading); zero and negative values are not drawn, and the heading says so. The page has no
   log axis yet.
+
+## 2026-12-23 — every walk stop has both headings; the walk chooser opens on the walks
+
+- **Every stop shows *In the system* and *In Rumoca***, in the window and on the page. A stop
+  with no story says so (`compile_report::NO_STORY`): Doug, *"it's actually informational to
+  be made aware that nothing was available for a section for a step."* The question, before
+  the first stop, has neither.
+- **File → Open walk-through… opens in `.hrw-bridge/walks/`, showing `walk.json` files**, with
+  every `.json` one filter away for hand-written walks. GPUI's chooser can name neither, so on
+  Linux the window asks the desktop portal itself (`ashpd`, the version GPUI already builds);
+  elsewhere it keeps GPUI's.
+- **The walk panel keeps half the column at every stop** (the commit before this one), so the
+  source below it no longer moves.

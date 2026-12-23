@@ -24,6 +24,14 @@ pulldown-cmark = { version = "0.13", default-features = false }
 serde_json = "1"
 unicode-segmentation = "1"
 
+# The desktop's file chooser, asked directly (`window::walk::choose_walk`), because GPUI's
+# own request cannot name a starting folder or a filter. The version and features are the
+# ones GPUI's Linux platform already builds, so this adds nothing new to the build.
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "file_chooser"] }
+# The chooser answers with `file://` addresses; GPUI turns them into paths with this too.
+url = "2"
+
 [dev-dependencies]
 # The same HRW, writing its bridge files where no one reads them (`bridge::BRIDGE_DIR`):
 # a test must never replace the question or the context Claude is about to read.

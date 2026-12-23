@@ -1278,6 +1278,12 @@ pub struct Story {
     pub from: Vec<String>,
 }
 
+/// **What a stop with no story says under *In the system*.** Every stop shows both
+/// headings, so a missing story is seen rather than unnoticed (Doug, 2026-12-23: *"It's
+/// actually informational to be made aware that nothing was available for a section"*).
+pub const NO_STORY: &str = "No story for this stop: the walk cites nothing from the \
+                            model's project here.";
+
 /// A [`Story`] whose marks resolved.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckedStory {
@@ -1464,6 +1470,7 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
     data["walk"] = serde_json::json!({
         "title": walk.title,
         "question_html": walk.question.as_deref().map(prose_html),
+        "no_story": NO_STORY,
         "stops": stops,
     });
     Ok(())
@@ -2806,17 +2813,24 @@ const JS: &str = r#"
         : tree
         ? `the tree > ${stop.tree || '(root)'}`
         : stop.path.length ? stop.path.join(' > ') : '(whole stage)');
-      walkView.prose.innerHTML = stop.html;
+      // The stop's own text in its own box, beneath the headings added before it.
+      walkView.prose.innerHTML = '';
+      const text = el('div', 'walk-text');
+      text.innerHTML = stop.html;
+      walkView.prose.append(text);
       // The engineering layer first, in its own band with its sources, then Rumoca's
       // account under its own heading: problem before mechanism (Doug, 2026-12-22).
+      // Both headings on every stop: a stop with no story says so (`NO_STORY`).
+      const band = el('div', 'walk-story');
+      band.append(el('div', 'walk-layer', 'In the system'));
       if (stop.story) {
-        const band = el('div', 'walk-story');
-        band.append(el('div', 'walk-layer', 'In the system'));
         const body = el('div');
         body.innerHTML = stop.story.html;
         band.append(body, el('div', 'walk-from', 'from ' + stop.story.from.join('; ')));
-        walkView.prose.prepend(band, el('div', 'walk-layer', 'In Rumoca'));
+      } else {
+        band.append(el('div', 'walk-from', walk.no_story));
       }
+      walkView.prose.prepend(band, el('div', 'walk-layer', 'In Rumoca'));
       // The explanation behind the stop, beneath it: open, and the reader may close it.
       if (stop.why_html) {
         const why = el('details', 'walk-why');
@@ -5198,7 +5212,10 @@ pub(crate) mod tests {
           next.click(); await wait(20);
           out.status1 = panel.querySelector('.walk-status').textContent;
           out.where1 = panel.querySelector('.walk-where').textContent;
-          out.prose1 = panel.querySelector('.walk-prose').innerHTML;
+          out.prose1 = panel.querySelector('.walk-text').innerHTML;
+          // Both headings, even with no story, and the sentence saying so.
+          out.layers1 = [...panel.querySelectorAll('.walk-layer')].map((l) => l.textContent);
+          out.no_story1 = panel.querySelector('.walk-story .walk-from').textContent;
           const c1 = document.querySelector('.current');
           out.current1 = c1 ? c1.dataset.path : null;
           // A link into the compile in the prose opens its node.
@@ -5222,6 +5239,11 @@ pub(crate) mod tests {
         );
         assert_eq!(out["question"], "<p>Why is <code>x</code> here?</p>");
         assert_eq!(out["status1"], "Stop 1 of 2");
+        assert_eq!(
+            out["layers1"],
+            serde_json::json!(["In the system", "In Rumoca"])
+        );
+        assert_eq!(out["no_story1"], NO_STORY);
         assert_eq!(out["where1"], "Flatten: equations > 0 > text");
         assert!(
             out["prose1"].as_str().unwrap().starts_with(
@@ -5266,7 +5288,7 @@ pub(crate) mod tests {
           const current = document.querySelector('.current');
           document.getElementById('test-result').textContent = JSON.stringify({
             status: panel.querySelector('.walk-status').textContent,
-            prose: panel.querySelector('.walk-prose').textContent,
+            prose: panel.querySelector('.walk-text').textContent,
             current: current ? current.dataset.path : null,
           });
         })();
@@ -5387,7 +5409,8 @@ pub(crate) mod tests {
             story["from"],
             serde_json::json!(["project/chapter.txt", "Report, p. 3"])
         );
-        // A stop with no story carries none, so the page draws it as before.
+        // A stop with no story carries none, and the page has the sentence it shows in
+        // its place, so every stop keeps both headings (Doug, 2026-12-23).
         let mut plain = plot_fixture();
         attach_walk(
             &mut plain,
@@ -5397,6 +5420,7 @@ pub(crate) mod tests {
         )
         .unwrap();
         assert!(plain["walk"]["stops"][0]["story"].is_null());
+        assert_eq!(plain["walk"]["no_story"], NO_STORY);
 
         let unsourced = walk_of(serde_json::json!([
             { "stage": "simulation", "plot": { "show": ["n"] },
