@@ -547,8 +547,9 @@ impl Plots {
         )
     }
 
-    /// Zoom by the wheel about the pointer: time in every plot, height in this one.
-    fn zoom(&mut self, panel: Panel, at: Point<Pixels>, factor: f64) {
+    /// Zoom by the wheel about the pointer: time in every plot, and, unless `time_only`
+    /// (Ctrl held), height in this one.
+    fn zoom(&mut self, panel: Panel, at: Point<Pixels>, factor: f64, time_only: bool) {
         let (cx, cy) = self.data_at(panel, at);
         let about = |s: Span, c: f64| (c - (c - s.0) * factor, c + (s.1 - c) * factor);
         let y = about(self.y_span(panel), cy);
@@ -556,7 +557,9 @@ impl Plots {
         // Past this the arithmetic of the axis itself runs out of digits.
         if x.1 - x.0 > 1e-12 * self.full_x.1.abs().max(1.0) {
             self.x = x;
-            self.y[panel as usize] = Some(y);
+            if !time_only {
+                self.y[panel as usize] = Some(y);
+            }
         }
     }
 
@@ -655,9 +658,12 @@ impl Plots {
             .on_scroll(cx.listener(move |this, e: &ScrollEvent, _, cx| {
                 let delta = e.delta.pixel_delta(px(20.0));
                 let (dx, dy) = (f32::from(delta.x), f32::from(delta.y));
-                match scroll_meaning(dx, dy, e.modifiers.shift) {
+                match scroll_meaning(dx, dy, e.modifiers.shift, e.modifiers.control) {
                     Scroll::Zoom(dy) => {
-                        this.zoom(panel, e.position, f64::from(-dy * 0.004).exp());
+                        this.zoom(panel, e.position, f64::from(-dy * 0.004).exp(), false);
+                    }
+                    Scroll::ZoomTime(dy) => {
+                        this.zoom(panel, e.position, f64::from(-dy * 0.004).exp(), true);
                     }
                     Scroll::Move(by) => this.move_in_time(panel, by),
                 }
@@ -971,8 +977,10 @@ fn solver_label(steps: &[SolverStep], panel: Panel, t: f64, y: f64) -> String {
 /// What one scroll does to the plots.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Scroll {
-    /// Zoom by this vertical scroll, in pixels.
+    /// Zoom time and height by this vertical scroll, in pixels.
     Zoom(f32),
+    /// Zoom time alone, keeping the height (Doug, 2026-12-23).
+    ZoomTime(f32),
     /// Move through time by this many pixels; positive shows later times.
     Move(f32),
 }
@@ -983,9 +991,12 @@ enum Scroll {
 /// Up/down zooms. A mostly sideways scroll moves through time, as a touchpad swipe does
 /// on a page. With Shift held, any scroll moves through time, so a plain mouse wheel can
 /// too; some systems turn Shift and the wheel into a sideways scroll themselves, so either
-/// part is taken.
-fn scroll_meaning(dx: f32, dy: f32, shift: bool) -> Scroll {
-    if shift {
+/// part is taken. With Ctrl held, any scroll zooms time alone, the larger part deciding
+/// which way.
+fn scroll_meaning(dx: f32, dy: f32, shift: bool, ctrl: bool) -> Scroll {
+    if ctrl {
+        Scroll::ZoomTime(if dx.abs() > dy.abs() { dx } else { dy })
+    } else if shift {
         Scroll::Move(-if dx.abs() > dy.abs() { dx } else { dy })
     } else if dx.abs() > dy.abs() {
         Scroll::Move(-dx)
@@ -1277,13 +1288,58 @@ mod tests {
         assert_eq!(thinned(&points[..50], (0.0, 49.0), 800.0).len(), 50);
     }
 
-    /// Up/down zooms; sideways, or anything with Shift, moves through time.
+    /// Up/down zooms; sideways, or anything with Shift, moves through time; anything with
+    /// Ctrl zooms time alone.
     #[test]
     fn a_sideways_scroll_moves_through_time() {
-        assert_eq!(scroll_meaning(0.0, -30.0, false), Scroll::Zoom(-30.0));
-        assert_eq!(scroll_meaning(-30.0, 2.0, false), Scroll::Move(30.0));
-        assert_eq!(scroll_meaning(0.0, -30.0, true), Scroll::Move(30.0));
-        assert_eq!(scroll_meaning(-30.0, 0.0, true), Scroll::Move(30.0));
+        assert_eq!(
+            scroll_meaning(0.0, -30.0, false, false),
+            Scroll::Zoom(-30.0)
+        );
+        assert_eq!(scroll_meaning(-30.0, 2.0, false, false), Scroll::Move(30.0));
+        assert_eq!(scroll_meaning(0.0, -30.0, true, false), Scroll::Move(30.0));
+        assert_eq!(scroll_meaning(-30.0, 0.0, true, false), Scroll::Move(30.0));
+        assert_eq!(
+            scroll_meaning(0.0, -30.0, false, true),
+            Scroll::ZoomTime(-30.0)
+        );
+        assert_eq!(
+            scroll_meaning(-30.0, 2.0, true, true),
+            Scroll::ZoomTime(-30.0)
+        );
+    }
+
+    /// **Ctrl with the wheel zooms time and leaves the height alone** (Doug, 2026-12-23);
+    /// the wheel alone zooms both. Must-fire: the plain zoom does change the height.
+    #[test]
+    fn a_time_only_zoom_keeps_the_height() {
+        let simulation = json!({
+            "simulated": true,
+            "times": [0.0, 10.0],
+            "series": [{ "name": "n", "color": "#ffffff", "values": [0.0, 10.0],
+                         "segments": [[0, 2]] }],
+            "x_span": [0.0, 10.0],
+        });
+        let mut plots = Plots::new(&simulation).expect("a run");
+        plots.areas[0].set(Bounds::new(
+            point(px(0.0), px(0.0)),
+            size(px(500.0), px(200.0)),
+        ));
+        let middle = point(px(250.0), px(100.0));
+        let height = plots.y_span(Panel::Trajectories);
+        plots.zoom(Panel::Trajectories, middle, 0.5, true);
+        assert!(
+            (plots.x.1 - plots.x.0 - 5.0).abs() < 1e-9,
+            "time halved: {:?}",
+            plots.x
+        );
+        assert_eq!(plots.y_span(Panel::Trajectories), height, "height kept");
+        plots.zoom(Panel::Trajectories, middle, 0.5, false);
+        assert_ne!(
+            plots.y_span(Panel::Trajectories),
+            height,
+            "the plain zoom changes it"
+        );
     }
 
     /// Moving through time keeps the span's width, shifts every plot alike, and can reach
