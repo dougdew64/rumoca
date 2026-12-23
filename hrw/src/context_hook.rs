@@ -503,11 +503,19 @@ fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
         }
     }
     if from.is_empty() {
+        // The page names the file only, so it can be shared; the JSON beside it, on this
+        // machine, keeps the path (`compile_report::source_file_name`).
+        let full = match &data {
+            Some(d) => d["source_path"].as_str().map(str::to_owned),
+            None => read_json(&data_file)
+                .ok()
+                .and_then(|d| d["source_path"].as_str().map(str::to_owned)),
+        };
         say(
             out,
             format!(
                 "  model source: {}   report: {report}   data: {data_name}",
-                text(&r["source"])
+                full.unwrap_or_else(|| text(&r["source"]))
             ),
         );
     } else {

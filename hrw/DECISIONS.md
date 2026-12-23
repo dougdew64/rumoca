@@ -7202,3 +7202,10 @@ to HRW for Rumoca-level analysis."*
   the declaration (`IdentifierIndex::instances_at`: the variables recorded on that line that
   the name refers to) and *All*. A left click still follows the first instance only, which
   for a declaration with several instances is arbitrary; the submenu shows them all.
+- **Shared pages name the file, never its path** (same day, Doug: reports are to be
+  shared). The page's `source` is `Night.mo`; the JSON beside it keeps `source_path` for the
+  hook. Old pages had `/home/…`, which named the user and, for Night, a folder HCF had left.
+- **Add to plot says why when nothing can be plotted** (same day): Doug right-clicked a
+  parameter, `t_button`, and met a submenu with every entry greyed, which read as broken.
+  The item now reads *Add to plot: the run has no curve for it (a parameter or constant
+  has none)*, or *run the model first*, and opens nothing.
