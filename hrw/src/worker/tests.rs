@@ -1022,6 +1022,71 @@ fn a_library_beside_the_model_resolves() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// **A root condition written in a neighbour file is named, with that file's name.**
+///
+/// Solve lowering's span for a root names its file by source id, and a condition inside a
+/// class from the folder's other file carries that file's id. Until 2026-12-23 only the
+/// model's own file was searched, so `Night`'s `h >= h_fail`, written in `Rbmk.mo`, showed
+/// as a bare `root 0`. The run now carries the unit's files as it compiled them
+/// (`SimData::unit_sources`), and this runs the real compile and simulation to prove a
+/// condition from each file is named from its own.
+#[test]
+fn a_root_written_in_a_neighbour_is_named_from_that_file() {
+    let dir = std::env::temp_dir().join(format!("hrw-unit-roots-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Parts.mo"),
+        "package Parts\n  model Ball\n    Real h(start = 1);\n    Real v(start = 0);\n  \
+         equation\n    der(h) = v;\n    der(v) = -9.81;\n    when h <= 0 then\n      \
+         reinit(v, -0.5 * pre(v));\n    end when;\n  end Ball;\nend Parts;\n",
+    )
+    .unwrap();
+    let top = dir.join("Top.mo");
+    std::fs::write(
+        &top,
+        "model Top\n  Parts.Ball b;\n  Boolean high = b.h > 0.5;\nend Top;\n",
+    )
+    .unwrap();
+
+    let mut w = WorkerState::new();
+    let FromWorker::Compiled { stages, .. } = w.compile(&top, &|_: FromWorker| {}) else {
+        panic!("expected Compiled");
+    };
+    let run = w
+        .simulate(
+            CompileTarget::File(&top),
+            "Top",
+            1.0,
+            None,
+            &|_: FromWorker| {},
+        )
+        .expect("the ball falls and bounces");
+    let files: Vec<&str> = run
+        .unit_sources
+        .iter()
+        .map(|(uri, _)| uri.rsplit('/').next().unwrap_or(uri))
+        .collect();
+    assert_eq!(files, ["Top.mo", "Parts.mo"], "the model's own file first");
+    let roots = crate::simulation_view::root_sources(
+        stages.solve_lowering.value.as_ref(),
+        &run.unit_sources,
+    );
+    let named: Vec<(Option<&str>, &str)> = roots
+        .iter()
+        .flatten()
+        .map(|root| (root.file.as_deref(), root.text.as_str()))
+        .collect();
+    assert!(
+        named.contains(&(Some("Parts.mo"), "h <= 0")),
+        "the neighbour's condition: {named:?}"
+    );
+    assert!(
+        named.contains(&(None, "b.h > 0.5")),
+        "the model's own: {named:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// **A broken neighbour's error is filed as the neighbour's, never as a library's.**
 ///
 /// Rumoca resolves the whole compile unit, so a model that fails Resolve also gets
@@ -9368,6 +9433,7 @@ fn a_simulation_that_succeeded_still_reports_its_non_finite_values() {
         tolerance: None,
         termination: None,
         trace_roles: None,
+        unit_sources: Vec::new(),
         events: None,
     };
     assert!(
@@ -9426,6 +9492,7 @@ fn a_reconstructed_algebraic_is_not_reported_as_a_state() {
         tolerance: None,
         termination: None,
         trace_roles: None,
+        unit_sources: Vec::new(),
         events: None,
     };
     let json = chart.to_bridge_json(1.0);
@@ -9509,6 +9576,7 @@ fn the_simulation_summary_distinguishes_a_flat_trajectory_from_a_moving_one() {
         tolerance: None,
         termination: None,
         trace_roles: None,
+        unit_sources: Vec::new(),
         events: None,
     };
 

@@ -14,6 +14,10 @@
 //! trajectory's, which follows `plot_labels::trajectory_label`'s format, published as
 //! decimal places.
 //!
+//! Every plot marks each event Rumoca entered Event Mode for, dashed, and a walk's moments in
+//! the system, solid and labelled (`box._moments`); the pointer on a marker shows its detail,
+//! worded in Rust (`simulation_view::markers_json`, `compile_report::CheckedMoment::detail`).
+//!
 //! What the window has that the page does not is live: the stop-time slider, the
 //! tolerance menu and ▶ start runs; the page states what its run used.
 
@@ -33,6 +37,9 @@ pub const PLOT_CSS: &str = r#"
 .sim .sim-plot .cursor { stroke: currentColor; stroke-opacity: 0.4; stroke-dasharray: 3 3; }
 .sim .sim-plot path.curve { fill: none; }
 .sim .sim-plot path.dashed { stroke-dasharray: 3 2; }
+.sim .sim-plot .moment-label { font: 11px system-ui, sans-serif; }
+.sim .sim-plot .moment-backing { fill: var(--vscode-editor-background, Canvas); }
+.sim .sim-events { display: inline-flex; gap: 0.3rem; align-items: center; cursor: pointer; font-size: 0.9em; }
 .sim .sim-tip { position: absolute; z-index: 3; padding: 4px 8px; border-radius: 4px; pointer-events: none; white-space: pre;
   font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace);
   background: var(--vscode-editorHoverWidget-background, Canvas); border: 1px solid var(--vscode-editorHoverWidget-border, #8886); }
@@ -97,6 +104,47 @@ pub const PLOT_JS: &str = r#"
     const view = { x0: span[0], x1: span[1] };
     const plots = [];
     let followed = null;
+    // Markers (`simulation_view::markers_json`): each event Rumoca entered Event Mode for,
+    // dashed, in every plot; and a walk's moments in the system (`box._moments`), solid and
+    // labelled on the trajectories. The pointer near one shows its detail.
+    const markers = sim.markers || [];
+    let moments = [];
+    let showEvents = true;
+    function drawMarkers(g, p, labelled) {
+      const [top, bottom] = [TOP, p.height - BOTTOM];
+      const inView = (m) => m.t >= view.x0 && m.t <= view.x1;
+      if (showEvents) {
+        for (const m of markers.filter(inView)) {
+          const x = p.sx(m.t);
+          svg('line', { class: 'marker event', x1: x, x2: x, y1: top, y2: bottom,
+            stroke: sim.event_color, 'stroke-dasharray': '4 3', 'stroke-width': 1 }, g);
+        }
+      }
+      // Labels go in rows, each moved down until it clears the one before it in its row.
+      const rowEnds = [];
+      for (const m of moments.filter(inView)) {
+        const x = p.sx(m.t);
+        svg('line', { class: 'marker moment', x1: x, x2: x, y1: top, y2: bottom,
+          stroke: sim.moment_color, 'stroke-width': 1.5 }, g);
+        if (!labelled) continue;
+        const width = m.label.length * 6.5;
+        // Right of its line, or left of it where the plot ends too soon (the window's rule).
+        const [w] = [p.holder.clientWidth || 800];
+        const start = x + 3 + width > w - RIGHT ? x - 3 - width : x + 3;
+        let row = rowEnds.findIndex((end) => end < start);
+        if (row < 0) { row = rowEnds.length; rowEnds.push(0); }
+        rowEnds[row] = start + width + 6;
+        const y = top + 12 + row * 14;
+        // On the plot's background, so the lines behind it do not cross the words.
+        svg('rect', { class: 'moment-backing', x: start - 2, y: y - 11, width: width + 4, height: 14 }, g);
+        svg('text', { class: 'moment-label', x: start, y, fill: sim.moment_color }, g).textContent = m.label;
+      }
+    }
+    // The marker within a few pixels of `px`, the nearer kind first: a moment, then an event.
+    function markerNear(p, px) {
+      const near = (list) => list.find((m) => Math.abs(p.sx(m.t) - px) <= 4);
+      return near(moments) || (showEvents ? near(markers) : null);
+    }
     // A large run starts with every curve hidden (`shown_at_first`, the window's rule).
     const hidden = new Set(sim.shown_at_first === false ? sim.series.map((s) => s.name) : []);
 
@@ -143,6 +191,8 @@ pub const PLOT_JS: &str = r#"
           transform: `rotate(-90 12 ${TOP + (h - TOP - BOTTOM) / 2})` }, axis).textContent = yLabel;
         svg('text', { x: w - RIGHT, y: h - 3, 'text-anchor': 'end' }, axis).textContent = 'time';
         data.replaceChildren();
+        // Under the curves, so a marker never hides one; labels only on the trajectories.
+        drawMarkers(data, p, p === plots[0]);
         drawData(data, p);
       };
       p.cursorAt = function (x) {
@@ -158,7 +208,9 @@ pub const PLOT_JS: &str = r#"
         if (drag && ev.buttons) return;
         const x = p.xAt(px);
         for (const q of plots) q.cursorAt(x);
-        const text = hoverLabel(x, p.yAt(py), px, py);
+        let text = hoverLabel(x, p.yAt(py), px, py);
+        const marker = markerNear(p, px);
+        if (marker) text = marker.detail + (text ? '\n\n' + text : '');
         if (!text) { tip.hidden = true; return; }
         tip.textContent = text;
         tip.hidden = false;
@@ -255,6 +307,17 @@ pub const PLOT_JS: &str = r#"
       noneNote.hidden = !(sim.none_shown && hidden.size === sim.series.length);
     }
     noneShown();
+    // The window's *Events* check box: shows or hides Rumoca's event markers.
+    if (markers.length) {
+      const toggle = el('label', 'sim-events');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = true;
+      toggle.title = sim.events_toggle_tip;
+      toggle.append(check, ' ' + sim.events_toggle);
+      check.addEventListener('change', () => { showEvents = check.checked; redraw(); });
+      box.append(toggle);
+    }
     const label = sim.label;
     box.append(plot(sim.diagnostics ? 360 : 520, yRange, () => ticks(yRange[0], yRange[1], 6).map((y) => [y, fmt(y)]), 'value',
       (g, p) => {
@@ -334,6 +397,9 @@ pub const PLOT_JS: &str = r#"
         (g, p) => runs(g, p, dg.order, dg.order_color), stepHover(false)));
     }
     box._follow = function (name) { followed = name; redraw(); };
+    // A walk's moments in the system (`compile_report::check_moments`), each `{t, label,
+    // detail}`, marked from now on.
+    box._moments = function (list) { moments = list || []; redraw(); };
     box._redraw = redraw;
     // A walk's plot stop (`compile_report::attach_walk`): only these curves, over this
     // window, with the vertical span fitted to what they do inside it (a run's later

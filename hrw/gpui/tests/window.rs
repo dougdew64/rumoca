@@ -3207,6 +3207,75 @@ fn a_walk_that_does_not_resolve_is_refused() {
     assert!(find(cx, "walk-place").is_none(), "and no stop opens");
 }
 
+/// **The plots mark each event Rumoca entered Event Mode for, and a walk's moments in the
+/// system** (Doug, 2026-12-23). Every event of the run is a marker, the *Events* box hides
+/// and shows them, and the pointer on one names its cause and the condition that crossed.
+/// A walk's moment is marked while the walk is open and goes with it. Must-fire: the
+/// markers are the run's own events, counted against the run, and the moment's detail is
+/// its own.
+#[test]
+fn the_plots_mark_rumocas_events_and_the_walks_moments() {
+    let mut app = app(109);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    run(&view, "BouncingBall", cx);
+    click(cx, "tab:view:Plots");
+    let run = view.read_with(cx, |w, _| match &w.session.run {
+        Run::Done(run) => run.clone(),
+        other => panic!("no run: {other:?}"),
+    });
+    let event_times: Vec<f64> = run["events"]
+        .as_array()
+        .expect("the run's events")
+        .iter()
+        .map(|e| e["time"].as_f64().unwrap())
+        .collect();
+    assert!(!event_times.is_empty(), "the ball bounces");
+    let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
+    let markers = |cx: &mut VisualTestContext| plots.read_with(cx, |p, _| p.markers_on_screen());
+    assert_eq!(markers(cx).0, event_times, "one marker per event");
+    assert!(markers(cx).1.is_empty(), "no walk, no moments");
+    let first = event_times[0];
+    let detail = plots
+        .read_with(cx, |p, _| p.marker_detail_at(first))
+        .expect("the pointer on the first event's line names it");
+    assert!(
+        detail.starts_with("Rumoca event, t = ") && detail.contains("\u{201c}h <= 0\u{201d}"),
+        "{detail}"
+    );
+
+    click(cx, "plot-events");
+    assert!(markers(cx).0.is_empty(), "the box hides them");
+    click(cx, "plot-events");
+    assert_eq!(markers(cx).0, event_times, "and shows them again");
+
+    let file = walk_file(
+        "moments",
+        serde_json::json!({
+            "title": "The floor",
+            "stops": [ { "stage": "simulation", "plot": { "show": ["h"] }, "text": "a" } ],
+            "moments": [ { "at": "first(h <= 0) + 0.05", "label": "the ball leaves the floor",
+                           "from": ["a test's own claim"] } ],
+        }),
+    );
+    view.update(cx, |w, cx| w.open_walk(file, cx));
+    cx.run_until_parked();
+    walk_stops(&view, cx);
+    assert_eq!(markers(cx).1, ["the ball leaves the floor"]);
+    let moment = plots
+        .read_with(cx, |p, _| p.marker_detail_at(first + 0.05))
+        .expect("the pointer on the moment's line names it");
+    assert!(
+        moment.starts_with("In the system: the ball leaves the floor")
+            && moment.contains("from a test's own claim"),
+        "{moment}"
+    );
+    view.update(cx, |w, cx| w.close_walk(cx));
+    cx.run_until_parked();
+    assert!(markers(cx).1.is_empty(), "the moments go with the walk");
+}
+
 /// **The guide's walks through Drivetrain open every stop in the window**: tree stops in
 /// Flatten's view of the model's parts, and nodes of a stage's tree, each found (no notice).
 /// These are walks the report already proves (`guide`), so a stop the window cannot open

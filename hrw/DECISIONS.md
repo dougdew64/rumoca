@@ -7164,3 +7164,19 @@ to HRW for Rumoca-level analysis."*
   A walk written for an earlier text of the same model (`source.mo` differs) opens with a
   warning above its stops. Hand-written walks have no folder record and keep only the stop
   checks.
+
+## 2026-12-23 (later) — event markers on the plots: Rumoca's and the system's
+
+- **Every event Rumoca entered Event Mode for is a dashed line on every plot** (Doug, *"not
+  only Rumoca event markers but also System event markers"*), in the window and on the page,
+  with an *Events* check box. The pointer on one shows its time, Rumoca's cause and each root
+  that crossed (`simulation_view::markers_json`, computed once; neither surface words an
+  event). No labels on the lines: state events crowd (Night has two 0.02 s apart).
+- **A walk's `moments` are the system's instants**, solid, coral and labelled
+  (`compile_report::Moment`), checked like a story: a source is required, and the time must
+  fall in the run. The pair is the point: a moment on a dashed line is one the model
+  schedules; one without is computed by the model, or not reproduced.
+- **A root written in a neighbour file is named now.** Night's seven unnamed state events were
+  `h >= h_breaking` and `h >= h_fail` in `Rbmk.mo`: `root_sources` searched only the model's
+  own file. The run carries its compile unit as compiled (`SimData::unit_sources`, from the
+  session's documents), and a root names its file when it is not the model's own.

@@ -61,7 +61,7 @@ may read all of it. For a model of HCF (*How Chernobyl Failed*, `~/dev/hcf`) it 
   **sources table** (`chapters/*-sources.md`) citing the documents behind every fact;
 - the project's own `CLAUDE.md`, which says how its facts are checked.
 
-Use the project for two things only:
+Use the project for three things only:
 
 1. **Choosing.** Which question the walk asks, which moments get stops, which curves each stop
    shows. Prefer what the project says matters over what is merely eventful.
@@ -75,6 +75,14 @@ Use the project for two things only:
 A story describes; it does not explain Rumoca. What Rumoca and the solver did stays in `text`,
 checked against the run as always. A model without a project gets no stories.
 
+3. **Moments.** The walk's `moments` mark on every plot the instants the project's record names
+   (a valve closing, a button pressed, a signal), each a solid line labelled with a few words.
+   Rumoca's own events are marked beside them, dashed, by HRW: never write those. Each moment's
+   `at` is its time in the run, taken from the model's own statement of its time base
+   (`Night.mo`: *"Time zero is 01:23:00"*), and its `from` is cited as a story's is. Label with
+   the record's clock where it has one (`"01:23:40 EPS-5 button"`). Choose the moments the
+   walk's stops talk about, not every line of a chronology.
+
 ## The walk file
 
 The format is `compile_report::Walk` in `src/compile_report.rs`, and the marks its prose may
@@ -86,7 +94,9 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
     { "stage": "simulation", "plot": { "show": ["v"], "from": "event(1) - 0.02", "to": "event(1) + 0.03" },
       "story": { "text": "…", "from": ["hcf/chapters/….txt", "INSAG-7, Annex I, p. 71"] },
       "text": "…", "why": "…" },
-    { "stage": "events", "path": ["roots", 0], "text": "…", "why": "…" } ] }
+    { "stage": "events", "path": ["roots", 0], "text": "…", "why": "…" } ],
+  "moments": [
+    { "at": "40", "label": "01:23:40 EPS-5 button", "from": ["hcf/models/Night.mo, header; INSAG-7 Annex I, Table I-I"] } ] }
 ```
 
 - A stop is a **place**: a node of a stage's IR (`stage` + `path`), a whole stage (empty
@@ -103,6 +113,10 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 - `text` is what to look at; `why` is the mathematics behind it, shown beneath, open.
 - `story` (optional) is what the system is doing, from the model's project, shown above `text`
   in its own band with its `from` beneath it. A story with an empty `from` is refused.
+- `moments` (optional) are the system's instants, marked on the plots. A moment with an empty
+  `from`, or an `at` outside the run, is refused. `text` may then point at the pair a reader
+  sees: a moment on a dashed line is one the model schedules (a time event); a moment with no
+  dashed line beside it is one the model computes, or does not reproduce.
 
 ## The method
 
@@ -148,7 +162,8 @@ A second Claude rereads the finished walk, **as a sceptic, not as its author**. 
 - **Is a word wrong?** "Rises" of a value that falls, "first" of one that is second, "always" of
   something seen three times.
 - **Is a story's every fact in the files its `from` names?** Open them. A fact found nowhere
-  there is removed, not hedged: a story is the project's claim, and a guess is not.
+  there is removed, not hedged: a story is the project's claim, and a guess is not. The same
+  for each moment: its time and its words must be in the files its `from` names.
 
 Remove or hedge what fails; do not add new material. Then check the walk again.
 

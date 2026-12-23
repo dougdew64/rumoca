@@ -169,30 +169,37 @@ pub(crate) fn summary_lines(data: &SimData) -> Vec<String> {
 
 /// **A root condition's place in the model's source**: the line it was written on
 /// (counted from 1) and its text, read from the span Solve lowering recorded for its
-/// program (`events.root_conditions.program_spans`).
+/// program (`events.root_conditions.program_spans`), and the file, when it is not the
+/// model's own: `Some("Rbmk.mo")` for a condition written in a neighbour of `Night.mo`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootSource {
     pub line: u32,
     pub text: String,
+    pub file: Option<String>,
 }
 
 /// **Each root condition's source, by its position in the runtime root-condition
 /// vector** — the position Rumoca reports for a crossing (`MeEventRecord::crossed_roots`).
 ///
 /// `solve_lowering` is Solve lowering's record (the serialized `SolveProblem`), and
-/// `source` the shown file's name and text. A position maps to a program through the
+/// `files` the compile unit as the run compiled it (`SimData::unit_sources`): each file's
+/// URI and text, the model's own first. A position maps to a program through the
 /// record's `output_placements`: `Dense` (position i is program i) and `Explicit` (a
 /// table of positions) are read; `ProgramRanges` is not, so its roots stay unnamed rather
-/// than guessed. **A span from another file is not resolved against this one** — it
-/// would name a line that exists and is not the right one — so it stays `None` too, as
-/// does any span whose bytes are not in the text.
+/// than guessed. A span is resolved only in the file its source id names (Rumoca's
+/// `source_id_for_name` of the URI) — **never against another file**, where it would name
+/// a line that exists and is not the right one — so a span from a file outside the unit,
+/// such as a library's, stays `None`, as does any span whose bytes are not in the text.
 pub fn root_sources(
     solve_lowering: Option<&Value>,
-    source: Option<(&str, &str)>,
+    files: &[(String, String)],
 ) -> Vec<Option<RootSource>> {
-    let (Some(record), Some((name, text))) = (solve_lowering, source) else {
+    let Some(record) = solve_lowering else {
         return Vec::new();
     };
+    if files.is_empty() {
+        return Vec::new();
+    }
     let roots = &record["events"]["root_conditions"];
     let spans = roots["program_spans"]
         .as_array()
@@ -214,14 +221,19 @@ pub fn root_sources(
     } else {
         return Vec::new();
     };
-    let file = rumoca_core::source_id_for_name(name);
+    // Each file's source id, as Rumoca derives it from the name it was registered under.
+    let ids: Vec<u64> = files
+        .iter()
+        .map(|(name, _)| rumoca_core::source_id_for_name(name).0)
+        .collect();
     programs
         .into_iter()
         .map(|program| {
             let span = &spans[program?];
-            if span["source"].as_u64() != Some(file.0) {
-                return None;
-            }
+            let which = ids
+                .iter()
+                .position(|id| span["source"].as_u64() == Some(*id))?;
+            let (name, text) = &files[which];
             let (start, end) = (
                 span["start"].as_u64()? as usize,
                 span["end"].as_u64()? as usize,
@@ -230,23 +242,80 @@ pub fn root_sources(
             Some(RootSource {
                 line: text[..start].matches('\n').count() as u32 + 1,
                 text: found.to_owned(),
+                file: (which > 0).then(|| file_name(name)),
             })
         })
         .collect()
 }
 
-/// A crossed root as prose: `root 0, “h <= 0” (line 10)`, or `root 3` when its source is
-/// not known.
+/// A URI's last part: `Rbmk.mo` for `/home/…/models/Rbmk.mo`.
+fn file_name(uri: &str) -> String {
+    uri.rsplit(['/', '\\']).next().unwrap_or(uri).to_owned()
+}
+
+/// A crossed root as prose: `root 0, “h <= 0” (line 10)`, `root 1, “h >= h_fail”
+/// (Rbmk.mo line 380)` for a neighbour's, or `root 3` when its source is not known.
 fn root_phrase(index: usize, roots: &[Option<RootSource>]) -> String {
     match roots.get(index).and_then(Option::as_ref) {
         // Quotation marks, not backticks: the Summary is plain text on both surfaces.
         Some(root) => format!(
-            "root {index}, \u{201c}{}\u{201d} (line {})",
-            root.text, root.line
+            "root {index}, \u{201c}{}\u{201d} ({}line {})",
+            root.text,
+            root.file
+                .as_deref()
+                .map_or(String::new(), |file| format!("{file} ")),
+            root.line
         ),
         None => format!("root {index}"),
     }
 }
+
+/// **The run's events as markers on the plots** (Doug, 2026-12-23): one per event Rumoca
+/// entered Event Mode for, at its time, with a short `label` (the crossed conditions'
+/// text, or Rumoca's cause when no condition crossed) and the `detail` the pointer shows:
+/// the time, the cause in Rumoca's own name, and each root crossed with its source. Both
+/// surfaces draw these as they are; neither words an event itself. Empty when Rumoca
+/// reported no events.
+fn markers_json(data: &SimData, roots: &[Option<RootSource>]) -> Value {
+    let Some(events) = &data.events else {
+        return json!([]);
+    };
+    let mut before = None;
+    events
+        .iter()
+        .map(|event| {
+            let at = moment(event.time, before);
+            before = Some(event.time);
+            let named: Vec<String> = event
+                .crossed_roots
+                .iter()
+                .map(|&index| match roots.get(index).and_then(Option::as_ref) {
+                    Some(root) => root.text.clone(),
+                    None => format!("root {index}"),
+                })
+                .collect();
+            let label = if named.is_empty() {
+                format!("{:?}", event.cause)
+            } else {
+                named.join(" and ")
+            };
+            let mut detail = format!("Rumoca event, {at}\n{:?}", event.cause);
+            for &index in &event.crossed_roots {
+                detail.push_str(&format!("\ncrossing {}", root_phrase(index, roots)));
+            }
+            for index in &event.crossed_deadlines {
+                detail.push_str(&format!("\ncrossing deadline {index}"));
+            }
+            json!({ "t": event.time, "label": label, "detail": detail })
+        })
+        .collect()
+}
+
+/// The check box that shows or hides the run's event markers, on both surfaces.
+pub const EVENTS_TOGGLE: &str = "Events";
+/// Its tooltip.
+pub const EVENTS_TOGGLE_TIP: &str = "Mark each event Rumoca entered Event Mode for with a \
+     dashed line; point at one to see its time, cause and the condition that crossed";
 
 /// The events as the page carries them (see [`to_json_with_roots`]); `null` when Rumoca
 /// reported none.
@@ -261,7 +330,9 @@ fn events_json(data: &SimData, roots: &[Option<RootSource>]) -> Value {
                 .crossed_roots
                 .iter()
                 .map(|&index| match roots.get(index).and_then(Option::as_ref) {
-                    Some(root) => json!({ "index": index, "line": root.line, "text": root.text }),
+                    Some(root) => json!({
+                        "index": index, "line": root.line, "text": root.text, "file": root.file,
+                    }),
                     None => json!({ "index": index }),
                 })
                 .collect();
@@ -551,6 +622,11 @@ pub fn to_json_with_roots(
         "settings": settings,
         "summary": summary_lines_with_roots(data, roots),
         "events": events_json(data, roots),
+        "markers": markers_json(data, roots),
+        "events_toggle": EVENTS_TOGGLE,
+        "events_toggle_tip": EVENTS_TOGGLE_TIP,
+        "event_color": crate::colors::EVENT_MARKER.hex(),
+        "moment_color": crate::colors::MOMENT_MARKER.hex(),
         "non_finite": non_finite_sentence(data),
         "termination": termination_sentence(data),
         "times": data.times,
@@ -696,41 +772,123 @@ mod tests {
         } } })
     }
 
-    /// **A root is named by its span, in the file on screen and only there.** `Dense`
-    /// reads position i as program i, `Explicit` through its table; a span in another file
-    /// stays unnamed, and so does every root under `ProgramRanges`, rather than a guess.
+    /// **A root is named by its span, in the file its source id names and only there.**
+    /// `Dense` reads position i as program i, `Explicit` through its table; a span in a
+    /// file outside the compile unit stays unnamed, and so does every root under
+    /// `ProgramRanges`, rather than a guess. A root in a neighbour of the model's file is
+    /// named with that file's name (Night's `h >= h_fail`, written in `Rbmk.mo`, went
+    /// unnamed until 2026-12-23).
     #[test]
-    fn a_root_is_named_by_its_span_in_this_file_only() {
+    fn a_root_is_named_by_its_span_in_its_own_file() {
         let text = "model M\n  Real h;\nequation\n  when h <= 0 then\n";
-        let file = rumoca_core::source_id_for_name("M.mo").0;
+        let other = "model N\n  Real g;\nequation\n  when g > 1 then\n";
+        let file = rumoca_core::source_id_for_name("/m/M.mo").0;
+        let neighbour = rumoca_core::source_id_for_name("/m/N.mo").0;
         let at = text.find("h <= 0").unwrap();
+        let near = other.find("g > 1").unwrap();
         let spans = json!([
             { "source": file, "start": at, "end": at + 6 },
-            { "source": file + 1, "start": 0, "end": 5 },
+            { "source": neighbour, "start": near, "end": near + 5 },
         ]);
+        let unit = [
+            ("/m/M.mo".to_owned(), text.to_owned()),
+            ("/m/N.mo".to_owned(), other.to_owned()),
+        ];
         let named = root_sources(
             Some(&lowering(json!({ "Dense": { "count": 2 } }), spans.clone())),
-            Some(("M.mo", text)),
+            &unit,
         );
         let first = RootSource {
             line: 4,
             text: "h <= 0".to_owned(),
+            file: None,
         };
+        let second = RootSource {
+            line: 4,
+            text: "g > 1".to_owned(),
+            file: Some("N.mo".to_owned()),
+        };
+        assert_eq!(named, [Some(first.clone()), Some(second.clone())]);
         assert_eq!(
-            named,
+            root_phrase(1, &named),
+            "root 1, \u{201c}g > 1\u{201d} (N.mo line 4)"
+        );
+        let alone = root_sources(
+            Some(&lowering(json!({ "Dense": { "count": 2 } }), spans.clone())),
+            &unit[..1],
+        );
+        assert_eq!(
+            alone,
             [Some(first.clone()), None],
-            "the second is another file's"
+            "a file outside the unit is not searched"
         );
         let swapped = root_sources(
             Some(&lowering(json!({ "Explicit": [1, 0] }), spans.clone())),
-            Some(("M.mo", text)),
+            &unit,
         );
-        assert_eq!(swapped, [None, Some(first)], "program 0 is position 1");
+        assert_eq!(
+            swapped,
+            [Some(second), Some(first)],
+            "program 0 is position 1"
+        );
         let ranges = root_sources(
             Some(&lowering(json!({ "ProgramRanges": [] }), spans)),
-            Some(("M.mo", text)),
+            &unit,
         );
         assert!(ranges.is_empty(), "not read, so nothing is named");
+    }
+
+    /// **Each event becomes one marker**, at its time, labelled by the condition that
+    /// crossed (or Rumoca's cause, for a time event), with the detail the pointer shows;
+    /// a run Rumoca reported no events for has none.
+    #[test]
+    fn each_event_is_a_marker_naming_what_crossed() {
+        use crate::worker::{MeEventCause, SimEvent};
+        let mut run = data(Vec::new());
+        run.events = Some(vec![
+            SimEvent {
+                time: 4.0,
+                cause: MeEventCause::TimeEvent,
+                crossed_roots: Vec::new(),
+                crossed_deadlines: Vec::new(),
+            },
+            SimEvent {
+                time: 41.168_684,
+                cause: MeEventCause::StateEvent,
+                crossed_roots: vec![0, 1],
+                crossed_deadlines: Vec::new(),
+            },
+        ]);
+        let roots = [
+            Some(RootSource {
+                line: 231,
+                text: "P_MW > 530".to_owned(),
+                file: None,
+            }),
+            None,
+        ];
+        let markers = markers_json(&run, &roots);
+        assert_eq!(markers[0]["t"], 4.0);
+        assert_eq!(markers[0]["label"], "TimeEvent");
+        assert_eq!(markers[0]["detail"], "Rumoca event, t = 4\nTimeEvent");
+        assert_eq!(markers[1]["label"], "P_MW > 530 and root 1");
+        assert_eq!(
+            markers[1]["detail"],
+            "Rumoca event, t = 41.1687\nStateEvent\ncrossing root 0, \u{201c}P_MW > 530\u{201d} \
+             (line 231)\ncrossing root 1"
+        );
+        run.events = None;
+        assert_eq!(markers_json(&run, &roots), json!([]));
+        let page = to_json_with_roots(
+            Some(&ReportSimulation {
+                result: Ok(run),
+                settings: None,
+            }),
+            None,
+            &roots,
+        );
+        assert_eq!(page["events_toggle"], EVENTS_TOGGLE);
+        assert_eq!(page["event_color"], crate::colors::EVENT_MARKER.hex());
     }
 
     /// **The Summary lists each event with Rumoca's cause and the root it crossed**, and
@@ -760,6 +918,7 @@ mod tests {
         let roots = [Some(RootSource {
             line: 10,
             text: "h <= 0".to_owned(),
+            file: None,
         })];
         let lines = summary_lines_with_roots(&run, &roots);
         let said = lines.join("\n");
@@ -823,6 +982,7 @@ mod tests {
             tolerance: Some(1e-6),
             termination: None,
             trace_roles: None,
+            unit_sources: Vec::new(),
             events: None,
         }
     }

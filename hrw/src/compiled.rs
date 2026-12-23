@@ -285,7 +285,8 @@ mod tests {
             assert_eq!(event["cause"], "StateEvent");
             assert_eq!(
                 event["roots"],
-                serde_json::json!([{ "index": 0, "line": 10, "text": "h <= 0" }])
+                // `file` is null: the root is in the model's own file.
+                serde_json::json!([{ "index": 0, "line": 10, "text": "h <= 0", "file": null }])
             );
         }
         let source = std::fs::read_to_string(file).unwrap();

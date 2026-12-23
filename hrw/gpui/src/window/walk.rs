@@ -10,10 +10,16 @@
 //! as the page refuses to be written. A walk that reads the run is checked again whenever
 //! a new run finishes, so a run with other settings cannot leave numbers from the last one
 //! on screen.
+//!
+//! A walk's moments in the modelled system (`hrw::compile_report::Moment`) are marked on
+//! the plots for as long as the walk is open and checked (`mark_moments`).
 
 use super::*;
 use crate::markdown::{LinkClicked, Note};
-use hrw::compile_report::{CheckedStop, ProseForm, Walk, check_walk, read_walk};
+use crate::plots::Marker;
+use hrw::compile_report::{
+    CheckedMoment, CheckedStop, ProseForm, Walk, check_moments, check_walk, read_walk,
+};
 use links::Then;
 
 /// The selection areas of a walk's text, one per section, so a drag in one section selects
@@ -57,6 +63,9 @@ pub(super) struct Walking {
     warning: Option<String>,
     /// A run was started for this walk, so it is not started again if it fails.
     ran: bool,
+    /// Its moments in the system, checked against the run with the stops: empty until
+    /// the walk is ready.
+    moments: Vec<CheckedMoment>,
 }
 
 /// Where a walk's check stands.
@@ -119,6 +128,7 @@ impl HrwWindow {
             scroll: gpui::ScrollHandle::new(),
             warning: None,
             ran: false,
+            moments: Vec::new(),
         });
         self.check_walk(cx);
     }
@@ -201,10 +211,31 @@ impl HrwWindow {
         }
     }
 
-    /// Put the walk away.
+    /// Put the walk away, and its moments with it.
     pub fn close_walk(&mut self, cx: &mut Context<Self>) {
         self.walking = None;
+        self.mark_moments(cx);
         cx.notify();
+    }
+
+    /// **Mark the walk's moments on the plots**: those of a walk whose check passed, or
+    /// none. Called whenever the walk's check changes and whenever new plots are made.
+    pub(super) fn mark_moments(&mut self, cx: &mut Context<Self>) {
+        let moments: Vec<Marker> = match &self.walking {
+            Some(walking) if matches!(walking.state, WalkState::Ready(_)) => walking
+                .moments
+                .iter()
+                .map(|m| Marker {
+                    t: m.t,
+                    label: m.label.clone(),
+                    detail: m.detail(),
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        if let Some(plots) = &self.plots {
+            plots.update(cx, |plots, cx| plots.set_moments(moments, cx));
+        }
     }
 
     /// The walk an export carries, and the stop on screen (from 0): only a walk whose
@@ -273,8 +304,10 @@ impl HrwWindow {
                 .walk
                 .t_end
                 .is_none_or(|wanted| ran_to.is_some_and(|t| (t - wanted).abs() < 1e-9));
-        // What the walk must say about itself, decided below with the check.
+        // What the walk must say about itself, and its moments, decided below with the
+        // check.
         let mut warning = None;
+        let mut moments = Vec::new();
         let state = if self.session.page.is_none() {
             WalkState::Waiting(if self.session.asked.is_none() {
                 "Open the model this walk is about.".to_owned()
@@ -313,7 +346,11 @@ impl HrwWindow {
                 (Some(_), Some(refusal)) => WalkState::Refused(refusal),
                 (Some(walking), None) => {
                     match check_walk(&page, run, &walking.walk, ProseForm::Markdown) {
-                        Ok(stops) => WalkState::Ready(stops),
+                        Ok(stops) => {
+                            // Checked with the stops, so these cannot fail here.
+                            moments = check_moments(run, &walking.walk).unwrap_or_default();
+                            WalkState::Ready(stops)
+                        }
                         Err(problem) => WalkState::Refused(problem),
                     }
                 }
@@ -325,6 +362,11 @@ impl HrwWindow {
         };
         walking.state = state;
         walking.warning = warning;
+        walking.moments = moments;
+        self.mark_moments(cx);
+        let Some(walking) = &mut self.walking else {
+            return;
+        };
         let at = walking.at.filter(|i| *i < walking.stops().len());
         if matches!(walking.state, WalkState::Ready(_)) {
             self.show_walk_stop(at, cx);

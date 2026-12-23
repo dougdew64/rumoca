@@ -367,11 +367,13 @@ pub fn page_data(
         .map(str::to_owned)
         .or_else(|| std::fs::read_to_string(source).ok());
     // The Simulation tab (`crate::simulation_view`): the run this report carries, or why
-    // there is none, with each crossed root named by its source (Solve lowering's spans).
-    let roots = crate::simulation_view::root_sources(
-        stages.solve_lowering.value.as_ref(),
-        text.as_deref().map(|text| (source, text)),
-    );
+    // there is none, with each crossed root named by its source (Solve lowering's spans,
+    // in the compile unit's files as the run compiled them).
+    let unit: &[(String, String)] = match simulation.map(|s| &s.result) {
+        Some(Ok(run)) => &run.unit_sources,
+        _ => &[],
+    };
+    let roots = crate::simulation_view::root_sources(stages.solve_lowering.value.as_ref(), unit);
     data["simulation"] = crate::simulation_view::to_json_with_roots(
         simulation,
         stages
@@ -1225,6 +1227,98 @@ pub struct Walk {
     #[serde(default)]
     pub t_end: Option<f64>,
     pub stops: Vec<WalkStop>,
+    /// Moments in the modelled system, marked on every plot stop. See [`Moment`].
+    #[serde(default)]
+    pub moments: Vec<Moment>,
+}
+
+/// **A moment in the modelled system, marked on the plots** (Doug, 2026-12-23: *"not
+/// only Rumoca event markers but also System event markers"*): what the project's record
+/// says happened, and when, in the run's time. Drawn as a solid labelled line beside
+/// Rumoca's dashed event markers, so a reader sees which moments the model imposes (a
+/// time event at the same instant) and which it computes (a state event nearby, or none).
+///
+/// Like a [`Story`] it is the project's claim, so it must say where it comes from, and
+/// the walk is refused without that. `at` is an expression ([`crate::walk_marks`]), most
+/// often a plain number taken from the model's own statement of its time base (`Night.mo`:
+/// *"Time zero is 01:23:00"*), and must fall inside the run.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct Moment {
+    pub at: String,
+    /// A few words, drawn on the plot: `"01:23:40 EPS-5 button"`.
+    pub label: String,
+    /// Where it comes from, as a story's `from`.
+    pub from: Vec<String>,
+}
+
+/// A [`Moment`] whose time was evaluated against the run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CheckedMoment {
+    pub t: f64,
+    pub label: String,
+    pub from: Vec<String>,
+}
+
+impl CheckedMoment {
+    /// What the pointer shows on the moment's line, on both surfaces.
+    pub fn detail(&self) -> String {
+        format!(
+            "In the system: {}\nt = {}\nfrom {}",
+            self.label,
+            six_figures(self.t),
+            self.from.join("; ")
+        )
+    }
+}
+
+/// **Check a walk's moments against a run** (the page data's `simulation` object): each
+/// has a label and a source, and its time evaluates inside the run. Every failure is
+/// named; [`check_walk`] refuses the whole walk on any of them.
+pub fn check_moments(
+    simulation: &serde_json::Value,
+    walk: &Walk,
+) -> Result<Vec<CheckedMoment>, Vec<String>> {
+    if walk.moments.is_empty() {
+        return Ok(Vec::new());
+    }
+    let run = crate::walk_marks::Run::from_report(simulation);
+    let mut problems = Vec::new();
+    let mut moments = Vec::new();
+    for (i, moment) in walk.moments.iter().enumerate() {
+        let n = i + 1;
+        if moment.label.trim().is_empty() {
+            problems.push(format!("moment {n}: a moment needs a `label`"));
+        }
+        if moment.from.iter().all(|f| f.trim().is_empty()) {
+            problems.push(format!(
+                "moment {n}: a moment must say where it comes from (`from`)"
+            ));
+        }
+        let Some(run) = run.as_ref() else {
+            problems.push(format!("moment {n}: the report has no successful run"));
+            continue;
+        };
+        let Some((start, end)) = run.span() else {
+            problems.push(format!("moment {n}: the run has no samples"));
+            continue;
+        };
+        match crate::walk_marks::evaluate(&moment.at, run) {
+            Ok(t) if t >= start && t <= end => moments.push(CheckedMoment {
+                t,
+                label: moment.label.clone(),
+                from: moment.from.clone(),
+            }),
+            Ok(t) => problems.push(format!(
+                "moment {n}: t = {t} is outside the run ({start} to {end})"
+            )),
+            Err(error) => problems.push(format!("moment {n}: `{}`: {error}", moment.at)),
+        }
+    }
+    if problems.is_empty() {
+        Ok(moments)
+    } else {
+        Err(problems)
+    }
 }
 
 /// One stop of a [`Walk`].
@@ -1467,11 +1561,18 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
             })
         })
         .collect();
+    // Checked already, with the stops: a walk whose moments fail never reaches here.
+    let moments: Vec<serde_json::Value> = check_moments(&data["simulation"], walk)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|m| serde_json::json!({ "t": m.t, "label": m.label, "detail": m.detail() }))
+        .collect();
     data["walk"] = serde_json::json!({
         "title": walk.title,
         "question_html": walk.question.as_deref().map(prose_html),
         "no_story": NO_STORY,
         "stops": stops,
+        "moments": moments,
     });
     Ok(())
 }
@@ -1616,6 +1717,9 @@ pub fn check_walk(
             why,
             story,
         });
+    }
+    if let Err(moment_problems) = check_moments(simulation, walk) {
+        problems.extend(moment_problems);
     }
     if !problems.is_empty() {
         return Err(format!(
@@ -2476,6 +2580,8 @@ const JS: &str = r#"
       body.append(box);
       window.hrwDrawSimulation(box, sim);
       if (box._follow) box._follow(followed);
+      // A walk's moments in the system, marked on the plots beside Rumoca's events.
+      if (box._moments && data.walk) box._moments(data.walk.moments);
     },
     SpyPlot(body, stage) { drawMatrices(body, stage, 'spy'); },
     Incidence(body, stage) { drawMatrices(body, stage, 'incidence'); },
@@ -4371,6 +4477,7 @@ pub(crate) mod tests {
                 tolerance: None,
                 termination: None,
                 trace_roles: None,
+                unit_sources: Vec::new(),
                 events: None,
             }),
             settings: None,
@@ -5322,6 +5429,7 @@ pub(crate) mod tests {
                 tolerance: None,
                 termination: None,
                 trace_roles: None,
+                unit_sources: Vec::new(),
                 events: None,
             }),
             settings: None,
@@ -5442,6 +5550,54 @@ pub(crate) mod tests {
         );
     }
 
+    /// **A walk's moments in the system are checked like its stories** (Doug, 2026-12-23):
+    /// each needs a label and a source, and its time, an expression, must fall inside the
+    /// run. The page carries each with its time and the detail the pointer shows.
+    #[test]
+    fn a_moment_in_the_system_is_sourced_and_inside_the_run() {
+        let with_moments = |moments: serde_json::Value| -> Walk {
+            serde_json::from_value(serde_json::json!({
+                "title": "t",
+                "stops": [{ "stage": "simulation", "plot": { "show": ["n"] }, "text": "a" }],
+                "moments": moments,
+            }))
+            .unwrap()
+        };
+        let mut data = plot_fixture();
+        let good = with_moments(serde_json::json!([
+            { "at": "1", "label": "00:01 valve shut", "from": ["project/log.txt, p. 2"] },
+            { "at": "first(n >= 1)", "label": "the count passes 1", "from": ["model header"] },
+        ]));
+        attach_walk(&mut data, &good).expect("both moments resolve");
+        let moments = &data["walk"]["moments"];
+        assert_eq!(moments[0]["t"], 1.0);
+        assert_eq!(moments[1]["t"], 2.0);
+        assert_eq!(moments[0]["label"], "00:01 valve shut");
+        assert_eq!(
+            moments[0]["detail"],
+            "In the system: 00:01 valve shut\nt = 1\nfrom project/log.txt, p. 2"
+        );
+        let mut plain = plot_fixture();
+        attach_walk(&mut plain, &with_moments(serde_json::json!([]))).unwrap();
+        assert_eq!(plain["walk"]["moments"], serde_json::json!([]));
+
+        let bad = with_moments(serde_json::json!([
+            { "at": "1", "label": "unsourced", "from": [] },
+            { "at": "9", "label": "too late", "from": ["x"] },
+            { "at": "first(n > 9)", "label": "never", "from": ["x"] },
+            { "at": "1", "label": " ", "from": ["x"] },
+        ]));
+        let error = attach_walk(&mut plot_fixture(), &bad).unwrap_err();
+        for says in [
+            "moment 1: a moment must say where it comes from",
+            "moment 2: t = 9 is outside the run (0 to 3)",
+            "moment 3: `first(n > 9)`",
+            "moment 4: a moment needs a `label`",
+        ] {
+            assert!(error.contains(says), "{says}\nin:\n{error}");
+        }
+    }
+
     /// **HRW's window checks a walk exactly as the page does**, with its prose in Markdown
     /// and a source link it can follow; and each stop says where it is in one line.
     #[test]
@@ -5556,6 +5712,74 @@ pub(crate) mod tests {
             "the source link lit its line: {}",
             out["lit"]
         );
+    }
+
+    /// **The page marks Rumoca's events and the walk's moments as the window does**
+    /// (Doug, 2026-12-23): each event dashed in every plot, each moment solid with its label
+    /// on the trajectories, the *Events* box hiding the events alone, and the pointer on a
+    /// moment's line showing its detail. Must-fire: the counts come from the data, and the
+    /// box changes them.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_page_marks_events_and_moments() {
+        let mut data = plot_fixture();
+        data["simulation"]["markers"] = serde_json::json!([
+            { "t": 2.0, "label": "n >= 1", "detail": "Rumoca event, t = 2\nStateEvent" },
+        ]);
+        let walk: Walk = serde_json::from_value(serde_json::json!({
+            "title": "t",
+            "stops": [{ "stage": "simulation", "plot": { "show": ["n"] }, "text": "a" }],
+            "moments": [{ "at": "1.5", "label": "valve shut", "from": ["log, p. 2"] }],
+        }))
+        .unwrap();
+        attach_walk(&mut data, &walk).unwrap();
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          document.querySelector('.walk button[title="Next stop"]').click(); await wait(50);
+          const sim = document.querySelector('.sim');
+          const plots = sim.querySelectorAll('.sim-plot');
+          out.plots = plots.length;
+          out.events = sim.querySelectorAll('.marker.event').length;
+          out.moments = sim.querySelectorAll('.marker.moment').length;
+          out.labels = [...sim.querySelectorAll('.moment-label')].map((t) => t.textContent);
+          // The pointer on the moment's line, in the trajectories.
+          const line = plots[0].querySelector('.marker.moment');
+          const box = plots[0].getBoundingClientRect();
+          plots[0].dispatchEvent(new MouseEvent('mousemove', { bubbles: true,
+            clientX: box.left + Number(line.getAttribute('x1')), clientY: box.top + 60 }));
+          out.tip = plots[0].querySelector('.sim-tip').textContent;
+          sim.querySelector('.sim-events input').click(); await wait(20);
+          out.events_hidden = sim.querySelectorAll('.marker.event').length;
+          out.moments_kept = sim.querySelectorAll('.marker.moment').length;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        let plots = out["plots"].as_u64().unwrap();
+        assert!(plots >= 1, "{out}");
+        assert_eq!(out["events"], plots, "the event in every plot: {out}");
+        assert_eq!(out["moments"], plots, "the moment in every plot: {out}");
+        assert_eq!(
+            out["labels"],
+            serde_json::json!(["valve shut"]),
+            "labelled once"
+        );
+        assert!(
+            out["tip"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("In the system: valve shut")),
+            "{out}"
+        );
+        assert_eq!(out["events_hidden"], 0, "the box hides the events");
+        assert_eq!(out["moments_kept"], plots, "and not the moments");
     }
 
     /// **Every kind of link the pages draw looks like a link, and the same** (Doug,
