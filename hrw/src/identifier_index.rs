@@ -204,6 +204,49 @@ impl IdentifierIndex {
         }
         spans
     }
+
+    /// **Every variable an identifier on this line can mean**: the instances of one
+    /// declaration. In `Night`, line 231's `above_530MW` is declared once in the core model
+    /// and the flat model has six of it (`soviet.above_530MW`, `doe.above_530MW`, …), each
+    /// recorded on that line; [`clickable_spans`](Self::clickable_spans) links the name to
+    /// the first, and this returns all six, sorted. `token` is the identifier's index in
+    /// `tokens`. Empty when nothing on the line is named by it.
+    pub fn instances_at(
+        &self,
+        line: u32,
+        line_text: &str,
+        tokens: &[LineToken],
+        token: usize,
+    ) -> Vec<String> {
+        let vars = self.variables_on_line(line);
+        let path = crate::source_view::dotted_path_ending_at(line_text, tokens, token);
+        let mut names: Vec<String> = all_matches(&vars, &path)
+            .into_iter()
+            .map(|v| v.name.clone())
+            .collect();
+        names.sort_by(|a, b| crate::variable_browser::natural_cmp(a, b));
+        names
+    }
+}
+
+/// Every variable a dotted path refers to, at the longest suffix any of them matches: the
+/// same rule as [`best_match`], keeping all the variables at that length rather than the
+/// first.
+fn all_matches<'a>(vars: &[&'a IndexedVariable], path: &str) -> Vec<&'a IndexedVariable> {
+    let parts: Vec<&str> = path.split('.').collect();
+    for start in 0..parts.len() {
+        let candidate = parts[start..].join(".");
+        let suffix = format!(".{candidate}");
+        let found: Vec<&IndexedVariable> = vars
+            .iter()
+            .copied()
+            .filter(|v| v.name == candidate || v.name.ends_with(&suffix))
+            .collect();
+        if !found.is_empty() {
+            return found;
+        }
+    }
+    Vec::new()
 }
 
 /// Pick the variable a dotted path refers to, preferring the longest match.
@@ -368,6 +411,46 @@ mod tests {
             .iter()
             .map(|(s, e, n)| (&text[*s..*e], n.clone()))
             .collect()
+    }
+
+    /// **One declaration, every instance** (Doug, 2026-12-23: Add to plot in the source's
+    /// menu). A name declared once in a component model and recorded for each instance on
+    /// that line names all of them, sorted; a longer path still picks only its own.
+    #[test]
+    fn a_declaration_names_every_instance() {
+        let mut idx = IdentifierIndex::default();
+        for name in ["grs.P_MW", "doe.P_MW", "soviet.P_MW", "soviet.kin.n"] {
+            idx.variables.insert(
+                name.to_owned(),
+                IndexedVariable {
+                    name: name.to_owned(),
+                    kind: "algebraic",
+                    source_byte_range: (0, 10),
+                    source_line: 5,
+                    def_id: None,
+                    description: None,
+                },
+            );
+            idx.line_to_variables
+                .entry(5)
+                .or_default()
+                .push(name.to_owned());
+        }
+        let text = "  Real P_MW = kin.n * 3200;";
+        let hl = crate::source_view::SourceHighlight::new(text);
+        let tokens = hl.line(0);
+        let at = |word: &str| {
+            tokens
+                .iter()
+                .position(|t| &text[t.start..t.end] == word)
+                .unwrap()
+        };
+        assert_eq!(
+            idx.instances_at(5, text, tokens, at("P_MW")),
+            ["doe.P_MW", "grs.P_MW", "soviet.P_MW"]
+        );
+        assert_eq!(idx.instances_at(5, text, tokens, at("n")), ["soviet.kin.n"]);
+        assert!(idx.instances_at(5, text, tokens, at("Real")).is_empty());
     }
 
     #[test]

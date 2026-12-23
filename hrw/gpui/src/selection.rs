@@ -95,6 +95,11 @@ impl Selection {
         }
     }
 
+    /// Open the selection's menu at `at`, as a right click on selected text does.
+    pub fn open_menu(at: Point<Pixels>, cx: &mut App) {
+        Self::change(cx, |this| this.menu = Some(at));
+    }
+
     pub fn close_menu(cx: &mut App) {
         Self::change(cx, |this| this.menu = None);
     }

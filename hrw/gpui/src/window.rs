@@ -183,6 +183,14 @@ pub struct HrwWindow {
     menu: Option<Menu>,
     /// File → Open Recent's submenu is open, beside the File menu.
     recent_open: bool,
+    /// The variable's name a right click in the source landed on, for the selection menu's
+    /// Follow and Add to plot (`source::IdentifierMenu`).
+    identifier_menu: Option<source::IdentifierMenu>,
+    /// The selection menu's Add to plot submenu is open, and where its item and the menu
+    /// were last drawn, so the submenu opens level with its item.
+    plot_submenu_open: bool,
+    plot_item_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    selection_menu_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
     /// Where the Open Recent item and the File menu were last drawn, so the submenu can
     /// open level with the item (`menus::record_bounds`).
     recent_item_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
@@ -323,6 +331,10 @@ impl HrwWindow {
             purpose: None,
             menu: None,
             recent_open: false,
+            identifier_menu: None,
+            plot_submenu_open: false,
+            plot_item_at: Default::default(),
+            selection_menu_at: Default::default(),
             recent_item_at: Default::default(),
             menu_at: Default::default(),
             t_end_slider: SliderState::default(),

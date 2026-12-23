@@ -186,27 +186,186 @@ impl HrwWindow {
         cx: &mut Context<Self>,
     ) -> Option<impl IntoElement + use<>> {
         let at = cx.try_global::<Selection>()?.menu?;
-        let entries = menu_box("selection-menu")
-            .on_mouse_down_out(|_, _, cx| Selection::close_menu(cx))
+        // A variable's name in the source, right-clicked: the name's own entries too.
+        let identifier = self.identifier_menu.clone().filter(|menu| {
+            Selection::area(cx) == super::source::SOURCE_AREA && Selection::text(cx) == menu.word
+        });
+        let mut entries = menu_box("selection-menu")
+            .relative()
+            .child(super::menus::record_bounds(self.selection_menu_at.clone()))
             .child(
-                menu_item("copy-selection", "Copy", Some("Ctrl+C"), true).on_click(|_, _, cx| {
-                    Selection::copy(cx);
-                    Selection::close_menu(cx);
-                }),
+                menu_item("copy-selection", "Copy", Some("Ctrl+C"), true)
+                    .on_hover(cx.listener(Self::close_plot_submenu))
+                    .on_click(|_, _, cx| {
+                        Selection::copy(cx);
+                        Selection::close_menu(cx);
+                    }),
             )
             .child(
                 menu_item("point-at-selection", "Point at selection", None, true)
                     .tooltip(tip(
                         "Make this text the subject of your next question, then ask in the chat.",
                     ))
+                    .on_hover(cx.listener(Self::close_plot_submenu))
                     .on_click(cx.listener(|this, _, _, cx| this.point_at_selection(cx))),
             );
+        let mut submenu = None;
+        if let Some(menu) = &identifier {
+            let name = menu.name.clone();
+            entries = entries
+                .child(
+                    menu_item(
+                        "follow-identifier",
+                        format!("Follow {}", menu.name),
+                        None,
+                        true,
+                    )
+                    .tooltip(tip("Follow it through every stage, as a click on it does"))
+                    .on_hover(cx.listener(Self::close_plot_submenu))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        Selection::close_menu(cx);
+                        this.follow(Some(&name), cx);
+                    })),
+                )
+                .child(
+                    menu_item("plot-identifier", "Add to plot", Some("\u{25b8}"), true)
+                        .relative()
+                        .when(self.plot_submenu_open, |item| item.bg(rgb(theme::SELECTED)))
+                        .child(super::menus::record_bounds(self.plot_item_at.clone()))
+                        .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                            if *hovered && !this.plot_submenu_open {
+                                this.plot_submenu_open = true;
+                                cx.notify();
+                            }
+                        }))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.plot_submenu_open = !this.plot_submenu_open;
+                            cx.notify();
+                        })),
+                );
+            if self.plot_submenu_open {
+                submenu = Some(self.plot_submenu(&menu.instances, cx));
+            }
+        }
+        // One row holds the menu and its submenu, so a click in either is inside.
         Some(gpui::deferred(
             gpui::anchored()
                 .position(at + gpui::point(px(2.0), px(2.0)))
                 .snap_to_window()
-                .child(entries),
+                .child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                            Selection::close_menu(cx);
+                            this.plot_submenu_open = false;
+                        }))
+                        .child(entries)
+                        .children(submenu),
+                ),
         ))
+    }
+
+    /// The pointer on another entry closes the Add to plot submenu.
+    fn close_plot_submenu(&mut self, hovered: &bool, _: &mut Window, cx: &mut Context<Self>) {
+        if *hovered && self.plot_submenu_open {
+            self.plot_submenu_open = false;
+            cx.notify();
+        }
+    }
+
+    /// **The Add to plot submenu**: *All* first when there are several instances, then each
+    /// instance. One the run does not plot (a parameter, say), or any while no run is on
+    /// screen, is greyed with the reason. Level with its item, beside the menu.
+    fn plot_submenu(&self, instances: &[String], cx: &mut Context<Self>) -> gpui::AnyElement {
+        let plotted: Vec<bool> = match &self.plots {
+            Some(plots) => {
+                let missing = plots.read(cx).missing(instances);
+                instances.iter().map(|n| !missing.contains(n)).collect()
+            }
+            None => vec![false; instances.len()],
+        };
+        let mut items = Vec::new();
+        if self.plots.is_none() {
+            items.push(
+                menu_item(
+                    "plot-none",
+                    "No run on screen: run the model first",
+                    None,
+                    false,
+                )
+                .into_any_element(),
+            );
+        }
+        let available: Vec<String> = instances
+            .iter()
+            .zip(&plotted)
+            .filter(|(_, on)| **on)
+            .map(|(n, _)| n.clone())
+            .collect();
+        if instances.len() > 1 {
+            let all = available.clone();
+            items.push(
+                menu_item(
+                    "plot-all",
+                    format!("All {} instances", instances.len()),
+                    None,
+                    !all.is_empty(),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.add_to_plot(&all, cx)))
+                .into_any_element(),
+            );
+        }
+        // GPUI wants each element's id to live as long as the program, so each instance
+        // takes its id from its name.
+        for (name, on) in instances.iter().zip(&plotted) {
+            let one = vec![name.clone()];
+            items.push(
+                div()
+                    .id(SharedString::from(format!("plot-instance:{name}")))
+                    .debug_selector({
+                        let name = name.clone();
+                        move || format!("menu-item:plot-instance:{name}")
+                    })
+                    .px_3()
+                    .py_1()
+                    .whitespace_nowrap()
+                    .map(|row| {
+                        if *on {
+                            row.cursor_pointer()
+                                .hover(|row| row.bg(rgb(theme::SELECTED)))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.add_to_plot(&one, cx);
+                                }))
+                        } else {
+                            row.text_color(rgb(theme::WEAK)).opacity(0.6)
+                        }
+                    })
+                    .when(!*on && self.plots.is_some(), |row| {
+                        row.tooltip(tip("Not one of the run's curves"))
+                    })
+                    .child(name.clone())
+                    .into_any_element(),
+            );
+        }
+        let drop = (self.plot_item_at.get().top() - self.selection_menu_at.get().top() - px(4.0))
+            .max(px(0.0));
+        div()
+            .mt(drop)
+            .child(menu_box("plot-submenu").children(items))
+            .into_any_element()
+    }
+
+    /// Put these curves on the plot, keeping those already there, and show the plots.
+    pub(super) fn add_to_plot(&mut self, names: &[String], cx: &mut Context<Self>) {
+        Selection::close_menu(cx);
+        self.plot_submenu_open = false;
+        let Some(plots) = self.plots.clone() else {
+            return;
+        };
+        self.views.insert(StageKind::Simulation, "Plots".to_owned());
+        self.select(Tab::Stage(StageKind::Simulation), cx);
+        plots.update(cx, |p, cx| p.add_curves(names, cx));
     }
 
     /// Stop pointing. Claude keeps the standing context only.
