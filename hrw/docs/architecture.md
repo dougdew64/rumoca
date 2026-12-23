@@ -129,7 +129,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**87 modules, 90,907 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**87 modules, 91,032 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -140,8 +140,8 @@ showing 48 equations. They are derived now, and
 | `bridge.rs` | 5,264 |
 | `fidelity.rs` | 3,598 |
 | `equation_sheet.rs` | 1,799 |
+| `context_hook.rs` | 1,601 |
 | `links/tests.rs` | 1,581 |
-| `context_hook.rs` | 1,552 |
 | `stage_summaries.rs` | 1,546 |
 | `diagnostics.rs` | 1,484 |
 | `guide.rs` | 1,296 |
@@ -151,11 +151,11 @@ showing 48 equations. They are derived now, and
 | `simulation_view.rs` | 1,186 |
 | `tree_facts.rs` | 1,129 |
 | `flatten_view.rs` | 1,084 |
+| `walk_writer.rs` | 1,083 |
 | `incidence_view.rs` | 1,077 |
 | `reduction_view.rs` | 1,033 |
 | `walk_marks.rs` | 1,013 |
 | `links.rs` | 1,012 |
-| `walk_writer.rs` | 1,007 |
 | `instance_view.rs` | 991 |
 | `worker/preparation.rs` | 976 |
 | `dae_expr_format.rs` | 971 |
@@ -220,7 +220,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **90,907** |
+| **total** | **91,032** |
 <!-- END GENERATED module-sizes -->
 
 

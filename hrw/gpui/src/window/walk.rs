@@ -223,9 +223,25 @@ impl HrwWindow {
             .collect()
     }
 
+    /// The files of the chooser's entries while it is open, for tests.
+    pub fn walks_written_for_test(&self) -> Vec<PathBuf> {
+        self.walk_choices
+            .iter()
+            .flatten()
+            .map(|w| w.file.clone())
+            .collect()
+    }
+
     /// **The two walks that can be written**, at the foot of the chooser's list: the one
     /// place they are asked for (Doug, 2026-12-23). The run's stop time is in its label, so
     /// the run a walk will be about is seen before minutes are spent on it.
+    /// `, answering 3 questions`: how many questions asked about a walk the next version
+    /// will answer (`walk_writer::QUESTIONS`), or nothing when there are none.
+    fn questions_note(&self, walk_file: Option<PathBuf>) -> String {
+        let count = walk_file.map_or(0, |file| hrw::walk_writer::question_count(&file));
+        hrw::walk_writer::answering(count)
+    }
+
     fn walk_actions(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
         let compiled = self.session.compiled.is_some() && !self.session.compiling;
         let t_end = self.session.t_end;
@@ -235,12 +251,18 @@ impl HrwWindow {
         let model_words = match (self.writing_model_walk(), model_again) {
             (true, _) => "Writing a model walk\u{2026}".to_owned(),
             (false, false) => "Write a model walk".to_owned(),
-            (false, true) => "Write the model walk again".to_owned(),
+            (false, true) => format!(
+                "Write the model walk again{}",
+                self.questions_note(self.model_walk_file_on_screen())
+            ),
         };
         let run_words = match (self.writing_walk(), run_again) {
             (true, _) => "Writing a walk\u{2026}".to_owned(),
             (false, false) => format!("Write a walk for the run to t = {t_end} s"),
-            (false, true) => format!("Write the walk for the run to t = {t_end} s again"),
+            (false, true) => format!(
+                "Write the walk for the run to t = {t_end} s again{}",
+                self.questions_note(self.walk_job_file_on_screen())
+            ),
         };
         const AGAIN: &str = "Claude writes a new walk, which replaces the one written before \
                              once it has passed. Until then that one stays.";
@@ -331,9 +353,13 @@ impl HrwWindow {
             .mt_1()
             .min_w(theme::size(200.0))
             .text_size(theme::size(14.0))
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                this.walk_choices = None;
-                cx.notify();
+            // A press outside closes the list, unless it is on the chooser itself, whose
+            // click then closes it (with this too, the click would open it again).
+            .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                if !this.walk_chooser_at.get().contains(&event.position) {
+                    this.walk_choices = None;
+                    cx.notify();
+                }
             }))
             .when(rows.is_empty(), |list| {
                 list.child(
@@ -718,6 +744,7 @@ impl HrwWindow {
                         div()
                             .id("walk-chooser")
                             .debug_selector(|| "walk-chooser".into())
+                            .relative()
                             .flex()
                             .gap_1()
                             .px_2()
@@ -730,6 +757,7 @@ impl HrwWindow {
                             .font_weight(gpui::FontWeight::BOLD)
                             .child(div().flex_1().min_w_0().truncate().child(named))
                             .child(div().flex_none().child("\u{25be}"))
+                            .child(super::menus::record_bounds(self.walk_chooser_at.clone()))
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_walk_choices(cx))),
                     )
                     .children(self.walk_choice_list(cx)),

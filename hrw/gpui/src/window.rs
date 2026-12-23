@@ -224,6 +224,9 @@ pub struct HrwWindow {
     /// The walks the walk panel's chooser lists while it is open, read from disk when it
     /// opened; `None` while it is closed.
     walk_choices: Option<Vec<hrw::walk_writer::WrittenWalk>>,
+    /// Where the walk chooser's button was drawn, so a press on it, which toggles the
+    /// list, is not also taken as a press outside the list that closes it.
+    walk_chooser_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
     /// A model was just opened: its model walk opens when its compile is on screen
     /// (`walk::open_model_walk_if_due`).
     model_walk_due: bool,
@@ -361,6 +364,7 @@ impl HrwWindow {
             plots: None,
             walking: None,
             walk_choices: None,
+            walk_chooser_at: Default::default(),
             model_walk_due: false,
             walks_writing: Vec::new(),
             write_walk_after_run: false,
