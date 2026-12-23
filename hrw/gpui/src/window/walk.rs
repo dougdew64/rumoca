@@ -42,7 +42,7 @@ pub fn walk_section(area: &str) -> Option<&'static str> {
     }
 }
 
-/// **The walks an export carries**, each with its label (`Model`, `Run to t = 50 s`), and
+/// **The walks an export carries**, each with its label (`Model`, `Run`), and
 /// where the page opens: which of them, and at which stop (`None`: at its question).
 pub(super) type ExportedWalks = (Vec<(Walk, String)>, (usize, Option<usize>));
 
@@ -50,6 +50,8 @@ pub(super) type ExportedWalks = (Vec<(Walk, String)>, (usize, Option<usize>));
 pub(super) struct Walking {
     file: PathBuf,
     walk: Walk,
+    /// How the chooser names its kind: *Model* or *Run*; `None` for one HRW did not write.
+    label: Option<&'static str>,
     state: WalkState,
     /// The stop on screen, from 0; `None` before the first, when the question is shown.
     at: Option<usize>,
@@ -125,9 +127,11 @@ impl HrwWindow {
                 None => self.choose_stop_time(t_end),
             }
         }
+        let label = hrw::walk_writer::walk_kind(&file).map(|kind| kind.label());
         self.walking = Some(Walking {
             file,
             walk,
+            label,
             state: WalkState::Waiting(String::new()),
             at: None,
             prose: None,
@@ -222,8 +226,85 @@ impl HrwWindow {
     /// Put the walk away, and its moments with it.
     pub fn close_walk(&mut self, cx: &mut Context<Self>) {
         self.walking = None;
+        self.walk_choices = None;
         self.mark_moments(cx);
         cx.notify();
+    }
+
+    /// **Open or close the walk chooser** (Doug, 2026-12-23: only the walk opened last could
+    /// be seen). It lists every walk written for the model on screen, read from disk as it
+    /// opens, so a walk finished a moment ago is there.
+    fn toggle_walk_choices(&mut self, cx: &mut Context<Self>) {
+        self.walk_choices = match (&self.walk_choices, &self.session.compiled) {
+            (None, Some(compiled)) => Some(hrw::walk_writer::written_walks(
+                &self.bridge_folder(),
+                &compiled.name(),
+                self.session.source_text(),
+            )),
+            _ => None,
+        };
+        cx.notify();
+    }
+
+    /// Open the walk chosen from the list, which then closes.
+    fn choose_listed_walk(&mut self, file: PathBuf, cx: &mut Context<Self>) {
+        self.walk_choices = None;
+        self.open_walk(file, cx);
+    }
+
+    /// The chooser's entries as drawn, for tests: `Model: title`, `Run: title`.
+    pub fn walk_choice_labels(&self) -> Vec<String> {
+        self.walk_choices
+            .iter()
+            .flatten()
+            .map(|w| format!("{}: {}", w.kind.label(), w.title))
+            .collect()
+    }
+
+    /// **The list under the chooser**: each walk by its kind and title, the open one marked,
+    /// and one written before the model's text changed says so, as the Model tab does.
+    fn walk_choice_list(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let choices = self.walk_choices.as_ref()?;
+        let open = self.walking.as_ref().map(|w| w.file.clone());
+        let mut rows: Vec<gpui::AnyElement> = Vec::new();
+        for (i, choice) in choices.iter().enumerate() {
+            let file = choice.file.clone();
+            let is_open = open.as_ref() == Some(&choice.file);
+            let row = div()
+                .id(("walk-choice", i))
+                .debug_selector(move || format!("walk-choice:{i}"))
+                .px_3()
+                .py_0p5()
+                .whitespace_nowrap()
+                .cursor_pointer()
+                .when(is_open, |d| d.bg(rgb(theme::HOVER)))
+                .hover(|d| d.bg(rgb(theme::SELECTED)))
+                .on_click(
+                    cx.listener(move |this, _, _, cx| this.choose_listed_walk(file.clone(), cx)),
+                )
+                .child(format!("{}: {}", choice.kind.label(), choice.title))
+                .when(!choice.current, |d| {
+                    d.child(weak(" \u{2014} written for an earlier text".to_owned()))
+                });
+            rows.push(row.into_any_element());
+        }
+        let list = menu_box("walk-list")
+            .mt_1()
+            .min_w(theme::size(200.0))
+            .text_size(theme::size(14.0))
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                this.walk_choices = None;
+                cx.notify();
+            }))
+            .when(rows.is_empty(), |list| {
+                list.child(
+                    weak("No walks written for this model yet.".to_owned())
+                        .px_3()
+                        .py_1(),
+                )
+            })
+            .children(rows);
+        Some(gpui::deferred(gpui::anchored().snap_to_window().child(list)).into_any_element())
     }
 
     /// **Mark the walk's moments on the plots**: those of a walk whose check passed, or
@@ -268,11 +349,6 @@ impl HrwWindow {
             return (Vec::new(), (0, None));
         };
         let this_run = self.walk_job_file_on_screen();
-        let label = |kind: WalkKind, t_end: Option<f64>| match (kind, t_end) {
-            (WalkKind::Model, _) => "Model".to_owned(),
-            (WalkKind::Simulation, Some(t)) => format!("Run to t = {t} s"),
-            (WalkKind::Simulation, None) => "Run".to_owned(),
-        };
         let written = written_walks(
             &self.bridge_folder(),
             &compiled.name(),
@@ -282,7 +358,7 @@ impl HrwWindow {
             let belongs = found.current
                 && (found.kind == WalkKind::Model || this_run.as_ref() == Some(&found.file));
             if let (true, Ok(walk)) = (belongs, read_walk(&found.file)) {
-                walks.push((found.file.clone(), walk, label(found.kind, found.t_end)));
+                walks.push((found.file.clone(), walk, found.kind.label().to_owned()));
             }
         }
         let mut start = (0, None);
@@ -295,8 +371,9 @@ impl HrwWindow {
             match walks.iter().position(|(f, _, _)| *f == file) {
                 Some(i) => start = (i, at),
                 None => {
+                    // A walk opened from a file HRW did not write is neither kind it knows.
                     let named = written.iter().find(|w| w.file == file);
-                    let label = named.map_or("Walk".to_owned(), |w| label(w.kind, w.t_end));
+                    let label = named.map_or("", |w| w.kind.label()).to_owned();
                     walks.insert(0, (file, walk, label));
                     start = (0, at);
                 }
@@ -335,6 +412,11 @@ impl HrwWindow {
     /// Where the walk's check stands, and the stop on screen, for tests.
     pub fn walk_state(&self) -> Option<(&WalkState, Option<usize>)> {
         self.walking.as_ref().map(|w| (&w.state, w.at))
+    }
+
+    /// The open walk's title, for tests.
+    pub fn walk_title(&self) -> Option<&str> {
+        self.walking.as_ref().map(|w| w.walk.title.as_str())
     }
 
     /// **Check the walk against what is on screen now**, and start the run it needs if
@@ -577,20 +659,56 @@ impl HrwWindow {
         };
         let file = walking.file.display().to_string();
         let area = Area::new("walk");
-        // The title and ◀ ▶, with room above and below (Doug, 2026-12-23).
-        let head = div()
-            .debug_selector(|| "walk-head".into())
-            .py_2()
-            .mb_1()
+        // The walk's name, how it was written (`Model: `, `Run: `) before its title; just
+        // the title for a walk HRW did not write.
+        let named = match walking.label {
+            Some(kind) => format!("{kind}: {}", walking.walk.title),
+            None => walking.walk.title.clone(),
+        };
+        // **Two rows, with room above and below** (Doug, 2026-12-23). The first is the
+        // chooser: *Walk*, set like *Find variable*, then the open walk, which a click
+        // opens a list of the model's walks beneath, and ✕ at the end. A long title is cut
+        // short there rather than pushing ✕ onto a line of its own. The second is ◀ ▶ and
+        // where the walk stands.
+        let chooser_row = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(div().flex_none().text_size(theme::size(14.0)).child("Walk"))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .id("walk-chooser")
+                            .debug_selector(|| "walk-chooser".into())
+                            .flex()
+                            .gap_1()
+                            .px_2()
+                            .py_0p5()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(rgb(theme::LINE))
+                            .cursor_pointer()
+                            .hover(|d| d.bg(rgb(theme::SELECTED)))
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .child(div().flex_1().min_w_0().truncate().child(named))
+                            .child(div().flex_none().child("\u{25be}"))
+                            .on_click(cx.listener(|this, _, _, cx| this.toggle_walk_choices(cx))),
+                    )
+                    .children(self.walk_choice_list(cx)),
+            )
+            .child(
+                button("walk-close", "\u{2715}", true)
+                    .tooltip(tip(format!("Put this walk-through away ({file})")))
+                    .on_click(cx.listener(|this, _, _, cx| this.close_walk(cx))),
+            );
+        let step_row = div()
             .flex()
             .flex_wrap()
             .items_center()
             .gap_2()
-            .child(
-                div()
-                    .font_weight(gpui::FontWeight::BOLD)
-                    .child(walking.walk.title.clone()),
-            )
             .child(
                 button("walk-prev", "\u{25c0}", count > 0)
                     .tooltip(tip("Previous stop"))
@@ -606,13 +724,16 @@ impl HrwWindow {
                     .debug_selector(|| "walk-status".into())
                     .text_color(rgb(theme::WEAK))
                     .child(status),
-            )
-            .child(div().flex_1())
-            .child(
-                button("walk-close", "\u{2715}", true)
-                    .tooltip(tip(format!("Put this walk-through away ({file})")))
-                    .on_click(cx.listener(|this, _, _, cx| this.close_walk(cx))),
             );
+        let head = div()
+            .debug_selector(|| "walk-head".into())
+            .py_2()
+            .mb_1()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(chooser_row)
+            .child(step_row);
         // **The *Why* is more of Rumoca's account**, not a section of its own (Doug,
         // 2026-12-23): it is the mathematics behind that section's text, so it simply
         // continues it, a paragraph's space below, with no heading.

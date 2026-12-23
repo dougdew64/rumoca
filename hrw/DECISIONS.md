@@ -7249,3 +7249,10 @@ to HRW for Rumoca-level analysis."*
 - **The walk panel comes first, then Find variable, then the tabs**, on the page and in the
   window with the source panel hidden. The walk chooser is labelled *Walk*, so a model
   walk's entry is just *Model*.
+- **Walks are named *Model: …* or *Run: …*** where they are chosen
+  (`walk_writer::WalkKind::label`); a walk HRW did not write is named by its title. The
+  page's *Walk* label is set like *Find variable*, with room below the chooser.
+- **The window has a walk chooser** (Doug: only the walk opened last could be seen): the
+  walk panel's head is *Walk* and the open walk, which lists every walk written for the
+  model, read as it opens, then ✕; ◀ ▶ and the status are a second row, so a long title is
+  cut short instead of pushing ✕ down.

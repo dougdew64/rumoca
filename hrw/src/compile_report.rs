@@ -1591,7 +1591,11 @@ pub fn attach_walks(
             Err(why) if i == start.0 => return Err(why),
             Err(why) => {
                 let first = why.lines().nth(1).unwrap_or(&why).trim().to_owned();
-                left_out.push(format!("{} ({label}): {first}", walk.title));
+                left_out.push(if label.is_empty() {
+                    format!("{}: {first}", walk.title)
+                } else {
+                    format!("{} ({label}): {first}", walk.title)
+                });
             }
         }
     }
@@ -2084,9 +2088,9 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
   background: var(--page-bg); border-bottom: 1px solid var(--vscode-panel-border, #8884); }
 .follow { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 .walk { margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--vscode-panel-border, #8884); }
-.walk .walk-head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; padding: 0.5rem 0; margin-bottom: 0.25rem; }
+/* Room between the chooser and the stop's first heading (Doug, 2026-12-23). */
+.walk .walk-head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; padding: 0.5rem 0; margin-bottom: 0.75rem; }
 .walk .walk-title { font-weight: 600; margin-right: 0.5rem; }
-.walk .walk-chooser-label { opacity: 0.7; }
 .walk .walk-chooser { font: inherit; font-weight: 600; margin-right: 0.5rem; color: inherit;
   background: var(--vscode-dropdown-background, transparent); border: 1px solid var(--vscode-panel-border, #8886); border-radius: 4px; }
 .walk .walk-left-out { opacity: 0.75; font-size: 0.9em; margin-top: 0.25rem; }
@@ -2103,7 +2107,8 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .walk .walk-text, .walk .walk-body { opacity: 0.8; }
 .walk .walk-from { font-size: 0.85em; opacity: 0.7; margin-top: 0.3rem; }
 .walk a.walk-src { text-decoration: none; border-bottom: 1px dotted currentColor; }
-.follow .label { font-weight: 600; }
+/* The walk chooser's label is set like Find variable's (Doug, 2026-12-23). */
+.follow .label, .walk .label { font-weight: 600; }
 .follow input { min-width: 16rem; }
 .follow-status { opacity: 0.8; font-size: 0.9em; }
 .follow-count { font-size: 0.8em; padding: 0.05rem 0.5rem; border-radius: 999px; cursor: pointer;
@@ -3004,7 +3009,8 @@ const JS: &str = r#"
       choices.forEach((c, i) => {
         const option = document.createElement('option');
         option.value = i;
-        option.textContent = `${c.label}: ${c.title}`;
+        // A walk HRW did not write has no kind, and is named by its title alone.
+        option.textContent = c.label ? `${c.label}: ${c.title}` : c.title;
         chooser.append(option);
       });
       chooser.value = data.walk_index || 0;
@@ -3018,7 +3024,7 @@ const JS: &str = r#"
         const box = root.querySelector('.sim');
         if (box && box._moments) box._moments(walk.moments);
       });
-      head.append(el('span', 'walk-chooser-label', 'Walk'), chooser);
+      head.append(el('span', 'label', 'Walk'), chooser);
     } else {
       head.append(walkView.title);
     }
@@ -6003,8 +6009,8 @@ pub(crate) mod tests {
         .unwrap();
         let walks = [
             (&model, "Model".to_owned()),
-            (&run, "Run to t = 3 s".to_owned()),
-            (&broken, "Run to t = 9 s".to_owned()),
+            (&run, "Run".to_owned()),
+            (&broken, "Run".to_owned()),
         ];
         assert!(
             attach_walks(&mut plot_fixture(), &walks, (2, None)).is_err(),
@@ -6013,10 +6019,7 @@ pub(crate) mod tests {
         attach_walks(&mut data, &walks, (1, Some(1))).unwrap();
         assert_eq!(data["walks"].as_array().map(Vec::len), Some(2));
         let left_out = data["walks_left_out"][0].as_str().unwrap();
-        assert!(
-            left_out.starts_with("Broken (Run to t = 9 s):"),
-            "{left_out}"
-        );
+        assert!(left_out.starts_with("Broken (Run):"), "{left_out}");
         assert_eq!(data["walk"]["title"], "The run");
         assert_eq!(data["walk"]["start"], 1);
         let page = render_html(&data);
@@ -6043,7 +6046,7 @@ pub(crate) mod tests {
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(
             out["options"],
-            serde_json::json!(["Model: What M is", "Run to t = 3 s: The run"])
+            serde_json::json!(["Model: What M is", "Run: The run"])
         );
         assert_eq!(out["chosen"], "1");
         assert_eq!(out["status"], "Stop 2 of 2", "opened at the stop asked for");

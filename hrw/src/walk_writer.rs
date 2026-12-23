@@ -86,6 +86,15 @@ impl WalkKind {
         }
     }
 
+    /// **How a walk of this kind is named where walks are chosen** (Doug, 2026-12-23):
+    /// *Model* or *Run*, before its title, on the page and in the window alike.
+    pub fn label(self) -> &'static str {
+        match self {
+            WalkKind::Simulation => "Run",
+            WalkKind::Model => "Model",
+        }
+    }
+
     fn from_word(word: &str) -> Self {
         if word == "model" {
             WalkKind::Model
@@ -370,6 +379,16 @@ pub fn written_walks(bridge: &Path, model: &str, source_text: Option<&str>) -> V
             .then(b_when.cmp(a_when))
     });
     found.into_iter().map(|(_, walk)| walk).collect()
+}
+
+/// **The kind of the walk in `file`**, from the `job.json` beside it; `None` for a walk HRW
+/// did not write (opened from a file of its own).
+pub fn walk_kind(file: &Path) -> Option<WalkKind> {
+    let job = std::fs::read_to_string(file.parent()?.join("job.json")).ok()?;
+    let job: serde_json::Value = serde_json::from_str(&job).ok()?;
+    Some(WalkKind::from_word(
+        job["kind"].as_str().unwrap_or_default(),
+    ))
 }
 
 /// What writes the walks.
@@ -703,6 +722,13 @@ mod tests {
         assert_eq!(listed[0].kind, WalkKind::Model);
         assert_eq!(listed[1].t_end, Some(50.0));
         assert!(listed.iter().all(|w| w.current));
+        // Each is named by its kind where walks are chosen; a walk HRW did not write is not.
+        assert_eq!(
+            walk_kind(&listed[0].file).map(WalkKind::label),
+            Some("Model")
+        );
+        assert_eq!(walk_kind(&listed[1].file).map(WalkKind::label), Some("Run"));
+        assert_eq!(walk_kind(&bridge.join("mine.json")), None);
         let edited = written_walks(&bridge, "Night", Some("model Night Real x; end Night;"));
         assert!(
             edited.iter().all(|w| !w.current),

@@ -4488,6 +4488,40 @@ fn the_model_tab_writes_and_lists_a_model_walk() {
         )),
         "a click on it opens it again"
     );
+    // **The walk panel's chooser lists the model's walks and opens another** (Doug,
+    // 2026-12-23: only the walk opened last could be seen). A second walk, a run's, is
+    // written beside the first.
+    let other = jobs.join("walks").join("written").join("BouncingBall-hand");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(
+        other.join("job.json"),
+        r#"{"model": "BouncingBall", "kind": "simulation"}"#,
+    )
+    .unwrap();
+    let hand = serde_json::json!({
+        "title": "The second walk",
+        "stops": [{ "stage": "flatten", "path": ["variables", "h"], "text": "The height." }],
+    });
+    std::fs::write(other.join("walk.json"), hand.to_string()).unwrap();
+    std::fs::write(other.join("done.json"), "{}").unwrap();
+    click(cx, "walk-chooser");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.walk_choice_labels()),
+        ["Model: What the ball is", "Run: The second walk"]
+    );
+    click(cx, "walk-choice:1");
+    until(cx, "the second walk", |cx| {
+        view.read_with(cx, |w, _| w.walk_title() == Some("The second walk"))
+    });
+    assert!(
+        view.read_with(cx, |w, _| w.walk_choice_labels().is_empty()),
+        "the list closes on a choice"
+    );
+    click(cx, "walk-chooser");
+    click(cx, "walk-choice:0");
+    until(cx, "the model walk again", |cx| {
+        view.read_with(cx, |w, _| w.walk_title() == Some("What the ball is"))
+    });
     // An export carries it, labelled; with it closed, still, being written for this text.
     assert_eq!(
         view.read_with(cx, |w, _| w.exported_walks()),

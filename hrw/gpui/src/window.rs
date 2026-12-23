@@ -221,6 +221,9 @@ pub struct HrwWindow {
     plots: Option<Entity<Plots>>,
     /// The walk-through being shown, if any (`walk.rs`).
     walking: Option<walk::Walking>,
+    /// The walks the walk panel's chooser lists while it is open, read from disk when it
+    /// opened; `None` while it is closed.
+    walk_choices: Option<Vec<hrw::walk_writer::WrittenWalk>>,
     /// The keys of the walks Claude is writing now (`walk_writing.rs`).
     walks_writing: Vec<String>,
     /// A walk is to be written when the run going now has ended.
@@ -354,6 +357,7 @@ impl HrwWindow {
             log_scroll: UniformListScrollHandle::new(),
             plots: None,
             walking: None,
+            walk_choices: None,
             walks_writing: Vec::new(),
             write_walk_after_run: false,
             walk_writer: None,
