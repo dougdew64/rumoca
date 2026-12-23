@@ -129,13 +129,13 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**87 modules, 90,205 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**87 modules, 90,561 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,218 |
 | `worker.rs` | 7,486 |
-| `compile_report.rs` | 5,987 |
+| `compile_report.rs` | 6,039 |
 | `doc_citations.rs` | 5,846 |
 | `bridge.rs` | 5,264 |
 | `fidelity.rs` | 3,598 |
@@ -153,6 +153,7 @@ showing 48 equations. They are derived now, and
 | `flatten_view.rs` | 1,084 |
 | `incidence_view.rs` | 1,077 |
 | `reduction_view.rs` | 1,033 |
+| `walk_marks.rs` | 1,013 |
 | `links.rs` | 995 |
 | `instance_view.rs` | 991 |
 | `worker/preparation.rs` | 976 |
@@ -160,13 +161,12 @@ showing 48 equations. They are derived now, and
 | `matching_ledger.rs` | 954 |
 | `field_help.rs` | 933 |
 | `connection_anim.rs` | 921 |
-| `walk_marks.rs` | 885 |
+| `walk_writer.rs` | 916 |
 | `tearing_anim.rs` | 863 |
 | `tarjan_anim.rs` | 814 |
 | `spyplot.rs` | 786 |
 | `identifier_index.rs` | 771 |
 | `reduction_anim.rs` | 768 |
-| `walk_writer.rs` | 756 |
 | `pantelides_ladder.rs` | 740 |
 | `expr_format.rs` | 672 |
 | `asking.rs` | 661 |
@@ -196,8 +196,8 @@ showing 48 equations. They are derived now, and
 | `structural_view.rs` | 386 |
 | `source_mentions.rs` | 376 |
 | `dae_counts.rs` | 367 |
+| `compiled.rs` | 366 |
 | `colors.rs` | 365 |
-| `compiled.rs` | 350 |
 | `error_blocks.rs` | 343 |
 | `equation_sheet_view.rs` | 331 |
 | `models.rs` | 317 |
@@ -220,7 +220,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **90,205** |
+| **total** | **90,561** |
 <!-- END GENERATED module-sizes -->
 
 

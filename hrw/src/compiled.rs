@@ -196,6 +196,22 @@ impl Compiled {
             .of_file(&self.path)
     }
 
+    /// The job for a model walk of this compile (`walk_writer::WalkKind::Model`): about the
+    /// model and its text, not a run.
+    pub fn model_walk_job(
+        &self,
+        bridge: &std::path::Path,
+        source_text: Option<&str>,
+    ) -> crate::walk_writer::Job {
+        let source_text = self.page_source(source_text);
+        crate::walk_writer::Job::model_walk(bridge, &self.name(), source_text).of_file(&self.path)
+    }
+
+    /// The report data a model walk is written from: the page's own, with no run.
+    pub fn model_walk_data(&self, source_text: Option<&str>) -> serde_json::Value {
+        self.page_data(self.page_source(source_text), None)
+    }
+
     /// The report data a walk about this compile and `simulation` is written from: the
     /// page's own, so the walk is checked against what the window and the page show.
     pub fn walk_job_data(

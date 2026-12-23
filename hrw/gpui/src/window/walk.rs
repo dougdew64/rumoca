@@ -81,13 +81,17 @@ pub enum WalkState {
 
 impl Walking {
     /// Whether any stop reads the run: a plot stop, or a number in its prose.
+    /// A `param` mark reads the compile, not the run (`walk_marks::reads_the_run`), so a
+    /// model walk that only quotes parameters starts no run.
     fn reads_the_run(&self) -> bool {
-        self.walk.stops.iter().any(|stop| {
-            stop.stage == "simulation"
-                || stop.text.contains("{{")
-                || stop.why.as_deref().is_some_and(|why| why.contains("{{"))
-                || stop.story.as_ref().is_some_and(|s| s.text.contains("{{"))
-        })
+        use hrw::walk_marks::reads_the_run as marks;
+        !self.walk.moments.is_empty()
+            || self.walk.stops.iter().any(|stop| {
+                stop.stage == "simulation"
+                    || marks(&stop.text)
+                    || stop.why.as_deref().is_some_and(marks)
+                    || stop.story.as_ref().is_some_and(|s| marks(&s.text))
+            })
     }
 
     fn stops(&self) -> &[CheckedStop] {
