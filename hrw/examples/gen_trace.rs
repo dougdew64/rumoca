@@ -170,13 +170,15 @@ fn generate_trace(name: &str) -> Result<(), String> {
                      has no source for it \u{2014} add it to `by_name`"
                 )
             });
+        let path = trace_dir.join(format!("{stage_name}.json"));
         if let Some(value) = &stage.value {
-            let path = trace_dir.join(format!("{stage_name}.json"));
             std::fs::write(
                 &path,
                 format!("{}\n", serde_json::to_string_pretty(value).unwrap()),
             )
             .map_err(|e| format!("write {stage_name}: {e}"))?;
+        } else {
+            remove_stale(&path)?;
         }
         manifest_stages.insert(
             stage_name,
@@ -199,10 +201,15 @@ fn generate_trace(name: &str) -> Result<(), String> {
             ),
         )
         .map_err(|e| format!("write equations: {e}"))?;
+    } else {
+        remove_stale(&trace_dir.join("equations.json"))?;
     }
 
     // --- Simulation trace ---
     let can_simulate = stages.solve_lowering.value.is_some();
+    // Removed first, so a run that does not simulate leaves no trajectory behind:
+    // a `simulation.json` from an older run would read as this run's.
+    remove_stale(&trace_dir.join("simulation.json"))?;
     let sim_result = if can_simulate {
         match simulate_specimen(&specimen, &model, SIM_T_END, hrw::msl_roots()) {
             Ok(data) => {
@@ -263,6 +270,27 @@ fn generate_trace(name: &str) -> Result<(), String> {
 
     eprintln!("  wrote trace for {model} → {}", trace_dir.display());
     Ok(())
+}
+
+/// Delete a trace file this run did not produce.
+///
+/// A stage that has no output this time, or a run that does not simulate, must not
+/// leave the previous run's file in the trace: nothing in the file says which run
+/// wrote it, so it would read as this one's. Until 2026-12-23 the generator only ever
+/// wrote, and `OverInitRc`, `IncompatibleConnect` and `TwiceDefined` each kept a
+/// `simulation.json` from 2026-11-02 that their manifests said did not exist.
+fn remove_stale(path: &std::path::Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Ok(()) => {
+            eprintln!(
+                "  removed {}, which this run did not produce",
+                path.display()
+            );
+            Ok(())
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("remove {}: {e}", path.display())),
+    }
 }
 
 /// FNV-1a 64-bit — a tiny, dependency-free, deterministic content hash.

@@ -7828,6 +7828,58 @@ fn manifest_stage_rosters_match_the_pipeline() {
     );
 }
 
+/// **A committed trace holds exactly the files its manifest says the run produced.**
+///
+/// A stage file is present only when the manifest says that stage has IR, and
+/// `simulation.json` only when it says the run simulated. `gen_trace` used to write and
+/// never delete, so a file from an older run stayed beside a manifest saying it did not
+/// exist: until 2026-12-23 `OverInitRc`, `IncompatibleConnect` and `TwiceDefined` each
+/// kept a trajectory from 2026-11-02 for a run that no longer simulates. Nothing in the
+/// file says which run wrote it, so a reader of the notebook would take it as current.
+#[test]
+fn committed_trace_files_match_their_manifests() {
+    let notebook =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+    let mut problems: Vec<String> = Vec::new();
+    let mut checked = 0usize;
+    for entry in std::fs::read_dir(&notebook)
+        .expect("the notebook directory exists")
+        .flatten()
+    {
+        let trace = entry.path().join("trace");
+        let Ok(text) = std::fs::read_to_string(trace.join("manifest.json")) else {
+            continue;
+        };
+        let manifest: serde_json::Value =
+            serde_json::from_str(&text).expect("a manifest is valid JSON");
+        let model = manifest["model"].as_str().unwrap_or("?");
+        for kind in StageKind::COMPILATION {
+            let key = kind.notebook_key();
+            let has_ir = manifest["stages"][key.as_str()]["has_ir"] == true;
+            let present = trace.join(format!("{key}.json")).exists();
+            if has_ir != present {
+                problems.push(format!(
+                    "{model}: {key}.json present={present}, has_ir={has_ir}"
+                ));
+            }
+        }
+        let simulated = manifest["simulation"]["simulated"] == true;
+        let present = trace.join("simulation.json").exists();
+        if simulated != present {
+            problems.push(format!(
+                "{model}: simulation.json present={present}, simulated={simulated}"
+            ));
+        }
+        checked += 1;
+    }
+    assert!(
+        problems.is_empty(),
+        "trace files disagree with their manifests; regenerate with \
+         `cargo run -p hrw --example gen_trace -- --all`: {problems:#?}"
+    );
+    assert!(checked >= 20, "only {checked} manifests were read");
+}
+
 /// **The committed notebook is what the pipeline produces today**, stage for stage,
 /// specimen for specimen.
 ///
