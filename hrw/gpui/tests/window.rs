@@ -4488,6 +4488,16 @@ fn the_model_tab_writes_and_lists_a_model_walk() {
         )),
         "a click on it opens it again"
     );
+    // An export carries it, labelled; with it closed, still, being written for this text.
+    assert_eq!(
+        view.read_with(cx, |w, _| w.exported_walks()),
+        (vec!["Model walk: What the ball is".to_owned()], 0)
+    );
+    view.update(cx, |w, cx| w.close_walk(cx));
+    assert_eq!(
+        view.read_with(cx, |w, _| w.exported_walks().0),
+        ["Model walk: What the ball is"]
+    );
     let _ = std::fs::remove_dir_all(&scratch);
 }
 

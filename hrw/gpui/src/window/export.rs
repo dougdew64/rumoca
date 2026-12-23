@@ -1,7 +1,8 @@
 //! *File → Export compilation report*: the compile on screen, as the page VS Code shows
 //! (`hrw::compile_report`). Nothing is compiled again. A report carries the model's run, so
-//! one is made first where there is none, and the walk-through open in the window, opening
-//! at the stop on screen, so questions about it can be asked beside the page.
+//! one is made first where there is none, and every walk that describes the page: the one
+//! open in the window, opening at the stop on screen, and each written for this model that
+//! fits (`walks_for_export`), chosen on the page (2026-12-23).
 
 use std::time::{Duration, Instant};
 
@@ -46,15 +47,19 @@ impl HrwWindow {
         hrw::diagnostics::record_action("export-report", name.clone());
         let ran = self.session.ran.clone();
         let source = self.session.source_text().map(str::to_owned);
-        let walk = self.walk_for_export();
+        // Every walk that describes this page, the one open here first to open at.
+        let (walks, start) = self.walks_for_export();
         let folder = PathBuf::from(bridge::BRIDGE_DIR);
         let out = folder.join("reports").join(format!("{name}.html"));
         let model_file = compiled.path.to_string_lossy().into_owned();
         self.notice = Some(format!("Writing {name}\u{2019}s report\u{2026}"));
         // A large model's page takes a while to write, so it is written off this thread.
         let writing = cx.background_spawn(async move {
-            let walk = walk.as_ref().map(|(walk, at)| (walk, *at));
-            compiled.export(source.as_deref(), ran.as_ref(), walk, out)
+            let walks: Vec<_> = walks
+                .iter()
+                .map(|(walk, label)| (walk, label.clone()))
+                .collect();
+            compiled.export(source.as_deref(), ran.as_ref(), &walks, start, out)
         });
         cx.spawn(async move |this, cx| {
             let say = |notice: String, cx: &mut gpui::AsyncApp| {
