@@ -42,7 +42,7 @@ pub fn walk_section(area: &str) -> Option<&'static str> {
     }
 }
 
-/// **The walks an export carries**, each with its label (`Model walk`, `Run to t = 50 s`), and
+/// **The walks an export carries**, each with its label (`Model`, `Run to t = 50 s`), and
 /// where the page opens: which of them, and at which stop (`None`: at its question).
 pub(super) type ExportedWalks = (Vec<(Walk, String)>, (usize, Option<usize>));
 
@@ -269,7 +269,7 @@ impl HrwWindow {
         };
         let this_run = self.walk_job_file_on_screen();
         let label = |kind: WalkKind, t_end: Option<f64>| match (kind, t_end) {
-            (WalkKind::Model, _) => "Model walk".to_owned(),
+            (WalkKind::Model, _) => "Model".to_owned(),
             (WalkKind::Simulation, Some(t)) => format!("Run to t = {t} s"),
             (WalkKind::Simulation, None) => "Run".to_owned(),
         };

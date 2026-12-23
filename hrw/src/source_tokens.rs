@@ -339,7 +339,8 @@ pub fn colours_json(lines: &[Vec<ColourSpan>]) -> Value {
 
 /// The pages' colours for each kind, generated from HRW's one palette
 /// ([`crate::colors::semantic_color`]) so the window's source pane and the pages cannot differ:
-/// light by default, dark in a dark VS Code theme (`body.vscode-dark`) or a dark system.
+/// dark by default, as the pages are in any browser, and light only in a light VS Code theme
+/// (`body.vscode-light`).
 pub fn page_css() -> String {
     let mut light = String::new();
     let mut dark = String::new();
@@ -359,13 +360,18 @@ pub fn page_css() -> String {
             ));
         }
     }
-    let scoped =
-        |prefix: &str| -> String { dark.lines().map(|l| format!("{prefix}{l}\n")).collect() };
-    format!(
-        "{light}{}@media (prefers-color-scheme: dark) {{\n{}}}\n",
-        scoped("body.vscode-dark"),
-        scoped("body:not(.vscode-light)")
-    )
+    // The dark colours unscoped, then the light ones under the more specific selector.
+    let mut css = String::new();
+    for line in dark.lines() {
+        css.push_str(line.trim_start());
+        css.push('\n');
+    }
+    for line in light.lines() {
+        css.push_str("body.vscode-light ");
+        css.push_str(line);
+        css.push('\n');
+    }
+    css
 }
 
 #[cfg(test)]
@@ -495,9 +501,15 @@ mod tests {
     #[test]
     fn the_pages_stylesheet_comes_from_the_palette() {
         let css = page_css();
-        let keyword = crate::colors::semantic_color(SemanticKind::Keyword, false).unwrap();
-        assert!(css.contains(&format!(".tk-keyword {{ color: {}; }}", keyword.hex())));
-        assert!(css.contains("body.vscode-dark .tk-keyword"));
-        assert!(css.contains("@media (prefers-color-scheme: dark)"));
+        let light = crate::colors::semantic_color(SemanticKind::Keyword, false).unwrap();
+        let dark = crate::colors::semantic_color(SemanticKind::Keyword, true).unwrap();
+        let dark_rule = format!(".tk-keyword {{ color: {}; }}", dark.hex());
+        assert!(css.lines().any(|line| line == dark_rule));
+        assert!(css.contains(&format!(
+            "body.vscode-light .tk-keyword {{ color: {}; }}",
+            light.hex()
+        )));
+        // Dark does not wait on the system's setting: a browser on a light desktop shows it.
+        assert!(!css.contains("prefers-color-scheme"));
     }
 }

@@ -30,7 +30,7 @@
 //!
 //! # Exporting from live HRW
 //!
-//! *File → Export compilation report* in the app writes the compile on screen
+//! *File → Export report* in the app writes the compile on screen
 //! through [`export_report`], the same writer `--report` uses, and then asks the
 //! extension to open the page ([`request_open`], answered through
 //! [`read_open_ack`]). Nothing is compiled again, so the page is the run Doug
@@ -247,7 +247,7 @@ pub fn followable_names(sheet: Option<&crate::equation_sheet::EquationSheet>) ->
 
 /// Write the page and its JSON for a compile that has already run; returns the
 /// page's path. **The one writer of reports**: `--report` calls it after compiling,
-/// and live HRW's *Export compilation report* calls it with the stages on screen,
+/// and live HRW's *Export report* calls it with the stages on screen,
 /// so an export is exactly the run Doug was looking at, never a recompile.
 /// `out` defaults to `.hrw-bridge/reports/<model>.html`.
 pub fn export_report(
@@ -1962,9 +1962,12 @@ pub fn render_html(data: &serde_json::Value) -> String {
 /// Styles. VS Code's theme variables where the page sits in a VS Code tab, plain
 /// colours elsewhere.
 pub(crate) const CSS: &str = r#"
-:root { color-scheme: light dark; }
+/* Dark in any browser, as in VS Code's dark themes (Doug, 2026-12-23); a light VS Code
+   theme brings its own colours and marks the body vscode-light. */
+:root { color-scheme: dark; --page-bg: var(--vscode-editor-background, #000); }
+body.vscode-light { color-scheme: light; }
 body { font: 14px/1.5 var(--vscode-font-family, system-ui, sans-serif);
-  color: var(--vscode-foreground, CanvasText); background: var(--vscode-editor-background, Canvas);
+  color: var(--vscode-foreground, CanvasText); background: var(--page-bg);
   margin: 0; }
 /* The page fills its tab (Doug, 2026-12-03). */
 main { max-width: none; margin: 0; padding: 1rem 1.5rem 3rem; }
@@ -2078,11 +2081,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 .empty { opacity: 0.6; font-style: italic; }
 button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .bars { position: sticky; top: 0; z-index: 5; padding: 0.5rem 0; margin: 0 0 0.75rem;
-  background: var(--vscode-editor-background, Canvas); border-bottom: 1px solid var(--vscode-panel-border, #8884); }
+  background: var(--page-bg); border-bottom: 1px solid var(--vscode-panel-border, #8884); }
 .follow { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
-.walk { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--vscode-panel-border, #8884); }
+.walk { margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--vscode-panel-border, #8884); }
 .walk .walk-head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; padding: 0.5rem 0; margin-bottom: 0.25rem; }
 .walk .walk-title { font-weight: 600; margin-right: 0.5rem; }
+.walk .walk-chooser-label { opacity: 0.7; }
 .walk .walk-chooser { font: inherit; font-weight: 600; margin-right: 0.5rem; color: inherit;
   background: var(--vscode-dropdown-background, transparent); border: 1px solid var(--vscode-panel-border, #8886); border-radius: 4px; }
 .walk .walk-left-out { opacity: 0.75; font-size: 0.9em; margin-top: 0.25rem; }
@@ -2219,9 +2223,9 @@ const JS: &str = r#"
 
   root.append(el('h1', null, data.model));
   root.append(el('div', 'meta', `${data.source} · Rumoca ${data.rumoca_version} (${data.rumoca_rev})`));
-  // The sticky header: the find bar, then the walk panel when the report carries a
-  // walk, so the walk's prose sits directly above the tree it describes (Doug,
-  // 2026-12-03). Both stay on screen while their arrows scroll the page.
+  // The sticky header: the walk panel when the report carries a walk, then the find
+  // bar, so Find variable sits just above the tabs it marks (Doug, 2026-12-23). Both
+  // stay on screen while their arrows scroll the page.
   const bars = el('div', 'bars');
   root.append(bars);
   const followBar = el('div', 'follow');
@@ -3014,7 +3018,7 @@ const JS: &str = r#"
         const box = root.querySelector('.sim');
         if (box && box._moments) box._moments(walk.moments);
       });
-      head.append(chooser);
+      head.append(el('span', 'walk-chooser-label', 'Walk'), chooser);
     } else {
       head.append(walkView.title);
     }
@@ -3026,7 +3030,7 @@ const JS: &str = r#"
     for (const missing of data.walks_left_out || []) {
       walkPanel.append(el('div', 'walk-left-out', 'Not included: ' + missing));
     }
-    bars.append(walkPanel);
+    bars.insertBefore(walkPanel, followBar);
 
     function showStop(i) {
       walkAt = (i + walk.stops.length) % walk.stops.length;
@@ -5497,9 +5501,9 @@ pub(crate) mod tests {
           const next = panel.querySelector('button[title="Next stop"]');
           const prev = panel.querySelector('button[title="Previous stop"]');
           out.before = panel.querySelector('.walk-status').textContent;
-          // The find bar comes first; the walk sits directly above the tree.
-          out.find_bar_first = !!(document.querySelector('.follow')
-            .compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING);
+          // The walk comes first; Find variable sits between it and the tabs.
+          out.walk_first = !!(panel
+            .compareDocumentPosition(document.querySelector('.follow')) & Node.DOCUMENT_POSITION_FOLLOWING);
           out.question = panel.querySelector('.walk-prose').innerHTML;
           next.click(); await wait(20);
           out.status1 = panel.querySelector('.walk-status').textContent;
@@ -5525,10 +5529,7 @@ pub(crate) mod tests {
         let out: serde_json::Value = serde_json::from_str(&result)
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(out["before"], "2 stops \u{2014} press \u{25b6} to begin");
-        assert_eq!(
-            out["find_bar_first"], true,
-            "the walk sits below Find variable"
-        );
+        assert_eq!(out["walk_first"], true, "Find variable sits below the walk");
         assert_eq!(out["question"], "<p>Why is <code>x</code> here?</p>");
         assert_eq!(out["status1"], "Stop 1 of 2");
         assert_eq!(
@@ -6001,7 +6002,7 @@ pub(crate) mod tests {
         }))
         .unwrap();
         let walks = [
-            (&model, "Model walk".to_owned()),
+            (&model, "Model".to_owned()),
             (&run, "Run to t = 3 s".to_owned()),
             (&broken, "Run to t = 9 s".to_owned()),
         ];
@@ -6042,7 +6043,7 @@ pub(crate) mod tests {
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(
             out["options"],
-            serde_json::json!(["Model walk: What M is", "Run to t = 3 s: The run"])
+            serde_json::json!(["Model: What M is", "Run to t = 3 s: The run"])
         );
         assert_eq!(out["chosen"], "1");
         assert_eq!(out["status"], "Stop 2 of 2", "opened at the stop asked for");
