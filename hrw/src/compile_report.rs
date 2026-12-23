@@ -506,12 +506,27 @@ pub fn export_report_with_walk(
     if let Some(dir) = out.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     }
+    // **The page carries the file's name, never its path** (Doug, 2026-12-23: the pages
+    // are to be shared, and a path names the machine and its user, and goes stale when a
+    // project moves). The full path stays in the JSON beside the page, which stays on this
+    // machine and is what the hook reads (`source_path`).
     let json = data_path(&out);
+    data["source_path"] = source.into();
+    data["source"] = source_file_name(source).into();
     std::fs::write(&json, data.to_string())
         .map_err(|e| format!("write {}: {e}", json.display()))?;
+    if let Some(fields) = data.as_object_mut() {
+        fields.remove("source_path");
+    }
     std::fs::write(&out, render_html(&data))
         .map_err(|e| format!("write {}: {e}", out.display()))?;
     Ok(out)
+}
+
+/// A model's source as a shared page names it: the last part of a file's path
+/// (`Night.mo`), or a library model's qualified name unchanged, which holds no path.
+pub fn source_file_name(source: &str) -> &str {
+    source.rsplit(['/', '\\']).next().unwrap_or(source)
 }
 
 /// Why a report carries no simulation when the compile stopped short of one.
@@ -3477,7 +3492,23 @@ pub(crate) mod tests {
         )
         .unwrap();
         let _ = std::fs::remove_file(&json);
-        assert_eq!(beside, data, "the JSON is the embedded data");
+        // The page names the file and holds no path, so it can be shared (Doug,
+        // 2026-12-23); the JSON beside it, which stays on this machine, keeps the path.
+        assert_eq!(data["source"], "RcCircuit.mo");
+        assert!(
+            !page.contains(crate::manifest_path!("specimens")),
+            "no path in the page"
+        );
+        assert!(
+            beside["source_path"]
+                .as_str()
+                .is_some_and(|p| p.ends_with("specimens/RcCircuit.mo")),
+            "{}",
+            beside["source_path"]
+        );
+        let mut beside = beside;
+        beside.as_object_mut().unwrap().remove("source_path");
+        assert_eq!(beside, data, "otherwise the JSON is the embedded data");
         assert!(
             data["report_id"]
                 .as_str()

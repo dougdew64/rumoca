@@ -400,9 +400,23 @@ fn the_window_and_the_report_show_the_same_compile() {
         let mut page = view.read_with(cx, |w, _| {
             Value::clone(w.session.page.as_ref().expect("a page"))
         });
-        // Each writing gets its own identity.
+        // Each writing gets its own identity. And a written page names its file, not its
+        // path, so it can be shared (2026-12-23): the JSON beside it keeps the window's
+        // `source` as `source_path`.
+        assert_eq!(report["source_path"], page["source"], "{model}");
+        let file = page["source"]
+            .as_str()
+            .unwrap()
+            .rsplit('/')
+            .next()
+            .unwrap()
+            .to_owned();
+        assert_eq!(report["source"], file.as_str(), "{model}");
         for data in [&mut report, &mut page] {
-            data.as_object_mut().expect("an object").remove("report_id");
+            let fields = data.as_object_mut().expect("an object");
+            for key in ["report_id", "source", "source_path"] {
+                fields.remove(key);
+            }
         }
         let keys = |v: &Value| -> Vec<String> {
             v.as_object().expect("an object").keys().cloned().collect()
@@ -3312,9 +3326,10 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
     let file = dir.join("Tanks.mo");
     std::fs::write(
         &file,
-        "model Tanks\n  model Tank\n    Real h(start = 1);\n    Real q;\n  equation\n    \
-         der(h) = -q;\n  end Tank;\n  Tank upper;\n  Tank lower(h(start = 0));\nequation\n  \
-         upper.q = upper.h;\n  lower.q = lower.h - upper.h;\nend Tanks;\n",
+        "model Tanks\n  model Tank\n    Real h(start = 1);\n    Real q;\n    \
+         parameter Real k = 1;\n  equation\n    der(h) = -k * q;\n  end Tank;\n  Tank upper;\n  \
+         Tank lower(h(start = 0));\nequation\n  upper.q = upper.h;\n  \
+         lower.q = lower.h - upper.h;\nend Tanks;\n",
     )
     .unwrap();
     let answer = {
@@ -3398,6 +3413,37 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
             shown(cx)
         );
     }
+
+    // A parameter has no curve: its Add to plot says so and opens nothing (Doug,
+    // 2026-12-23: every entry greyed read as a defect).
+    let line = bounds(cx, "source-line:5");
+    let mut x = line.left() + px(2.0);
+    let mut found = false;
+    while x < line.right() {
+        let at = point(x, line.center().y);
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+        cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+        cx.run_until_parked();
+        if find(cx, "menu-item:plot-identifier").is_some() {
+            found = true;
+            break;
+        }
+        x += px(3.0);
+    }
+    assert!(found, "a right click on k opens its menu");
+    assert_eq!(selected(cx), "k");
+    click(cx, "menu-item:plot-identifier");
+    assert!(
+        find(cx, "plot-submenu").is_none(),
+        "nothing to choose, so no submenu"
+    );
+    let said = view.update(cx, |w, cx| {
+        w.why_not_plottable_for_test(&["upper.k".to_owned()], cx)
+    });
+    assert_eq!(
+        said,
+        Some("the run has no curve for it (a parameter or constant has none)")
+    );
 }
 
 /// **`hrw://plot` sets up the plot an answer describes** (Doug, 2026-12-23): only the named

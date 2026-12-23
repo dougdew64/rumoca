@@ -227,8 +227,18 @@ impl HrwWindow {
                         this.follow(Some(&name), cx);
                     })),
                 )
-                .child(
-                    menu_item("plot-identifier", "Add to plot", Some("\u{25b8}"), true)
+                .child(match self.why_not_plottable(&menu.instances, cx) {
+                    // Nothing to offer: the item says why, rather than opening a submenu of
+                    // greyed entries that reads as broken (Doug, 2026-12-23, on a parameter).
+                    Some(why) => menu_item(
+                        "plot-identifier",
+                        format!("Add to plot: {why}"),
+                        None,
+                        false,
+                    )
+                    .on_hover(cx.listener(Self::close_plot_submenu))
+                    .into_any_element(),
+                    None => menu_item("plot-identifier", "Add to plot", Some("\u{25b8}"), true)
                         .relative()
                         .when(self.plot_submenu_open, |item| item.bg(rgb(theme::SELECTED)))
                         .child(super::menus::record_bounds(self.plot_item_at.clone()))
@@ -241,9 +251,10 @@ impl HrwWindow {
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.plot_submenu_open = !this.plot_submenu_open;
                             cx.notify();
-                        })),
-                );
-            if self.plot_submenu_open {
+                        }))
+                        .into_any_element(),
+                });
+            if self.plot_submenu_open && self.why_not_plottable(&menu.instances, cx).is_none() {
                 submenu = Some(self.plot_submenu(&menu.instances, cx));
             }
         }
@@ -266,6 +277,27 @@ impl HrwWindow {
         ))
     }
 
+    /// **Why none of a name's instances can be plotted**, or `None` when one can. Rumoca's
+    /// run publishes a curve for each variable it integrates or computes, and none for a
+    /// parameter or a constant, whose value is fixed for the run.
+    fn why_not_plottable(&self, instances: &[String], cx: &App) -> Option<&'static str> {
+        let Some(plots) = &self.plots else {
+            return Some("run the model first");
+        };
+        let missing = plots.read(cx).missing(instances);
+        (missing.len() == instances.len())
+            .then_some("the run has no curve for it (a parameter or constant has none)")
+    }
+
+    /// [`Self::why_not_plottable`], for tests.
+    pub fn why_not_plottable_for_test(
+        &self,
+        instances: &[String],
+        cx: &App,
+    ) -> Option<&'static str> {
+        self.why_not_plottable(instances, cx)
+    }
+
     /// The pointer on another entry closes the Add to plot submenu.
     fn close_plot_submenu(&mut self, hovered: &bool, _: &mut Window, cx: &mut Context<Self>) {
         if *hovered && self.plot_submenu_open {
@@ -275,8 +307,8 @@ impl HrwWindow {
     }
 
     /// **The Add to plot submenu**: *All* first when there are several instances, then each
-    /// instance. One the run does not plot (a parameter, say), or any while no run is on
-    /// screen, is greyed with the reason. Level with its item, beside the menu.
+    /// instance; one the run does not plot is greyed with the reason. Opened only when
+    /// one can be plotted (`why_not_plottable`). Level with its item, beside the menu.
     fn plot_submenu(&self, instances: &[String], cx: &mut Context<Self>) -> gpui::AnyElement {
         let plotted: Vec<bool> = match &self.plots {
             Some(plots) => {
@@ -286,17 +318,6 @@ impl HrwWindow {
             None => vec![false; instances.len()],
         };
         let mut items = Vec::new();
-        if self.plots.is_none() {
-            items.push(
-                menu_item(
-                    "plot-none",
-                    "No run on screen: run the model first",
-                    None,
-                    false,
-                )
-                .into_any_element(),
-            );
-        }
         let available: Vec<String> = instances
             .iter()
             .zip(&plotted)
