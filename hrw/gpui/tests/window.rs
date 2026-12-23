@@ -2887,6 +2887,18 @@ fn a_walk_steps_through_its_stops() {
     assert_eq!(x, (plot.from, plot.to));
     inside(cx, "walk", "walk-place", "where the stop is");
     inside(cx, "walk", "walk-why", "its Why");
+    // The Why is part of Rumoca's section, indented beneath its text (Doug, 2026-12-23: a
+    // Why level with the headings could not be told from a third section).
+    inside(
+        cx,
+        "walk-rumoca",
+        "walk-why-section",
+        "the Why, within Rumoca's account",
+    );
+    assert!(
+        f(bounds(cx, "walk-why").left()) > f(bounds(cx, "walk-layer-rumoca").left()) + 4.0,
+        "the Why is indented under Rumoca's heading"
+    );
     // The source link in the Why lights the `reinit` line.
     let why = stops[0].why.clone().unwrap_or_default();
     let link = why

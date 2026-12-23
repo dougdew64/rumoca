@@ -457,18 +457,23 @@ impl HrwWindow {
                     .on_click(cx.listener(|this, _, _, cx| this.close_walk(cx))),
             );
         let why_open = walking.why_open;
+        // **The *Why* belongs to Rumoca's account**: it is the mathematics behind that
+        // section's text. So it sits inside that section, indented beneath the text, under
+        // a smaller heading of its own that folds it away (Doug, 2026-12-23: a *Why* level
+        // with the other two headings could not be told apart from a third section).
         let why = walking.why.clone().map(|note| {
             div()
-                .mt_1()
-                .pl_2()
-                .border_l_2()
-                .border_color(rgb(theme::LINE))
+                .debug_selector(|| "walk-why-section".into())
+                .mt_3()
+                .pl_4()
                 .child(
                     div()
                         .id("walk-why")
                         .debug_selector(|| "walk-why".into())
+                        .mb_1()
                         .cursor_pointer()
-                        .text_color(rgb(theme::WEAK))
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .text_color(rgb(theme::TEXT))
                         .child(if why_open {
                             "\u{25be} Why"
                         } else {
@@ -489,12 +494,17 @@ impl HrwWindow {
         // 2026-12-23): a stop with no story says so, because knowing there is nothing
         // to say about the system there is itself information. The question, before the
         // first stop, has neither.
+        //
+        // **Headings bright, text muted** (Doug, 2026-12-23): the headings are what the eye
+        // finds first, and the text below them is `theme::MUTED`, set once on the box that
+        // holds every section.
         let layer = |name: &'static str, selector: &'static str| {
             div()
                 .debug_selector(move || selector.into())
+                .mb_1()
                 .text_size(theme::size(12.0))
                 .font_weight(gpui::FontWeight::BOLD)
-                .text_color(rgb(theme::WEAK))
+                .text_color(rgb(theme::TEXT))
                 .child(name)
         };
         // A small grey line: the story's sources, or the sentence saying there is none.
@@ -506,15 +516,10 @@ impl HrwWindow {
                 .text_color(rgb(theme::WEAK))
                 .child(words)
         };
+        // A plain section like Rumoca's: no bar and no tint (Doug, 2026-12-23).
         let story = stop.is_some().then(|| {
             let band = div()
                 .debug_selector(|| "walk-story".into())
-                .mb_2()
-                .px_2()
-                .py_1()
-                .border_l_2()
-                .border_color(rgb(theme::QUOTED))
-                .bg(rgb(theme::RAISED))
                 .child(layer("IN THE SYSTEM", "walk-layer-system"));
             match walking.story.clone() {
                 Some((note, from)) => band
@@ -526,9 +531,16 @@ impl HrwWindow {
                 )),
             }
         });
-        let rumoca_heading = stop
-            .is_some()
-            .then(|| layer("IN RUMOCA", "walk-layer-rumoca"));
+        // Rumoca's account: its heading, the stop's text and its *Why*, as one section. The
+        // question, before the first stop, is the text alone.
+        let rumoca = div()
+            .debug_selector(|| "walk-rumoca".into())
+            .children(
+                stop.is_some()
+                    .then(|| layer("IN RUMOCA", "walk-layer-rumoca")),
+            )
+            .children(walking.prose.clone())
+            .children(why);
         Some(
             div()
                 .debug_selector(|| "walk".into())
@@ -572,10 +584,13 @@ impl HrwWindow {
                         .min_h_0()
                         .overflow_y_scroll()
                         .track_scroll(&walking.scroll)
+                        // The sections one above the other, with room between them.
+                        .flex()
+                        .flex_col()
+                        .gap_4()
+                        .text_color(rgb(theme::MUTED))
                         .children(story)
-                        .children(rumoca_heading)
-                        .children(walking.prose.clone())
-                        .children(why),
+                        .child(rumoca),
                 )
                 .into_any_element(),
         )

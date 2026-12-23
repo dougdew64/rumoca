@@ -15,6 +15,9 @@ pub const LINE: u32 = 0x3a3a3a;
 pub const HOVER: u32 = 0x4a4a4a;
 pub const TEXT: u32 = 0xd8d8d8;
 pub const WEAK: u32 = 0x929292;
+/// Reading text set below bright headings, as in a walk's sections (Doug, 2026-12-23):
+/// between `TEXT` and `WEAK`, quieter than a heading and still easy to read at length.
+pub const MUTED: u32 = 0xb4b4b4;
 pub const SELECTED: u32 = 0x0b5a82;
 pub const ERROR: u32 = 0xff6b6b;
 /// Text values in a tree, so a quoted string is told from a number at a glance.
