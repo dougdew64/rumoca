@@ -6699,7 +6699,7 @@ fn build_def_index(
     value: &serde_json::Value,
     source_names: &std::collections::HashMap<rumoca_core::SourceId, String>,
 ) -> BTreeMap<u64, DefInfo> {
-    let name_by_id: std::collections::HashMap<u32, &str> = tree
+    let name_by_id: std::collections::HashMap<u64, &str> = tree
         .def_map
         .iter()
         .map(|(k, v)| (k.0, v.as_str()))
@@ -6710,12 +6710,9 @@ fn build_def_index(
 
     let mut index = BTreeMap::new();
     for id in ids {
-        // Use try_from to avoid silently truncating u64 → u32; if the id
-        // doesn't fit in a u32, skip it gracefully rather than wrapping.
-        let Some(id32) = u32::try_from(id).ok() else {
-            continue;
-        };
-        let Some(name) = name_by_id.get(&id32) else {
+        // A DefId is a `u64` since 0.11.1, as the IR's JSON carries it, so the id is
+        // looked up as it is (it was narrowed to `u32` before).
+        let Some(name) = name_by_id.get(&id) else {
             continue;
         };
         let name = (*name).to_owned();

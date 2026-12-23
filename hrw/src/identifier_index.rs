@@ -25,7 +25,7 @@ pub struct IndexedVariable {
     /// 1-based source line number of the declaration.
     pub source_line: u32,
     /// DefId from the component reference, if available.
-    pub def_id: Option<u32>,
+    pub def_id: Option<u64>,
     /// Description string from the Modelica declaration.
     pub description: Option<String>,
 }
