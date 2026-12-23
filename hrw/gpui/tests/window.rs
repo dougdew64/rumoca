@@ -3297,6 +3297,56 @@ fn curves_are_chosen_from_a_browser_in_the_models_structure() {
     assert!(unfolded.len() >= folded, "{folded} then {}", unfolded.len());
 }
 
+/// **`hrw://plot` sets up the plot an answer describes** (Doug, 2026-12-23): only the named
+/// curves, over the window, on the Plots tab. Refused whole, with the reason said, before a
+/// run, for a name the run lacks, and for an empty window. Must-fire: each refusal leaves
+/// the plots as they were.
+#[test]
+fn a_plot_link_shows_exactly_its_curves() {
+    let mut app = app(112);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    view.update(cx, |w, cx| w.follow_link("hrw://plot/v", cx));
+    let notice = view.read_with(cx, |w, _| w.notice().map(str::to_owned));
+    assert!(
+        notice
+            .as_deref()
+            .is_some_and(|n| n.contains("no run on screen")),
+        "{notice:?}"
+    );
+    run(&view, "BouncingBall", cx);
+    let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
+    let before = plots.read_with(cx, |p, _| p.on_screen());
+    for (link, says) in [
+        ("hrw://plot/v,nope", "no variable nope"),
+        ("hrw://plot/v?from=5&to=1", "is empty or outside the run"),
+    ] {
+        view.update(cx, |w, cx| w.follow_link(link, cx));
+        let notice = view.read_with(cx, |w, _| w.notice().map(str::to_owned));
+        assert!(
+            notice.as_deref().is_some_and(|n| n.contains(says)),
+            "{link}: {notice:?}"
+        );
+        assert_eq!(
+            plots.read_with(cx, |p, _| p.on_screen()),
+            before,
+            "{link} changed nothing"
+        );
+    }
+    view.update(cx, |w, cx| {
+        w.follow_link("hrw://plot/v?from=0.2&to=0.8", cx)
+    });
+    cx.run_until_parked();
+    let (shown, x, _) = plots.read_with(cx, |p, _| p.on_screen());
+    assert_eq!(shown, ["v"]);
+    assert_eq!(x, (0.2, 0.8));
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Simulation));
+        assert_eq!(w.view(StageKind::Simulation), "Plots");
+    });
+}
+
 /// **A walk that does not resolve against the run on screen shows why, and no stop**, as
 /// the report refuses to be written: here a condition the run never meets.
 #[test]

@@ -129,7 +129,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**87 modules, 89,901 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**87 modules, 89,990 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -140,9 +140,9 @@ showing 48 equations. They are derived now, and
 | `bridge.rs` | 5,264 |
 | `fidelity.rs` | 3,598 |
 | `equation_sheet.rs` | 1,799 |
+| `links/tests.rs` | 1,558 |
 | `stage_summaries.rs` | 1,546 |
 | `context_hook.rs` | 1,544 |
-| `links/tests.rs` | 1,520 |
 | `diagnostics.rs` | 1,484 |
 | `guide.rs` | 1,296 |
 | `survey.rs` | 1,261 |
@@ -153,11 +153,11 @@ showing 48 equations. They are derived now, and
 | `flatten_view.rs` | 1,084 |
 | `incidence_view.rs` | 1,077 |
 | `reduction_view.rs` | 1,033 |
+| `links.rs` | 995 |
 | `instance_view.rs` | 991 |
 | `worker/preparation.rs` | 976 |
 | `dae_expr_format.rs` | 971 |
 | `matching_ledger.rs` | 954 |
-| `links.rs` | 944 |
 | `field_help.rs` | 933 |
 | `connection_anim.rs` | 921 |
 | `walk_marks.rs` | 885 |
@@ -220,7 +220,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **89,901** |
+| **total** | **89,990** |
 <!-- END GENERATED module-sizes -->
 
 

@@ -7194,3 +7194,6 @@ to HRW for Rumoca-level analysis."*
   it: `LoadY` indices through Solve lowering's `layout.bindings`, never a match on the
   condition's text), *constant* (every sample equal). **Start here** lists the moving states
   and the condition variables. Night's first view shows the six cores' reactivity and states.
+- **`hrw://plot/<names>[?from=&to=]`** (same day): an answer sets up the plot it describes,
+  as a walk's plot stop does. Refused whole, with the reason, without a run, for a name the
+  run lacks, or for an empty window; never half-applied.

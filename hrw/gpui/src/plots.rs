@@ -724,6 +724,24 @@ impl Plots {
         marks
     }
 
+    /// The names of `names` that are not curves of this run, in the order given.
+    pub fn missing(&self, names: &[String]) -> Vec<String> {
+        names
+            .iter()
+            .filter(|name| {
+                !self.curves[0]
+                    .iter()
+                    .any(|c| c.name.as_ref() == name.as_str())
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// The whole run's time span.
+    pub fn full_span(&self) -> Span {
+        self.full_x
+    }
+
     /// What is on screen, for tests: the shown curves' names, the time span, and the
     /// trajectories' vertical span.
     pub fn on_screen(&self) -> (Vec<String>, Span, Span) {
