@@ -1,7 +1,7 @@
 //! Report accepted steps to an optional observer without changing the solve.
 
 use super::*;
-use crate::fmi_me::step_observation::{MeStepEvent, MeStepObserver};
+use crate::fmi_me::step_observation::{MeEventRecord, MeStepEvent, MeStepObserver};
 
 impl<'plugin> MeSimulationSession<'_, 'plugin> {
     /// Watch this session's accepted steps.
@@ -48,5 +48,93 @@ impl MeSimulationSession<'_, '_> {
             accepted_time: proposal.accepted().time(),
             order: proposal.order(),
         });
+    }
+
+    /// Hand an installed step observer the published rows' roles (see
+    /// [`MeStepObserver::observe_trace_roles`]). The roles are copied only when an
+    /// observer is installed, and nothing it does can reach the trace, which is
+    /// published unchanged.
+    pub(super) fn report_trace_roles(&mut self) {
+        if let Some(observer) = self.step_observer.as_mut() {
+            let roles: Vec<_> = self.host.trace.published_roles().collect();
+            observer.observe_trace_roles(&roles);
+        }
+    }
+
+    /// Tell the installed step observer, if any, which event the session is
+    /// about to enter Event Mode for: its cause, and for a located crossing the
+    /// root conditions and deadlines whose indicators changed (`changed` holds
+    /// indicator positions). Observation only: nothing is built without an
+    /// observer, and a plan that cannot be read leaves the crossing lists empty
+    /// rather than failing the session (so a `StateEvent` with no crossings
+    /// means the crossings could not be read, never that there were none).
+    pub(super) fn report_event(&mut self, cause: MeEventCause, event_time: f64, changed: &[usize]) {
+        let Some(observer) = self.step_observer.as_mut() else {
+            return;
+        };
+        let (crossed_roots, crossed_deadlines) = match self.host.kernel.borrow() {
+            Ok(kernel) => crossed_sources(kernel.indicator_plan(), changed),
+            Err(_) => (Vec::new(), Vec::new()),
+        };
+        observer.observe_event(&MeEventRecord {
+            time: event_time,
+            cause,
+            crossed_roots,
+            crossed_deadlines,
+        });
+    }
+}
+
+/// The root conditions and deadlines that event-indicator positions `changed`
+/// read, in the order given; a position the plan does not have is skipped.
+fn crossed_sources(
+    plan: &rumoca_ir_solve::fmi::FmiIndicatorPlan,
+    changed: &[usize],
+) -> (Vec<usize>, Vec<usize>) {
+    use rumoca_ir_solve::fmi::IndicatorReading;
+    let (mut roots, mut deadlines) = (Vec::new(), Vec::new());
+    let entries = plan.entries();
+    for entry in changed.iter().filter_map(|&position| entries.get(position)) {
+        match entry.reading() {
+            IndicatorReading::RootValue { index } => roots.push(index),
+            IndicatorReading::DeadlineDistance { index } => deadlines.push(index),
+        }
+    }
+    (roots, deadlines)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::crossed_sources;
+    use rumoca_ir_solve::fmi::{FmiEventIndicatorSource, FmiIndicatorPlan, IndicatorPlanInputs};
+
+    /// An indicator's position is not the root it reads once the plan holds
+    /// deadlines and delays: two model roots, one deadline, then one delay
+    /// discontinuity, whose root index follows the model's roots.
+    #[test]
+    fn crossings_are_named_by_what_each_indicator_reads() {
+        let sources = [
+            FmiEventIndicatorSource::RootCondition { index: 0 },
+            FmiEventIndicatorSource::RootCondition { index: 1 },
+            FmiEventIndicatorSource::DynamicTimeEvent { index: 0 },
+            FmiEventIndicatorSource::DelayDiscontinuity { index: 0 },
+        ];
+        let domains = [rumoca_ir_solve::RootZeroDomain::default(); 3];
+        let targets = [None; 3];
+        let plan = FmiIndicatorPlan::derive(
+            &sources,
+            IndicatorPlanInputs {
+                root_value_count: 3,
+                model_root_count: 2,
+                deadline_count: 1,
+                root_zero_domains: &domains,
+                root_relation_memory_targets: &targets,
+            },
+        )
+        .expect("a valid plan");
+        // Positions 3 (the delay), 1 (the second root) and 2 (the deadline), in
+        // that order; a position past the plan is skipped.
+        assert_eq!(crossed_sources(&plan, &[3, 1, 2, 9]), (vec![2, 1], vec![0]));
+        assert_eq!(crossed_sources(&plan, &[]), (vec![], vec![]));
     }
 }

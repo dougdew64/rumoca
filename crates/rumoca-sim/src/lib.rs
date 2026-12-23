@@ -287,9 +287,10 @@ pub fn simulate_with_step_records(
 ///
 /// `None` and `Some(vec![])` mean different things, and the difference is the
 /// reason for the `Option`. `None` is *this backend does not report steps* —
-/// the RK-like run is not observed for its steps (it runs in the same ME
-/// session, and [`simulate_prepared_runtime_observed`] observes it for its trace
-/// roles only).
+/// the RK-like run's steps are not reported (it runs in the same ME session,
+/// whose recorder sees its accepted steps; [`simulate_prepared_runtime_observed`]
+/// reports that run's events and trace roles and drops its steps, so this
+/// entry's `steps` contract is unchanged).
 /// `Some(empty)` would be *it reported none*, a claim about a solve that took
 /// no steps. A single `Vec` would have collapsed the two and told a reader the
 /// false one.
@@ -460,9 +461,10 @@ pub fn simulate_prepared_runtime_observed(
                 .map_err(SimulationDiagnosticError::from)?,
                 true,
             ),
-            // The RK-like run is observed for its trace roles only. Its steps
-            // stay unreported, as they were before roles were observed: this
-            // entry's `steps` contract is unchanged.
+            // The RK-like run runs in the same ME session, so the recorder sees
+            // its accepted steps, events and trace roles. Its events and roles
+            // are reported; its steps are dropped, as they were before roles
+            // were observed, so this entry's `steps` contract is unchanged.
             diffsol::SelectedAutoIntegrator::RkLike => (
                 rk45::simulate_artifact_step_observed(
                     artifact,
