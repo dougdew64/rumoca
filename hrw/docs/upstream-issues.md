@@ -294,6 +294,10 @@ the regression test `a_broken_specimen_does_not_poison_the_next_compile`.
 > `ConnectorQuantityPolicy::Warn` (#793) does not change the default, so
 > `ConnectSameNamesDifferentQuantity` is still refused. `IncompatibleConnect`'s Flatten trace is
 > byte-identical to the release commit's.
+>
+> **Re-tested on v0.11.1, 2026-12-23: `IncompatibleConnect` unchanged.** Its regenerated trace
+> still passes Flatten and stops at Structural (`singular`, 2 matched out of 3).
+> `equation_generation.rs` did not change between the tags. The other two cases were not re-run.
 
 **Severity:** medium. An invalid model is accepted, and the resulting failure is reported
 at the wrong phase with a misleading diagnosis.
@@ -1044,6 +1048,9 @@ gate turned out to be 72 compiles and 10 MSL loads.
 >
 > **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection: still present.**
 > `invalidate_resolved_state` still clears the whole map, now at line 125. Not re-timed.
+>
+> **Re-checked on v0.11.1, 2026-12-23, by inspection:** `session_impl_queries.rs` did not change
+> between the tags. Not re-timed.
 
 **The question:** should adding, changing or removing one workspace document discard the
 resolved tree of a `DurableExternal` source root that did not change?
@@ -1101,6 +1108,9 @@ keystroke-batch. HRW pays it 72 times per test run.
 >
 > **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** `rumoca-compile/src/cache.rs`
 > is byte-identical to the release commit's. Not re-timed.
+>
+> **Re-checked on v0.11.1, 2026-12-23, by inspection:** `cache.rs` did not change between the
+> tags. Not re-timed.
 
 **The question:** should `maybe_prune_cache_after_write` run on every cache miss, synchronously,
 when its cost is a function of the whole cache rather than of what was just written?
@@ -1156,6 +1166,10 @@ is how it was found.
 > **Re-tested on the `v0.11.0` tag, 2026-12-03: still present.** `IncompatibleConnect`'s Flatten
 > trace, regenerated on the tag, is byte-identical to the release commit's. The tag edits
 > `equation_generation.rs`, so the line numbers above may have moved.
+>
+> **Re-tested on v0.11.1, 2026-12-23: still present.** `IncompatibleConnect`'s Flatten trace,
+> regenerated on v0.11.1, still holds `UnconnectedFlow` twice, and `equation_generation.rs` did
+> not change between the tags.
 
 **Found 2026-08-31**, while auditing which claims in `connect-expansion.md` had no stop to
 test them. **Not adjudicated** — Doug: *"I don't know enough yet to make a call on that."*
@@ -2070,6 +2084,9 @@ way the field worked from 1972 until 1988 — still cannot simulate. See
 >
 > **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** `.cargo/config.toml` did not
 > change.
+>
+> **Re-checked on v0.11.1, 2026-12-23, by inspection:** `.cargo/config.toml` did not change
+> between the tags.
 
 **Baseline:** `v0.10.0`, found on the `hrw-rebase-0.10.0` branch, 2026-11-03.
 
@@ -2174,6 +2191,8 @@ jobs". So the workspace gate never builds this crate, and the dedicated job sets
 > (`scenario_config_api.rs:273`). It cannot be observed on Linux; re-run on Windows before filing.
 >
 > **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** neither file changed.
+>
+> **Re-checked on v0.11.1, 2026-12-23, by inspection:** neither file changed between the tags.
 
 **Baseline:** `v0.10.0`, found on the `hrw-rebase-0.10.0` branch, 2026-11-03.
 **Severity:** low. A test-only defect, but it makes `cargo test -p rumoca-bind-wasm` red on
@@ -2237,6 +2256,9 @@ failing test in that file on Windows was not investigated.
 > before filing.
 >
 > **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** `provenance.rs` did not change.
+>
+> **Re-checked on v0.11.1, 2026-12-23, by inspection:** `provenance.rs` did not change between
+> the tags. Whether the component-occurrence field answers this entry is still unchecked.
 
 **Not a bug — a capability request, and the smallest one this project has found.** Raised
 2026-11-03 while rebasing onto v0.10.0. **Not filed.**
@@ -2385,6 +2407,9 @@ break any citation of `E3`, so this is recorded rather than fixed — **Doug's c
 >
 > **Re-checked on the `v0.11.0` tag, 2026-12-03, by inspection:** `temporal.rs` did not change,
 > so all four `.expect`s remain upstream.
+>
+> **Re-checked on v0.11.1, 2026-12-23, by inspection:** `temporal.rs` did not change between the
+> tags.
 
 **Project:** Rumoca, [CogniPilot/rumoca](https://github.com/CogniPilot/rumoca).
 **Baseline:** `0.10.4`, branch `hrw-rebase-0.10.4` at `f1468a6a`. Reproduced 2026-11-06.
@@ -2567,6 +2592,10 @@ rather than asserted away.
 >
 > **Re-tested on the `v0.11.0` tag, 2026-12-03: unchanged.** `OverInitRc`'s trace, regenerated on
 > the tag, differs from the release commit's only by the `displayUnit` fix (#785).
+>
+> **Re-tested on v0.11.1, 2026-12-23: unchanged.** `OverInitRc`'s regenerated trace still reports
+> every stage `Ok` with `2 initialization row(s), 1 surplus check(s)`, and the run still refuses
+> it at the surplus check (`value=5.000000e1`).
 
 **Project:** Rumoca, [CogniPilot/rumoca](https://github.com/CogniPilot/rumoca).
 **Baseline:** `0.10.4`, branch `hrw-rebase-0.10.4`. Reproduced 2026-11-06.
@@ -2674,6 +2703,9 @@ STRUCTURAL ANALYSIS … the specimen that shows why counting is not enough"*, an
 >
 > **Re-tested on the `v0.11.0` tag, 2026-12-03: still present, same numbers.** `rumoca sim` to
 > t = 2: `n_rel` 0 → 3, `n_above` 1 → 4, `n_below` 1 → 8.
+>
+> **Re-tested on v0.11.1, 2026-12-23: still present, same numbers.** `rumoca sim --t-end 2`
+> (release build of this branch): `n_rel` 0 → 3, `n_above` 1 → 4, `n_below` 1 → 8.
 
 **Project:** Rumoca, [CogniPilot/rumoca](https://github.com/CogniPilot/rumoca).
 **Baseline:** `0.10.4`, branch `hrw-rebase-0.10.4`. Reproduced 2026-11-08.

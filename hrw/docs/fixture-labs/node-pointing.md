@@ -40,7 +40,7 @@ that link mean?", and that question is open until you move on.
 [Point at `incidence.rows[0].equation_text`](hrw://stage/Structural/Tree/node/incidence.rows[0].equation_text)
 
 **Expected:** `incidence`, `rows` and `rows[0]` all expand, and the view scrolls to
-`equation_text`, whose value is `0 = src.n.i + src.i` — the first equation's text, as the
+`equation_text`, whose value is `0 = src.n.i + src.p.i` — the first equation's text, as the
 analysed (simplified) system has it.
 
 This is the discriminating station. Getting there by hand is four clicks and a scroll; if it

@@ -3,7 +3,7 @@
 <!-- kind: concept -->
 
 **Giving every equation a job is not yet a recipe.** In `RcCircuit`, `f_x[9]` is Ohm's law,
-`0 = R.v - R.R_actual*-src.i`, and the matching uses it to determine `src.i`. To evaluate it you
+`0 = R.v - R.R_actual*-src.p.i`, and the matching uses it to determine `src.p.i`. To evaluate it you
 need `R.v` and `R.R_actual`, and those come from other equations. So the equations have
 dependencies, and a dependency graph either lays out in a line or it does not.
 
@@ -131,7 +131,10 @@ each edge from an equation to the equations it *needs* (`blt.rs`), and on that g
 output — reverse topological order — puts every dependency first, which gives *a* valid solve
 order for free. Since Rumoca 0.11.0 solve lowering may then reorder the algebraic blocks by what
 each one reads (`order_algebraic_projection_by_execution_reads`), so the run can execute a
-different order — always one that still puts every dependency first. The animated stepper under Structural → Tarjan replays that search.
+different order — always one that still puts every dependency first. Since 0.11.1 it may also
+merge blocks whose reads close a cycle into one coupled block and tear it
+(`merge_execution_cycles`, then `proven_tearing::tear_merged_blocks`); none of the specimens in
+this lab is merged. The animated stepper under Structural → Tarjan replays that search.
 
 **The edges are arrows, and the arrows are the information.** After matching, each equation
 computes one unknown. For reading, draw the arrows the way values flow — from A to B when B needs

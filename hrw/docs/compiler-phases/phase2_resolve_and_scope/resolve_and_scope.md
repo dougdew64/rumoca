@@ -21,8 +21,8 @@ Output: `ResolvedTree` — same tree with all `def_id`, `scope_id` fields popula
   ┌─────────────────────────────────────┐
   │    Phase 2: Resolve and Scope       │
   │                                     │
-  │  • Allocate DefIds for every        │
-  │    definition (builtins first)      │
+  │  • Derive a DefId for every         │
+  │    definition from what it is       │
   │  • Build the scope tree             │
   │  • Resolve imports and extends      │
   │  • Detect inheritance cycles        │
@@ -40,13 +40,24 @@ Output: `ResolvedTree` — same tree with all `def_id`, `scope_id` fields popula
 
 ### DefId
 
-A `DefId` is a 32-bit integer that uniquely identifies any definition (class,
-component, enum literal, builtin) in the compilation session.
+A `DefId` is a 64-bit value that uniquely identifies any definition (class,
+component, enum literal, builtin, loop iterator).
 
-- Allocated sequentially during **Phase 1 (registration)**
-- Builtins (`Real`, `Integer`, `Boolean`, `String`, `der`, `sin`, …) receive
-  the lowest DefIds so `id < BUILTIN_CUTOFF` is an O(1) builtin check
+- **Derived from what the declaration is, never from when it was met** (since
+  0.11.1, `identity.rs`): a hash of its kind (builtin, class or component), its
+  qualified name and an ordinal that is 0 unless the name is declared twice.
+  So the same declaration has the same DefId in every session and on every
+  machine, and later phases that copy a definition carry the same number. Two
+  declarations that hash alike are a recorded collision that fails the resolve.
+- Its size and order mean nothing. Builtins are recognised by membership
+  (`is_builtin`, a set of builtin ids), not by a low-number cutoff.
+- In JSON it is written as a decimal string, because a JSON number is exact
+  only up to 2^53 in JavaScript (SPEC_0007).
 - Used as hashmap keys in all downstream phases instead of string comparisons
+
+*(Until 0.11.0 a DefId was a 32-bit counter, allocated sequentially during
+registration, with builtins given the lowest values so `id < BUILTIN_CUTOFF`
+was the builtin check.)*
 
 ### ScopeId
 

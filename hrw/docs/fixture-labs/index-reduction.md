@@ -438,7 +438,7 @@ two routes to index 1, and this model separates them cleanly.** Differentiate-an
 the textbook route and it is the one that goes vacuous here. The formal-derivative route keeps the
 original constraint `x² + y² = L²` in the system rather than replacing it. Compare the two in the
 corpus and the rod length holds to round-off here (`0.0` at the final sample) against
-**1.3e-06** for `StabilizedPendulum`, which damps a twice-differentiated constraint by hand. That
+**2.0e-06** for `StabilizedPendulum`, which damps a twice-differentiated constraint by hand. That
 is many orders of magnitude, with the same physics, and both are right. *(On v0.10.4 the two read
 4.6e-12 and 2.9e-06.)* *(That keeping the constraint is why the drift is so small is
 a reading of the code's structure; the trace shows the two numbers, not the cause.)*

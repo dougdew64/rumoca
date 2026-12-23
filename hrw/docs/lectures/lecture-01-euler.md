@@ -5,9 +5,11 @@ integration solves, the single move Euler made, and what Rumoca does with it.
 **Status:** lecture — a draft to be argued with. **Ask, and this file gets revised.**
 **Read in VS Code's markdown preview**, which renders the math ($\LaTeX$ via KaTeX, on by default
 as `markdown.math.enabled`). If the formulas below appear as literal `$` signs, that setting is off.
-**Specimen:** `SingleInertia`. **Measured against Rumoca 0.10.4 on 2026-11-05**, at
-$t_{\text{end}} = 1$ (the corpus traces use 2). Previously 0.9.20, 2026-09-24; what moved between
-them is marked in §4, and **§4's argument and its headline number both survived unchanged.**
+**Specimen:** `SingleInertia`. **Measured against Rumoca 0.11.1 on 2026-12-23**, at
+$t_{\text{end}} = 1$ (the corpus traces use 2). Previously 0.10.4 (2026-11-05) and 0.9.20
+(2026-09-24); what moved is marked in §4. **On 0.11.1 the solver starts with three order-1 steps
+where 0.10.4 took one**, so §4's numbers all moved; its argument survived in shape. 0.11.0 was not
+measured, so which release made that change is not known.
 Re-measure with `cargo run -p hrw --example solver_steps -- SingleInertia 1.0`.
 
 > **A notation convention, because two things share every name here.** Italic math — $\varphi$,
@@ -348,9 +350,10 @@ Rumoca's solver reports what it did on every step. For this model, $t_{\text{end
 ```
    #      t            h        order
    0  0.00010000  1.000e-4  1
-   1  0.00020000  1.000e-4  2
-   2  0.00040000  2.000e-4  2
-   ...                        (34 steps in total, none above order 2)
+   1  0.00020000  1.000e-4  1
+   2  0.00040000  2.000e-4  1
+   3  0.00060000  2.000e-4  2
+   ...                        (33 steps in total, none above order 2)
 ```
 
 > **That `h` column used to carry a trap, and Rumoca 0.10 removed it at the source.** On 0.9.20
@@ -362,7 +365,7 @@ Rumoca's solver reports what it did on every step. For this model, $t_{\text{end
 >
 > **It cannot happen now.** `MeStepRecord::step_size()` is `accepted_time - start_time` — derived,
 > so in the crate's own words it *"cannot disagree with the endpoints it is computed from"*. On
-> this run 0 of 34 rows differ. So `h` means the step that was taken, and $h_0$ means row 0's `h`
+> this run 0 of 33 rows differ. So `h` means the step that was taken, and $h_0$ means row 0's `h`
 > with nothing to disambiguate.
 >
 > *Re-measuring this paragraph for 0.10.4 found that **HRW's hover label had not caught up** — it
@@ -376,7 +379,7 @@ Four things there are not in §3.
 answer stays smooth. It went from $10^{-4}$ to $3.2 \times 10^{-3}$ within fifteen steps.
 
 **The order changes.** Order 1 is §3's accuracy class — halve $h$, halve the error. Order 2 is a
-different method with a better deal, and the solver switched to it after a single step. That is
+different method with a better deal, and the solver switched to it after three steps. That is
 lecture 2's subject arriving in the readout.
 
 **It is an *implicit* method.** Rumoca runs BDF, which does **not** use the rate at the start of the
@@ -386,8 +389,8 @@ specimen.
 
 **The last step is cut to fit.** §3 stopped exactly at $t = 1$ because you chose $h$ to divide the
 interval. The solver does not get that choice — it takes the step its error control asks for, and
-the last one would land past the end. Look at the final two rows: step 32 covers $0.2048$, and step
-33 covers **$0.1812$**, shortened to land on $t = 1$ exactly rather than at $1.0236$. The error
+the last one would land past the end. Look at the final two rows: step 31 covers $0.2048$, and step
+32 covers **$0.1814$**, shortened to land on $t = 1$ exactly rather than at $1.0234$. The error
 controller asked for another $0.2048$ and did not get it.
 
 > **This changed between Rumoca 0.9.20 and 0.10.4, and the earlier behaviour is worth knowing
@@ -407,7 +410,7 @@ Against the exact solution:
 | | $t = 0.5$ | $t = 1.0$ |
 |---|---|---|
 | `w` error | $0$ | $0$ |
-| `phi` error | $+9.801 \times 10^{-9}$ | $+9.801 \times 10^{-9}$ |
+| `phi` error | $+4.519 \times 10^{-8}$ | $+4.519 \times 10^{-8}$ |
 
 **`w` is exact and `phi` is not** — the same split as your hand table, for a related but not
 identical reason.
@@ -416,25 +419,26 @@ $\omega$ solves $\omega' = 1$, whose solution is a straight line, and a first-or
 reproduces a straight line exactly. $\varphi$ solves $\varphi' = \omega = t$, whose solution is a
 parabola, and **order 1 does not reproduce a parabola.**
 
-Now look at where the error comes from. **Exactly one step ran at order 1** — step 0, with
-$h_0 = 10^{-4}$. From step 1 on the order is 2, and a second-order method *does* reproduce a
-parabola exactly. So no further error is ever added, and the error already present satisfies
-$e' = 0$: it neither grows nor decays.
+Now look at where the error comes from. **Exactly three steps ran at order 1** — steps 0, 1 and 2,
+of sizes $h_0$, $h_0$ and $2h_0$ with $h_0 = 10^{-4}$. From step 3 on the order is 2, and a
+second-order method *does* reproduce a parabola exactly. So no further error is ever added, and the
+error already present satisfies $e' = 0$: it neither grows nor decays.
 
-*(That "exactly one" is a fact about **this run**, at the default tolerance, and not a property of
-the solver. Loosen the tolerance and there are five; the table below is where that matters.)*
+*(That "three" is a fact about **this run**, at the default tolerance, and not a property of the
+solver. Loosen the tolerance and there are seven; the table below is where that matters. On 0.10.4
+there was one, and this section said "exactly one step"; the argument is the same with three.)*
 
-**One wrong step at the very start, frozen for the whole run.** Sampled across the run, `phi` is
-$0.031250009801$, $0.125000009801$, $0.281250009801$ and $0.500000009801$ at
+**Three wrong steps at the very start, frozen for the whole run.** Sampled across the run, `phi` is
+$0.031250045188$, $0.125000045188$, $0.281250045188$ and $0.500000045188$ at
 $t = 0.25,\ 0.5,\ 0.75,\ 1$ — against exact values of $t^2/2$, that is
-$+9.801 \times 10^{-9}$ **at every one of them**. A constant, not a drift, and that is the tell
+$+4.519 \times 10^{-8}$ **at every one of them**. A constant, not a drift, and that is the tell
 which says *startup*, not *accumulation*.
 
-### Why §3's errors were a hundred million times bigger
+### Why §3's errors were millions of times bigger
 
 **Put the two tables side by side and the gap is startling**, so it is worth reconciling rather
 than leaving the reader to assume one of them is wrong. §3's hand-worked Euler was off by $0.125$.
-Rumoca is off by $9.8 \times 10^{-9}$ — seven orders of magnitude better on the same model.
+Rumoca is off by $4.5 \times 10^{-8}$ — almost three million times better on the same model.
 
 **Two separate things account for it, and it is worth separating them.**
 
@@ -449,12 +453,12 @@ do not compare:
 | method at $h = 10^{-4}$, to $t = 1$ | error at $t = 1$ |
 |---|---|
 | forward Euler, §3's method, from (3.3) | $5 \times 10^{-5}$ |
-| Rumoca — order 1 for one step, then order 2 | $9.8 \times 10^{-9}$ |
-| **ratio** | **≈ 5100×** |
+| Rumoca — order 1 for three steps, then order 2 | $4.5 \times 10^{-8}$ |
+| **ratio** | **≈ 1100×** |
 
-**And 5100× understates it**, because the two errors are not even the same kind of thing. Forward
+**And 1100× understates it**, because the two errors are not even the same kind of thing. Forward
 Euler's grows with $t$ — every step adds $h^2/2$, forever. Rumoca's does not grow at all: order 2
-integrates this parabola exactly, so after the first step it adds nothing. Run to $t = 100$ and the
+integrates this parabola exactly, so after the first three steps it adds nothing. Run to $t = 100$ and the
 hand method's error is a hundred times larger while Rumoca's is unchanged.
 
 **So the gap is not evidence that §3's arithmetic was wrong.** §3 is forward Euler, exactly as
@@ -472,7 +476,7 @@ That loop is why $h$ varies at all, which was the first surprise in this section
 
 **It is a *local* criterion with *global* consequences, and the two are not the same number.** The
 tolerance bounds what each step contributes; it does not bound the error in the answer. Nothing
-told this solver that `phi` would be off by $9.8 \times 10^{-9}$ at $t = 1$ — that came out of the
+told this solver that `phi` would be off by $4.5 \times 10^{-8}$ at $t = 1$ — that came out of the
 policy, and measuring it is a separate act from setting the tolerance.
 
 *(When you reach VVUQ, that gap has a name. Turning this knob and watching the answer move is
@@ -499,13 +503,13 @@ Tighten the tolerance, the solver takes a smaller first step, and the offset fol
 
 | tolerance | first step $h_0$ | order-1 steps | max order | `phi` error at $t = 1$ |
 |---|---|---|---|---|
-| $10^{-4}$ | $1.000 \times 10^{-4}$ | **5** | 2 | $6.44 \times 10^{-7}$ |
-| $10^{-6}$ | $1.000 \times 10^{-4}$ | 1 | 2 | $9.80 \times 10^{-9}$ |
-| $10^{-9}$ | $3.761 \times 10^{-6}$ | 1 | 5 | $1.386 \times 10^{-11}$ |
-| $10^{-12}$ | $1.189 \times 10^{-7}$ | 1 | 4 | $1.366 \times 10^{-14}$ |
+| $10^{-4}$ | $1.000 \times 10^{-4}$ | **7** | 2 | $7.528 \times 10^{-7}$ |
+| $10^{-6}$ | $1.000 \times 10^{-4}$ | 3 | 2 | $4.519 \times 10^{-8}$ |
+| $10^{-9}$ | $3.761 \times 10^{-6}$ | 3 | 3 | $6.391 \times 10^{-11}$ |
+| $10^{-12}$ | $1.189 \times 10^{-7}$ | 3 | 4 | $6.373 \times 10^{-14}$ |
 
 **Read the first two rows before believing anything.** They have the *same* $h_0$ and their errors
-differ by a factor of 66. So whatever governs the error, it is **not** $h_0$ alone — and an earlier
+differ by a factor of 17. So whatever governs the error, it is **not** $h_0$ alone — and an earlier
 draft of this lecture claimed exactly that, over exactly this table, without noticing that its own
 first two rows refuted it.
 
@@ -517,24 +521,28 @@ $$\text{error} \;\approx\; \sum_{\text{order-1 steps}} h^2 \tag{4.1}$$
 
 | tolerance | the order-1 steps | $\sum h^2$ | measured error | ratio |
 |---|---|---|---|---|
-| $10^{-4}$ | $10^{-4},\ 10^{-4},\ 2{\times}10^{-4},\ 4{\times}10^{-4},\ 8{\times}10^{-4}$ | $8.60 \times 10^{-7}$ | $6.44 \times 10^{-7}$ | 0.75 |
-| $10^{-6}$ | $10^{-4}$ | $1.00 \times 10^{-8}$ | $9.80 \times 10^{-9}$ | 0.98 |
+| $10^{-4}$ | $1,\ 1,\ 2,\ 2,\ 4,\ 4,\ 8$ (each $\times 10^{-4}$) | $1.06 \times 10^{-6}$ | $7.528 \times 10^{-7}$ | 0.71 |
+| $10^{-6}$ | $h_0,\ h_0,\ 2h_0$ with $h_0 = 10^{-4}$ | $6.00 \times 10^{-8}$ | $4.519 \times 10^{-8}$ | 0.75 |
+| $10^{-9}$ | $h_0,\ h_0,\ 2h_0$ with $h_0 = 3.761 \times 10^{-6}$ | $8.49 \times 10^{-11}$ | $6.391 \times 10^{-11}$ | 0.75 |
+| $10^{-12}$ | $h_0,\ h_0,\ 2h_0$ with $h_0 = 1.189 \times 10^{-7}$ | $8.49 \times 10^{-14}$ | $6.373 \times 10^{-14}$ | 0.75 |
 
-**When exactly one step runs at order 1, (4.1) collapses to $\text{error} \approx h_0^2$** — which is
-the case in the bottom three rows, and is the whole content of "one wrong step, frozen". The
-$10^{-4}$ row is not an exception to the rule; it is the rule with five terms instead of one.
+**When the order-1 steps are $h_0$, $h_0$ and $2h_0$, (4.1) gives $\text{error} \approx 6h_0^2$** —
+which is the case in the bottom three rows, and is the whole content of "three wrong steps,
+frozen". The $10^{-4}$ row is not an exception to the rule; it is the rule with seven terms instead
+of three.
 
-**Two honest gaps, neither rounded away.**
+**One honest gap, not rounded away.**
 
 A single backward Euler step on $\varphi' = t$ predicts $h^2/2$, so (4.1) should carry a
-coefficient of $\tfrac{1}{2}$ and the measured ratios should be $0.5$. They are **0.75 and 0.98**,
-and they are not even equal to each other. The *shape* of (4.1) is confirmed — five steps predicted
-within 34 % where $h_0^2$ alone was wrong by 6600 % — but the coefficient is **not explained**, and
-no solver source was read for it.
+coefficient of $\tfrac{1}{2}$ and the measured ratios should be $0.5$. They are **0.75** in the
+three rows that share the same startup and **0.71** in the loosest. The *shape* of (4.1) is
+confirmed — seven steps predicted within 41 %, where $h_0^2$ alone was low by a factor of 75 — but
+the coefficient is **not explained**, and no solver source was read for it.
 
-And the **max order column has its own surprise**: tightening from $10^{-9}$ to $10^{-12}$ *lowers*
-the peak order from 5 to 4. Nothing in this lecture accounts for that, and it is listed with the
-other open questions below rather than glossed.
+*(On 0.10.4 there was a second gap: tightening the tolerance from $10^{-9}$ to $10^{-12}$ lowered
+the peak order from 5 to 4, and the ratios were 0.75 and 0.98. On 0.11.1 the peak order rises
+steadily, 2, 2, 3, 4, and the ratios agree. That gap went away because the solver changed, not
+because anything explained it.)*
 
 ---
 
@@ -543,11 +551,13 @@ other open questions below rather than glossed.
 Three things in §4 did not exist this morning, and a fourth was wrong.
 
 **The `order` column is why any of this is explicable.** Without it, "`phi` is off by a constant" is
-a curiosity. With it, the explanation is one line: one order-1 step, then order 2 forever.
+a curiosity. With it, the explanation is one line: three order-1 steps, then order 2 forever (one
+step, on 0.10.4).
 
 **And (4.1) was $\text{error} \approx h_0^2$ until Doug asked whether he needed §4's step table in
 HRW.** Answering that meant checking every claim in it against what the panes can show — which is
-when the tolerance table's first two rows turned out to have the same $h_0$ and errors 66 apart.
+when the tolerance table's first two rows turned out to have the same $h_0$ and errors 66 apart
+(on 0.10.4; 17 apart on 0.11.1).
 **The law had been refuted by its own illustration for a day**, and nobody reading it had reason to
 multiply out the first column. The question that found it was not about the law at all.
 
@@ -585,15 +595,15 @@ than from memory.
 *Anything here you want pursued becomes a revision, not a chat reply.*
 
 - **The coefficient in (4.1).** One backward Euler step on $\varphi' = t$ predicts $h^2/2$, so the
-  measured ratios should be $0.5$; they are $0.75$ and $0.98$, and not equal to each other. The
-  shape of the law is confirmed, the constant is not.
-- **Why tightening the tolerance from $10^{-9}$ to $10^{-12}$ *lowers* the peak BDF order**, from 5
-  to 4.
-- Why the solver starts at order 1 rather than the order it intends to use.
+  measured ratios should be $0.5$; on 0.11.1 they are $0.75$ in three rows and $0.71$ in the
+  loosest. The shape of the law is confirmed, the constant is not.
+- Why the solver starts at order 1 rather than the order it intends to use, and why on 0.11.1 it
+  stays there for three steps ($h_0$, $h_0$, $2h_0$) where 0.10.4 stayed for one.
 - What BDF actually computes per step, which §4 only gestures at. That is lecture 3's, unless you
   want it sooner.
-- Why `BouncingBall`'s last step lands on $t_{\text{end}}$ exactly while `SingleInertia`'s overruns
-  it by 2.36 %. Small steps explain *little* overshoot, not *none*.
+- *(Two questions closed by a change in Rumoca rather than an answer: the peak order no longer
+  drops as the tolerance tightens, and `SingleInertia`'s last step no longer overruns
+  $t_{\text{end}}$; since 0.10.4 it lands on it exactly, as `BouncingBall`'s does.)*
 
 ---
 
@@ -709,7 +719,7 @@ same afternoon, so the feature exists and this section is now instructions rathe
 decimal places**, and the diagnostics plot reports the step it is nearest:
 
 ```
-step 0 of 34
+step 0 of 33
 t = 0.000100
 order = 1
 h (this step) = 1.000e-4
@@ -719,12 +729,12 @@ h (this step) = 1.000e-4
 on two lines — correct on 0.9.20, where the recorded `h` was the size chosen for the step about to
 be taken, and misleading on 0.10.4, where it is the step just completed. See §4.)*
 
-**That is §4's first table row, readable directly.** Hover the next few points and the `order = 1`
-becomes `order = 2` and stays there — which is §4's entire explanation of the frozen offset,
+**That is §4's first table row, readable directly.** Hover the next few points: after three
+steps the `order = 1` becomes `order = 2` and stays there — which is §4's entire explanation of the frozen offset,
 confirmed by you rather than asserted by me.
 
-On the trajectory plot, hovering `phi` near $t = 1$ gives `0.500000009801` against an exact
-$0.5$ — the `9.801e-9` of §4, at a precision that shows it.
+On the trajectory plot, hovering `phi` near $t = 1$ gives `0.500000045188` against an exact
+$0.5$ — the `4.519e-8` of §4, at a precision that shows it.
 
 > **Why this needed building at all, because the failure is instructive.** The tooltips were
 > always there. `egui_plot`'s default formatter rounds to **three decimal places**, so a step of

@@ -66,7 +66,7 @@ different parameter. The Instantiate chapter's *Parts that do not exist* shows o
 by comparing names like `R.v`. The
 [`InstanceId`](<code:crates/rumoca-core/src/ir_primitives.rs#pub struct InstanceId>) comment
 says ids are carried through Flat "so phase boundaries never reconstruct occurrence identity
-from rendered names." `R.v` is how the variable is written; instance 18 is what it is.
+from rendered names." `R.v` is how the variable is written; instance 20 is what it is.
 
 </details>
 

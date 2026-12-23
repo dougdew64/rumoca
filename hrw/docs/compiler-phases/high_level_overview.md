@@ -188,8 +188,10 @@ Full treatment: [parsing_and_ast.md](phase1_parsing_and_ast/parsing_and_ast.md).
 
 Resolution turns string-based name references in the AST into stable integer
 **`DefId`s** and builds the **scope tree** that encodes which names are visible
-where. Builtins (`Real`, `Integer`, `Boolean`, `der`, `sin`, …) receive the
-lowest DefIds so `id < BUILTIN_CUTOFF` is an O(1) builtin check. Resolution
+where. Since 0.11.1 a DefId is derived from what the declaration is (its kind
+and qualified name), so the same declaration gets the same id in every session;
+builtins (`Real`, `Integer`, `Boolean`, `der`, `sin`, …) are recognised by
+membership in a set rather than by a low-number cutoff. Resolution
 also processes `import` statements, follows `extends` clauses to bring inherited
 members into scope, and detects inheritance cycles. The output is a
 `ResolvedTree` — the same AST with every reference annotated by its DefId and

@@ -32,9 +32,9 @@
       "path": [
         "storage",
         "variables",
-        8
+        10
       ],
-      "text": "**DAE construction files `R.v` as variable 8**, with role `algebraic`: it is not a state, so the solver finds it from the equations at each instant rather than integrating it."
+      "text": "**DAE construction files `R.v` as variable 10**, with role `algebraic`: it is not a state, so the solver finds it from the equations at each instant rather than integrating it."
     },
     {
       "stage": "dae",
@@ -46,7 +46,7 @@
         "coordinate",
         "algebraic"
       ],
-      "text": "**From here on, the DAE refers to it by that number.** In the DAE's expressions, `{\"algebraic\": 8}` means `R.v`; the equations no longer spell its name.\n\n*Find variable* counts these references, which is why the DAE shows 4 found for `R.v`."
+      "text": "**From here on, the DAE refers to it by that number.** In the DAE's expressions, `{\"algebraic\": 10}` means `R.v`; the equations no longer spell its name.\n\n*Find variable* counts these references, which is why the DAE shows 4 found for `R.v`."
     },
     {
       "stage": "structural",

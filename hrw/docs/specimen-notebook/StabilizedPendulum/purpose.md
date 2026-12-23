@@ -73,11 +73,13 @@ same physics solved two ways, and the numbers separate them cleanly:
 | | this model — Baumgarte, by hand | `CartesianPendulum` — formal-derivative basis |
 |---|---|---|
 | integrated states | 4 | **2** |
-| `\|x² + y² − L²\|`, final sample | 1.3e-06 | **round-off** (`0.0`) |
+| `\|x² + y² − L²\|`, final sample | 2.0e-06 | **round-off** (`0.0`) |
 | `lambda` peak | 29.4300 | 29.4301 |
 
-*(Re-measured on v0.11.0, 2026-11-28, from each trace's final `x` and `y` and `lambda.max`. On
-v0.10.4 the rows read 2.9e-06 / 4.6e-12 and 29.4301 / 29.4303.)*
+*(Re-measured on v0.11.1, 2026-12-23, from each trace's final `x` and `y` and `lambda.max`:
+`x` = 0.7935695, `y` = −0.6084779, so the residual is 1.98e-06. The v0.11.0 measurement of
+2026-11-28 wrote 1.3e-06 for the same trace values, which was a miscalculation. On v0.10.4 the
+rows read 2.9e-06 / 4.6e-12 and 29.4301 / 29.4303.)*
 
 **Many orders of magnitude, and both get the physics right.** Damping a constraint violation keeps
 it small; integrating only two independent coordinates and reconstructing the rest leaves the
