@@ -449,7 +449,8 @@ const USING_HRW: [(&str, &str); 8] = [
         "Take a walk",
         "The Walk row above the source lists the walks written for this model, and writes \
          new ones: a model walk, about the model itself, or a walk through the run to the \
-         stop time shown. A model walk opens by itself when the model is opened. \u{25c0} \
+         stop time shown; one already written can be written again, and the new one replaces it once it \
+         has passed. A model walk opens by itself when the model is opened. \u{25c0} \
          and \u{25b6} step through a walk, and its links light what it talks about.",
     ),
     (

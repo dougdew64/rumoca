@@ -14,6 +14,10 @@ use std::time::Duration;
 use super::*;
 use hrw::walk_writer::{self, Job};
 
+/// Added to the status line when a walk is written again.
+const REPLACES: &str = " It replaces the walk written before once it has passed; until then \
+     that one stays.";
+
 /// What the status line says when a written walk opens: how far it was checked, and what
 /// was not proven.
 pub const WRITTEN_NOTE: &str = "Walk written by Claude and reread by a second pass. Its \
@@ -51,6 +55,29 @@ impl HrwWindow {
     /// **Write a walk for the model and run on screen**, or open the one written before.
     /// With no run yet, the run is made first and the walk asked for when it ends.
     pub fn write_walk(&mut self, cx: &mut Context<Self>) {
+        self.write_run_walk(false, cx);
+    }
+
+    /// **Write the run's walk again** (Doug, 2026-12-23): a new walk replaces the one
+    /// written for this run, once it has passed; until then the old one stays.
+    pub fn write_walk_again(&mut self, cx: &mut Context<Self>) {
+        self.write_run_walk(true, cx);
+    }
+
+    /// Whether a walk is written for the run on screen, made with the settings shown: the
+    /// chooser then offers to write it again.
+    pub(super) fn run_walk_written(&self) -> bool {
+        self.session.ran_with_current_settings()
+            && self.walk_job_on_screen().is_some_and(|job| job.done())
+    }
+
+    /// Whether a model walk is written for the model's text as it is.
+    pub(super) fn model_walk_written(&self) -> bool {
+        self.model_walk_job_on_screen()
+            .is_some_and(|job| job.done())
+    }
+
+    fn write_run_walk(&mut self, again: bool, cx: &mut Context<Self>) {
         cx.notify();
         let Some(compiled) = self
             .session
@@ -88,7 +115,7 @@ impl HrwWindow {
         let Some(job) = self.walk_job_on_screen() else {
             return;
         };
-        if job.done() {
+        if job.done() && !again {
             self.open_walk(job.walk_file(), cx);
             self.notice = Some(format!(
                 "The walk written earlier for this run. {WRITTEN_NOTE}"
@@ -127,17 +154,28 @@ impl HrwWindow {
         let t_end = ran.result.as_ref().map_or(0.0, |run| run.t_end);
         self.notice = Some(format!(
             "Claude is writing a walk about {name}\u{2019}s run to t = {t_end} s, in the \
-             background. It takes a few minutes and opens here when ready."
+             background. It takes a few minutes and opens here when ready.{}",
+            if again { REPLACES } else { "" }
         ));
         let data = move || compiled.walk_job_data(source.as_deref(), &ran);
         let source = self.session.source_text().map(str::to_owned);
-        self.start_writing(job, name, data, source, t_end, writer, checker, cx);
+        self.start_writing(job, again, name, data, source, t_end, writer, checker, cx);
     }
 
     /// **Write a model walk of the model on screen** (2026-12-23), or open the one written
     /// for its text before. It needs a compile and no run: a model walk is about what the
     /// model says, and is checked against the compile (`param` marks, source quotes).
     pub fn write_model_walk(&mut self, cx: &mut Context<Self>) {
+        self.write_the_model_walk(false, cx);
+    }
+
+    /// **Write the model walk again**: a new one replaces the one written for this text,
+    /// once it has passed.
+    pub fn write_model_walk_again(&mut self, cx: &mut Context<Self>) {
+        self.write_the_model_walk(true, cx);
+    }
+
+    fn write_the_model_walk(&mut self, again: bool, cx: &mut Context<Self>) {
         cx.notify();
         let Some(compiled) = self
             .session
@@ -154,7 +192,7 @@ impl HrwWindow {
         let Some(job) = self.model_walk_job_on_screen() else {
             return;
         };
-        if job.done() {
+        if job.done() && !again {
             self.open_walk(job.walk_file(), cx);
             self.notice = Some(format!(
                 "The model walk written earlier for this text. {WRITTEN_NOTE}"
@@ -187,12 +225,13 @@ impl HrwWindow {
         hrw::diagnostics::record_action("write-model-walk", name.clone());
         self.notice = Some(format!(
             "Claude is writing a model walk of {name}, in the background. It takes a few \
-             minutes and opens here when ready."
+             minutes and opens here when ready.{}",
+            if again { REPLACES } else { "" }
         ));
         let source = self.session.source_text().map(str::to_owned);
         let for_data = source.clone();
         let data = move || compiled.model_walk_data(for_data.as_deref());
-        self.start_writing(job, name, data, source, 0.0, writer, checker, cx);
+        self.start_writing(job, again, name, data, source, 0.0, writer, checker, cx);
     }
 
     /// The model walk job for the model on screen: `None` without a finished compile.
@@ -217,11 +256,14 @@ impl HrwWindow {
 
     /// **Start writing a prepared job's walk** on a thread of its own (the writing blocks for
     /// minutes, so not one of GPUI's background threads), and open it when it is done.
-    /// `data` makes the report data the walk is written from, on that thread.
+    /// `data` makes the report data the walk is written from, on that thread. Written
+    /// `again`, it is written beside the old walk and replaces it only when it has passed
+    /// (`Job::staged`), so a rewrite that fails leaves the old walk as it was.
     #[allow(clippy::too_many_arguments)]
     fn start_writing(
         &mut self,
         job: Job,
+        again: bool,
         name: String,
         data: impl FnOnce() -> Value + Send + 'static,
         source: Option<String>,
@@ -236,9 +278,17 @@ impl HrwWindow {
         let thread_job = job.clone();
         std::thread::spawn(move || {
             let data = data();
-            let written = thread_job
+            let into = if again {
+                thread_job.staged()
+            } else {
+                thread_job.clone()
+            };
+            let mut written = into
                 .prepare(&data, source.as_deref(), t_end)
-                .and_then(|()| walk_writer::write(&thread_job, &writer, &checker));
+                .and_then(|()| walk_writer::write(&into, &writer, &checker));
+            if again && written.is_ok() {
+                written = thread_job.replace_with(&into);
+            }
             if let Ok(mut slot) = slot.lock() {
                 *slot = Some(written);
             }
