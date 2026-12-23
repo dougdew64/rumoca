@@ -1524,7 +1524,7 @@ pub struct View<'a> {
     /// The sub-view within the current stage, when the stage has sub-tabs
     /// (Structural and Flatten do; the generic tree stages do not).
     pub stage_view: Option<&'a str>,
-    /// Which left-panel tab, Source or Purpose; `None` when the left panel is hidden.
+    /// Which left-panel tab, Source or Model; `None` when the left panel is hidden.
     pub specimen_detail: Option<&'a str>,
     /// True when the Log pane has replaced the stage view.
     pub viewing_log: bool,

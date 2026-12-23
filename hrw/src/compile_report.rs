@@ -1623,7 +1623,14 @@ pub fn check_walk(
     }
     // What the prose's marks are resolved against (`walk_marks`): the run, and the
     // source's lines.
-    let run = crate::walk_marks::Run::from_report(simulation);
+    // With no run, an empty one, so a model walk's `param` marks still read the compile;
+    // a plot stop still needs a real run (`plot_stop`).
+    let flatten = stage_in(data, "flatten").map_or(&serde_json::Value::Null, |s| &s["value"]);
+    let run = Some(
+        crate::walk_marks::Run::from_report(simulation)
+            .unwrap_or_else(crate::walk_marks::Run::empty)
+            .with_parameters(flatten),
+    );
     let source: Option<Vec<String>> = data["source_panel"]["lines"].as_array().map(|lines| {
         lines
             .iter()
@@ -1756,7 +1763,9 @@ fn plot_stop(stop: &WalkStop, run: Option<&crate::walk_marks::Run>) -> Result<Ch
     if !stop.path.is_empty() || stop.tree.is_some() {
         return Err("a plot stop has no `path` or `tree`".to_owned());
     }
-    let run = run.ok_or("the report has no successful run to plot")?;
+    let run = run
+        .filter(|run| run.simulated())
+        .ok_or("the report has no successful run to plot")?;
     let (start, end) = run.span().ok_or("the run has no samples")?;
     if plot.show.is_empty() {
         return Err("a plot stop shows at least one curve".to_owned());
@@ -3770,6 +3779,49 @@ pub(crate) mod tests {
         let mut data = report_data("M", "M.mo", &stages, &names);
         data["report_id"] = serde_json::json!("M@1");
         data
+    }
+
+    /// **A model walk reads parameters from the compile, with no run** (2026-12-23):
+    /// `param(NAME)` is the literal Flatten recorded, following a binding that names
+    /// another variable; an expression is refused, not evaluated; a plot stop still needs a
+    /// run.
+    #[test]
+    fn a_model_walk_reads_parameters_from_the_compile() {
+        let lit = |v: f64| serde_json::json!({ "Literal": { "value": { "Real": v } } });
+        let stages = StageBundle {
+            flatten: Stage::ok(serde_json::json!({
+                "variables": {
+                    "core.beta": { "binding": lit(0.0048) },
+                    "core.kin.beta": { "binding": { "VarRef": { "name": { "name": "core.beta" } } } },
+                    "core.two_beta": { "binding": { "Binary": { "op": "Mul" } } },
+                },
+                "equations": []
+            })),
+            ..Default::default()
+        };
+        let data = report_data("M", "M.mo", &stages, &[]);
+        let walk = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": ["variables", "core.kin.beta"],
+              "text": "beta is {{param(core.kin.beta):.4}}, read through core.beta." },
+        ]));
+        let stops = check_walk(&data, &serde_json::Value::Null, &walk, ProseForm::Markdown)
+            .expect("a parameter needs no run");
+        assert_eq!(stops[0].prose, "beta is 0.0048, read through core.beta.");
+        let bad = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": ["variables", "core.beta"],
+              "text": "{{param(core.two_beta)}} {{param(core.gone)}} {{max(x)}}" },
+            { "stage": "simulation", "plot": { "show": ["x"] }, "text": "a" },
+        ]));
+        let error =
+            check_walk(&data, &serde_json::Value::Null, &bad, ProseForm::Markdown).unwrap_err();
+        for says in [
+            "is an expression, not a number",
+            "no variable `core.gone` in Flatten",
+            "the report has no successful run",
+            "stop 2: the report has no successful run to plot",
+        ] {
+            assert!(error.contains(says), "{says}\nin:\n{error}");
+        }
     }
 
     /// **Following data says where each variable is named, stage by stage, and

@@ -67,6 +67,34 @@ pub fn key(model: &str, source_text: Option<&str>, t_end: f64, tolerance: Option
     format!("{hash:016x}")
 }
 
+/// **What a walk is about** (Doug, 2026-12-23).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WalkKind {
+    /// What happened in one run: the curves, the events, the solver.
+    Simulation,
+    /// What the model says, why, and where each part comes from: its structure, its
+    /// equations, its parameters and their sources, its assumptions. Needs no run.
+    Model,
+}
+
+impl WalkKind {
+    /// As `job.json` records it.
+    pub fn word(self) -> &'static str {
+        match self {
+            WalkKind::Simulation => "simulation",
+            WalkKind::Model => "model",
+        }
+    }
+
+    fn from_word(word: &str) -> Self {
+        if word == "model" {
+            WalkKind::Model
+        } else {
+            WalkKind::Simulation
+        }
+    }
+}
+
 /// One walk to be written, or already written: its job folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Job {
@@ -76,6 +104,7 @@ pub struct Job {
     /// The model's file, when it has one: its project is what the writer may read for
     /// what the model is *for* ([`Job::project`]).
     pub model_file: Option<PathBuf>,
+    pub kind: WalkKind,
 }
 
 impl Job {
@@ -97,6 +126,24 @@ impl Job {
             key,
             dir,
             model_file: None,
+            kind: WalkKind::Simulation,
+        }
+    }
+
+    /// **The job for a model walk**: keyed by the model's name and text alone, since it is
+    /// about no run, in `written/<Model>-model-<key>/`.
+    pub fn model_walk(bridge: &Path, model: &str, source_text: Option<&str>) -> Self {
+        let key = key(&format!("{model}\u{0}model"), source_text, 0.0, None);
+        let dir = bridge
+            .join("walks")
+            .join(WRITTEN)
+            .join(format!("{model}-model-{key}"));
+        Self {
+            model: model.to_owned(),
+            key,
+            dir,
+            model_file: None,
+            kind: WalkKind::Model,
         }
     }
 
@@ -161,6 +208,7 @@ impl Job {
         }
         let job = serde_json::json!({
             "model": self.model,
+            "kind": self.kind.word(),
             "key": self.key,
             "t_end": t_end,
             "has_source": source_text.is_some(),
@@ -267,6 +315,63 @@ pub fn fit(walk_file: &Path, model: &str, source_text: Option<&str>) -> Fit {
     }
 }
 
+/// **A walk written for a model, found on disk**: its file, its kind, its title, and
+/// whether it was written for the model's text as it is now.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WrittenWalk {
+    pub file: PathBuf,
+    pub kind: WalkKind,
+    pub title: String,
+    /// The run's stop time, for a simulation walk.
+    pub t_end: Option<f64>,
+    pub current: bool,
+}
+
+/// **The finished walks written for `model`** under the bridge folder: every job folder
+/// whose `job.json` names the model and which is done (`done.json`), model walks first,
+/// then the newest. `source_text` is the model's text now, to tell a current walk from one
+/// written before an edit ([`fit`]).
+pub fn written_walks(bridge: &Path, model: &str, source_text: Option<&str>) -> Vec<WrittenWalk> {
+    let root = bridge.join("walks").join(WRITTEN);
+    let Ok(entries) = std::fs::read_dir(&root) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(std::time::SystemTime, WrittenWalk)> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let dir = entry.path();
+            let job: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(dir.join("job.json")).ok()?).ok()?;
+            if job["model"].as_str() != Some(model) || !dir.join("done.json").is_file() {
+                return None;
+            }
+            let file = dir.join("walk.json");
+            let walk = read_walk(&file).ok()?;
+            let when = std::fs::metadata(dir.join("done.json"))
+                .and_then(|m| m.modified())
+                .ok()?;
+            let kind = WalkKind::from_word(job["kind"].as_str().unwrap_or_default());
+            let current = fit(&file, model, source_text) == Fit::Fits;
+            let walk = WrittenWalk {
+                file,
+                kind,
+                title: walk.title,
+                t_end: (kind == WalkKind::Simulation)
+                    .then(|| job["t_end"].as_f64())
+                    .flatten(),
+                current,
+            };
+            Some((when, walk))
+        })
+        .collect();
+    found.sort_by(|(a_when, a), (b_when, b)| {
+        (a.kind != WalkKind::Model)
+            .cmp(&(b.kind != WalkKind::Model))
+            .then(b_when.cmp(a_when))
+    });
+    found.into_iter().map(|(_, walk)| walk).collect()
+}
+
 /// What writes the walks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Writer {
@@ -367,14 +472,20 @@ impl Pass {
             ),
             _ => String::new(),
         };
-        match self {
-            Pass::Write => format!(
+        match (self, job.kind) {
+            (Pass::Write, WalkKind::Model) => format!(
+                "Write a model walk for the model in the job folder {dir}, following {guide} \
+                 (read it first, all of it, and its section *Model walks* most closely).\
+                 {project} Write the walk to {dir}/walk.json and run `{check}` until it \
+                 passes. Change no other file. End with one line saying what the walk is about."
+            ),
+            (Pass::Write, WalkKind::Simulation) => format!(
                 "Write a walk-through for the run in the job folder {dir}, following {guide} \
                  (read it first, all of it).{project} Write the walk to {dir}/walk.json and run \
                  `{check}` until it passes. Change no other file. End with one line saying \
                  what the walk is about."
             ),
-            Pass::Review => format!(
+            (Pass::Review, _) => format!(
                 "Review the walk-through {dir}/walk.json, following the section *The review \
                  pass* of {guide} (read the whole guide first).{project} Check every sentence \
                  against {dir}/report.json and {dir}/source.mo, and every story against the \
@@ -552,6 +663,54 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// **A model walk is a job of its own kind** (2026-12-23): keyed by the model and its
+    /// text alone, in its own folder, recorded as `"kind": "model"`, and asked for with the
+    /// guide's *Model walks*. The model's finished walks are listed model walks first, each
+    /// saying whether it was written for the text as it is now; another model's, and an
+    /// unfinished one, are not listed.
+    #[test]
+    fn model_walks_are_their_own_kind_and_are_listed() {
+        let bridge = std::env::temp_dir().join(format!("hrw-walk-kinds-{}", std::process::id()));
+        let text = "model Night end Night;";
+        let model = Job::model_walk(&bridge, "Night", Some(text));
+        let run = Job::new(&bridge, "Night", Some(text), 50.0, None);
+        assert_ne!(model.dir, run.dir, "a model walk is not the run's");
+        assert!(model.dir.ends_with(format!("Night-model-{}", model.key)));
+        assert_eq!(
+            Job::model_walk(&bridge, "Night", Some(text)).dir,
+            model.dir,
+            "the same model and text, the same job"
+        );
+        let prompt = Pass::Write.prompt(&model, Path::new("check"));
+        assert!(prompt.contains("Model walks"), "{prompt}");
+        let data = serde_json::json!({});
+        let walk = |title: &str| serde_json::json!({ "title": title, "stops": [] }).to_string();
+        for (job, title) in [(&model, "What Night is"), (&run, "The last fifty seconds")] {
+            job.prepare(&data, Some(text), 50.0).unwrap();
+            std::fs::write(job.walk_file(), walk(title)).unwrap();
+            std::fs::write(job.dir.join("done.json"), "{}").unwrap();
+        }
+        let unfinished = Job::new(&bridge, "Night", Some(text), 2.0, None);
+        unfinished.prepare(&data, Some(text), 2.0).unwrap();
+        let other = Job::new(&bridge, "Day", Some("model Day end Day;"), 50.0, None);
+        other.prepare(&data, None, 50.0).unwrap();
+        std::fs::write(other.walk_file(), walk("Day")).unwrap();
+        std::fs::write(other.dir.join("done.json"), "{}").unwrap();
+
+        let listed = written_walks(&bridge, "Night", Some(text));
+        let titles: Vec<&str> = listed.iter().map(|w| w.title.as_str()).collect();
+        assert_eq!(titles, ["What Night is", "The last fifty seconds"]);
+        assert_eq!(listed[0].kind, WalkKind::Model);
+        assert_eq!(listed[1].t_end, Some(50.0));
+        assert!(listed.iter().all(|w| w.current));
+        let edited = written_walks(&bridge, "Night", Some("model Night Real x; end Night;"));
+        assert!(
+            edited.iter().all(|w| !w.current),
+            "written for the old text"
+        );
+        let _ = std::fs::remove_dir_all(&bridge);
+    }
+
     /// **The writer may read the model's project, and write only its job folder.** The
     /// project is the git repository holding the model (HCF for `Night`), so a walk can
     /// choose its stops from what the model is for, and its stories can cite the files
@@ -691,6 +850,7 @@ mod tests {
             key: String::new(),
             dir,
             model_file: None,
+            kind: WalkKind::Simulation,
         };
         let checker = Path::new(env!("CARGO_MANIFEST_DIR")).join("gpui/target/debug/hrw-gpui");
         let writer = find_writer().expect("a writer");

@@ -118,20 +118,119 @@ impl HrwWindow {
             }
         };
         hrw::diagnostics::record_action("write-walk", name.clone());
-        self.walks_writing.push(job.key.clone());
         let source = self.session.source_text().map(str::to_owned);
         let t_end = ran.result.as_ref().map_or(0.0, |run| run.t_end);
         self.notice = Some(format!(
             "Claude is writing a walk about {name}\u{2019}s run to t = {t_end} s, in the \
              background. It takes a few minutes and opens here when ready."
         ));
-        // The writing blocks for minutes, so it gets a thread of its own rather than one of
-        // GPUI's background threads; its result is collected below.
+        let data = move || compiled.walk_job_data(source.as_deref(), &ran);
+        let source = self.session.source_text().map(str::to_owned);
+        self.start_writing(job, name, data, source, t_end, writer, checker, cx);
+    }
+
+    /// **Write a model walk of the model on screen** (2026-12-23), or open the one written
+    /// for its text before. It needs a compile and no run: a model walk is about what the
+    /// model says, and is checked against the compile (`param` marks, source quotes).
+    pub fn write_model_walk(&mut self, cx: &mut Context<Self>) {
+        cx.notify();
+        let Some(compiled) = self
+            .session
+            .compiled
+            .clone()
+            .filter(|c| !self.session.compiling && c.model.is_some())
+        else {
+            self.notice = Some(
+                "Nothing to walk through: load a model and let it finish compiling".to_owned(),
+            );
+            return;
+        };
+        let name = compiled.name();
+        let Some(job) = self.model_walk_job_on_screen() else {
+            return;
+        };
+        if job.done() {
+            self.open_walk(job.walk_file(), cx);
+            self.notice = Some(format!(
+                "The model walk written earlier for this text. {WRITTEN_NOTE}"
+            ));
+            return;
+        }
+        if self.walks_writing.contains(&job.key) {
+            self.notice = Some(format!(
+                "A model walk of {name} is being written; it opens here when ready"
+            ));
+            return;
+        }
+        let found = match self.walk_writer.clone() {
+            Some((writer, _)) => Ok(writer),
+            None => walk_writer::find_writer(),
+        };
+        let (writer, checker) = match (found, std::env::current_exe()) {
+            (Ok(writer), Ok(exe)) => (writer, exe),
+            (Err(problem), _) => {
+                self.notice = Some(problem);
+                return;
+            }
+            (_, Err(problem)) => {
+                self.notice = Some(format!(
+                    "No walk: this program cannot find itself: {problem}"
+                ));
+                return;
+            }
+        };
+        hrw::diagnostics::record_action("write-model-walk", name.clone());
+        self.notice = Some(format!(
+            "Claude is writing a model walk of {name}, in the background. It takes a few \
+             minutes and opens here when ready."
+        ));
+        let source = self.session.source_text().map(str::to_owned);
+        let for_data = source.clone();
+        let data = move || compiled.model_walk_data(for_data.as_deref());
+        self.start_writing(job, name, data, source, 0.0, writer, checker, cx);
+    }
+
+    /// The model walk job for the model on screen: `None` without a finished compile.
+    fn model_walk_job_on_screen(&self) -> Option<Job> {
+        let compiled = self
+            .session
+            .compiled
+            .as_ref()
+            .filter(|_| !self.session.compiling)?;
+        let bridge = match &self.walk_writer {
+            Some((_, folder)) => folder.clone(),
+            None => PathBuf::from(bridge::BRIDGE_DIR),
+        };
+        Some(compiled.model_walk_job(&bridge, self.session.source_text()))
+    }
+
+    /// Whether a model walk of the model on screen is being written now.
+    pub fn writing_model_walk(&self) -> bool {
+        self.model_walk_job_on_screen()
+            .is_some_and(|job| self.walks_writing.contains(&job.key))
+    }
+
+    /// **Start writing a prepared job's walk** on a thread of its own (the writing blocks for
+    /// minutes, so not one of GPUI's background threads), and open it when it is done.
+    /// `data` makes the report data the walk is written from, on that thread.
+    #[allow(clippy::too_many_arguments)]
+    fn start_writing(
+        &mut self,
+        job: Job,
+        name: String,
+        data: impl FnOnce() -> Value + Send + 'static,
+        source: Option<String>,
+        t_end: f64,
+        writer: walk_writer::Writer,
+        checker: PathBuf,
+        cx: &mut Context<Self>,
+    ) {
+        self.walks_writing.push(job.key.clone());
         let result: Arc<Mutex<Option<Result<PathBuf, String>>>> = Arc::new(Mutex::new(None));
         let slot = result.clone();
         let thread_job = job.clone();
         std::thread::spawn(move || {
-            let data = compiled.walk_job_data(source.as_deref(), &ran);
+            let data = data();
             let written = thread_job
                 .prepare(&data, source.as_deref(), t_end)
                 .and_then(|()| walk_writer::write(&thread_job, &writer, &checker));
@@ -162,9 +261,14 @@ impl HrwWindow {
         cx: &mut Context<Self>,
     ) {
         self.walks_writing.retain(|key| *key != job.key);
+        // The Model tab lists it from now on.
+        self.read_walks();
         match written {
             Ok(file) => {
-                let on_screen = self.walk_job_on_screen().is_some_and(|j| j.key == job.key);
+                let on_screen = self.walk_job_on_screen().is_some_and(|j| j.key == job.key)
+                    || self
+                        .model_walk_job_on_screen()
+                        .is_some_and(|j| j.key == job.key);
                 if on_screen {
                     self.open_walk(file, cx);
                     self.notice = Some(WRITTEN_NOTE.to_owned());

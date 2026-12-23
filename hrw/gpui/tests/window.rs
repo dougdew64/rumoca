@@ -1986,7 +1986,7 @@ fn a_specimens_purpose_is_beside_its_source() {
     let mut app = app(70);
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
-    click(cx, "tab:left:Purpose");
+    click(cx, "tab:left:Model");
     bounds(cx, "no-purpose");
     open(&view, "BouncingBall", cx);
     inside(cx, "left", "note", "the note");
@@ -2325,7 +2325,7 @@ fn text_is_selected_and_copied() {
     drag(cx, row.origin + point(px(13.0), px(5.0)), row.center());
     let logged = &logged[last];
     assert!(!selected(cx).is_empty() && logged.contains(&selected(cx)));
-    click(cx, "tab:left:Purpose");
+    click(cx, "tab:left:Model");
     let note = bounds(cx, "note").origin;
     drag(
         cx,
@@ -4407,6 +4407,86 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     assert!(
         view.read_with(cx, |w, _| w.walk_state().is_none()),
         "nothing opened"
+    );
+    let _ = std::fs::remove_dir_all(&scratch);
+}
+
+/// **The Model tab writes a model walk, with no run, and lists the model's walks** (Doug,
+/// 2026-12-23). *Write a model walk* starts the writer without simulating; the walk reads a
+/// parameter from the compile (`param`) and quotes a source line; it opens in the walk
+/// panel, and the tab lists it, a click on it opening it again. Must-fire: before, the tab
+/// lists none.
+#[cfg(unix)]
+#[test]
+fn the_model_tab_writes_and_lists_a_model_walk() {
+    use hrw::walk_writer::{WalkKind, Writer};
+    use std::os::unix::fs::PermissionsExt;
+    let mut app = app(115);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    let scratch = std::env::temp_dir().join(format!("hrw-gpui-model-walk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).unwrap();
+    let walk = serde_json::json!({
+        "title": "What the ball is",
+        "stops": [
+            { "stage": "flatten", "path": ["variables", "e"],
+              "text": "The restitution is {{param(e)}}: [[src: reinit(v, -e * pre(v))]]." },
+        ],
+    });
+    std::fs::write(scratch.join("walk.json"), walk.to_string()).unwrap();
+    let stand = scratch.join("writer.sh");
+    std::fs::write(
+        &stand,
+        format!(
+            "#!/bin/sh\ncp \"{}/walk.json\" \"$2/walk.json\"\n",
+            scratch.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&stand, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let jobs = scratch.join("bridge");
+    view.update(cx, |w, _| {
+        w.use_walk_writer(Writer::Stand(stand.clone()), jobs.clone())
+    });
+
+    click(cx, "tab:left:Model");
+    inside(cx, "left", "model-walks", "the walks section");
+    assert!(
+        view.read_with(cx, |w, _| w.model_tab_walks().is_empty()),
+        "none yet"
+    );
+    click(cx, "button:write-model-walk");
+    assert!(
+        view.read_with(cx, |w, _| w.session.run != Run::Going),
+        "a model walk needs no run"
+    );
+    until(cx, "the model walk", |cx| {
+        view.read_with(cx, |w, _| {
+            matches!(w.walk_state(), Some((WalkState::Ready(_), _)))
+        })
+    });
+    let stops = walk_stops(&view, cx);
+    assert!(
+        stops[0].prose.starts_with("The restitution is 0.8"),
+        "{}",
+        stops[0].prose
+    );
+    assert_eq!(
+        view.read_with(cx, |w, _| w.model_tab_walks()),
+        [(WalkKind::Model, "What the ball is".to_owned())]
+    );
+    view.update(cx, |w, cx| w.close_walk(cx));
+    click(cx, "tab:left:Model");
+    click(cx, "model-walk:0");
+    assert!(
+        view.read_with(cx, |w, _| matches!(
+            w.walk_state(),
+            Some((WalkState::Ready(_), _))
+        )),
+        "a click on it opens it again"
     );
     let _ = std::fs::remove_dir_all(&scratch);
 }

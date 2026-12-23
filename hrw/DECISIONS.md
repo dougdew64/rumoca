@@ -7215,3 +7215,20 @@ to HRW for Rumoca-level analysis."*
   (trees, sheet, Flatten, matrices, replays, search, six gold curves), and each stage counts
   a place mentioning any of them once. Typing a name in *Find variable* still follows one,
   as the report page's does.
+
+## 2026-12-23 (evening) — model walks, and the Model tab
+
+- **A model walk teaches the model itself** (Doug: *"the walk writer could teach me about the
+  model itself"*): its purpose, structure, components, parameters and their sources, and its
+  assumptions. It is about no run: its own kind of job (`walk_writer::WalkKind::Model`,
+  `written/<Model>-model-<key>/`, keyed by the model's text), written from the guide's
+  *Model walks* section.
+- **`{{param(NAME)}}`** reads a parameter as Flatten recorded its binding: a literal, or the
+  literal of the variable it names. An expression is refused rather than evaluated, since
+  computing it would be HRW's arithmetic standing in for Rumoca's. A model's comments are
+  quoted with `[[src: …]]`, which is already a checked quote: the text must be on one line.
+- **The Purpose tab became the Model tab**: *Write a model walk*, *Write a walk for the
+  run*, the model's written walks (a click opens one in the walk panel, over the source its
+  links light), then the specimen's purpose note.
+- A `param`-only walk starts no run (`walk_marks::reads_the_run`); found by the Model tab's
+  test, which waited for a run the walk never needed.

@@ -151,6 +151,39 @@ step growing that the data did not show.
 Do not explain the physics of the system in `text` or `why` beyond what the mathematics needs.
 The physics belongs in a stop's `story`, from the model's project, with its sources.
 
+## Model walks
+
+A **model walk** (Doug, 2026-12-23) teaches the model itself: what it is for, how it is built,
+what each part says, where every number comes from, and what it assumes. It is about no run, so
+it has **no plot stops** and reads nothing from `report.json`'s `simulation`. The job folder's
+`job.json` says `"kind": "model"`.
+
+Its stops, top-down:
+
+1. **The question the model answers**: a stop on the whole Flatten stage, with the model's own
+   header quoted by `[[src: …]]` and, where the project has one, a story from its narrative.
+2. **Its structure**: a `tree` stop on Flatten's instance tree, saying what the components are
+   and why there are as many as there are (Night: six copies of one core, one per account).
+3. **Each component that carries the account**, one stop each: its equations as `[[src: …]]`
+   links, what each term means, and the source the physics comes from, as a story.
+4. **The parameters that matter**: each value as `{{param(soviet.beta)}}`, never typed, and where
+   the value comes from, quoted from the comment beside it with `[[src: …]]`, or from the
+   project as a story. A binding that is an expression is not a `param`: quote its line.
+5. **The assumptions and simplifications**, as the model's comments state them, each quoted,
+   with what it costs.
+
+Rules particular to a model walk:
+
+- **Quote, don't paraphrase, what the model says of itself.** A comment quoted with
+  `[[src: …]]` is checked: the text must be on exactly one line of the source. A paraphrase is
+  checked by nothing.
+- **A number is a `param`, or it is quoted.** Never type a parameter's value.
+- **Where the narrative and the model disagree**, say so plainly in a stop, quoting both. That
+  is the most useful thing a model walk can find.
+- Rumoca's own account (`text`, `why`) is how the model is compiled: which stage made a
+  component's equations, what Flatten made of a parameter's binding. Keep it short; the model is
+  the subject.
+
 ## The review pass
 
 A second Claude rereads the finished walk, **as a sceptic, not as its author**. For every sentence:

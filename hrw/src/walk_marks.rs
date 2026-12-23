@@ -23,6 +23,9 @@
 //!     the step covering t, and `min(solver.h, from …)` the least step after a time.
 //!   - `event(N)` — when Rumoca entered Event Mode for the Nth time, counted from 1;
 //!     `event_count` — how many times it did (`MeEventRecord`, the run's `events`).
+//!   - `param(NAME)` — a parameter's value as Flatten recorded its binding: a literal, or
+//!     the literal of the variable it names (2026-12-23, for model walks). Needs no run. A
+//!     binding that is an expression is refused rather than evaluated.
 //!   - `+`, `-`, `*` and `/` between them, products first, and parentheses to group:
 //!     `first(low.rho_dollars >= 1) - 0.1`.
 //! - `[[src: text]]` links the one line of the source holding `text`; a click lights that
@@ -51,6 +54,11 @@ pub struct Run {
     step_orders: Vec<Option<f64>>,
     /// When Rumoca entered Event Mode, in order (`events`).
     events: Vec<f64>,
+    /// Whether this is a run at all: a model walk is checked against the compile alone,
+    /// with an empty run ([`Run::empty`]) that holds only the parameters.
+    simulated: bool,
+    /// Flatten's variables (`with_parameters`), for `param(NAME)`.
+    parameters: serde_json::Map<String, Value>,
 }
 
 /// The solver's step size, read as a variable sampled at each step's start.
@@ -99,12 +107,86 @@ impl Run {
                 .flatten()
                 .filter_map(|e| e["time"].as_f64())
                 .collect(),
+            simulated: true,
+            parameters: serde_json::Map::new(),
         })
+    }
+
+    /// **No run**: what a model walk is checked against when the report has none. A
+    /// mark that reads the run says so; `param` still reads the compile.
+    pub fn empty() -> Self {
+        Self {
+            times: Vec::new(),
+            series: Vec::new(),
+            step_starts: Vec::new(),
+            step_sizes: Vec::new(),
+            step_orders: Vec::new(),
+            events: Vec::new(),
+            simulated: false,
+            parameters: serde_json::Map::new(),
+        }
+    }
+
+    /// Whether this is a successful run, rather than [`Run::empty`].
+    pub fn simulated(&self) -> bool {
+        self.simulated
+    }
+
+    /// **The parameters `param(NAME)` reads**: Flatten's variables, from the stage's value
+    /// in the report (`variables`, each with Rumoca's `binding`).
+    pub fn with_parameters(mut self, flatten: &Value) -> Self {
+        if let Some(variables) = flatten["variables"].as_object() {
+            self.parameters = variables.clone();
+        }
+        self
+    }
+
+    /// **A parameter's value, as Rumoca recorded it**: the variable's binding in Flatten,
+    /// when it is a literal number (`Literal` `Real`, `Integer`, or `Boolean` as 1 or 0),
+    /// following a binding that names another variable (`soviet.kin.beta = soviet.beta`) to
+    /// that one's. **Nothing is evaluated**: a binding that is an expression is refused,
+    /// since computing it would be HRW's arithmetic standing in for Rumoca's.
+    fn parameter(&self, name: &str) -> Result<f64, String> {
+        let mut at = name.to_owned();
+        for _ in 0..32 {
+            let Some(variable) = self.parameters.get(&at) else {
+                return Err(format!("param({name}): no variable `{at}` in Flatten"));
+            };
+            let binding = &variable["binding"];
+            let literal = &binding["Literal"]["value"];
+            if let Some(n) = literal["Real"]
+                .as_f64()
+                .or_else(|| literal["Integer"].as_f64())
+            {
+                return Ok(n);
+            }
+            if let Some(b) = literal["Boolean"].as_bool() {
+                return Ok(f64::from(u8::from(b)));
+            }
+            match binding["VarRef"]["name"]["name"].as_str() {
+                Some(next) => at = next.to_owned(),
+                None if binding.is_null() => {
+                    return Err(format!("param({name}): `{at}` has no binding in Flatten"));
+                }
+                None => {
+                    return Err(format!(
+                        "param({name}): `{at}`'s binding is an expression, not a number; \
+                         quote its line with [[src: …]] instead"
+                    ));
+                }
+            }
+        }
+        Err(format!(
+            "param({name}): its bindings name each other in a ring"
+        ))
     }
 
     /// A variable's sample times and samples, by its exact name: a trajectory, or the
     /// solver's [`SOLVER_H`] and [`SOLVER_ORDER`], sampled at each step's start.
     fn samples(&self, name: &str) -> Result<(&[f64], &[Option<f64>]), String> {
+        if !self.simulated {
+            return Err(format!("`{name}`: the report has no successful run"));
+        }
         if name == SOLVER_H || name == SOLVER_ORDER {
             if self.step_starts.is_empty() {
                 return Err(format!(
@@ -312,9 +394,15 @@ impl Reader<'_> {
                         .ok_or_else(|| format!("event({n}): the run has {count} events"))
                 }
                 "first" | "max" | "min" | "tmax" | "tmin" | "at" => self.call(&name),
+                "param" => {
+                    self.expect(&Token::Open, "`(` after `param`")?;
+                    let variable = self.name("a parameter")?;
+                    self.expect(&Token::Close, "`)`")?;
+                    self.run.parameter(&variable)
+                }
                 other => Err(format!(
                     "`{other}` is not a function: first, max, min, tmax, tmin, at, event, \
-                     event_count, start, end"
+                     event_count, param, start, end"
                 )),
             },
             _ => Err("expected a number or a function".to_owned()),
@@ -406,6 +494,33 @@ struct Options {
     from: Option<f64>,
     to: Option<f64>,
     after: Option<f64>,
+}
+
+/// **Whether a text's marks read the run**: any `{{…}}` other than numbers and `param(…)`,
+/// which reads the compile. The window starts a run for a walk that reads one, and must not
+/// for a model walk that only quotes parameters (2026-12-23: it waited for ever for a run).
+pub fn reads_the_run(text: &str) -> bool {
+    let mut rest = text;
+    while let Some(start) = rest.find("{{") {
+        let after = &rest[start + 2..];
+        let Some(end) = after.find("}}") else {
+            return false;
+        };
+        let expression = after[..end].split(':').next().unwrap_or_default();
+        // Take each `param(…)` out; anything else with a letter in it is a run's.
+        let mut left = expression.to_owned();
+        while let Some(at) = left.find("param(") {
+            match left[at..].find(')') {
+                Some(close) => left.replace_range(at..at + close + 1, ""),
+                None => break,
+            }
+        }
+        if left.chars().any(char::is_alphabetic) {
+            return true;
+        }
+        rest = &after[end + 2..];
+    }
+    false
 }
 
 /// The value of an expression over the run.
@@ -766,6 +881,19 @@ mod tests {
         );
         let problems = render_markdown("[[src: nowhere]]", Some(&run()), Some(&source), None);
         assert!(problems.is_err(), "a failed mark refuses the markdown too");
+    }
+
+    /// A `param` mark reads the compile, so a text with only those needs no run; any other
+    /// function, or `start`/`end`, does.
+    #[test]
+    fn only_a_mark_on_the_run_needs_a_run() {
+        assert!(!reads_the_run(
+            "beta is {{param(core.beta):.4}} and {{2 * 3}}"
+        ));
+        assert!(!reads_the_run("no marks at all, [[src: x = 1]]"));
+        assert!(reads_the_run("{{param(k)}} then {{first(h <= 0)}}"));
+        assert!(reads_the_run("{{end - param(t_button)}}"));
+        assert!(reads_the_run("{{event_count}}"));
     }
 
     /// Every mark that cannot be resolved is named, all at once.
