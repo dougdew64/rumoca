@@ -711,7 +711,7 @@ function registerReportCommand(
 }
 
 /**
- * Open the reports live HRW exports. *File → Export compilation report* writes
+ * Open the reports live HRW exports. *File → Export report* writes
  * the compile on screen to a page and then `report-open-request.json`; this
  * shows the page in the same kind of tab the right-click command uses, and
  * always replies in `report-open-ack.json`, because HRW reports a request

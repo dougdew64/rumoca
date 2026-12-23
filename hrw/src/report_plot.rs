@@ -38,7 +38,7 @@ pub const PLOT_CSS: &str = r#"
 .sim .sim-plot path.curve { fill: none; }
 .sim .sim-plot path.dashed { stroke-dasharray: 3 2; }
 .sim .sim-plot .moment-label { font: 11px system-ui, sans-serif; }
-.sim .sim-plot .moment-backing { fill: var(--vscode-editor-background, Canvas); }
+.sim .sim-plot .moment-backing { fill: var(--page-bg); }
 .sim .sim-events { display: inline-flex; gap: 0.3rem; align-items: center; cursor: pointer; font-size: 0.9em; }
 .sim .sim-tip { position: absolute; z-index: 3; padding: 4px 8px; border-radius: 4px; pointer-events: none; white-space: pre;
   font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace);

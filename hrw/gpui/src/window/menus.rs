@@ -234,7 +234,7 @@ impl HrwWindow {
         ));
         file.push(Self::entry(
             "export-report",
-            "Export compilation report",
+            "Export report",
             None,
             self.session.compiled.is_some() && !self.session.compiling,
             |this, _, cx| this.export_report(cx),

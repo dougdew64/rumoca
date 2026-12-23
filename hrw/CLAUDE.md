@@ -648,7 +648,7 @@ the next phase touches — is procedure and lives there.
 > renders a static view, and Doug still verifies interaction inside the VS Code webview.
 > **Doug's decisions of 2026-12-03 narrow this to the ramp-up period** (`DECISIONS.md`,
 > *live HRW stays egui; the Question Bar stays*): after ramp-up live HRW, in its window, is his main
-> tool, with *File → Export compilation report* for long discussions and the **Question Bar
+> tool, with *File → Export report* for long discussions and the **Question Bar
 > kept** for single questions. A view that exists in both is drawn twice but **computed once,
 > in shared Rust**. Following works like the report's *Find variable* and is not context
 > data. Export never recompiles; the report page gathers items and the question is typed in chat.

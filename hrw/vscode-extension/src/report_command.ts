@@ -122,7 +122,7 @@ export function wasDelivered(seen: unknown, itemsMtimeMs: number): boolean {
     return !!s && s.items_mtime_ms === Math.floor(itemsMtimeMs);
 }
 
-/** Live HRW's *Export compilation report* asks for a page to be opened here. */
+/** Live HRW's *Export report* asks for a page to be opened here. */
 export const OPEN_REQUEST_FILE = 'report-open-request.json';
 /** The reply HRW waits for (`compile_report::read_open_ack`). */
 export const OPEN_ACK_FILE = 'report-open-ack.json';

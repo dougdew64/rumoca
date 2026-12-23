@@ -1,4 +1,4 @@
-//! *File → Export compilation report*: the compile on screen, as the page VS Code shows
+//! *File → Export report*: the compile on screen, as the page VS Code shows
 //! (`hrw::compile_report`). Nothing is compiled again. A report carries the model's run, so
 //! one is made first where there is none, and every walk that describes the page: the one
 //! open in the window, opening at the stop on screen, and each written for this model that

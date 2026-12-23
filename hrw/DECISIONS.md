@@ -7238,3 +7238,14 @@ to HRW for Rumoca-level analysis."*
   the current text, a run's walk only when written for the run the page carries (its own
   job), since its numbers are that run's. The page chooses among them in the walk panel; a
   walk that fails its check is left out and named (`walks_left_out`).
+
+## 2026-12-23 (night) — the report is dark in any browser, and is called a report
+
+- **The page is dark everywhere** (Doug: in Firefox it came up white). It had followed the
+  system's light or dark setting outside VS Code; now it is dark by default, black behind,
+  and light only inside a light VS Code theme (`body.vscode-light`). The source colours
+  follow the same rule (`source_tokens::page_css`).
+- **File → Export report**: the page carries walks as well as the compile.
+- **The walk panel comes first, then Find variable, then the tabs**, on the page and in the
+  window with the source panel hidden. The walk chooser is labelled *Walk*, so a model
+  walk's entry is just *Model*.

@@ -168,7 +168,7 @@ impl HrwWindow {
             .enumerate()
             .map(|(i, walk)| {
                 let kind = match (walk.kind, walk.t_end) {
-                    (WalkKind::Model, _) => "Model walk".to_owned(),
+                    (WalkKind::Model, _) => "Model".to_owned(),
                     (WalkKind::Simulation, Some(t)) => format!("Run to t = {t} s"),
                     (WalkKind::Simulation, None) => "Run".to_owned(),
                 };

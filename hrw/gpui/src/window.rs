@@ -936,9 +936,10 @@ impl Render for HrwWindow {
                     .overflow_hidden()
                     .flex()
                     .flex_col()
-                    .child(self.find_bar(cx))
-                    // With the left panel hidden, the narration goes above the tabs.
+                    // With the left panel hidden, the narration goes on top, and Find
+                    // variable sits between it and the tabs, as on the page.
                     .children((!self.show_source).then(|| self.walk_panel(cx)).flatten())
+                    .child(self.find_bar(cx))
                     .child(self.tab_row(cx))
                     .children(sub_tabs)
                     .child(body),

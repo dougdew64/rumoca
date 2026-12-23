@@ -129,13 +129,13 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**87 modules, 90,746 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**87 modules, 90,759 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,218 |
 | `worker.rs` | 7,486 |
-| `compile_report.rs` | 6,222 |
+| `compile_report.rs` | 6,223 |
 | `doc_citations.rs` | 5,846 |
 | `bridge.rs` | 5,264 |
 | `fidelity.rs` | 3,598 |
@@ -182,8 +182,8 @@ showing 48 equations. They are derived now, and
 | `source_view.rs` | 522 |
 | `node_link_check.rs` | 520 |
 | `pre_lowering_anim.rs` | 518 |
+| `source_tokens.rs` | 515 |
 | `finding.rs` | 509 |
-| `source_tokens.rs` | 503 |
 | `instance_tree.rs` | 480 |
 | `index_reduction_view.rs` | 468 |
 | `stage_view.rs` | 462 |
@@ -220,7 +220,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **90,746** |
+| **total** | **90,759** |
 <!-- END GENERATED module-sizes -->
 
 
