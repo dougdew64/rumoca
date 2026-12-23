@@ -176,6 +176,11 @@ pub struct Note {
     blocks: Vec<Block>,
     /// Made anew with each drawing: its lines are the texts, in order.
     area: Area,
+    /// The area's name. **Two notes on screen at once need two names**: a selection is a
+    /// place in a named area (line, byte), so notes sharing a name share their lines, and
+    /// a drag in one lit the same lines in the others (Doug, 2026-12-23, in a walk's
+    /// three sections).
+    area_name: &'static str,
     /// As tall as its text, in something that scrolls for it; otherwise it fills the
     /// space it is given and scrolls itself.
     fitted: bool,
@@ -186,8 +191,17 @@ impl Note {
         Self {
             blocks: parse(markdown),
             area: Area::new(NOTE_AREA),
+            area_name: NOTE_AREA,
             fitted: false,
         }
+    }
+
+    /// The same note, selecting in an area of its own (`area_name`).
+    #[must_use]
+    pub fn named(mut self, area: &'static str) -> Self {
+        self.area = Area::new(area);
+        self.area_name = area;
+        self
     }
 
     /// A note as tall as its text, for a place that holds more than one note and scrolls
@@ -305,7 +319,7 @@ impl Style {
 
 impl Render for Note {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.area = Area::new(NOTE_AREA);
+        self.area = Area::new(self.area_name);
         let blocks: Vec<_> = (0..self.blocks.len()).map(|i| self.block(i, cx)).collect();
         let note = div().debug_selector(|| "note".into());
         let note = if self.fitted {
