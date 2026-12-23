@@ -4385,11 +4385,11 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
         Some(("Written".to_owned(), Some(1)))
     );
 
-    // Asked again: the walk written is opened, and nothing is written.
+    // Asked again (not *written again*, which the chooser now offers): the walk written is
+    // opened, and nothing is written.
     std::fs::write(&chosen, "bad.json").unwrap();
     view.update(cx, |w, cx| w.close_walk(cx));
-    click(cx, "walk-chooser");
-    click(cx, "walk-action:run");
+    view.update(cx, |w, cx| w.write_walk(cx));
     cx.run_until_parked();
     assert!(notice(cx).contains("written earlier"), "{}", notice(cx));
     assert!(!view.read_with(cx, |w, _| w.writing_walk()));
@@ -4543,6 +4543,43 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     assert_eq!(
         view.read_with(cx, |w, _| w.exported_walks().0),
         ["Model: What the ball is"]
+    );
+    // **Written again** (Doug, 2026-12-23), the model walk is replaced only by a walk that
+    // passes: one that does not resolve leaves the old one listed, and one that does takes
+    // its place.
+    let rewrite = |title: &str, path: &str| {
+        let walk = serde_json::json!({
+            "title": title,
+            "stops": [{ "stage": "flatten", "path": ["variables", path], "text": "Again." }],
+        });
+        std::fs::write(scratch.join("walk.json"), walk.to_string()).unwrap();
+    };
+    let notice = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
+    };
+    rewrite("A walk that does not resolve", "nothing_here");
+    click(cx, "walk-chooser");
+    click(cx, "walk-action:model");
+    until(cx, "the failed rewrite", |cx| {
+        notice(cx).contains("was not written")
+    });
+    click(cx, "walk-chooser");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.walk_choice_labels()),
+        ["Model: What the ball is", "Run: The second walk"],
+        "the old walk stays"
+    );
+    click(cx, "walk-chooser");
+    rewrite("The ball, again", "e");
+    click(cx, "walk-chooser");
+    click(cx, "walk-action:model");
+    until(cx, "the new model walk", |cx| {
+        view.read_with(cx, |w, _| w.walk_title() == Some("The ball, again"))
+    });
+    click(cx, "walk-chooser");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.walk_choice_labels()),
+        ["Model: The ball, again", "Run: The second walk"]
     );
     let _ = std::fs::remove_dir_all(&scratch);
 }

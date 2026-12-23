@@ -228,39 +228,51 @@ impl HrwWindow {
     /// the run a walk will be about is seen before minutes are spent on it.
     fn walk_actions(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
         let compiled = self.session.compiled.is_some() && !self.session.compiling;
-        let model = if self.writing_model_walk() {
-            None
-        } else {
-            Some("Write a model walk".to_owned())
+        let t_end = self.session.t_end;
+        // Once a walk is written, its entry writes it again (Doug, 2026-12-23).
+        let model_again = self.model_walk_written();
+        let run_again = self.run_walk_written();
+        let model_words = match (self.writing_model_walk(), model_again) {
+            (true, _) => "Writing a model walk\u{2026}".to_owned(),
+            (false, false) => "Write a model walk".to_owned(),
+            (false, true) => "Write the model walk again".to_owned(),
         };
-        let run = if self.writing_walk() {
-            None
-        } else {
-            Some(format!(
-                "Write a walk for the run to t = {} s",
-                self.session.t_end
-            ))
+        let run_words = match (self.writing_walk(), run_again) {
+            (true, _) => "Writing a walk\u{2026}".to_owned(),
+            (false, false) => format!("Write a walk for the run to t = {t_end} s"),
+            (false, true) => format!("Write the walk for the run to t = {t_end} s again"),
         };
-        let model = (
-            "model",
-            model
-                .clone()
-                .unwrap_or("Writing a model walk\u{2026}".to_owned()),
-            compiled && model.is_some(),
-        );
-        let run = (
-            "run",
-            run.clone().unwrap_or("Writing a walk\u{2026}".to_owned()),
-            compiled && run.is_some(),
-        );
+        const AGAIN: &str = "Claude writes a new walk, which replaces the one written before \
+                             once it has passed. Until then that one stays.";
+        let model_about = if model_again {
+            AGAIN
+        } else {
+            "Claude writes a walk through the model itself: what it is for, its parts, its \
+             equations, its parameters and their sources, its assumptions. It needs no run."
+        };
+        let run_about = if run_again {
+            AGAIN
+        } else {
+            "Claude writes a walk through the run: its curves, events and solver."
+        };
+        // Each entry: its name in tests, its words, its tooltip, and whether it can be
+        // clicked (not while that walk is being written).
+        let entries = [
+            (
+                "model",
+                model_words,
+                model_about,
+                compiled && !self.writing_model_walk(),
+            ),
+            (
+                "run",
+                run_words,
+                run_about,
+                compiled && !self.writing_walk(),
+            ),
+        ];
         let mut rows = Vec::new();
-        for (which, words, enabled) in [model, run] {
-            let about = if which == "model" {
-                "Claude writes a walk through the model itself: what it is for, its parts, its \
-                 equations, its parameters and their sources, its assumptions. It needs no run."
-            } else {
-                "Claude writes a walk through the run: its curves, events and solver."
-            };
+        for (which, words, about, enabled) in entries {
             let row = div()
                 .id(which)
                 .debug_selector(move || format!("walk-action:{which}"))
@@ -274,10 +286,11 @@ impl HrwWindow {
                         .hover(|d| d.bg(rgb(theme::SELECTED)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.walk_choices = None;
-                            if which == "model" {
-                                this.write_model_walk(cx);
-                            } else {
-                                this.write_walk(cx);
+                            match (which, model_again, run_again) {
+                                ("model", false, _) => this.write_model_walk(cx),
+                                ("model", true, _) => this.write_model_walk_again(cx),
+                                (_, _, false) => this.write_walk(cx),
+                                (_, _, true) => this.write_walk_again(cx),
                             }
                         }))
                 })

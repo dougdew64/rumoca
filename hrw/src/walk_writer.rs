@@ -38,6 +38,10 @@ use crate::compile_report::{ProseForm, check_walk, read_walk};
 /// The folder under `.hrw-bridge/walks/` that written walks' job folders live in.
 pub const WRITTEN: &str = "written";
 
+/// What a job folder's name ends with while a walk that will replace it is written
+/// ([`Job::staged`]); [`written_walks`] lists no such folder.
+const NEXT: &str = ".next";
+
 /// How long one pass may take before it is stopped. A pass that hangs would otherwise
 /// leave "Writing a walk…" on screen for ever.
 pub const PASS_LIMIT: Duration = Duration::from_secs(20 * 60);
@@ -185,6 +189,30 @@ impl Job {
 
     pub fn walk_file(&self) -> PathBuf {
         self.dir.join("walk.json")
+    }
+
+    /// **The same job, written beside the walk it will replace** (Doug, 2026-12-23: *Write
+    /// it again*). The new walk is written and checked in `<folder>.next`; only when it has
+    /// passed does [`Job::replace_with`] put it where the old one was, so a rewrite that
+    /// fails leaves the old walk as it was.
+    pub fn staged(&self) -> Self {
+        let mut staged = self.clone();
+        let mut name = self.dir.file_name().unwrap_or_default().to_os_string();
+        name.push(NEXT);
+        staged.dir = self.dir.with_file_name(name);
+        staged
+    }
+
+    /// **Put a finished `staged` walk in this job's place**, the old one removed, and return
+    /// the walk's file.
+    pub fn replace_with(&self, staged: &Job) -> Result<PathBuf, String> {
+        if self.dir.exists() {
+            std::fs::remove_dir_all(&self.dir)
+                .map_err(|e| format!("remove the old walk {}: {e}", self.dir.display()))?;
+        }
+        std::fs::rename(&staged.dir, &self.dir)
+            .map_err(|e| format!("put the new walk in place of the old: {e}"))?;
+        Ok(self.walk_file())
     }
 
     /// Whether the walk was written, reviewed and checked: `done.json` is written last.
@@ -349,6 +377,9 @@ pub fn written_walks(bridge: &Path, model: &str, source_text: Option<&str>) -> V
         .flatten()
         .filter_map(|entry| {
             let dir = entry.path();
+            if dir.to_string_lossy().ends_with(NEXT) {
+                return None;
+            }
             let job: serde_json::Value =
                 serde_json::from_str(&std::fs::read_to_string(dir.join("job.json")).ok()?).ok()?;
             if job["model"].as_str() != Some(model) || !dir.join("done.json").is_file() {
@@ -937,6 +968,40 @@ mod tests {
             "{problem}"
         );
         assert!(!bad.done());
+        let _ = std::fs::remove_dir_all(&bridge);
+    }
+
+    /// **A walk written again replaces the old one only when it is finished** (Doug,
+    /// 2026-12-23): it is written beside it, listed nowhere meanwhile, and put in its place
+    /// at the end. Must-fire: while it is written, the old walk is the one listed.
+    #[test]
+    fn a_walk_written_again_replaces_the_old_only_when_done() {
+        let bridge = std::env::temp_dir().join(format!("hrw-walk-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bridge);
+        let text = "model M Real x; end M;";
+        let job = Job::model_walk(&bridge, "M", Some(text));
+        let finish = |job: &Job, title: &str| {
+            job.prepare(&serde_json::json!({}), Some(text), 0.0)
+                .unwrap();
+            let walk = serde_json::json!({ "title": title, "stops": [] });
+            std::fs::write(job.walk_file(), walk.to_string()).unwrap();
+            std::fs::write(job.dir.join("done.json"), "{}").unwrap();
+        };
+        finish(&job, "The first");
+        let staged = job.staged();
+        assert_eq!(staged.key, job.key);
+        assert!(staged.dir.to_string_lossy().ends_with(".next"));
+        finish(&staged, "The second");
+        let titles = |bridge: &Path| -> Vec<String> {
+            written_walks(bridge, "M", Some(text))
+                .into_iter()
+                .map(|w| w.title)
+                .collect()
+        };
+        assert_eq!(titles(&bridge), ["The first"]);
+        assert_eq!(job.replace_with(&staged), Ok(job.walk_file()));
+        assert_eq!(titles(&bridge), ["The second"]);
+        assert!(!staged.dir.exists());
         let _ = std::fs::remove_dir_all(&bridge);
     }
 }

@@ -7275,3 +7275,7 @@ need to open them explicitly."*
 - **`hrw://walk/<name.json>`** opens a walk Claude writes in the chat, from the bridge's
   `walks/`: one file name, never a path. The two hand-written walks there were deleted;
   their tracked copies are `docs/walk-examples/` and the guide's examples.
+- **A walk can be written again** (Doug, same evening): once the model or run has a walk,
+  its chooser entry reads *Write … again*. The new walk is written beside the old one
+  (`walk_writer::Job::staged`, a `.next` folder listed nowhere) and replaces it only once
+  both passes and the check have passed, so a rewrite that fails leaves the old walk.
