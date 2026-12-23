@@ -2930,8 +2930,8 @@ fn a_walk_steps_through_its_stops() {
 }
 
 /// **A stop's story comes first, in its own band with its sources, then Rumoca's account
-/// under its own heading** (Doug, 2026-12-22: "stacked, story first"). Must-fire: a stop
-/// with no story draws neither the band nor the headings.
+/// under its own heading** (Doug, 2026-12-22: "stacked, story first"). A stop with no story
+/// keeps both headings and says it has none (2026-12-23); the question has neither.
 #[test]
 fn a_stops_story_is_drawn_above_rumocas_account() {
     let mut app = app(107);
@@ -2981,11 +2981,29 @@ fn a_stops_story_is_drawn_above_rumocas_account() {
         at_question,
         "stop 2, one line"
     );
-    assert!(find(cx, "walk-story").is_none(), "no story, no band");
-    assert!(
-        find(cx, "walk-layer-rumoca").is_none(),
-        "no story, no headings"
+    // A stop with no story keeps both headings, and says there is no story (Doug,
+    // 2026-12-23: "informational to be made aware that nothing was available").
+    inside(
+        cx,
+        "walk-story",
+        "walk-layer-system",
+        "the heading, with no story",
     );
+    inside(cx, "walk-story", "walk-no-story", "the sentence saying so");
+    assert!(
+        find(cx, "walk-story-from").is_none(),
+        "no sources without a story"
+    );
+    inside(
+        cx,
+        "walk-prose",
+        "walk-layer-rumoca",
+        "Rumoca's heading still",
+    );
+    // The question, before the first stop, has neither heading.
+    view.update(cx, |w, cx| w.show_walk_stop(None, cx));
+    cx.run_until_parked();
+    assert!(find(cx, "walk-story").is_none() && find(cx, "walk-layer-rumoca").is_none());
 }
 
 /// **A run with many curves starts with none plotted, and says so; a curve chosen from the
