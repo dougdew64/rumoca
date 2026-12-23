@@ -623,3 +623,44 @@ fn the_observed_run_reports_each_event_and_the_root_that_crossed() {
         assert!(event.crossed_deadlines.is_empty());
     }
 }
+
+/// Upstream's input-derivative model (`suite_core::index_reduction_input_derivatives`): a
+/// level fixed by an input makes the system singular until `der(Hset)` is declared.
+const INPUT_DERIVATIVE: &str = r#"
+model InputDerivative
+  Real H(start = 1);
+  Real A;
+  Real Qout;
+  input Real q = 1;
+  input Real Hset = 2;
+equation
+  A = (0.5 * H + 3) * H;
+  der(A) = q - Qout;
+  H = Hset;
+end InputDerivative;
+"#;
+
+/// The input-derivative route is recorded where it runs, before the routes of the
+/// preparation it starts, so a reader is told why the reduction reads `der(Hset)`.
+#[test]
+fn the_input_derivative_route_is_recorded() {
+    use rumoca_phase_solve::preparation_trace::{
+        self as solve_trace, SelectionRoute, SolvePreparationEvent,
+    };
+    let model = compile(INPUT_DERIVATIVE, "InputDerivative");
+    solve_trace::start_capture();
+    let prepared = crate::prepare_runtime_observed(&model, &auto_options(), |_| {});
+    let events = solve_trace::take_capture();
+    prepared.expect("upstream prepares it");
+    let routes: Vec<&SelectionRoute> = events
+        .iter()
+        .filter_map(|event| match event {
+            SolvePreparationEvent::Route(route) => Some(route),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        routes.contains(&&SelectionRoute::InputDerivativesAdded),
+        "{routes:?}"
+    );
+}

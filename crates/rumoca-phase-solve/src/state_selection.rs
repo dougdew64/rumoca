@@ -304,13 +304,17 @@ fn prepare_with_input_derivatives(
     let Some(extended) = add_input_derivatives(model, &[])? else {
         return Ok(None);
     };
+    trace::route(SelectionRoute::InputDerivativesAdded);
     let prepared = prepare_quotient(extended, overrides, input_policy)?;
     let unread = unread_input_derivatives(prepared.primary.as_dae());
     if unread.is_empty() {
         return Ok(Some(prepared));
     }
     match add_input_derivatives(model, &unread)? {
-        Some(trimmed) => prepare_quotient(trimmed, overrides, input_policy).map(Some),
+        Some(trimmed) => {
+            trace::route(SelectionRoute::InputDerivativesTrimmed);
+            prepare_quotient(trimmed, overrides, input_policy).map(Some)
+        }
         None => Ok(Some(prepared)),
     }
 }

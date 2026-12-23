@@ -120,6 +120,14 @@ pub enum SelectionRoute {
     /// The reducer reported the system singular; states no equation reads were
     /// declared algebraic and the system was prepared again.
     InertStatesDemoted,
+    /// The reducer reported the system singular; an input derivative `der(u)`
+    /// was declared for each continuous Real input the equations read, and the
+    /// extended system was prepared. The routes of that preparation follow.
+    InputDerivativesAdded,
+    /// The extended system's reduction left some of those input derivatives
+    /// unread, so it was prepared again with only the ones it reads. The routes
+    /// of that second preparation follow.
+    InputDerivativesTrimmed,
     /// The reducer reported the system singular and the formal-derivative path
     /// recovered it.
     RecoveredViaFormal,
