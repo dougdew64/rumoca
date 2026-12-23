@@ -146,13 +146,15 @@ impl Compiled {
     }
 
     /// Write this compile's report page, with the run it carries, to `out`; returns the
-    /// page's path. Nothing is compiled again. `walk`: a walk-through to carry, and the
-    /// stop (from 0) the page opens at.
+    /// page's path. Nothing is compiled again. `walks`: the walk-throughs to carry, each
+    /// `(walk, label)`, opening at walk `start.0`, stop `start.1` (from 0)
+    /// (`compile_report::export_report_with_walk`).
     pub fn export(
         &self,
         source_text: Option<&str>,
         simulation: Option<&ReportSimulation>,
-        walk: Option<(&crate::compile_report::Walk, Option<usize>)>,
+        walks: &[(&crate::compile_report::Walk, String)],
+        start: (usize, Option<usize>),
         out: PathBuf,
     ) -> Result<PathBuf, String> {
         crate::compile_report::export_report_with_walk(
@@ -165,8 +167,8 @@ impl Compiled {
             self.construction.as_ref(),
             &self.references,
             simulation,
-            walk.map(|(walk, _)| walk),
-            walk.and_then(|(_, start)| start),
+            walks,
+            start,
             Some(out),
         )
     }

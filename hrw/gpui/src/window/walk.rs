@@ -42,6 +42,10 @@ pub fn walk_section(area: &str) -> Option<&'static str> {
     }
 }
 
+/// **The walks an export carries**, each with its label (`Model walk`, `Run to t = 50 s`), and
+/// where the page opens: which of them, and at which stop (`None`: at its question).
+pub(super) type ExportedWalks = (Vec<(Walk, String)>, (usize, Option<usize>));
+
 /// A walk the window is showing.
 pub(super) struct Walking {
     file: PathBuf,
@@ -250,6 +254,59 @@ impl HrwWindow {
             WalkState::Ready(_) => Some((walking.walk.clone(), walking.at)),
             _ => None,
         }
+    }
+
+    /// **Every walk an export carries** (Doug, 2026-12-23), each with its label, and where the
+    /// page opens: the walk open here, at its stop, with each finished walk written for this
+    /// model that describes what the page shows. A model walk does when it was written for
+    /// the model's text as it is; a run's walk only when it was written for the run on
+    /// screen (its own job), since its numbers are read from the run the page carries.
+    pub(super) fn walks_for_export(&self) -> ExportedWalks {
+        use hrw::walk_writer::{WalkKind, written_walks};
+        let mut walks: Vec<(PathBuf, Walk, String)> = Vec::new();
+        let Some(compiled) = self.session.compiled.as_ref() else {
+            return (Vec::new(), (0, None));
+        };
+        let this_run = self.walk_job_file_on_screen();
+        let label = |kind: WalkKind, t_end: Option<f64>| match (kind, t_end) {
+            (WalkKind::Model, _) => "Model walk".to_owned(),
+            (WalkKind::Simulation, Some(t)) => format!("Run to t = {t} s"),
+            (WalkKind::Simulation, None) => "Run".to_owned(),
+        };
+        let written = written_walks(
+            &self.bridge_folder(),
+            &compiled.name(),
+            self.session.source_text(),
+        );
+        for found in &written {
+            let belongs = found.current
+                && (found.kind == WalkKind::Model || this_run.as_ref() == Some(&found.file));
+            if let (true, Ok(walk)) = (belongs, read_walk(&found.file)) {
+                walks.push((found.file.clone(), walk, label(found.kind, found.t_end)));
+            }
+        }
+        let mut start = (0, None);
+        if let Some((walk, at)) = self.walk_for_export() {
+            let file = self
+                .walking
+                .as_ref()
+                .map(|w| w.file.clone())
+                .unwrap_or_default();
+            match walks.iter().position(|(f, _, _)| *f == file) {
+                Some(i) => start = (i, at),
+                None => {
+                    let named = written.iter().find(|w| w.file == file);
+                    let label = named.map_or("Walk".to_owned(), |w| label(w.kind, w.t_end));
+                    walks.insert(0, (file, walk, label));
+                    start = (0, at);
+                }
+            }
+        }
+        let walks = walks
+            .into_iter()
+            .map(|(_, walk, label)| (walk, label))
+            .collect();
+        (walks, start)
     }
 
     /// **The walk on screen, for `session.json`**: which walk, which stop, and where the

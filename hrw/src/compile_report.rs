@@ -220,8 +220,8 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         compiled.construction.as_ref(),
         &compiled.references,
         simulation.as_ref(),
-        walk.as_ref(),
-        None,
+        &walk.iter().map(|w| (w, String::new())).collect::<Vec<_>>(),
+        (0, None),
         out,
     )
 }
@@ -272,8 +272,8 @@ pub fn export_report(
         construction,
         references,
         simulation,
-        None,
-        None,
+        &[],
+        (0, None),
         out,
     )
 }
@@ -468,8 +468,12 @@ pub fn page_data(
     data
 }
 
-/// [`export_report`] with a walk-through embedded. **Every stop is checked first**
-/// ([`attach_walk`]); if any fails, nothing is written and the error names each one.
+/// [`export_report`] with walk-throughs embedded, each `(walk, label)`, opening at walk
+/// `start.0`, stop `start.1`. **One walk is checked whole first** ([`attach_walk`]): if any
+/// stop fails, nothing is written and the error names each one. **Several** go to
+/// [`attach_walks`], where one that fails is left out and named on the page, and only the
+/// walk to open at must pass.
+#[allow(clippy::too_many_arguments)]
 pub fn export_report_with_walk(
     model: &str,
     source: &str,
@@ -480,8 +484,8 @@ pub fn export_report_with_walk(
     construction: Option<&crate::dae_construction::DaeConstruction>,
     references: &crate::source_mentions::SourceReferences,
     simulation: Option<&crate::simulation_view::ReportSimulation>,
-    walk: Option<&Walk>,
-    start: Option<usize>,
+    walks: &[(&Walk, String)],
+    start: (usize, Option<usize>),
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
     let mut data = page_data(
@@ -495,8 +499,10 @@ pub fn export_report_with_walk(
         references,
         simulation,
     );
-    if let Some(walk) = walk {
-        attach_walk_at(&mut data, walk, start)?;
+    match walks {
+        [] => {}
+        [(walk, _)] => attach_walk_at(&mut data, walk, start.1)?,
+        several => attach_walks(&mut data, several, start)?,
     }
     let out = out.unwrap_or_else(|| {
         Path::new(crate::bridge::BRIDGE_DIR)
@@ -1556,6 +1562,57 @@ pub(crate) fn six_figures(value: f64) -> String {
 /// failure the old HRW Answer had (right numbers, wrong places), and the page must
 /// never carry one. The checking is [`check_walk`], which HRW's window uses too.
 pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), String> {
+    data["walk"] = walk_json(data, walk)?;
+    Ok(())
+}
+
+/// **Several walks on one page** (Doug, 2026-12-23: the page carries the model walk and the
+/// run's walk alike): each `(walk, label)` checked as [`attach_walk`] checks one, the page
+/// offering a choice among those that pass (`walks`, each with its label), opening at walk
+/// `start.0`, stop `start.1`. A walk that fails is left out and named, with why, in
+/// `walks_left_out`, which the page shows: a shared page must not drop one silently. Fails
+/// only if the walk to open at is one of those left out.
+pub fn attach_walks(
+    data: &mut serde_json::Value,
+    walks: &[(&Walk, String)],
+    start: (usize, Option<usize>),
+) -> Result<(), String> {
+    let mut list = Vec::new();
+    let mut left_out = Vec::new();
+    let mut opening = None;
+    for (i, (walk, label)) in walks.iter().enumerate() {
+        match walk_json(data, walk) {
+            Ok(json) => {
+                if i == start.0 {
+                    opening = Some(list.len());
+                }
+                list.push(serde_json::json!({ "label": label, "title": walk.title, "walk": json }));
+            }
+            Err(why) if i == start.0 => return Err(why),
+            Err(why) => {
+                let first = why.lines().nth(1).unwrap_or(&why).trim().to_owned();
+                left_out.push(format!("{} ({label}): {first}", walk.title));
+            }
+        }
+    }
+    if let Some(at) = opening {
+        let mut walk = list[at]["walk"].clone();
+        if let Some(stop) = start
+            .1
+            .filter(|s| *s < walk["stops"].as_array().map_or(0, Vec::len))
+        {
+            walk["start"] = stop.into();
+        }
+        data["walk"] = walk;
+        data["walk_index"] = at.into();
+    }
+    data["walks"] = list.into();
+    data["walks_left_out"] = left_out.into();
+    Ok(())
+}
+
+/// A checked walk as the page carries it.
+fn walk_json(data: &serde_json::Value, walk: &Walk) -> Result<serde_json::Value, String> {
     let stops = check_walk(data, &data["simulation"], walk, ProseForm::Html)?;
     let stops: Vec<serde_json::Value> = stops
         .into_iter()
@@ -1582,14 +1639,13 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
         .into_iter()
         .map(|m| serde_json::json!({ "t": m.t, "label": m.label, "detail": m.detail() }))
         .collect();
-    data["walk"] = serde_json::json!({
+    Ok(serde_json::json!({
         "title": walk.title,
         "question_html": walk.question.as_deref().map(prose_html),
         "no_story": NO_STORY,
         "stops": stops,
         "moments": moments,
-    });
-    Ok(())
+    }))
 }
 
 /// [`attach_walk`], opening the page at stop `start` (from 0) rather than at the question:
@@ -2027,6 +2083,9 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .walk { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--vscode-panel-border, #8884); }
 .walk .walk-head { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; padding: 0.5rem 0; margin-bottom: 0.25rem; }
 .walk .walk-title { font-weight: 600; margin-right: 0.5rem; }
+.walk .walk-chooser { font: inherit; font-weight: 600; margin-right: 0.5rem; color: inherit;
+  background: var(--vscode-dropdown-background, transparent); border: 1px solid var(--vscode-panel-border, #8886); border-radius: 4px; }
+.walk .walk-left-out { opacity: 0.75; font-size: 0.9em; margin-top: 0.25rem; }
 .walk .walk-where { font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.8; }
 .walk .walk-prose { max-height: 30vh; overflow: auto; }
 .walk .walk-prose p { margin: 0.35rem 0; }
@@ -2919,7 +2978,9 @@ const JS: &str = r#"
   // (`reveal`, the find bar's own) and showing its prose. Rust checked every stop
   // resolves before writing the page and rendered the prose (`attach_walk`), so
   // this only draws.
-  const walk = data.walk;
+  // The walk on screen. A page may carry several (`attach_walks`): the model walk and the
+  // run's, chosen in the panel's head; `let`, because choosing another replaces it.
+  let walk = data.walk;
   let walkAt = -1;
   const walkView = {};
   if (walk) {
@@ -2930,10 +2991,41 @@ const JS: &str = r#"
     walkView.next = el('button', null, '\u25b6');
     walkView.next.title = 'Next stop';
     walkView.status = el('span', 'walk-status');
-    head.append(el('span', 'walk-title', walk.title), walkView.prev, walkView.next, walkView.status);
+    walkView.title = el('span', 'walk-title', walk.title);
+    const choices = data.walks || [];
+    if (choices.length > 1) {
+      // Each walk by its label and title; choosing one starts it at its question.
+      const chooser = document.createElement('select');
+      chooser.className = 'walk-chooser';
+      choices.forEach((c, i) => {
+        const option = document.createElement('option');
+        option.value = i;
+        option.textContent = `${c.label}: ${c.title}`;
+        chooser.append(option);
+      });
+      chooser.value = data.walk_index || 0;
+      chooser.addEventListener('change', () => {
+        walk = choices[+chooser.value].walk;
+        walkView.title.textContent = walk.title;
+        walkAt = -1;
+        walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
+        walkView.prose.innerHTML = walk.question_html || '';
+        // The plots mark this walk's moments, not the last one's.
+        const box = root.querySelector('.sim');
+        if (box && box._moments) box._moments(walk.moments);
+      });
+      head.append(chooser);
+    } else {
+      head.append(walkView.title);
+    }
+    head.append(walkView.prev, walkView.next, walkView.status);
     walkView.where = el('div', 'walk-where');
     walkView.prose = el('div', 'walk-prose');
     walkPanel.append(head, walkView.where, walkView.prose);
+    // A walk that failed its check is named, not silently missing from a shared page.
+    for (const missing of data.walks_left_out || []) {
+      walkPanel.append(el('div', 'walk-left-out', 'Not included: ' + missing));
+    }
     bars.append(walkPanel);
 
     function showStop(i) {
@@ -5875,6 +5967,97 @@ pub(crate) mod tests {
         );
         assert_eq!(out["events_hidden"], 0, "the box hides the events");
         assert_eq!(out["moments_kept"], plots, "and not the moments");
+    }
+
+    /// **A page carries several walks, chosen in the panel** (Doug, 2026-12-23: the model
+    /// walk and the run's walk on one shareable page). It opens at the walk and stop asked
+    /// for; the chooser swaps walks, each starting at its question, with its own moments on
+    /// the plots; a walk that fails its check is left out and named. Must-fire: the walk to
+    /// open at must itself pass.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn a_page_offers_its_walks_and_names_one_left_out() {
+        let mut data = plot_fixture();
+        let model: Walk = serde_json::from_value(serde_json::json!({
+            "title": "What M is",
+            "stops": [{ "stage": "flatten", "path": ["variables", "x"], "text": "x is declared." }],
+        }))
+        .unwrap();
+        let run: Walk = serde_json::from_value(serde_json::json!({
+            "title": "The run",
+            "stops": [
+                { "stage": "simulation", "plot": { "show": ["n"] }, "text": "a" },
+                { "stage": "simulation", "plot": { "show": ["n"] }, "text": "b" },
+            ],
+            "moments": [{ "at": "1.5", "label": "valve shut", "from": ["log"] }],
+        }))
+        .unwrap();
+        let broken: Walk = serde_json::from_value(serde_json::json!({
+            "title": "Broken",
+            "stops": [{ "stage": "flatten", "path": ["nowhere"], "text": "x" }],
+        }))
+        .unwrap();
+        let walks = [
+            (&model, "Model walk".to_owned()),
+            (&run, "Run to t = 3 s".to_owned()),
+            (&broken, "Run to t = 9 s".to_owned()),
+        ];
+        assert!(
+            attach_walks(&mut plot_fixture(), &walks, (2, None)).is_err(),
+            "the walk to open at must pass"
+        );
+        attach_walks(&mut data, &walks, (1, Some(1))).unwrap();
+        assert_eq!(data["walks"].as_array().map(Vec::len), Some(2));
+        let left_out = data["walks_left_out"][0].as_str().unwrap();
+        assert!(
+            left_out.starts_with("Broken (Run to t = 9 s):"),
+            "{left_out}"
+        );
+        assert_eq!(data["walk"]["title"], "The run");
+        assert_eq!(data["walk"]["start"], 1);
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const panel = document.querySelector('.walk');
+          const chooser = panel.querySelector('.walk-chooser');
+          out.options = [...chooser.options].map((o) => o.textContent);
+          out.chosen = chooser.value;
+          out.status = panel.querySelector('.walk-status').textContent;
+          out.left_out = panel.querySelector('.walk-left-out').textContent;
+          chooser.value = '0';
+          chooser.dispatchEvent(new Event('change')); await wait(20);
+          out.after = panel.querySelector('.walk-status').textContent;
+          panel.querySelector('button[title="Next stop"]').click(); await wait(20);
+          out.where = panel.querySelector('.walk-where').textContent;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(
+            out["options"],
+            serde_json::json!(["Model walk: What M is", "Run to t = 3 s: The run"])
+        );
+        assert_eq!(out["chosen"], "1");
+        assert_eq!(out["status"], "Stop 2 of 2", "opened at the stop asked for");
+        assert!(
+            out["left_out"].as_str().unwrap().contains("Broken"),
+            "{out}"
+        );
+        assert!(
+            out["after"].as_str().unwrap().starts_with("1 stops"),
+            "{out}"
+        );
+        assert!(
+            out["where"].as_str().unwrap().contains("variables > x"),
+            "{out}"
+        );
     }
 
     /// **Every kind of link the pages draw looks like a link, and the same** (Doug,

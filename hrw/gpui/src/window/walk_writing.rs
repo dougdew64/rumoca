@@ -36,6 +36,11 @@ impl HrwWindow {
         Some(compiled.walk_job(&bridge, self.session.source_text(), ran))
     }
 
+    /// The walk file a walk about the run on screen has, written or not.
+    pub(super) fn walk_job_file_on_screen(&self) -> Option<PathBuf> {
+        self.walk_job_on_screen().map(|job| job.walk_file())
+    }
+
     /// Whether a walk for the model and run on screen is being written now; the menu
     /// says so.
     pub fn writing_walk(&self) -> bool {
@@ -290,6 +295,15 @@ impl HrwWindow {
     /// the bridge folder: for tests, which must not touch the walks written for Doug.
     pub fn use_walk_writer(&mut self, writer: walk_writer::Writer, folder: PathBuf) {
         self.walk_writer = Some((writer, folder));
+    }
+
+    /// Every walk an export would carry, as `label: title`, and which it opens at: for tests.
+    pub fn exported_walks(&self) -> (Vec<String>, usize) {
+        let (walks, (at, _)) = self.walks_for_export();
+        let named = walks
+            .iter()
+            .map(|(walk, label)| format!("{label}: {}", walk.title));
+        (named.collect(), at)
     }
 
     /// The walk an export would carry, and the stop it opens at: for tests.

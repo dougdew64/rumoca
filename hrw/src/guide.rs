@@ -405,8 +405,8 @@ fn build_example(
         c.construction.as_ref(),
         &c.references,
         c.simulation.as_ref(),
-        Some(walk),
-        None,
+        &[(walk, String::new())],
+        (0, None),
         Some(out.join("examples").join(format!("{name}.html"))),
     )
     .map(|_| ())

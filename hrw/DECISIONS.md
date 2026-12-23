@@ -7232,3 +7232,9 @@ to HRW for Rumoca-level analysis."*
   links light), then the specimen's purpose note.
 - A `param`-only walk starts no run (`walk_marks::reads_the_run`); found by the Model tab's
   test, which waited for a run the walk never needed.
+- **An exported page carries every walk that describes it** (same day, Doug: *"Will the
+  report exporter include the simulation walk and the model walk?"*): the walk open in the
+  window, at its stop, and each finished walk for the model, a model walk when written for
+  the current text, a run's walk only when written for the run the page carries (its own
+  job), since its numbers are that run's. The page chooses among them in the walk panel; a
+  walk that fails its check is left out and named (`walks_left_out`).
