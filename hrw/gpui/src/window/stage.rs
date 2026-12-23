@@ -356,7 +356,7 @@ impl HrwWindow {
         if self.search.is_none() {
             let search = Search::new(&self.session.page.as_ref()?["reduction_view"])?;
             let search = cx.new(|_| search);
-            views::ViewHandle::follow(&search, self.followed(), cx);
+            views::ViewHandle::follow(&search, &self.followed_names(), cx);
             self.search = Some(search);
         }
         self.search.clone()

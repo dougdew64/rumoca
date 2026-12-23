@@ -193,7 +193,9 @@ impl HrwWindow {
                 .into_any_element(),
         };
         let state = &self.find.state;
-        let found = self.followed().filter(|_| state.source_known).map(|name| {
+        // Named as the box names it: the variable, or the shared name and how many.
+        let label = state.label();
+        let found = label.as_deref().filter(|_| state.source_known).map(|name| {
             div()
                 .id("found-in-source")
                 .debug_selector(|| "found-in-source".into())
@@ -279,13 +281,22 @@ impl HrwWindow {
         let hovers: Vec<(Range<usize>, String)> = mentions
             .iter()
             .map(|m| {
-                let name = self.followed().unwrap_or_default();
+                // The label, not the first instance: with several followed, a mention may
+                // be any of them.
+                let name = self.find.state.label().unwrap_or_default();
                 let range = m.start_byte..m.end_byte;
-                (range, mention_hover(name, m.via.as_deref()))
+                (range, mention_hover(&name, m.via.as_deref()))
             })
-            .chain(line.variables.iter().map(|(range, name)| {
-                let text =
-                    format!("Click to follow {name} through every stage; right-click for more");
+            .chain(line.variables.iter().enumerate().map(|(k, (range, name))| {
+                let text = match line.instances.get(k).map(Vec::len) {
+                    Some(n) if n > 1 => format!(
+                        "Click to follow all {n} instances through every stage; right-click \
+                         for more"
+                    ),
+                    _ => {
+                        format!("Click to follow {name} through every stage; right-click for more")
+                    }
+                };
                 (range.clone(), text)
             }))
             .collect();
@@ -333,11 +344,23 @@ impl HrwWindow {
                 cx.stop_propagation();
             }
         };
+        // What a left click follows: every instance the name can mean on this line, so a
+        // declaration with six instances follows all six (Doug, 2026-12-23), or the name
+        // alone where the line's instances are not known.
+        let follows: Vec<Vec<String>> = names
+            .iter()
+            .enumerate()
+            .map(|(k, name)| match line.instances.get(k) {
+                Some(all) if !all.is_empty() => all.clone(),
+                _ => vec![name.clone()],
+            })
+            .collect();
         let text = InteractiveText::new(("source-text", i), text)
             .on_click(ranges, move |clicked, _, cx| {
                 // The end of a drag is not a click.
                 if Selection::text(cx).is_empty() {
-                    this.update(cx, |this, cx| this.toggle_follow(&names[clicked], cx));
+                    let names = follows[clicked].clone();
+                    this.update(cx, |this, cx| this.toggle_follow_all(&names, cx));
                 }
             })
             .tooltip(move |at, window, cx| {

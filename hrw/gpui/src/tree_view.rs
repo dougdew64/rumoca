@@ -116,7 +116,7 @@ impl Of {
         }
     }
 
-    fn options<'a>(&'a self, followed: Option<&'a str>) -> TreeOptions<'a> {
+    fn options<'a>(&'a self, followed: &'a [String]) -> TreeOptions<'a> {
         match self {
             Self::Stage(compiled, stage) => compiled.tree_options(*stage, followed),
             Self::Class(_) => TreeOptions::default(),
@@ -141,8 +141,8 @@ pub struct TreeView {
     rows: Vec<Row>,
     widest: usize,
     selected: Option<Vec<Seg>>,
-    /// The followed variable; rows that mention it are marked.
-    followed: Option<String>,
+    /// The followed variables; rows that mention any of them are marked.
+    followed: Vec<String>,
     /// The row the arrows of *Find variable* went to.
     found: Option<Vec<Seg>>,
     menu: Option<RowMenu>,
@@ -159,7 +159,7 @@ impl TreeView {
             rows: Vec::new(),
             widest: 0,
             selected: None,
-            followed: None,
+            followed: Vec::new(),
             found: None,
             menu: None,
             scroll: UniformListScrollHandle::new(),
@@ -189,7 +189,7 @@ impl TreeView {
             value,
             self.of.previous(),
             self.of.definitions(),
-            &self.of.options(self.followed.as_deref()),
+            &self.of.options(&self.followed),
             &self.open,
         );
         let width = |row: &Row| {
@@ -202,8 +202,8 @@ impl TreeView {
     }
 
     /// Mark the rows that mention a variable, or none.
-    pub fn follow(&mut self, name: Option<String>, cx: &mut Context<Self>) {
-        self.followed = name;
+    pub fn follow(&mut self, names: Vec<String>, cx: &mut Context<Self>) {
+        self.followed = names;
         self.found = None;
         self.list_rows();
         cx.notify();
@@ -258,7 +258,7 @@ impl TreeView {
             self.of.value()?,
             self.of.definitions(),
             self.of.help(),
-            &self.of.options(self.followed.as_deref()),
+            &self.of.options(&self.followed),
         )
     }
 
@@ -474,7 +474,7 @@ impl TreeView {
         });
         let follow = details.follow.as_ref().map(|name| {
             let bare = hrw::identifier_index::strip_der(name);
-            let verb = if self.followed.as_deref() == Some(bare) {
+            let verb = if self.followed.iter().any(|f| f == bare) {
                 "Stop following"
             } else {
                 "Follow"

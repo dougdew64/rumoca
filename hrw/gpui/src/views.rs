@@ -75,8 +75,8 @@ pub struct Shown {
 
 /// A view of one stage.
 pub trait StageView: Render + EventEmitter<ViewEvent> {
-    /// Mark the followed variable, or none.
-    fn follow(&mut self, _name: Option<&str>, _cx: &mut Context<Self>) {}
+    /// Mark the followed variables (one, or every instance of a declaration), or none.
+    fn follow(&mut self, _names: &[String], _cx: &mut Context<Self>) {}
 
     /// The source lines whose numbers lead into this view, and what each does.
     fn source_links(&self) -> Vec<(u32, String)> {
@@ -122,7 +122,7 @@ pub trait StageView: Render + EventEmitter<ViewEvent> {
 /// A view whose type has been forgotten: what the window keeps.
 pub trait ViewHandle {
     fn element(&self) -> AnyView;
-    fn follow(&self, name: Option<&str>, cx: &mut App);
+    fn follow(&self, names: &[String], cx: &mut App);
     fn source_links(&self, cx: &App) -> Vec<(u32, String)>;
     fn open_source_line(&self, line: u32, cx: &mut App);
     fn show_row(&self, row: usize, cx: &mut App);
@@ -138,8 +138,8 @@ impl<V: StageView> ViewHandle for Entity<V> {
     fn element(&self) -> AnyView {
         self.clone().into()
     }
-    fn follow(&self, name: Option<&str>, cx: &mut App) {
-        self.update(cx, |view, cx| view.follow(name, cx));
+    fn follow(&self, names: &[String], cx: &mut App) {
+        self.update(cx, |view, cx| view.follow(names, cx));
     }
     fn source_links(&self, cx: &App) -> Vec<(u32, String)> {
         self.read(cx).source_links()
@@ -278,11 +278,15 @@ impl Code {
         Self { text, colours }
     }
 
-    /// Ready to draw, with the followed variable marked.
-    pub(crate) fn styled(&self, followed: Option<&str>) -> StyledText {
-        let marks = followed.map_or_else(Vec::new, |name| {
-            hrw::source_view::name_ranges(&self.text, name)
-        });
+    /// Ready to draw, with the followed variables marked.
+    pub(crate) fn styled(&self, followed: &[String]) -> StyledText {
+        let mut marks: Vec<Range<usize>> = followed
+            .iter()
+            .flat_map(|name| hrw::source_view::name_ranges(&self.text, name))
+            .collect();
+        // Highlights must not overlap, and two names can mark the same text.
+        marks.sort_by_key(|r| (r.start, r.end));
+        marks.dedup_by(|b, a| b.start < a.end);
         let marks = marks.into_iter().map(|range| {
             let style = HighlightStyle {
                 color: Some(theme::followed().into()),

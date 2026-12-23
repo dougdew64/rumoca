@@ -12,7 +12,7 @@ pub struct Search {
     view: Value,
     /// The rounds that are unfolded, by number.
     open: HashSet<usize>,
-    followed: Option<String>,
+    followed: Vec<String>,
 }
 
 impl Search {
@@ -28,7 +28,7 @@ impl Search {
         Some(Self {
             view: view.clone(),
             open,
-            followed: None,
+            followed: Vec::new(),
         })
     }
 
@@ -143,9 +143,8 @@ impl Search {
 
     /// The name itself, or the name with a note after it: never a part of a longer name.
     fn names_followed(&self, shown: &str) -> bool {
-        self.followed
-            .as_deref()
-            .is_some_and(|f| shown.split(' ').next() == Some(f))
+        let name = shown.split(' ').next();
+        self.followed.iter().any(|f| name == Some(f.as_str()))
     }
 }
 
@@ -156,8 +155,8 @@ fn dim(text: String) -> gpui::Div {
 impl EventEmitter<ViewEvent> for Search {}
 
 impl StageView for Search {
-    fn follow(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
-        self.followed = name.map(str::to_owned);
+    fn follow(&mut self, names: &[String], cx: &mut Context<Self>) {
+        self.followed = names.to_vec();
         cx.notify();
     }
 }

@@ -101,7 +101,7 @@ pub struct Replay {
     interval: f64,
     speed: SliderState,
     playing: Option<Task<()>>,
-    followed: Option<String>,
+    followed: Vec<String>,
 }
 
 impl Replay {
@@ -117,7 +117,7 @@ impl Replay {
             interval: (seconds * 1000.0).clamp(INTERVAL.0, INTERVAL.1),
             speed: SliderState::default(),
             playing: None,
-            followed: None,
+            followed: Vec::new(),
             data: data.clone(),
         };
         this.settle();
@@ -552,11 +552,11 @@ impl Shows for Replay {
 }
 
 impl StageView for Replay {
-    fn follow(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
-        self.followed = name.map(str::to_owned);
+    fn follow(&mut self, names: &[String], cx: &mut Context<Self>) {
+        self.followed = names.to_vec();
         match &mut self.scene {
-            Scene::Matching { picture, .. } => picture.follow(name),
-            Scene::Graph(graph) => graph.follow(name),
+            Scene::Matching { picture, .. } => picture.follow(names),
+            Scene::Graph(graph) => graph.follow(names),
             _ => {}
         }
         cx.notify();
@@ -590,8 +590,8 @@ impl StageView for Replay {
                 self.data = opening;
                 self.cursor = 0;
                 self.live = LiveState::Running;
-                let followed = self.followed.take();
-                self.follow(followed.as_deref(), cx);
+                let followed = std::mem::take(&mut self.followed);
+                self.follow(&followed, cx);
             }
             LiveNews::Steps(steps) => {
                 if let Some(frames) = self.data["frames"].as_array_mut() {
@@ -772,9 +772,19 @@ impl Graph {
         self.frame = frame.clone();
     }
 
-    fn follow(&mut self, name: Option<&str>) {
-        let hits = name.map(|name| items(&self.follow[name]));
-        self.followed = hits.unwrap_or_default().iter().map(number).collect();
+    fn follow(&mut self, names: &[String]) {
+        let mut hits: Vec<usize> = names
+            .iter()
+            .flat_map(|name| {
+                items(&self.follow[name.as_str()])
+                    .iter()
+                    .map(number)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        hits.sort_unstable();
+        hits.dedup();
+        self.followed = hits;
     }
 
     fn aim(&mut self, equation: usize) -> bool {
@@ -1096,10 +1106,10 @@ mod tests {
         let mut graph = Graph::new(&data);
         let follow = data["follow"].as_object().expect("a follow map");
         let (name, nodes) = follow.iter().next().expect("a followable name");
-        graph.follow(Some(name));
+        graph.follow(std::slice::from_ref(name));
         let expected: Vec<usize> = items(nodes).iter().map(number).collect();
         assert_eq!(graph.followed, expected);
-        graph.follow(None);
+        graph.follow(&[]);
         assert!(graph.followed.is_empty());
         // The first column is as far from the left edge as the last is from the right, and
         // so for the rows: the picture is centred on the graph, as the report's is.

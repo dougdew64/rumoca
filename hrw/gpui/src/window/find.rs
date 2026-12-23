@@ -47,9 +47,25 @@ impl Finder {
 }
 
 impl HrwWindow {
-    /// The variable being followed, if any.
+    /// The variable being followed, if any; when several are, the first.
     pub fn followed(&self) -> Option<&str> {
         self.find.state.name.as_deref()
+    }
+
+    /// Every variable being followed: one, or each instance of a declaration followed from
+    /// the source.
+    pub fn followed_names(&self) -> Vec<String> {
+        self.find.state.followed_names()
+    }
+
+    /// A stage's count of mentions of what is followed, as its tab shows it, for tests.
+    pub fn find_count(&self, kind: StageKind) -> Option<Option<usize>> {
+        self.find.state.count_for(kind)
+    }
+
+    /// What the Find box says, for tests.
+    pub fn find_field_text(&self, cx: &App) -> String {
+        self.find.field.read(cx).text().to_owned()
     }
 
     /// The finder's line: how many were found, or which one this is.
@@ -93,14 +109,35 @@ impl HrwWindow {
 
     /// Follow `name` everywhere, or nothing. `der(x)` follows `x`.
     pub fn follow(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
-        let name = name.map(|n| hrw::identifier_index::strip_der(n).to_owned());
+        let names: Vec<String> = name.into_iter().map(str::to_owned).collect();
+        self.follow_all(names, cx);
+    }
+
+    /// **Follow several variables together**: every instance of one declaration, followed
+    /// from the source (Doug, 2026-12-23: *"following all six is at least not arbitrary"*).
+    /// One name is an ordinary follow; none stops following. The box shows the shared name
+    /// and how many (`FindState::label`), and every view marks them all.
+    pub fn follow_all(&mut self, names: Vec<String>, cx: &mut Context<Self>) {
+        let mut names: Vec<String> = names
+            .iter()
+            .map(|n| hrw::identifier_index::strip_der(n).to_owned())
+            .collect();
+        names.dedup();
+        let name = names.first().cloned();
+        let members = if names.len() > 1 { names } else { Vec::new() };
         self.find.state.message = None;
         self.find.state.list_open = false;
-        self.write_field(name.clone().unwrap_or_default(), cx);
-        if self.find.state.name != name {
+        let changed = self.find.state.name != name || self.find.state.members != members;
+        let together = members.len();
+        self.find.state.members = members;
+        if changed {
             hrw::diagnostics::record_action(
                 "follow",
                 match (&name, &self.find.state.name) {
+                    (Some(name), _) if together > 1 => format!(
+                        "follow {together} instances, from {name} (in {})",
+                        self.stage.name()
+                    ),
                     (Some(name), _) => format!("follow {name} (in {})", self.stage.name()),
                     (None, old) => {
                         format!("stop following {}", old.as_deref().unwrap_or_default())
@@ -115,6 +152,9 @@ impl HrwWindow {
                 self.scroll_source_to(line);
             }
         }
+        // The box says what is followed: the name, or the shared name and how many.
+        let label = self.find.state.label().unwrap_or_default();
+        self.write_field(label, cx);
         cx.notify();
     }
 
@@ -123,6 +163,20 @@ impl HrwWindow {
         let bare = hrw::identifier_index::strip_der(name);
         let name = (self.followed() != Some(bare)).then_some(name);
         self.follow(name, cx);
+    }
+
+    /// Follow every instance a name in the source can mean, or stop if exactly those are
+    /// followed: a click on a name in the source. One instance is an ordinary follow.
+    pub(super) fn toggle_follow_all(&mut self, names: &[String], cx: &mut Context<Self>) {
+        let following: Vec<String> = names
+            .iter()
+            .map(|n| hrw::identifier_index::strip_der(n).to_owned())
+            .collect();
+        if self.followed_names() == following {
+            self.follow(None, cx);
+        } else {
+            self.follow_all(names.to_vec(), cx);
+        }
     }
 
     /// A new compile: its names, its references, and the matches in it.
@@ -154,18 +208,18 @@ impl HrwWindow {
         }
         self.source_mark = None;
         self.prepare_mentions();
-        let name = self.find.state.name.clone();
+        let names = self.followed_names();
         for tree in self.trees.values() {
-            tree.update(cx, |tree, cx| tree.follow(name.clone(), cx));
+            tree.update(cx, |tree, cx| tree.follow(names.clone(), cx));
         }
         for view in self.drawn.values() {
-            view.follow(name.as_deref(), cx);
+            view.follow(&names, cx);
         }
         if let Some(search) = &self.search {
-            views::ViewHandle::follow(search, name.as_deref(), cx);
+            views::ViewHandle::follow(search, &names, cx);
         }
         if let Some(plots) = &self.plots {
-            plots.update(cx, |plots, cx| plots.follow(name, cx));
+            plots.update(cx, |plots, cx| plots.follow(names, cx));
         }
     }
 

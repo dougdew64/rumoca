@@ -7209,3 +7209,9 @@ to HRW for Rumoca-level analysis."*
   parameter, `t_button`, and met a submenu with every entry greyed, which read as broken.
   The item now reads *Add to plot: the run has no curve for it (a parameter or constant
   has none)*, or *run the model first*, and opens nothing.
+- **A click on a name in the source follows every instance of its declaration** (same day,
+  Doug: *"following all six is at least not arbitrary"*). Following holds a set
+  (`FindState::members`); the box reads `P_MW (6 instances)`, every view marks all of them
+  (trees, sheet, Flatten, matrices, replays, search, six gold curves), and each stage counts
+  a place mentioning any of them once. Typing a name in *Find variable* still follows one,
+  as the report page's does.

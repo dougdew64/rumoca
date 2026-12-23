@@ -34,8 +34,9 @@ pub struct ClassIr {
 /// argument rather than six. [`TreeSource::options`] builds it.
 #[derive(Default, Clone, Copy)]
 pub struct TreeOptions<'a> {
-    /// The identifier being tracked, highlighted wherever it is mentioned.
-    pub tracked: Option<&'a str>,
+    /// The identifiers being followed, highlighted wherever any is mentioned: one variable,
+    /// or every instance of one declaration (2026-12-23). Empty when nothing is followed.
+    pub tracked: &'a [String],
     /// Every variable name in the compiled model.
     ///
     /// **The ground truth for what is trackable.** The first attempt decided
@@ -359,13 +360,15 @@ pub fn previous_value<'a>(
 
 /// **Does this scalar mention the followed variable?** Prose fields are excluded: a name
 /// occurring inside human-written text is a coincidence, not a mention.
-pub(crate) fn mentions_tracked(key: &str, scalar: &Value, tracked: Option<&str>) -> bool {
-    let (Some(tracked), Value::String(s)) = (tracked, scalar) else {
+pub(crate) fn mentions_tracked(key: &str, scalar: &Value, tracked: &[String]) -> bool {
+    let Value::String(s) = scalar else {
         return false;
     };
     !crate::identifier_index::is_prose_field(key)
-        && (crate::identifier_index::same_variable(s, tracked)
-            || crate::source_view::mentions_identifier(s, tracked))
+        && tracked.iter().any(|tracked| {
+            crate::identifier_index::same_variable(s, tracked)
+                || crate::source_view::mentions_identifier(s, tracked)
+        })
 }
 
 /// What one compile tells its trees, beyond the values themselves.
@@ -399,7 +402,7 @@ impl TreeSource {
         stage: StageKind,
         stages: &'a StageBundle,
         sheet: Option<&'a EquationSheet>,
-        tracked: Option<&'a str>,
+        tracked: &'a [String],
     ) -> TreeOptions<'a> {
         TreeOptions {
             tracked,
@@ -524,7 +527,7 @@ fn add_rows(
         text: size,
         annotation: None,
         changed: false,
-        tracked: value.is_object() && opts.tracked == Some(key),
+        tracked: value.is_object() && opts.tracked.iter().any(|t| t == key),
         followable: false,
     });
     if !is_open {
@@ -970,7 +973,7 @@ mod tests {
         };
         let stage = StageKind::Dae;
         let value = compiled.stages.dae.value.as_ref().expect("a DAE");
-        let opts = compiled.tree_options(stage, None);
+        let opts = compiled.tree_options(stage, &[]);
         let help = crate::field_help::FieldHelp::load();
         let help = help.for_stage(stage);
         let def_index = compiled.trees.def_index(stage);

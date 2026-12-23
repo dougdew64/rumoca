@@ -151,7 +151,7 @@ pub struct Picture {
     /// Where in the stage's report this matrix is.
     path: Vec<Seg>,
     marks: Vec<Mark>,
-    followed: Option<String>,
+    followed: Vec<String>,
     camera: Camera,
     pointer: Option<Point<Pixels>>,
     /// The equation a link led to; its row is marked.
@@ -224,7 +224,7 @@ impl Picture {
             cells,
             path,
             marks: Vec::new(),
-            followed: None,
+            followed: Vec::new(),
             camera: Camera::default(),
             pointer: None,
             aimed: None,
@@ -237,27 +237,38 @@ impl Picture {
         Self::new(Kind::Replay, replay, Vec::new())
     }
 
-    pub(crate) fn follow(&mut self, name: Option<&str>) {
-        self.followed = name.map(str::to_owned);
+    pub(crate) fn follow(&mut self, names: &[String]) {
+        self.followed = names.to_vec();
     }
 
     pub(crate) fn set_marks(&mut self, marks: Vec<Mark>) {
         self.marks = marks;
     }
 
-    /// The column lit for the followed variable: Incidence's and a replay's `follow` give
-    /// each name its column. `None` when nothing is followed, or the name has no column.
-    fn followed_column(&self) -> Option<usize> {
-        let name = self.followed.as_deref()?;
-        self.follow[name].as_u64().map(|c| c as usize)
+    /// The columns lit for the followed variables: Incidence's and a replay's `follow` give
+    /// each name its column. Empty when nothing is followed, or no name has a column.
+    fn followed_columns(&self) -> Vec<usize> {
+        self.followed
+            .iter()
+            .filter_map(|name| self.follow[name.as_str()].as_u64().map(|c| c as usize))
+            .collect()
     }
 
-    /// The spy-plot blocks lit for the followed variable, by their place in `blocks`.
+    /// The spy-plot blocks lit for the followed variables, by their place in `blocks`.
     fn followed_blocks(&self) -> Vec<usize> {
-        match self.followed.as_deref() {
-            Some(name) => items(&self.follow[name]).iter().map(number).collect(),
-            None => Vec::new(),
-        }
+        let mut blocks: Vec<usize> = self
+            .followed
+            .iter()
+            .flat_map(|name| {
+                items(&self.follow[name.as_str()])
+                    .iter()
+                    .map(number)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        blocks.sort_unstable();
+        blocks.dedup();
+        blocks
     }
 
     fn block_at(&self, row: usize, column: usize) -> Option<&Block> {
@@ -435,12 +446,12 @@ impl Picture {
         if let Some(row) = self.aimed {
             window.paint_quad(fill(row_band(row), theme::jump_fill()));
         }
-        let followed_column = self.followed_column();
-        // On a replay the followed column goes over the frame's marks; here, under them.
-        if self.kind == Kind::Incidence
-            && let Some(c) = followed_column
-        {
-            window.paint_quad(fill(column_band(c), theme::tracked_fill()));
+        let followed_columns = self.followed_columns();
+        // On a replay the followed columns go over the frame's marks; here, under them.
+        if self.kind == Kind::Incidence {
+            for c in &followed_columns {
+                window.paint_quad(fill(column_band(*c), theme::tracked_fill()));
+            }
         }
         if self.kind == Kind::Incidence
             && let Some((r, c)) = hovered
@@ -521,10 +532,10 @@ impl Picture {
                 ),
             }
         }
-        if self.kind == Kind::Replay
-            && let Some(c) = followed_column
-        {
-            window.paint_quad(fill(column_band(c), theme::tracked_fill()));
+        if self.kind == Kind::Replay {
+            for c in &followed_columns {
+                window.paint_quad(fill(column_band(*c), theme::tracked_fill()));
+            }
         }
     }
 
@@ -587,12 +598,12 @@ impl Picture {
         }
         let columns = camera.visible(self.columns, false);
         let names = self.column_names.get(columns.clone()).unwrap_or_default();
-        let followed = self.followed_column();
+        let followed = self.followed_columns();
         let lines: Vec<_> = names
             .iter()
             .zip(columns.clone())
             .map(|(name, c)| {
-                let colour = if followed == Some(c) {
+                let colour = if followed.contains(&c) {
                     theme::followed()
                 } else {
                     rgb(theme::WEAK)
@@ -809,9 +820,9 @@ impl Shows for Matrix {
 }
 
 impl StageView for Matrix {
-    fn follow(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
+    fn follow(&mut self, names: &[String], cx: &mut Context<Self>) {
         for (_, picture) in &mut self.pictures {
-            picture.follow(name);
+            picture.follow(names);
         }
         cx.notify();
     }
@@ -1047,18 +1058,26 @@ mod tests {
         let mut picture = incidence(&page);
         let follow = picture.follow.as_object().expect("a follow map").clone();
         let (name, column) = follow.iter().next().expect("a followable name");
-        picture.follow(Some(name));
+        picture.follow(std::slice::from_ref(name));
         assert_eq!(
-            picture.followed_column(),
-            column.as_u64().map(|c| c as usize)
+            picture.followed_columns(),
+            column
+                .as_u64()
+                .map(|c| c as usize)
+                .into_iter()
+                .collect::<Vec<_>>()
         );
-        picture.follow(None);
-        assert_eq!(picture.followed_column(), None);
+        picture.follow(&[]);
+        assert!(picture.followed_columns().is_empty());
+        // Two names followed together light both their columns.
+        let two: Vec<String> = follow.keys().take(2).cloned().collect();
+        picture.follow(&two);
+        assert_eq!(picture.followed_columns().len(), two.len());
 
         let mut picture = spy(&page);
         let follow = picture.follow.as_object().expect("a follow map").clone();
         let (name, blocks) = follow.iter().next().expect("a followable name");
-        picture.follow(Some(name));
+        picture.follow(std::slice::from_ref(name));
         let expected: Vec<usize> = items(blocks).iter().map(number).collect();
         assert_eq!(picture.followed_blocks(), expected);
     }

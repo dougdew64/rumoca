@@ -219,7 +219,7 @@ pub struct Plots {
     y: [Option<Span>; 3],
     pointer: Option<(Panel, Point<Pixels>)>,
     /// The curve drawn over the others, in gold: the followed variable's.
-    followed: Option<String>,
+    followed: Vec<String>,
     grabbed: Option<(Panel, Point<Pixels>, Span, Span)>,
     areas: [Rc<Cell<Bounds<Pixels>>>; 3],
 }
@@ -419,21 +419,21 @@ impl Plots {
             x: full_x,
             y: [None; 3],
             pointer: None,
-            followed: None,
+            followed: Vec::new(),
             grabbed: None,
             areas: Default::default(),
         })
     }
 
-    /// Draw one variable's curve in gold, over the rest. It is shown even if it was hidden.
-    pub fn follow(&mut self, name: Option<String>, cx: &mut Context<Self>) {
-        if let Some(i) = self.curves[0]
-            .iter()
-            .position(|c| Some(c.name.as_ref()) == name.as_deref())
-        {
-            self.shown[i] = true;
+    /// Draw the followed variables' curves in gold, over the rest: one, or every instance of
+    /// a declaration. Each is shown even if it was hidden.
+    pub fn follow(&mut self, names: Vec<String>, cx: &mut Context<Self>) {
+        for (i, curve) in self.curves[0].iter().enumerate() {
+            if names.iter().any(|n| n.as_str() == curve.name.as_ref()) {
+                self.shown[i] = true;
+            }
         }
-        self.followed = name;
+        self.followed = names;
         cx.notify();
     }
 
@@ -739,6 +739,11 @@ impl Plots {
         cx.notify();
     }
 
+    /// The curves drawn in gold, for tests.
+    pub fn followed_for_test(&self) -> Vec<String> {
+        self.followed.clone()
+    }
+
     /// The names of `names` that are not curves of this run, in the order given.
     pub fn missing(&self, names: &[String]) -> Vec<String> {
         names
@@ -769,7 +774,9 @@ impl Plots {
     }
 
     fn is_followed(&self, curve: &Curve) -> bool {
-        self.followed.as_deref() == Some(curve.name.as_ref())
+        self.followed
+            .iter()
+            .any(|f| f.as_str() == curve.name.as_ref())
     }
 
     /// What to say while no curve is shown (`hrw::simulation_view::none_shown_note`).

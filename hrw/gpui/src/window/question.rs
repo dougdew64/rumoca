@@ -211,21 +211,27 @@ impl HrwWindow {
             );
         let mut submenu = None;
         if let Some(menu) = &identifier {
-            let name = menu.name.clone();
+            // As a click on the name does: every instance, or the one.
+            let follows = if menu.instances.is_empty() {
+                vec![menu.name.clone()]
+            } else {
+                menu.instances.clone()
+            };
+            let label = match follows.len() {
+                1 => format!("Follow {}", follows[0]),
+                n => format!("Follow all {n} instances"),
+            };
             entries = entries
                 .child(
-                    menu_item(
-                        "follow-identifier",
-                        format!("Follow {}", menu.name),
-                        None,
-                        true,
-                    )
-                    .tooltip(tip("Follow it through every stage, as a click on it does"))
-                    .on_hover(cx.listener(Self::close_plot_submenu))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        Selection::close_menu(cx);
-                        this.follow(Some(&name), cx);
-                    })),
+                    menu_item("follow-identifier", label, None, true)
+                        .tooltip(tip(
+                            "Follow through every stage, as a click on the name does",
+                        ))
+                        .on_hover(cx.listener(Self::close_plot_submenu))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            Selection::close_menu(cx);
+                            this.follow_all(follows.clone(), cx);
+                        })),
                 )
                 .child(match self.why_not_plottable(&menu.instances, cx) {
                     // Nothing to offer: the item says why, rather than opening a submenu of
