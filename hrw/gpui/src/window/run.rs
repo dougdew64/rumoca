@@ -139,6 +139,7 @@ impl HrwWindow {
                     "Overrides the model, as Rumoca's own --rtol/--atol do. Re-run to apply.",
                 )),
                 choices,
+                None,
                 cx,
             )))
     }

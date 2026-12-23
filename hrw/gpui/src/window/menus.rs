@@ -22,38 +22,65 @@ pub fn recent_label(asked: &Asked) -> String {
     }
 }
 
+/// **An invisible box that writes down where it was drawn**: laid over its parent
+/// (`absolute`, `inset_0`), and a `canvas` whose `prepaint` is told its bounds, which it
+/// keeps in `at`. The next drawing reads them; a submenu needs them to open beside its item.
+pub(super) fn record_bounds(
+    at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+) -> impl IntoElement {
+    div()
+        .absolute()
+        .inset_0()
+        .child(gpui::canvas(move |bounds, _, _| at.set(bounds), |_, _, _, _| {}).size_full())
+}
+
 impl HrwWindow {
-    /// A button that opens a drop-down under itself.
+    /// A button that opens a drop-down under itself. `beside` is a submenu drawn to the
+    /// drop-down's right, its top that far below the drop-down's: one row holds both,
+    /// so a click in either is inside and only a click outside both closes them.
     pub(super) fn dropdown(
         &self,
         menu: Menu,
         button: gpui::Stateful<gpui::Div>,
         entries: Vec<gpui::AnyElement>,
+        beside: Option<(gpui::AnyElement, gpui::Pixels)>,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let open = self.menu == Some(menu);
         let trigger = button.on_click(cx.listener(move |this, _, _, cx| {
             this.menu = if open { None } else { Some(menu) };
+            this.recent_open = false;
             cx.notify();
         }));
+        let menu_at = self.menu_at.clone();
         div().child(trigger).when(open, |d| {
             // `deferred` draws it after, and so above, everything else; `anchored`
             // keeps it inside the window.
             d.child(gpui::deferred(
                 gpui::anchored().snap_to_window().child(
-                    menu_box("menu")
+                    div()
+                        .flex()
+                        .items_start()
                         .mt_1()
                         .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                             this.menu = None;
+                            this.recent_open = false;
                             cx.notify();
                         }))
-                        .children(entries),
+                        .child(
+                            menu_box("menu")
+                                .relative()
+                                .child(record_bounds(menu_at))
+                                .children(entries),
+                        )
+                        .children(beside.map(|(submenu, drop)| div().mt(drop).child(submenu))),
                 ),
             ))
         })
     }
 
     /// An entry that does `act` and closes the menu; disabled when `enabled` is false.
+    /// The pointer on it closes the Open Recent submenu, as on any desktop's menus.
     fn entry(
         id: &'static str,
         label: impl Into<SharedString>,
@@ -63,6 +90,12 @@ impl HrwWindow {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         menu_item(id, label, keys, enabled)
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                if *hovered && this.recent_open {
+                    this.recent_open = false;
+                    cx.notify();
+                }
+            }))
             .when(enabled, |item| {
                 item.on_click(cx.listener(move |this, _, window, cx| {
                     this.menu = None;
@@ -73,29 +106,39 @@ impl HrwWindow {
             .into_any_element()
     }
 
-    /// **File → Open recent**: a heading, then the models opened most recently
-    /// (`Settings::recent`), the latest first, each opened again by a click. A file no
-    /// longer there is shown, greyed, rather than dropped without a word. An entry can't be
-    /// made with [`Self::entry`], whose action is a plain function: each of these carries
-    /// its own model, so its action is a closure that captures it (`move`).
-    fn recent_entries(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+    /// **File → Open Recent ▸**: the item that opens the submenu, when the pointer reaches
+    /// it or it is clicked. Where it was drawn is kept, so the submenu opens level with it.
+    fn recent_item(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        menu_item("open-recent", "Open Recent", Some("\u{25b8}"), true)
+            .relative()
+            .when(self.recent_open, |item| item.bg(rgb(theme::SELECTED)))
+            .child(record_bounds(self.recent_item_at.clone()))
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                if *hovered && !this.recent_open {
+                    this.recent_open = true;
+                    cx.notify();
+                }
+            }))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.recent_open = !this.recent_open;
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+
+    /// **The Open Recent submenu**: the models opened most recently (`Settings::recent`),
+    /// the latest first, each opened again by a click. A file no longer there is shown,
+    /// greyed, rather than dropped without a word. An entry can't be made with
+    /// [`Self::entry`], whose action is a plain function: each of these carries its own
+    /// model, so its action is a closure that captures it (`move`). With its top's offset
+    /// below the File menu's, which puts it level with its item.
+    fn recent_submenu(&self, cx: &mut Context<Self>) -> (gpui::AnyElement, gpui::Pixels) {
         // GPUI wants each element's id to live as long as the program.
         const IDS: [&str; crate::settings::RECENT_KEPT] =
             ["recent-0", "recent-1", "recent-2", "recent-3", "recent-4"];
-        let mut entries = vec![
-            div()
-                .debug_selector(|| "menu-heading:recent".into())
-                .px_3()
-                .pt_1()
-                .text_sm()
-                .text_color(rgb(theme::WEAK))
-                .child("Open recent")
-                .into_any_element(),
-        ];
+        let mut entries = Vec::new();
         if self.settings.recent.is_empty() {
-            entries.push(
-                menu_item("recent-none", "\u{2003}No models yet", None, false).into_any_element(),
-            );
+            entries.push(menu_item("recent-none", "No models yet", None, false).into_any_element());
         }
         for (id, asked) in IDS.iter().zip(&self.settings.recent) {
             let there = match asked {
@@ -104,7 +147,7 @@ impl HrwWindow {
             };
             let asked = asked.clone();
             entries.push(
-                menu_item(id, format!("\u{2003}{}", recent_label(&asked)), None, there)
+                menu_item(id, recent_label(&asked), None, there)
                     .tooltip(tip(match &asked {
                         Asked::File(path) if there => path.display().to_string(),
                         Asked::File(path) => format!("{} is no longer there", path.display()),
@@ -113,13 +156,21 @@ impl HrwWindow {
                     .when(there, |item| {
                         item.on_click(cx.listener(move |this, _, _, cx| {
                             this.menu = None;
+                            this.recent_open = false;
                             this.open(asked.clone(), cx);
                         }))
                     })
                     .into_any_element(),
             );
         }
-        entries
+        // The item's top below the menu's, less the submenu's own top padding, so its
+        // first entry lines up with the item. Zero before either was drawn.
+        let drop =
+            (self.recent_item_at.get().top() - self.menu_at.get().top() - px(4.0)).max(px(0.0));
+        (
+            menu_box("menu-recent").children(entries).into_any_element(),
+            drop,
+        )
     }
 
     pub(super) fn menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
@@ -142,7 +193,7 @@ impl HrwWindow {
                 cx,
             ),
         ];
-        file.extend(self.recent_entries(cx));
+        file.push(self.recent_item(cx));
         file.push(Self::entry(
             "reload",
             "Reload",
@@ -248,6 +299,8 @@ impl HrwWindow {
                 cx,
             ),
         ];
+        // The Open Recent submenu, while it is open.
+        let recent = self.recent_open.then(|| self.recent_submenu(cx));
         let title = |id, label: &'static str| {
             div()
                 .id(id)
@@ -271,8 +324,8 @@ impl HrwWindow {
             .bg(rgb(theme::PANEL))
             .border_b_1()
             .border_color(rgb(theme::LINE))
-            .child(self.dropdown(Menu::File, title("file", "File"), file, cx))
-            .child(self.dropdown(Menu::View, title("view", "View"), view, cx))
-            .child(self.dropdown(Menu::Help, title("help", "Help"), help, cx))
+            .child(self.dropdown(Menu::File, title("file", "File"), file, recent, cx))
+            .child(self.dropdown(Menu::View, title("view", "View"), view, None, cx))
+            .child(self.dropdown(Menu::Help, title("help", "Help"), help, None, cx))
     }
 }
