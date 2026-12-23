@@ -475,6 +475,7 @@ impl HrwWindow {
             self.plots = Plots::new(run).map(|plots| {
                 cx.new(|cx| {
                     let mut plots = plots;
+                    plots.attach_filter(cx);
                     plots.follow(followed, cx);
                     plots
                 })

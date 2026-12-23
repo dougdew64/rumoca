@@ -48,6 +48,19 @@ pub const PLOT_CSS: &str = r#"
   font: 12px var(--vscode-editor-font-family, ui-monospace, monospace); }
 .sim .sim-legend-items span { cursor: pointer; display: inline-flex; gap: 0.3rem; align-items: center; }
 .sim .sim-legend-items span.off { opacity: 0.35; }
+.sim .sim-browse-heading { margin: 0.3rem 0.5rem 0.1rem; opacity: 0.7; font-size: 0.9em; }
+.sim .sim-browse-controls { display: flex; gap: 0.8rem; align-items: center; margin: 0.2rem 0; }
+.sim .sim-browse-filter { width: 18rem; font: inherit; padding: 2px 6px;
+  color: inherit; background: var(--vscode-input-background, transparent); border: 1px solid var(--vscode-panel-border, #8886); border-radius: 4px; }
+.sim .sim-browse-rows { max-height: 16rem; overflow: auto; border: 1px solid var(--vscode-panel-border, #8884); border-radius: 6px; padding: 0.2rem 0;
+  font: 12px var(--vscode-editor-font-family, ui-monospace, monospace); }
+.sim .sim-browse-var, .sim .sim-browse-branch { cursor: pointer; padding: 1px 0.5rem; display: flex; gap: 0.4rem; align-items: center; }
+.sim .sim-browse-var:hover, .sim .sim-browse-branch:hover { background: var(--vscode-list-hoverBackground, #8882); }
+.sim .sim-browse-var span { opacity: 0.75; }
+.sim .sim-browse-var.on span { opacity: 1; }
+.sim .sim-browse-var i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #8886; }
+.sim .sim-mark { font-weight: normal; font-size: 0.85em; opacity: 0.7; border: 1px solid #8886; border-radius: 3px; padding: 0 3px; }
+.sim .sim-browse-more { margin: 0.2rem 0.5rem; opacity: 0.7; }
 .sim .sim-legend-items i { display: inline-block; width: 14px; height: 3px; }
 "#;
 
@@ -278,26 +291,35 @@ pub const PLOT_JS: &str = r#"
       yRange[1] = hi + pad;
     }
     fitY();
+    // The legend lists only the curves on the plot (Doug, 2026-12-23); a click on one
+    // takes it off. The rest are added from the browser beneath the plot.
     const legend = el('details', 'sim-legend');
     legend.open = true;
     legend.append(el('summary', null, sim.legend));
     const items = el('div', 'sim-legend-items');
     legend.append(items);
-    for (const s of sim.series) {
-      const item = el('span');
-      const swatch = el('i');
-      swatch.style.background = s.color;
-      item.append(swatch, s.name);
-      item.dataset.name = s.name;
-      item.classList.toggle('off', hidden.has(s.name));
-      item.addEventListener('click', () => {
-        if (hidden.has(s.name)) hidden.delete(s.name); else hidden.add(s.name);
-        item.classList.toggle('off', hidden.has(s.name));
-        noneShown();
-        fitY(...fitTo);
-        redraw();
-      });
-      items.append(item);
+    function drawLegend() {
+      items.replaceChildren();
+      for (const s of sim.series) {
+        if (hidden.has(s.name)) continue;
+        const item = el('span');
+        const swatch = el('i');
+        swatch.style.background = s.color;
+        item.append(swatch, s.name);
+        item.dataset.name = s.name;
+        item.addEventListener('click', () => toggle(s.name));
+        items.append(item);
+      }
+      legend.hidden = items.children.length === 0;
+    }
+    // Put a curve on the plot or take it off, everywhere it shows.
+    function toggle(name) {
+      if (hidden.has(name)) hidden.delete(name); else hidden.add(name);
+      drawLegend();
+      noneShown();
+      fitY(...fitTo);
+      redraw();
+      drawBrowser();
     }
     box.append(legend);
     // While no curve is shown, the plot says why (`none_shown_note`).
@@ -351,6 +373,93 @@ pub const PLOT_JS: &str = r#"
           : `t = ${x.toFixed(label.t_decimals)}\nvalue = ${y.toFixed(label.value_decimals)}`;
       }));
 
+    // ---- The variable browser (`variable_browser`), appended beneath the plots ----
+    // The window's browser: a filter, *Hide constants*, then *Start here* and the tree in
+    // the model's structure, or the filtered names. Every word and every order is Rust's.
+    const br = sim.browser || { tree: [], order: [], start_here: [], marks: [], meanings: {} };
+    const expanded = new Set();
+    let hideConstant = true;
+    const folded = (i) => hideConstant && (br.marks[i] || []).includes('constant');
+    const browser = el('div', 'sim-browser');
+    browser.append(el('p', 'sim-browse-heading', br.heading || ''));
+    const controls = el('div', 'sim-browse-controls');
+    const filter = document.createElement('input');
+    filter.type = 'search';
+    filter.className = 'sim-browse-filter';
+    filter.placeholder = br.filter_hint || '';
+    const hideBox = el('label', 'sim-events');
+    const hideCheck = document.createElement('input');
+    hideCheck.type = 'checkbox';
+    hideCheck.checked = true;
+    hideBox.title = (br.meanings || {}).constant || '';
+    hideBox.append(hideCheck, ' ' + (br.hide_constant || ''));
+    controls.append(filter, hideBox);
+    const rowsBox = el('div', 'sim-browse-rows');
+    browser.append(controls, rowsBox);
+    filter.addEventListener('input', () => drawBrowser());
+    hideCheck.addEventListener('change', () => { hideConstant = hideCheck.checked; drawBrowser(); });
+    function variableRow(i, label, depth) {
+      const s = sim.series[i];
+      const row = el('div', 'sim-browse-var' + (hidden.has(s.name) ? '' : ' on'));
+      row.dataset.name = s.name;
+      row.style.paddingLeft = (0.5 + depth) + 'rem';
+      const dot = el('i');
+      dot.style.background = hidden.has(s.name) ? '' : s.color;
+      row.append(dot, el('span', null, label));
+      for (const m of br.marks[i] || []) {
+        const badge = el('b', 'sim-mark', m);
+        badge.title = br.meanings[m] || '';
+        row.append(badge);
+      }
+      row.addEventListener('click', () => toggle(s.name));
+      return row;
+    }
+    // How many variables under a node the browser lists.
+    const under = (n) => (n.series !== null && !folded(n.series) ? 1 : 0)
+      + n.children.reduce((sum, c) => sum + under(c), 0);
+    function treeRows(nodes, depth) {
+      for (const n of nodes) {
+        const count = under(n);
+        if (count === 0) continue;
+        if (n.children.length === 0) { rowsBox.append(variableRow(n.series, n.label, depth)); continue; }
+        const open = expanded.has(n.path);
+        const row = el('div', 'sim-browse-branch', `${open ? '\u25be' : '\u25b8'} ${n.label}  (${count})`);
+        row.dataset.path = n.path;
+        row.style.paddingLeft = (0.5 + depth) + 'rem';
+        row.addEventListener('click', () => {
+          if (open) expanded.delete(n.path); else expanded.add(n.path);
+          drawBrowser();
+        });
+        rowsBox.append(row);
+        if (open) {
+          if (n.series !== null && !folded(n.series)) rowsBox.append(variableRow(n.series, n.label, depth + 1));
+          treeRows(n.children, depth + 1);
+        }
+      }
+    }
+    function drawBrowser() {
+      rowsBox.replaceChildren();
+      const text = filter.value.trim().toLowerCase();
+      if (text) {
+        // `variable_browser::filtered`: names holding the text, in Rust's order.
+        const found = br.order.filter((i) => sim.series[i].name.toLowerCase().includes(text) && !folded(i));
+        for (const i of found.slice(0, br.matches_listed)) rowsBox.append(variableRow(i, sim.series[i].name, 0));
+        if (found.length > br.matches_listed) {
+          rowsBox.append(el('p', 'sim-browse-more', `and ${found.length - br.matches_listed} more: type more of the name`));
+        }
+        return;
+      }
+      const start = br.start_here.filter((i) => !folded(i));
+      if (br.start_here.length) {
+        rowsBox.append(el('p', 'sim-browse-heading', br.start_here_heading));
+        for (const i of start) rowsBox.append(variableRow(i, sim.series[i].name, 0));
+        rowsBox.append(el('p', 'sim-browse-heading', 'Everything'));
+      }
+      treeRows(br.tree, 0);
+    }
+    drawLegend();
+    drawBrowser();
+
     // ---- Solver diagnostics ----
     box.append(el('p', 'sim-heading', sim.diagnostics_heading));
     const dg = sim.diagnostics;
@@ -396,6 +505,8 @@ pub const PLOT_JS: &str = r#"
       box.append(plot(110, oRange, orders, dg.order_axis,
         (g, p) => runs(g, p, dg.order, dg.order_color), stepHover(false)));
     }
+    // Beneath the plots, as in the window.
+    box.append(browser);
     box._follow = function (name) { followed = name; redraw(); };
     // A walk's moments in the system (`compile_report::check_moments`), each `{t, label,
     // detail}`, marked from now on.
@@ -408,7 +519,8 @@ pub const PLOT_JS: &str = r#"
     box._show = function (names, from, to) {
       hidden.clear();
       for (const s of sim.series) if (!names.includes(s.name)) hidden.add(s.name);
-      for (const item of items.children) item.classList.toggle('off', hidden.has(item.dataset.name));
+      drawLegend();
+      drawBrowser();
       noneShown();
       view.x0 = from;
       view.x1 = to;

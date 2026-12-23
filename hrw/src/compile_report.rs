@@ -373,15 +373,15 @@ pub fn page_data(
         Some(Ok(run)) => &run.unit_sources,
         _ => &[],
     };
-    let roots = crate::simulation_view::root_sources(stages.solve_lowering.value.as_ref(), unit);
-    data["simulation"] = crate::simulation_view::to_json_with_roots(
+    let facts = crate::simulation_view::RunFacts::read(stages.solve_lowering.value.as_ref(), unit);
+    data["simulation"] = crate::simulation_view::to_json_with_facts(
         simulation,
         stages
             .solve_lowering
             .value
             .is_none()
             .then_some(NOT_SIMULATED_NO_LOWERING),
-        &roots,
+        &facts,
     );
     // Spy-plot and Incidence (`crate::report_matrix`), offered by
     // `stage_view::structural_view_offered_by_record`, from the report
@@ -4503,9 +4503,14 @@ pub(crate) mod tests {
           out.heading = box.querySelector('.sim-heading').textContent;
           const curves = () => box.querySelectorAll('.sim-plot')[0].querySelectorAll('path.curve').length;
           out.curves = curves();
-          box.querySelector('.sim-legend-items span').click(); await wait(20);
+          // The legend takes a curve off; the browser beneath the plot puts it back.
+          const first = box.querySelector('.sim-legend-items span');
+          const name = first.dataset.name;
+          first.click(); await wait(20);
           out.curves_hidden = curves();
-          box.querySelector('.sim-legend-items span').click(); await wait(20);
+          out.legend_after = box.querySelectorAll('.sim-legend-items span').length;
+          box.querySelector(`.sim-browse-var[data-name="${name}"]`).click(); await wait(20);
+          out.curves_back = curves();
           const input = document.querySelector('.follow input');
           input.value = 'x'; input.dispatchEvent(new Event('change')); await wait(20);
           out.gold = Array.from(box.querySelectorAll('.sim-plot')[0].querySelectorAll('path.curve'))
@@ -4548,8 +4553,10 @@ pub(crate) mod tests {
         assert_eq!(out["curves"], 2);
         assert_eq!(
             out["curves_hidden"], 1,
-            "the legend hides a curve, as the window's does"
+            "the legend takes a curve off, as the window's does"
         );
+        assert_eq!(out["legend_after"], 1, "and lists only what is plotted");
+        assert_eq!(out["curves_back"], 2, "the browser puts it back");
         assert_eq!(out["gold"], 1, "the followed series, three wide");
         assert_eq!(out["tip"], label, "the step's Rust label");
         assert!(
@@ -5663,8 +5670,8 @@ pub(crate) mod tests {
           out.where = panel.querySelector('.walk-where').textContent;
           const sim = document.querySelector('.sim');
           out.visible = !!sim && sim.offsetParent !== null;
-          out.off = [...document.querySelectorAll('.sim-legend-items span.off')].map((s) => s.dataset.name);
-          out.on = [...document.querySelectorAll('.sim-legend-items span:not(.off)')].map((s) => s.dataset.name);
+          out.off = [...document.querySelectorAll('.sim-browse-var:not(.on)')].map((s) => s.dataset.name);
+          out.on = [...document.querySelectorAll('.sim-legend-items span')].map((s) => s.dataset.name);
           // The y-axis labels of the trajectory plot: fitted to n (0.1 to 1.5), not to 500.
           const plot = sim.querySelector('.sim-plot');
           out.y_labels = [...plot.querySelectorAll('.axis text')].map((t) => t.textContent);
@@ -5684,8 +5691,13 @@ pub(crate) mod tests {
             .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
         assert_eq!(out["where"], "Simulation: n, t = 1 to 3");
         assert_eq!(out["visible"], true, "the plots are on screen");
-        assert_eq!(out["on"], serde_json::json!(["n"]));
-        assert_eq!(out["off"], serde_json::json!(["big"]));
+        assert_eq!(
+            out["on"],
+            serde_json::json!(["n"]),
+            "the legend: only the stop's curve"
+        );
+        // `big` is 500 throughout, so *Hide constants* folds it out of the browser too.
+        assert_eq!(out["off"], serde_json::json!([]));
         let labels: Vec<&str> = out["y_labels"]
             .as_array()
             .unwrap()

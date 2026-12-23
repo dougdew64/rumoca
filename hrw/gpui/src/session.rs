@@ -390,11 +390,12 @@ impl Session {
                     Ok(data) => &data.unit_sources,
                     Err(_) => &[],
                 };
-                let roots = hrw::simulation_view::root_sources(lowering, unit);
-                self.run = Run::Done(Arc::new(hrw::simulation_view::to_json_with_roots(
+                // With the variables the root conditions read, for the plots' browser.
+                let facts = hrw::simulation_view::RunFacts::read(lowering, unit);
+                self.run = Run::Done(Arc::new(hrw::simulation_view::to_json_with_facts(
                     Some(&run),
                     None,
-                    &roots,
+                    &facts,
                 )));
                 self.ran = Some(run);
             }

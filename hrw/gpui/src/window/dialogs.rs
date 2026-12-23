@@ -465,9 +465,11 @@ const USING_HRW: [(&str, &str); 7] = [
     (
         "Pictures",
         "In a matrix or a graph, drag to move, scroll to zoom, and double-click to see it \
-         whole. Plots work the same way, and their legend turns curves on and off. In a \
-         plot, a sideways scroll (or Shift with the wheel) moves through time, and Ctrl \
-         with the wheel zooms time alone, keeping the height.",
+         whole. Plots work the same way. Their legend lists the curves on the plot; \
+         beneath the plot, add one from the variables, grouped by the model's parts, \
+         filtered by name, or from Start here. In a plot, a sideways scroll (or Shift with \
+         the wheel) moves through time, and Ctrl with the wheel zooms time alone, keeping \
+         the height.",
     ),
 ];
 
