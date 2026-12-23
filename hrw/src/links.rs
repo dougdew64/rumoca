@@ -296,6 +296,11 @@ pub enum HrwLink {
         from: Option<f64>,
         to: Option<f64>,
     },
+    /// `hrw://walk/<name.json>` — open a walk Claude wrote in the chat, a file in the bridge
+    /// folder's `walks/`, in the walk panel (Doug, 2026-12-23: walks are HRW's data, so the
+    /// window has no file chooser for them; the walks HRW writes are in the panel's
+    /// chooser). One plain file name, never a path, so a link reaches nothing else.
+    OpenWalk(String),
     /// `hrw://notebook/<name.nb>` — open a Wolfram notebook in Wolfram Desktop.
     ///
     /// The cross-platform labs route through a notebook, and a plain markdown link to
@@ -535,7 +540,9 @@ impl HrwLink {
             // name rather than starting a run of nothing.
             | Self::Simulate(_)
             // A plot is of a model's run.
-            | Self::Plot { .. } => true,
+            | Self::Plot { .. }
+            // A walk is through a model's compile.
+            | Self::OpenWalk(_) => true,
         }
     }
 
@@ -587,6 +594,7 @@ impl HrwLink {
                 };
                 format!("plot/{}{window}", names.join(","))
             }
+            Self::OpenWalk(name) => format!("walk/{name}"),
             Self::OpenNotebook(name) => format!("notebook/{name}"),
             Self::OpenDoc(name) => format!("doc/{name}"),
             Self::OpenSource(target) => format!("src/{target}"),
@@ -620,6 +628,14 @@ fn parse_plot(rest: &str) -> Option<HrwLink> {
         }
     }
     Some(HrwLink::Plot { names, from, to })
+}
+
+/// A walk link's file name: one `.json` file in `walks/`, with no folder in it.
+fn is_walk_file_name(name: &str) -> bool {
+    name.len() > ".json".len()
+        && name.ends_with(".json")
+        && !name.contains(['/', '\\'])
+        && !name.starts_with('.')
 }
 
 /// Parse an `hrw://` URL into a navigation action, or `None` if malformed.
@@ -673,6 +689,7 @@ pub fn parse_hrw_link(url: &str) -> Option<HrwLink> {
         // Longest patterns first: `splitn` caps the segment count, so the node form
         // must be matched before the shorter stage forms can swallow it.
         ["follow", name] => Some(HrwLink::Follow((*name).to_owned())),
+        ["walk", name] if is_walk_file_name(name) => Some(HrwLink::OpenWalk((*name).to_owned())),
         ["plot", rest] => parse_plot(rest),
         ["simulate"] => Some(HrwLink::Simulate(None)),
         // Parsed here, range-checked at dispatch. A non-numeric tail fails to parse and the

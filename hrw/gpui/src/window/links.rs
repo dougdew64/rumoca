@@ -99,6 +99,10 @@ impl HrwWindow {
             }
             HrwLink::Simulate(t_end) => self.simulate_from_link(t_end, cx),
             HrwLink::Plot { names, from, to } => self.plot_from_link(names, from, to, cx),
+            HrwLink::OpenWalk(name) => {
+                let file = self.bridge_folder().join("walks").join(&name);
+                self.open_walk(file, cx);
+            }
             HrwLink::OpenWindow(window) => self.open_dialog(window, cx),
             HrwLink::OpenLab { lab, .. } => self.notice = Some(links::lab_not_shown(&lab)),
             // `carry_outside` has done these.

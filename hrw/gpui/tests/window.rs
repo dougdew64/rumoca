@@ -1986,7 +1986,7 @@ fn a_specimens_purpose_is_beside_its_source() {
     let mut app = app(70);
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
-    click(cx, "tab:left:Model");
+    click(cx, "tab:left:Purpose");
     bounds(cx, "no-purpose");
     open(&view, "BouncingBall", cx);
     inside(cx, "left", "note", "the note");
@@ -2325,7 +2325,7 @@ fn text_is_selected_and_copied() {
     drag(cx, row.origin + point(px(13.0), px(5.0)), row.center());
     let logged = &logged[last];
     assert!(!selected(cx).is_empty() && logged.contains(&selected(cx)));
-    click(cx, "tab:left:Model");
+    click(cx, "tab:left:Purpose");
     let note = bounds(cx, "note").origin;
     drag(
         cx,
@@ -3821,9 +3821,9 @@ fn the_stop_time_starts_at_the_models_declared_one() {
         "t-end-from",
         "where the stop time came from",
     );
-    click(cx, "menu:File");
-    inside(cx, "menu", "menu-item:write-walk", "the walk menu entry");
-    click(cx, "menu:File");
+    click(cx, "walk-chooser");
+    inside(cx, "walk-list", "walk-action:run", "the walk to write");
+    click(cx, "walk-chooser");
 
     // The reader's choice stands through a reload of the same model.
     let track = bounds(cx, "slider:t-end");
@@ -4293,7 +4293,7 @@ fn a_view_with_nothing_to_publish_is_not_named_as_published() {
     assert_eq!(shown["view_published"], Value::Null, "{shown}");
 }
 
-/// *File → Write a walk for this run*, with a stand-in for Claude: with no run, the run
+/// *Write a walk for the run*, from the walk chooser, with a stand-in for Claude: with no run, the run
 /// comes first; then the walk is written in the background, opens when ready, and is said
 /// to be checked but not proven. Asked again, the one written opens rather than another
 /// being written. Export carries the open walk and the stop on screen. Must-fire: a writer
@@ -4346,8 +4346,8 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
         view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
     };
 
-    click(cx, "menu:File");
-    click(cx, "menu-item:write-walk");
+    click(cx, "walk-chooser");
+    click(cx, "walk-action:run");
     assert!(
         view.read_with(cx, |w, _| w.session.run == Run::Going),
         "the run first"
@@ -4388,8 +4388,8 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     // Asked again: the walk written is opened, and nothing is written.
     std::fs::write(&chosen, "bad.json").unwrap();
     view.update(cx, |w, cx| w.close_walk(cx));
-    click(cx, "menu:File");
-    click(cx, "menu-item:write-walk");
+    click(cx, "walk-chooser");
+    click(cx, "walk-action:run");
     cx.run_until_parked();
     assert!(notice(cx).contains("written earlier"), "{}", notice(cx));
     assert!(!view.read_with(cx, |w, _| w.writing_walk()));
@@ -4398,8 +4398,8 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     // Its job folder removed, it is written again, and this writer's walk does not check.
     std::fs::remove_dir_all(jobs.join("walks")).unwrap();
     view.update(cx, |w, cx| w.close_walk(cx));
-    click(cx, "menu:File");
-    click(cx, "menu-item:write-walk");
+    click(cx, "walk-chooser");
+    click(cx, "walk-action:run");
     until(cx, "the refusal", |cx| {
         notice(cx).contains("was not written")
     });
@@ -4411,15 +4411,17 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
-/// **The Model tab writes a model walk, with no run, and lists the model's walks** (Doug,
-/// 2026-12-23). *Write a model walk* starts the writer without simulating; the walk reads a
-/// parameter from the compile (`param`) and quotes a source line; it opens in the walk
-/// panel, and the tab lists it, a click on it opening it again. Must-fire: before, the tab
-/// lists none.
+/// **The walk chooser is the one place for walks** (Doug, 2026-12-23). With a model and no
+/// walk, the panel is the chooser alone; its list ends with the walks that can be written.
+/// *Write a model walk* starts the writer without simulating; the walk reads a parameter
+/// from the compile (`param`) and quotes a source line; it opens, and the chooser lists it
+/// and the model's other walks, a click opening one. Opening the model again opens its
+/// model walk by itself. Must-fire: before, the list holds none, and the File menu has no
+/// walk entries.
 #[cfg(unix)]
 #[test]
-fn the_model_tab_writes_and_lists_a_model_walk() {
-    use hrw::walk_writer::{WalkKind, Writer};
+fn the_walk_chooser_writes_lists_and_opens_walks() {
+    use hrw::walk_writer::Writer;
     use std::os::unix::fs::PermissionsExt;
     let mut app = app(115);
     app.executor().allow_parking();
@@ -4452,13 +4454,17 @@ fn the_model_tab_writes_and_lists_a_model_walk() {
         w.use_walk_writer(Writer::Stand(stand.clone()), jobs.clone())
     });
 
-    click(cx, "tab:left:Model");
-    inside(cx, "left", "model-walks", "the walks section");
+    inside(cx, "left", "walk-empty", "the chooser, with no walk open");
+    click(cx, "menu:File");
+    assert!(find(cx, "menu-item:write-walk").is_none());
+    assert!(find(cx, "menu-item:open-walk").is_none());
+    click(cx, "menu:File");
+    click(cx, "walk-chooser");
     assert!(
-        view.read_with(cx, |w, _| w.model_tab_walks().is_empty()),
+        view.read_with(cx, |w, _| w.walk_choice_labels().is_empty()),
         "none yet"
     );
-    click(cx, "button:write-model-walk");
+    click(cx, "walk-action:model");
     assert!(
         view.read_with(cx, |w, _| w.session.run != Run::Going),
         "a model walk needs no run"
@@ -4474,20 +4480,26 @@ fn the_model_tab_writes_and_lists_a_model_walk() {
         "{}",
         stops[0].prose
     );
+    click(cx, "walk-chooser");
     assert_eq!(
-        view.read_with(cx, |w, _| w.model_tab_walks()),
-        [(WalkKind::Model, "What the ball is".to_owned())]
+        view.read_with(cx, |w, _| w.walk_choice_labels()),
+        ["Model: What the ball is"]
     );
-    view.update(cx, |w, cx| w.close_walk(cx));
-    click(cx, "tab:left:Model");
-    click(cx, "model-walk:0");
+    click(cx, "walk-chooser");
+    // Opened again, the model shows its model walk, at its question.
+    open(&view, "HarmonicOscillator", cx);
     assert!(
-        view.read_with(cx, |w, _| matches!(
-            w.walk_state(),
-            Some((WalkState::Ready(_), _))
-        )),
-        "a click on it opens it again"
+        view.read_with(cx, |w, _| w.walk_title().is_none()),
+        "not this model's"
     );
+    open(&view, "BouncingBall", cx);
+    until(cx, "the model walk, by itself", |cx| {
+        view.read_with(cx, |w, _| w.walk_title() == Some("What the ball is"))
+    });
+    assert!(matches!(
+        view.read_with(cx, |w, _| w.walk_state().map(|(_, at)| at)),
+        Some(None)
+    ));
     // **The walk panel's chooser lists the model's walks and opens another** (Doug,
     // 2026-12-23: only the walk opened last could be seen). A second walk, a run's, is
     // written beside the first.

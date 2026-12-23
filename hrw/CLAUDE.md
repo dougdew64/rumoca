@@ -631,11 +631,12 @@ the next phase touches — is procedure and lives there.
 > embedded source panel. **A report can carry a walk-through** (`--walk <file.json>`,
 > `compile_report::Walk`): stops Claude writes in answer to a question, each a stage and path
 > checked to resolve before the page is written, stepped with ◀ ▶; `--open` shows it in a
-> VS Code tab. **The GPUI window shows the same walks** (2026-12-17: File → Open
-> walk-through…, or `cargo run -- <Model.mo> --walk <walk.json>`), checked by the same
+> VS Code tab. **The GPUI window shows the same walks** (a walk Claude writes in the
+> chat opens by `hrw://walk/<name.json>`, or `cargo run -- <Model.mo> --walk <walk.json>`), checked by the same
 > `compile_report::check_walk`, in a panel above the source; `WALK=<file>` makes `shot`
-> draw each stop. **Since 2026-12-18 Doug gets walks with one click**: *File → Write a walk
-> for this run* starts a headless Claude that follows [`docs/walk-writing.md`](docs/walk-writing.md),
+> draw each stop. **Since 2026-12-18 Doug gets walks with one click**: the walk
+> panel's chooser (since 2026-12-23 the one place for walks: it lists the model's walks
+> and opens its model walk by itself) has *Write a walk for the run*, which starts a headless Claude that follows [`docs/walk-writing.md`](docs/walk-writing.md),
 > a second pass reviews it, and the window opens it (`src/walk_writer.rs`); Export carries
 > the open walk to the report at the stop on screen. **Since 2026-12-22 the writer reads the
 > model's project** (`~/dev/hcf` for `Night`) to choose what to show, and a stop may carry a

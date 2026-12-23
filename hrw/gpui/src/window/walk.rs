@@ -145,72 +145,6 @@ impl HrwWindow {
         self.check_walk(cx);
     }
 
-    /// Choose a walk's file (`.json`; Claude writes them to `hrw/.hrw-bridge/walks/`) and
-    /// open it.
-    pub(super) fn choose_walk(&mut self, cx: &mut Context<Self>) {
-        // On Linux the desktop's chooser is asked directly, so it can open in the walks
-        // folder and show `walk.json` files (Doug, 2026-12-23); GPUI's own request can
-        // name neither. Elsewhere, GPUI's.
-        #[cfg(target_os = "linux")]
-        {
-            let folder = self.walks_folder();
-            cx.spawn(async move |this, cx| {
-                let answer = ask_desktop_for_walk(folder).await;
-                let _ = this.update(cx, |this, cx| match answer {
-                    Ok(Some(path)) => this.open_walk(path, cx),
-                    Ok(None) => {}
-                    Err(problem) => {
-                        this.notice = Some(format!("No file chooser: {problem}"));
-                        cx.notify();
-                    }
-                });
-            })
-            .detach();
-        }
-        #[cfg(not(target_os = "linux"))]
-        self.choose_walk_with_gpui(cx);
-    }
-
-    /// The folder walks live in: `walks/` under the bridge folder, where Claude writes
-    /// them, with the written ones in `walks/written/<Model>-<key>/walk.json`.
-    pub fn walks_folder(&self) -> PathBuf {
-        let bridge = match &self.walk_writer {
-            Some((_, folder)) => folder.clone(),
-            None => PathBuf::from(bridge::BRIDGE_DIR),
-        };
-        let walks = bridge.join("walks");
-        // The chooser wants a full path; a missing folder is still a place to start.
-        walks.canonicalize().unwrap_or(walks)
-    }
-
-    /// GPUI's own chooser: no starting folder and no filter.
-    #[cfg(not(target_os = "linux"))]
-    fn choose_walk_with_gpui(&mut self, cx: &mut Context<Self>) {
-        let chosen = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Open a walk-through".into()),
-        });
-        cx.spawn(async move |this, cx| {
-            // Cancelled, or the desktop has no file chooser: nothing to open.
-            let Ok(answer) = chosen.await else { return };
-            let _ = this.update(cx, |this, cx| match answer {
-                Ok(Some(paths)) => {
-                    if let Some(path) = paths.into_iter().next() {
-                        this.open_walk(path, cx);
-                    }
-                }
-                Ok(None) => {}
-                Err(problem) => {
-                    this.notice = Some(format!("No file chooser: {problem}"));
-                    cx.notify();
-                }
-            });
-        })
-        .detach();
-    }
-
     /// A model is being opened. A walk opened before any model waits for it; a walk
     /// through another model does not describe it, and goes. The same model compiled
     /// again may have changed, so the walk may start a run of it again.
@@ -218,8 +152,36 @@ impl HrwWindow {
         if self.session.asked.is_some() && !same_model {
             self.walking = None;
         }
+        // A model newly opened shows its model walk, if one is written (no walk was
+        // opened before it, as `--walk` does).
+        self.model_walk_due = !same_model && self.walking.is_none();
         if let Some(walking) = &mut self.walking {
             walking.ran = false;
+        }
+    }
+
+    /// **Open the model's walk by itself**, once its compile is on screen, when the model
+    /// was just opened and no walk is open (Doug, 2026-12-23: walks are HRW's data, not
+    /// files to find). The newest model walk written for the text as it is, at its
+    /// question. A run's walk never opens by itself: opening one sets the stop time and
+    /// starts a run, which waits for a click.
+    pub(super) fn open_model_walk_if_due(&mut self, cx: &mut Context<Self>) {
+        if !std::mem::take(&mut self.model_walk_due) || self.walking.is_some() {
+            return;
+        }
+        let Some(compiled) = &self.session.compiled else {
+            return;
+        };
+        let written = hrw::walk_writer::written_walks(
+            &self.bridge_folder(),
+            &compiled.name(),
+            self.session.source_text(),
+        );
+        let newest = written
+            .into_iter()
+            .find(|w| w.kind == hrw::walk_writer::WalkKind::Model && w.current);
+        if let Some(walk) = newest {
+            self.open_walk(walk.file, cx);
         }
     }
 
@@ -234,7 +196,7 @@ impl HrwWindow {
     /// **Open or close the walk chooser** (Doug, 2026-12-23: only the walk opened last could
     /// be seen). It lists every walk written for the model on screen, read from disk as it
     /// opens, so a walk finished a moment ago is there.
-    fn toggle_walk_choices(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn toggle_walk_choices(&mut self, cx: &mut Context<Self>) {
         self.walk_choices = match (&self.walk_choices, &self.session.compiled) {
             (None, Some(compiled)) => Some(hrw::walk_writer::written_walks(
                 &self.bridge_folder(),
@@ -261,8 +223,72 @@ impl HrwWindow {
             .collect()
     }
 
+    /// **The two walks that can be written**, at the foot of the chooser's list: the one
+    /// place they are asked for (Doug, 2026-12-23). The run's stop time is in its label, so
+    /// the run a walk will be about is seen before minutes are spent on it.
+    fn walk_actions(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+        let compiled = self.session.compiled.is_some() && !self.session.compiling;
+        let model = if self.writing_model_walk() {
+            None
+        } else {
+            Some("Write a model walk".to_owned())
+        };
+        let run = if self.writing_walk() {
+            None
+        } else {
+            Some(format!(
+                "Write a walk for the run to t = {} s",
+                self.session.t_end
+            ))
+        };
+        let model = (
+            "model",
+            model
+                .clone()
+                .unwrap_or("Writing a model walk\u{2026}".to_owned()),
+            compiled && model.is_some(),
+        );
+        let run = (
+            "run",
+            run.clone().unwrap_or("Writing a walk\u{2026}".to_owned()),
+            compiled && run.is_some(),
+        );
+        let mut rows = Vec::new();
+        for (which, words, enabled) in [model, run] {
+            let about = if which == "model" {
+                "Claude writes a walk through the model itself: what it is for, its parts, its \
+                 equations, its parameters and their sources, its assumptions. It needs no run."
+            } else {
+                "Claude writes a walk through the run: its curves, events and solver."
+            };
+            let row = div()
+                .id(which)
+                .debug_selector(move || format!("walk-action:{which}"))
+                .tooltip(tip(about))
+                .px_3()
+                .py_0p5()
+                .whitespace_nowrap()
+                .when(!enabled, |d| d.text_color(rgb(theme::WEAK)))
+                .when(enabled, |d| {
+                    d.cursor_pointer()
+                        .hover(|d| d.bg(rgb(theme::SELECTED)))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.walk_choices = None;
+                            if which == "model" {
+                                this.write_model_walk(cx);
+                            } else {
+                                this.write_walk(cx);
+                            }
+                        }))
+                })
+                .child(words);
+            rows.push(row.into_any_element());
+        }
+        rows
+    }
+
     /// **The list under the chooser**: each walk by its kind and title, the open one marked,
-    /// and one written before the model's text changed says so, as the Model tab does.
+    /// and one written before the model's text changed says so.
     fn walk_choice_list(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         let choices = self.walk_choices.as_ref()?;
         let open = self.walking.as_ref().map(|w| w.file.clone());
@@ -303,7 +329,9 @@ impl HrwWindow {
                         .py_1(),
                 )
             })
-            .children(rows);
+            .children(rows)
+            .child(div().my_1().h(px(1.0)).bg(rgb(theme::LINE)))
+            .children(self.walk_actions(cx));
         Some(gpui::deferred(gpui::anchored().snap_to_window().child(list)).into_any_element())
     }
 
@@ -638,39 +666,33 @@ impl HrwWindow {
         self.show_walk_stop(Some(at), cx);
     }
 
-    /// The panel above the tabs: the title, ◀ ▶, where the stop is, and its prose.
-    pub(super) fn walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        let walking = self.walking.as_ref()?;
-        let count = walking.stops().len();
-        let status = match (&walking.state, walking.at) {
-            (WalkState::Ready(_), Some(i)) => format!("Stop {} of {count}", i + 1),
-            (WalkState::Ready(_), None) => {
-                let stops = if count == 1 { "stop" } else { "stops" };
-                format!("{count} {stops} \u{2014} press \u{25b6} to begin")
-            }
-            (WalkState::Waiting(why), _) => why.clone(),
-            (WalkState::Refused(_), _) => "Refused".to_owned(),
-        };
-        let stop = walking.at.and_then(|i| walking.stops().get(i));
-        let place = stop.map(CheckedStop::place);
-        let refused = match &walking.state {
-            WalkState::Refused(problem) => Some(problem.clone()),
-            _ => None,
-        };
-        let file = walking.file.display().to_string();
-        let area = Area::new("walk");
-        // The walk's name, how it was written (`Model: `, `Run: `) before its title; just
-        // the title for a walk HRW did not write.
-        let named = match walking.label {
-            Some(kind) => format!("{kind}: {}", walking.walk.title),
-            None => walking.walk.title.clone(),
-        };
-        // **Two rows, with room above and below** (Doug, 2026-12-23). The first is the
-        // chooser: *Walk*, set like *Find variable*, then the open walk, which a click
-        // opens a list of the model's walks beneath, and ✕ at the end. A long title is cut
-        // short there rather than pushing ✕ onto a line of its own. The second is ◀ ▶ and
-        // where the walk stands.
-        let chooser_row = div()
+    /// **With a model and no walk open, the panel is only its chooser row** (Doug,
+    /// 2026-12-23): the walks written for the model, and the two that can be written, are
+    /// one click away, and nothing else takes room from the source.
+    fn no_walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        self.session.compiled.as_ref()?;
+        Some(
+            div()
+                .debug_selector(|| "walk-empty".into())
+                .flex_none()
+                .w_full()
+                .px_3()
+                .py_2()
+                .border_b_1()
+                .border_color(rgb(theme::LINE))
+                .bg(rgb(theme::PANEL))
+                .child(self.walk_chooser_row("Choose a walk".to_owned(), false, cx))
+                .into_any_element(),
+        )
+    }
+
+    /// **The chooser row** (Doug, 2026-12-23): *Walk*, set like *Find variable*, then the
+    /// open walk's name, which a click opens a list beneath: the model's walks, and the
+    /// two that can be written. Then ✕, when a walk is open (`closable`), which closes it
+    /// and deletes nothing. A long title is cut short rather than pushing ✕ onto a line of
+    /// its own.
+    fn walk_chooser_row(&self, named: String, closable: bool, cx: &mut Context<Self>) -> gpui::Div {
+        div()
             .flex()
             .items_center()
             .gap_2()
@@ -699,11 +721,43 @@ impl HrwWindow {
                     )
                     .children(self.walk_choice_list(cx)),
             )
-            .child(
+            .children(closable.then(|| {
+                // Closing, not deleting (Doug asked, 2026-12-23): the walk stays in the list.
                 button("walk-close", "\u{2715}", true)
-                    .tooltip(tip(format!("Put this walk-through away ({file})")))
-                    .on_click(cx.listener(|this, _, _, cx| this.close_walk(cx))),
-            );
+                    .tooltip(tip("Close this walk (it stays in the walk list)"))
+                    .on_click(cx.listener(|this, _, _, cx| this.close_walk(cx)))
+            }))
+    }
+
+    /// The panel above the tabs: the title, ◀ ▶, where the stop is, and its prose.
+    pub(super) fn walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let Some(walking) = self.walking.as_ref() else {
+            return self.no_walk_panel(cx);
+        };
+        let count = walking.stops().len();
+        let status = match (&walking.state, walking.at) {
+            (WalkState::Ready(_), Some(i)) => format!("Stop {} of {count}", i + 1),
+            (WalkState::Ready(_), None) => {
+                let stops = if count == 1 { "stop" } else { "stops" };
+                format!("{count} {stops} \u{2014} press \u{25b6} to begin")
+            }
+            (WalkState::Waiting(why), _) => why.clone(),
+            (WalkState::Refused(_), _) => "Refused".to_owned(),
+        };
+        let stop = walking.at.and_then(|i| walking.stops().get(i));
+        let place = stop.map(CheckedStop::place);
+        let refused = match &walking.state {
+            WalkState::Refused(problem) => Some(problem.clone()),
+            _ => None,
+        };
+        let area = Area::new("walk");
+        // The walk's name, how it was written (`Model: `, `Run: `) before its title; just
+        // the title for a walk HRW did not write.
+        let named = match walking.label {
+            Some(kind) => format!("{kind}: {}", walking.walk.title),
+            None => walking.walk.title.clone(),
+        };
+        let chooser_row = self.walk_chooser_row(named, true, cx);
         let step_row = div()
             .flex()
             .flex_wrap()
@@ -870,40 +924,5 @@ impl HrwWindow {
                 )
                 .into_any_element(),
         )
-    }
-}
-
-/// **Ask the desktop's file chooser for a walk**, opening in `folder` and showing only
-/// `walk.json` files, with every `.json` one filter away (hand-written walks have other
-/// names, such as `bouncing-ball.json`). `Ok(None)` when the reader cancels.
-///
-/// This is the XDG desktop portal's *Open File* request, the one GPUI makes for its own
-/// chooser, with the two options GPUI leaves out. An `async fn` returns a future: nothing
-/// runs until the caller `.await`s it, as a C++20 coroutine is resumed by its awaiter.
-#[cfg(target_os = "linux")]
-async fn ask_desktop_for_walk(folder: PathBuf) -> Result<Option<PathBuf>, String> {
-    use ashpd::desktop::file_chooser::{FileFilter, OpenFileRequest};
-    let walks = FileFilter::new("Walks (walk.json)").glob("walk.json");
-    let any = FileFilter::new("Every walk file (*.json)").glob("*.json");
-    let request = OpenFileRequest::default()
-        .title("Open a walk-through")
-        .accept_label("Open")
-        .modal(true)
-        .filters([walks.clone(), any])
-        .current_filter(walks)
-        .current_folder(&folder)
-        .map_err(|e| format!("{}: {e}", folder.display()))?
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-    match request.response() {
-        Ok(chosen) => Ok(chosen
-            .uris()
-            .iter()
-            .filter_map(|uri| url::Url::parse(uri.as_str()).ok())
-            .find_map(|uri| uri.to_file_path().ok())),
-        // The reader closed the chooser.
-        Err(ashpd::Error::Response(_)) => Ok(None),
-        Err(e) => Err(e.to_string()),
     }
 }

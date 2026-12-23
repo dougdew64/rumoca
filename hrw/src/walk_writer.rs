@@ -1,6 +1,6 @@
 //! **Walks Claude writes for the window, on request** (Doug, 2026-12-18).
 //!
-//! *File → Write a walk for this run* in the GPUI window asks for a walk-through of the
+//! *Write a walk for the run*, in the GPUI window's walk chooser, asks for a walk-through of the
 //! model and run on screen. Nobody types a question and nobody chooses a file: the window
 //! saves what the walk is to be about in a **job folder**, starts a separate Claude in the
 //! background, and opens the walk when it is ready. Walk files are this module's business,

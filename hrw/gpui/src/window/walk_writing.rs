@@ -1,4 +1,4 @@
-//! *File → Write a walk for this run*: Claude writes a walk-through of the model and run
+//! *Write a walk for the run*, in the walk chooser: Claude writes a walk-through of the model and run
 //! on screen, in the background, and the window opens it when it is ready (Doug,
 //! 2026-12-18). The writing is `hrw::walk_writer`'s; this file only starts it, remembers
 //! what is being written, and opens the result.
@@ -266,8 +266,11 @@ impl HrwWindow {
         cx: &mut Context<Self>,
     ) {
         self.walks_writing.retain(|key| *key != job.key);
-        // The Model tab lists it from now on.
-        self.read_walks();
+        // The chooser lists it from now on; an open list is read again.
+        if self.walk_choices.is_some() {
+            self.walk_choices = None;
+            self.toggle_walk_choices(cx);
+        }
         match written {
             Ok(file) => {
                 let on_screen = self.walk_job_on_screen().is_some_and(|j| j.key == job.key)
@@ -279,8 +282,8 @@ impl HrwWindow {
                     self.notice = Some(WRITTEN_NOTE.to_owned());
                 } else {
                     self.notice = Some(format!(
-                        "The walk for {name} is ready. Open {name} with the same run and \
-                         choose File \u{2192} Write a walk for this run to see it."
+                        "The walk for {name} is ready: open {name}, and choose it in the \
+                         walk chooser above the source."
                     ));
                 }
             }

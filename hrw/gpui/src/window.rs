@@ -224,6 +224,9 @@ pub struct HrwWindow {
     /// The walks the walk panel's chooser lists while it is open, read from disk when it
     /// opened; `None` while it is closed.
     walk_choices: Option<Vec<hrw::walk_writer::WrittenWalk>>,
+    /// A model was just opened: its model walk opens when its compile is on screen
+    /// (`walk::open_model_walk_if_due`).
+    model_walk_due: bool,
     /// The keys of the walks Claude is writing now (`walk_writing.rs`).
     walks_writing: Vec<String>,
     /// A walk is to be written when the run going now has ended.
@@ -358,6 +361,7 @@ impl HrwWindow {
             plots: None,
             walking: None,
             walk_choices: None,
+            model_walk_due: false,
             walks_writing: Vec::new(),
             write_walk_after_run: false,
             walk_writer: None,
@@ -542,6 +546,7 @@ impl HrwWindow {
                 this.drop_views();
                 this.reach_goal(cx);
                 this.check_walk(cx);
+                this.open_model_walk_if_due(cx);
                 cx.notify();
             });
         })
