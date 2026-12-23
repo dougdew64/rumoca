@@ -129,7 +129,7 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**86 modules, 88,624 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**86 modules, 88,726 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -165,12 +165,12 @@ showing 48 equations. They are derived now, and
 | `tarjan_anim.rs` | 814 |
 | `spyplot.rs` | 786 |
 | `reduction_anim.rs` | 768 |
+| `walk_writer.rs` | 756 |
 | `pantelides_ladder.rs` | 740 |
 | `identifier_index.rs` | 688 |
 | `expr_format.rs` | 672 |
 | `asking.rs` | 661 |
 | `plot_labels.rs` | 655 |
-| `walk_writer.rs` | 655 |
 | `live_trace.rs` | 654 |
 | `playback.rs` | 631 |
 | `arch_doc.rs` | 629 |
@@ -211,7 +211,7 @@ showing 48 equations. They are derived now, and
 | `report_source.rs` | 192 |
 | `lab.rs` | 160 |
 | `walk_breakpoints.rs` | 150 |
-| `pointing.rs` | 127 |
+| `pointing.rs` | 128 |
 | `json_read.rs` | 119 |
 | `matrix_marks.rs` | 114 |
 | `log_view.rs` | 107 |
@@ -219,7 +219,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **88,624** |
+| **total** | **88,726** |
 <!-- END GENERATED module-sizes -->
 
 
