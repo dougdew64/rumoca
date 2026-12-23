@@ -435,7 +435,8 @@ const USING_HRW: [(&str, &str); 7] = [
         "Find a variable",
         "Click in Find variable and choose a name, or click one in the source. It is marked everywhere, \
          each stage tab shows how often it occurs there, and \u{2190} and \u{2192} (F3) go \
-         through the places.",
+         through the places. Right-click a name in the source to follow it, point at it, \
+         or add any instance of it to the plot.",
     ),
     (
         "Ask Claude",

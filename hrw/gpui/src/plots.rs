@@ -724,6 +724,21 @@ impl Plots {
         marks
     }
 
+    /// **Put curves on the plot**, keeping those already there, and fit the height again.
+    /// A name that is not a curve of this run is passed over (the menu offering it greys
+    /// it out first).
+    pub fn add_curves(&mut self, names: &[String], cx: &mut Context<Self>) {
+        for (i, curve) in self.curves[0].iter().enumerate() {
+            if names.iter().any(|n| n.as_str() == curve.name.as_ref()) && !self.shown[i] {
+                self.shown[i] = true;
+                let name = curve.name.to_string();
+                hrw::diagnostics::record_action("plot-curve", format!("{name} shown"));
+            }
+        }
+        self.y[0] = None;
+        cx.notify();
+    }
+
     /// The names of `names` that are not curves of this run, in the order given.
     pub fn missing(&self, names: &[String]) -> Vec<String> {
         names

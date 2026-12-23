@@ -3297,6 +3297,109 @@ fn curves_are_chosen_from_a_browser_in_the_models_structure() {
     assert!(unfolded.len() >= folded, "{folded} then {}", unfolded.len());
 }
 
+/// **A right click on a variable's name in the source offers Follow and Add to plot, with
+/// every instance of its declaration** (Doug, 2026-12-23). `h` is declared once in `Tank`
+/// and the model has two tanks, so the submenu lists `lower.h` and `upper.h` and *All*;
+/// choosing one plots it, and *All* plots both. Must-fire: the name is selected by the
+/// click, and the curves on the plot change with each choice.
+#[test]
+fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
+    let mut app = app(113);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    let dir = std::env::temp_dir().join(format!("hrw-gpui-names-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("Tanks.mo");
+    std::fs::write(
+        &file,
+        "model Tanks\n  model Tank\n    Real h(start = 1);\n    Real q;\n  equation\n    \
+         der(h) = -q;\n  end Tank;\n  Tank upper;\n  Tank lower(h(start = 0));\nequation\n  \
+         upper.q = upper.h;\n  lower.q = lower.h - upper.h;\nend Tanks;\n",
+    )
+    .unwrap();
+    let answer = {
+        let file = file.clone();
+        deep(move || hrw::worker::compile_specimen(&file, Vec::new())).expect("a compile")
+    };
+    view.update(cx, |w, cx| w.open(Asked::File(file.clone()), cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
+    cx.run_until_parked();
+    click(cx, "button:run");
+    let result = {
+        let file = file.clone();
+        deep(move || hrw::worker::simulate_specimen(&file, "Tanks", 1.0, Vec::new()))
+    };
+    view.update(cx, |w, cx| {
+        w.hear_last(
+            FromWorker::Simulated {
+                path: file.clone(),
+                result,
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    // A few curves all start on the plot; leave one, so each choice below shows.
+    view.update(cx, |w, cx| w.follow_link("hrw://plot/upper.q", cx));
+    cx.run_until_parked();
+
+    // Walk the pointer along line 3 until a right click lands on `h`.
+    let line = bounds(cx, "source-line:3");
+    let mut found = false;
+    let mut x = line.left() + px(2.0);
+    while x < line.right() {
+        let at = point(x, line.center().y);
+        cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+        cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+        cx.run_until_parked();
+        if find(cx, "menu-item:plot-identifier").is_some() {
+            found = true;
+            break;
+        }
+        x += px(3.0);
+    }
+    assert!(found, "a right click on h opens its menu");
+    assert_eq!(selected(cx), "h", "the click selected the name");
+    inside(
+        cx,
+        "selection-menu",
+        "menu-item:follow-identifier",
+        "Follow",
+    );
+    click(cx, "menu-item:plot-identifier");
+    for name in ["lower.h", "upper.h"] {
+        assert!(
+            find(cx, &format!("menu-item:plot-instance:{name}")).is_some(),
+            "{name} is offered"
+        );
+    }
+    assert!(find(cx, "menu-item:plot-all").is_some(), "and All");
+    click(cx, "menu-item:plot-instance:upper.h");
+    let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
+    let shown = |cx: &mut VisualTestContext| plots.read_with(cx, |p, _| p.on_screen().0);
+    assert!(shown(cx).contains(&"upper.h".to_owned()), "{:?}", shown(cx));
+    assert!(find(cx, "selection-menu").is_none(), "the menu closed");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.view(StageKind::Simulation), "Plots")
+    });
+    assert!(!shown(cx).contains(&"lower.h".to_owned()));
+
+    // Again, and All: both instances are on the plot.
+    let at = point(x, line.center().y);
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    click(cx, "menu-item:plot-identifier");
+    click(cx, "menu-item:plot-all");
+    for name in ["lower.h", "upper.h"] {
+        assert!(
+            shown(cx).contains(&name.to_owned()),
+            "{name}: {:?}",
+            shown(cx)
+        );
+    }
+}
+
 /// **`hrw://plot` sets up the plot an answer describes** (Doug, 2026-12-23): only the named
 /// curves, over the window, on the Plots tab. Refused whole, with the reason said, before a
 /// run, for a name the run lacks, and for an empty window. Must-fire: each refusal leaves

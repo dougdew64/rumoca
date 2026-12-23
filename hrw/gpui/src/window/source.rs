@@ -12,6 +12,16 @@ use hrw::source_view::SourceHighlight;
 /// The source, as a place text is selected in.
 pub(super) const SOURCE_AREA: &str = "source";
 
+/// **The name a right click in the source landed on**: its text as written, the variable
+/// a left click follows, and every instance the name can mean on its line. While the
+/// selection is this name, the selection's menu offers Follow and Add to plot.
+#[derive(Debug, Clone, PartialEq)]
+pub struct IdentifierMenu {
+    pub word: String,
+    pub name: String,
+    pub instances: Vec<String>,
+}
+
 /// A line's text, and byte ranges with their colours.
 pub type ColouredLine = (SharedString, Vec<(Range<usize>, HighlightStyle)>);
 
@@ -21,6 +31,9 @@ struct SourceLine {
     colours: Vec<(Range<usize>, HighlightStyle)>,
     /// The names that are variables of the model, and which variable each is.
     variables: Vec<(Range<usize>, String)>,
+    /// For each of `variables`, every variable that name can mean on this line: the
+    /// instances of its declaration (`IdentifierIndex::instances_at`).
+    instances: Vec<Vec<String>>,
     /// Why the compiler blames this line, if it does.
     blamed: Option<String>,
 }
@@ -83,11 +96,28 @@ impl HrwWindow {
                         .collect(),
                     _ => Vec::new(),
                 };
+                let instances = match (identifiers, &words) {
+                    (Some(known), Some(words)) => {
+                        let tokens = words.line(i);
+                        variables
+                            .iter()
+                            .map(|(range, _)| {
+                                tokens
+                                    .iter()
+                                    .position(|t| t.start == range.start)
+                                    .map(|k| known.instances_at(number, line, tokens, k))
+                                    .unwrap_or_default()
+                            })
+                            .collect()
+                    }
+                    _ => Vec::new(),
+                };
                 let blamed = blamed.iter().find(|(line, _)| *line == number);
                 SourceLine {
                     text,
                     colours,
                     variables,
+                    instances,
                     blamed: blamed.map(|(_, why)| why.clone()),
                 }
             })
@@ -254,7 +284,8 @@ impl HrwWindow {
                 (range, mention_hover(name, m.via.as_deref()))
             })
             .chain(line.variables.iter().map(|(range, name)| {
-                let text = format!("Click to follow {name} through every stage");
+                let text =
+                    format!("Click to follow {name} through every stage; right-click for more");
                 (range.clone(), text)
             }))
             .collect();
@@ -262,6 +293,46 @@ impl HrwWindow {
         let styled = source.area.marked(i, styled, cx);
         let text = StyledText::new(line.text.clone()).with_highlights(styled);
         let holding = source.area.holding(i, text.layout().clone());
+        // **A right click on a variable's name** selects the name and opens the selection's
+        // menu with the name's own entries (`identifier_menu`): Follow, and Add to plot for
+        // each instance. Heard here, inside the selection's box, so it is heard first, and
+        // it stops there; a right click anywhere else is the selection's as before.
+        let right = {
+            let layout = text.layout().clone();
+            let area = source.area.clone();
+            let this = cx.entity();
+            let spans: Vec<(Range<usize>, String, Vec<String>)> = line
+                .variables
+                .iter()
+                .zip(line.instances.iter().chain(std::iter::repeat(&Vec::new())))
+                .map(|((range, name), all)| (range.clone(), name.clone(), all.clone()))
+                .collect();
+            let words = line.text.clone();
+            move |event: &MouseDownEvent, _: &mut Window, cx: &mut App| {
+                let at = match layout.index_for_position(event.position) {
+                    Ok(at) | Err(at) => at,
+                };
+                let Some((range, name, all)) = spans
+                    .iter()
+                    .find(|(range, _, _)| range.start <= at && at < range.end)
+                else {
+                    return;
+                };
+                let menu = IdentifierMenu {
+                    word: words[range.clone()].to_owned(),
+                    name: name.clone(),
+                    instances: all.clone(),
+                };
+                this.update(cx, |this, cx| {
+                    this.identifier_menu = Some(menu);
+                    this.plot_submenu_open = false;
+                    cx.notify();
+                });
+                Selection::select(&area, (i, range.start), (i, range.end), cx);
+                Selection::open_menu(event.position, cx);
+                cx.stop_propagation();
+            }
+        };
         let text = InteractiveText::new(("source-text", i), text)
             .on_click(ranges, move |clicked, _, cx| {
                 // The end of a drag is not a click.
@@ -318,7 +389,11 @@ impl HrwWindow {
                     })
                     .child(number.to_string()),
             )
-            .child(holding.flex_none().child(text))
+            .child(
+                holding
+                    .flex_none()
+                    .child(div().on_mouse_down(MouseButton::Right, right).child(text)),
+            )
             .into_any_element()
     }
 }

@@ -7197,3 +7197,8 @@ to HRW for Rumoca-level analysis."*
 - **`hrw://plot/<names>[?from=&to=]`** (same day): an answer sets up the plot it describes,
   as a walk's plot stop does. Refused whole, with the reason, without a run, for a name the
   run lacks, or for an empty window; never half-applied.
+- **A right click on a variable's name in the source** (same day) selects it and opens the
+  selection's menu with *Follow* and *Add to plot ▸*, whose submenu lists every instance of
+  the declaration (`IdentifierIndex::instances_at`: the variables recorded on that line that
+  the name refers to) and *All*. A left click still follows the first instance only, which
+  for a declaration with several instances is arbitrary; the submenu shows them all.
