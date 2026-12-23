@@ -61,25 +61,15 @@ pub(crate) const STEP_AXIS: &str = "step size h  (log)";
 /// The BDF-order plot's y-axis label and series name, on both surfaces.
 pub(crate) const ORDER_AXIS: &str = "BDF order k";
 
-/// The legend heading over `n` trajectories, on the report's page, where a click on a
-/// name hides or shows its curve. (It began as the report's alone: egui's legend was its
-/// plot library's, which needed no heading.)
-pub(crate) fn legend_heading(n: usize) -> String {
-    format!(
-        "{n} variable{} \u{2014} click a name to hide or show its curve",
-        if n == 1 { "" } else { "s" }
-    )
-}
+/// The legend heading on the report's page. **Since 2026-12-23 the legend lists only the
+/// curves on the plot** (Doug: the list of every variable took the room and hid what
+/// mattered); the rest are added from the browser beneath (`variable_browser`).
+pub(crate) const LEGEND_HEADING: &str = "On the plot \u{2014} click a name to take its curve off";
 
 /// The legend heading in the GPUI window, whose names are text to select and copy, so
-/// a name can go into a question, and whose dots hide or show the curves (2026-12-18).
-pub fn window_legend_heading(n: usize) -> String {
-    format!(
-        "{n} variable{} \u{2014} click a dot to hide or show its curve; drag across a name, \
-         or double-click it, to select it",
-        if n == 1 { "" } else { "s" }
-    )
-}
+/// a name can go into a question, and whose dots take the curves off (2026-12-18).
+pub const WINDOW_LEGEND_HEADING: &str = "On the plot \u{2014} click a dot to take its curve \
+     off; drag across a name, or double-click it, to select it";
 
 /// **A trajectory HRW cannot faithfully draw is reported, not quietly rendered**: the
 /// series holding non-finite values, and how many each, in the sentence both surfaces
@@ -552,6 +542,41 @@ pub fn to_json_with_roots(
     not_run: Option<&str>,
     roots: &[Option<RootSource>],
 ) -> Value {
+    let facts = RunFacts {
+        roots: roots.to_vec(),
+        in_conditions: Default::default(),
+    };
+    to_json_with_facts(sim, not_run, &facts)
+}
+
+/// **What Solve lowering says about a run's variables and events**, read once for the
+/// Simulation tab: each root condition's source ([`root_sources`]) and the variables the
+/// root conditions read (`variable_browser::condition_variables`).
+#[derive(Debug, Clone, Default)]
+pub struct RunFacts {
+    pub roots: Vec<Option<RootSource>>,
+    pub in_conditions: std::collections::BTreeSet<String>,
+}
+
+impl RunFacts {
+    /// From Solve lowering's record and the compile unit as the run compiled it
+    /// (`SimData::unit_sources`).
+    pub fn read(solve_lowering: Option<&Value>, files: &[(String, String)]) -> Self {
+        Self {
+            roots: root_sources(solve_lowering, files),
+            in_conditions: crate::variable_browser::condition_variables(solve_lowering),
+        }
+    }
+}
+
+/// [`to_json_with_roots`], with the variable browser's marks too: `browser`
+/// (`variable_browser::browser_json`).
+pub fn to_json_with_facts(
+    sim: Option<&ReportSimulation>,
+    not_run: Option<&str>,
+    facts: &RunFacts,
+) -> Value {
+    let roots = facts.roots.as_slice();
     let Some(sim) = sim else {
         return json!({
             "simulated": false,
@@ -630,12 +655,13 @@ pub fn to_json_with_roots(
         "non_finite": non_finite_sentence(data),
         "termination": termination_sentence(data),
         "times": data.times,
-        "legend": legend_heading(series.len()),
+        "legend": LEGEND_HEADING,
         // Whether the curves start shown, and what the plot says while none is: the
         // window's rule, so the page and the window open a large run the same way.
         "shown_at_first": shown_at_first(series.len()),
         "none_shown": none_shown_note(series.len(), 0),
         "series": series,
+        "browser": crate::variable_browser::browser_json(data, &facts.in_conditions),
         "x_span": x_span(data),
         "diagnostics_heading": DIAGNOSTICS_HEADING,
         "diagnostics": diagnostics,
@@ -693,8 +719,8 @@ pub fn shown_at_first(curves: usize) -> bool {
 pub fn none_shown_note(curves: usize, shown: usize) -> Option<String> {
     (curves > 0 && shown == 0).then(|| {
         format!(
-            "No curve is shown: {curves} on one axis would hide one another. Click a dot in \
-             the legend to show a curve, or open a walk."
+            "No curve is shown: {curves} on one axis would hide one another. Add one from \
+             the variables beneath the plot (Start here suggests some), or open a walk."
         )
     })
 }
@@ -1078,7 +1104,7 @@ mod tests {
             crate::colors::series_color(0).hex()
         );
         // The page's words are Rust's: the axes, and a legend sentence counting what it draws.
-        assert_eq!(j["legend"], legend_heading(2));
+        assert_eq!(j["legend"], LEGEND_HEADING);
         // Two curves start shown; the note is there for when the reader hides both.
         assert_eq!(j["shown_at_first"], true);
         assert_eq!(j["none_shown"], none_shown_note(2, 0).unwrap());

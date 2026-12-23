@@ -7180,3 +7180,17 @@ to HRW for Rumoca-level analysis."*
   `h >= h_breaking` and `h >= h_fail` in `Rbmk.mo`: `root_sources` searched only the model's
   own file. The run carries its compile unit as compiled (`SimData::unit_sources`, from the
   session's documents), and a root names its file when it is not the model's own.
+
+## 2026-12-23 (later still) — choosing curves: a browser, not a list of every variable
+
+- **The legend lists only the curves on the plot** (Doug: the list of every variable took
+  the room above the plot, was unsorted, and *"I usually don't even know which variable to
+  look for"*). Curves are added from a browser **beneath** the plot, in the window and on the
+  page (`variable_browser`, computed once).
+- **The browser is a tree in the model's structure** (`soviet` › `kin` › …), sorted with
+  numbers in order, with a filter (a plain substring: a reader's search, not an identity
+  decision) and *Hide constants*, on by default.
+- **Marks are facts**: *state* (`is_state`), *condition* (a root condition's program loads
+  it: `LoadY` indices through Solve lowering's `layout.bindings`, never a match on the
+  condition's text), *constant* (every sample equal). **Start here** lists the moving states
+  and the condition variables. Night's first view shows the six cores' reactivity and states.

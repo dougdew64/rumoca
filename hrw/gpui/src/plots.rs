@@ -11,21 +11,80 @@
 //! paths and text on, in window coordinates (y grows downward).
 
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, Bounds, ContentMask, Context, MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder,
-    Pixels, Point, Render, Rgba, ScrollEvent, SharedString, TextAlign, TextRun, Window, canvas,
-    div, fill, font, point, prelude::*, px, rgb, size,
+    App, Bounds, ContentMask, Context, Entity, MouseButton, MouseDownEvent, MouseMoveEvent,
+    PathBuilder, Pixels, Point, Render, Rgba, ScrollEvent, SharedString, TextAlign, TextRun,
+    Window, canvas, div, fill, font, point, prelude::*, px, rgb, size,
 };
 use hrw::plot_labels::{log_step_tick, trajectory_label};
 use serde_json::Value;
 
 use crate::selection::Area;
+use crate::text_field::{FieldEvent, TextField};
 use crate::theme;
 use crate::views::text;
 use crate::widgets::{checkbox, tip};
+
+/// **A branch or a variable of the browser's tree** (`hrw::variable_browser::tree`): its
+/// last name part, its whole path, the run's variable at that path if there is one, and
+/// what is under it.
+#[derive(Debug, Clone)]
+struct BrowseNode {
+    label: String,
+    path: String,
+    series: Option<usize>,
+    children: Vec<BrowseNode>,
+}
+
+impl BrowseNode {
+    fn list(value: &Value) -> Vec<Self> {
+        value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|n| Self {
+                label: text(&n["label"]),
+                path: text(&n["path"]),
+                series: n["series"].as_u64().map(|i| i as usize),
+                children: Self::list(&n["children"]),
+            })
+            .collect()
+    }
+}
+
+/// **One row of the browser as drawn**: a heading, a branch to open or close, or a variable
+/// to add or take off. `depth` is how far it is indented.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BrowseRow {
+    Heading(String),
+    Branch {
+        path: String,
+        label: String,
+        count: usize,
+        depth: usize,
+        open: bool,
+    },
+    Variable {
+        series: usize,
+        label: String,
+        depth: usize,
+    },
+    /// Matches past the ones listed, counted.
+    More(String),
+}
+
+/// The words the browser shows, all from `hrw::variable_browser`.
+#[derive(Debug, Clone, Default)]
+struct BrowserWords {
+    heading: String,
+    start_here: String,
+    hide_constant: String,
+    matches_listed: usize,
+}
 
 /// Room for the y labels (the same in every plot, so their time axes line up) and the
 /// x labels.
@@ -132,6 +191,20 @@ pub struct Plots {
     moment_colour: Rgba,
     events_toggle: String,
     events_tip: String,
+    /// The browser the curves are added from (`hrw::variable_browser`): its tree, the
+    /// variables it suggests first, and each variable's marks, aligned with the curves.
+    tree: Vec<BrowseNode>,
+    start_here: Vec<usize>,
+    marks: Vec<Vec<String>>,
+    /// What each mark means, for its tooltip.
+    meanings: Value,
+    /// The branches the reader has opened, by path.
+    expanded: HashSet<String>,
+    /// Whether constant variables are left out of the browser.
+    hide_constant: bool,
+    /// The browser's filter field, once the plots are on screen (`attach_filter`).
+    filter: Option<Entity<TextField>>,
+    words: BrowserWords,
     axis_names: [String; 3],
     legend: String,
     warning: Option<String>,
@@ -244,8 +317,15 @@ impl Plots {
                 }
             })
             .collect();
-        // The page's heading says a click on a name toggles; here the dot does.
-        let legend = hrw::simulation_view::window_legend_heading(trajectories.len());
+        // The page's heading says a click on a name takes a curve off; here the dot does.
+        let legend = hrw::simulation_view::WINDOW_LEGEND_HEADING.to_owned();
+        let browser = &simulation["browser"];
+        let marks: Vec<Vec<String>> = browser["marks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|m| m.as_array().into_iter().flatten().map(text).collect())
+            .collect();
         let d = &simulation["diagnostics"];
         let solver = |runs: &str, axis: &str, colour: &str| -> Vec<Curve> {
             if d.is_null() {
@@ -289,6 +369,24 @@ impl Plots {
             moment_colour: theme::from_hex(&text(&simulation["moment_color"])),
             events_toggle: text(&simulation["events_toggle"]),
             events_tip: text(&simulation["events_toggle_tip"]),
+            tree: BrowseNode::list(&browser["tree"]),
+            start_here: browser["start_here"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|i| i.as_u64().map(|i| i as usize))
+                .collect(),
+            marks,
+            meanings: browser["meanings"].clone(),
+            expanded: HashSet::new(),
+            hide_constant: true,
+            filter: None,
+            words: BrowserWords {
+                heading: text(&browser["heading"]),
+                start_here: text(&browser["start_here_heading"]),
+                hide_constant: text(&browser["hide_constant"]),
+                matches_listed: browser["matches_listed"].as_u64().unwrap_or(200) as usize,
+            },
             curves: [
                 trajectories,
                 solver("step_size", "step_axis", "step_color"),
@@ -371,6 +469,194 @@ impl Plots {
     /// Show or hide the run's event markers, as the *Events* check box does.
     pub fn set_show_events(&mut self, show: bool, cx: &mut Context<Self>) {
         self.show_events = show;
+        cx.notify();
+    }
+
+    /// **Give the browser its filter field.** A field is an entity of its own, made in a
+    /// `Context`, which `new` does not have; the window calls this as it puts the plots on
+    /// screen. Each edit draws the browser again (`cx.subscribe`: GPUI calls the closure
+    /// whenever the field emits an event).
+    pub fn attach_filter(&mut self, cx: &mut Context<Self>) {
+        let hint = hrw::variable_browser::FILTER_HINT;
+        let field = cx.new(|cx| TextField::new("plot-filter", hint, cx));
+        cx.subscribe(&field, |_, _, _: &FieldEvent, cx| cx.notify())
+            .detach();
+        self.filter = Some(field);
+    }
+
+    /// The filter's text, or nothing before the field exists.
+    pub fn filter_text(&self, cx: &App) -> String {
+        self.filter
+            .as_ref()
+            .map(|f| f.read(cx).text().to_owned())
+            .unwrap_or_default()
+    }
+
+    /// Whether a variable is marked constant and constants are folded away.
+    fn folded(&self, series: usize) -> bool {
+        self.hide_constant
+            && self
+                .marks
+                .get(series)
+                .is_some_and(|m| m.iter().any(|m| m == hrw::variable_browser::CONSTANT))
+    }
+
+    /// **The browser's rows for a filter.** With none: *Start here*, then the tree, with
+    /// only the opened branches' contents. With one: every variable whose name holds it,
+    /// sorted, up to `matches_listed`, then a count of the rest
+    /// (`hrw::variable_browser::filtered`, which the page filters with too). Constants are
+    /// left out while the box says so, and a branch with nothing left under it goes too.
+    pub fn browser_rows(&self, filter: &str) -> Vec<BrowseRow> {
+        let names: Vec<String> = self.curves[0].iter().map(|c| c.name.to_string()).collect();
+        let variable = |series: usize, depth: usize| BrowseRow::Variable {
+            series,
+            label: names[series].clone(),
+            depth,
+        };
+        let mut rows = Vec::new();
+        if !filter.trim().is_empty() {
+            let marks: Vec<Vec<&str>> = self
+                .marks
+                .iter()
+                .map(|m| m.iter().map(String::as_str).collect())
+                .collect();
+            let found = hrw::variable_browser::filtered(&names, &marks, filter, self.hide_constant);
+            let listed = self.words.matches_listed;
+            rows.extend(found.iter().take(listed).map(|i| variable(*i, 0)));
+            if found.len() > listed {
+                rows.push(BrowseRow::More(format!(
+                    "and {} more: type more of the name",
+                    found.len() - listed
+                )));
+            }
+            return rows;
+        }
+        if !self.start_here.is_empty() {
+            rows.push(BrowseRow::Heading(self.words.start_here.clone()));
+            // The box folds constants here too: a flat line starts nothing.
+            rows.extend(
+                self.start_here
+                    .iter()
+                    .filter(|i| !self.folded(**i))
+                    .map(|i| variable(*i, 0)),
+            );
+            rows.push(BrowseRow::Heading("Everything".to_owned()));
+        }
+        self.tree_rows(&self.tree, 0, &mut rows);
+        rows
+    }
+
+    /// The rows of `nodes` and of every opened branch under them.
+    fn tree_rows(&self, nodes: &[BrowseNode], depth: usize, rows: &mut Vec<BrowseRow>) {
+        for node in nodes {
+            let under = self.shown_under(node);
+            if node.children.is_empty() {
+                if let Some(series) = node.series
+                    && under > 0
+                {
+                    rows.push(BrowseRow::Variable {
+                        series,
+                        label: node.label.clone(),
+                        depth,
+                    });
+                }
+                continue;
+            }
+            if under == 0 {
+                continue;
+            }
+            let open = self.expanded.contains(&node.path);
+            rows.push(BrowseRow::Branch {
+                path: node.path.clone(),
+                label: node.label.clone(),
+                count: under,
+                depth,
+                open,
+            });
+            if open {
+                // A component that is itself a variable (rare) is listed first inside it.
+                if let Some(series) = node.series.filter(|s| !self.folded(*s)) {
+                    rows.push(BrowseRow::Variable {
+                        series,
+                        label: node.label.clone(),
+                        depth: depth + 1,
+                    });
+                }
+                self.tree_rows(&node.children, depth + 1, rows);
+            }
+        }
+    }
+
+    /// How many variables under a node the browser lists.
+    fn shown_under(&self, node: &BrowseNode) -> usize {
+        let own = node.series.is_some_and(|s| !self.folded(s)) as usize;
+        own + node
+            .children
+            .iter()
+            .map(|c| self.shown_under(c))
+            .sum::<usize>()
+    }
+
+    /// The browser's rows as text, for tests: `▸ soviet (40)`, `  P_MW [state]`, …
+    pub fn browser_lines(&self, filter: &str) -> Vec<String> {
+        self.browser_rows(filter)
+            .into_iter()
+            .map(|row| match row {
+                BrowseRow::Heading(h) => format!("# {h}"),
+                BrowseRow::Branch {
+                    label,
+                    count,
+                    depth,
+                    open,
+                    ..
+                } => format!(
+                    "{}{} {label} ({count})",
+                    "  ".repeat(depth),
+                    if open { "\u{25be}" } else { "\u{25b8}" }
+                ),
+                BrowseRow::Variable {
+                    series,
+                    label,
+                    depth,
+                } => {
+                    let marks = &self.marks.get(series).cloned().unwrap_or_default();
+                    let marks = if marks.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" [{}]", marks.join(", "))
+                    };
+                    format!("{}{label}{marks}", "  ".repeat(depth))
+                }
+                BrowseRow::More(more) => more,
+            })
+            .collect()
+    }
+
+    /// Open or close a branch of the browser.
+    pub fn toggle_branch(&mut self, path: &str, cx: &mut Context<Self>) {
+        if !self.expanded.remove(path) {
+            self.expanded.insert(path.to_owned());
+        }
+        cx.notify();
+    }
+
+    /// Put a curve on the plot or take it off, and fit the height to what is shown.
+    pub fn toggle_curve(&mut self, series: usize, cx: &mut Context<Self>) {
+        let Some(on) = self.shown.get_mut(series) else {
+            return;
+        };
+        *on = !*on;
+        let now = if *on { "shown" } else { "hidden" };
+        self.y[0] = None;
+        // An action, so `session.json` says which curves are shown.
+        let name = self.curves[0][series].name.to_string();
+        hrw::diagnostics::record_action("plot-curve", format!("{name} {now}"));
+        cx.notify();
+    }
+
+    /// Fold constants away, or list them.
+    pub fn set_hide_constant(&mut self, hide: bool, cx: &mut Context<Self>) {
+        self.hide_constant = hide;
         cx.notify();
     }
 
@@ -722,16 +1008,18 @@ impl Plots {
             )
     }
 
-    /// The curves' names, each with a dot that shows or hides its curve. The names are
-    /// text that can be selected and copied (`selection::Area`; a double click takes a
-    /// dotted name whole), so a name can be pasted into a question. Only the dot toggles,
-    /// so selecting a name does not hide its curve.
+    /// **The curves on the plot**, each with a dot that takes it off. Since 2026-12-23 the
+    /// legend holds only these (the browser below adds the rest). The names are text that
+    /// can be selected and copied (`selection::Area`; a double click takes a dotted name
+    /// whole), so a name can be pasted into a question. Only the dot acts, so selecting a
+    /// name does not take its curve off.
     fn legend(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let area = Area::new(LEGEND_AREA);
         let chips: Vec<_> = self.curves[0]
             .iter()
             .zip(&self.shown)
             .enumerate()
+            .filter(|(_, (_, on))| **on)
             .map(|(i, (curve, on))| {
                 let selector = format!("legend:{}", curve.name);
                 let name_selector = format!("legend-name:{}", curve.name);
@@ -742,25 +1030,9 @@ impl Plots {
                     .flex_none()
                     .p_1()
                     .cursor_pointer()
-                    .tooltip(tip(if *on {
-                        "Hide this curve"
-                    } else {
-                        "Show this curve"
-                    }))
-                    .child(div().size(theme::size(9.0)).rounded_full().bg(if *on {
-                        curve.colour
-                    } else {
-                        rgb(theme::LINE)
-                    }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.shown[i] = !this.shown[i];
-                        this.y[0] = None;
-                        // An action, so `session.json` says which curves are shown.
-                        let name = this.curves[0][i].name.to_string();
-                        let now = if this.shown[i] { "shown" } else { "hidden" };
-                        hrw::diagnostics::record_action("plot-curve", format!("{name} {now}"));
-                        cx.notify();
-                    }));
+                    .tooltip(tip("Take this curve off the plot"))
+                    .child(div().size(theme::size(9.0)).rounded_full().bg(curve.colour))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_curve(i, cx)));
                 div()
                     .flex()
                     .items_center()
@@ -783,6 +1055,172 @@ impl Plots {
             })
             .collect();
         div().flex().flex_wrap().gap_1().text_sm().children(chips)
+    }
+
+    /// **The browser the curves are added from** (`hrw::variable_browser`): its heading, the
+    /// filter and the *Hide constants* box, then its rows ([`Self::browser_rows`]). A
+    /// variable's dot is its colour while it is on the plot; a click on the row puts it on
+    /// or takes it off. A branch's row opens or closes it.
+    fn browser(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let filter = self.filter_text(cx);
+        let rows: Vec<gpui::AnyElement> = self
+            .browser_rows(&filter)
+            .into_iter()
+            .map(|row| self.browse_row(row, cx))
+            .collect();
+        let controls = div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .children(
+                self.filter
+                    .clone()
+                    .map(|field| div().w(theme::size(260.0)).child(field)),
+            )
+            .child(
+                div()
+                    .id("plot-hide-constant")
+                    .debug_selector(|| "plot-hide-constant".into())
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .cursor_pointer()
+                    .text_sm()
+                    .text_color(rgb(theme::WEAK))
+                    .tooltip(tip(hrw::variable_browser::mark_meaning(
+                        hrw::variable_browser::CONSTANT,
+                    )))
+                    .child(checkbox(self.hide_constant))
+                    .child(self.words.hide_constant.clone())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let hide = !this.hide_constant;
+                        this.set_hide_constant(hide, cx);
+                    })),
+            );
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(rgb(theme::WEAK))
+                    .child(self.words.heading.clone()),
+            )
+            .child(controls)
+            .child(
+                div()
+                    .id("plot-browser")
+                    .debug_selector(|| "plot-browser".into())
+                    .max_h(theme::size(260.0))
+                    .overflow_y_scroll()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(rgb(theme::LINE))
+                    .py_1()
+                    .text_sm()
+                    .children(rows),
+            )
+    }
+
+    /// One row of the browser, drawn.
+    fn browse_row(&self, row: BrowseRow, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let indent = |depth: usize| theme::size(8.0 + 16.0 * depth as f32);
+        match row {
+            BrowseRow::Heading(words) => div()
+                .pl(indent(0))
+                .pt_1()
+                .text_color(rgb(theme::WEAK))
+                .child(words)
+                .into_any_element(),
+            BrowseRow::More(words) => div()
+                .pl(indent(0))
+                .text_color(rgb(theme::WEAK))
+                .child(words)
+                .into_any_element(),
+            BrowseRow::Branch {
+                path,
+                label,
+                count,
+                depth,
+                open,
+            } => {
+                let selector = format!("branch:{path}");
+                let id = SharedString::from(selector.clone());
+                div()
+                    .id(id)
+                    .debug_selector(move || selector)
+                    .pl(indent(depth))
+                    .cursor_pointer()
+                    .hover(|row| row.bg(rgb(theme::SELECTED)))
+                    .child(format!(
+                        "{} {label}  ({count})",
+                        if open { "\u{25be}" } else { "\u{25b8}" }
+                    ))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_branch(&path, cx)))
+                    .into_any_element()
+            }
+            BrowseRow::Variable {
+                series,
+                label,
+                depth,
+            } => {
+                let curve = &self.curves[0][series];
+                let on = self.shown[series];
+                let selector = format!("browse:{}", curve.name);
+                let id = SharedString::from(format!("{selector}@{depth}"));
+                let marks: Vec<gpui::AnyElement> = self
+                    .marks
+                    .get(series)
+                    .into_iter()
+                    .flatten()
+                    .map(|mark| {
+                        let meaning = text(&self.meanings[mark.as_str()]);
+                        div()
+                            .id(SharedString::from(format!(
+                                "mark:{}:{mark}@{depth}",
+                                curve.name
+                            )))
+                            .px_1()
+                            .rounded_sm()
+                            .border_1()
+                            .border_color(rgb(theme::LINE))
+                            .text_color(rgb(theme::WEAK))
+                            .text_size(theme::size(11.0))
+                            .tooltip(tip(meaning))
+                            .child(mark.clone())
+                            .into_any_element()
+                    })
+                    .collect();
+                div()
+                    .id(id)
+                    .debug_selector(move || selector)
+                    .pl(indent(depth))
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .cursor_pointer()
+                    .hover(|row| row.bg(rgb(theme::SELECTED)))
+                    .tooltip(tip(if on {
+                        "On the plot: click to take it off"
+                    } else {
+                        "Click to put it on the plot"
+                    }))
+                    .child(div().size(theme::size(9.0)).rounded_full().bg(if on {
+                        curve.colour
+                    } else {
+                        rgb(theme::LINE)
+                    }))
+                    .child(
+                        div()
+                            .text_color(rgb(if on { theme::TEXT } else { theme::MUTED }))
+                            .child(label),
+                    )
+                    .children(marks)
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_curve(series, cx)))
+                    .into_any_element()
+            }
+        }
     }
 }
 
@@ -822,15 +1260,16 @@ impl Render for Plots {
                     .text_color(rgb(theme::TEXT))
                     .child(stop)
             }))
-            .child(heading(&self.legend))
-            .child(
-                div()
-                    .id("legend")
-                    .flex_none()
-                    .max_h(legend_height)
-                    .overflow_y_scroll()
-                    .child(self.legend(cx)),
-            )
+            .when(self.shown.iter().any(|on| *on), |page| {
+                page.child(heading(&self.legend)).child(
+                    div()
+                        .id("legend")
+                        .flex_none()
+                        .max_h(legend_height)
+                        .overflow_y_scroll()
+                        .child(self.legend(cx)),
+                )
+            })
             .child(
                 // The axis heading, and beside it a check box for a logarithmic axis: one
                 // row, which takes the click, as the Log tab's tracing box does.
@@ -929,7 +1368,11 @@ impl Render for Plots {
                         .flex_none()
                         .child(self.panel(Panel::Order, cx)),
                 )
-            });
+            })
+            // Beneath the plots, so the plot follows its legend directly and the three
+            // plots stay together (Doug, 2026-12-23: the list above the plot took its
+            // room). The page scrolls to it.
+            .child(div().flex_none().pt_2().child(self.browser(cx)));
         div()
             .id("plots-page")
             .debug_selector(|| "plots-page".into())

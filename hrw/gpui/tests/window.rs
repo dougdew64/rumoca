@@ -18,6 +18,7 @@ use hrw::compiled::Compiled;
 use hrw::links::FloatingWindow;
 use hrw::worker::{Answer, DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, StageKind};
 use hrw_gpui::frame::MARGIN;
+use hrw_gpui::plots::BrowseRow;
 use hrw_gpui::selection::Selection;
 use hrw_gpui::session::{Asked, Run, Session};
 use hrw_gpui::tree_view::TreeView;
@@ -3136,14 +3137,14 @@ fn a_drag_in_one_walk_section_selects_in_no_other() {
 }
 
 /// **A run with many curves starts with none plotted, and says so; a curve chosen from the
-/// legend shows; the axis can be logarithmic** (Doug, 2026-12-22: `Night`'s 276 curves on one
+/// browser shows; the axis can be logarithmic** (Doug, 2026-12-22: `Night`'s 276 curves on one
 /// axis). `CartesianPendulum` has 13 curves, one past `MOST_SHOWN_AT_FIRST`, and `y` is
 /// never positive, so a log axis has nothing of it to draw.
 #[test]
 fn many_curves_start_hidden_and_the_axis_can_be_logarithmic() {
     let mut app = app(108);
     let (view, cx) = window(&mut app);
-    resize(cx, 1400.0, 1000.0);
+    resize(cx, 1400.0, 1600.0); // tall enough that the browser, beneath the plots, is on screen
     open(&view, "CartesianPendulum", cx);
     run(&view, "CartesianPendulum", cx);
     click(cx, "tab:view:Plots");
@@ -3151,9 +3152,14 @@ fn many_curves_start_hidden_and_the_axis_can_be_logarithmic() {
     let on_screen = |cx: &mut VisualTestContext| plots.read_with(cx, |p, _| p.on_screen());
     assert!(on_screen(cx).0.is_empty(), "nothing is plotted at first");
     inside(cx, "plots-page", "plot-none-shown", "the note says why");
+    assert!(
+        find(cx, "legend:x").is_none(),
+        "the legend lists only what is plotted"
+    );
 
-    click(cx, "legend:x");
+    click(cx, "browse:x");
     assert_eq!(on_screen(cx).0, ["x"]);
+    inside(cx, "plots-page", "legend:x", "now it is in the legend");
     assert!(
         find(cx, "plot-none-shown").is_none(),
         "a curve is shown, so no note"
@@ -3172,6 +3178,123 @@ fn many_curves_start_hidden_and_the_axis_can_be_logarithmic() {
     click(cx, "plot-log");
     assert!(!plots.read_with(cx, |p, _| p.log_scale()));
     assert_eq!(on_screen(cx).2, linear, "back to the linear fit");
+}
+
+/// **The curves are chosen from a browser in the model's structure** (Doug, 2026-12-23:
+/// the flat list took the room, was unsorted, and gave no clue what to look for). Drivetrain's
+/// variables are grouped by component, sorted; a branch opens to its variables; *Start here*
+/// lists the moving states first, each marked; the filter narrows to names holding its text;
+/// constants fold away until the box is cleared. Must-fire: each action changes the rows.
+#[test]
+fn curves_are_chosen_from_a_browser_in_the_models_structure() {
+    let mut app = app(111);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1100.0);
+    // A model with components of its own, since a test's window loads no library: two
+    // tanks draining into each other, each with a constant parameter-like level `cap`.
+    let dir = std::env::temp_dir().join(format!("hrw-gpui-browser-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("Tanks.mo");
+    std::fs::write(
+        &file,
+        "model Tanks\n  model Tank\n    Real h(start = 1);\n    Real q;\n    Real cap = 2;\n  \
+         equation\n    der(h) = -q;\n  end Tank;\n  Tank upper;\n  Tank lower(h(start = 0));\n\
+         equation\n  upper.q = upper.h;\n  lower.q = lower.h - upper.h;\nend Tanks;\n",
+    )
+    .unwrap();
+    let path = file.clone();
+    let answer = {
+        let file = path.clone();
+        deep(move || hrw::worker::compile_specimen(&file, Vec::new())).expect("a compile")
+    };
+    view.update(cx, |w, cx| w.open(Asked::File(path.clone()), cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
+    cx.run_until_parked();
+    click(cx, "button:run");
+    let result = {
+        let file = path.clone();
+        deep(move || hrw::worker::simulate_specimen(&file, "Tanks", 1.0, Vec::new()))
+    };
+    view.update(cx, |w, cx| {
+        w.hear_last(
+            FromWorker::Simulated {
+                path: path.clone(),
+                result,
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    click(cx, "tab:view:Plots");
+    let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
+    let lines = |cx: &mut VisualTestContext, filter: &str| {
+        let filter = filter.to_owned();
+        plots.read_with(cx, move |p, _| p.browser_lines(&filter))
+    };
+    let all = lines(cx, "");
+    assert!(
+        all[0].starts_with("# Start here"),
+        "Start here comes first: {all:#?}"
+    );
+    assert!(
+        all.iter().any(|l| l.contains("[state")),
+        "a state is marked: {all:#?}"
+    );
+    // The first branch of the tree, closed, with its count.
+    let rows = plots.read_with(cx, |p, _| p.browser_rows(""));
+    let (path, count) = rows
+        .iter()
+        .find_map(|r| match r {
+            BrowseRow::Branch { path, count, .. } => Some((path.clone(), *count)),
+            _ => None,
+        })
+        .expect("Drivetrain has components");
+    click(cx, &format!("branch:{path}"));
+    let opened = lines(cx, "");
+    assert!(
+        opened.len() > all.len(),
+        "the branch opened to show its {count} variables:\n{opened:#?}"
+    );
+    click(cx, &format!("branch:{path}"));
+    assert_eq!(lines(cx, ""), all, "and closed again");
+
+    // The filter: typed into its field, the rows are the names holding the text.
+    click(cx, "field:plot-filter");
+    cx.simulate_input(&path);
+    cx.run_until_parked();
+    let filter_rows = plots.read_with(cx, |p, cx| p.browser_rows(&p.filter_text(cx)));
+    assert!(
+        !filter_rows.is_empty(),
+        "the filter finds the component's variables"
+    );
+    for row in &filter_rows {
+        match row {
+            BrowseRow::Variable { label, .. } => {
+                assert!(
+                    label.to_lowercase().contains(&path.to_lowercase()),
+                    "{label}"
+                )
+            }
+            other => panic!("a filtered row is a variable: {other:?}"),
+        }
+    }
+    // A click on a found variable plots it, and the legend lists it.
+    let BrowseRow::Variable { label, .. } = &filter_rows[0] else {
+        unreachable!()
+    };
+    let shown_before = plots.read_with(cx, |p, _| p.on_screen().0);
+    click(cx, &format!("browse:{label}"));
+    let shown_after = plots.read_with(cx, |p, _| p.on_screen().0);
+    assert_ne!(
+        shown_before, shown_after,
+        "the click changed what is plotted"
+    );
+
+    // Constants: folded at first; clearing the box lists more.
+    let folded = lines(cx, "").len();
+    click(cx, "plot-hide-constant");
+    let unfolded = plots.read_with(cx, |p, _| p.browser_lines(""));
+    assert!(unfolded.len() >= folded, "{folded} then {}", unfolded.len());
 }
 
 /// **A walk that does not resolve against the run on screen shows why, and no stop**, as

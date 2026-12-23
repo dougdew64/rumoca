@@ -294,6 +294,28 @@ mod tests {
             source.lines().nth(9).unwrap().contains("when h <= 0"),
             "line 10"
         );
+        // The browser marks `h` from Rumoca's facts: a state, and what root 0's program
+        // loads (`variable_browser::condition_variables`, by Solve lowering's layout).
+        let names: Vec<&str> = page["simulation"]["series"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["name"].as_str().unwrap())
+            .collect();
+        let h = names.iter().position(|n| *n == "h").expect("h is plotted");
+        let marks = &page["simulation"]["browser"]["marks"][h];
+        assert_eq!(
+            marks,
+            &serde_json::json!(["state", "condition"]),
+            "{names:?}"
+        );
+        assert!(
+            page["simulation"]["browser"]["start_here"]
+                .as_array()
+                .unwrap()
+                .contains(&serde_json::json!(h)),
+            "h starts the list"
+        );
     }
 
     /// `docs/walk-writing.md`'s worked example is a walk a written walk could be: it

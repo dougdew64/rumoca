@@ -162,6 +162,7 @@ pub mod tearing_anim;
 pub mod test_support;
 pub mod timing;
 pub mod tree_facts;
+pub mod variable_browser;
 pub mod walk_marks;
 pub mod walk_writer;
 pub mod worker;
