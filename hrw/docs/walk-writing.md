@@ -48,6 +48,8 @@ where it is your reasoning rather than something the data shows, say so in the s
 - `source.mo` — the model's text (absent for a library model).
 - `job.json` — the model's name and stop time, and, when the model has a file, `model_file`
   and `project`.
+- `questions.md` — only when the walk is written again: Doug's questions about the walk it
+  replaces (*Questions asked about a walk*, below). Read it before choosing the stops.
 
 ## The model's project
 
@@ -199,6 +201,47 @@ A second Claude rereads the finished walk, **as a sceptic, not as its author**. 
   for each moment: its time and its words must be in the files its `from` names.
 
 Remove or hedge what fails; do not add new material. Then check the walk again.
+
+**When the job folder has `questions.md`, check one thing more: each question is answered** in
+the stop it was asked at, or in a stop added for it. An answer the review removes as unsupported
+leaves its question unanswered; say so in the pass's last lines, rather than letting the walk
+look as if it answered.
+
+## Questions asked about a walk
+
+Doug asks about walks in the chat, not in the window (charter Decision 19). **Each question asked
+about a walk HRW wrote is recorded beside it**, in the job folder's `questions.md`, so that
+*Write it again* answers it in the walk itself and the next reader does not have to ask (Doug,
+2026-12-23: walks should get better from the questions asked about them). The context hook names
+the file whenever a walk is open.
+
+**The answering session records**, after answering: one entry per question, appended, never
+rewriting an earlier one.
+
+```markdown
+## Stop 3 — Flatten: the tree > soviet.hold
+**Asked:** What is a binding equation?
+**Answered:** A declaration's `= expression` becomes an equation of the flat model; Flatten
+keeps it as the variable's binding rather than as a separate equation.
+```
+
+- The heading names the stop as the hook gave it (`Stop 3 — <place>`), or `Before stop 1` for a
+  question asked at the walk's question. A question about the whole walk: `The whole walk`.
+- `Asked` is Doug's question, in his words. `Answered` is one to three sentences of what the
+  answer said; a wrong answer he corrected is recorded as corrected.
+- A question asked from an exported page names its walk by title; find its job folder under
+  `walks/written/` by `walk.json`'s title.
+- A walk HRW did not write (opened by `hrw://walk/…`, or the guide's) has no job folder; its
+  questions are not recorded.
+
+**The writer, writing again**, reads `questions.md` before choosing the stops, and:
+
+- **answers each question in the walk**: in the stop it was asked at, inside its sections (the
+  system's story, or Rumoca's account), or in a stop added where it belongs. The answer recorded
+  is a starting point, not a quotation; it obeys every rule above like any other sentence.
+- **reads the questions as a map of what the walk failed to say.** Several about one stop mean
+  the stop explains too little; a question about a term means the walk used it undefined.
+- **never edits `questions.md`**: it is Doug's record, carried to the next version as it is.
 
 ## The worked example
 

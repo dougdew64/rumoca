@@ -7291,3 +7291,11 @@ learning Rumoca. That context helps me, a lot. We're going to continue in that H
 direction."* The goal is unchanged (the mathematics and algorithms of Modelica compilation
 and simulation); HCF's models (`Night.mo`, `Day.mo`) are where the questions come from, and
 walks keep Rumoca's account primary with HCF's story as its sourced context.
+- **Questions asked about a walk are recorded beside it** (Doug: *"Your idea is very
+  good"*): `walk_writer::QUESTIONS` (`questions.md` in the job folder), appended by the
+  answering session as `docs/walk-writing.md`, *Questions asked about a walk*, says; the
+  context hook names the file whenever a walk HRW wrote is open. *Write it again* carries
+  the file to the new walk, whose writer answers each question in the walk and whose
+  reviewer checks each is answered; the chooser says how many it will answer. The walk
+  chooser's second click now closes its list (it closed and reopened). Idea 2, walks that
+  teach the algorithm at its stage, is `docs/ideas.md` #100.

@@ -38,6 +38,34 @@ use crate::compile_report::{ProseForm, check_walk, read_walk};
 /// The folder under `.hrw-bridge/walks/` that written walks' job folders live in.
 pub const WRITTEN: &str = "written";
 
+/// **Doug's questions about a walk**, in its job folder: each one asked in the chat, under
+/// the stop it was asked at, with what the answer said (Doug, 2026-12-23: walks should get
+/// better from the questions asked about them). *Write it again* hands them to the writer.
+/// The form is the guide's section *Questions asked about a walk*.
+pub const QUESTIONS: &str = "questions.md";
+
+/// The questions file beside a walk.
+pub fn questions_file(walk_file: &Path) -> PathBuf {
+    walk_file.with_file_name(QUESTIONS)
+}
+
+/// How many questions are recorded about the walk in `walk_file`: one `## ` heading each.
+pub fn question_count(walk_file: &Path) -> usize {
+    std::fs::read_to_string(questions_file(walk_file))
+        .map(|text| text.lines().filter(|line| line.starts_with("## ")).count())
+        .unwrap_or(0)
+}
+
+/// `, answering 3 questions`: what *Write it again* adds to its words when questions are
+/// recorded about the walk, so it is seen that the next version will answer them.
+pub fn answering(count: usize) -> String {
+    match count {
+        0 => String::new(),
+        1 => ", answering 1 question".to_owned(),
+        n => format!(", answering {n} questions"),
+    }
+}
+
 /// What a job folder's name ends with while a walk that will replace it is written
 /// ([`Job::staged`]); [`written_walks`] lists no such folder.
 const NEXT: &str = ".next";
@@ -201,6 +229,18 @@ impl Job {
         name.push(NEXT);
         staged.dir = self.dir.with_file_name(name);
         staged
+    }
+
+    /// **Carry the questions asked about this job's walk to `staged`**, prepared already,
+    /// so the walk written again answers them and keeps them for the next time.
+    pub fn carry_questions(&self, staged: &Job) -> Result<(), String> {
+        let from = self.dir.join(QUESTIONS);
+        if !from.is_file() {
+            return Ok(());
+        }
+        std::fs::copy(&from, staged.dir.join(QUESTIONS))
+            .map(|_| ())
+            .map_err(|e| format!("carry the questions: {e}"))
     }
 
     /// **Put a finished `staged` walk in this job's place**, the old one removed, and return
@@ -513,6 +553,16 @@ impl Pass {
         let check = format!("{} --check-walk {dir}", checker.display());
         // Where the model's own account of itself is, when it has a file (the guide's
         // section *The model's project* says what to do with it).
+        // Doug's questions about the walk this one replaces, when there are any.
+        let questions = if job.dir.join(QUESTIONS).is_file() {
+            format!(
+                " {dir}/{QUESTIONS} holds Doug's questions about the walk this one replaces, \
+                 each under the stop it was asked at: follow the guide's section *Questions \
+                 asked about a walk*."
+            )
+        } else {
+            String::new()
+        };
         let project = match (job.project(), &job.model_file) {
             (Some(project), Some(file)) => format!(
                 " The model's file is {}, in the project {}: read the project as the guide's \
@@ -526,18 +576,20 @@ impl Pass {
             (Pass::Write, WalkKind::Model) => format!(
                 "Write a model walk for the model in the job folder {dir}, following {guide} \
                  (read it first, all of it, and its section *Model walks* most closely).\
-                 {project} Write the walk to {dir}/walk.json and run `{check}` until it \
+                 {project}{questions} Write the walk to {dir}/walk.json and run `{check}` until it \
                  passes. Change no other file. End with one line saying what the walk is about."
             ),
             (Pass::Write, WalkKind::Simulation) => format!(
                 "Write a walk-through for the run in the job folder {dir}, following {guide} \
-                 (read it first, all of it).{project} Write the walk to {dir}/walk.json and run \
+                 (read it first, all of it).{project}{questions} Write the walk to \
+                 {dir}/walk.json and run \
                  `{check}` until it passes. Change no other file. End with one line saying \
                  what the walk is about."
             ),
             (Pass::Review, _) => format!(
                 "Review the walk-through {dir}/walk.json, following the section *The review \
-                 pass* of {guide} (read the whole guide first).{project} Check every sentence \
+                 pass* of {guide} (read the whole guide first).{project}{questions} Check every \
+                 sentence \
                  against {dir}/report.json and {dir}/source.mo, and every story against the \
                  files its `from` names; remove or hedge whatever they do not show. Then run \
                  `{check}` until it passes. Change no other file. End with one line per \
@@ -988,10 +1040,29 @@ mod tests {
             std::fs::write(job.dir.join("done.json"), "{}").unwrap();
         };
         finish(&job, "The first");
+        // Doug's questions about the first walk (Doug, 2026-12-23).
+        std::fs::write(
+            questions_file(&job.walk_file()),
+            "## Stop 1\n**Asked:** why?\n\n## Before stop 1\n**Asked:** what?\n",
+        )
+        .unwrap();
+        assert_eq!(question_count(&job.walk_file()), 2);
+        assert_eq!(answering(2), ", answering 2 questions");
+        assert_eq!(answering(1), ", answering 1 question");
+        assert_eq!(answering(0), "");
         let staged = job.staged();
         assert_eq!(staged.key, job.key);
         assert!(staged.dir.to_string_lossy().ends_with(".next"));
         finish(&staged, "The second");
+        // Carried to the walk written again, whose writer and reviewer are told of them;
+        // a walk with none is told nothing.
+        let checker = Path::new("/bin/true");
+        assert!(!Pass::Write.prompt(&staged, checker).contains(QUESTIONS));
+        job.carry_questions(&staged).unwrap();
+        for pass in [Pass::Write, Pass::Review] {
+            let prompt = pass.prompt(&staged, checker);
+            assert!(prompt.contains("Questions asked about a walk"), "{prompt}");
+        }
         let titles = |bridge: &Path| -> Vec<String> {
             written_walks(bridge, "M", Some(text))
                 .into_iter()
@@ -1002,6 +1073,11 @@ mod tests {
         assert_eq!(job.replace_with(&staged), Ok(job.walk_file()));
         assert_eq!(titles(&bridge), ["The second"]);
         assert!(!staged.dir.exists());
+        assert_eq!(
+            question_count(&job.walk_file()),
+            2,
+            "kept for the next time"
+        );
         let _ = std::fs::remove_dir_all(&bridge);
     }
 }

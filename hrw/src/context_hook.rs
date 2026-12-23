@@ -639,6 +639,23 @@ fn report_walk_and_plots(out: &mut Vec<String>, app: &Value) {
                 text(&walk["file"])
             ),
         );
+        // **Where a question about it is recorded** (Doug, 2026-12-23): a walk HRW wrote
+        // keeps the questions asked about it beside it, and writing it again answers them.
+        // Said on every prompt with a walk open, since nothing else would remind the
+        // answering session.
+        let file = std::path::PathBuf::from(text(&walk["file"]));
+        if crate::walk_writer::walk_kind(&file).is_some() {
+            let questions = crate::walk_writer::questions_file(&file);
+            let count = crate::walk_writer::question_count(&file);
+            say(
+                out,
+                format!(
+                    "a question about this walk is recorded in {} ({count} so far), as \
+                     hrw/docs/walk-writing.md, *Questions asked about a walk*, says",
+                    questions.display()
+                ),
+            );
+        }
     }
     let sim = &app["simulation"];
     let shown: Vec<String> = sim["shown"]
@@ -1548,5 +1565,37 @@ mod tests {
         );
         assert!(!shown.contains("walk open"), "{shown}");
         assert!(shown.contains("x11 and 3 more"), "{shown}");
+        // Must-fire: a walk HRW wrote (its job folder has `job.json`) says where a question
+        // about it is recorded, and how many are; a walk from elsewhere does not.
+        assert!(!shown.contains("a question about this walk"), "{shown}");
+        let job = std::env::temp_dir().join(format!("hrw-hook-questions-{}", std::process::id()));
+        std::fs::create_dir_all(&job).unwrap();
+        std::fs::write(
+            job.join("job.json"),
+            r#"{"model": "Night", "kind": "model"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            job.join("questions.md"),
+            "## Stop 2\n**Asked:** a\n\n## Stop 3\n**Asked:** b\n",
+        )
+        .unwrap();
+        let mut written = walk.clone();
+        written["file"] = Value::String(job.join("walk.json").display().to_string());
+        let shown = run(
+            "questions",
+            serde_json::json!({
+                "model": "Night", "stage_tab": "Flatten", "context": { "seq": 0 },
+                "walk": written,
+            }),
+        );
+        assert!(
+            shown.contains(&format!(
+                "a question about this walk is recorded in {} (2 so far)",
+                job.join("questions.md").display()
+            )),
+            "{shown}"
+        );
+        let _ = std::fs::remove_dir_all(&job);
     }
 }

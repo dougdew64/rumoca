@@ -7329,3 +7329,15 @@ be verified from `rumoca-ir-dae` the way coordinates were, not guessed from one 
 The window's "← in DAE" link (`structural_view::DAE_LINK`) has no counterpart in the report page,
 which has no cross-stage select yet. `SimplifyView::to_json` already carries `dae_owner`, so the
 data is there; the page ignores it.
+
+## 100. Walks that teach the algorithm at its stage — RAISED 2026-12-23 by Doug
+
+Walks say *what* Rumoca did at a stage, not the mathematics behind it. A stop at Structural,
+Index reduction or BLT should name the textbook algorithm Rumoca uses there (Hopcroft–Karp
+matching, Tarjan's strongly connected components, Pantelides), give its core idea, and work it
+on the model's own equations (Night's, for HCF). The material is in `docs/compiler-phases/`;
+the change is to `docs/walk-writing.md`, making it a rule for those stages, with the review pass
+checking the algorithm named is the one Rumoca's source runs (read the source, not a function's
+name). Doug chose to do *questions recorded beside a walk* first (same day), since those
+questions will show which algorithms he stumbles on.
+

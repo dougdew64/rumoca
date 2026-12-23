@@ -248,6 +248,11 @@ impl HrwWindow {
         Some(compiled.model_walk_job(&bridge, self.session.source_text()))
     }
 
+    /// The model walk file the model on screen has, written or not.
+    pub(super) fn model_walk_file_on_screen(&self) -> Option<PathBuf> {
+        self.model_walk_job_on_screen().map(|job| job.walk_file())
+    }
+
     /// Whether a model walk of the model on screen is being written now.
     pub fn writing_model_walk(&self) -> bool {
         self.model_walk_job_on_screen()
@@ -285,6 +290,11 @@ impl HrwWindow {
             };
             let mut written = into
                 .prepare(&data, source.as_deref(), t_end)
+                .and_then(|()| match again {
+                    // The questions asked about the old walk go to the new one.
+                    true => thread_job.carry_questions(&into),
+                    false => Ok(()),
+                })
                 .and_then(|()| walk_writer::write(&into, &writer, &checker));
             if again && written.is_ok() {
                 written = thread_job.replace_with(&into);

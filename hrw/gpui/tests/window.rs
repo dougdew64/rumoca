@@ -4464,6 +4464,11 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         view.read_with(cx, |w, _| w.walk_choice_labels().is_empty()),
         "none yet"
     );
+    inside(cx, "walk-list", "walk-action:model", "the walk to write");
+    // A second click on the chooser closes its list, rather than closing and reopening it.
+    click(cx, "walk-chooser");
+    assert!(find(cx, "walk-list").is_none(), "the list closes");
+    click(cx, "walk-chooser");
     click(cx, "walk-action:model");
     assert!(
         view.read_with(cx, |w, _| w.session.run != Run::Going),
@@ -4569,7 +4574,14 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         ["Model: What the ball is", "Run: The second walk"],
         "the old walk stays"
     );
+    // A question asked about it goes to the walk written again, and stays with it.
+    let model_walk = view.read_with(cx, |w, _| w.walks_written_for_test()[0].clone());
     click(cx, "walk-chooser");
+    std::fs::write(
+        hrw::walk_writer::questions_file(&model_walk),
+        "## Stop 1\n**Asked:** Why 0.8?\n",
+    )
+    .unwrap();
     rewrite("The ball, again", "e");
     click(cx, "walk-chooser");
     click(cx, "walk-action:model");
@@ -4581,6 +4593,7 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         view.read_with(cx, |w, _| w.walk_choice_labels()),
         ["Model: The ball, again", "Run: The second walk"]
     );
+    assert_eq!(hrw::walk_writer::question_count(&model_walk), 1);
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
