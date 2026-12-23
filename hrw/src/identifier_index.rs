@@ -229,24 +229,26 @@ impl IdentifierIndex {
     }
 }
 
-/// Every variable a dotted path refers to, at the longest suffix any of them matches: the
-/// same rule as [`best_match`], keeping all the variables at that length rather than the
-/// first.
+/// **Every instance of the declaration a dotted path refers to**: the variable
+/// [`best_match`] picks, and every other variable Rumoca recorded with the same declaration
+/// (the same declaration span, and the same `DefId` where both have one). Identity comes
+/// from Rumoca's records, not from names: a line declaring a top-level `h` and a nested
+/// class's `h` is two declarations, and following one does not follow the other (sweep,
+/// 2026-12-23: a suffix match counted both as instances).
 fn all_matches<'a>(vars: &[&'a IndexedVariable], path: &str) -> Vec<&'a IndexedVariable> {
-    let parts: Vec<&str> = path.split('.').collect();
-    for start in 0..parts.len() {
-        let candidate = parts[start..].join(".");
-        let suffix = format!(".{candidate}");
-        let found: Vec<&IndexedVariable> = vars
-            .iter()
-            .copied()
-            .filter(|v| v.name == candidate || v.name.ends_with(&suffix))
-            .collect();
-        if !found.is_empty() {
-            return found;
-        }
-    }
-    Vec::new()
+    let Some(best) = best_match(vars, path) else {
+        return Vec::new();
+    };
+    vars.iter()
+        .copied()
+        .filter(|v| {
+            v.source_byte_range == best.source_byte_range
+                && match (v.def_id, best.def_id) {
+                    (Some(a), Some(b)) => a == b,
+                    _ => true,
+                }
+        })
+        .collect()
 }
 
 /// Pick the variable a dotted path refers to, preferring the longest match.
@@ -419,13 +421,20 @@ mod tests {
     #[test]
     fn a_declaration_names_every_instance() {
         let mut idx = IdentifierIndex::default();
-        for name in ["grs.P_MW", "doe.P_MW", "soviet.P_MW", "soviet.kin.n"] {
+        // The three `P_MW`s are instances of one declaration (one span); `kin.n` is
+        // declared elsewhere and only mentioned here.
+        for (name, declared) in [
+            ("grs.P_MW", (2, 26)),
+            ("doe.P_MW", (2, 26)),
+            ("soviet.P_MW", (2, 26)),
+            ("soviet.kin.n", (400, 410)),
+        ] {
             idx.variables.insert(
                 name.to_owned(),
                 IndexedVariable {
                     name: name.to_owned(),
                     kind: "algebraic",
-                    source_byte_range: (0, 10),
+                    source_byte_range: declared,
                     source_line: 5,
                     def_id: None,
                     description: None,
@@ -451,6 +460,35 @@ mod tests {
         );
         assert_eq!(idx.instances_at(5, text, tokens, at("n")), ["soviet.kin.n"]);
         assert!(idx.instances_at(5, text, tokens, at("Real")).is_empty());
+
+        // Must-fire: two declarations of `h` on one line (a nested class's and the
+        // model's own) are two declarations, however their names end.
+        let mut two = IdentifierIndex::default();
+        for (name, declared) in [("t.h", (20, 26)), ("h", (40, 46))] {
+            two.variables.insert(
+                name.to_owned(),
+                IndexedVariable {
+                    name: name.to_owned(),
+                    kind: "algebraic",
+                    source_byte_range: declared,
+                    source_line: 1,
+                    def_id: None,
+                    description: None,
+                },
+            );
+            two.line_to_variables
+                .entry(1)
+                .or_default()
+                .push(name.to_owned());
+        }
+        let line = "model M model T Real h; end T; T t; Real h; end M;";
+        let hl = crate::source_view::SourceHighlight::new(line);
+        let tokens = hl.line(0);
+        let first_h = tokens
+            .iter()
+            .position(|t| &line[t.start..t.end] == "h")
+            .unwrap();
+        assert_eq!(two.instances_at(1, line, tokens, first_h).len(), 1);
     }
 
     #[test]

@@ -1396,6 +1396,8 @@ fn a_plot_link_names_its_curves_and_window() {
         "hrw://plot/a?from=soon",
         "hrw://plot/a?zoom=2",
         "hrw://plot/a?from",
+        "hrw://plot/a?from=NaN",
+        "hrw://plot/a?from=-inf&to=inf",
     ] {
         assert_eq!(parse_hrw_link(bad), None, "{bad}");
     }
@@ -1575,6 +1577,8 @@ fn a_walk_link_names_one_file_in_the_walks_folder() {
         "hrw://walk/../secrets.json",
         "hrw://walk/written/Night-model/walk.json",
         "hrw://walk/a\\b.json",
+        // On Windows `C:x.json` would leave the walks folder.
+        "hrw://walk/C:x.json",
     ] {
         assert_eq!(parse_hrw_link(bad), None, "{bad}");
     }

@@ -577,6 +577,13 @@ and mode functions (`f_m`).
 
 ## 22. Exact event times and per-step Newton convergence from the solver
 
+### ⟶ HALF BUILT, 2026-12-23: exact event times are reported; Newton convergence is not
+
+Rumoca now reports each event the session entered Event Mode for, with its time, cause and the
+roots that crossed (`MeEventRecord`, the step observer's `observe_event`, crate commit
+`b478d6f16`), and HRW draws them as markers and breaks curves only at them. **The per-step Newton
+convergence half is still unbuilt**, and what follows is the history of the whole idea.
+
 ### ⟶ THE DEFERRAL STANDS, BUT ITS PREMISE IS NOW PARTLY OUT OF DATE — 2026-08-22
 
 **The deferral below rests on the simulator being immature, and that judgement is Doug's to revise,

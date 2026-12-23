@@ -129,33 +129,33 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**87 modules, 91,032 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**87 modules, 91,323 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 11,218 |
-| `worker.rs` | 7,486 |
-| `compile_report.rs` | 6,240 |
+| `worker/tests.rs` | 11,247 |
+| `worker.rs` | 7,522 |
+| `compile_report.rs` | 6,258 |
 | `doc_citations.rs` | 5,846 |
 | `bridge.rs` | 5,264 |
 | `fidelity.rs` | 3,598 |
 | `equation_sheet.rs` | 1,799 |
 | `context_hook.rs` | 1,601 |
-| `links/tests.rs` | 1,581 |
+| `links/tests.rs` | 1,585 |
 | `stage_summaries.rs` | 1,546 |
 | `diagnostics.rs` | 1,484 |
 | `guide.rs` | 1,296 |
 | `survey.rs` | 1,261 |
 | `lib.rs` | 1,240 |
 | `matching_anim.rs` | 1,233 |
-| `simulation_view.rs` | 1,186 |
+| `simulation_view.rs` | 1,204 |
+| `walk_writer.rs` | 1,135 |
 | `tree_facts.rs` | 1,129 |
 | `flatten_view.rs` | 1,084 |
-| `walk_writer.rs` | 1,083 |
 | `incidence_view.rs` | 1,077 |
+| `walk_marks.rs` | 1,069 |
 | `reduction_view.rs` | 1,033 |
-| `walk_marks.rs` | 1,013 |
-| `links.rs` | 1,012 |
+| `links.rs` | 1,013 |
 | `instance_view.rs` | 991 |
 | `worker/preparation.rs` | 976 |
 | `dae_expr_format.rs` | 971 |
@@ -164,8 +164,8 @@ showing 48 equations. They are derived now, and
 | `connection_anim.rs` | 921 |
 | `tearing_anim.rs` | 863 |
 | `tarjan_anim.rs` | 814 |
+| `identifier_index.rs` | 809 |
 | `spyplot.rs` | 786 |
-| `identifier_index.rs` | 771 |
 | `reduction_anim.rs` | 768 |
 | `pantelides_ladder.rs` | 740 |
 | `expr_format.rs` | 672 |
@@ -179,15 +179,15 @@ showing 48 equations. They are derived now, and
 | `report_plot.rs` | 536 |
 | `simplify_view.rs` | 536 |
 | `promote.rs` | 525 |
+| `finding.rs` | 524 |
 | `source_view.rs` | 522 |
 | `node_link_check.rs` | 520 |
 | `pre_lowering_anim.rs` | 518 |
 | `source_tokens.rs` | 515 |
-| `finding.rs` | 509 |
 | `instance_tree.rs` | 480 |
 | `index_reduction_view.rs` | 468 |
+| `variable_browser.rs` | 468 |
 | `stage_view.rs` | 462 |
-| `variable_browser.rs` | 445 |
 | `sweep_watchdog.rs` | 430 |
 | `gate_policy.rs` | 408 |
 | `live_debug.rs` | 395 |
@@ -195,7 +195,7 @@ showing 48 equations. They are derived now, and
 | `report_matrix.rs` | 386 |
 | `structural_view.rs` | 386 |
 | `source_mentions.rs` | 376 |
-| `compiled.rs` | 368 |
+| `compiled.rs` | 369 |
 | `dae_counts.rs` | 367 |
 | `colors.rs` | 365 |
 | `error_blocks.rs` | 343 |
@@ -220,7 +220,7 @@ showing 48 equations. They are derived now, and
 | `doc_sizes.rs` | 78 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 18 |
-| **total** | **91,032** |
+| **total** | **91,323** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -557,19 +557,30 @@ whole window; GPUI lays it out with flexbox rules and only then draws. Durable s
 ### Panel layout
 
 HRW has **one layout** since 2026-12-04 (`DECISIONS.md`, *one layout*). The left panel shows
-the loaded model's **Source** (or its **Purpose** note), and **View → Left panel** (Ctrl+B)
-hides it to give the stage views the full width. Models are opened from **File → Open…** and
+the **walk panel** above the loaded model's **Source** (or its **Purpose** note), and **View →
+Left panel** (Ctrl+B) hides it to give the stage views the full width (the walk panel then
+sits above the tabs). Models are opened from **File → Open…**, **File → Open Recent ▸** and
 **File → Open library model…**; **File → Reload** recompiles.
 
 ```
 ┌───────────────────────┬──────────────────────────────────┐
-│  Source │ Purpose     │  Log│Parse│...│▶ Simulation      │
-│                       ├──────────────────────────────────┤
-│  (the model's .mo,    │  Summary│Tree│... (sub-views)    │
-│   lines linked to     │  Stage views                     │
+│  Walk [Model: … ▾] ✕  │  Find variable [        ] ← → ✕  │
+│  ◀ ▶  stop 2 of 9     ├──────────────────────────────────┤
+│  (the stop's prose)   │  Log│Parse│...│▶ Simulation      │
+├───────────────────────┤  Summary│Tree│... (sub-views)    │
+│  Source │ Purpose     │  Stage views                     │
+│  (the model's .mo,    │                                  │
+│   lines linked to     │                                  │
 │   the stage on screen)│                                  │
 └───────────────────────┴──────────────────────────────────┘
 ```
+
+**Walks** (`gpui/src/window/walk.rs`, `src/walk_writer.rs`, `src/walk_marks.rs`,
+`compile_report::check_walk`) are stops Claude writes through a compile and run, each checked
+before it is shown. They are HRW's data: the walk panel's chooser lists the walks written for
+the model and writes new ones (a headless Claude following `docs/walk-writing.md`, in a job
+folder under `.hrw-bridge/walks/written/`), and a model's newest model walk opens by itself.
+`docs/walk-writing.md` is the method; `DECISIONS.md` (2026-12-17 to 12-23) the history.
 
 A divider sets the left panel's width, and each panel fits its contents into the width it is
 given.

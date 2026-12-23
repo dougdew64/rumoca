@@ -58,7 +58,9 @@ impl HrwWindow {
 
     /// Read the note of the model on screen, unless it is the one already read.
     pub(super) fn read_purpose(&mut self, cx: &mut Context<Self>) {
-        let model = self.session.compiled.as_ref().map(|c| c.name());
+        // The model's name, as before the tab was the Model tab: a compile that names no
+        // model has no note to read (sweep, 2026-12-23: its file path was read as a name).
+        let model = self.session.compiled.as_ref().and_then(|c| c.model.clone());
         if self.left_tab != LeftTab::Purpose
             || self.purpose.as_ref().map(|p| &p.model) == model.as_ref()
         {
@@ -78,16 +80,8 @@ impl HrwWindow {
         });
     }
 
-    /// The bridge folder walks are written under and read from: a test's own, or HRW's.
-    pub(super) fn bridge_folder(&self) -> PathBuf {
-        match &self.walk_writer {
-            Some((_, folder)) => folder.clone(),
-            None => PathBuf::from(bridge::BRIDGE_DIR),
-        }
-    }
-
     /// **The Purpose tab**: the specimen's purpose note, or where one would be.
-    pub(super) fn purpose_body(&self, _cx: &mut Context<Self>) -> gpui::AnyElement {
+    pub(super) fn purpose_body(&self) -> gpui::AnyElement {
         let purpose = match &self.purpose {
             Some(Purpose {
                 note: Some(note), ..

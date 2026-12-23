@@ -188,7 +188,12 @@ impl HrwWindow {
         let at = cx.try_global::<Selection>()?.menu?;
         // A variable's name in the source, right-clicked: the name's own entries too.
         let identifier = self.identifier_menu.clone().filter(|menu| {
-            Selection::area(cx) == super::source::SOURCE_AREA && Selection::text(cx) == menu.word
+            let (line, range) = &menu.at;
+            Selection::place(cx).is_some_and(|(area, from, to)| {
+                area == super::source::SOURCE_AREA
+                    && from == (*line, range.start)
+                    && to == (*line, range.end)
+            })
         });
         let mut entries = menu_box("selection-menu")
             .relative()
@@ -254,8 +259,9 @@ impl HrwWindow {
                                 cx.notify();
                             }
                         }))
+                        // Opens, never closes: the pointer opened it on its way here.
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.plot_submenu_open = !this.plot_submenu_open;
+                            this.plot_submenu_open = true;
                             cx.notify();
                         }))
                         .into_any_element(),
@@ -291,8 +297,28 @@ impl HrwWindow {
             return Some("run the model first");
         };
         let missing = plots.read(cx).missing(instances);
-        (missing.len() == instances.len())
-            .then_some("the run has no curve for it (a parameter or constant has none)")
+        if missing.len() < instances.len() {
+            return None;
+        }
+        // Why, only when the DAE says so: a parameter or constant is not integrated, so it
+        // has no curve. Anything else the run does not plot is said without a cause
+        // (sweep, 2026-12-23: the cause was asserted for every name).
+        let identifiers = self
+            .session
+            .compiled
+            .as_ref()
+            .and_then(|c| c.trees.identifiers());
+        let fixed = !instances.is_empty()
+            && instances.iter().all(|name| {
+                identifiers
+                    .and_then(|known| known.variables.get(name))
+                    .is_some_and(|v| v.kind == "parameter" || v.kind == "constant")
+            });
+        Some(if fixed {
+            "the run has no curve for it: the DAE makes it a parameter or constant"
+        } else {
+            "the run has no curve for it"
+        })
     }
 
     /// [`Self::why_not_plottable`], for tests.
@@ -335,7 +361,8 @@ impl HrwWindow {
             items.push(
                 menu_item(
                     "plot-all",
-                    format!("All {} instances", instances.len()),
+                    // Counts what it adds: the instances the run plots.
+                    format!("All {} plotted instances", available.len()),
                     None,
                     !all.is_empty(),
                 )

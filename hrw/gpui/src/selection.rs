@@ -52,6 +52,13 @@ impl Selection {
         (self.from.min(self.to), self.from.max(self.to))
     }
 
+    /// Where the selection is: its area and its two ends, earlier first (line, byte).
+    pub fn place(cx: &App) -> Option<(SharedString, Place, Place)> {
+        let this = cx.try_global::<Self>()?;
+        let (from, to) = this.ends();
+        Some((this.area.clone(), from, to))
+    }
+
     /// What is selected; empty when nothing is.
     pub fn text(cx: &App) -> String {
         let Some(this) = cx.try_global::<Self>() else {

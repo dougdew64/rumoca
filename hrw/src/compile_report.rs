@@ -1251,6 +1251,12 @@ pub struct Walk {
     /// Moments in the modelled system, marked on every plot stop. See [`Moment`].
     #[serde(default)]
     pub moments: Vec<Moment>,
+    /// **What the page must say above the walk**: set by the window when it exports a walk
+    /// it warns about (written for an earlier text of the model, or about another run),
+    /// so a shared page does not present it as current (sweep, 2026-12-23). Never read
+    /// from a walk file: a walk cannot vouch for or against itself.
+    #[serde(skip)]
+    pub warning: Option<String>,
 }
 
 /// **A moment in the modelled system, marked on the plots** (Doug, 2026-12-23: *"not
@@ -1577,8 +1583,9 @@ pub fn attach_walk(data: &mut serde_json::Value, walk: &Walk) -> Result<(), Stri
 /// run's walk alike): each `(walk, label)` checked as [`attach_walk`] checks one, the page
 /// offering a choice among those that pass (`walks`, each with its label), opening at walk
 /// `start.0`, stop `start.1`. A walk that fails is left out and named, with why, in
-/// `walks_left_out`, which the page shows: a shared page must not drop one silently. Fails
-/// only if the walk to open at is one of those left out.
+/// `walks_left_out`, which the page shows: a shared page must not drop one silently. The
+/// walk to open at is no exception (sweep, 2026-12-23: one failing walk failed the whole
+/// export); when it is left out, the page opens at the first that passed, at its question.
 pub fn attach_walks(
     data: &mut serde_json::Value,
     walks: &[(&Walk, String)],
@@ -1595,7 +1602,6 @@ pub fn attach_walks(
                 }
                 list.push(serde_json::json!({ "label": label, "title": walk.title, "walk": json }));
             }
-            Err(why) if i == start.0 => return Err(why),
             Err(why) => {
                 let first = why.lines().nth(1).unwrap_or(&why).trim().to_owned();
                 left_out.push(if label.is_empty() {
@@ -1606,12 +1612,11 @@ pub fn attach_walks(
             }
         }
     }
-    if let Some(at) = opening {
+    // The walk to open at, or, when it was left out, the first that passed.
+    let stop = if opening.is_some() { start.1 } else { None };
+    if let Some(at) = opening.or((!list.is_empty()).then_some(0)) {
         let mut walk = list[at]["walk"].clone();
-        if let Some(stop) = start
-            .1
-            .filter(|s| *s < walk["stops"].as_array().map_or(0, Vec::len))
-        {
+        if let Some(stop) = stop.filter(|s| *s < walk["stops"].as_array().map_or(0, Vec::len)) {
             walk["start"] = stop.into();
         }
         data["walk"] = walk;
@@ -1655,6 +1660,7 @@ fn walk_json(data: &serde_json::Value, walk: &Walk) -> Result<serde_json::Value,
         "question_html": walk.question.as_deref().map(prose_html),
         "no_story": NO_STORY,
         "checked_note": WALK_CHECKED_NOTE,
+        "warning": walk.warning,
         "stops": stops,
         "moments": moments,
     }))
@@ -2101,6 +2107,8 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .walk .walk-title { font-weight: 600; margin-right: 0.5rem; }
 .walk .walk-chooser { font: inherit; font-weight: 600; margin-right: 0.5rem; color: inherit;
   background: var(--vscode-dropdown-background, transparent); border: 1px solid var(--vscode-panel-border, #8886); border-radius: 4px; }
+.walk .walk-warning { color: #e5c07b; margin: -0.25rem 0 0.75rem; }
+.walk .walk-warning:empty { display: none; }
 .walk .walk-checked { font-size: 0.85em; opacity: 0.7; margin: -0.5rem 0 0.75rem; }
 .walk .walk-left-out { opacity: 0.75; font-size: 0.9em; margin-top: 0.25rem; }
 .walk .walk-where { font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.8; }
@@ -3026,6 +3034,7 @@ const JS: &str = r#"
       chooser.addEventListener('change', () => {
         walk = choices[+chooser.value].walk;
         walkView.title.textContent = walk.title;
+        walkView.warning.textContent = walk.warning ? '\u26a0 ' + walk.warning : '';
         walkAt = -1;
         walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
         walkView.prose.innerHTML = walk.question_html || '';
@@ -3042,7 +3051,10 @@ const JS: &str = r#"
     walkView.prose = el('div', 'walk-prose');
     // How far the walk is checked, said on the page itself, since a page may be read by
     // someone who has not been told (`WALK_CHECKED_NOTE`).
-    walkPanel.append(head, el('div', 'walk-checked', walk.checked_note || ''), walkView.where, walkView.prose);
+    // What the window warned of when it exported the walk (`Walk::warning`), said where
+    // the window says it; drawn for each walk the chooser picks.
+    walkView.warning = el('div', 'walk-warning', walk.warning ? '\u26a0 ' + walk.warning : '');
+    walkPanel.append(head, el('div', 'walk-checked', walk.checked_note || ''), walkView.warning, walkView.where, walkView.prose);
     // A walk that failed its check is named, not silently missing from a shared page.
     for (const missing of data.walks_left_out || []) {
       walkPanel.append(el('div', 'walk-left-out', 'Not included: ' + missing));
@@ -6026,9 +6038,15 @@ pub(crate) mod tests {
             (&run, "Run".to_owned()),
             (&broken, "Run".to_owned()),
         ];
-        assert!(
-            attach_walks(&mut plot_fixture(), &walks, (2, None)).is_err(),
-            "the walk to open at must pass"
+        // The walk to open at failing is left out like the rest, and the page opens at the
+        // first that passed, at its question.
+        let mut opened_elsewhere = plot_fixture();
+        attach_walks(&mut opened_elsewhere, &walks, (2, Some(1))).unwrap();
+        assert_eq!(opened_elsewhere["walk_index"], 0);
+        assert!(opened_elsewhere["walk"]["start"].is_null());
+        assert_eq!(
+            opened_elsewhere["walks_left_out"].as_array().map(Vec::len),
+            Some(1)
         );
         attach_walks(&mut data, &walks, (1, Some(1))).unwrap();
         assert_eq!(data["walks"].as_array().map(Vec::len), Some(2));

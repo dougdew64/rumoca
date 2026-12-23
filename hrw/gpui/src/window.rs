@@ -189,12 +189,12 @@ pub struct HrwWindow {
     /// The selection menu's Add to plot submenu is open, and where its item and the menu
     /// were last drawn, so the submenu opens level with its item.
     plot_submenu_open: bool,
-    plot_item_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
-    selection_menu_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    plot_item_at: menus::DrawnAt,
+    selection_menu_at: menus::DrawnAt,
     /// Where the Open Recent item and the File menu were last drawn, so the submenu can
     /// open level with the item (`menus::record_bounds`).
-    recent_item_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
-    menu_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    recent_item_at: menus::DrawnAt,
+    menu_at: menus::DrawnAt,
     t_end_slider: SliderState,
     /// Where the stop time came from (`run.rs`).
     t_end_from: run::StopTimeFrom,
@@ -226,7 +226,10 @@ pub struct HrwWindow {
     walk_choices: Option<Vec<hrw::walk_writer::WrittenWalk>>,
     /// Where the walk chooser's button was drawn, so a press on it, which toggles the
     /// list, is not also taken as a press outside the list that closes it.
-    walk_chooser_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    walk_chooser_at: menus::DrawnAt,
+    /// Where the open menu's title (File, View, Help) was drawn, so a press on it, whose
+    /// click closes the menu, is not also taken as a press outside it.
+    menu_title_at: menus::DrawnAt,
     /// A model was just opened: its model walk opens when its compile is on screen
     /// (`walk::open_model_walk_if_due`).
     model_walk_due: bool,
@@ -243,6 +246,11 @@ pub struct HrwWindow {
     settings: Settings,
     /// Where the settings are kept; `None` in a test's window.
     settings_file: Option<PathBuf>,
+    /// The settings file could not be read, so the defaults are in use: it is not written
+    /// until the reader changes a setting, which the notice says will replace it. Opening
+    /// a model (which remembers it for Open Recent) must not replace it first (sweep,
+    /// 2026-12-23: it did, before the notice was even shown).
+    settings_unreadable: bool,
     /// Where a link is to lead once the compile has something to show there.
     goal: Option<Goal>,
     /// The report is to be written when the run going now has ended.
@@ -276,13 +284,12 @@ impl HrwWindow {
         // The worker answers on its own thread, and calls `wake` after each answer. The
         // channel carries that call to this thread; the task below takes the answers in.
         let (wake, mut woken) = mpsc::unbounded::<()>();
-        let (settings, unreadable) = Settings::read(&Settings::file());
+        let (settings, _) = Settings::read(&Settings::file());
         let session = Session::start(settings.libraries.clone(), move || {
             let _ = wake.unbounded_send(());
         });
         let mut this = Self::with_session(session, window, cx);
-        this.settings = settings;
-        this.settings_file = Some(Settings::file());
+        let unreadable = this.read_settings_from(Settings::file());
         // **A task.** `cx.spawn` runs an `async` block on this window's own thread, a piece
         // at a time: at each `.await` it gives the thread back to drawing, and it goes on
         // when what it waits for is ready. So it can use the window's state between waits
@@ -365,6 +372,7 @@ impl HrwWindow {
             walking: None,
             walk_choices: None,
             walk_chooser_at: Default::default(),
+            menu_title_at: Default::default(),
             model_walk_due: false,
             walks_writing: Vec::new(),
             write_walk_after_run: false,
@@ -374,6 +382,7 @@ impl HrwWindow {
             dialogs: Dialogs::new(cx),
             settings: Settings::default(),
             settings_file: None,
+            settings_unreadable: false,
             goal: None,
             export_after_run: false,
             published: None,
@@ -408,9 +417,12 @@ impl HrwWindow {
         let same_model = self.session.asked.as_ref() == Some(&asked);
         self.walk_meets_model(same_model);
         hrw::diagnostics::record_action("specimen", asked.id().display().to_string());
-        // File → Open recent lists it from now on, however it was opened.
+        // File → Open recent lists it from now on, however it was opened. Kept in memory
+        // only while the settings file could not be read (`settings_unreadable`).
         self.settings.remember(&asked);
-        self.keep_settings();
+        if !self.settings_unreadable {
+            self.keep_settings();
+        }
         self.session.open(asked);
         self.forget_model(same_model, cx);
         self.check_walk(cx);
@@ -425,6 +437,10 @@ impl HrwWindow {
     /// result beside the new one when a copy of this list forgot it (a class view, a text
     /// selection, a link's goal). A new field that belongs to a compile is added here.
     fn forget_model(&mut self, same_model: bool, cx: &mut Context<Self>) {
+        // Read for the model as it was: its text may have changed, or another opened
+        // (sweep, 2026-12-23: the walk list and a name's menu outlived their model).
+        self.walk_choices = None;
+        self.identifier_menu = None;
         if !same_model {
             // A new model's own stop time may apply; the reader's choice was for the last.
             if self.t_end_from == run::StopTimeFrom::Reader {

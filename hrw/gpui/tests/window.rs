@@ -77,12 +77,25 @@ fn run(view: &Entity<HrwWindow>, model: &'static str, cx: &mut VisualTestContext
     inside(cx, "right", "simulating", "a run in progress is announced");
     let file = specimen(model);
     let path = file.clone();
-    let result =
-        deep(move || hrw::worker::simulate_specimen(&file, model, DEFAULT_SIM_T_END, Vec::new()));
+    let result = deep(move || compiled_then_simulated(&file, model, DEFAULT_SIM_T_END, Vec::new()));
     view.update(cx, |w, cx| {
         w.hear_last(FromWorker::Simulated { path, result }, cx)
     });
     cx.run_until_parked();
+}
+
+/// **A run as HRW's worker makes one**: the model compiled, then simulated, on one thread
+/// (call it inside `deep`). The run then knows it prepared the text its stage tabs were
+/// compiled from, and names the roots its events crossed (`SimData::unit_sources`); a run
+/// with no compile before it on its thread names none.
+fn compiled_then_simulated(
+    file: &Path,
+    model: &str,
+    t_end: f64,
+    libraries: Vec<PathBuf>,
+) -> Result<hrw::worker::SimData, String> {
+    let _ = hrw::worker::compile_specimen(file, libraries.clone());
+    hrw::worker::simulate_specimen(file, model, t_end, libraries)
 }
 
 /// Where a named element was drawn. The name lives as long as the program: GPUI wants a
@@ -2207,9 +2220,8 @@ fn a_report_is_exported_with_its_run() {
     assert!(!page.exists());
     let file = specimen("BouncingBall");
     let path = file.clone();
-    let result = deep(move || {
-        hrw::worker::simulate_specimen(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
-    });
+    let result =
+        deep(move || compiled_then_simulated(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new()));
     view.update(cx, |w, cx| {
         w.hear_last(FromWorker::Simulated { path, result }, cx)
     });
@@ -2734,16 +2746,15 @@ fn a_terminated_run_says_so_above_its_plots() {
     click(cx, "button:run");
     let file = specimen("BouncingBall");
     let path = file.clone();
-    let result = deep(move || {
-        hrw::worker::simulate_specimen(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
-    })
-    .map(|mut data| {
-        data.termination = Some(hrw::worker::SimTermination {
-            time: 0.75,
-            message: "the ball came to rest".to_owned(),
-        });
-        data
-    });
+    let result =
+        deep(move || compiled_then_simulated(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new()))
+            .map(|mut data| {
+                data.termination = Some(hrw::worker::SimTermination {
+                    time: 0.75,
+                    message: "the ball came to rest".to_owned(),
+                });
+                data
+            });
     view.update(cx, |w, cx| {
         w.hear_last(FromWorker::Simulated { path, result }, cx)
     });
@@ -2866,7 +2877,7 @@ fn a_walk_steps_through_its_stops() {
     let path = specimen("BouncingBall");
     let run_file = path.clone();
     let result = deep(move || {
-        hrw::worker::simulate_specimen(&run_file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
+        compiled_then_simulated(&run_file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
     });
     view.update(cx, |w, cx| {
         w.hear_last(FromWorker::Simulated { path, result }, cx)
@@ -3227,7 +3238,7 @@ fn curves_are_chosen_from_a_browser_in_the_models_structure() {
     click(cx, "button:run");
     let result = {
         let file = path.clone();
-        deep(move || hrw::worker::simulate_specimen(&file, "Tanks", 1.0, Vec::new()))
+        deep(move || compiled_then_simulated(&file, "Tanks", 1.0, Vec::new()))
     };
     view.update(cx, |w, cx| {
         w.hear_last(
@@ -3342,7 +3353,7 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
     click(cx, "button:run");
     let result = {
         let file = file.clone();
-        deep(move || hrw::worker::simulate_specimen(&file, "Tanks", 1.0, Vec::new()))
+        deep(move || compiled_then_simulated(&file, "Tanks", 1.0, Vec::new()))
     };
     view.update(cx, |w, cx| {
         w.hear_last(
@@ -3442,15 +3453,20 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
     });
     assert_eq!(
         said,
-        Some("the run has no curve for it (a parameter or constant has none)")
+        Some("the run has no curve for it: the DAE makes it a parameter or constant")
     );
+    // A name the DAE does not make a parameter is not said to be one.
+    let unknown = view.update(cx, |w, cx| {
+        w.why_not_plottable_for_test(&["upper.nothing".to_owned()], cx)
+    });
+    assert_eq!(unknown, Some("the run has no curve for it"));
 }
 
 /// **A click on a name in the source follows every instance of its declaration** (Doug,
 /// 2026-12-23: *"following just one of six seems arbitrary"*). `h` is declared once in
 /// `Tank` and the model has two tanks: the click follows `lower.h` and `upper.h`, the box
-/// says `h (2 instances)`, both curves are gold, and each stage counts the mentions of
-/// either. Must-fire: following one tank alone counts fewer, and a second click stops.
+/// holds `lower.h` and its status says 2 instances, both curves are gold, and each stage
+/// counts the mentions of either. Must-fire: following one tank alone counts fewer, and a second click stops.
 #[test]
 fn a_click_in_the_source_follows_every_instance() {
     let mut app = app(114);
@@ -3476,7 +3492,7 @@ fn a_click_in_the_source_follows_every_instance() {
     click(cx, "button:run");
     let result = {
         let file = file.clone();
-        deep(move || hrw::worker::simulate_specimen(&file, "Tanks", 1.0, Vec::new()))
+        deep(move || compiled_then_simulated(&file, "Tanks", 1.0, Vec::new()))
     };
     view.update(cx, |w, cx| {
         w.hear_last(
@@ -3504,8 +3520,11 @@ fn a_click_in_the_source_follows_every_instance() {
     }
     let names = view.read_with(cx, |w, _| w.followed_names());
     assert_eq!(names, ["lower.h", "upper.h"], "both tanks");
+    // The box holds a name it can find again; the status says how many are followed.
     let field = view.read_with(cx, |w, cx| w.find_field_text(cx));
-    assert_eq!(field, "h (2 instances)");
+    assert_eq!(field, "lower.h");
+    let status = view.read_with(cx, |w, _| w.find_status());
+    assert!(status.starts_with("2 instances: "), "{status}");
     let both = view.read_with(cx, |w, _| w.find_count(StageKind::Flatten));
     assert!(both > one, "both tanks' mentions: {both:?} against {one:?}");
     let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
@@ -3630,6 +3649,13 @@ fn open_recent_lists_the_last_models_and_opens_one() {
         "level with its item: {submenu:?} {item:?}"
     );
     assert!(find(cx, "menu-item:recent-none").is_some(), "nothing yet");
+    // A click on the item the pointer opened keeps it open (sweep, 2026-12-23: the click
+    // closed what the pointer had just opened).
+    click(cx, "menu-item:open-recent");
+    assert!(
+        find(cx, "menu-recent").is_some(),
+        "still open after a click"
+    );
     assert!(find(cx, "menu-item:recent-0").is_none());
     let reload = bounds(cx, "menu-item:reload").center();
     cx.simulate_mouse_move(reload, None, Modifiers::default());
@@ -3663,6 +3689,34 @@ fn open_recent_lists_the_last_models_and_opens_one() {
     assert!(find(cx, "menu").is_none(), "and the menu closes");
     let top = view.read_with(cx, |w, _| w.settings().recent[0].clone());
     assert_eq!(top, Asked::File(specimen("BouncingBall")), "now the latest");
+}
+
+/// **A settings file that could not be read is left alone until the reader changes a
+/// setting** (sweep, 2026-12-23): opening a model remembers it for Open Recent, and that
+/// once wrote the defaults over the file before the notice saying it could not be read was
+/// shown. Must-fire: the file is unchanged after a model opens, and replaced once a setting
+/// is changed.
+#[test]
+fn an_unreadable_settings_file_is_not_replaced_by_opening_a_model() {
+    let mut app = app(117);
+    let (view, cx) = window(&mut app);
+    let file =
+        std::env::temp_dir().join(format!("hrw-gpui-bad-settings-{}.json", std::process::id()));
+    std::fs::write(&file, "{ not json").unwrap();
+    let said = view.update(cx, |w, _| w.read_settings_from(file.clone()));
+    assert!(said.is_some_and(|s| s.contains("could not be read")));
+    open(&view, "BouncingBall", cx);
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "{ not json",
+        "left alone"
+    );
+    view.update(cx, |w, cx| w.change_scale_for_test(0.1, cx));
+    assert!(
+        std::fs::read_to_string(&file).unwrap().contains("scale"),
+        "replaced by the reader's own change"
+    );
+    let _ = std::fs::remove_file(&file);
 }
 
 /// **The plots mark each event Rumoca entered Event Mode for, and a walk's moments in the
@@ -3814,6 +3868,18 @@ fn the_stop_time_starts_at_the_models_declared_one() {
     };
     open(&view, "BouncingBall", cx);
     assert_eq!(at(cx), (3.0, StopTimeFrom::Model));
+    // A model declaring a stop time HRW cannot run is refused by name, and the last
+    // model's stop time is not left labelled as this one's (sweep, 2026-12-23).
+    view.update(cx, |w, _| w.take_model_stop_time(Some(1e12)));
+    assert_eq!(at(cx), (DEFAULT_SIM_T_END, StopTimeFrom::Default));
+    assert!(
+        view.read_with(cx, |w, _| w
+            .notice()
+            .unwrap_or_default()
+            .contains("outside")),
+        "the refusal is said"
+    );
+    view.update(cx, |w, _| w.take_model_stop_time(Some(3.0)));
     click(cx, "tab:Simulation");
     inside(
         cx,
@@ -3857,6 +3923,11 @@ fn menus_open_act_and_close() {
     let mut app = app(14);
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 800.0);
+    // A second press on an open menu's title closes it (sweep, 2026-12-23: the press
+    // closed it as outside the drop-down, and the click opened it again).
+    click(cx, "menu:File");
+    click(cx, "menu:File");
+    assert!(find(cx, "menu").is_none(), "closed by its title");
     click(cx, "menu:File");
     for item in [
         "open",
@@ -4355,9 +4426,9 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     assert!(notice(cx).contains("when it ends"), "{}", notice(cx));
     let file = specimen("BouncingBall");
     let path = file.clone();
-    let result = deep(move || {
-        hrw::worker::simulate_specimen(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
-    });
+    // The run reaches the stop time it was asked for, as a real one does.
+    let t_end = view.read_with(cx, |w, _| w.session.t_end);
+    let result = deep(move || compiled_then_simulated(&file, "BouncingBall", t_end, Vec::new()));
     view.update(cx, |w, cx| {
         w.hear_last(FromWorker::Simulated { path, result }, cx)
     });
@@ -4394,6 +4465,33 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     assert!(notice(cx).contains("written earlier"), "{}", notice(cx));
     assert!(!view.read_with(cx, |w, _| w.writing_walk()));
     assert_eq!(walk_stops(&view, cx).len(), 2);
+    assert!(
+        view.read_with(cx, |w, _| w.exported_walk_warning())
+            .is_none()
+    );
+
+    // Checked against a run to another stop time, it says so, and so does its export
+    // (sweep, 2026-12-23: it read the other run's numbers under its own sentences, and
+    // the page presented it as current).
+    let written_for = t_end;
+    let other = written_for - 1.0;
+    view.update(cx, |w, cx| {
+        w.follow_link(&format!("hrw://simulate/{other}"), cx)
+    });
+    let file = specimen("BouncingBall");
+    let path = file.clone();
+    let result = deep(move || compiled_then_simulated(&file, "BouncingBall", other, Vec::new()));
+    view.update(cx, |w, cx| {
+        w.hear_last(FromWorker::Simulated { path, result }, cx)
+    });
+    cx.run_until_parked();
+    let warned = view
+        .read_with(cx, |w, _| w.exported_walk_warning())
+        .unwrap_or_default();
+    assert!(
+        warned.contains(&format!("Written about the run to t = {written_for} s")),
+        "{warned}"
+    );
 
     // Its job folder removed, it is written again, and this writer's walk does not check.
     std::fs::remove_dir_all(jobs.join("walks")).unwrap();
@@ -4455,6 +4553,11 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     });
 
     inside(cx, "left", "walk-empty", "the chooser, with no walk open");
+    // With no run, Add to plot says to run the model first.
+    let said = view.update(cx, |w, cx| {
+        w.why_not_plottable_for_test(&["h".to_owned()], cx)
+    });
+    assert_eq!(said, Some("run the model first"));
     click(cx, "menu:File");
     assert!(find(cx, "menu-item:write-walk").is_none());
     assert!(find(cx, "menu-item:open-walk").is_none());

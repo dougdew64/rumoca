@@ -217,6 +217,10 @@ pub struct Plots {
     x: Span,
     /// Each panel's vertical span, when the reader chose one.
     y: [Option<Span>; 3],
+    /// The time window a walk's stop set (`show_stop`): adding or hiding a curve fits the
+    /// height to the curves inside it, as the page does (`fitTo`). `None`: the whole run.
+    /// A double click, back to the whole run, forgets it.
+    fit_to: Option<Span>,
     pointer: Option<(Panel, Point<Pixels>)>,
     /// The curve drawn over the others, in gold: the followed variable's.
     followed: Vec<String>,
@@ -418,6 +422,7 @@ impl Plots {
             full_x,
             x: full_x,
             y: [None; 3],
+            fit_to: None,
             pointer: None,
             followed: Vec::new(),
             grabbed: None,
@@ -434,6 +439,11 @@ impl Plots {
             }
         }
         self.followed = names;
+        // A followed curve shown at a stop is fitted in, not left off the plot; elsewhere
+        // the reader's own zoom stands.
+        if self.fit_to.is_some() {
+            self.refit();
+        }
         cx.notify();
     }
 
@@ -455,7 +465,31 @@ impl Plots {
             .collect();
         let fitted = hrw::simulation_view::fitted_span(&self.times, shown, from, to);
         self.y = [Some(fitted), None, None];
+        self.fit_to = Some((from, to));
         cx.notify();
+    }
+
+    /// **Fit the trajectories' height to the curves shown**: inside the walk stop's window
+    /// when one is set, as the page fits (sweep, 2026-12-23: the window fitted the whole
+    /// run, so a curve added at a stop could flatten the stop's curves), else over the
+    /// whole run.
+    fn refit(&mut self) {
+        self.y[0] = match self.fit_to {
+            Some((from, to)) => {
+                let shown: Vec<&[Option<f64>]> = self
+                    .visible(Panel::Trajectories)
+                    .into_iter()
+                    .map(|curve| self.values_of(curve))
+                    .collect();
+                Some(hrw::simulation_view::fitted_span(
+                    &self.times,
+                    shown,
+                    from,
+                    to,
+                ))
+            }
+            None => None,
+        };
     }
 
     /// **Mark a walk's moments in the system** (`hrw::compile_report::check_moments`), or
@@ -524,9 +558,8 @@ impl Plots {
             let listed = self.words.matches_listed;
             rows.extend(found.iter().take(listed).map(|i| variable(*i, 0)));
             if found.len() > listed {
-                rows.push(BrowseRow::More(format!(
-                    "and {} more: type more of the name",
-                    found.len() - listed
+                rows.push(BrowseRow::More(hrw::variable_browser::more_matches(
+                    found.len() - listed,
                 )));
             }
             return rows;
@@ -540,7 +573,9 @@ impl Plots {
                     .filter(|i| !self.folded(**i))
                     .map(|i| variable(*i, 0)),
             );
-            rows.push(BrowseRow::Heading("Everything".to_owned()));
+            rows.push(BrowseRow::Heading(
+                hrw::variable_browser::EVERYTHING.to_owned(),
+            ));
         }
         self.tree_rows(&self.tree, 0, &mut rows);
         rows
@@ -647,7 +682,7 @@ impl Plots {
         };
         *on = !*on;
         let now = if *on { "shown" } else { "hidden" };
-        self.y[0] = None;
+        self.refit();
         // An action, so `session.json` says which curves are shown.
         let name = self.curves[0][series].name.to_string();
         hrw::diagnostics::record_action("plot-curve", format!("{name} {now}"));
@@ -735,7 +770,7 @@ impl Plots {
                 hrw::diagnostics::record_action("plot-curve", format!("{name} shown"));
             }
         }
-        self.y[0] = None;
+        self.refit();
         cx.notify();
     }
 
@@ -1002,6 +1037,7 @@ impl Plots {
                     if e.click_count == 2 {
                         this.x = this.full_x;
                         this.y = [None; 3];
+                        this.fit_to = None;
                         this.grabbed = None;
                     } else {
                         this.grabbed = Some((panel, e.position, this.x, this.y_span(panel)));
@@ -1055,45 +1091,45 @@ impl Plots {
     /// name does not take its curve off.
     fn legend(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let area = Area::new(LEGEND_AREA);
-        let chips: Vec<_> = self.curves[0]
-            .iter()
-            .zip(&self.shown)
-            .enumerate()
-            .filter(|(_, (_, on))| **on)
-            .map(|(i, (curve, on))| {
-                let selector = format!("legend:{}", curve.name);
-                let name_selector = format!("legend-name:{}", curve.name);
-                let followed = self.is_followed(curve);
-                let dot = div()
-                    .id(("legend", i))
-                    .debug_selector(move || selector)
-                    .flex_none()
-                    .p_1()
-                    .cursor_pointer()
-                    .tooltip(tip("Take this curve off the plot"))
-                    .child(div().size(theme::size(9.0)).rounded_full().bg(curve.colour))
-                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_curve(i, cx)));
-                div()
-                    .flex()
-                    .items_center()
-                    .rounded_md()
-                    .border_1()
-                    .border_color(if followed {
-                        theme::followed()
-                    } else {
-                        rgb(theme::LINE)
-                    })
-                    .text_color(rgb(if *on { theme::TEXT } else { theme::WEAK }))
-                    .child(dot)
-                    .child(
-                        // The padding is the name's, so a drag that ends just past the
-                        // last letter still takes it.
-                        area.words(curve.name.clone(), cx)
-                            .pr_2()
-                            .debug_selector(move || name_selector),
-                    )
-            })
-            .collect();
+        let mut chips = Vec::new();
+        // Only the curves shown, one chip each; `i` is the curve's place in the run.
+        for (i, curve) in self.curves[0].iter().enumerate() {
+            if !self.shown[i] {
+                continue;
+            }
+            let selector = format!("legend:{}", curve.name);
+            let name_selector = format!("legend-name:{}", curve.name);
+            let followed = self.is_followed(curve);
+            let dot = div()
+                .id(("legend", i))
+                .debug_selector(move || selector)
+                .flex_none()
+                .p_1()
+                .cursor_pointer()
+                .tooltip(tip("Take this curve off the plot"))
+                .child(div().size(theme::size(9.0)).rounded_full().bg(curve.colour))
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_curve(i, cx)));
+            let chip = div()
+                .flex()
+                .items_center()
+                .rounded_md()
+                .border_1()
+                .border_color(if followed {
+                    theme::followed()
+                } else {
+                    rgb(theme::LINE)
+                })
+                .text_color(rgb(theme::TEXT))
+                .child(dot)
+                .child(
+                    // The padding is the name's, so a drag that ends just past the
+                    // last letter still takes it.
+                    area.words(curve.name.clone(), cx)
+                        .pr_2()
+                        .debug_selector(move || name_selector),
+                );
+            chips.push(chip);
+        }
         div().flex().flex_wrap().gap_1().text_sm().children(chips)
     }
 
@@ -1106,7 +1142,8 @@ impl Plots {
         let rows: Vec<gpui::AnyElement> = self
             .browser_rows(&filter)
             .into_iter()
-            .map(|row| self.browse_row(row, cx))
+            .enumerate()
+            .map(|(i, row)| self.browse_row(i, row, cx))
             .collect();
         let controls = div()
             .flex()
@@ -1163,8 +1200,10 @@ impl Plots {
             )
     }
 
-    /// One row of the browser, drawn.
-    fn browse_row(&self, row: BrowseRow, cx: &mut Context<Self>) -> gpui::AnyElement {
+    /// One row of the browser, drawn. `at` is its place in the list, which makes its
+    /// element id unique: a variable can be listed twice, under *Start here* and in the
+    /// tree, at the same depth (sweep, 2026-12-23).
+    fn browse_row(&self, at: usize, row: BrowseRow, cx: &mut Context<Self>) -> gpui::AnyElement {
         let indent = |depth: usize| theme::size(8.0 + 16.0 * depth as f32);
         match row {
             BrowseRow::Heading(words) => div()
@@ -1208,7 +1247,7 @@ impl Plots {
                 let curve = &self.curves[0][series];
                 let on = self.shown[series];
                 let selector = format!("browse:{}", curve.name);
-                let id = SharedString::from(format!("{selector}@{depth}"));
+                let id = SharedString::from(format!("{selector}@{at}"));
                 let marks: Vec<gpui::AnyElement> = self
                     .marks
                     .get(series)
@@ -1218,7 +1257,7 @@ impl Plots {
                         let meaning = text(&self.meanings[mark.as_str()]);
                         div()
                             .id(SharedString::from(format!(
-                                "mark:{}:{mark}@{depth}",
+                                "mark:{}:{mark}@{at}",
                                 curve.name
                             )))
                             .px_1()

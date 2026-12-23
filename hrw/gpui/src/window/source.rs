@@ -20,6 +20,10 @@ pub struct IdentifierMenu {
     pub word: String,
     pub name: String,
     pub instances: Vec<String>,
+    /// Where the name was right-clicked: its line, and its first and last byte. The menu
+    /// offers the name's entries only while exactly that is selected, never for the same
+    /// word selected somewhere else later (sweep, 2026-12-23).
+    pub at: (usize, Range<usize>),
 }
 
 /// A line's text, and byte ranges with their colours.
@@ -157,7 +161,7 @@ impl HrwWindow {
             _ => "Source".to_owned(),
         };
         let body = match (&self.session.source, &self.source) {
-            _ if self.left_tab == LeftTab::Purpose => self.purpose_body(cx),
+            _ if self.left_tab == LeftTab::Purpose => self.purpose_body(),
             (Some(Err(problem)), _) => div()
                 .p_3()
                 .text_color(rgb(theme::ERROR))
@@ -315,8 +319,12 @@ impl HrwWindow {
             let spans: Vec<(Range<usize>, String, Vec<String>)> = line
                 .variables
                 .iter()
-                .zip(line.instances.iter().chain(std::iter::repeat(&Vec::new())))
-                .map(|((range, name), all)| (range.clone(), name.clone(), all.clone()))
+                .enumerate()
+                .map(|(k, (range, name))| {
+                    // Every name has its instances (`SourceLine::instances`, one per name).
+                    let all = line.instances.get(k).cloned().unwrap_or_default();
+                    (range.clone(), name.clone(), all)
+                })
                 .collect();
             let words = line.text.clone();
             move |event: &MouseDownEvent, _: &mut Window, cx: &mut App| {
@@ -333,6 +341,7 @@ impl HrwWindow {
                     word: words[range.clone()].to_owned(),
                     name: name.clone(),
                     instances: all.clone(),
+                    at: (i, range.clone()),
                 };
                 this.update(cx, |this, cx| {
                     this.identifier_menu = Some(menu);

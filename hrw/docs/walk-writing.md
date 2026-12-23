@@ -225,12 +225,15 @@ rewriting an earlier one.
 keeps it as the variable's binding rather than as a separate equation.
 ```
 
-- The heading names the stop as the hook gave it (`Stop 3 — <place>`), or `Before stop 1` for a
-  question asked at the walk's question. A question about the whole walk: `The whole walk`.
+- The heading names the stop from the hook's `walk open:` line, which reads `stop 3 of 6:
+  <place>`: write `Stop 3 — <place>`. At the walk's question (`at its question, before stop 1`)
+  write `Before stop 1`; a question about the whole walk, `The whole walk`.
 - `Asked` is Doug's question, in his words. `Answered` is one to three sentences of what the
   answer said; a wrong answer he corrected is recorded as corrected.
 - A question asked from an exported page names its walk by title; find its job folder under
-  `walks/written/` by `walk.json`'s title.
+  `walks/written/` by `walk.json`'s title. An earlier version of a walk can share the title:
+  take the one written for the model's text as it is (its `source.mo` is the file's text), and
+  of those the newest `done.json`.
 - A walk HRW did not write (opened by `hrw://walk/…`, or the guide's) has no job folder; its
   questions are not recorded.
 

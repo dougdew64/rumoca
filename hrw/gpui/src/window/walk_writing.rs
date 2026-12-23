@@ -1,12 +1,15 @@
-//! *Write a walk for the run*, in the walk chooser: Claude writes a walk-through of the model and run
-//! on screen, in the background, and the window opens it when it is ready (Doug,
-//! 2026-12-18). The writing is `hrw::walk_writer`'s; this file only starts it, remembers
+//! **Writing walks**, from the walk chooser's *Write a model walk* and *Write a walk for the
+//! run*: Claude writes a walk through the model, or through the model and run on screen, in
+//! the background, and the window opens it when it is ready (Doug, 2026-12-18; model walks
+//! 2026-12-23). The writing is `hrw::walk_writer`'s; this file only starts it, remembers
 //! what is being written, and opens the result.
 //!
 //! **One deliberate click per walk, never automatic.** A walk is keyed to the model's text
-//! and the run's settings, and while a model is being edited every run would start a write
-//! the next edit makes stale. So a walk is written only when asked for, and asking again
-//! for the same model and run opens the one already written.
+//! (and a run's walk to the run's settings too), and while a model is being edited every
+//! run would start a write the next edit makes stale. So a walk is written only when asked
+//! for. Once one is written, the chooser's entry writes it again, and the new walk replaces
+//! it only after it has passed (`Job::staged`); asked for otherwise (after a run), the one
+//! already written opens.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -33,11 +36,7 @@ impl HrwWindow {
             .as_ref()
             .filter(|_| !self.session.compiling)?;
         let ran = self.session.ran.as_ref().filter(|r| r.result.is_ok())?;
-        let bridge = match &self.walk_writer {
-            Some((_, folder)) => folder.clone(),
-            None => PathBuf::from(bridge::BRIDGE_DIR),
-        };
-        Some(compiled.walk_job(&bridge, self.session.source_text(), ran))
+        Some(compiled.walk_job(&self.bridge_folder(), self.session.source_text(), ran))
     }
 
     /// The walk file a walk about the run on screen has, written or not.
@@ -45,8 +44,8 @@ impl HrwWindow {
         self.walk_job_on_screen().map(|job| job.walk_file())
     }
 
-    /// Whether a walk for the model and run on screen is being written now; the menu
-    /// says so.
+    /// Whether a walk for the model and run on screen is being written now; the walk
+    /// chooser says so.
     pub fn writing_walk(&self) -> bool {
         self.walk_job_on_screen()
             .is_some_and(|job| self.walks_writing.contains(&job.key))
@@ -150,16 +149,20 @@ impl HrwWindow {
             }
         };
         hrw::diagnostics::record_action("write-walk", name.clone());
-        let source = self.session.source_text().map(str::to_owned);
+        // The text the page shows (none for a library model): the walk is written and
+        // checked against it, and its job saves it as `source.mo`.
+        let source = compiled
+            .page_source(self.session.source_text())
+            .map(str::to_owned);
         let t_end = ran.result.as_ref().map_or(0.0, |run| run.t_end);
         self.notice = Some(format!(
             "Claude is writing a walk about {name}\u{2019}s run to t = {t_end} s, in the \
              background. It takes a few minutes and opens here when ready.{}",
             if again { REPLACES } else { "" }
         ));
+        let saved = source.clone();
         let data = move || compiled.walk_job_data(source.as_deref(), &ran);
-        let source = self.session.source_text().map(str::to_owned);
-        self.start_writing(job, again, name, data, source, t_end, writer, checker, cx);
+        self.start_writing(job, again, name, data, saved, t_end, writer, checker, cx);
     }
 
     /// **Write a model walk of the model on screen** (2026-12-23), or open the one written
@@ -228,10 +231,13 @@ impl HrwWindow {
              minutes and opens here when ready.{}",
             if again { REPLACES } else { "" }
         ));
-        let source = self.session.source_text().map(str::to_owned);
-        let for_data = source.clone();
-        let data = move || compiled.model_walk_data(for_data.as_deref());
-        self.start_writing(job, again, name, data, source, 0.0, writer, checker, cx);
+        // As for a run's walk: the text the page shows, none for a library model.
+        let source = compiled
+            .page_source(self.session.source_text())
+            .map(str::to_owned);
+        let saved = source.clone();
+        let data = move || compiled.model_walk_data(source.as_deref());
+        self.start_writing(job, again, name, data, saved, 0.0, writer, checker, cx);
     }
 
     /// The model walk job for the model on screen: `None` without a finished compile.
@@ -241,11 +247,7 @@ impl HrwWindow {
             .compiled
             .as_ref()
             .filter(|_| !self.session.compiling)?;
-        let bridge = match &self.walk_writer {
-            Some((_, folder)) => folder.clone(),
-            None => PathBuf::from(bridge::BRIDGE_DIR),
-        };
-        Some(compiled.model_walk_job(&bridge, self.session.source_text()))
+        Some(compiled.model_walk_job(&self.bridge_folder(), self.session.source_text()))
     }
 
     /// The model walk file the model on screen has, written or not.
@@ -288,14 +290,13 @@ impl HrwWindow {
             } else {
                 thread_job.clone()
             };
-            let mut written = into
-                .prepare(&data, source.as_deref(), t_end)
-                .and_then(|()| match again {
-                    // The questions asked about the old walk go to the new one.
-                    true => thread_job.carry_questions(&into),
-                    false => Ok(()),
-                })
-                .and_then(|()| walk_writer::write(&into, &writer, &checker));
+            // Step by step, stopping at the first that fails: prepare the folder, carry
+            // the old walk's questions to a rewrite, write, and put a rewrite in place.
+            let mut written = into.prepare(&data, source.as_deref(), t_end);
+            if again && written.is_ok() {
+                written = thread_job.carry_questions(&into);
+            }
+            let mut written = written.and_then(|()| walk_writer::write(&into, &writer, &checker));
             if again && written.is_ok() {
                 written = thread_job.replace_with(&into);
             }
@@ -372,6 +373,11 @@ impl HrwWindow {
     /// The walk an export would carry, and the stop it opens at: for tests.
     pub fn exported_walk(&self) -> Option<(String, Option<usize>)> {
         self.walk_for_export().map(|(walk, at)| (walk.title, at))
+    }
+
+    /// What the walk an export would carry warns of, for tests.
+    pub fn exported_walk_warning(&self) -> Option<String> {
+        self.walk_for_export().and_then(|(walk, _)| walk.warning)
     }
 
     /// A run has ended; a walk may have been waiting for it.

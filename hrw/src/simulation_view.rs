@@ -46,9 +46,9 @@ pub const SIM_TOLERANCE_DECADES: [i32; 12] = [-3, -4, -5, -6, -7, -8, -9, -10, -
 
 /// The note shown where solver diagnostics would be, when the backend reports no steps.
 pub(crate) const NO_DIAGNOSTICS: &str = "This run used a backend that reports no per-step \
-     record. Step size and BDF order come from the Model Exchange session, which the \
-     BDF/diffsol integrator drives and the rk45 path does not. The trajectory above is \
-     unaffected.";
+     record. Rumoca reports step size and BDF order for the BDF/diffsol integrator; the \
+     RK-like run's steps pass through the same Model Exchange session, but Rumoca's entry \
+     for that run does not report them. The trajectory above is unaffected.";
 
 /// The Simulation tab's plots tab, beside its Summary, on both surfaces.
 pub(crate) const PLOTS_LABEL: &str = "Plots";
@@ -173,10 +173,14 @@ pub struct RootSource {
 ///
 /// `solve_lowering` is Solve lowering's record (the serialized `SolveProblem`), and
 /// `files` the compile unit as the run compiled it (`SimData::unit_sources`): each file's
-/// URI and text, the model's own first. A position maps to a program through the
-/// record's `output_placements`: `Dense` (position i is program i) and `Explicit` (a
-/// table of positions) are read; `ProgramRanges` is not, so its roots stay unnamed rather
-/// than guessed. A span is resolved only in the file its source id names (Rumoca's
+/// URI and text, the model's own first. **A position maps to a program by Rumoca's own
+/// answer**: the record's root-condition block is read back as the `ScalarProgramBlock`
+/// it was serialized from, and its `program_index_for_output` names the program, so a
+/// program with several outputs (a shared call's roots) is counted as Rumoca counts it.
+/// HRW once read position i as program i, which named every root after such a program
+/// from its neighbour's condition (sweep, 2026-12-23). The positions are the block's
+/// `output_count`, the model-root count Rumoca's indicator plan uses; a position no
+/// program fills, and a block that does not read back, name nothing. A span is resolved only in the file its source id names (Rumoca's
 /// `source_id_for_name` of the URI) — **never against another file**, where it would name
 /// a line that exists and is not the right one — so a span from a file outside the unit,
 /// such as a library's, stays `None`, as does any span whose bytes are not in the text.
@@ -190,44 +194,23 @@ pub fn root_sources(
     if files.is_empty() {
         return Vec::new();
     }
-    let roots = &record["events"]["root_conditions"];
-    let spans = roots["program_spans"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
-    let placements = &roots["output_placements"];
-    // The program whose output is each position.
-    let programs: Vec<Option<usize>> = if let Some(count) = placements["Dense"]["count"].as_u64() {
-        (0..count as usize).map(Some).collect()
-    } else if let Some(table) = placements["Explicit"].as_array() {
-        let positions: Vec<Option<usize>> = table
-            .iter()
-            .map(|p| p.as_u64().map(|p| p as usize))
-            .collect();
-        let len = positions.iter().flatten().max().map_or(0, |max| max + 1);
-        (0..len)
-            .map(|position| positions.iter().position(|p| *p == Some(position)))
-            .collect()
-    } else {
+    let Ok(block) = serde_json::from_value::<rumoca_ir_solve::ScalarProgramBlock>(
+        record["events"]["root_conditions"].clone(),
+    ) else {
         return Vec::new();
     };
+    let spans = block.program_spans();
     // Each file's source id, as Rumoca derives it from the name it was registered under.
     let ids: Vec<u64> = files
         .iter()
         .map(|(name, _)| rumoca_core::source_id_for_name(name).0)
         .collect();
-    programs
-        .into_iter()
-        .map(|program| {
-            let span = &spans[program?];
-            let which = ids
-                .iter()
-                .position(|id| span["source"].as_u64() == Some(*id))?;
+    (0..block.output_count())
+        .map(|position| {
+            let span = spans.get(block.program_index_for_output(position)?)?;
+            let which = ids.iter().position(|id| span.source.0 == *id)?;
             let (name, text) = &files[which];
-            let (start, end) = (
-                span["start"].as_u64()? as usize,
-                span["end"].as_u64()? as usize,
-            );
+            let (start, end) = (span.start.0, span.end.0);
             let found = text.get(start..end)?;
             Some(RootSource {
                 line: text[..start].matches('\n').count() as u32 + 1,
@@ -238,6 +221,15 @@ pub fn root_sources(
         .collect()
 }
 
+/// **A crossing past the model's root conditions is a delay discontinuity**: Rumoca's
+/// indicator plan numbers the delays after the model's roots (`model_root_count + i`), so
+/// with the roots known (`roots`, one per root-condition output), index `roots.len() + i`
+/// is delay `i`. `None` when it is one of the roots, or the roots are not known (sweep,
+/// 2026-12-23: it read as an unnamed root).
+fn delay_index(index: usize, roots: &[Option<RootSource>]) -> Option<usize> {
+    (!roots.is_empty() && index >= roots.len()).then(|| index - roots.len())
+}
+
 /// A URI's last part: `Rbmk.mo` for `/home/…/models/Rbmk.mo`.
 fn file_name(uri: &str) -> String {
     uri.rsplit(['/', '\\']).next().unwrap_or(uri).to_owned()
@@ -246,6 +238,9 @@ fn file_name(uri: &str) -> String {
 /// A crossed root as prose: `root 0, “h <= 0” (line 10)`, `root 1, “h >= h_fail”
 /// (Rbmk.mo line 380)` for a neighbour's, or `root 3` when its source is not known.
 fn root_phrase(index: usize, roots: &[Option<RootSource>]) -> String {
+    if let Some(delay) = delay_index(index, roots) {
+        return format!("delay discontinuity {delay}");
+    }
     match roots.get(index).and_then(Option::as_ref) {
         // Quotation marks, not backticks: the Summary is plain text on both surfaces.
         Some(root) => format!(
@@ -281,7 +276,10 @@ fn markers_json(data: &SimData, roots: &[Option<RootSource>]) -> Value {
                 .iter()
                 .map(|&index| match roots.get(index).and_then(Option::as_ref) {
                     Some(root) => root.text.clone(),
-                    None => format!("root {index}"),
+                    None => match delay_index(index, roots) {
+                        Some(delay) => format!("delay discontinuity {delay}"),
+                        None => format!("root {index}"),
+                    },
                 })
                 .collect();
             let label = if named.is_empty() {
@@ -790,38 +788,52 @@ mod tests {
     }
 
     /// Solve lowering's record, holding two root programs with these spans and placements.
-    fn lowering(placements: Value, spans: Value) -> Value {
-        json!({ "events": { "root_conditions": {
-            "programs": [[], []],
-            "program_spans": spans,
-            "output_placements": placements,
-        } } })
+    /// A Solve lowering record whose root conditions are `programs`, each with its
+    /// span, built by Rumoca and serialized as the record holds them.
+    fn lowering(
+        programs: Vec<Vec<rumoca_ir_solve::LinearOp>>,
+        spans: Vec<rumoca_core::Span>,
+    ) -> Value {
+        let block = rumoca_ir_solve::ScalarProgramBlock::with_program_spans(programs, spans)
+            .expect("a valid block");
+        json!({ "events": { "root_conditions": serde_json::to_value(&block).unwrap() } })
     }
 
-    /// **A root is named by its span, in the file its source id names and only there.**
-    /// `Dense` reads position i as program i, `Explicit` through its table; a span in a
-    /// file outside the compile unit stays unnamed, and so does every root under
-    /// `ProgramRanges`, rather than a guess. A root in a neighbour of the model's file is
-    /// named with that file's name (Night's `h >= h_fail`, written in `Rbmk.mo`, went
-    /// unnamed until 2026-12-23).
+    /// A root program storing `outputs` values.
+    fn root_program(outputs: usize) -> Vec<rumoca_ir_solve::LinearOp> {
+        use rumoca_ir_solve::LinearOp;
+        let mut ops = vec![LinearOp::Const { dst: 0, value: 1.0 }];
+        ops.extend((0..outputs).map(|_| LinearOp::StoreOutput { src: 0 }));
+        ops
+    }
+
+    /// **A root is named by its span, in the file its source id names and only there,
+    /// through the program Rumoca says produces it.** A span in a file outside the compile
+    /// unit stays unnamed. A program with two outputs (a shared call's roots) gives both
+    /// positions its span, and the program after it keeps its own: HRW read position i as
+    /// program i until 2026-12-23, naming every later root from its neighbour. A root in a
+    /// neighbour of the model's file is named with that file's name (Night's
+    /// `h >= h_fail`, written in `Rbmk.mo`).
     #[test]
     fn a_root_is_named_by_its_span_in_its_own_file() {
+        use rumoca_core::{Span, source_id_for_name};
         let text = "model M\n  Real h;\nequation\n  when h <= 0 then\n";
         let other = "model N\n  Real g;\nequation\n  when g > 1 then\n";
-        let file = rumoca_core::source_id_for_name("/m/M.mo").0;
-        let neighbour = rumoca_core::source_id_for_name("/m/N.mo").0;
         let at = text.find("h <= 0").unwrap();
         let near = other.find("g > 1").unwrap();
-        let spans = json!([
-            { "source": file, "start": at, "end": at + 6 },
-            { "source": neighbour, "start": near, "end": near + 5 },
-        ]);
+        let spans = vec![
+            Span::from_offsets(source_id_for_name("/m/M.mo"), at, at + 6),
+            Span::from_offsets(source_id_for_name("/m/N.mo"), near, near + 5),
+        ];
         let unit = [
             ("/m/M.mo".to_owned(), text.to_owned()),
             ("/m/N.mo".to_owned(), other.to_owned()),
         ];
         let named = root_sources(
-            Some(&lowering(json!({ "Dense": { "count": 2 } }), spans.clone())),
+            Some(&lowering(
+                vec![root_program(1), root_program(1)],
+                spans.clone(),
+            )),
             &unit,
         );
         let first = RootSource {
@@ -839,8 +851,14 @@ mod tests {
             root_phrase(1, &named),
             "root 1, \u{201c}g > 1\u{201d} (N.mo line 4)"
         );
+        // Past the two roots, the plan's delays.
+        assert_eq!(root_phrase(3, &named), "delay discontinuity 1");
+        assert_eq!(root_phrase(3, &[]), "root 3", "roots unknown: not guessed");
         let alone = root_sources(
-            Some(&lowering(json!({ "Dense": { "count": 2 } }), spans.clone())),
+            Some(&lowering(
+                vec![root_program(1), root_program(1)],
+                spans.clone(),
+            )),
             &unit[..1],
         );
         assert_eq!(
@@ -848,20 +866,20 @@ mod tests {
             [Some(first.clone()), None],
             "a file outside the unit is not searched"
         );
-        let swapped = root_sources(
-            Some(&lowering(json!({ "Explicit": [1, 0] }), spans.clone())),
+        // Must-fire: the first program stores two roots, so position 2 is program 1.
+        let shared = root_sources(
+            Some(&lowering(vec![root_program(2), root_program(1)], spans)),
             &unit,
         );
         assert_eq!(
-            swapped,
-            [Some(second), Some(first)],
-            "program 0 is position 1"
+            shared,
+            [Some(first.clone()), Some(first), Some(second)],
+            "both of a shared program's roots are its own, and the next keeps its span"
         );
-        let ranges = root_sources(
-            Some(&lowering(json!({ "ProgramRanges": [] }), spans)),
-            &unit,
+        assert!(
+            root_sources(Some(&json!({ "events": { "root_conditions": {} } })), &unit).is_empty(),
+            "a block that does not read back names nothing"
         );
-        assert!(ranges.is_empty(), "not read, so nothing is named");
     }
 
     /// **Each event becomes one marker**, at its time, labelled by the condition that

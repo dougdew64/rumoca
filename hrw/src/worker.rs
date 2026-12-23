@@ -272,6 +272,12 @@ pub struct SimData {
     /// so a root condition written in a neighbour, such as `h >= h_fail` in `Rbmk.mo`
     /// beside `Night.mo`, is named from here (`simulation_view::root_sources`). Until
     /// 2026-12-23 only the model's own file was searched, and those roots went unnamed.
+    ///
+    /// **Empty when its spans would not fit the run** (sweep, 2026-12-23): when the run
+    /// prepared a text other than the one the stage tabs were compiled from (their Solve
+    /// lowering record names the roots), and when the session's text, which Rumoca's
+    /// spans are offsets into, is not the file's (an expansion ran before parsing). The
+    /// roots then go unnamed rather than named from another preparation or text.
     pub unit_sources: Vec<(String, String)>,
 }
 
@@ -1950,6 +1956,12 @@ thread_local! {
     /// thread is exactly the scope the runtime is valid in.
     static RETAINED: std::cell::RefCell<Option<RetainedRuntime>> =
         const { std::cell::RefCell::new(None) };
+
+    /// [`retained_key`] of the last compile whose preparation the stage tabs show. Kept
+    /// after Run takes [`RETAINED`], so a later run of the same text is known to have
+    /// prepared what the tabs describe (`SimData::unit_sources`).
+    static COMPILED_KEY: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 /// A prepared runtime and exactly what produced it.
@@ -2464,6 +2476,10 @@ impl WorkerState {
         // Rumoca's real path, and says so in the log.
         let opts = preparation_options(cr, Some((t_end, tolerance_override)));
         let key = retained_key(&qualified, &uri, &source);
+        // Whether the run prepares what the stage tabs show, whose Solve lowering record
+        // names the roots (`SimData::unit_sources`): the same text as their compile. A
+        // fresh preparation of that text lowers the same roots.
+        let prepared_as_shown = COMPILED_KEY.with(|slot| slot.borrow().as_deref() == Some(&key));
         let runtime = match RETAINED.with(|slot| slot.borrow_mut().take()) {
             Some(retained) if retained.key == key => {
                 log(
@@ -2720,7 +2736,11 @@ impl WorkerState {
             events: run
                 .events
                 .map(|events| events.iter().map(SimEvent::from).collect()),
-            unit_sources: self.unit_sources(&uri, &source, specimen),
+            unit_sources: if prepared_as_shown {
+                self.unit_sources(&uri, &source, specimen)
+            } else {
+                Vec::new()
+            },
         })
     }
 
@@ -2902,6 +2922,17 @@ impl WorkerState {
     /// model registers no neighbours, so it has none. A file the session does not hold
     /// is left out rather than read again from disk, where it may since have changed.
     fn unit_sources(&self, uri: &str, source: &str, specimen: bool) -> Vec<(String, String)> {
+        // Rumoca's spans are offsets into the session's text, which is the expanded one
+        // when an expansion ran before parsing. A file whose session text is not its own
+        // is left out: its lines would not be the ones the source panel numbers. Without
+        // the model's own file, nothing is named.
+        let as_parsed = |uri: &str, text: &str| match self.session.document_source_text(uri) {
+            Some(parsed) => &*parsed == text,
+            None => true,
+        };
+        if !as_parsed(uri, source) {
+            return Vec::new();
+        }
         let mut files = vec![(uri.to_owned(), source.to_owned())];
         let siblings = if specimen {
             self.last_sibling_uris.as_slice()
@@ -2910,7 +2941,10 @@ impl WorkerState {
         };
         for sibling in siblings {
             if let Some(document) = self.session.get_document(sibling) {
-                files.push((sibling.clone(), document.content.to_string()));
+                let text = document.content.to_string();
+                if as_parsed(sibling, &text) {
+                    files.push((sibling.clone(), text));
+                }
             }
         }
         files
@@ -4305,7 +4339,9 @@ impl WorkerState {
                         key: retained_key(&qualified, &uri, &source),
                         runtime,
                     });
+                    let compiled = retained.as_ref().map(|r| r.key.clone());
                     RETAINED.with(|slot| *slot.borrow_mut() = retained);
+                    COMPILED_KEY.with(|slot| *slot.borrow_mut() = compiled);
                 }
 
                 // **The pre()-lowering replay is gone** (2026-08-04, idea #40's

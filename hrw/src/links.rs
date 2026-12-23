@@ -606,7 +606,8 @@ impl HrwLink {
 }
 
 /// `<name>,<name>…[?from=<t>&to=<t>]`, the tail of a plot link. `None` for no names, an
-/// empty name, a key other than `from` and `to`, or a time that is not a number: a link
+/// empty name, a key other than `from` and `to`, or a time that is not a finite number
+/// (`NaN` and `inf` parse as numbers, and passed the window's check): a link
 /// that does not parse reports as unknown rather than doing half of what it says.
 fn parse_plot(rest: &str) -> Option<HrwLink> {
     let (names, query) = match rest.split_once('?') {
@@ -620,7 +621,7 @@ fn parse_plot(rest: &str) -> Option<HrwLink> {
     let (mut from, mut to) = (None, None);
     for pair in query.into_iter().flat_map(|q| q.split('&')) {
         let (key, value) = pair.split_once('=')?;
-        let value = value.parse::<f64>().ok()?;
+        let value = value.parse::<f64>().ok().filter(|v| v.is_finite())?;
         match key {
             "from" => from = Some(value),
             "to" => to = Some(value),
@@ -634,7 +635,7 @@ fn parse_plot(rest: &str) -> Option<HrwLink> {
 fn is_walk_file_name(name: &str) -> bool {
     name.len() > ".json".len()
         && name.ends_with(".json")
-        && !name.contains(['/', '\\'])
+        && !name.contains(['/', '\\', ':'])
         && !name.starts_with('.')
 }
 

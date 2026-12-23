@@ -175,6 +175,16 @@ impl FindState {
         if self.name.is_none() {
             return String::new();
         }
+        // With several instances followed, the box holds the first; the status says all.
+        let instances = match self.members.len() {
+            0 | 1 => String::new(),
+            n => format!("{n} instances: "),
+        };
+        instances + &self.places_status()
+    }
+
+    /// Where the followed name was found, or which match is shown.
+    fn places_status(&self) -> String {
         let n = self.hits.len();
         match self.index {
             Some(i) => format!("match {} of {n}", i + 1),
@@ -373,6 +383,11 @@ mod tests {
         };
         assert_eq!(both.followed_names(), ["a.h", "b.h"]);
         assert_eq!(both.label().as_deref(), Some("h (2 instances)"));
+        assert!(
+            both.status().starts_with("2 instances: "),
+            "{}",
+            both.status()
+        );
         both.refresh(&bundle);
         let together = both.count_for(StageKind::Flatten).flatten().unwrap();
         assert!(

@@ -445,7 +445,7 @@ pub const PLOT_JS: &str = r#"
         const found = br.order.filter((i) => sim.series[i].name.toLowerCase().includes(text) && !folded(i));
         for (const i of found.slice(0, br.matches_listed)) rowsBox.append(variableRow(i, sim.series[i].name, 0));
         if (found.length > br.matches_listed) {
-          rowsBox.append(el('p', 'sim-browse-more', `and ${found.length - br.matches_listed} more: type more of the name`));
+          rowsBox.append(el('p', 'sim-browse-more', `and ${found.length - br.matches_listed}${br.more_matches_tail}`));
         }
         return;
       }
@@ -453,7 +453,7 @@ pub const PLOT_JS: &str = r#"
       if (br.start_here.length) {
         rowsBox.append(el('p', 'sim-browse-heading', br.start_here_heading));
         for (const i of start) rowsBox.append(variableRow(i, sim.series[i].name, 0));
-        rowsBox.append(el('p', 'sim-browse-heading', 'Everything'));
+        rowsBox.append(el('p', 'sim-browse-heading', br.everything_heading));
       }
       treeRows(br.tree, 0);
     }
