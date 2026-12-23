@@ -2955,7 +2955,15 @@ fn a_stops_story_is_drawn_above_rumocas_account() {
     cx.run_until_parked();
     assert_eq!(walk_stops(&view, cx).len(), 2);
 
+    // The panel's height is the same at the question and at every stop, however long its
+    // text, so the source below it does not move (Doug, 2026-12-23).
+    let at_question = bounds(cx, "walk").size.height;
     click(cx, "button:walk-next");
+    assert_eq!(
+        bounds(cx, "walk").size.height,
+        at_question,
+        "stop 1, with a story"
+    );
     inside(cx, "walk-prose", "walk-story", "the story band");
     inside(cx, "walk-story", "walk-layer-system", "its heading");
     inside(cx, "walk-story", "walk-story-from", "its sources");
@@ -2968,6 +2976,11 @@ fn a_stops_story_is_drawn_above_rumocas_account() {
     );
 
     click(cx, "button:walk-next");
+    assert_eq!(
+        bounds(cx, "walk").size.height,
+        at_question,
+        "stop 2, one line"
+    );
     assert!(find(cx, "walk-story").is_none(), "no story, no band");
     assert!(
         find(cx, "walk-layer-rumoca").is_none(),

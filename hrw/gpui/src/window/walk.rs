@@ -32,6 +32,8 @@ pub(super) struct Walking {
     story: Option<(Entity<Note>, String)>,
     /// Whether the *Why* is unfolded. It starts so, as on the page.
     why_open: bool,
+    /// Where the prose is scrolled to. Each new stop starts at its top.
+    scroll: gpui::ScrollHandle,
     /// A run was started for this walk, so it is not started again if it fails.
     ran: bool,
 }
@@ -94,6 +96,7 @@ impl HrwWindow {
             why: None,
             story: None,
             why_open: true,
+            scroll: gpui::ScrollHandle::new(),
             ran: false,
         });
         self.check_walk(cx);
@@ -259,6 +262,8 @@ impl HrwWindow {
             return;
         };
         walking.at = at;
+        // The panel keeps its height, so a long stop scrolls; the next starts at the top.
+        walking.scroll.set_offset(gpui::point(px(0.0), px(0.0)));
         let count = walking.stops().len();
         let stop = at.and_then(|i| walking.stops().get(i).cloned());
         // An action, so `session.json` is written again and says which stop is on screen.
@@ -367,7 +372,8 @@ impl HrwWindow {
         let status = match (&walking.state, walking.at) {
             (WalkState::Ready(_), Some(i)) => format!("Stop {} of {count}", i + 1),
             (WalkState::Ready(_), None) => {
-                format!("{count} stops \u{2014} press \u{25b6} to begin")
+                let stops = if count == 1 { "stop" } else { "stops" };
+                format!("{count} {stops} \u{2014} press \u{25b6} to begin")
             }
             (WalkState::Waiting(why), _) => why.clone(),
             (WalkState::Refused(_), _) => "Refused".to_owned(),
@@ -478,8 +484,12 @@ impl HrwWindow {
                 .debug_selector(|| "walk".into())
                 .flex_none()
                 .w_full()
-                // Room for the source below it too, whose lines its links light.
-                .max_h(gpui::relative(0.6))
+                // A FIXED share of the column, not one that fits the text: a height that
+                // followed each stop's text moved the source below it up and down at every
+                // step (Doug, 2026-12-23). The rest is the source's, whose lines the links
+                // light; a long stop scrolls inside (`walk-prose`). Change the 0.5 to give
+                // the walk more or less of the column.
+                .h(gpui::relative(0.5))
                 .min_h_0()
                 .px_3()
                 .py_2()
@@ -511,6 +521,7 @@ impl HrwWindow {
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scroll()
+                        .track_scroll(&walking.scroll)
                         .children(story)
                         .children(rumoca_heading)
                         .children(walking.prose.clone())
