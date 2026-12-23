@@ -99,7 +99,7 @@ pub struct FlatEquations {
     /// The part of the tree whose equations are lit.
     chosen: Option<String>,
     lit: HashSet<usize>,
-    followed: Option<String>,
+    followed: Vec<String>,
     /// The equations' rows, drawn by `list`. **`list` is `uniform_list` (see
     /// `tree_view.rs`) for rows of different heights**: a group's heading is shorter than
     /// an equation, and a long equation wraps. It still draws only the rows on screen, but
@@ -155,7 +155,7 @@ impl FlatEquations {
             open: HashSet::from([String::new()]),
             chosen: None,
             lit: HashSet::new(),
-            followed: None,
+            followed: Vec::new(),
             tree_scroll: UniformListScrollHandle::new(),
         }
     }
@@ -238,7 +238,7 @@ impl FlatEquations {
                             .flex_1()
                             .min_w_0()
                             .font_family(theme::MONO)
-                            .child(eq.code.styled(self.followed.as_deref())),
+                            .child(eq.code.styled(&self.followed)),
                     )
                     .child(
                         div()
@@ -391,8 +391,8 @@ impl FlatEquations {
 impl EventEmitter<ViewEvent> for FlatEquations {}
 
 impl StageView for FlatEquations {
-    fn follow(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
-        self.followed = name.map(str::to_owned);
+    fn follow(&mut self, names: &[String], cx: &mut Context<Self>) {
+        self.followed = names.to_vec();
         cx.notify();
     }
 

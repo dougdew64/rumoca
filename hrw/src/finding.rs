@@ -1,4 +1,5 @@
-//! **Finding one variable through a whole compile**: where the source and every stage
+//! **Finding a variable through a whole compile** (or every instance of one declaration,
+//! followed together since 2026-12-23): where the source and every stage
 //! mention it, how many times, and the order the arrows visit them in. No drawing.
 //!
 //! Both windows use it. The rules it follows, and why it is navigation and never part of
@@ -21,8 +22,13 @@ pub enum FindHit {
 /// What the find bar holds. Lives on `App` as `find`.
 #[derive(Default)]
 pub struct FindState {
-    /// The variable being found, as a flat name, or `None`.
+    /// The variable being found, as a flat name, or `None`. When several are followed
+    /// together (`members`), the first of them.
     pub name: Option<String>,
+    /// **Every variable followed together**: the instances of one declaration, followed from
+    /// the source (Doug, 2026-12-23: *"following just one of six seems arbitrary"*). Empty
+    /// when one variable is followed, which `name` holds alone.
+    pub members: Vec<String>,
     /// The text box's contents.
     pub draft: String,
     /// The model's variables, sorted: the names the box accepts and suggests.
@@ -44,8 +50,8 @@ pub struct FindState {
     pub counts: Vec<(StageKind, Option<usize>)>,
     /// The match last jumped to.
     pub index: Option<usize>,
-    /// The name `hits` and `counts` were computed for; `None` forces a recompute.
-    pub(crate) computed_for: Option<String>,
+    /// The names `hits` and `counts` were computed for; `None` forces a recompute.
+    pub(crate) computed_for: Option<Vec<String>>,
     /// A refusal to show beside the box, such as an unknown name.
     pub message: Option<String>,
     /// Whether the drop-down of variable names is open under the box.
@@ -62,30 +68,72 @@ impl FindState {
         self.index = None;
     }
 
-    /// Recompute the matches if the name or the stages changed since last time.
+    /// **The names followed**: every member when several are followed together, else the
+    /// one name, else none.
+    pub fn followed_names(&self) -> Vec<String> {
+        if self.members.is_empty() {
+            self.name.iter().cloned().collect()
+        } else {
+            self.members.clone()
+        }
+    }
+
+    /// What the box says while following: the name, or for several followed together,
+    /// their shared last part and how many (`P_MW (6 instances)`).
+    pub fn label(&self) -> Option<String> {
+        let name = self.name.as_ref()?;
+        if self.members.len() <= 1 {
+            return Some(name.clone());
+        }
+        let leaf = crate::variable_browser::name_parts(name)
+            .last()
+            .cloned()
+            .unwrap_or_else(|| name.clone());
+        Some(format!("{leaf} ({} instances)", self.members.len()))
+    }
+
+    /// Recompute the matches if the names or the stages changed since last time.
     /// Walks every stage's IR, so it runs on a change, never every frame.
+    ///
+    /// With several names, every name's matches: the source's in source order, then each
+    /// stage's, a place mentioning two of them counted once.
     pub fn refresh(&mut self, stages: &StageBundle) {
-        if self.computed_for == self.name && (self.name.is_none() || !self.counts.is_empty()) {
+        let names = self.followed_names();
+        let computed = self.computed_for.as_ref() == Some(&names);
+        if computed && (names.is_empty() || !self.counts.is_empty()) {
             return;
         }
         self.hits.clear();
         self.source.clear();
         self.counts.clear();
         self.index = None;
-        self.computed_for = self.name.clone();
+        self.computed_for = Some(names.clone());
         self.source_known = !self.references.is_empty();
-        let Some(name) = self.name.clone() else {
+        if names.is_empty() {
             return;
-        };
-        self.source = self.references.mentions_of(&name);
+        }
+        for name in &names {
+            for mention in self.references.mentions_of(name) {
+                if !self.source.contains(&mention) {
+                    self.source.push(mention);
+                }
+            }
+        }
+        self.source.sort_by_key(|m| (m.start, m.end));
         self.hits
             .extend(self.source.iter().cloned().map(FindHit::Source));
-        let names = [name.clone()];
         for (kind, found) in crate::compile_report::mentions_by_stage(stages, &names) {
             match found {
                 None => self.counts.push((kind, None)),
                 Some(mut by_name) => {
-                    let paths = by_name.remove(&name).unwrap_or_default();
+                    let mut paths: Vec<Vec<Seg>> = Vec::new();
+                    for name in &names {
+                        for path in by_name.remove(name).unwrap_or_default() {
+                            if !paths.contains(&path) {
+                                paths.push(path);
+                            }
+                        }
+                    }
                     self.counts.push((kind, Some(paths.len())));
                     self.hits
                         .extend(paths.into_iter().map(|p| FindHit::Stage(kind, p)));
@@ -293,6 +341,52 @@ mod tests {
         assert_eq!(find.count_for(StageKind::Flatten), Some(Some(2)));
         assert_eq!(find.count_for(StageKind::Dae), Some(None), "no IR");
         assert_eq!(find.status(), "3 found in 2 stage(s)");
+    }
+
+    /// **Several names followed together** (Doug, 2026-12-23: every instance of one
+    /// declaration): each stage counts the places mentioning any of them, a place
+    /// mentioning two counted once; the box's label says the shared name and how many.
+    #[test]
+    fn several_names_are_followed_together() {
+        let bundle = StageBundle {
+            flatten: Stage::ok(serde_json::json!({
+                "variables": { "a.h": {}, "b.h": {} },
+                "equations": [
+                    { "text": "der(a.h) = -a.h" },
+                    { "text": "der(b.h) = a.h - b.h" },
+                ]
+            })),
+            ..Default::default()
+        };
+        let one = |name: &str| {
+            let mut find = FindState {
+                name: Some(name.to_owned()),
+                ..Default::default()
+            };
+            find.refresh(&bundle);
+            find.count_for(StageKind::Flatten).flatten().unwrap()
+        };
+        let mut both = FindState {
+            name: Some("a.h".to_owned()),
+            members: vec!["a.h".to_owned(), "b.h".to_owned()],
+            ..Default::default()
+        };
+        assert_eq!(both.followed_names(), ["a.h", "b.h"]);
+        assert_eq!(both.label().as_deref(), Some("h (2 instances)"));
+        both.refresh(&bundle);
+        let together = both.count_for(StageKind::Flatten).flatten().unwrap();
+        assert!(
+            together > one("a.h").max(one("b.h")) && together <= one("a.h") + one("b.h"),
+            "each place once: {together} from {} and {}",
+            one("a.h"),
+            one("b.h")
+        );
+        let single = FindState {
+            name: Some("a.h".to_owned()),
+            ..Default::default()
+        };
+        assert_eq!(single.followed_names(), ["a.h"]);
+        assert_eq!(single.label().as_deref(), Some("a.h"));
     }
 
     /// Where a name comes from, said differently for each place: a `pre` value carries the

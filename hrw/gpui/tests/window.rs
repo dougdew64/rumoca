@@ -3446,6 +3446,78 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
     );
 }
 
+/// **A click on a name in the source follows every instance of its declaration** (Doug,
+/// 2026-12-23: *"following just one of six seems arbitrary"*). `h` is declared once in
+/// `Tank` and the model has two tanks: the click follows `lower.h` and `upper.h`, the box
+/// says `h (2 instances)`, both curves are gold, and each stage counts the mentions of
+/// either. Must-fire: following one tank alone counts fewer, and a second click stops.
+#[test]
+fn a_click_in_the_source_follows_every_instance() {
+    let mut app = app(114);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    let dir = std::env::temp_dir().join(format!("hrw-gpui-all-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("Tanks.mo");
+    std::fs::write(
+        &file,
+        "model Tanks\n  model Tank\n    Real h(start = 1);\n    Real q;\n  equation\n    \
+         der(h) = -q;\n  end Tank;\n  Tank upper;\n  Tank lower(h(start = 0));\nequation\n  \
+         upper.q = upper.h;\n  lower.q = lower.h - upper.h;\nend Tanks;\n",
+    )
+    .unwrap();
+    let answer = {
+        let file = file.clone();
+        deep(move || hrw::worker::compile_specimen(&file, Vec::new())).expect("a compile")
+    };
+    view.update(cx, |w, cx| w.open(Asked::File(file.clone()), cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
+    cx.run_until_parked();
+    click(cx, "button:run");
+    let result = {
+        let file = file.clone();
+        deep(move || hrw::worker::simulate_specimen(&file, "Tanks", 1.0, Vec::new()))
+    };
+    view.update(cx, |w, cx| {
+        w.hear_last(
+            FromWorker::Simulated {
+                path: file.clone(),
+                result,
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+
+    // One tank alone first, from Find variable, for the counts to compare with.
+    view.update(cx, |w, cx| w.follow(Some("upper.h"), cx));
+    let one = view.read_with(cx, |w, _| w.find_count(StageKind::Flatten));
+    view.update(cx, |w, cx| w.follow(None, cx));
+
+    // Walk the pointer along line 3 until a click lands on `h`.
+    let line = bounds(cx, "source-line:3");
+    let mut x = line.left() + px(2.0);
+    while x < line.right() && view.read_with(cx, |w, _| w.followed().is_none()) {
+        cx.simulate_click(point(x, line.center().y), Modifiers::default());
+        cx.run_until_parked();
+        x += px(3.0);
+    }
+    let names = view.read_with(cx, |w, _| w.followed_names());
+    assert_eq!(names, ["lower.h", "upper.h"], "both tanks");
+    let field = view.read_with(cx, |w, cx| w.find_field_text(cx));
+    assert_eq!(field, "h (2 instances)");
+    let both = view.read_with(cx, |w, _| w.find_count(StageKind::Flatten));
+    assert!(both > one, "both tanks' mentions: {both:?} against {one:?}");
+    let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
+    let gold = plots.read_with(cx, |p, _| p.followed_for_test());
+    assert_eq!(gold, ["lower.h", "upper.h"], "both curves gold");
+
+    // The same click again stops following.
+    cx.simulate_click(point(x - px(3.0), line.center().y), Modifiers::default());
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |w, _| w.followed_names().is_empty()));
+}
+
 /// **`hrw://plot` sets up the plot an answer describes** (Doug, 2026-12-23): only the named
 /// curves, over the window, on the Plots tab. Refused whole, with the reason said, before a
 /// run, for a name the run lacks, and for an empty window. Must-fire: each refusal leaves

@@ -43,7 +43,7 @@ pub struct Sheet {
     selected: Option<usize>,
     /// The equations written on the source line that was clicked.
     lit: HashSet<usize>,
-    followed: Option<String>,
+    followed: Vec<String>,
     list: ListState,
 }
 
@@ -108,7 +108,7 @@ impl Sheet {
             links,
             selected: None,
             lit: HashSet::new(),
-            followed: None,
+            followed: Vec::new(),
         })
     }
 
@@ -163,7 +163,7 @@ impl Sheet {
                 let next = (this.selected != Some(index)).then_some(index);
                 this.choose(next, cx);
             }))
-            .child(eq.code.styled(self.followed.as_deref()));
+            .child(eq.code.styled(&self.followed));
         let made_from = selected.then(|| {
             div()
                 .debug_selector(|| "made-from".into())
@@ -177,7 +177,7 @@ impl Sheet {
                         .child(
                             div()
                                 .font_family(theme::MONO)
-                                .child(code.styled(self.followed.as_deref())),
+                                .child(code.styled(&self.followed)),
                         )
                         .child(
                             crate::widgets::link("flat-equation", self.flat_link.clone()).on_click(
@@ -228,7 +228,7 @@ impl Sheet {
             }
             Row::Variable(v) => {
                 let name = v.name.clone();
-                let followed = self.followed.as_deref() == Some(&v.name);
+                let followed = self.followed.contains(&v.name);
                 let cell = |j: usize, t: &String| {
                     div()
                         .id(j + 1)
@@ -286,8 +286,8 @@ fn columns(cells: impl Iterator<Item = gpui::AnyElement>) -> gpui::Div {
 impl EventEmitter<ViewEvent> for Sheet {}
 
 impl StageView for Sheet {
-    fn follow(&mut self, name: Option<&str>, cx: &mut Context<Self>) {
-        self.followed = name.map(str::to_owned);
+    fn follow(&mut self, names: &[String], cx: &mut Context<Self>) {
+        self.followed = names.to_vec();
         cx.notify();
     }
 

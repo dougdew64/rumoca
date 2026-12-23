@@ -125,12 +125,8 @@ impl Compiled {
         crate::compile_report::followable_names(self.sheet.as_ref())
     }
 
-    /// What a stage's tree knows about its rows, with `tracked` the followed variable.
-    pub fn tree_options<'a>(
-        &'a self,
-        stage: StageKind,
-        tracked: Option<&'a str>,
-    ) -> TreeOptions<'a> {
+    /// What a stage's tree knows about its rows, with `tracked` the followed variables.
+    pub fn tree_options<'a>(&'a self, stage: StageKind, tracked: &'a [String]) -> TreeOptions<'a> {
         self.trees
             .options(stage, &self.stages, self.sheet.as_ref(), tracked)
     }

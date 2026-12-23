@@ -483,7 +483,7 @@ impl HrwWindow {
             self.build_page(job, cx);
         }
         if let (true, Run::Done(run)) = (was_running, &self.session.run) {
-            let followed = self.followed().map(str::to_owned);
+            let followed = self.followed_names();
             self.plots = Plots::new(run).map(|plots| {
                 cx.new(|cx| {
                     let mut plots = plots;
@@ -623,7 +623,7 @@ impl HrwWindow {
         }
         let compiled = self.session.compiled.clone()?;
         compiled.stages.get(kind).value.as_ref()?;
-        let followed = self.followed().map(str::to_owned);
+        let followed = self.followed_names();
         let tree = cx.new(|cx| {
             let mut tree = TreeView::new(tree_view::Of::Stage(compiled, kind), cx);
             tree.follow(followed, cx);
@@ -674,7 +674,7 @@ impl HrwWindow {
         if !self.drawn.contains_key(&key) {
             let page = self.session.page.clone()?;
             let view = views::make(kind, slug, &page, cx, Self::hear_view)?;
-            view.follow(self.followed(), cx);
+            view.follow(&self.followed_names(), cx);
             self.drawn.insert(key.clone(), view);
         }
         self.drawn.get(&key).map(|view| view.as_ref())
