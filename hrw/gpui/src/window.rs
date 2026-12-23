@@ -181,6 +181,12 @@ pub struct HrwWindow {
     left_tab: LeftTab,
     purpose: Option<Purpose>,
     menu: Option<Menu>,
+    /// File → Open Recent's submenu is open, beside the File menu.
+    recent_open: bool,
+    /// Where the Open Recent item and the File menu were last drawn, so the submenu can
+    /// open level with the item (`menus::record_bounds`).
+    recent_item_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    menu_at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
     t_end_slider: SliderState,
     /// Where the stop time came from (`run.rs`).
     t_end_from: run::StopTimeFrom,
@@ -316,6 +322,9 @@ impl HrwWindow {
             left_tab: LeftTab::default(),
             purpose: None,
             menu: None,
+            recent_open: false,
+            recent_item_at: Default::default(),
+            menu_at: Default::default(),
             t_end_slider: SliderState::default(),
             t_end_from: run::StopTimeFrom::Default,
             source: None,

@@ -3207,18 +3207,40 @@ fn a_walk_that_does_not_resolve_is_refused() {
     assert!(find(cx, "walk-place").is_none(), "and no stop opens");
 }
 
-/// **File → Open recent offers the models opened lately, newest first, and opens one
-/// again** (Doug, 2026-12-23). Must-fire: before anything is opened it lists none, and the
-/// entry clicked is the model that opens.
+/// **File → Open Recent ▸ is a submenu of the models opened lately, newest first, which
+/// opens one again** (Doug, 2026-12-23: the desktop convention). The pointer on the item
+/// opens the submenu beside the File menu, level with the item; the pointer on another
+/// entry closes it. Must-fire: before anything is opened it lists none, and the entry
+/// clicked is the model that opens.
 #[test]
 fn open_recent_lists_the_last_models_and_opens_one() {
     let mut app = app(110);
     let (view, cx) = window(&mut app);
     resize(cx, 1400.0, 1000.0);
     click(cx, "menu:File");
-    inside(cx, "menu", "menu-heading:recent", "the heading");
+    assert!(
+        find(cx, "menu-recent").is_none(),
+        "the submenu waits for its item"
+    );
+    let item = bounds(cx, "menu-item:open-recent");
+    cx.simulate_mouse_move(item.center(), None, Modifiers::default());
+    cx.run_until_parked();
+    let submenu = bounds(cx, "menu-recent");
+    let menu = bounds(cx, "menu");
+    assert!(
+        f(submenu.left()) >= f(menu.right()) - 1.0,
+        "beside the File menu: {submenu:?} {menu:?}"
+    );
+    assert!(
+        (f(submenu.top()) - f(item.top())).abs() <= 8.0,
+        "level with its item: {submenu:?} {item:?}"
+    );
     assert!(find(cx, "menu-item:recent-none").is_some(), "nothing yet");
     assert!(find(cx, "menu-item:recent-0").is_none());
+    let reload = bounds(cx, "menu-item:reload").center();
+    cx.simulate_mouse_move(reload, None, Modifiers::default());
+    cx.run_until_parked();
+    assert!(find(cx, "menu-recent").is_none(), "another entry closes it");
     click(cx, "menu:File");
     open(&view, "BouncingBall", cx);
     open(&view, "Drivetrain", cx);
@@ -3231,6 +3253,8 @@ fn open_recent_lists_the_last_models_and_opens_one() {
         ]
     );
     click(cx, "menu:File");
+    // A click on the item opens it too.
+    click(cx, "menu-item:open-recent");
     assert!(find(cx, "menu-item:recent-none").is_none());
     assert!(
         find(cx, "menu-item:recent-2").is_none(),
