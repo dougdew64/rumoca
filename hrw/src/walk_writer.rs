@@ -1,12 +1,14 @@
 //! **Walks Claude writes for the window, on request** (Doug, 2026-12-18).
 //!
-//! *Write a walk for the run*, in the GPUI window's walk chooser, asks for a walk-through of the
-//! model and run on screen. Nobody types a question and nobody chooses a file: the window
+//! The GPUI window's walk chooser asks for a walk through the model (*Write a model walk*),
+//! or through the model and run on screen (*Write a walk for the run*). Nobody types a
+//! question and nobody chooses a file: the window
 //! saves what the walk is to be about in a **job folder**, starts a separate Claude in the
 //! background, and opens the walk when it is ready. Walk files are this module's business,
 //! not Doug's.
 //!
-//! A job folder, under `.hrw-bridge/walks/written/<Model>-<key>/`, holds:
+//! A job folder, under `.hrw-bridge/walks/written/<Model>-<key>/` (a model walk's,
+//! `<Model>-model-<key>/`), holds:
 //!
 //! - `report.json` — the report's data (`compile_report::page_data`), run included: the
 //!   one source the walk is written from and checked against;
@@ -15,12 +17,16 @@
 //! - `walk.json` — the walk, once written; `walk.draft.json`, the writer's own before the
 //!   review;
 //! - `write.log`, `review.log` — what each pass said;
-//! - `done.json` — written last, when the walk passed the review and the check.
+//! - `done.json` — written last, when the walk passed the review and the check;
+//! - `questions.md` — Doug's questions about the walk, recorded in the chat ([`QUESTIONS`]).
 //!
-//! **The key is the model's name, its text, and the run's stop time and tolerance**, so a
-//! walk is written once per version of the model and its run, and asking again opens the
-//! one already written. Editing the model changes the key; the old walk stays with the
-//! old text, where it is still true.
+//! A walk written again is written beside its folder, in `<folder>.next`, and replaces it
+//! only once it has passed ([`Job::staged`], [`Job::replace_with`]).
+//!
+//! **A run's walk is keyed by the model's name, its text, and the run's stop time and
+//! tolerance; a model walk by the name and text alone**, so a walk is written once per
+//! version of what it describes. Editing the model changes the key; the old walk stays
+//! with the old text, where it is still true.
 //!
 //! **Two passes, each a headless `claude -p`** following `docs/walk-writing.md`: one
 //! writes the walk, a second rereads every sentence against `report.json` and removes or
@@ -245,13 +251,30 @@ impl Job {
 
     /// **Put a finished `staged` walk in this job's place**, the old one removed, and return
     /// the walk's file.
+    ///
+    /// The questions are carried again first: one asked about the old walk while the new
+    /// one was written (minutes) was appended to the old folder's file, which is a
+    /// superset of the copy taken at the start. And the old folder is moved aside, not
+    /// removed, until the new one is in place, so a rename that fails loses neither walk.
     pub fn replace_with(&self, staged: &Job) -> Result<PathBuf, String> {
-        if self.dir.exists() {
-            std::fs::remove_dir_all(&self.dir)
-                .map_err(|e| format!("remove the old walk {}: {e}", self.dir.display()))?;
+        self.carry_questions(staged)?;
+        let mut aside = self.dir.file_name().unwrap_or_default().to_os_string();
+        aside.push(".old");
+        let aside = self.dir.with_file_name(aside);
+        if aside.exists() {
+            std::fs::remove_dir_all(&aside)
+                .map_err(|e| format!("clear {}: {e}", aside.display()))?;
         }
-        std::fs::rename(&staged.dir, &self.dir)
-            .map_err(|e| format!("put the new walk in place of the old: {e}"))?;
+        if self.dir.exists() {
+            std::fs::rename(&self.dir, &aside)
+                .map_err(|e| format!("move the old walk aside: {e}"))?;
+        }
+        if let Err(e) = std::fs::rename(&staged.dir, &self.dir) {
+            // Put the old walk back; the new one stays where it was written.
+            let _ = std::fs::rename(&aside, &self.dir);
+            return Err(format!("put the new walk in place of the old: {e}"));
+        }
+        let _ = std::fs::remove_dir_all(&aside);
         Ok(self.walk_file())
     }
 
@@ -363,7 +386,7 @@ impl Fit {
         match self {
             Fit::EditedSince => Some(
                 "Written for an earlier version of this model's source: some statements may \
-                 no longer hold. Write a walk for this run to get a current one.",
+                 no longer hold. Write it again from the walk chooser to get a current one.",
             ),
             _ => None,
         }
@@ -417,7 +440,9 @@ pub fn written_walks(bridge: &Path, model: &str, source_text: Option<&str>) -> V
         .flatten()
         .filter_map(|entry| {
             let dir = entry.path();
-            if dir.to_string_lossy().ends_with(NEXT) {
+            // A walk being written again, or an old one moved aside to be replaced.
+            let name = dir.to_string_lossy();
+            if name.ends_with(NEXT) || name.ends_with(".old") {
                 return None;
             }
             let job: serde_json::Value =
@@ -460,6 +485,28 @@ pub fn walk_kind(file: &Path) -> Option<WalkKind> {
     Some(WalkKind::from_word(
         job["kind"].as_str().unwrap_or_default(),
     ))
+}
+
+/// **The stop time of the run a written run's walk is about**, from the `job.json` beside
+/// it: `None` for a model walk or a walk HRW did not write. A written walk names no
+/// `t_end` itself ([`check_dir`]), so the window reads its run here, to run to it and to
+/// say when the run on screen is another (sweep, 2026-12-23).
+pub fn written_run_t_end(walk_file: &Path) -> Option<f64> {
+    if walk_kind(walk_file)? != WalkKind::Simulation {
+        return None;
+    }
+    let job = std::fs::read_to_string(walk_file.parent()?.join("job.json")).ok()?;
+    serde_json::from_str::<serde_json::Value>(&job).ok()?["t_end"].as_f64()
+}
+
+/// What the window says above a run's walk opened on a run with another stop time: its
+/// numbers are read from the run on screen, its sentences describe the other.
+pub fn other_run_warning(written_for: f64, on_screen: f64) -> String {
+    format!(
+        "Written about the run to t = {written_for} s, and the run on screen is to t = \
+         {on_screen} s: its numbers are this run's, and its sentences may not fit it. Run to \
+         t = {written_for} s to see the run it describes."
+    )
 }
 
 /// What writes the walks.
@@ -1070,13 +1117,18 @@ mod tests {
                 .collect()
         };
         assert_eq!(titles(&bridge), ["The first"]);
+        // A question asked about the old walk while the new one was written (sweep,
+        // 2026-12-23: it was lost when the old folder was removed).
+        let asked_meanwhile = std::fs::read_to_string(questions_file(&job.walk_file())).unwrap()
+            + "\n## Stop 2\n**Asked:** and this?\n";
+        std::fs::write(questions_file(&job.walk_file()), asked_meanwhile).unwrap();
         assert_eq!(job.replace_with(&staged), Ok(job.walk_file()));
         assert_eq!(titles(&bridge), ["The second"]);
         assert!(!staged.dir.exists());
         assert_eq!(
             question_count(&job.walk_file()),
-            2,
-            "kept for the next time"
+            3,
+            "kept, with the one asked meanwhile"
         );
         let _ = std::fs::remove_dir_all(&bridge);
     }

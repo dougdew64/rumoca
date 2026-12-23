@@ -245,16 +245,37 @@ impl HrwWindow {
         self.settings_file = Some(file);
     }
 
-    /// Write the settings down. In a test's window they are only kept in memory.
+    /// **Read the settings from `file`, and keep them there from now on.** Returns what to
+    /// say when the file could not be read; the defaults are then in use, and the file is
+    /// left as it is until the reader changes a setting.
+    pub fn read_settings_from(&mut self, file: PathBuf) -> Option<String> {
+        let (settings, unreadable) = crate::settings::Settings::read(&file);
+        self.settings = settings;
+        self.settings_file = Some(file);
+        self.settings_unreadable = unreadable.is_some();
+        unreadable
+    }
+
+    /// Write the settings down, after the reader changed one. In a test's window they are
+    /// only kept in memory.
     pub(super) fn keep_settings(&mut self) {
-        if let Some(file) = &self.settings_file
-            && let Err(problem) = self.settings.write(file)
-        {
-            self.notice = Some(format!("The settings were not saved: {problem}"));
+        if let Some(file) = &self.settings_file {
+            match self.settings.write(file) {
+                // The file holds the reader's settings again.
+                Ok(()) => self.settings_unreadable = false,
+                Err(problem) => {
+                    self.notice = Some(format!("The settings were not saved: {problem}"));
+                }
+            }
         }
     }
 
     /// Make the text larger or smaller. `None`: normal.
+    /// Change the text size by `by`, as View → Larger text does: for tests.
+    pub fn change_scale_for_test(&mut self, by: f64, cx: &mut Context<Self>) {
+        self.change_scale(Some(by), cx);
+    }
+
     pub(super) fn change_scale(&mut self, by: Option<f64>, cx: &mut Context<Self>) {
         let scale = by.map_or(1.0, |by| self.settings.scale + by);
         self.settings.set_scale(scale);

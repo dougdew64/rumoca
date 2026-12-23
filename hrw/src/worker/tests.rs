@@ -1084,6 +1084,35 @@ fn a_root_written_in_a_neighbour_is_named_from_that_file() {
         named.contains(&(None, "b.h > 0.5")),
         "the model's own: {named:?}"
     );
+    // A second run of the same text prepares afresh (the first took the compile's
+    // runtime) and lowers the same roots, so they are still named.
+    let again = w
+        .simulate(
+            CompileTarget::File(&top),
+            "Top",
+            1.5,
+            None,
+            &|_: FromWorker| {},
+        )
+        .expect("the ball falls again");
+    assert_eq!(again.unit_sources.len(), 2);
+    // Must-fire: a run of an edited text is not what the stage tabs' record describes,
+    // so none of its roots are named from it (sweep, 2026-12-23).
+    std::fs::write(
+        &top,
+        "model Top\n  Parts.Ball b;\n  Boolean high = b.h > 0.25;\nend Top;\n",
+    )
+    .unwrap();
+    let edited = w
+        .simulate(
+            CompileTarget::File(&top),
+            "Top",
+            1.0,
+            None,
+            &|_: FromWorker| {},
+        )
+        .expect("the edited ball falls");
+    assert!(edited.unit_sources.is_empty(), "{:?}", edited.unit_sources);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

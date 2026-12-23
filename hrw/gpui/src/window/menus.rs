@@ -22,12 +22,18 @@ pub fn recent_label(asked: &Asked) -> String {
     }
 }
 
+/// **Where something was drawn, kept for the next frame.** `Rc<Cell<…>>` is a shared,
+/// changeable box (≈ a `std::shared_ptr` to a value the drawing code may overwrite): the
+/// element writes its bounds into it as it is drawn, and the window reads them later, so
+/// they are always one frame old.
+pub(super) type DrawnAt = std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>;
+
 /// **An invisible box that writes down where it was drawn**: laid over its parent
-/// (`absolute`, `inset_0`), and a `canvas` whose `prepaint` is told its bounds, which it
-/// keeps in `at`. The next drawing reads them; a submenu needs them to open beside its item.
-pub(super) fn record_bounds(
-    at: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
-) -> impl IntoElement {
+/// (`absolute`, `inset_0`; the parent must be `relative`), and a `canvas` whose `prepaint`
+/// is told its bounds, which it keeps in `at`. The next drawing reads them; a submenu needs
+/// them to open beside its item, and a toggle button to tell its own press from one
+/// outside its drop-down.
+pub(super) fn record_bounds(at: DrawnAt) -> impl IntoElement {
     div()
         .absolute()
         .inset_0()
@@ -47,11 +53,21 @@ impl HrwWindow {
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let open = self.menu == Some(menu);
-        let trigger = button.on_click(cx.listener(move |this, _, _, cx| {
-            this.menu = if open { None } else { Some(menu) };
-            this.recent_open = false;
-            cx.notify();
-        }));
+        // The title opens its menu, or closes it when it is open. A press on it is not a
+        // press outside the drop-down (`menu_title_at`): that closed the menu, and the
+        // click then opened it again (sweep, 2026-12-23).
+        let trigger = button
+            .relative()
+            .when(open, |b| b.child(record_bounds(self.menu_title_at.clone())))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.menu = if this.menu == Some(menu) {
+                    None
+                } else {
+                    Some(menu)
+                };
+                this.recent_open = false;
+                cx.notify();
+            }));
         let menu_at = self.menu_at.clone();
         div().child(trigger).when(open, |d| {
             // `deferred` draws it after, and so above, everything else; `anchored`
@@ -62,11 +78,16 @@ impl HrwWindow {
                         .flex()
                         .items_start()
                         .mt_1()
-                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
-                            this.menu = None;
-                            this.recent_open = false;
-                            cx.notify();
-                        }))
+                        .on_mouse_down_out(cx.listener(
+                            |this, event: &gpui::MouseDownEvent, _, cx| {
+                                if this.menu_title_at.get().contains(&event.position) {
+                                    return;
+                                }
+                                this.menu = None;
+                                this.recent_open = false;
+                                cx.notify();
+                            },
+                        ))
                         .child(
                             menu_box("menu")
                                 .relative()
@@ -119,8 +140,10 @@ impl HrwWindow {
                     cx.notify();
                 }
             }))
+            // A click opens it, never closes it: the pointer has always just opened it
+            // on its way to the click (sweep, 2026-12-23: a click closed what it opened).
             .on_click(cx.listener(|this, _, _, cx| {
-                this.recent_open = !this.recent_open;
+                this.recent_open = true;
                 cx.notify();
             }))
             .into_any_element()

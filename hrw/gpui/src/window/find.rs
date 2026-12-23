@@ -152,17 +152,25 @@ impl HrwWindow {
                 self.scroll_source_to(line);
             }
         }
-        // The box says what is followed: the name, or the shared name and how many.
-        let label = self.find.state.label().unwrap_or_default();
-        self.write_field(label, cx);
+        // The box holds a name it can find again (the first followed); how many instances
+        // are followed is said in the status beside it (sweep, 2026-12-23: the box held
+        // `h (2 instances)`, which Enter then refused as no variable of the model).
+        let name = self.find.state.name.clone().unwrap_or_default();
+        self.write_field(name, cx);
         cx.notify();
     }
 
     /// Follow a name, or stop if it is the one being followed: a click on a name.
     pub(super) fn toggle_follow(&mut self, name: &str, cx: &mut Context<Self>) {
+        // Any one of the names followed stops them all: a tree's menu says "Stop
+        // following" for each of them (sweep, 2026-12-23: one of several narrowed the
+        // follow to that one instead).
         let bare = hrw::identifier_index::strip_der(name);
-        let name = (self.followed() != Some(bare)).then_some(name);
-        self.follow(name, cx);
+        if self.followed_names().iter().any(|n| n == bare) {
+            self.follow(None, cx);
+        } else {
+            self.follow(Some(name), cx);
+        }
     }
 
     /// Follow every instance a name in the source can mean, or stop if exactly those are

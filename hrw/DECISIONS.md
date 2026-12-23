@@ -7299,3 +7299,13 @@ walks keep Rumoca's account primary with HCF's story as its sourced context.
   reviewer checks each is answered; the chooser says how many it will answer. The walk
   chooser's second click now closes its list (it closed and reopened). Idea 2, walks that
   teach the algorithm at its stage, is `docs/ideas.md` #100.
+
+## 2026-12-23 (night, last) — the sweep before the 0.11.1 rebase
+
+Doug asked for a comprehensive sweep before rebasing on v0.11.1. Four review agents, each
+finding checked before fixing; the account is `docs/tech-debt.md`'s 2026-12-23 row. The ones
+that taught something false: events named from the wrong root (HRW read root position i as
+program i; now Rumoca's `program_index_for_output`), roots named from another preparation's
+record or text, a crossing past the roots called a root rather than a delay, and a run's walk
+whose sentences described another run with no warning, in the window or on a shared page.
+Six items left open are listed there.

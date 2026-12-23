@@ -515,10 +515,45 @@ pub fn reads_the_run(text: &str) -> bool {
                 None => break,
             }
         }
-        if left.chars().any(char::is_alphabetic) {
+        if names_something(&left) {
             return true;
         }
         rest = &after[end + 2..];
+    }
+    false
+}
+
+/// Whether an expression names something (a variable, a function), letters outside a
+/// number: `1e-3`'s `e` is part of the number, so `{{1e-3}}` reads no run (sweep,
+/// 2026-12-23: it started one).
+fn names_something(expression: &str) -> bool {
+    let chars: Vec<char> = expression.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c.is_ascii_digit() || (c == '.' && chars.get(i + 1).is_some_and(char::is_ascii_digit)) {
+            // A number: digits and a point, then an exponent if one follows.
+            while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
+                i += 1;
+            }
+            if i < chars.len() && (chars[i] == 'e' || chars[i] == 'E') {
+                let mut k = i + 1;
+                if k < chars.len() && (chars[k] == '+' || chars[k] == '-') {
+                    k += 1;
+                }
+                if k < chars.len() && chars[k].is_ascii_digit() {
+                    i = k;
+                    while i < chars.len() && chars[i].is_ascii_digit() {
+                        i += 1;
+                    }
+                }
+            }
+            continue;
+        }
+        if c.is_alphabetic() {
+            return true;
+        }
+        i += 1;
     }
     false
 }
@@ -668,7 +703,19 @@ fn resolve(
         };
         let mark = &after[..close];
         let (expression, decimals) = match mark.rsplit_once(":.") {
-            Some((e, d)) => (e, d.trim().parse::<usize>().ok()),
+            Some((e, d)) => match d.trim().parse::<usize>() {
+                Ok(d) => (e, Some(d)),
+                // Refused, not read as no decimals: the walk asked for something it
+                // did not get (sweep, 2026-12-23).
+                Err(_) => {
+                    problems.push(format!(
+                        "`{{{{{mark}}}}}`: the decimals after `:.` must be a whole number"
+                    ));
+                    plain.push_str(mark);
+                    rest = &after[close + 2..];
+                    continue;
+                }
+            },
             None => (mark, None),
         };
         match run {
@@ -894,6 +941,12 @@ mod tests {
         assert!(reads_the_run("{{param(k)}} then {{first(h <= 0)}}"));
         assert!(reads_the_run("{{end - param(t_button)}}"));
         assert!(reads_the_run("{{event_count}}"));
+        // A number's exponent is not a name (sweep, 2026-12-23).
+        assert!(!reads_the_run("{{1e-3 * 2.5E+2}} and {{.5e3}}"));
+        assert!(
+            reads_the_run("{{2e}}"),
+            "an `e` with no exponent after it is a name"
+        );
     }
 
     /// Every mark that cannot be resolved is named, all at once.
@@ -912,6 +965,9 @@ mod tests {
         assert!(all.contains("on 2 lines"), "two lines hold `a`: {all}");
         assert!(all.contains("on no line"), "{all}");
         assert!(all.contains("never closed"), "{all}");
+        // Decimals that are not a number are refused, not read as none.
+        let decimals = render("{{1:.two}}", Some(&run()), None, None).unwrap_err();
+        assert!(decimals.join("\n").contains("whole number"), "{decimals:?}");
         let none = render("{{end}}", None, None, None).unwrap_err();
         assert!(none[0].contains("no run"), "{none:?}");
     }

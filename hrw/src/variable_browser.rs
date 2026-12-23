@@ -64,6 +64,17 @@ pub const HIDE_CONSTANT: &str = "Hide constants";
 /// How many filtered matches are listed before the rest are counted.
 pub const MATCHES_LISTED: usize = 200;
 
+/// The heading over the whole tree, beneath *Start here*, on both surfaces.
+pub const EVERYTHING: &str = "Everything";
+
+/// What follows the filter's last listed match, on both surfaces: `n` more not listed.
+pub fn more_matches(n: usize) -> String {
+    format!("and {n} more: type more of the name")
+}
+
+/// [`more_matches`] without its count, as the page builds it: `and ` + n + this.
+const MORE_MATCHES_TAIL: &str = " more: type more of the name";
+
 /// **The variables Rumoca's root conditions read**, by name: every `LoadY` in a program of
 /// Solve lowering's `events.root_conditions`, its index turned into a name through the
 /// lowering's own layout (`layout.bindings`, with `layout.shapes` for an array, whose
@@ -209,11 +220,13 @@ pub fn marks(data: &SimData, in_conditions: &BTreeSet<String>) -> Vec<Vec<&'stat
         .collect()
 }
 
-/// Every finite sample the same, and at least one: a curve that is a flat line.
+/// Every sample finite and the same, and at least one: a curve that is a flat line.
 fn is_constant(values: &[f64]) -> bool {
-    let mut finite = values.iter().filter(|v| v.is_finite());
-    match finite.next() {
-        Some(first) => finite.all(|v| v == first),
+    // Every sample, finite and the same: a run with a NaN or an infinity in it is not
+    // "the same value throughout", and *Hide constants* must not hide the variable the
+    // run's warning is about (sweep, 2026-12-23).
+    match values.split_first() {
+        Some((first, rest)) => first.is_finite() && rest.iter().all(|v| v == first),
         None => false,
     }
 }
@@ -295,6 +308,8 @@ pub fn browser_json(data: &SimData, in_conditions: &BTreeSet<String>) -> Value {
         "start_here_heading": START_HERE,
         "hide_constant": HIDE_CONSTANT,
         "matches_listed": MATCHES_LISTED,
+        "everything_heading": EVERYTHING,
+        "more_matches_tail": MORE_MATCHES_TAIL,
         "tree": tree(&data.names),
         // Every variable in `natural_cmp` order, so the page's filter lists matches in the
         // order this module's `filtered` does, without a second sort written in JS.
@@ -441,5 +456,13 @@ mod tests {
         assert_eq!(j["marks"][1], json!(["state", "constant"]));
         assert_eq!(j["start_here"], json!([2, 0]));
         assert_eq!(j["heading"], browser_heading(4));
+        // The page builds the filter's tail from these, as `more_matches` words it.
+        let tail = j["more_matches_tail"].as_str().unwrap();
+        assert_eq!(format!("and 3{tail}"), more_matches(3));
+        assert_eq!(j["everything_heading"], EVERYTHING);
+        // A run with a NaN in it is not a constant one, whatever its other samples.
+        assert!(!is_constant(&[1.0, f64::NAN, 1.0]));
+        assert!(!is_constant(&[f64::NAN, f64::NAN]));
+        assert!(is_constant(&[2.0, 2.0]));
     }
 }

@@ -174,8 +174,9 @@ impl Compiled {
     }
 
     /// The source text a page shows: none for a library model, whose text is its declaring
-    /// file's, which the page does not name.
-    fn page_source<'a>(&self, source_text: Option<&'a str>) -> Option<&'a str> {
+    /// file's, which the page does not name. A walk's job saves this as its `source.mo`,
+    /// so the writer quotes only what the page can check.
+    pub fn page_source<'a>(&self, source_text: Option<&'a str>) -> Option<&'a str> {
         source_text.filter(|_| self.library_text.is_none())
     }
 

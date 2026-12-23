@@ -173,13 +173,19 @@ impl HrwWindow {
     /// annotation, and Doug spent a walk on a 2 s run of a model meant to run for 50.
     /// The run still takes the slider's value, which shows where it came from, so the
     /// annotation never silently decides a run (`worker`'s reason for not reading it).
-    pub(super) fn take_model_stop_time(&mut self, declared: Option<f64>) {
+    pub fn take_model_stop_time(&mut self, declared: Option<f64>) {
         if self.t_end_from == StopTimeFrom::Reader {
             return;
         }
         match declared {
             Some(t) => match hrw::links::refuse_stop_time(t) {
                 Some(_) => {
+                    // The last model's declared stop time does not carry over, labelled as
+                    // this model's (sweep, 2026-12-23).
+                    if self.t_end_from == StopTimeFrom::Model {
+                        self.session.t_end = hrw::worker::DEFAULT_SIM_T_END;
+                        self.t_end_from = StopTimeFrom::Default;
+                    }
                     let range = hrw::simulation_view::SIM_T_END_RANGE;
                     self.notice = Some(format!(
                         "The model declares experiment(StopTime = {t}), outside the {} to {} s \

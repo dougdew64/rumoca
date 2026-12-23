@@ -121,6 +121,12 @@ impl HrwWindow {
             }
         };
         hrw::diagnostics::record_action("walk", file.display().to_string());
+        // A run's walk HRW wrote is about the run its job recorded: run to that, so its
+        // sentences describe the run on screen (sweep, 2026-12-23).
+        let mut walk = walk;
+        if walk.t_end.is_none() {
+            walk.t_end = hrw::walk_writer::written_run_t_end(&file);
+        }
         if let Some(t_end) = walk.t_end {
             match hrw::links::refuse_stop_time(t_end) {
                 Some(why) => self.notice = Some(format!("the walk's t_end: {why}")),
@@ -185,6 +191,14 @@ impl HrwWindow {
         }
     }
 
+    /// The bridge folder walks are written under and read from: a test's own, or HRW's.
+    pub(super) fn bridge_folder(&self) -> PathBuf {
+        match &self.walk_writer {
+            Some((_, folder)) => folder.clone(),
+            None => PathBuf::from(bridge::BRIDGE_DIR),
+        }
+    }
+
     /// Put the walk away, and its moments with it.
     pub fn close_walk(&mut self, cx: &mut Context<Self>) {
         self.walking = None;
@@ -232,9 +246,6 @@ impl HrwWindow {
             .collect()
     }
 
-    /// **The two walks that can be written**, at the foot of the chooser's list: the one
-    /// place they are asked for (Doug, 2026-12-23). The run's stop time is in its label, so
-    /// the run a walk will be about is seen before minutes are spent on it.
     /// `, answering 3 questions`: how many questions asked about a walk the next version
     /// will answer (`walk_writer::QUESTIONS`), or nothing when there are none.
     fn questions_note(&self, walk_file: Option<PathBuf>) -> String {
@@ -242,6 +253,9 @@ impl HrwWindow {
         hrw::walk_writer::answering(count)
     }
 
+    /// **The two walks that can be written**, at the foot of the chooser's list: the one
+    /// place they are asked for (Doug, 2026-12-23). The run's stop time is in its label, so
+    /// the run a walk will be about is seen before minutes are spent on it.
     fn walk_actions(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
         let compiled = self.session.compiled.is_some() && !self.session.compiling;
         let t_end = self.session.t_end;
@@ -277,24 +291,39 @@ impl HrwWindow {
         } else {
             "Claude writes a walk through the run: its curves, events and solver."
         };
-        // Each entry: its name in tests, its words, its tooltip, and whether it can be
-        // clicked (not while that walk is being written).
+        // What each entry does when clicked: a plain function, chosen here (like a C++
+        // function pointer), so the click needs no second decision.
+        type Act = fn(&mut HrwWindow, &mut Context<HrwWindow>);
+        let model_act: Act = if model_again {
+            Self::write_model_walk_again
+        } else {
+            Self::write_model_walk
+        };
+        let run_act: Act = if run_again {
+            Self::write_walk_again
+        } else {
+            Self::write_walk
+        };
+        // Each entry: its name in tests, its words, its tooltip, whether it can be clicked
+        // (not while that walk is being written), and what it does.
         let entries = [
             (
                 "model",
                 model_words,
                 model_about,
                 compiled && !self.writing_model_walk(),
+                model_act,
             ),
             (
                 "run",
                 run_words,
                 run_about,
                 compiled && !self.writing_walk(),
+                run_act,
             ),
         ];
         let mut rows = Vec::new();
-        for (which, words, about, enabled) in entries {
+        for (which, words, about, enabled, act) in entries {
             let row = div()
                 .id(which)
                 .debug_selector(move || format!("walk-action:{which}"))
@@ -308,12 +337,7 @@ impl HrwWindow {
                         .hover(|d| d.bg(rgb(theme::SELECTED)))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.walk_choices = None;
-                            match (which, model_again, run_again) {
-                                ("model", false, _) => this.write_model_walk(cx),
-                                ("model", true, _) => this.write_model_walk_again(cx),
-                                (_, _, false) => this.write_walk(cx),
-                                (_, _, true) => this.write_walk_again(cx),
-                            }
+                            act(this, cx);
                         }))
                 })
                 .child(words);
@@ -399,7 +423,12 @@ impl HrwWindow {
     pub(super) fn walk_for_export(&self) -> Option<(Walk, Option<usize>)> {
         let walking = self.walking.as_ref()?;
         match walking.state {
-            WalkState::Ready(_) => Some((walking.walk.clone(), walking.at)),
+            // With what the window warns of, so a shared page says it too.
+            WalkState::Ready(_) => {
+                let mut walk = walking.walk.clone();
+                walk.warning = walking.warning.clone();
+                Some((walk, walking.at))
+            }
             _ => None,
         }
     }
@@ -424,7 +453,10 @@ impl HrwWindow {
         for found in &written {
             let belongs = found.current
                 && (found.kind == WalkKind::Model || this_run.as_ref() == Some(&found.file));
-            if let (true, Ok(walk)) = (belongs, read_walk(&found.file)) {
+            if !belongs {
+                continue;
+            }
+            if let Ok(walk) = read_walk(&found.file) {
                 walks.push((found.file.clone(), walk, found.kind.label().to_owned()));
             }
         }
@@ -436,7 +468,11 @@ impl HrwWindow {
                 .map(|w| w.file.clone())
                 .unwrap_or_default();
             match walks.iter().position(|(f, _, _)| *f == file) {
-                Some(i) => start = (i, at),
+                // The open one, as the window holds it (with its warning).
+                Some(i) => {
+                    walks[i].1 = walk;
+                    start = (i, at);
+                }
                 None => {
                     // A walk opened from a file HRW did not write is neither kind it knows.
                     let named = written.iter().find(|w| w.file == file);
@@ -501,12 +537,12 @@ impl HrwWindow {
         };
         // A run that suits the walk: it succeeded, and ran to the walk's stop time when
         // the walk names one.
-        let ran_to = self
-            .session
-            .ran
-            .as_ref()
-            .and_then(|r| r.settings)
-            .map(|s| s.0);
+        // The stop time the run reached, which a written walk's job records; what was asked
+        // of it when it did not succeed.
+        let ran_to = self.session.ran.as_ref().and_then(|r| match &r.result {
+            Ok(run) => Some(run.t_end),
+            Err(_) => r.settings.map(|s| s.0),
+        });
         let suits = simulation
             .as_ref()
             .is_some_and(|run| run["simulated"] == true)
@@ -514,6 +550,13 @@ impl HrwWindow {
                 .walk
                 .t_end
                 .is_none_or(|wanted| ran_to.is_some_and(|t| (t - wanted).abs() < 1e-9));
+        // A walk that has met its run has had it: a run the reader starts later, with other
+        // settings, is checked as it is (and warned of below), never replaced by the
+        // walk's own again.
+        let ran = ran || suits;
+        if suits && let Some(walking) = &mut self.walking {
+            walking.ran = true;
+        }
         // What the walk must say about itself, and its moments, decided below with the
         // check.
         let mut warning = None;
@@ -549,6 +592,21 @@ impl HrwWindow {
                 _ => hrw::walk_writer::Fit::Unknown,
             };
             warning = fit.warning().map(str::to_owned);
+            // A run's walk checked against a run with another stop time: its numbers are
+            // this run's, its sentences the other's, and the window says so.
+            let wanted = self.walking.as_ref().and_then(|w| w.walk.t_end);
+            let other_run = match (needs_run, wanted, ran_to) {
+                (true, Some(wanted), Some(on_screen)) if (on_screen - wanted).abs() >= 1e-9 => {
+                    Some(hrw::walk_writer::other_run_warning(wanted, on_screen))
+                }
+                _ => None,
+            };
+            if let Some(other) = other_run {
+                warning = Some(match warning {
+                    Some(first) => format!("{first} {other}"),
+                    None => other,
+                });
+            }
             match (
                 self.walking.as_ref(),
                 fit.refusal(open.as_deref().unwrap_or_default()),
