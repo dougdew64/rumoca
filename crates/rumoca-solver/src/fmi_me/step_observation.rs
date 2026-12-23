@@ -108,10 +108,14 @@ pub struct MeEventRecord {
     pub time: f64,
     /// Why the session entered Event Mode.
     pub cause: crate::fmi_me::MeEventCause,
-    /// For a located crossing, the positions in the runtime root-condition
-    /// vector (the Solve IR's `events.root_conditions` outputs) whose indicators
-    /// changed sign. Empty when no crossing was located: a time event, a basis
-    /// change, or an event the component asked for at the end of a step.
+    /// For a located crossing, the root indices whose indicators changed sign,
+    /// as the indicator plan reads them (`IndicatorReading::RootValue`): a
+    /// position in the runtime root-condition vector (the Solve IR's
+    /// `events.root_conditions` outputs), or, past its end, a delay
+    /// discontinuity the plan appends after the model's roots. Empty when no
+    /// crossing was located: a time event, a basis change, or an event the
+    /// component asked for at the end of a step; and empty for a `StateEvent`
+    /// whose plan could not be read.
     pub crossed_roots: Vec<usize>,
     /// For a located crossing, the dynamic-time deadlines whose indicators
     /// changed sign, by their position in the deadline rows.

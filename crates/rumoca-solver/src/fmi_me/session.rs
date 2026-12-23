@@ -837,18 +837,11 @@ impl MeSimulationSession<'_, '_> {
         Ok(())
     }
 
-    /// Publish the trace the session owns.
-    ///
-    /// An installed step observer is handed the rows' roles first (see
-    /// [`MeStepObserver::observe_trace_roles`](crate::fmi_me::step_observation::MeStepObserver::observe_trace_roles)).
-    /// The roles are copied only when an observer is installed, and nothing it
-    /// does can reach the trace, which is published unchanged.
+    /// Publish the trace the session owns, after handing an installed step
+    /// observer the rows' roles (`report_trace_roles`).
     #[must_use]
     pub fn finish(mut self) -> SimResult {
-        if let Some(observer) = self.step_observer.as_mut() {
-            let roles: Vec<_> = self.host.trace.published_roles().collect();
-            observer.observe_trace_roles(&roles);
-        }
+        self.report_trace_roles();
         self.host.finish_trace()
     }
 
@@ -1508,28 +1501,6 @@ impl MeSimulationSession<'_, '_> {
         self.enter_event_mode_and_settle(cause, event_time)
     }
 
-    /// Tell the installed step observer, if any, which event the session is
-    /// about to enter Event Mode for: its cause, and for a located crossing the
-    /// root conditions and deadlines whose indicators changed (`changed` holds
-    /// indicator positions). Observation only: nothing is built without an
-    /// observer, and a plan that cannot be read leaves the crossing lists empty
-    /// rather than failing the session.
-    fn report_event(&mut self, cause: MeEventCause, event_time: f64, changed: &[usize]) {
-        let Some(observer) = self.step_observer.as_mut() else {
-            return;
-        };
-        let (crossed_roots, crossed_deadlines) = match self.host.kernel.borrow() {
-            Ok(kernel) => crossed_sources(kernel.indicator_plan(), changed),
-            Err(_) => (Vec::new(), Vec::new()),
-        };
-        observer.observe_event(&super::step_observation::MeEventRecord {
-            time: event_time,
-            cause,
-            crossed_roots,
-            crossed_deadlines,
-        });
-    }
-
     /// Publish the checked left-limit row of a located root.
     fn materialize_event_left(
         &mut self,
@@ -1749,24 +1720,6 @@ pub(super) fn try_copied(
 fn continues_at(next_event_time: Option<f64>, event_time: f64) -> bool {
     let coordinate = canonical_coordinate(event_time);
     next_event_time.is_some_and(|next| canonical_coordinate(next).to_bits() == coordinate.to_bits())
-}
-
-/// The root conditions and deadlines that event-indicator positions `changed`
-/// read, in the order given; a position the plan does not have is skipped.
-fn crossed_sources(
-    plan: &rumoca_ir_solve::fmi::FmiIndicatorPlan,
-    changed: &[usize],
-) -> (Vec<usize>, Vec<usize>) {
-    use rumoca_ir_solve::fmi::IndicatorReading;
-    let (mut roots, mut deadlines) = (Vec::new(), Vec::new());
-    let entries = plan.entries();
-    for entry in changed.iter().filter_map(|&position| entries.get(position)) {
-        match entry.reading() {
-            IndicatorReading::RootValue { index } => roots.push(index),
-            IndicatorReading::DeadlineDistance { index } => deadlines.push(index),
-        }
-    }
-    (roots, deadlines)
 }
 
 /// A left-limit coordinate sampled while the native interval exists, with its
