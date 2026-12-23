@@ -1902,10 +1902,14 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .walk .walk-where { font: 12px/1.4 var(--vscode-editor-font-family, ui-monospace, monospace); opacity: 0.8; }
 .walk .walk-prose { max-height: 30vh; overflow: auto; }
 .walk .walk-prose p { margin: 0.35rem 0; }
-.walk .walk-why { margin-top: 0.4rem; padding-left: 0.6rem; border-left: 2px solid var(--vscode-panel-border, #8886); }
-.walk .walk-why summary { cursor: pointer; opacity: 0.8; }
-.walk .walk-story { padding: 0.4rem 0.6rem; margin-bottom: 0.6rem; border-left: 3px solid var(--vscode-textLink-foreground, #3794ff); background: var(--vscode-textBlockQuote-background, #8882); }
-.walk .walk-layer { font-size: 0.8em; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; margin-bottom: 0.2rem; }
+/* The Why is part of Rumoca's section: indented beneath its text, under a smaller heading
+   (Doug, 2026-12-23), as in the window. */
+.walk .walk-why { margin: 0.8rem 0 0 1.2rem; }
+.walk .walk-why summary { cursor: pointer; font-weight: 600; }
+.walk .walk-story { margin-bottom: 1rem; }
+/* Headings bright and text muted (Doug, 2026-12-23), as in the window. */
+.walk .walk-layer { font-size: 0.8em; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 0.2rem; }
+.walk .walk-text, .walk .walk-body { opacity: 0.8; }
 .walk .walk-from { font-size: 0.85em; opacity: 0.7; margin-top: 0.3rem; }
 .walk a.walk-src { text-decoration: none; border-bottom: 1px dotted currentColor; }
 .follow .label { font-weight: 600; }
@@ -2824,7 +2828,7 @@ const JS: &str = r#"
       const band = el('div', 'walk-story');
       band.append(el('div', 'walk-layer', 'In the system'));
       if (stop.story) {
-        const body = el('div');
+        const body = el('div', 'walk-body');
         body.innerHTML = stop.story.html;
         band.append(body, el('div', 'walk-from', 'from ' + stop.story.from.join('; ')));
       } else {
@@ -2836,7 +2840,7 @@ const JS: &str = r#"
         const why = el('details', 'walk-why');
         why.open = true;
         why.append(el('summary', null, 'Why'));
-        const body = el('div');
+        const body = el('div', 'walk-body');
         body.innerHTML = stop.why_html;
         why.append(body);
         walkView.prose.append(why);

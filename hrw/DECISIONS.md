@@ -7146,3 +7146,7 @@ to HRW for Rumoca-level analysis."*
   elsewhere it keeps GPUI's.
 - **The walk panel keeps half the column at every stop** (the commit before this one), so the
   source below it no longer moves.
+- **The walk's sections, styled (Doug, same day)**: headings bright and text muted
+  (`theme::MUTED`), space between sections, no bar and no tint on *In the system*, and the
+  *Why* nested inside *In Rumoca*, indented under its own smaller heading, because it
+  explains that section's text and level with the headings it read as a third section.
