@@ -46,6 +46,8 @@ import {
     isModelicaFile,
     itemsRecord,
     openAck,
+    modelFolderOf,
+    openFileTarget,
     parseOpenRequest,
     repoRootFromExtension,
     bridgeDirOf,
@@ -882,6 +884,34 @@ function registerReportSerializer(
     );
 }
 
+/** The model's folder, from the JSON beside a report page, or `undefined`. */
+function modelFolder(page: string): string | undefined {
+    try {
+        const json = page.replace(/\.html$/, '.json');
+        return modelFolderOf(JSON.parse(fs.readFileSync(json, 'utf-8')));
+    } catch {
+        return undefined;
+    }
+}
+
+/** Show a file in an editor tab beside the report, at a line when one is given. */
+async function openFileInEditor(
+    target: { path: string; line?: number },
+    output: vscode.OutputChannel,
+): Promise<void> {
+    try {
+        const doc = await vscode.workspace.openTextDocument(target.path);
+        const at = new vscode.Position(Math.max(0, (target.line ?? 1) - 1), 0);
+        await vscode.window.showTextDocument(doc, {
+            viewColumn: vscode.ViewColumn.Beside,
+            selection: new vscode.Range(at, at),
+            preview: true,
+        });
+    } catch (err) {
+        output.appendLine(`Could not open ${target.path}: ${err}`);
+    }
+}
+
 /**
  * Put a page in a tab, marked with its own path (`withPageMarker`) so the page records
  * it and a reload can bring the tab back (`registerReportSerializer`).
@@ -910,6 +940,18 @@ function adoptPanel(
     // shows there instead of vanishing. There is one items file, so any other
     // report tab's set has just been replaced, and that page is told.
     created.webview.onDidReceiveMessage(message => {
+        // A link to source (Parse's Summary): open the file beside the report, at its
+        // line. The bridge directory is `<repo>/hrw/.hrw-bridge`.
+        const repoRoot = path.resolve(bridgeDir, '..', '..');
+        const target = openFileTarget(
+            message,
+            { repo: repoRoot, model: modelFolder(own.outPath) },
+            fs.existsSync,
+        );
+        if (target) {
+            void openFileInEditor(target, output);
+            return;
+        }
         // `own.outPath`, not the first call's: the tab may since show a page
         // written elsewhere (an export of the same model).
         const record = itemsRecord(message, own.outPath, Date.now());

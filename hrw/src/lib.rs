@@ -130,6 +130,7 @@ pub mod models;
 /// rungs pass on v0.10.4, none `#[ignore]`d (they were, until it landed). Test-only,
 /// but a normal module so the compiler keeps it building against today's API.
 pub mod pantelides_ladder;
+pub mod parse_view;
 pub mod playback;
 pub mod plot_labels;
 pub mod pointing;

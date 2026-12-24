@@ -47,6 +47,8 @@ pub struct Compiled {
     /// The project the model's file belongs to, by its manifest (`crate::project`);
     /// `Plain` for a library model, which is asked for by name and has no file of its own.
     pub project: crate::project::Membership,
+    /// What Parse did on this compile (`crate::parse_view`), for its Summary.
+    pub parse_facts: Option<crate::parse_view::ParseFacts>,
 }
 
 impl Compiled {
@@ -71,6 +73,7 @@ impl Compiled {
             def_index,
             identifier_index,
             experiment_stop_time,
+            parse_facts,
         } = message
         else {
             return Err(Box::new(message));
@@ -115,6 +118,7 @@ impl Compiled {
             connection: connection_frames,
             pre_lowering: pre_lowering_sites,
             experiment_stop_time,
+            parse_facts,
         })
     }
 
@@ -147,6 +151,7 @@ impl Compiled {
             connection: &self.connection,
             structural: &self.structural,
             pre_lowering: &self.pre_lowering,
+            parse: self.parse_facts.as_ref(),
         }
     }
 

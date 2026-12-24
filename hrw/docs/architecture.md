@@ -235,13 +235,13 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**84 modules, 86,082 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**85 modules, 87,330 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 11,300 |
-| `worker.rs` | 7,523 |
-| `compile_report.rs` | 6,302 |
+| `worker/tests.rs` | 11,355 |
+| `worker.rs` | 7,623 |
+| `compile_report.rs` | 6,391 |
 | `bridge.rs` | 5,263 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
@@ -251,7 +251,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `diagnostics.rs` | 1,484 |
 | `walk_writer.rs` | 1,359 |
 | `survey.rs` | 1,336 |
-| `lib.rs` | 1,239 |
+| `lib.rs` | 1,240 |
 | `matching_anim.rs` | 1,233 |
 | `simulation_view.rs` | 1,204 |
 | `tree_facts.rs` | 1,148 |
@@ -260,6 +260,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `walk_marks.rs` | 1,069 |
 | `reduction_view.rs` | 1,033 |
 | `instance_view.rs` | 998 |
+| `parse_view.rs` | 998 |
 | `worker/preparation.rs` | 990 |
 | `links.rs` | 974 |
 | `dae_expr_format.rs` | 971 |
@@ -297,8 +298,8 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `report_replay.rs` | 393 |
 | `report_matrix.rs` | 386 |
 | `structural_view.rs` | 386 |
+| `compiled.rs` | 379 |
 | `source_mentions.rs` | 376 |
-| `compiled.rs` | 374 |
 | `dae_counts.rs` | 367 |
 | `colors.rs` | 365 |
 | `gate_policy.rs` | 344 |
@@ -323,5 +324,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 15 |
-| **total** | **86,082** |
+| **total** | **87,330** |
 <!-- END GENERATED module-sizes -->

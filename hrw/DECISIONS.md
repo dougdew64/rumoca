@@ -8025,3 +8025,31 @@ definitely do not want to pollute walks with answers for every one of my questio
 - **The cost accepted**: until he asks, the chat is the only record, and compaction keeps only its
   gist; so he asks while it is fresh. The beta question of 2026-12-23 was a test and is not folded
   in (Doug).
+
+## 2026-12-24 — Parse's Summary: a table of every file Parse covered, then an account of the stage
+
+Doug asked for stage narratives filled from a template, in the Summary sub-view, statistics
+first (*"the richer the facts, the greater the value"*). Version 1 is Parse:
+`src/parse_view.rs`, with the template in `docs/stage-narratives/parse.md`.
+
+- **The facts are the session's, read as Parse runs**, not recomputed: each file's tree is the
+  one Rumoca stored, and whether a file was parsed on this compile is read from
+  `Session::revision()`, which `update_document` advances only when it parses. That surfaced a
+  fact nothing showed before: on a second compile the compile unit's other files are *kept*,
+  not parsed, and only the opened file (removed first) is parsed again.
+- **One row per file**, because a compile unit can be large: HRW's specimens share one folder,
+  so every specimen's compile parses about thirty files.
+- **Code links are found by name at build time** (`parse_view::CODE`), the defence against what
+  killed `docs/compiler-phases/`: `every_code_link_resolves` fails when a rebase moves one.
+- **Links open in VS Code from both surfaces, and hold no absolute path**: a shared page names
+  no path (2026-12-23), so a link is a base (`repo`, or `model`, the opened file's folder) and a
+  path under it (`parse_view::Base`). The report posts `open-file` to the extension, which
+  resolves it against the repository or the `source_path` in the JSON beside the page; the
+  window resolves it against its compile and calls `hrw::links::open_in_vscode`. A path that
+  climbs out of its base opens nothing. The gate caught the first version, which wrote absolute
+  paths into the page (`a_specimen_report_holds_the_real_compile`).
+- **The window's note widget now sizes table columns by their text** (`markdown::column_widths`),
+  scrolling sideways when wide; equal shares made fifteen columns unreadable. Prose columns stop
+  at forty characters and wrap, for the purpose notes' tables.
+- No Rumoca crate changed. What would need one (tokens, the parse's own time) is listed in the
+  template's *Not in version 1*.

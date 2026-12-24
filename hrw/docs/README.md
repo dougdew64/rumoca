@@ -79,6 +79,7 @@ on a tab showing 48 equations.
 | 👤 [`remote-wolfram.md`](remote-wolfram.md) | **Plan, untested:** using this machine's Wolfram / System Modeler from a session on another machine, via the MCP server over SSH. |
 | 👤 [`long-runs.md`](long-runs.md) | The MSL survey and the fidelity sweep, including the retry pass. **Never run the sweep unbounded.** |
 | 👤 [`updating-rumoca.md`](updating-rumoca.md) | Rebasing the `hrw` branch on upstream. |
+| [`stage-narratives/parse.md`](stage-narratives/parse.md) | **Live plan, being iterated with Doug:** Parse's Summary sub-view as a statistics table and then a narrative filled from a template, each fact naming where it comes from. |
 | [`walk-writing.md`](walk-writing.md) | How Claude writes a walk-through of a run unasked, and how a second pass reviews it; followed by the Claude the window starts (*File → Write a walk for this run*). Its worked example is [`walk-examples/bouncing-ball.json`](walk-examples/bouncing-ball.json), checked by a test against a real run. |
 
 ## Reference — look things up

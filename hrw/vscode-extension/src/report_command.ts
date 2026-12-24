@@ -183,6 +183,53 @@ export function bridgeDirOf(page: string): string | undefined {
     return undefined;
 }
 
+/** A file a report page asks to see in an editor tab (Parse's Summary links). */
+export interface OpenFile {
+    path: string;
+    /** 1-based, or `undefined` for the top of the file. */
+    line?: number;
+}
+
+/**
+ * The file an `open-file` message asks for, or `undefined` when the message is not
+ * one, or names a file this should not open. A shared page holds no absolute path
+ * (Doug, 2026-12-23), so the message names a base and a path under it
+ * (`hrw/src/parse_view.rs`, `Base`): `repo`, the repository (Rumoca's and HRW's
+ * sources), or `model`, the folder of the model the report is of, where only a
+ * Modelica file opens. A path that climbs out of its base, or a file that is not
+ * there, opens nothing: the page is HRW's own, but the check keeps a webview from
+ * opening anything else on the machine.
+ */
+export function openFileTarget(
+    message: unknown,
+    roots: { repo: string; model?: string },
+    exists: (file: string) => boolean,
+): OpenFile | undefined {
+    const m = message as { kind?: unknown; base?: unknown; path?: unknown; line?: unknown } | null;
+    if (!m || m.kind !== 'open-file' || typeof m.path !== 'string' || !m.path || path.isAbsolute(m.path)) {
+        return undefined;
+    }
+    const root = m.base === 'repo' ? roots.repo : m.base === 'model' ? roots.model : undefined;
+    if (!root) { return undefined; }
+    const base = path.resolve(root);
+    const file = path.resolve(base, m.path);
+    if (!file.startsWith(base + path.sep) || !exists(file)) { return undefined; }
+    if (m.base === 'model' && !isModelicaFile(file)) { return undefined; }
+    const line = typeof m.line === 'number' && Number.isInteger(m.line) && m.line > 0 ? m.line : undefined;
+    return { path: file, line };
+}
+
+/**
+ * The folder of the model a report is of: the directory of `source_path` in the JSON
+ * beside the page (`compile_report::data_path`), which keeps the path the page leaves
+ * out. `undefined` for a library model or a page without one.
+ */
+export function modelFolderOf(beside: unknown): string | undefined {
+    const b = beside as { source_path?: unknown } | null;
+    const source = b && typeof b.source_path === 'string' ? b.source_path : '';
+    return isModelicaFile(source) ? path.dirname(source) : undefined;
+}
+
 /** Only Modelica files have a model to report on. */
 export function isModelicaFile(file: string): boolean {
     return path.extname(file).toLowerCase() === '.mo';

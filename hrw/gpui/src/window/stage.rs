@@ -318,7 +318,18 @@ impl HrwWindow {
         let search = (kind == StageKind::IndexReduction)
             .then(|| self.search(cx))
             .flatten();
+        // Parse's Summary is a table and an account of the stage (`hrw::parse_view`),
+        // drawn as a note, with links that open the source in VS Code.
+        let parse_note = (kind == StageKind::Parse && view == "Summary")
+            .then(|| self.parse_note(cx))
+            .flatten();
         match view.as_str() {
+            "Summary" if parse_note.is_some() => page_of()
+                .child(heading)
+                .children(note)
+                .children(parse_note)
+                .children(errors)
+                .into_any_element(),
             "Summary" => page_of()
                 .child(heading)
                 .children(note)
@@ -349,6 +360,57 @@ impl HrwWindow {
                     .into_any_element()
             }
         }
+    }
+
+    /// **Parse's Summary as a note**, made the first time it is shown from the page's
+    /// Markdown (`hrw::parse_view::ParseView::markdown`); `None` when the page has none.
+    ///
+    /// A note is an `Entity` (GPUI's handle to state it owns), and it tells the window
+    /// about a click by *emitting* `LinkClicked`; `cx.subscribe` is where the window
+    /// says what to do then, as the Purpose tab does.
+    fn parse_note(&mut self, cx: &mut Context<Self>) -> Option<Entity<crate::markdown::Note>> {
+        if self.parse_note.is_none() {
+            let page = self.session.page.as_ref()?;
+            let markdown = page["parse_view"]["markdown"].as_str()?.to_owned();
+            let note = cx.new(|_| crate::markdown::Note::new(&markdown));
+            cx.subscribe(
+                &note,
+                |this, _, crate::markdown::LinkClicked(target), cx| {
+                    this.open_source_link(target, cx);
+                },
+            )
+            .detach();
+            self.parse_note = Some(note);
+        }
+        self.parse_note.clone()
+    }
+
+    /// The note Parse's Summary is drawn with, once it has been shown (for tests).
+    pub fn parse_summary(&self) -> Option<Entity<crate::markdown::Note>> {
+        self.parse_note.clone()
+    }
+
+    /// The file a link from Parse's Summary names, on this machine: the link holds a
+    /// path relative to the repository or to the opened model's folder
+    /// (`hrw::parse_view::resolve`), and the compile knows where the model's file is.
+    pub fn source_link_file(&self, target: &str) -> Option<(std::path::PathBuf, Option<usize>)> {
+        let (base, path, line) = hrw::parse_view::link_source(target)?;
+        let compiled = self.session.compiled.as_ref()?;
+        let opened = compiled.parse_facts.as_ref()?.files.first()?;
+        let file = hrw::parse_view::resolve(base, &path, std::path::Path::new(&opened.path))?;
+        Some((file, line))
+    }
+
+    /// Open a link from Parse's Summary in VS Code, at its line
+    /// (`hrw::links::open_in_vscode` opens it).
+    pub fn open_source_link(&mut self, target: &str, cx: &mut Context<Self>) {
+        self.notice = match self.source_link_file(target) {
+            Some((path, line)) => hrw::links::open_in_vscode(&path, line)
+                .err()
+                .map(|e| format!("could not open {}: {e}", path.display())),
+            None => Some(format!("not a link to a file: {target}")),
+        };
+        cx.notify();
     }
 
     /// The reducer's search, made the first time it is shown.

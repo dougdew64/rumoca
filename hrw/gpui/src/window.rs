@@ -209,6 +209,8 @@ pub struct HrwWindow {
     drawn: HashMap<(StageKind, String), Box<dyn ViewHandle>>,
     /// Index reduction's search, which is part of that stage's Summary.
     search: Option<Entity<Search>>,
+    /// Parse's Summary, drawn as a note from the page's Markdown (`hrw::parse_view`).
+    parse_note: Option<Entity<crate::markdown::Note>>,
     /// Source lines a view lit, counted from 1.
     lit_lines: Vec<u32>,
     /// Whether *What went wrong* is unfolded.
@@ -361,6 +363,7 @@ impl HrwWindow {
             trees: HashMap::new(),
             drawn: HashMap::new(),
             search: None,
+            parse_note: None,
             lit_lines: Vec::new(),
             show_errors: true,
             log_rows: Vec::new(),
@@ -688,6 +691,7 @@ impl HrwWindow {
     fn drop_views(&mut self) {
         self.drawn.clear();
         self.search = None;
+        self.parse_note = None;
         self.lit_lines.clear();
     }
 

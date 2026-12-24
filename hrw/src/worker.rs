@@ -1569,6 +1569,9 @@ pub enum FromWorker {
         /// (`CompilationResult::experiment_stop_time`), when finite and positive. The
         /// window's stop time starts there; the run itself still takes the window's.
         experiment_stop_time: Option<f64>,
+        /// What Parse did, read from the session as it ran (`crate::parse_view`):
+        /// Parse's Summary. `None` where no compile ran.
+        parse_facts: Option<crate::parse_view::ParseFacts>,
     },
     /// A class opened by navigation: its qualified name and (on success) its
     /// resolved IR plus the DefIds it references, so navigation can continue.
@@ -1669,6 +1672,7 @@ fn panicked_compile(path: PathBuf, note: &str) -> FromWorker {
         dae: None,
         library_source: None,
         experiment_stop_time: None,
+        parse_facts: None,
     }
 }
 
@@ -1884,6 +1888,21 @@ impl Worker {
     }
 }
 
+/// What one `Session::update_document` call did while a specimen was registered, for
+/// Parse's Summary (`crate::parse_view`).
+#[derive(Debug, Clone)]
+struct UnitParse {
+    uri: String,
+    /// The session's revision advanced: Rumoca parsed the text. It does not when the
+    /// session already holds the same text, which keeps that tree
+    /// (`update_document`'s first lines), so this reads Rumoca's own decision.
+    parsed: bool,
+    micros: u64,
+    /// The text the session stored differs from the text HRW handed it: Rumoca
+    /// expanded an extension construct first.
+    expanded: bool,
+}
+
 /// Worker-thread-owned state: the persistent session and its loaded libraries.
 ///
 /// This struct lives entirely on the worker thread — it is NOT `Send` or `Sync`
@@ -1937,6 +1956,11 @@ pub struct WorkerState {
     last_sibling_uris: Vec<String>,
     /// Library roots currently loaded, so a specimen compile knows they're ready.
     libraries: Vec<PathBuf>,
+    /// How many library files those roots loaded (`load_libraries`), for Parse's Summary.
+    library_documents: usize,
+    /// What each `update_document` call of the last `register_specimen` did, in the
+    /// order it made them: the file, whether it parsed, and how long it took.
+    unit_parse: Vec<UnitParse>,
     /// Guard for the thread-local tracing subscriber. This is an RAII guard —
     /// while it exists (`Some`), the `TracingForwarder` subscriber is active on
     /// this thread. When dropped (set to `None`), the subscriber is deactivated.
@@ -2233,6 +2257,8 @@ impl WorkerState {
             last_specimen_uri: None,
             last_sibling_uris: Vec::new(),
             libraries: Vec::new(),
+            library_documents: 0,
+            unit_parse: Vec::new(),
             tracing_guard: None,
         }
     }
@@ -2840,6 +2866,7 @@ impl WorkerState {
         self.last_specimen_uri = None;
         self.last_sibling_uris.clear();
         self.libraries = roots;
+        self.library_documents = total;
         Ok(total)
     }
 
@@ -2879,17 +2906,86 @@ impl WorkerState {
         {
             self.session.remove_document(&prev);
         }
+        let mut unit_parse = Vec::new();
         for sibling in &siblings {
             // As the compiler does: a sibling nobody can read is skipped, and if the
             // model needs it, resolution names what is missing.
             if let Ok(text) = std::fs::read_to_string(sibling) {
-                self.session.update_document(sibling, &text);
+                unit_parse.push(self.update_and_observe(sibling, &text));
             }
         }
         self.session.remove_document(uri);
-        self.session.update_document(uri, source);
+        // The opened file goes first in Parse's Summary, as it is the one asked for.
+        unit_parse.insert(0, self.update_and_observe(uri, source));
+        self.unit_parse = unit_parse;
         self.last_specimen_uri = Some(uri.to_owned());
         self.last_sibling_uris = siblings;
+    }
+
+    /// One `update_document` call, and what it did: whether the session's revision
+    /// moved (Rumoca parsed), how long it took, and whether the text it stored is the
+    /// text it was given. Observation only: the call is the one registration makes.
+    fn update_and_observe(&mut self, uri: &str, text: &str) -> UnitParse {
+        let before = self.session.revision();
+        let started = std::time::Instant::now();
+        self.session.update_document(uri, text);
+        let micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+        let expanded = self
+            .session
+            .get_document(uri)
+            .is_some_and(|doc| &*doc.content != text);
+        UnitParse {
+            uri: uri.to_owned(),
+            parsed: self.session.revision() != before,
+            micros,
+            expanded,
+        }
+    }
+
+    /// **What Parse did on this compile**, read from the session (`crate::parse_view`).
+    ///
+    /// A specimen's files are the ones `register_specimen` just handed over, in its
+    /// order; a library model's is its declaring file, which was parsed with its
+    /// library and is only read here. Each file's tree is the session's own.
+    fn parse_facts(&self, uri: &str, specimen: bool) -> crate::parse_view::ParseFacts {
+        let observed: Vec<UnitParse> = if specimen {
+            self.unit_parse.clone()
+        } else {
+            vec![UnitParse {
+                uri: uri.to_owned(),
+                parsed: false,
+                micros: 0,
+                expanded: false,
+            }]
+        };
+        let files = observed
+            .iter()
+            .filter_map(|seen| {
+                let doc = self.session.get_document(&seen.uri)?;
+                let text = self.session.document_source_text(&seen.uri);
+                let mut facts =
+                    crate::parse_view::FileFacts::from_tree(&seen.uri, doc.best_effort());
+                facts.opened = seen.uri == uri;
+                facts.parsed_now = seen.parsed;
+                facts.update_micros = specimen.then_some(seen.micros);
+                facts.expanded = seen.expanded;
+                facts.bytes = text.as_deref().map_or(0, str::len);
+                facts.lines = text.as_deref().map_or(0, |t| t.lines().count());
+                facts.errors = doc.parse_errors().len();
+                facts.recovered_only = doc.parsed().is_none();
+                Some(facts)
+            })
+            .collect();
+        crate::parse_view::ParseFacts {
+            libraries: self
+                .libraries
+                .iter()
+                .map(|r| r.to_string_lossy().into_owned())
+                .collect(),
+            library_documents: self.library_documents,
+            library_model: !specimen,
+            files,
+        }
     }
 
     /// The other files of `path`'s compile unit, by Rumoca's rule
@@ -3285,6 +3381,7 @@ impl WorkerState {
                     // Nothing was located, so there is no source to show.
                     library_source: None,
                     experiment_stop_time: None,
+                    parse_facts: None,
                 };
             }
         };
@@ -3373,6 +3470,8 @@ impl WorkerState {
         if given_qualified.is_none() {
             self.register_specimen(Path::new(&uri), &uri, &source);
         }
+        // What that registration did, file by file, for Parse's Summary.
+        let parse_facts = self.parse_facts(&uri, given_qualified.is_none());
         // The session's text, not the file's: the errors' spans are offsets into the
         // text the session parsed, which is the expanded one when expansion ran.
         let session_text = self.session.document_source_text(&uri);
@@ -4423,6 +4522,7 @@ impl WorkerState {
             resolved_references,
             library_source,
             experiment_stop_time,
+            parse_facts: Some(parse_facts),
             flat: compiled_flat,
             dae: compiled_dae,
         }

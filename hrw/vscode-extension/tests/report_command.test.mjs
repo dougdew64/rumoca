@@ -18,6 +18,8 @@ import {
     itemsRecord,
     isModelicaFile,
     openAck,
+    modelFolderOf,
+    openFileTarget,
     parseOpenRequest,
     bridgeDirOf,
     restoredPage,
@@ -268,5 +270,29 @@ describe('report command helpers', () => {
         assert.equal(isModelicaFile('/m/Rover.mo'), true);
         assert.equal(isModelicaFile('/m/ROVER.MO'), true);
         assert.equal(isModelicaFile('/m/rumoca-scenario.toml'), false);
+    });
+
+    it('opens only a linked file that exists, under its base', () => {
+        const there = new Set(['/repo/crates/x/src/lib.rs', '/hcf/models/Rbmk.mo', '/hcf/models/notes.txt', '/etc/passwd']);
+        const exists = f => there.has(f);
+        const roots = { repo: '/repo', model: '/hcf/models' };
+        const ask = (base, p, line) => openFileTarget({ kind: 'open-file', base, path: p, line }, roots, exists);
+        assert.deepEqual(ask('repo', 'crates/x/src/lib.rs', 12), { path: '/repo/crates/x/src/lib.rs', line: 12 });
+        assert.deepEqual(ask('model', 'Rbmk.mo', null), { path: '/hcf/models/Rbmk.mo', line: undefined });
+        assert.equal(ask('model', 'notes.txt', null), undefined, 'only a model opens from the model folder');
+        assert.equal(ask('repo', '../etc/passwd', 1), undefined, 'a path that climbs out');
+        assert.equal(ask('repo', '/etc/passwd', 1), undefined, 'an absolute path');
+        assert.equal(ask('repo', 'missing.rs', 1), undefined, 'not there');
+        assert.equal(ask('elsewhere', 'crates/x/src/lib.rs', 1), undefined, 'an unknown base');
+        assert.equal(openFileTarget({ kind: 'open-file', base: 'model', path: 'Rbmk.mo' }, { repo: '/repo' }, exists),
+            undefined, 'no model folder (a library model)');
+        assert.equal(openFileTarget({ kind: 'items', base: 'repo', path: 'crates/x/src/lib.rs' }, roots, exists), undefined);
+        assert.equal(ask('repo', 'crates/x/src/lib.rs', 0)?.line, undefined, 'a line is 1-based');
+    });
+
+    it('finds the model folder in the JSON beside the page', () => {
+        assert.equal(modelFolderOf({ source_path: '/hcf/models/Night.mo' }), '/hcf/models');
+        assert.equal(modelFolderOf({ source_path: 'Modelica.Blocks.Examples.PID_Controller' }), undefined);
+        assert.equal(modelFolderOf(null), undefined);
     });
 });

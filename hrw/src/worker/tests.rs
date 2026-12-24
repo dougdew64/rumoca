@@ -1022,6 +1022,55 @@ fn a_library_beside_the_model_resolves() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// **Parse's Summary reads what the real registration did** (`crate::parse_view`).
+///
+/// The first compile parses both files of the unit; the second hands the session the
+/// same text for the neighbour, which `update_document` keeps without parsing, while
+/// the opened file is removed first and always parsed. Both facts come from the
+/// session's revision, so this proves the reading on the compile that simulates.
+#[test]
+fn parse_facts_say_which_files_were_parsed_on_this_compile() {
+    let dir = std::env::temp_dir().join(format!("hrw-parse-facts-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Parts.mo"),
+        "package Parts\n  model Decay\n    parameter Real k = 2;\n    Real x(start = 1);\n  \
+         equation\n    der(x) = -k * x;\n  end Decay;\nend Parts;\n",
+    )
+    .unwrap();
+    let top = dir.join("Top.mo");
+    std::fs::write(&top, "model Top\n  Parts.Decay d;\nend Top;\n").unwrap();
+
+    let mut w = WorkerState::new();
+    let facts = |w: &mut WorkerState| {
+        let FromWorker::Compiled { parse_facts, .. } = w.compile(&top, &|_: FromWorker| {}) else {
+            panic!("expected Compiled");
+        };
+        parse_facts.expect("a compile carries Parse's facts")
+    };
+    let first = facts(&mut w);
+    assert_eq!(first.files.len(), 2, "{first:?}");
+    assert!(first.files[0].opened && first.files[0].path.ends_with("Top.mo"));
+    assert!(first.files.iter().all(|f| f.parsed_now), "{first:?}");
+    let parts = &first.files[1];
+    assert_eq!(parts.counts.equations, 1);
+    assert_eq!(parts.counts.classes, 2);
+    assert_eq!(first.files[0].type_names, vec!["Parts.Decay"]);
+    assert_eq!(parts.lines, 8);
+    assert!(!parts.expanded && parts.errors == 0);
+
+    let second = facts(&mut w);
+    assert!(
+        second.files[0].parsed_now,
+        "the opened file is always parsed"
+    );
+    assert!(
+        !second.files[1].parsed_now,
+        "the neighbour's unchanged text was kept: {second:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// **A root condition written in a neighbour file is named, with that file's name.**
 ///
 /// Solve lowering's span for a root names its file by source id, and a condition inside a
@@ -10859,6 +10908,12 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "src/diagnostics.rs",
             "session.flatten(",
             "not a Session: `Option::flatten` on a local named `session`",
+        ),
+        (
+            "src/worker.rs",
+            "session.revision(",
+            "not a phase: the session's revision counter, read around registration's own \
+             `update_document` calls to see whether Rumoca parsed (Parse's Summary)",
         ),
         (
             "src/source_tokens.rs",

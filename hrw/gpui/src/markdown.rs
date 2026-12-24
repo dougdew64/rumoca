@@ -273,26 +273,60 @@ impl Note {
                 .font_family(theme::MONO)
                 .text_size(theme::size(13.0))
                 .child(self.area.words(text.clone(), cx)),
-            Block::Table(rows) => whole.children(rows.iter().enumerate().map(|(r, row)| {
-                div()
-                    .flex()
+            Block::Table(rows) => {
+                // GPUI has no table layout: a row is a flex row. So each column gets a
+                // fixed width from its longest text (`column_widths`), the same in every
+                // row so the columns line up; a table wider than the note scrolls
+                // sideways instead of squeezing its cells.
+                let widths = column_widths(rows);
+                let total: usize = widths.iter().sum();
+                let table = div()
+                    .id(("table", i))
                     .w_full()
-                    .gap_3()
-                    .py_1()
-                    .border_b_1()
-                    .border_color(rgb(theme::LINE))
-                    .when(r == 0, |d| d.font_weight(FontWeight::BOLD))
-                    .children(row.iter().map(|cell| {
+                    .overflow_x_scroll()
+                    .children(rows.iter().enumerate().map(|(r, row)| {
                         div()
-                            .flex_1()
-                            .flex_basis(px(0.0))
-                            .min_w_0()
-                            .child(self.rich(cell, cx))
-                    }))
-            })),
+                            .flex()
+                            .w(theme::size(CHAR_WIDTH * total as f32))
+                            .py_1()
+                            .border_b_1()
+                            .border_color(rgb(theme::LINE))
+                            .when(r == 0, |d| d.font_weight(FontWeight::BOLD))
+                            .children(row.iter().enumerate().map(|(c, cell)| {
+                                let chars = widths.get(c).copied().unwrap_or(1);
+                                div()
+                                    .flex_none()
+                                    .w(theme::size(CHAR_WIDTH * chars as f32))
+                                    .pr_2()
+                                    .child(self.rich(cell, cx))
+                            }))
+                    }));
+                whole.child(table)
+            }
             Block::Rule => whole.h(px(1.0)).my_2().bg(rgb(theme::LINE)),
         }
     }
+}
+
+/// About how wide one character of a note's text is, in pixels before scaling: a little
+/// over the average for the 14-pixel face, so a column's text fits its width.
+const CHAR_WIDTH: f32 = 8.5;
+
+/// **How wide each column of a table is, in characters**: its longest text, heading
+/// included, plus three for the space before the next column. A column of prose stops
+/// at forty characters and wraps there, so a purpose note's table of sentences stays
+/// readable; a column of names and numbers is never that wide, and never wraps.
+pub fn column_widths(rows: &[Vec<Rich>]) -> Vec<usize> {
+    const PADDING: usize = 3;
+    const WIDEST: usize = 40;
+    let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
+    let mut longest = vec![1usize; columns];
+    for row in rows {
+        for (c, cell) in row.iter().enumerate() {
+            longest[c] = longest[c].max(cell.text.chars().count());
+        }
+    }
+    longest.iter().map(|&n| n.min(WIDEST) + PADDING).collect()
 }
 
 impl Style {
@@ -387,6 +421,21 @@ mod tests {
         );
         let bold = rich.styles.iter().find(|(_, s)| s.bold).expect("bold");
         assert_eq!(&rich.text[bold.0.clone()], "ends");
+    }
+
+    /// A column is as wide as its longest text, heading included, plus its padding.
+    #[test]
+    fn a_tables_columns_are_as_wide_as_their_text() {
+        let Block::Table(rows) = &parse("| File | n |\n|---|---|\n| Rbmk.mo (opened) | 7 |\n")[0]
+        else {
+            panic!("a table");
+        };
+        assert_eq!(column_widths(rows), vec![16 + 3, 1 + 3]);
+        let long = format!("| a |\n|---|\n| {} |\n", "word ".repeat(30));
+        let Block::Table(rows) = &parse(&long)[0] else {
+            panic!("a table");
+        };
+        assert_eq!(column_widths(rows), vec![40 + 3], "prose wraps at forty");
     }
 
     /// Every purpose note there is, and none of its words lost.

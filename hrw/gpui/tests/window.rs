@@ -380,6 +380,43 @@ fn the_summary_lists_what_it_speaks_of() {
     assert!(find(cx, "below-summary").is_none());
 }
 
+/// Parse's Summary without its `update_document` timings: the column in its table and in
+/// its Markdown (`hrw::parse_view`). Must-fire: a view with no such column is a failure,
+/// so a renamed column cannot make this set aside nothing.
+fn set_aside_parse_timings(view: &mut Value) {
+    const TIMING: &str = "update_document";
+    let stats = view["stats"]
+        .as_array_mut()
+        .expect("Parse's Summary has its table");
+    let before = stats.len();
+    stats.retain(|s| s["label"] != TIMING);
+    assert_eq!(
+        stats.len() + 1,
+        before,
+        "the timing column is there to set aside"
+    );
+    let markdown = view["markdown"].as_str().expect("its Markdown").to_owned();
+    let mut lines = markdown.lines();
+    let head: Vec<&str> = lines.next().unwrap_or_default().split('|').collect();
+    let column = head
+        .iter()
+        .position(|c| c.trim() == TIMING)
+        .expect("the column");
+    let kept: Vec<String> = markdown
+        .lines()
+        .map(|line| {
+            let cells: Vec<&str> = line.split('|').collect();
+            if line.starts_with('|') && cells.len() == head.len() {
+                let rest = cells.iter().enumerate().filter(|(i, _)| *i != column);
+                rest.map(|(_, c)| *c).collect::<Vec<_>>().join("|")
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect();
+    view["markdown"] = kept.join("\n").into();
+}
+
 /// **What the window shows is what the report shows.** The report's own data file, for
 /// the same model, against the page the window draws from.
 #[test]
@@ -430,6 +467,10 @@ fn the_window_and_the_report_show_the_same_compile() {
             for key in ["report_id", "source", "source_path"] {
                 fields.remove(key);
             }
+            // The two sides are two compiles of the model, and Parse's Summary times each
+            // `update_document` call: a clock reading, which differs between any two runs.
+            // Every other fact in it must agree.
+            set_aside_parse_timings(&mut fields["parse_view"]);
         }
         let keys = |v: &Value| -> Vec<String> {
             v.as_object().expect("an object").keys().cloned().collect()
@@ -2098,6 +2139,78 @@ chapters = ["ch01-the-ball"]
         "{text}"
     );
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// **Parse's Summary is a table of every file Parse covered, then the stage's account**
+/// (`hrw::parse_view`), drawn from the page's Markdown, with the source links in it.
+/// A specimen's compile unit is its folder, so the table holds a row for each specimen
+/// beside it, the opened one first.
+#[test]
+fn parse_summary_draws_the_table_and_the_account() {
+    use hrw_gpui::markdown::Block;
+    let mut app = app(73);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "tab:Parse");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.view(StageKind::Parse)),
+        "Summary"
+    );
+    inside(
+        cx,
+        "right",
+        "note",
+        "the Summary's note is drawn in the stage pane",
+    );
+    let note = view
+        .read_with(cx, |w, _| w.parse_summary())
+        .expect("Parse's Summary is a note");
+    let blocks = note.read_with(cx, |n, _| n.blocks().to_vec());
+    let Some(Block::Table(rows)) = blocks.first() else {
+        panic!("the Summary opens with the table: {blocks:?}");
+    };
+    let specimens = std::fs::read_dir(specimen("BouncingBall").parent().unwrap())
+        .unwrap()
+        .filter(|e| {
+            e.as_ref()
+                .unwrap()
+                .path()
+                .extension()
+                .is_some_and(|x| x == "mo")
+        })
+        .count();
+    assert_eq!(rows.len(), 1 + specimens, "a heading and a row per file");
+    assert!(
+        rows[1][0].text.starts_with("BouncingBall.mo"),
+        "the opened file first"
+    );
+    assert!(!rows[1][0].links.is_empty(), "a file's name opens it");
+    let said: String = blocks
+        .iter()
+        .filter_map(|b| match b {
+            Block::Paragraph(r) => Some(r.text.clone()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(said.contains("Rumoca's Parse, file by file."), "{said}");
+    assert!(said.contains("What Parse does not do."), "{said}");
+    // Every source link reads back to a file the window can open.
+    let links: Vec<String> = blocks
+        .iter()
+        .filter_map(|b| match b {
+            Block::Paragraph(r) => Some(r.links.iter().map(|(_, t)| t.clone()).collect::<Vec<_>>()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert!(links.len() >= 5, "{links:?}");
+    for target in &links {
+        let found = view.read_with(cx, |w, _| w.source_link_file(target));
+        let (path, _) = found.expect("a file link");
+        assert!(path.is_file(), "{target} names no file");
+    }
 }
 
 // ---- Classes ----

@@ -267,6 +267,8 @@ pub struct ReportCaptures<'a> {
     pub connection: &'a [rumoca_phase_flatten::connections::trace::ConnectionFrame],
     pub structural: &'a crate::worker::StructuralFrames,
     pub pre_lowering: &'a [crate::pre_lowering_anim::PreLoweringSite],
+    /// What Parse did (`crate::parse_view`): Parse's Summary table and narrative.
+    pub parse: Option<&'a crate::parse_view::ParseFacts>,
 }
 
 /// The variables a report offers for following: every variable the equation
@@ -364,6 +366,15 @@ pub fn page_data(
         }
     }
     data["stage_summaries"] = serde_json::Value::Object(summaries);
+    // **Parse's Summary: a table, then the stage's account for this model**
+    // (`crate::parse_view`, Doug 2026-12-24), from what the worker saw Parse do. A
+    // compile that carries no facts keeps the plain lines above.
+    if let Some(view) = captures
+        .parse
+        .and_then(|facts| crate::parse_view::ParseView::build(facts, model))
+    {
+        data["parse_view"] = view.to_json();
+    }
     // What Index reduction did (`crate::index_reduction_view`): its Summary tab.
     if let Some(view) = stages
         .index_reduction
@@ -2029,6 +2040,15 @@ a[href]:hover, a.fv-link:hover, a.iv-go:hover {
 /* A stage's transformation, in its own sub-view (Summary, Transforms). */
 .dc-summary { margin: 0.5rem 0 0.75rem; }
 .dc-summary p { margin: 0.25rem 0; }
+/* Parse's Summary (`parse_view`): a row per file, then the narrative. */
+.pv-table { border-collapse: collapse; margin: 0.25rem 0 0.5rem; }
+.pv-table th, .pv-table td { border-bottom: 1px solid #8884; padding: 0.15rem 0.6rem; text-align: left; vertical-align: top; }
+.pv-table td, .pv-table th { white-space: nowrap; }
+.pv-table .pv-label { cursor: help; }
+.pv-scroll { overflow-x: auto; }
+.pv-opened, .pv-weak { opacity: 0.7; }
+.pv p { max-width: 52rem; line-height: 1.45; }
+a.source-link { font-family: var(--vscode-editor-font-family, monospace); cursor: pointer; }
 .dc-summary details { margin: 0.3rem 0; }
 .sv-rewrite { margin: 0.3rem 0 0.3rem 1rem; }
 .mx-heading { font-weight: 600; margin: 0.4rem 0 0.2rem; }
@@ -2370,6 +2390,63 @@ const JS: &str = r#"
     return box;
   }
 
+  // **A file to open in VS Code** (`parse_view`'s links): `path` under `base`, the
+  // repository or the model's folder, since a shared page holds no absolute path. Inside
+  // VS Code the extension resolves it and opens it at its line (`open-file`); in a
+  // browser there is no machine to resolve it on, so it is only named.
+  function sourceLink(label, base, path, line) {
+    const a = el('a', 'source-link', label);
+    const where = path + (line ? ':' + line : '');
+    a.title = (base === 'repo' ? 'Rumoca: ' : '') + where;
+    a.href = '#';
+    a.addEventListener('click', ev => {
+      ev.preventDefault();
+      const api = window.hrwVscode;
+      if (api) api.postMessage({ kind: 'open-file', base, path, line: line || null });
+    });
+    return a;
+  }
+
+  // **Parse's Summary** (`parse_view::to_json`): the statistics, one row per file and
+  // a column per statistic, then the stage's account for this model. Every word and
+  // number is Rust's.
+  function drawParseView(pv) {
+    const box = el('div', 'dc-summary pv');
+    const table = el('table', 'pv-table');
+    const head = el('tr');
+    head.append(el('th', null, 'File'));
+    for (const s of pv.stats) {
+      const th = el('th', 'pv-label', s.label);
+      th.title = s.hover;
+      head.append(th);
+    }
+    table.append(head);
+    pv.files.forEach((f, i) => {
+      const tr = el('tr');
+      const name = el('td');
+      name.append(sourceLink(f.name, f.base, f.path, null));
+      if (f.opened) name.append(el('span', 'pv-opened', ' (opened)'));
+      tr.append(name);
+      for (const s of pv.stats) tr.append(el('td', null, s.cells[i]));
+      table.append(tr);
+    });
+    const scroll = el('div', 'pv-scroll');
+    scroll.append(table);
+    box.append(scroll);
+    box.append(el('p', 'pv-weak', pv.libraries));
+    for (const para of pv.narrative) {
+      const p = el('p');
+      for (const s of para) {
+        if (s.link !== undefined) p.append(sourceLink(s.link, s.base, s.path, s.line));
+        else if (s.strong !== undefined) p.append(el('strong', null, s.strong));
+        else if (s.code !== undefined) p.append(el('code', null, s.code));
+        else p.append(document.createTextNode(s.text));
+      }
+      box.append(p);
+    }
+    return box;
+  }
+
   // **The reducer's search** (`reduction_view::to_json`): every sentence comes from
   // that Rust, which the window's search view draws too; this lays them out.
   function drawReduction(rv) {
@@ -2678,6 +2755,10 @@ const JS: &str = r#"
       // **Every stage's Summary** (Doug, 2026-12-04): Structural and Index Reduction
       // draw their own below; Simulation's is its run's; the rest are `stage_summaries`.
       if (stage.simulation) { body.append(summaryBox(sim.summary)); return; }
+      if (stage.key === 'parse' && data.parse_view) {
+        body.append(drawParseView(data.parse_view));
+        return;
+      }
       if (stage.key !== 'index_reduction' && stage.key !== 'structural') {
         body.append(summaryBox(data.stage_summaries[stage.key]));
         return;
@@ -3257,6 +3338,9 @@ pub(crate) const GATHER_JS: &str = r#"
   }
   const page = window.hrwGather;
   const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
+  // VS Code hands its API out once per page, so the page's other script (the Parse
+  // Summary's links to source, `openSource`) borrows it from here.
+  window.hrwVscode = vscode;
   if (vscode) {
     // Record this page's own file (the extension marks it in <head>), so VS Code can
     // reopen the tab on it after a reload.
@@ -4874,6 +4958,7 @@ pub(crate) mod tests {
                 connection: &[],
                 structural: &crate::worker::StructuralFrames::default(),
                 pre_lowering: &[],
+                parse: None,
             },
             &[],
         );
@@ -4975,6 +5060,7 @@ pub(crate) mod tests {
                 connection: &[],
                 structural: &structural,
                 pre_lowering: &[],
+                parse: None,
             },
             &[],
         );
@@ -5078,6 +5164,7 @@ pub(crate) mod tests {
                 connection: &[],
                 structural: &structural,
                 pre_lowering: &[],
+                parse: None,
             },
             &[],
         );
@@ -5175,6 +5262,7 @@ pub(crate) mod tests {
                 connection: &[],
                 structural: &structural,
                 pre_lowering: &[],
+                parse: None,
             },
             &[],
         );
@@ -5244,6 +5332,7 @@ pub(crate) mod tests {
                 connection: &connection_frames,
                 structural: &structural,
                 pre_lowering: &pre_lowering_sites,
+                parse: None,
             },
             &[],
         );
