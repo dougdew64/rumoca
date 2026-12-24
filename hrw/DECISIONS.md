@@ -8173,3 +8173,22 @@ line 417. Only HRW's colouring parse went through that call, so the earlier "hit
 Claude's guess that inlining had moved it was wrong. Fixed: a keyword definition anywhere in the
 file wins, the variant shape is only the fallback, and a keyword match must end the name. Code
 links (`hrw://src`) used the same search and opened at the call too.
+
+## 2026-12-24 — Every Rumoca crate has full debug info in the window's build
+
+At Doug's breakpoint in `parse_to_syntax` the debugger showed a stack and no variables.
+`CLAUDE.md` said *"keep full debug info on all Rumoca crates"*, and nothing had kept it: Rumoca's
+workspace moved to `debug = "line-tables-only"` on 2026-09-10 (`62fb0324d`, for its test
+binaries' size), and the GPUI window, built on 2026-12-10, copied Rumoca's settings crate by crate.
+Doug: *"Do as the line already declares. And ensure that the original declaration remains. HRW is
+for my education, and full variable information at breakpoints enables me to learn more."*
+
+- **`hrw/gpui/Cargo.toml`**: all 33 Rumoca crates `debug = "full"`; optimization levels stay
+  Rumoca's. Rumoca's root workspace keeps its line tables, so its test binaries keep their budget.
+- **`tests/same_compiler.rs`** now fails when a Rumoca crate here has less than full debug info,
+  and lets the window carry more debug info than Rumoca's workspace, never less: the declaration
+  has a mechanism behind it (Decision 16).
+- **Cost, measured:** the window binary went from about 430 MB to about 1060 MB; a rebuild of the
+  window after a Rumoca change took about four minutes here.
+- **Doug's standing ruling for walk breakpoints**: the crate is built at `opt-level = 0`, done
+  without asking (`CLAUDE.md`, Debugging conventions).

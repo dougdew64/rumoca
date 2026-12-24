@@ -700,7 +700,17 @@ set inside a Rumoca phase while it processes a specimen.
 
 - Breakpoints belong in **actions** (button handlers, worker tasks), **never in the per-frame
   paint path.** Keep compile/simulate logic out of rendering code.
-- `[profile.dev.package]`: keep full debug info on all Rumoca crates.
+- `[profile.dev.package]`: keep full debug info on all Rumoca crates. **In the window's build**
+  (`hrw/gpui/Cargo.toml`, which the debugger runs), every Rumoca crate has `debug = "full"`, and
+  `tests/same_compiler.rs` fails if one has less. The line went untrue unnoticed until
+  2026-12-24 (Rumoca's workspace moved to line tables for its test binaries' size, and the window
+  copied it); Doug: *"HRW is for my education, and full variable information at breakpoints
+  enables me to learn more."* Rumoca's root workspace keeps its own line tables.
+- **WHEREVER A WALK OFFERS A BREAKPOINT, ITS CRATE IS BUILT STEPPABLE: `opt-level = 0`**, in
+  Rumoca's root `Cargo.toml` and the window's alike (they must match). Doug's standing ruling,
+  2026-12-24: *"I will decide the same way for all such breakpoint experiences in the future"*,
+  education and accuracy over build speed unless HRW becomes unusable. So do it without asking
+  when a walk first offers a breakpoint in a crate, and say so.
 - Setup, launch config and failure signatures: [`docs/setup-windows.md`](docs/setup-windows.md).
 
 **CLAUDE CANNOT SEE A DEBUG SESSION.** A stop yields no location, no stack and no values to him,

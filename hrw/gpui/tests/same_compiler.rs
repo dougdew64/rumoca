@@ -53,11 +53,58 @@ fn a_debugger_can_stop_in_every_rumoca_crate() {
         let here = ours["package"]
             .get(&name)
             .unwrap_or_else(|| panic!("Cargo.toml has no [profile.dev.package.{name}]"));
-        for key in ["debug", "opt-level"] {
-            assert_eq!(here.get(key).cloned(), of(&rumocas, key), "{name}: {key}");
+        assert_eq!(
+            here.get("opt-level").cloned(),
+            of(&rumocas, "opt-level"),
+            "{name}: opt-level"
+        );
+        // **The window may carry more debug info than Rumoca's own build, never less**
+        // (2026-12-24): the debugger runs this window, and where a walk offers a
+        // breakpoint Doug inspects the variables there, while Rumoca's own test binaries
+        // keep their line tables, under a size budget of their own.
+        let (mine, theirs) = (here.get("debug").cloned(), of(&rumocas, "debug"));
+        assert!(
+            debug_level(mine.as_ref()) >= debug_level(theirs.as_ref()),
+            "{name}: debug {mine:?} is less than Rumoca's {theirs:?}"
+        );
+        // **And every Rumoca crate has full debug info here** (`hrw/CLAUDE.md`: "keep full
+        // debug info on all Rumoca crates"), so a breakpoint shows its variables.
+        if name.starts_with("rumoca") {
+            assert_eq!(
+                debug_level(mine.as_ref()),
+                3,
+                "{name}: debug {mine:?}, not full"
+            );
         }
     }
     assert!(checked > 25, "HRW and Rumoca's crates, not {checked}");
+}
+
+/// How much debug info a Cargo `debug` setting asks for, as a rank: none, line tables,
+/// limited, full. Absent is Cargo's default for `dev`, full.
+fn debug_level(value: Option<&toml::Value>) -> u8 {
+    match value {
+        None => 3,
+        Some(toml::Value::Boolean(on)) => {
+            if *on {
+                3
+            } else {
+                0
+            }
+        }
+        Some(toml::Value::Integer(n)) => match n {
+            0 => 0,
+            1 => 2,
+            _ => 3,
+        },
+        Some(toml::Value::String(s)) => match s.as_str() {
+            "none" => 0,
+            "line-directives-only" | "line-tables-only" => 1,
+            "limited" => 2,
+            _ => 3,
+        },
+        Some(_) => 0,
+    }
 }
 
 /// VS Code builds this window with this folder's Rust. rustup chooses the toolchain by the

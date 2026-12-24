@@ -56,113 +56,116 @@ debug = "line-tables-only"
 opt-level = 2
 debug = false
 
-# **Line numbers for HRW and every Rumoca crate**, so a debugger can stop in them. In
-# their own workspace they have them already; seen from here they are dependencies, which
-# the rule above gives none, and VS Code would then show a breakpoint that never stops.
-# The levels are Rumoca's own: 0 where a phase is meant to be stepped through.
-# `tests/same_compiler.rs` fails when a crate is missing here or its level differs.
+# **Full debug info for every Rumoca crate, and line numbers for HRW**, so a debugger can
+# stop in them and, in Rumoca's code, show every variable (`hrw/CLAUDE.md`, Debugging
+# conventions: "keep full debug info on all Rumoca crates"; Doug, 2026-12-24: full variable
+# information at a breakpoint is what he learns from). Seen from here they are dependencies,
+# which the rule above gives none, and VS Code would then show a breakpoint that never stops.
+# The optimization levels are Rumoca's own: 0 where a phase is meant to be stepped through.
+# `tests/same_compiler.rs` fails when a crate is missing here, its level differs, or a Rumoca
+# crate has less than full debug info.
 [profile.dev.package.hrw]
 opt-level = 0
 debug = "line-tables-only"
 [profile.dev.package.rumoca-compile]
 opt-level = 2
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-core]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-eval-ast]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-eval-dae]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-eval-flat]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-eval-galec]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-eval-solve]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-exec-cranelift]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-exec-wasm]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-ir-ast]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-ir-dae]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-ir-flat]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-ir-galec]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-ir-solve]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-autodiff]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-codegen]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-dae]
 opt-level = 0
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-flatten]
 opt-level = 0
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-galec]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-instantiate]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-parse]
 opt-level = 0
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-resolve]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-solve]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-structural]
 opt-level = 0
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-phase-typecheck]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-sim]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-solver]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-solver-diffsol]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-solver-rk45]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-solver-velimplicit]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-tool-fmt]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-tool-lint]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 [profile.dev.package.rumoca-tool-lsp]
 opt-level = 1
-debug = "line-tables-only"
+debug = "full"
 
 # No `[patch]`: since 0.11.1 Rumoca depends on its `diffsol` fork directly, not through a
 # patch that applied only in Rumoca's workspace, so this window builds the same one
