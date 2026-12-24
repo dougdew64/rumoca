@@ -12,6 +12,7 @@ mod expressions;
 pub mod generated;
 mod grammar;
 mod helpers;
+pub mod parse_trace;
 mod recovery;
 mod references;
 mod sections;
@@ -461,7 +462,17 @@ fn parse_once_to_ast_with_string_escape_policy(
 ) -> std::result::Result<(ast::StoredDefinition, Vec<StringEscapeWarning>), Vec<ParseError>> {
     let parse_source = ParserSourceContext::new(file_name);
     let mut grammar = ModelicaGrammar::new_with_string_escape_policy(file_name, policy);
-    let parse_result = generated::modelica_parser::parse(source, file_name, &mut grammar);
+    // Inside a capture scope (`parse_trace::capture`) the same parse runs untrimmed
+    // into a recorder; outside one, as it always has.
+    let parse_result = if parse_trace::capturing() {
+        let mut recorder = parse_trace::Recorder::new(file_name);
+        let result = parse_into_observed(source, &mut recorder, file_name, &mut grammar);
+        recorder.trace.succeeded = result.is_ok();
+        parse_trace::record(recorder.trace);
+        result
+    } else {
+        generated::modelica_parser::parse(source, file_name, &mut grammar).map(|_| ())
+    };
     if let Err(parol_err) = parse_result {
         return Err(errors::convert_parol_error(
             parol_err,
@@ -475,6 +486,45 @@ fn parse_once_to_ast_with_string_escape_policy(
             span: errors::default_parse_span(parse_source.source_id),
         }]),
     }
+}
+
+/// The generated parser's lookahead depth (`MAX_K` in `generated/modelica_parser.rs`,
+/// which keeps it private). `parse_trace`'s tests check the two agree.
+pub(crate) const OBSERVED_MAX_K: usize = 3;
+
+/// **The generated `parse_into`, without `trim_parse_tree`**, so the tree builder
+/// is told of every rule and token (`parse_trace`). Trimming changes only what the
+/// builder is told: the scanner, the lookahead, the productions and the semantic
+/// actions are the generated parser's own. Kept in step with the generated
+/// function by `parse_trace`'s tests.
+fn parse_into_observed(
+    input: &str,
+    tree_builder: &mut parse_trace::Recorder,
+    file_name: &str,
+    user_actions: &mut ModelicaGrammar,
+) -> std::result::Result<(), parol_runtime::ParolError> {
+    use generated::modelica_parser::{
+        LOOKAHEAD_AUTOMATA, NON_TERMINALS, PRODUCTIONS, TERMINAL_NAMES,
+        modelica_grammar_scanner::ModelicaGrammarScanner,
+    };
+    use parol_runtime::{TokenStream, parser::LLKParser};
+    let mut llk_parser = LLKParser::new(
+        275,
+        LOOKAHEAD_AUTOMATA,
+        PRODUCTIONS,
+        TERMINAL_NAMES,
+        NON_TERMINALS,
+    );
+    let scanner = ModelicaGrammarScanner::new();
+    let mut user_actions = grammar_trait::ModelicaGrammarAuto::new(user_actions);
+    let stream = TokenStream::new(
+        input,
+        file_name,
+        scanner.scanner_impl.clone(),
+        &ModelicaGrammarScanner::match_function,
+        OBSERVED_MAX_K,
+    )?;
+    llk_parser.parse_into(tree_builder, stream, &mut user_actions)
 }
 
 fn collect_recovered_parse_errors(
