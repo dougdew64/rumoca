@@ -370,7 +370,8 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >
 > **The window is `hrw/gpui`**, a workspace of its own on stable Rust: run `cargo run --
 > <Model.mo>` from there, or VS Code's *Debug HRW (GPUI window)*. It draws what HRW computes
-> and computes nothing itself; a view's data goes in shared Rust (`hrw/src`) first.
+> and computes nothing itself; a view's data goes in shared Rust (`hrw/src`) first. **That rule
+> binds every surface, the report too: charter Decision 24, compute once, every surface only draws.**
 > `cargo run --example shot` draws any tab, `hrw://` link or `all` to a picture with no
 > screen; look at one, small and large, before telling Doug a view is ready. Bring his window
 > to a view with a `follow` list in `screenshot-request.json` (the reply has no picture on
