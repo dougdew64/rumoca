@@ -264,6 +264,33 @@ Rules particular to a stage walk:
   the project says something about the stage itself.
 - Six to nine stops.
 
+### What the first stage walk taught
+
+Night's Parse walk (`walks/HCF/Night/Night-parse-0f00a08ac0bdd24b/`, 2026-12-24) was the first
+stage walk, and Doug's verdict on finishing it is the measure for the ones after it: *"I still
+don't know how parsing works in Rumoca, but I know more than I used to. And, I feel like I could
+begin asking you questions … The main thing is that your walk explained just enough for me to
+begin asking questions. You did a good job by not explaining too much."* And: *"Your walk is not
+ideal, but it's a great first attempt upon which we can build."*
+
+**So a stage walk succeeds when it starts the questions, not when it finishes the subject.** What
+did that, and is worth keeping:
+
+- **Restraint.** Each stop explained one thing and stopped. A walk that tried to teach parsing
+  whole would have left nothing to ask.
+- **It showed Doug which fundamentals he lacks.** By naming each textbook concept once where it
+  appeared (token, grammar, derivation, LL(k), abstract syntax tree), it told him what to go and
+  read before asking about Rumoca's specifics. That is a result, not a shortfall: the reading is
+  his, the questions come after.
+- **It gave him starting points in Rumoca**: code links, two breakpoints that stopped where the
+  prose said, and one declaration followed through tokens, derivation and tree.
+- **It ended on what the stage leaves undone** (a type name still unresolved), which is where the
+  next stage's questions begin.
+
+**Still open.** Doug did not say what is not ideal; ask him before changing these rules for it.
+One improvement noted the same day and not yet made: the breakpoint stop could say that a file
+kept from an earlier compile never reaches the parser, so its breakpoint does not fire for it.
+
 ### Parse
 
 - **The stage's tree is the opened file's `StoredDefinition`.** A stop's `path` starts at it:
