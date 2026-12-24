@@ -8138,3 +8138,27 @@ need (it had half a column).
 - **The window's tests start with the walk column hidden**: most are about the source and the
   stages and were laid out with two columns; `three_columns_follow_their_dividers` and the
   walk tests show it.
+
+## 2026-12-24 — HRW never parses to colour; the source is coloured from the compile's own tree
+
+Doug hit stop 3's breakpoint on `parse_to_syntax`, and the stack was HRW's source pane colouring
+Night.mo (`source_tokens::classify` parsed the text itself, a second parse approved on
+2026-12-03 and on the roster as "colouring only"). A breakpoint in Rumoca's parser could not
+tell that parse from the compile's. Fix, chosen over a conditional breakpoint (unreliable on a
+Rust string) and over "press F5 past it" (a habit, not a fix):
+
+- **`source_tokens::colour_lines(text, tree)`** takes the compile's tree, the Parse stage's
+  value, used only when it is the tree of exactly that text (Parse's facts: not expanded, the
+  same length; `compile_report::parse_tree_of`). Without one the lexer alone colours; an
+  equation snippet, which is not a file and never parsed, always did in effect.
+- **The window shows the lexer's colours at open and Rumoca's when the page lands**
+  (`Session::accept_page` takes the page's source panel). The report colours from the tree.
+- **`the_source_is_coloured_from_the_compiles_tree`** checks the page's colours against a fresh
+  parse's, so nothing on screen changed; the roster's "colouring only" entry is gone, and no
+  production code in HRW calls the parser now.
+- **The roster checker read `pub(crate) mod tests` as production code**, so `compile_report.rs`'s
+  tests counted; it now accepts a visibility prefix.
+- The same day, `rumoca-phase-parse` became `opt-level = 0` in debug builds (both workspaces):
+  at 3, `process_component_clause` was folded into its one caller and stop 6's breakpoint never
+  stopped (confirmed: no symbol in the binary). Doug: education and accuracy over speed, so long
+  as HRW stays usable.

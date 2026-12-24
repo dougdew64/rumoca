@@ -438,8 +438,12 @@ pub fn page_data(
     // The replays (`crate::report_replay`), each where the compile recorded what it plays
     // (`replays_json` says when).
     data["replays"] = replays_json(stages, captures, followable);
+    // The compile's own tree of the source, to colour it from (HRW never parses to colour).
+    let tree = text
+        .as_deref()
+        .and_then(|text| parse_tree_of(stages, captures.parse, text));
     if let Some(text) = text.as_deref() {
-        data["source_panel"] = source_panel_json(source, text);
+        data["source_panel"] = source_panel_json(source, text, tree.as_ref());
         // *Find variable*'s first stop: each name's occurrences in that source, by
         // name resolution (`crate::source_mentions`). Absent when the compile
         // reported no resolution for the file, so the page does not claim "none".
@@ -464,6 +468,7 @@ pub fn page_data(
             captures.connection,
             stages.resolve.value.as_ref(),
             text.as_deref(),
+            tree.as_ref(),
         );
         // The tree Flatten was given (`crate::instance_tree`), from Instantiate's own
         // owner links, beside what Flatten made of it.
@@ -809,16 +814,39 @@ pub fn matrices_json(stages: &StageBundle, followable: &[String]) -> serde_json:
 }
 
 /// The source panel's data: the file's name, its lines, and their colouring
-/// (`source_tokens::colour_lines`, the colouring HRW's own source pane paints).
-pub fn source_panel_json(file: &str, text: &str) -> serde_json::Value {
+/// (`source_tokens::colour_lines`, the colouring HRW's own source pane paints), from
+/// `tree`, the compile's tree of exactly `text`, or the lexer's alone without one.
+pub fn source_panel_json(
+    file: &str,
+    text: &str,
+    tree: Option<&rumoca_ir_ast::StoredDefinition>,
+) -> serde_json::Value {
     serde_json::json!({
         "file": Path::new(file).file_name().map_or_else(
             || file.to_owned(),
             |name| name.to_string_lossy().into_owned(),
         ),
         "lines": text.lines().collect::<Vec<_>>(),
-        "colours": crate::source_tokens::colours_json(&crate::source_tokens::colour_lines(text)),
+        "colours": crate::source_tokens::colours_json(&crate::source_tokens::colour_lines(
+            text, tree,
+        )),
     })
+}
+
+/// **The compile's tree of `text`**, for colouring it: the Parse stage's value, the session's
+/// own parse, when that parse was of exactly this text. Parse's facts say so: the opened
+/// file was not rewritten before parsing, and the session's text has `text`'s length.
+/// Without the facts (a record from before 2026-12-24) there is no telling, so none.
+fn parse_tree_of(
+    stages: &StageBundle,
+    facts: Option<&crate::parse_view::ParseFacts>,
+    text: &str,
+) -> Option<rumoca_ir_ast::StoredDefinition> {
+    let opened = facts?.files.first()?;
+    if opened.expanded || opened.bytes != text.len() {
+        return None;
+    }
+    serde_json::from_value(stages.parse.value.clone()?).ok()
 }
 
 /// **Each stage's sub-view tabs** (Doug, 2026-12-04: the report takes the window's tabs,
@@ -4530,7 +4558,8 @@ pub(crate) mod tests {
         data["flatten_view"]["sets"] =
             serde_json::json!([{ "kind": "potential", "scope": "", "variables": [] }]);
         data["flatten_view"]["connects"] = serde_json::json!([{ "line": 2, "sets": [0] }]);
-        data["source_panel"] = source_panel_json("M.mo", "Real x;\n  connect(a.p, R.p);\nend M;");
+        data["source_panel"] =
+            source_panel_json("M.mo", "Real x;\n  connect(a.p, R.p);\nend M;", None);
         data["follow"]["source"] = serde_json::json!({ "x": [[1, 5, 6, null], [2, 15, 16, "R"]] });
         data["follow"]["source_note"] =
             serde_json::json!(crate::source_mentions::SOURCE_COUNT_HOVER);
@@ -4984,6 +5013,7 @@ pub(crate) mod tests {
         data["source_panel"] = source_panel_json(
             "M.mo",
             "model M\n  Real h, v;\n  der(h) = v;\n  der(v) = -g;\nend M;",
+            None,
         );
         let page = render_html(&data);
         let driver = r#"<script>
@@ -5681,7 +5711,7 @@ pub(crate) mod tests {
     )]
     fn the_divider_resizes_the_source_panel() {
         let mut data = follow_fixture();
-        data["source_panel"] = source_panel_json("M.mo", "model M\nend M;");
+        data["source_panel"] = source_panel_json("M.mo", "model M\nend M;", None);
         let page = render_html(&data);
         let driver = r#"<script>
         (async function () {
@@ -6057,8 +6087,11 @@ pub(crate) mod tests {
             settings: None,
         };
         data["simulation"] = crate::simulation_view::to_json(Some(&sim), None);
-        data["source_panel"] =
-            source_panel_json("M.mo", "model M\n  der(n) = n;\n  big = 500;\nend M;\n");
+        data["source_panel"] = source_panel_json(
+            "M.mo",
+            "model M\n  der(n) = n;\n  big = 500;\nend M;\n",
+            None,
+        );
         data
     }
 
@@ -6747,6 +6780,31 @@ pub(crate) mod tests {
         assert_eq!(
             crate::links::parse_hrw_link(link).map(|l| l.describe()),
             Some(link.trim_start_matches("hrw://").to_owned())
+        );
+    }
+
+    /// **The source is coloured from the compile's own tree, exactly as a parse of the
+    /// same text would colour it** (2026-12-24: HRW never parses to colour). The page's
+    /// source panel, built from a real compile, against the panel a fresh parse makes, line
+    /// by line, with Rumoca's own kinds in it.
+    #[test]
+    fn the_source_is_coloured_from_the_compiles_tree() {
+        let file = PathBuf::from(crate::manifest_path!("specimens", "BouncingBall.mo"));
+        let text = std::fs::read_to_string(&file).expect("the specimen");
+        let compiled = crate::compiled::Compiled::from_message(
+            crate::worker::compile_specimen(&file, Vec::new()).expect("compiles"),
+        )
+        .ok()
+        .expect("a compile");
+        let data = compiled.page_data(Some(&text), None);
+        let parsed = rumoca_phase_parse::parse_to_ast(&text, "BouncingBall.mo").expect("parses");
+        let fresh = source_panel_json("BouncingBall.mo", &text, Some(&parsed));
+        assert_eq!(data["source_panel"]["colours"], fresh["colours"]);
+        // Rumoca's kinds are there, not only the lexer's: `der` is its keyword.
+        let lexer_only = source_panel_json("BouncingBall.mo", &text, None);
+        assert_ne!(
+            data["source_panel"]["colours"], lexer_only["colours"],
+            "the compile's tree adds Rumoca's colours to the lexer's"
         );
     }
 

@@ -31,8 +31,8 @@ pub struct LineToken {
 /// would be wasteful, and the source does not change while it is displayed.
 pub struct SourceHighlight {
     lines: Vec<Vec<LineToken>>,
-    /// The colouring every source view paints (`crate::source_tokens::colour_lines`):
-    /// Rumoca's semantic tokens over the lexer. Empty from [`Self::lexed`].
+    /// The colouring every source view paints (`crate::source_tokens::colour_lines`), here
+    /// the lexer's alone: no tree of the compile's is at hand. Empty from [`Self::lexed`].
     colours: Vec<Vec<crate::source_tokens::ColourSpan>>,
 }
 
@@ -44,7 +44,7 @@ impl SourceHighlight {
     /// `text.lines().enumerate()` without an off-by-one.
     pub fn new(source: &str) -> Self {
         let mut highlight = Self::lexed(source);
-        highlight.colours = crate::source_tokens::colour_lines(source);
+        highlight.colours = crate::source_tokens::colour_lines(source, None);
         highlight
     }
 

@@ -10938,12 +10938,6 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "not a phase: a capture scope around registration's own `update_document`, \
              recording the session's parse as it runs (the token and derivation diagrams)",
         ),
-        (
-            "src/source_tokens.rs",
-            "rumoca_phase_parse::parse_to_ast(",
-            "colouring only: Rumoca's semantic tokens need the shown text's syntax tree \
-             (Doug approved the extra parse, 2026-12-03); no tab presents it as a stage",
-        ),
     ];
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let mut found: Vec<(String, String)> = Vec::new();
@@ -11101,9 +11095,17 @@ fn production_lines(text: &str) -> Vec<&str> {
             continue;
         }
         let trimmed = line.trim_start();
+        // A test module, whatever its visibility: `compile_report.rs` declares
+        // `pub(crate) mod tests`, which read as production code until 2026-12-24.
+        let is_module = |line: &str| {
+            let line = line.trim_start();
+            let line = line.strip_prefix("pub(crate) ").unwrap_or(line);
+            let line = line.strip_prefix("pub ").unwrap_or(line);
+            line.starts_with("mod ")
+        };
         if trimmed.starts_with("#[cfg(test)]")
             && let Some(next) = lines.peek()
-            && next.trim_start().starts_with("mod ")
+            && is_module(next)
             && next.trim_end().ends_with('{')
         {
             let next = lines.next().unwrap_or_default();

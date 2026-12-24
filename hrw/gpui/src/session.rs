@@ -248,9 +248,13 @@ impl Session {
         }
     }
 
+    /// Show a file's text at once, coloured by HRW's lexer: Rumoca's colours come from the
+    /// compile's own tree of it, which arrives with the page ([`Self::accept_page`]). HRW
+    /// never parses to colour (2026-12-24), so a breakpoint in Rumoca's parser stops only
+    /// in the compile's parse.
     fn show_source(&mut self, name: &str, text: String) {
         self.source = Some(Ok(Arc::new(hrw::compile_report::source_panel_json(
-            name, &text,
+            name, &text, None,
         ))));
         self.source_text = Some(text);
     }
@@ -439,6 +443,17 @@ impl Session {
     pub fn accept_page(&mut self, of: &Arc<Compiled>, page: Value) -> bool {
         let current = self.compiled.as_ref().is_some_and(|c| Arc::ptr_eq(c, of));
         if current {
+            // The page colours the same text from the compile's tree: its colours replace
+            // the lexer's, line for line. The panel keeps its own file name (a library
+            // model's page names the model, not its declaring file).
+            if let (Some(Ok(shown)), Some(colours)) =
+                (&self.source, page["source_panel"].get("colours"))
+                && shown["lines"] == page["source_panel"]["lines"]
+            {
+                let mut panel = Value::clone(shown);
+                panel["colours"] = colours.clone();
+                self.source = Some(Ok(Arc::new(panel)));
+            }
             self.page = Some(Arc::new(page));
         }
         current

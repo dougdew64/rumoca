@@ -235,13 +235,13 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**86 modules, 89,094 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**86 modules, 89,185 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 11,378 |
+| `worker/tests.rs` | 11,380 |
 | `worker.rs` | 7,683 |
-| `compile_report.rs` | 6,829 |
+| `compile_report.rs` | 6,887 |
 | `bridge.rs` | 5,289 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
@@ -257,7 +257,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `walk_marks.rs` | 1,162 |
 | `tree_facts.rs` | 1,148 |
 | `parse_view.rs` | 1,105 |
-| `flatten_view.rs` | 1,082 |
+| `flatten_view.rs` | 1,102 |
 | `incidence_view.rs` | 1,077 |
 | `reduction_view.rs` | 1,033 |
 | `links.rs` | 1,005 |
@@ -286,10 +286,10 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `promote.rs` | 558 |
 | `report_plot.rs` | 536 |
 | `simplify_view.rs` | 536 |
+| `source_tokens.rs` | 525 |
 | `finding.rs` | 524 |
 | `source_view.rs` | 522 |
 | `pre_lowering_anim.rs` | 518 |
-| `source_tokens.rs` | 515 |
 | `instance_tree.rs` | 480 |
 | `stage_view.rs` | 470 |
 | `index_reduction_view.rs` | 468 |
@@ -305,7 +305,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `colors.rs` | 365 |
 | `gate_policy.rs` | 344 |
 | `error_blocks.rs` | 343 |
-| `equation_sheet_view.rs` | 331 |
+| `equation_sheet_view.rs` | 332 |
 | `models.rs` | 317 |
 | `machine_policy.rs` | 311 |
 | `equation_text.rs` | 301 |
@@ -325,5 +325,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 15 |
-| **total** | **89,094** |
+| **total** | **89,185** |
 <!-- END GENERATED module-sizes -->

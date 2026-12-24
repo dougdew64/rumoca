@@ -143,6 +143,7 @@ pub fn build(
     frames: &[ConnectionFrame],
     resolve: Option<&Value>,
     source_text: Option<&str>,
+    source_tree: Option<&rumoca_ir_ast::StoredDefinition>,
 ) -> FlattenView {
     let sets: Vec<ConnectionSet> = frames
         .iter()
@@ -192,7 +193,7 @@ pub fn build(
         sets,
         connects,
         source: source_text.map(|t| t.lines().map(str::to_owned).collect()),
-        source_colours: source_text.map(crate::source_tokens::colour_lines),
+        source_colours: source_text.map(|t| crate::source_tokens::colour_lines(t, source_tree)),
         tree: None,
     }
 }
@@ -707,7 +708,13 @@ mod tests {
             }),
         ];
         let resolve = json!({ "equations": [connect(&["src", "p"], &["R", "p"], 30)] });
-        let view = build(&flatten, &frames, Some(&resolve), Some("model M\nend M;"));
+        let view = build(
+            &flatten,
+            &frames,
+            Some(&resolve),
+            Some("model M\nend M;"),
+            None,
+        );
 
         assert_eq!(view.equations[0].text, "0 = R.v - R.p.v");
         assert_eq!(
@@ -778,6 +785,7 @@ mod tests {
             &frames,
             Some(&resolve),
             Some("model M\n  // parts\n  connect(src.p, R.p);\nend M;"),
+            None,
         );
         let text = "model M\n  // parts\n  connect(src.p, R.p);\nend M;";
         let page = format!(
@@ -785,7 +793,7 @@ mod tests {
              <script type=\"application/json\" id=\"d\">{}</script><script type=\"application/json\" id=\"p\">{}</script>\
              <script>{}</script><script>{FLATTEN_VIEW_JS}</script></body></html>",
             view.to_json().to_string().replace('<', "\\u003c"),
-            crate::compile_report::source_panel_json("M.mo", text),
+            crate::compile_report::source_panel_json("M.mo", text, None),
             crate::report_source::SOURCE_PANEL_JS,
         );
         // The view and the page's source panel together, wired as the report wires them.
@@ -978,7 +986,7 @@ mod tests {
             },
             "disabled_components": ["R.heatPort"]
         });
-        let mut view = build(&flatten, &[], None, Some("model M\nend M;"));
+        let mut view = build(&flatten, &[], None, Some("model M\nend M;"), None);
         view.tree = crate::instance_tree::build(&instantiate, Some(&flatten), "M");
         format!(
             "<!doctype html><html><head><style>{FLATTEN_VIEW_CSS}</style></head><body><div id=\"v\"></div>\
@@ -989,17 +997,28 @@ mod tests {
     }
 
     /// **The pages colour a source exactly as HRW's source pane does**: both take
-    /// `source_tokens::colour_lines`, checked line by line on a real specimen file.
+    /// `source_tokens::colour_lines` with the compile's tree (here a parse of the same
+    /// text, made by the test), checked line by line on a real specimen file against the
+    /// source panel the window draws.
     #[test]
     fn the_pages_colour_as_hrws_source_pane_does() {
         let text = include_str!("../specimens/Drivetrain.mo");
-        let view = build(&json!({ "equations": [] }), &[], None, Some(text));
-        let pane = crate::source_view::SourceHighlight::new(text);
+        let tree = rumoca_phase_parse::parse_to_ast(text, "Drivetrain.mo").expect("parses");
+        let view = build(
+            &json!({ "equations": [] }),
+            &[],
+            None,
+            Some(text),
+            Some(&tree),
+        );
+        let panel = crate::compile_report::source_panel_json("Drivetrain.mo", text, Some(&tree));
         let colours = view.source_colours.expect("a source has colours");
         assert_eq!(colours.len(), text.lines().count());
-        for (i, line) in colours.iter().enumerate() {
-            assert_eq!(line.as_slice(), pane.colours(i), "line {}", i + 1);
-        }
+        assert_eq!(
+            crate::source_tokens::colours_json(&colours),
+            panel["colours"],
+            "the Flatten view and the source panel colour alike"
+        );
         assert!(
             colours
                 .iter()
@@ -1024,7 +1043,7 @@ mod tests {
                 "R.R": { "variability": { "Parameter": { "text": "parameter" } } }
             }
         });
-        let view = build(&flatten, &[], None, None);
+        let view = build(&flatten, &[], None, None, None);
         let e = &view.equations[0];
         assert_eq!(e.text, "0 = R.v - (R.R + time)");
         let kinds: Vec<(&str, SemanticKind)> = e
@@ -1066,6 +1085,7 @@ mod tests {
             &json!({ "equations": [{ "residual": { "Nonsense": 1 }, "origin": { "Reinit": { "state": "x" } } }] }),
             &[],
             Some(&json!({ "equations": [c] })),
+            None,
             None,
         );
         assert!(view.connects.is_empty());

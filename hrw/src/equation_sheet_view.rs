@@ -181,7 +181,8 @@ pub(crate) fn sheet_json(
                         "index": eq.index,
                         "text": eq.text,
                         "colours": crate::source_tokens::colours_json(
-                            &crate::source_tokens::colour_lines(&eq.text)
+                            // A snippet, not a file: the lexer colours it.
+                            &crate::source_tokens::colour_lines(&eq.text, None)
                         )[0].clone(),
                         "hover": equation_hover(eq),
                         "source_lines": eq.source_lines,
@@ -190,7 +191,7 @@ pub(crate) fn sheet_json(
                             "row": row,
                             "text": text,
                             "colours": crate::source_tokens::colours_json(
-                                &crate::source_tokens::colour_lines(text)
+                                &crate::source_tokens::colour_lines(text, None)
                             )[0].clone(),
                         })),
                     })

@@ -2,8 +2,8 @@
 //!
 //! One function, [`classify`], used by every source view: the source panel's colours
 //! (`colour_lines`, which the window and the report both draw) and the report's
-//! side-by-side Flatten view. It parses the text with Rumoca's parser
-//! and asks Rumoca's language server for its semantic tokens
+//! side-by-side Flatten view. It takes **the compile's own tree of the text** (the Parse
+//! stage's, the session's parse) and asks Rumoca's language server for its semantic tokens
 //! (`rumoca_tool_lsp::handle_semantic_tokens`, the code the Rumoca VS Code extension
 //! colours Modelica with), so HRW colours Modelica exactly as Rumoca's editor does
 //! (Doug, 2026-12-03: one computation, every view).
@@ -25,7 +25,10 @@
 //! HRW needs no dependency on the `lsp-types` crate. The kinds come from Rumoca's own
 //! legend (`get_semantic_token_legend`), by name.
 //!
-//! A text that does not parse gets no tokens, and the views fall back to HRW's lexer
+//! **HRW never parses to colour** (Doug, 2026-12-24). Until then `classify` parsed the
+//! text itself, a second parse beside the compile's, and a breakpoint in Rumoca's parser
+//! stopped in HRW's colouring before the compile's parse. A text with no tree of its own
+//! from the compile (before the compile lands, an equation snippet) gets HRW's lexer
 //! colouring (`modelica_lex`), which needs no parse.
 
 use serde_json::{Value, json};
@@ -119,12 +122,10 @@ pub struct SemanticSpan {
     pub kind: SemanticKind,
 }
 
-/// Rumoca's colouring of `text`, line by line, or nothing if it does not parse.
-pub fn classify(text: &str) -> Vec<SemanticSpan> {
-    let Ok(ast) = rumoca_phase_parse::parse_to_ast(text, "<source view>") else {
-        return Vec::new();
-    };
-    let Some(result) = rumoca_tool_lsp::handle_semantic_tokens(&ast, text) else {
+/// Rumoca's colouring of `text`, line by line, from `tree`, the compile's tree of exactly
+/// that text.
+pub fn classify(tree: &rumoca_ir_ast::StoredDefinition, text: &str) -> Vec<SemanticSpan> {
+    let Some(result) = rumoca_tool_lsp::handle_semantic_tokens(tree, text) else {
         return Vec::new();
     };
     let legend: Vec<Option<SemanticKind>> =
@@ -213,8 +214,13 @@ pub struct ColourSpan {
 /// lexer cannot (a type from a component, `der` as an operator keyword). One list per
 /// [`str::lines`] line; runs the lexer leaves uncoloured (identifiers, operators,
 /// whitespace) are absent and take the default colour.
-pub fn colour_lines(text: &str) -> Vec<Vec<ColourSpan>> {
-    let semantic = classify(text);
+///
+/// `tree` is the compile's tree of exactly `text`; without one, the lexer alone colours.
+pub fn colour_lines(
+    text: &str,
+    tree: Option<&rumoca_ir_ast::StoredDefinition>,
+) -> Vec<Vec<ColourSpan>> {
+    let semantic = tree.map(|tree| classify(tree, text)).unwrap_or_default();
     let lexed = crate::source_view::SourceHighlight::lexed(text);
     text.lines()
         .enumerate()
@@ -378,6 +384,11 @@ pub fn page_css() -> String {
 mod tests {
     use super::*;
 
+    /// A tree of `text`, as the compile would have made it (a test may parse).
+    fn tree(text: &str) -> rumoca_ir_ast::StoredDefinition {
+        rumoca_phase_parse::parse_to_ast(text, "t.mo").expect("parses")
+    }
+
     /// **Rumoca's classifier, by grammar**: in a declaration the type name is a type
     /// (or class) and the component is a variable, a parameter by its prefix; keywords,
     /// comments, strings and numbers are theirs. A name used in an equation is a
@@ -385,7 +396,7 @@ mod tests {
     #[test]
     fn rumoca_colours_by_grammar() {
         let text = "model M \"doc\"\n  // a comment\n  parameter Real k = 2;\n  Real x;\nequation\n  der(x) = -k*x;\nend M;\n";
-        let spans = classify(text);
+        let spans = classify(&tree(text), text);
         let lines: Vec<&str> = text.lines().collect();
         let kind_of = |line: usize, word: &str| -> Option<SemanticKind> {
             let at = lines[line].find(word)?;
@@ -418,7 +429,6 @@ mod tests {
             Some(SemanticKind::Variable),
             "a USE of the parameter is a variable: Rumoca's classifier does not resolve names"
         );
-        assert!(classify("model broken (").is_empty(), "no parse, no tokens");
     }
 
     /// **The merged colouring: Rumoca over the lexer.** The comment and the description
@@ -428,7 +438,7 @@ mod tests {
     fn colour_lines_lays_rumoca_over_the_lexer() {
         let text = "model M \"doc\"\n  // a comment\n  parameter Real k = 2;\nequation\n  der(k) = 0;\nend M;\n";
         let lines: Vec<&str> = text.lines().collect();
-        let colours = colour_lines(text);
+        let colours = colour_lines(text, Some(&tree(text)));
         assert_eq!(colours.len(), lines.len());
         let at = |line: usize, word: &str| -> Option<SemanticKind> {
             let byte = lines[line].find(word)?;
@@ -465,8 +475,8 @@ mod tests {
             "// a comment",
             "one joined run"
         );
-        // A text that does not parse still colours, from the lexer alone.
-        let broken = colour_lines("model broken ( // note");
+        // Without the compile's tree, the lexer alone colours, and parses nothing.
+        let broken = colour_lines("model broken ( // note", None);
         assert!(broken[0].iter().any(|s| s.kind == SemanticKind::Comment));
     }
 

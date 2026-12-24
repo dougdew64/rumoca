@@ -4399,7 +4399,7 @@ fn colours_land_on_the_right_letters() {
     let covered: Vec<&str> = colours.iter().map(|(r, _)| &text[r.clone()]).collect();
     assert_eq!(covered, ["Real"]);
     // And HRW's own colouring of a real line agrees about the units.
-    let panel = hrw::compile_report::source_panel_json("m.mo", "model é𝛼 end;");
+    let panel = hrw::compile_report::source_panel_json("m.mo", "model é𝛼 end;", None);
     let (text, colours) = hrw_gpui::window::coloured(line_of(&panel), &panel["colours"][0]);
     for (range, _) in colours {
         assert!(text.get(range).is_some(), "a range between letters");
