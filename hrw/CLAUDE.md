@@ -88,445 +88,232 @@ how he learns, which nothing else in this repository carries. The short form:
 
 ## The rules
 
+*Each rule says what it binds and what it does not. The incidents that produced them are in
+`DECISIONS.md`, 2026-12-23 (night), "the history moved out of CLAUDE.md's rules", and in the
+dated entries it points to.*
+
+### Accuracy
+
 **ACCURACY IS THE PRECONDITION OF EDUCATION AND OUTRANKS EVERYTHING** — features, polish,
 performance, and the cost of a change to the Rumoca crates. **This is charter Decision 7 and only
-the charter states it**; read it there rather than any summary. What follows here is operational:
-what the charter does *not* say.
+the charter states it**; what follows is operational.
 
 **A STAGE'S OUTCOME IS A CLAIM TOO: `Outcome::Failed` means "the pipeline stopped here", so at most
-ONE stage per compile may carry it.** Four sites once painted whole runs of stages `Failed` for a
-single stop; `the_corpus_outcome_matrix_is_unchanged` pins it now.
+ONE stage per compile may carry it.** `the_corpus_outcome_matrix_is_unchanged` pins it.
 
 **"REPLAY" MEANS THREE THINGS AND ONLY ONE IS FORBIDDEN — judge by where the frames came from,
-never by the word.** **Playback** of frames recorded during the real compile is the animation
-feature and is **correct** (`worker::StructuralFrames` and the other recorded frames, drawn through `playback::Animated`). **A live debug session** genuinely re-runs a phase
-because that is what was asked for (`live_debug::LiveKind::Reduction`, run by `gpui/src/window/debug.rs`) and must not be "fixed".
-**Re-execution presented as the compile** is the fiction, and it is gone. *(Twice this has
-threatened a working feature: a session reads "the reduction replay" in a lab and either deletes
-something correct or — the silent case — concludes the fictions were dealt with and stops looking.)*
+never by the word.**
 
-**AND A THIRD WAY A LIVE PATH CAN GO, WHICH IS NEITHER OF THOSE — the phase it re-ran stops
-existing.** This rule named the PreLowering live-debug variant as its example of the legitimate kind
-until 2026-11-03, when that variant was deleted, and `qualified_citations_resolve` caught the dead
-pointer — which is why the name appears here in plain text: it is history, not something to follow.
-**Read that deletion as the narrow thing it was**: `pre()` lowering's live path re-ran
-`to_dae_with_options_traced`, which 0.10.0 does not have, and no seam inside `Dae::construct`
-exists to replace it — so there was no session to offer, and a Debug button that arms a breakpoint
-and reports nothing is a false affordance. **It is not a precedent for the surviving four**, each of
-which re-runs a phase that still exists and must not be "fixed". `docs/tech-debt.md` carries the
-account, and a test in egui's window (deleted 2026-12-11) is what forced the choice rather than
-leaving a stub.
+- **Playback** of frames recorded during the real compile is the animation feature and is
+  **correct** (`worker::StructuralFrames` and the other recorded frames, drawn through
+  `playback::Animated`).
+- **A live debug session** genuinely re-runs a phase because that is what was asked for
+  (`live_debug::LiveKind::Reduction`, run by `gpui/src/window/debug.rs`). It is legitimate and must
+  not be "fixed".
+- **Re-execution presented as the compile** is the fiction, and it is gone.
 
-**AND THE FOURTH WAY, WHICH IS THE ONE TO REACH FOR FIRST: INSTRUMENT RUMOCA INSTEAD OF DELETING
-THE PATH** *(2026-11-04)*. `live_debug::LiveKind::Reduction` (egui's `PendingLiveDebug::Reduction` then) — the example named two paragraphs up as
-the legitimate kind — spent a day in **exactly the state PreLowering had been in**: `start_live`
-returning `None` unconditionally, a Debug button arming a breakpoint and reporting nothing. The
-PreLowering precedent fits it perfectly and the conclusion would have been wrong. `watch_prepare_for_solve`
-now exists in `rumoca-phase-structural` (additive, observation-only, one trait and one function),
-and the path is real.
+**When a live path stops working, ask "can a seam exist?" before deleting it.** If the seam is
+merely private, **instrument Rumoca** — `watch_prepare_for_solve` in `rumoca-phase-structural` is
+the worked example, and it is the move to reach for first. Delete the path only when no seam can
+exist (the PreLowering live path, deleted 2026-11-03, re-ran a phase 0.10.0 removed, with no point
+inside `Dae::construct` to stand at). From the HRW side the two look identical, so check which you
+have. A Debug button that arms a breakpoint and reports nothing is a false affordance either way.
 
-**So the test is not "does the phase still exist" but "can a seam exist".** PreLowering had none —
-no point inside `Dae::construct` to stand at. Reduction's was merely *private*, which is a
-different fact wearing the same symptom, and the workspace `CLAUDE.md` prices that trade already:
-*"it is much better to defend a rumoca api change to the repo maintainers than to defend
-replays."* **Check which of the two you have before applying the deletion precedent**, because
-from the HRW side they look identical.
-
-**A LARGE GREEN RESULT COVERS THE TERRITORY IT MEASURED AND NO MORE, WHILE THE CONFIDENCE IT
-PRODUCES DOES NOT KNOW THAT.** 2,614 green fidelity rows could not have caught one of the fictions,
-because every check asked about a **noun** and every fiction was a **verb**. **And 2026-09-01 added
-a second instance: the FULL gate passed — 915 tests — while `CLAUDE.md` carried five broken links
-to a directory the rename had moved.** Nothing resolves this file's markdown links. **Before citing
-a green run as evidence, say what it measured.**
-
-**AND A THIRD KIND, 2026-09-02, WHICH IS NOT "THE CHECK DID NOT RUN" BUT "NO CHECK COULD HAVE
-EXISTED": NOTHING COMPARES A LABEL AGAINST ITS MEANING.** `events_to_json` published Rumoca's
-`synthetic_root_conditions` as `zero_crossing_conditions`, so `BouncingBall` showed **0** — a
-bouncing ball apparently detecting no contact. **Every value was correct for three weeks.** The
-fidelity sweep compares structures, the notebook check compares values, and both were right; the
-defect lived entirely in a name. It reached three labs and an `upstream-issues.md` entry written to
-be filed before Doug said *"accuracy is a requirement, verify."*
+**A LARGE GREEN RESULT COVERS THE TERRITORY IT MEASURED AND NO MORE.** A check that asks about a
+noun cannot catch a wrong verb, a passing gate does not resolve this file's links, and nothing
+compares a label against its meaning. **Before citing a green run as evidence, say what it
+measured.**
 
 **So when HRW renames a field it read from Rumoca, that rename is a CLAIM** — and the cheapest
-defence is not to make one. **Publish Rumoca's own names**; where a friendlier label is genuinely
-wanted, put it in the prose beside the value, never in place of it.
+defence is not to make one. **Publish Rumoca's own names**; where a friendlier label is wanted,
+put it in the prose beside the value, never in place of it.
 
+**When accuracy needs a Rumoca change, the change is the cheap option.** The gates, commit split,
+dependency rule and rebase triggers are procedure ([`docs/running-things.md`](docs/running-things.md),
+*Touching a Rumoca crate*); that instrumentation stays additive, observation-only and upstreamable
+is settled by the workspace-root `CLAUDE.md` and [`docs/upstream-strategy.md`](docs/upstream-strategy.md).
 
-**When accuracy needs a Rumoca change, the change is the cheap option** — see *a quality bar can
-become a discouragement*, below, which carries the account.
+**A QUALITY BAR CAN BECOME A DISCOURAGEMENT, and the fix is to price it out loud.** A rule shapes
+behaviour by making one option feel illegitimate, whatever it says. Doug priced the
+instrumentation checklist: *"it is much better to defend a rumoca api change to the repo
+maintainers than to defend replays."*
 
-**The gates, commit split, dependency rule and rebase triggers are procedure** —
-[`docs/running-things.md`](docs/running-things.md), *Touching a Rumoca crate*. **That instrumentation
-must stay additive, observation-only and upstreamable is settled** by the workspace-root `CLAUDE.md`
-and [`docs/upstream-strategy.md`](docs/upstream-strategy.md); do not restate it here.
-
-**WHEN YOU WRITE A MEMORY, NAME WHERE IT BELONGS IN THE REPO — and charter Decision 11 answers
-that**: Doug's decisions to the charter, Claude's craft here, procedure to `running-things.md`,
-history to `DECISIONS.md`. **If a fact has no home in the repository, that is the finding.**
-
-**The memory store does not survive a clone.** It lives outside the repo, keyed to the project's
-filesystem *path*, so a different machine **or a different clone path** loses all of it — and Doug
-switches machines twice a week. **Writing a memory feels like recording something**; the write
-succeeds, and the loss happens later, on a machine where nobody is looking.
+### Reporters and what Claude can verify
 
 **THE MUST-FIRE RULE.** Any code whose job is to *report* something gets a test proving it
 reports; **silence must be a failure, never a pass.** Its absence makes a change incomplete.
-All seven silent bugs of 2026-08-01 were observers that looked like they worked: a dead column,
-an array argument collapsed by `powershell -File`, an `eprintln!` swallowed by HRW's own
-fd-level `OutputCapture`, a rate limiter gating its own first fire, an announcement silent when
-work was pending by absence. `fidelity.rs` had this discipline
-(`each_invariant_catches_its_own_violation`); the tooling around it did not.
+**"Reporter" includes a pane** (a new pane that reports ships with a headless test: a partial
+report leaves no gap where the missing part was) **and a document that cites** (an unresolved
+citation is silence passing). Expect the noun to widen again. The window's tests
+(`gpui/tests/window.rs`) find drawn elements by name and click them; `gpui/examples/shot.rs` draws
+any view to a picture.
 
-**"REPORTER" HAS WIDENED TWICE, AND THE SECOND TIME WAS 2026-09-01.** It began as *code*, then the
-Context Bar showed that **a pane is a reporter**. Then a **document** proved to be one: `CLAUDE.md`
-carried five broken links through a FULL gate because nothing resolves this file's markdown links,
-while `fixture_lab_links_all_resolve` covered the labs (deleted with them, 2026-12-23). **A document that cites is reporting, and an
-unresolved citation is silence passing.** Expect the noun to widen again rather than treating the
-current list as the boundary.
+**A WRONG NEGATIVE IS THE ERROR NOBODY CATCHES, because acting on it means not looking.**
 
-**A PANE IS A REPORTER TOO, so a new pane that reports something ships with a headless
-test** (added 2026-08-01). The Context Bar showed three true things and silently omitted a
-fourth — the background — for weeks, because **a partial report leaves no gap where the
-missing part was**: everything on screen was correct. Doug caught it; nothing could have.
-The window's tests (`gpui/tests/window.rs`) find drawn elements by name and click them;
-`gpui/examples/shot.rs` draws any view to a picture. **Not growing the debt is free.**
+- Before a null result becomes "this cannot be tested", check whether every probe was aimed at the
+  same level (the pixels versus the panes).
+- **A filtered grep is a claim that the thing you seek and the word you chose share a line**, which
+  for a binding is usually false. Grep the symbol alone and read the hits, or read the file.
 
-**WHEN A NULL RESULT IS ABOUT TO BECOME "THIS CANNOT BE TESTED", CHECK WHETHER EVERY PROBE WAS
-AIMED AT THE SAME LEVEL.** Three null results inside one widget became a property of the widget and
-stopped anyone looking for eight days; a claim about the **pixels** was read as a claim about the
-**panes**, and egui's `matrix_panes.rs` had six tests available the whole time it was filed as untestable.
-**A wrong *negative* is the error nobody catches, because acting on it means not looking.**
+**WHAT ONLY THE SCREEN CAN SHOW, CLAUDE CANNOT VERIFY.** A clipped child is still found by a test
+that looks elements up. Look at a picture (`shot`) as well, and **where only the screen can show
+it, Doug's report is the verification.**
 
-**AND THE CHEAPEST DRESS IT WEARS IS A FILTERED GREP** *(2026-09-04)*. Claude reported that the
-simulation plot did not honour the follow, from `grep "tracked" | grep -iE "plot|sim"` — which
-demands both terms on **one line**. The feature was there and had been: the binding is `let
-tracked = self.tracked_identifier;`, carrying neither word, and the empty result read as absence.
-Doug had nothing followed at the time, so the screen agreed. **A second filter is a claim that
-the thing you seek and the word you chose share a line**, which for a binding is usually false —
-so grep the symbol alone and read the hits, or grep the file.
+- **Mine his report for its constraining noun before reaching for a mechanism** — an offset, a
+  colour, a width, an order. He describes the symptom from the only vantage point that can see it.
+- **Measure the unit he is describing.** A green measurement of a sibling artifact (the committed
+  notebook instead of the file the pane is fed, what was requested instead of what exists, a link
+  that resolves instead of one that works) is the most convincing way to be wrong. Name the
+  artifact and the unit before believing the number.
+- **Say which parts of a report are test-verified and which are only reasoned.**
 
-**A STANDING LIMIT ON WHAT CLAUDE CAN VERIFY AT ALL.** In the egui window two layout defects were
-**reported by Doug, not caught by a test**: a clipped child is still found by a test that looks
-elements up, so a widget can be correct to the test and wrong on the screen. Look at a picture
-(`shot`) as well, and **where only the screen can show it, his report *is* the verification.**
-
-**SO MINE THE REPORT FOR ITS CONSTRAINING NOUN BEFORE REACHING FOR A MECHANISM** *(2026-09-04)*.
-An autoplay flash was chased through a plausible and interesting cause — two document halves
-colliding on egui ids, which egui turns out not to warn about — and cost a commit that had to say
-outright it had not fixed the reported thing. Doug's next sentence contained the answer: *"a
-different scroll position being temporarily rendered."* **A pane showing the wrong OFFSET is a far
-smaller hypothesis space than a pane rendering wrongly**, and once that was the subject the
-diagnosis took one read. Ask what noun he named — an offset, a colour, a width, an order — and
-start there, because he is describing the symptom from the only vantage point that can see it.
-
-**AND MEASURE THE UNIT HE IS DESCRIBING, WHICH IS THE MOST REPEATED MISTAKE OF 2026-09-04 —
-four times in one day.** Each was a true measurement of the wrong thing, reported as if it
-settled his question: an Answer's claim checked against the committed notebook rather than
-`.hrw-bridge/stages/`, the file the pane is actually fed; `frameCount` reporting what was
-*requested* of the debug adapter rather than what *exists*; pointers verified to **resolve** in
-the IR and reported as though that settled whether clicking them **does** anything; and
-multi-link lines counted in the *source* when he was describing lines as *rendered*. **A green
-measurement of a sibling artifact is the most convincing way to be wrong here**, because
-nothing in it is false. Name the artifact and the unit before believing the number.
-
-**It is the same boundary as *effectiveness is Doug's*, reached from the tooling side rather than
-the pedagogical one.** Expect it wherever the question is *what did it look like* rather than *what
-did it contain* — layout, legibility, whether an animation reads as a search. **Say which parts of
-a report are test-verified and which are only reasoned**, rather than letting a green run imply
-more than it measured.
-
+### Writing rules, and keeping them true
 
 **A RULE IS ALSO A CLAIM ABOUT ITS SCOPE, and stating what it does NOT forbid costs one clause.**
-This is the repository's most frequent failure — a statement true in one domain, applied in a wider
-one — and every instance would have been safe with one such sentence. The template is proven:
-*"REPLAY means two things, and only one is forbidden"* was written precisely so a later session
-would not delete a working feature.
+A statement true in one domain, applied in a wider one, is this repository's most frequent
+failure. **And a policy blocking something obviously valuable and zero-risk is evidence about the
+POLICY**: stop and re-read the rule before abandoning the move.
 
-**And the interpretive half, for when a rule is already written badly: a policy blocking something
-obviously valuable and zero-risk is evidence about the POLICY, not about the action.** Stop and
-re-read the rule before abandoning the move.
+**ONE HOME PER FACT.** The rules do not conflict; copies of them fall out of date.
 
-**A QUALITY BAR CAN BECOME A DISCOURAGEMENT, and the fix is to price it out loud.** A rule shapes
-behaviour by making one option feel illegitimate, whatever it says — the Rumoca instrumentation
-checklist did it for weeks, until Doug priced it: *"it is much better to defend a rumoca api change
-to the repo maintainers than to defend replays."* The work landed in two days. **It was unpriced,
-not difficult.**
+- **Compress by de-duplication, never truncation.** A rule's single statement keeps its scope and
+  its non-forbiddings; what goes is its second copy.
+- **An actor may state what it must do; it may not restate why the rule is what it is.**
+- **Counting mentions overstates duplication**; only reading finds it.
+- **A duplicate is most often born while removing one**: when prose is moved, the move is always a
+  pointer, never a restatement.
+- **A checker retires the prose it replaces**: one sentence here and a pointer at the test, whose
+  doc comment carries the reasoning. **Open the test and check that it carries the account before
+  shrinking the prose**, or this rule deletes the only copy.
+- The forcing function is a report, not a failing test (the limits in
+  [`docs/reading-budgets.txt`](docs/reading-budgets.txt), watched by `examples/doc_report`), and a
+  pointer must resolve (`doc_citations::qualified_citations_resolve`).
 
-
-**INSERT A TEST AFTER A FUNCTION'S CLOSING BRACE, never before its `fn` line** — anything placed
-between a doc comment and its item is adopted by the wrong one, and the old function silently
-stops being a test. The history and the mechanism are on
-`doc_citations::no_function_has_two_test_attributes`, which catches it (its companion ratchet,
-`no_doc_block_gains_a_second_summary`, was retired 2026-11-08).
-
-**BITTEN EIGHT TIMES, FIVE OF THEM ON 2026-09-04 ALONE — so the rule is not the gap, the ANCHOR
-is.** Every instance came from anchoring an edit on the text being inserted *before*: `#[test]`,
-or the `fn` line. Both sit **below** the neighbour's doc comment, so matching them puts the new
-item inside it. **Anchor on the preceding item's closing brace instead** — `    }` plus the blank
-line — which is the one position that cannot be inside anything. The checkers catch it every
-time, so the cost is a red gate rather than a silent defect; it is still five gate runs.
-
-**A CHECKER RETIRES THE PROSE IT REPLACES** *(2026-08-22)*. When a rule becomes a test, the prose
-here shrinks to **one sentence and a pointer at the test** — the reasoning belongs on that test's
-doc comment, beside the code enforcing it, where it cannot drift. This paragraph paid for itself
-that way: `no_function_has_two_test_attributes` and `claims_of_absence_are_still_true` already
-carried their histories, so the copies here became pointers.
-
-**OPEN THE TEST AND CHECK THAT IT ACTUALLY CARRIES THE ACCOUNT BEFORE SHRINKING THE PROSE**
-*(2026-09-01)*. A named test is not evidence that the reasoning lives there. Must-fire's account was
-nearly deleted on that assumption, and
-`each_invariant_catches_its_own_violation`'s doc comment turns out to be three lines about its own
-case, saying nothing about the seven silent bugs. **Unverified, this rule licenses deleting the only
-copy** — which is the one failure it exists to prevent.
-
-**GENERALISED 2026-08-31 — ONE HOME PER FACT, whether or not a checker exists.** Doug: *"when
-attempting to make sense of all of these rules, you seem to struggle with conflicts."* Of seven
-contradictions found that day, **none was a disagreement about what he wants** — five were stale
-copies, two were dropped scopes. **The rules do not conflict; copies of them fall out of date.**
-And spread predicts drift: *gate* was discussed in 7 of 7 governing documents and caused three of
-the findings, while *never push* lives in one and has never drifted.
-
-- **Compress by DE-DUPLICATION, never truncation.** A rule's single statement keeps its scope and
-  its non-forbiddings — terse rules have failed here repeatedly. What goes is its *second* copy.
-- **An ACTOR may state what it must do; it may not restate WHY the rule is what it is.**
-  `unattended-runs.md` keeps what a night does at a ceiling and lost the derivation of the ceiling.
-- **Counting mentions overstates duplication.** Three of four "ceiling" hits were unrelated senses.
-  Only reading finds it, which is a limit on the nightly sweep, not a task for it.
-- **A DUPLICATE IS MOST OFTEN BORN WHILE REMOVING ONE** *(2026-09-01, twice in one session)*. Cutting
-  a rule from one place, Claude restates it in the place he is writing rather than pointing at where
-  it already lives — the quality-bar rule and the violability rule both went that way, each within an
-  hour of the sweep that was hunting exactly this. **The move is always a pointer, never a
-  restatement**, and the moment to check is when prose is being *moved*, not when it is being added.
-
-**The forcing function is a report, not a failing test** — the limits in
-[`docs/reading-budgets.txt`](docs/reading-budgets.txt), watched by `examples/doc_report` (the test
-that failed on them was retired 2026-11-08) — **and a pointer must resolve** (`doc_citations::qualified_citations_resolve`), which is what makes
-this safe against a rename.
-
-**EDIT FILES WITH THE EDIT/WRITE TOOLS. Do not generate source text through a shell.** Three
-separate corruptions on 2026-08-01 share this one root, and they were *silent* — the tool
-reported success every time:
-
-- **Shell quoting ate content.** `python -c "…"` in Bash: backticks became command
-  substitution and swallowed two file paths, including the one pointer that made a memory
-  useful. Never route content containing backticks, `$` or backslashes through `-c` or a
-  heredoc.
-- **Escapes leaked one language into another.** Generating Rust from Python string literals
-  put a literal `\u{2014}` into comment text. Content must be **literal in the tool call**, not
-  a string inside a string.
-- **Line arithmetic stole an attribute.** Inserting by index instead of by seen context put a
-  test between a doc comment and its `fn`, silently un-testing a regression guard.
-
-**A generator script is the exception, not the tool of choice.** When one is genuinely warranted,
-write it with the Write tool and run it by path — that pattern never produced shell corruption. And
-**read back anything a shell wrote.** *(Validated 2026-09-01 by the tour → lab rename, which
-genuinely warranted five: reading back is what caught a falsified historical filename and three
-mangled quotations.)*
-
-**The corruption is a habit that operates on small files too.** A large file *pressures* Claude
-toward generators, but the memory case was a single short file. **Do not treat file size as the
-risk factor**, and do not offer this rule as an argument for a refactor — that justification is
-charter Decision 12(b), and it does not need the help.
-
-**DO NOT COMMIT TROUBLESHOOTING INSTRUMENTATION, AND DO NOT CALL AN UNCONFIRMED FIX A FIX**
-*(Doug, 2026-08-03, after the LHS-width episode)*. Ten commits went into one 40 %-width bug:
-**two were pure instrumentation and four were fixes that did not work.**
-
-- **A probe lives in the working tree until it earns permanence.** It reaches Doug's running
-  app by being *edited* — he builds from the tree — so committing adds nothing and pushing adds
-  less. Commit it only once it is something the repository should keep, and say why.
-- **A fix that cannot be reproduced locally is a hypothesis.** Say so in the subject line, not
-  three paragraphs down. Four of those commits read as fixes and were not.
-
-**The cost is not tidiness.** This repository is **public**, and `docs/upstream-strategy.md`
-stakes Doug's credibility with Rumoca maintainers on work that is *reproducible and honestly
-bounded*. A log showing six superseded commits for one bug reads as thrashing, whatever the
-messages say. The failure was applying a work-product ritual — green suite, commit, push — to a
-probe, using *"is this verified?"* as the test instead of *"should the repository keep this?"*
-
-**THE QUESTION APPLIES TO SCRIPTS AND ONE-OFF TOOLING TOO, and it went unasked on 2026-09-01.**
-Five generator scripts were written for the tour → lab rename and all five committed without the
-test ever being applied. They were kept as the record of what was substituted, and deleted on
-2026-12-23 with the other one-off rename scripts, since git holds that record too. **The
-defect is that the question was never asked**, which is the rule firing and Claude not hearing it.
-**Ask it out loud for anything single-use before committing it.**
-
-**TAG A CLAIM OF ABSENCE, or it rots unnoticed.** The must-fire rule pointed at silence; this
-is the same principle pointed at **absence**. When a document says something is not built,
+**TAG A CLAIM OF ABSENCE, or it rots unnoticed.** When a document says something is not built,
 tag it so the claim is checkable:
 
 ```markdown
 Sorting the corpus is not built. <!-- unbuilt: survey::sort_rows -->
 ```
 
-**Name the symbol as it will actually be spelled**, because the mechanism only fires when the
-target *does* resolve — **a misspelled target is silently permanent**, and a tag that resolves
-nothing is indistinguishable from a claim that is still true. `doc_citations::claims_of_absence_are_still_true`
-fails if the target resolves; its doc comment carries the four stale cases and why a wrong
-*negative* is the error nobody catches. Coverage is expected to be low — tag when you write the
-claim, the way provenance tags do.
+**Name the symbol as it will actually be spelled**: a misspelled target is silently permanent.
+`doc_citations::claims_of_absence_are_still_true` fails if the target resolves. **A tag on work
+that must not be done is deleted, not kept**: `unbuilt:` invites a later session to build the
+thing, so it is the wrong instrument for a prohibition.
 
-**AND A TAG ON WORK THAT MUST NOT BE DONE IS DELETED, NOT KEPT** *(2026-09-01)*. `unbuilt:` exists
-to **invite** a later session to build the thing, so an absence tag on something ruled out is a
-recruitment notice. `last_walked` marked the absence of walk-tracking derived from the action
-trail — work Doug had by then retired twice — and it went with the paragraph carrying it.
-**When a claim of absence becomes a claim of prohibition, the tag is the wrong instrument.**
+**WHEN YOU WRITE A MEMORY, NAME WHERE IT BELONGS IN THE REPO** — charter Decision 11: Doug's
+decisions to the charter, Claude's craft here, procedure to `running-things.md`, history to
+`DECISIONS.md`. **If a fact has no home in the repository, that is the finding.** The memory store
+lives outside the repo, keyed to the clone's path, so it does not survive a clone or a machine
+switch, and Doug switches machines twice a week.
 
-**WHEN TO REFACTOR is charter Decision 12(b)** — Claude's comprehension, his ability to
-maintain, or testability, and **never a line count.** The three complexity lints are declined
-for that reason (`hrw/Cargo.toml` carries it).
+### Editing and committing
+
+**EDIT FILES WITH THE EDIT/WRITE TOOLS. Do not generate source text through a shell.** Shell
+quoting eats backticks and `$`, escapes leak one language into another, and inserting by line
+index puts text inside the wrong item — all silently, with the tool reporting success.
+
+- Never route content containing backticks, `$` or backslashes through `-c` or a heredoc; content
+  must be literal in the tool call.
+- **A generator script is the exception**: write it with the Write tool, run it by path, and
+  **read back anything a shell wrote.**
+- File size is not the risk factor, and this rule is not an argument for a refactor (that is
+  charter Decision 12(b)).
+
+**INSERT A TEST AFTER A FUNCTION'S CLOSING BRACE, never before its `fn` line** — anything placed
+between a doc comment and its item is adopted by the wrong one, and the old function silently stops
+being a test. **Anchor the edit on the preceding item's closing brace** (`    }` plus the blank
+line), the one position that cannot be inside anything. `doc_citations::no_function_has_two_test_attributes`
+catches it and carries the history.
+
+**DO NOT COMMIT TROUBLESHOOTING INSTRUMENTATION, AND DO NOT CALL AN UNCONFIRMED FIX A FIX**
+*(Doug, 2026-08-03)*.
+
+- **A probe lives in the working tree until it earns permanence.** Doug builds from the tree, so
+  committing adds nothing. Commit it only once the repository should keep it, and say why.
+- **A fix that cannot be reproduced locally is a hypothesis.** Say so in the subject line.
+- **Ask "should the repository keep this?" out loud for anything single-use** — scripts and one-off
+  tooling included — rather than "is this verified?".
+
+The cost is not tidiness: this repository is **public**, and `docs/upstream-strategy.md` stakes
+Doug's credibility with Rumoca's maintainers on work that is reproducible and honestly bounded.
+
+**WHEN TO REFACTOR is charter Decision 12(b)** — Claude's comprehension, his ability to maintain,
+or testability, and **never a line count.** The three complexity lints are declined for that
+reason (`hrw/Cargo.toml` carries it).
 
 ### DEFAULT TO TEACHING, NOT TO BUILDING — a standing instruction, not a mood
 
-**Doug, 2026-08-08:** *"I will finally begin a serious walk through the labs and try to shift our
-conversation to be about my education rather than about HRW features."* The reason: building
-features had crowded out the learning they exist to serve, and a session that produces no
-learning has missed its purpose however much code it ships.
+**When Doug reports something during a learning session, the first question is *"what does this
+teach, and is it true?"*** — not *"what should we build?"* *(Doug, 2026-08-08.)* A feature is
+warranted when it unblocks the learning; [`docs/ideas.md`](docs/ideas.md) is where the rest goes.
+**Treat an hour of HRW polish during a session as a cost.**
 
-**When Doug reports something during a learning session, the first question is *"what does this teach,
-and is it true?"*** — not *"what should we build?"* A feature is warranted when it unblocks the
-learning; [`docs/ideas.md`](docs/ideas.md) is where the rest goes. **Treat an hour of HRW polish
-during a session as a cost** — and charter Decision 14 raised that cost rather than lowering it,
-because the hour now competes with an exchange that teaches directly.
+**Neither the walks nor the UI are fundamental — the mathematics as Rumoca implements it is.** A
+mismatch may be fixed by changing the *pane*, but **labels must expose Rumoca's structure, not a
+pedagogically convenient one**; when prose and pane disagree, **Rumoca is the arbiter.**
 
-**Neither the walks nor the UI are fundamental — the mathematics as Rumoca implements it is.** So
-a mismatch may be fixed by changing the *pane*, and on 2026-08-13 one was. But **labels must
-expose Rumoca's structure, not a pedagogically convenient one**; when prose and pane disagree,
-**Rumoca is the arbiter.**
+**AN ANSWER IS A PRIMARY ARTIFACT OF HRW'S PURPOSE, SO NOTHING MAY TAX IT** *(Doug, 2026-11-05)*.
+An authoring rule on answers needs a reason of its own, and a feature that imposes one is suspect.
+**Latency is a cost to minimise**: fact-gathering is the value; verification ritual is the waste.
 
-**AN ANSWER IS A PRIMARY ARTIFACT OF HRW'S PURPOSE, SO NOTHING MAY TAX IT** *(Doug,
-2026-11-05)*: *"One of the ways that HRW helps me to learn is to serve as a platform for your
-answers… I am concerned about such authoring guidance interfering with your ability to provide
-good answers. Also, the latency for your answers is way too long. If anything, we need to find
-ways to reduce that latency."*
+**ANSWERS ARE GIVEN ON THE ANSWERING PLATFORM, NEVER IN HRW — AND CLAUDE CHOOSES THE SURFACE**
+*(Doug, 2026-11-07)*: the chat, a VS Code tab, System Modeler or Wolfram Desktop, alone or
+combined, chosen by what will teach best. **Committing an answer into the repository stays his
+call.** The division is charter Decision 19; read it there.
 
-**This decided the removal of the Play button** (`DECISIONS.md`, same day). A recording feature
-had produced a defect, the defect had produced an authoring rule for Answers, and the rule was
-the thing he objected to — a feature with no educational purpose constraining the one artifact
-that has nothing else. **So an authoring rule on Answers now needs a reason beyond "the labs
-have one", and a feature that imposes one is suspect rather than the rule being justified.**
-*(The no-bold rule is the worked example: it was derived for Answers from a lab ruling, by
-sound argument, and was still wrong. The labs' README carried why; it is in git history.)*
+- **When an answer wants a pane, drive HRW there** through the request channel (a `follow` list of
+  `hrw://` links in `screenshot-request.json`) rather than describing the click. **Describing an
+  action HRW can perform is the tell.** The link forms are `links.rs`'s `parse_hrw_link`.
+- **Order the links: a load comes first.** `source`, `follow`, `stage/node`, `stage/frame`,
+  `stage/equation` and `SwitchStage` all require a loaded specimen, and HRW refuses them without
+  one. A refused link notifies in the **status bar**, which reads as *nothing happened*, so say
+  where to look, once, near the first link.
+- **When Doug corrects an answer, edit the answer** (in its VS Code tab) rather than replying in
+  chat and leaving a document asserting something false.
 
-**And latency is a cost to minimise, not a neutral.** Most of it is fact-gathering, which is the
-value; the waste is verification ritual. *(Both paragraphs were written about the HRW Answer,
-which was removed 2026-11-07 along with its checker, `examples/check_answer`; they hold
-unchanged for an answer on the platform.)*
+**When a 🎯 capture arrives, locate the passage in the file the capture names**; the emitted text
+is what the pane rendered, so it will not match the markdown byte for byte. **When no capture
+arrives, say so rather than guessing which passage was meant**: the hook's *"`focus.json` predates
+this HRW session"* line is information, not noise.
 
-**ANSWERS ARE GIVEN ON THE ANSWERING PLATFORM, NEVER IN HRW — AND CLAUDE CHOOSES THE SURFACE.**
-Doug, 2026-11-07: *"When answering questions, you are free to use this chat window, a VS code tab,
-System Modeler or Wolfram Desktop in whichever way you believe would be most effective."* **Any of
-the four, alone or combined, chosen by what will teach best — no surface is a default to depart
-from with permission.** A sentence in the chat; a derivation in a tab where the mathematics
-renders; a run in System Modeler; a computation in Wolfram Desktop. **Committing an answer into the
-repository stays his call.** *(This said "chat text by default; a richer VS Code tab when he asks"
-for one morning — narrower than his ruling, and Claude's own wording.)*
-
-**The division behind it is charter Decision 19** (ratified 2026-11-07): HRW causes questions;
-VS Code (the hub), System Modeler and Wolfram Desktop answer them; the conversation controls them.
-**Read it there.** Why his 2026-09-02 *"answer through HRW"* ruling lost is in `DECISIONS.md`.
-
-**What survives of the old rule is its TELL, pointed somewhere new, and it is still silent when it
-fails.** A text-only answer looks finished even when a pane would have shown the thing — Doug gets
-a good answer and neither of us notices. So **when an answer wants a pane, drive HRW there**
-through the request channel (a `follow` list of `hrw://` links in `screenshot-request.json`)
-rather than describing the click. **The link forms are `links.rs`'s `parse_hrw_link`, which is the
-roster** — read the match rather than any count here. The recorded instance is 2026-09-02, an
-answer that said *"worth asking System Modeler"* when `hrw://systemmodeler/` exists.
-**Describing an action HRW can perform is still the tell.**
-
-**WHEN DOUG CORRECTS AN ANSWER, EDIT THE ANSWER — do not reply in chat and leave it standing.**
-**Since 2026-11-07 "the answer" is the rich answer in its VS Code tab**, which Doug iterates on
-in place; the rule is unchanged, only where the document lives.
-*(Doug named this 2026-09-02: "it is great that you are iteratively improving your answer rather
-than creating a sort of conversational thread which follows your original answer.")* **This is a
-third reason an Answer earns its place**, beside *richer than text* and *a route through panes*:
-a chat thread accretes, so the wrong original stays at the top and the reader reconstructs the
-truth from four messages, while **the Answer simply becomes right.**
-
-**The failure is silent in this project's usual way**: replying *"you're right, it's actually X"*
-leaves a document asserting something false, with the correction in a conversation that scrolls
-away — which is the same reason the *why* must live in the repository. Today's Answer took four
-corrections and stayed one document.
-
-**ORDER THE LINKS: A LOAD COMES FIRST.** `source`, `follow`, `stage/node`, `stage/frame`,
-`stage/equation` and `SwitchStage` all **require a loaded specimen** — with none, HRW refuses rather
-than half-applying, because a pending state would fire later and send the reader somewhere no link
-pointed. **The same Answer put two specimen-requiring links above its first `load`**, so the first
-two things Doug could click were guaranteed to be refused, and he reported them as broken.
-
-**That report is the third of its kind, and every time the reason was on screen.** A refused link
-notifies in the **status bar**, which reads as *nothing happened* to anyone not looking there — the
-observation behind the rule that an explanation must say WHERE to look. **Say it in the
-answer, wherever it is given**, once, near the first link.
-
-**When a 🎯 capture arrives, locate the passage in the file the capture names.** The emitted text
-is what the pane *rendered*, so it will not match the markdown byte-for-byte.
-
-**AND WHEN NO CAPTURE ARRIVES, SAY SO RATHER THAN GUESSING WHICH PASSAGE WAS MEANT** *(2026-09-01)*.
-The hook reports the state on every prompt, including *"`focus.json` predates this HRW session"* —
-**that line is information, not noise.** Asked to explain "this statement" with nothing captured,
-reporting the absence and naming the likely candidates costs one exchange; guessing wrong costs an
-explanation of the wrong sentence, which Doug has no reason to suspect.
-
-**The rest is owned elsewhere and must not be restated here** — concepts now, details later,
-and the two things Claude cannot judge ([`docs/working-with-doug.md`](docs/working-with-doug.md)).
+The rest is owned elsewhere: concepts now, details later, and the two things Claude cannot judge
+([`docs/working-with-doug.md`](docs/working-with-doug.md)).
 
 ### Two signals that a file has outgrown what Claude can hold
 
 **State the trigger as "exceeds what Claude can hold, WITH DEFECTS TO SHOW FOR IT", never as
-"large".** Size is the heuristic this policy exists to refuse: it would equally have licensed
-splitting `worker.rs`, which was larger throughout the `app.rs` arc, caused none of the trouble,
-and whose production code is still one file. The arc's record was `docs/app-split-plan.md`,
-deleted 2026-12-23 and in git history.
+"large".** **Handoff frequency measures rather than triggers**: use it only across a stable model,
+and say which model when recording a count. **Claude has no reliable introspective access to his
+own context size and must not estimate one.**
 
-**Handoff frequency is the second signal, and it MEASURES rather than triggers.** A model change
-and a file growing cannot be told apart by counting handoffs, so use it only across a stable model
-and **say which model when recording a count.** **Claude has no reliable introspective access to
-his own context size and must not estimate one** — that number belongs to the tooling.
-
-
-**The human reader is Doug, and he named two scenarios** *(2026-08-05)* that pull in opposite
-directions, so the policy is **two-tier**.
+**The human reader is Doug, and the policy is two-tier** *(2026-08-05)*.
 
 **Scenario 1 — he reads to understand and asks.** *"so long as you can answer my questions about
-the code which you wrote, then all will be well."* **The rule this creates is on CLAUDE, not on the
-code: always be able to answer.** Its consequence is that **the *why* must live in the repository,
-not in a conversation that scrolls away** — a comment, `DECISIONS.md`, or a doc. Code whose
-rationale exists only in chat violates this the moment the session ends, and it rules out
-constructs whose behaviour Claude would have to guess at.
+the code which you wrote, then all will be well."* **The rule is on Claude: always be able to
+answer.** So **the *why* must live in the repository** (a comment, `DECISIONS.md`, a doc), not in a
+conversation that scrolls away.
 
-**Scenario 2 — he edits the visualizations himself.** *"I will likely make changes to the code by
-myself and then request that you comprehend, improve and test the code which I've written."* Those
-files are therefore held to **human** comprehension, Doug specifically — decades of C/C++/Java, new
-to Rust and GPUI. The surface: **the GPUI window, `gpui/`**, which he means to write himself (it
-was egui's five painter files until the egui window went on 2026-12-11). Four rules follow:
+**Scenario 2 — he edits the visualizations himself: the GPUI window, `gpui/`.** Those files are
+held to **human** comprehension, Doug's specifically (decades of C/C++/Java, new to Rust and GPUI):
 
-- **The barrier is idiom, not length.** A linear sequence of paint calls is the *easy* kind of code
-  for a C++ programmer; closures capturing state, iterator chains, `impl Trait` and borrow-checker
-  dances around a borrowed `Context` are not. **Prefer the plain form even when idiomatic Rust is
-  terser**, and explain each GPUI idea once, where it first appears.
-- **Keep geometry named and single-sourced** — `tarjan_anim::equation_world_pos` is the pattern, so
-  drawing and camera-aiming cannot disagree about where a thing sits.
-- **Painting is the hardest part to test, and it is the code he will edit.** So **push logic out
-  of the paint path into checkable data in shared Rust**, as `Plot::problems()` and
-  `IncidenceMatrix::problems()` do. **When touching the window, move a computation out before adding
-  one in.**
-- **This binds as files are touched, never as a campaign.** *(Confirmed live 2026-09-01 — Doug: "I
-  do expect to make edits to some of the visualization logic." It is no longer the hypothetical
-  "eventually" of 2026-08-05. **Some**, though: a campaign would still be Claude rewriting files
-  nobody asked about.)*
+- **The barrier is idiom, not length.** A linear sequence of paint calls is easy for a C++
+  programmer; closures capturing state, iterator chains, `impl Trait` and borrow-checker dances
+  around a borrowed `Context` are not. Prefer the plain form even when idiomatic Rust is terser,
+  and explain each GPUI idea once, where it first appears.
+- **Keep geometry named and single-sourced** (`tarjan_anim::equation_world_pos` is the pattern).
+- **Painting is the hardest part to test, and it is the code he will edit**, so **push logic
+  out of the paint path into checkable data in shared Rust**, as `Plot::problems()`
+  and `IncidenceMatrix::problems()` do. **When touching the window, move a computation out before
+  adding one in.**
+- **This binds as files are touched, never as a campaign.**
 
-**AND SCENARIO 2 IS THE ONE COUNTERWEIGHT TO CHARTER DECISION 12(b), which is worth stating so a
-later session does not apply the wrong one here.** Everywhere else, code is refactored for
-**Claude's** comprehension and never for a human's. **In the window a human reader binds** —
-Doug specifically, new to Rust and GPUI. Applying 12(b) here produces terser idiomatic Rust that
-serves nobody, because the person who has to read it is the one who cannot.
+**Scenario 2 is the one counterweight to charter Decision 12(b)**: everywhere else code is
+refactored for Claude's comprehension; in the window, Doug's binds. **The `crates/rumoca-*`
+instrumentation is not covered by either** and stays under `[workspace.lints]`, complexity lints
+included, because it is offered to human maintainers now.
 
-**The `crates/rumoca-*` instrumentation is not covered by any of this** and stays under
-`[workspace.lints]`, complexity lints included, because it is offered to human maintainers
-**now**. `docs/upstream-strategy.md` puts HRW itself last among deliverables, being the only one
-asking for maintenance burden.
+### Standing prohibitions and ownership
 
 **THREE STANDING PROHIBITIONS ARE CHARTER DECISION 12**, not craft, and only Doug amends them:
 **(a)** do not optimise HRW to widen test scope — and `worker.rs`'s compile path is extracted
@@ -534,25 +321,19 @@ asking for maintenance burden.
 **(c)** the composition primitives are frozen. **Read the charter, not a summary.**
 
 **No heuristic name-matching** — [`docs/identity-and-provenance.md`](docs/identity-and-provenance.md).
-No substring search ever decides identity. Cited by six source files.
+No substring search ever decides identity.
 
 **Documents divide by audience, and so does who judges them** ([`DECISIONS.md`](DECISIONS.md),
-2026-08-01). Everything except READMEs is **Claude's, maintained without asking** —
-reorganise, condense, delete a rotted file, correct a stale claim, all on Claude's own
-judgement. **READMEs and their further reading are for Doug and Rumoca maintainers**, and the
-test is whether a reader acts without asking Claude; an index link is not an endorsement, and
-a README states facts it does not own **by reference, never transcription**. **`hrw/README.md`'s
-value case is a joint rewrite** — keep that file accurate and current, but **do not invest in
-persuasion alone**: whether prose lands is the one signal Claude cannot generate, and the
-solo attempt at explanation (`end_to_end_tour.md`) is the project's clearest failure.
+2026-08-01). Everything except READMEs is **Claude's, maintained without asking**. **READMEs and
+their further reading are for Doug and Rumoca maintainers**, and the test is whether a reader acts
+without asking Claude; an index link is not an endorsement, and a README states facts it does not own **by reference, never transcription**. **`hrw/README.md`'s
+value case is a joint rewrite**: keep it accurate, but do not invest in
+persuasion alone: whether prose lands is the one signal Claude cannot generate.
 
-**THE TECH-DEBT TRIGGER WORTH REMEMBERING IS "WHO CAUGHT IT?"** — **toolchain, nothing to sweep;
-a human, the code lives somewhere nothing checks.** The property is **verifiability, not Rust**, so
-adding a test, a non-vacuity guard or a loud failure is often cheaper than converting anything.
-*(2026-09-01 supplied two: Doug caught the `experiment` collision, and grep caught five broken
-links no test resolves.)* **Both triggers and the debt itself are in
-[`docs/tech-debt.md`](docs/tech-debt.md)**; the forward one — each phase boundary, scoped to what
-the next phase touches — is procedure and lives there.
+**THE TECH-DEBT TRIGGER WORTH REMEMBERING IS "WHO CAUGHT IT?"** — **the toolchain: nothing to
+sweep; a human: the code lives somewhere nothing checks.** The property is **verifiability**, so a
+test, a non-vacuity guard or a loud failure is often cheaper than converting anything. Both
+triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 
 ---
 
@@ -665,8 +446,9 @@ the next phase touches — is procedure and lives there.
 > (`DECISIONS.md`, 2026-12-23 late). **Step 11's sweep is done too** (`DECISIONS.md`, 2026-12-23 night; open items
 > in `docs/tech-debt.md`). **`architecture.md` is now a map for Doug**
 > (approved outline; detail moved whole to `docs/architecture-reference.md`, `setup-windows.md`
-> and `long-runs.md`; `DECISIONS.md`, 2026-12-23 night). **Queued next, in order:** **(2)** the
-> rest of the cleanup: CLAUDE.md's rules section (history out, each rule's scope kept). **(3)** push 0.11.1 when Doug says, then delete the old branches; **(4)** HCF
+> and `long-runs.md`; `DECISIONS.md`, 2026-12-23 night). **The
+> rest of the cleanup is done too**: CLAUDE.md's rules keep each rule and its scope, and their old
+> text is verbatim in `DECISIONS.md`, 2026-12-23 night. **Queued next:** **(3)** push 0.11.1 when Doug says, then delete the old branches; **(4)** HCF
 > integration (`docs/ideas.md` #101, #102).
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
