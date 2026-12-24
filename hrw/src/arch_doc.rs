@@ -27,8 +27,8 @@
 //! ## The shape: regions, not a whole generated file
 //!
 //! A file generated whole (the lab catalogue was one, until the labs went on 2026-12-23)
-//! works only when every word of it is derived. `architecture.md` is 1,900 lines of
-//! hand-written reasoning with derived numbers sprinkled through it, and
+//! works only when every word of it is derived. `architecture.md` is hand-written prose (a map of the
+//! source since 2026-12-23) with two derived tables in it, and
 //! regenerating the file would destroy the part worth having. So the derived facts
 //! live in **marker-delimited regions** that [`splice`] rewrites in place, and the
 //! prose around them is never touched.

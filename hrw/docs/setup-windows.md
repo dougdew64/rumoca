@@ -14,10 +14,10 @@ feature with real environmental requirements.
 *Split out of `../README.md` on 2026-08-01. It was 208 of that file's 223 lines, which left no
 room for the README to say what HRW is.*
 
-**Why each precaution exists** is in [`architecture.md`](architecture.md); this page is the
-*what to type*. The failure-signature table for live trace is in
-[`architecture.md` § Live trace debugging on Windows](architecture.md#live-trace-debugging-on-windows)
-— read that before changing anything in this area.
+**Why each precaution exists** is at the end of this page,
+[*Live trace debugging*](#live-trace-debugging--why-each-precaution-exists), which also
+holds the failure-signature table; read it before changing anything in this area. The
+numbered steps are the *what to type*.
 
 ---
 
@@ -191,8 +191,8 @@ Studio debugger runs all threads on a step while **LLDB defaults to stepping one
 CodeLLDB entry defined `ns` / `si` / `so` Debug Console aliases for all-threads stepping; the
 GPUI entry does not define them. A note in its `launch.json` said CodeLLDB mis-bound
 breakpoints in path-dep crates; **that note was never verified** — it predates the discovery
-of Rumoca's compile cache, which produces a near-identical symptom (see
-[`architecture.md`](architecture.md) §§ 4-5).
+of Rumoca's compile cache, which produces a near-identical symptom (see precautions 4 and 5 in
+[*Live trace debugging*](#live-trace-debugging--why-each-precaution-exists)).
 
 ## 7. The HRW Debugger Bridge extension
 
@@ -426,7 +426,7 @@ through Rumoca's code; the GPUI entry has none, so F10/F11 step one thread.)*
 | Symptom | Cause |
 |---------|-------|
 | Debug button does nothing; "HRW Bridge" channel silent | Extension not built or not installed (step 7) |
-| Breakpoint lands in an unrelated crate during startup | The anchor has been folded onto another empty function — see [`architecture.md`](architecture.md) §1. Do not simplify `live_trace_breakpoint`. |
+| Breakpoint lands in an unrelated crate during startup | The anchor has been folded onto another empty function — see precaution 1, below. Do not simplify `live_trace_breakpoint`. |
 | Locals show `<optimized out>` | The crate under study needs `opt-level = 0` in the workspace `Cargo.toml` |
 | Visuals freeze, HRW exits with code 101 | In the egui window this was GPU device loss, cured by `WGPU_BACKEND=gl`. Not yet seen with the GPUI window. |
 | Specimens fail to compile | MSL not staged (step 3) |
@@ -463,3 +463,235 @@ Command Palette → **"rust-analyzer: Stop server"**. It holds ~5.7 GB here, and
 is near its worst case: 173k lines of our own code against **989 dependency packages and
 642 MB of third-party source**. **Do not kill the process** — VS Code treats that as a crash
 and restarts it within seconds. See [`long-runs.md`](long-runs.md).
+
+## Live trace debugging — why each precaution exists
+
+*(Moved here from `architecture.md` on 2026-12-23, when that file became a map.)*
+
+Live trace is the only one of the three animation tiers (recorded snapshot →
+recorded replay → live trace) that runs the *real* algorithm under the *real*
+debugger. That makes it uniquely sensitive to the toolchain: it depends on the
+compiled binary, the linker, the debug adapter, the GPU backend, and the build
+profile all cooperating. Most of that is invisible from the source, so it is
+written down here.
+
+Everything below was diagnosed on 2026-07-27 while porting from WSL2 to native
+Windows, **with the egui window** (deleted 2026-12-11). The GPUI window has not yet
+been run on Windows, so precautions 3 and 4 (the GPU backend, the debug adapter) are that window's
+record, not a known fact about GPUI; precautions 1, 2 and 5 are about the build and Rumoca
+and still hold. The setup lives in `.vscode/launch.json` and the workspace
+`Cargo.toml`; the numbered steps above are the step-by-step version for a fresh clone.
+
+### Precaution 1. The anchor must never compile to an empty body
+
+This is the subtle one, and it silently breaks everything downstream.
+
+`live_trace_breakpoint` originally stored to a static and did nothing else:
+
+```rust
+static LAST_FRAME_INDEX: AtomicUsize = AtomicUsize::new(0);
+
+#[inline(never)]
+pub fn live_trace_breakpoint(frame_index: usize) {
+    LAST_FRAME_INDEX.store(frame_index, Ordering::Relaxed);
+}
+```
+
+Nothing ever *read* `LAST_FRAME_INDEX`. A write-only static is dead state, so at
+`opt-level = 1` LLVM is free to dead-store-eliminate the store. With its only
+statement gone, the function becomes a bare `ret` — and the MSVC linker's
+identical COMDAT folding (`/OPT:ICF`, on by default) merges byte-identical
+functions, collapsing the anchor onto *every other empty function in the
+binary*, including eframe's `raw_input_hook`.
+
+`#[inline(never)]` does not prevent this. It keeps the *function* from being
+inlined; it says nothing about whether the *body* survives.
+
+The consequences were baffling until the mechanism was understood. A breakpoint
+on the anchor resolved to a shared address reached from eframe's per-frame
+render loop, so the debugger paused during startup, in an unrelated crate,
+reporting "Paused on breakpoint" — which was literally true. `image lookup` gave
+the diagnosis outright:
+
+```
+(before) 0x1400027a0  <hashbrown::raw::RawTableInner>::drop_elements::<…>  at epi.rs:273
+(after)  0x141441380  rumoca_phase_structural::live_trace::live_trace_breakpoint  at live_trace.rs:152
+```
+
+Three unrelated symbols sharing one address is exactly what folding produces.
+Note also that breakpoints in the `hrw` package itself always worked — those are
+substantial functions with nothing to fold into — which is why the fault looked
+like a path-resolution bug in path-dependency crates for some time.
+
+The fix is two independent defenses, both in `live_trace.rs`:
+
+```rust
+pub fn last_frame_index() -> usize { LAST_FRAME_INDEX.load(Ordering::Acquire) }
+
+#[inline(never)]
+pub fn live_trace_breakpoint(frame_index: usize) {
+    LAST_FRAME_INDEX.store(frame_index, Ordering::Release);
+    std::hint::black_box(LAST_FRAME_INDEX.load(Ordering::Acquire));
+}
+```
+
+`last_frame_index` gives the store a genuine consumer, so it is no longer dead;
+`black_box` makes the round-trip opaque, so it cannot be reasoned away even in
+principle. `breakpoint_anchor_store_is_observable` guards the property. **Do not
+"simplify" this function** — an empty body reintroduces the bug, and the failure
+presents as a breakpoint in someone else's crate rather than as anything
+recognizable.
+
+### Precaution 2. Optimization level
+
+The workspace sets `[profile.dev] opt-level = 1` (upstream Rumoca's choice,
+for parser throughput), which applies to every crate. At that level LLVM drops
+line-table entries and reports locals as `<optimized out>` — so even once a
+breakpoint binds, `frame_index` is unreadable and stepping teaches nothing.
+
+`[profile.dev.package.<crate>] opt-level = 0` overrides it per crate. Note this
+*lowers* opt-level for debuggability, opposite in purpose to the four overrides
+above it, which *raise* it for speed. Two crates carry it today:
+`rumoca-phase-structural` (the live-trace anchor) and `rumoca-phase-dae` (DAE
+construction — `pre()` lowering, when-equation lowering, event structure).
+
+**Extend this to any crate the moment you first try to set a breakpoint in it**,
+not after losing time to the failure — because the failure is quiet. A
+breakpoint on a line with no line-table entry still **binds**, so VS Code shows
+an ordinary verified breakpoint that simply never fires. Nothing on screen
+distinguishes it from a line that was never executed, which sends you looking
+for the wrong bug: whether the code runs, whether the session is attached,
+whether the call path is what you thought. `rumoca-phase-dae` was added
+2026-07-28 after exactly that detour, tracing where `__pre__.overSpeed` is
+created.
+
+### Precaution 3. The GPU backend and long pauses
+
+A debugger freezes **every** thread, including the UI thread, and live
+trace pauses are long by design — the whole point is to sit and study. A D3D12
+device does not reliably survive that. On resume the next paint fails and
+egui-wgpu panics on the main thread, killing HRW with exit code 101:
+
+```
+egui-wgpu-0.35.0/src/renderer.rs:981
+Failed to create staging buffer for index data.
+Index count: 8508. Required index buffer size: 34032.
+Actual size 480024 and capacity: 480024 (bytes)
+```
+
+The reported buffer is ~14x larger than required, so this is device loss, not a
+sizing bug. Because the panic is on the main thread, the process exits rather
+than losing a worker — which is why the symptom was "visuals froze, then HRW
+died", not a stack trace in HRW code.
+
+The egui window's launch configs set `WGPU_BACKEND=gl`, which resolved it, and only
+under the debugger, so a normal run kept the faster default backend. The GPUI entry,
+*Debug HRW (GPUI window)*, does not set it. Launch from the launch-configuration
+dropdown either way: rust-analyzer's "Debug" CodeLens builds its own configuration
+and ignores `launch.json`.
+
+Panic output goes to the debuggee's stderr, which under CodeLLDB is the
+integrated terminal, **not** the Debug Console. Looking in the wrong pane makes
+these crashes appear silent.
+
+### Precaution 4. All-threads stepping — and which adapter to use
+
+VS Code's F10/F11 step the *selected thread*. That is wrong for live trace: the
+visuals are painted by the UI thread, so stepping only the algorithm thread
+leaves the animation stale and live trace degrades into replay with extra steps.
+The render window is the `sleep(frame_delay)` in `LiveTrace::push` — Continue
+(F5) crosses it with every thread running, which is why Continue updates the
+animation.
+
+**All-threads stepping is an adapter default, not a capability difference.**
+This was assumed for a long time to be LLDB-specific, because the LLDB config
+needs explicit aliases to get it. It is the reverse: **LLDB defaults to stepping
+one thread and needs to be told otherwise; the Visual Studio debugger runs all
+threads on a step already.**
+
+| Adapter | Config | All-threads stepping |
+|---------|--------|----------------------|
+| cppvsdbg | *Debug HRW Observatory (cppvsdbg)* — the egui window's, deleted | Default — plain **F10 / F11** |
+| lldb (CodeLLDB) | *Debug HRW Observatory* — the egui window's, deleted | Needs `ns` / `si` / `so` in the Debug Console |
+| lldb (CodeLLDB) | ***Debug HRW (GPUI window)*** — the only HRW window entry today | Defines no aliases; Continue (F5) steps a replay |
+
+The LLDB aliases the egui entry defined:
+
+| Alias | Command |
+|-------|---------|
+| `ns`  | `thread step-over -m all-threads` |
+| `si`  | `thread step-in -m all-threads` |
+| `so`  | `thread step-out -m all-threads` |
+
+(LLDB also offers `while-stepping`, which runs other threads only during
+single-stepping portions; `all-threads` is the mode that gives the UI thread
+real wall-clock time.)
+
+**Verified 2026-07-28 under cppvsdbg**, end to end: breakpoints in
+`crates/rumoca-phase-dae` bound and fired, and live-trace stepping of index
+reduction advanced the animation with plain F10 — no aliases involved. Doug used
+cppvsdbg from then until the egui window was deleted.
+
+**A standing caution about the CodeLLDB finding.** `launch.json` records that
+CodeLLDB mis-binds breakpoints in path-dep `crates/rumoca-*`, pointing them at
+unrelated addresses. That note predates the discovery of Rumoca's compile cache
+(precaution 5), which produces a *very* similar symptom — a phase breakpoint that never
+fires — and which accounted for every case investigated on 2026-07-28. The
+CodeLLDB finding has **not been re-tested since**, so treat it as unverified
+rather than settled. If you go back to CodeLLDB, retest it on a model the
+process has not yet compiled before concluding anything about the adapter.
+
+### Precaution 5. Rumoca's compile cache — why a phase breakpoint fires only once
+
+`CompiledSourceRoot` holds `compile_cache: Mutex<IndexMap<String, PhaseResult>>`,
+keyed by model name. `Session::compile_model_strict_reachable_with_recovery`
+consults it, so **the second and later compiles of the same model return a
+cached result and the phases never run**.
+
+HRW does remove and re-add the document before each compile (`worker.rs`, "so
+the session treats it as new"), which defeats *document* caching — but not this
+one.
+
+The failure is deeply confusing because it is **selective**. Breakpoints in
+`rumoca-phase-structural` keep firing on every reselect, because HRW calls
+`build_structural_report` **itself**, on the returned DAE, outside the cached
+call. So one phase crate stops and another does not, with identical build flags
+— which reads exactly like a debug-info or adapter defect and sends you to precaution 1
+and precaution 2. It cost four rounds of misdiagnosis on 2026-07-28, including a wrongly
+blamed `opt-level` and a wrongly blamed PDB reader.
+
+**How to tell in one step:** load a model this process has **not** compiled yet.
+A first-ever compile cannot be a cache hit, so the phase breakpoints fire. If
+they do, nothing is wrong with the debugger.
+
+**HRW now uses `compile_model_strict_reachable_uncached_with_recovery`** at both
+production call sites (`WorkerState::compile` and `simulate`), so the phases run
+on every specimen load and a breakpoint in any of them fires every time.
+
+Measured before switching, one session with the MSL already loaded — the case a
+reselect actually hits:
+
+| | first compile | cached | uncached |
+|---|---|---|---|
+| MotorWithBrake | 1.12 s | 302 ms | 297 ms |
+| BouncingBall | 958 ms | 271 ms | 261 ms |
+
+**The cache was saving nothing measurable.** It skipped DAE construction — the
+part worth watching — while resolve and MSL reachability, which dominate the
+time, ran regardless. So the old behaviour paid for a compile and withheld the
+observable part of it. The table came from `examples/compile_timing.rs`, deleted 2026-12-23 and in
+git history.
+
+### Precaution 7. Failure signatures
+
+| Symptom | Cause |
+|---------|-------|
+| Pause in an unrelated crate during startup, "Paused on breakpoint" | Anchor folded onto another empty function (precaution 1) |
+| Breakpoint never verifies; no gutter dot while the session is live | Same — the adapter cannot bind it meaningfully |
+| Locals show `<optimized out>` | `opt-level` above 0 for the crate (precaution 2) |
+| Breakpoint looks verified but never fires, and the code definitely runs | Line-table entry dropped at `opt-level` above 0 — add the crate to precaution 2 |
+| Breakpoint in a *compiler phase* never fires, but one in `rumoca-phase-structural` does | Rumoca's **compile cache** (precaution 5) — the phase only runs on the first compile of that model per process |
+| Breakpoint in HRW's own code will not bind at all | Fixed 2026-07-28 — `hrw` now has an `opt-level = 0` override (precaution 2) |
+| Visuals freeze, then exit code 101, nothing in the Debug Console | In the egui window: GPU device loss after a long pause (precaution 3); look in the terminal |
+| First Debug click misses, second works | Cold line-table resolution — fixed by the pre-warm |
+| Stepping works but the animation does not advance | Single-thread stepping (precaution 4): F10/F11 under CodeLLDB step one thread; use Continue (F5) |

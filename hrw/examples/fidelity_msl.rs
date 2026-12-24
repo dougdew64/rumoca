@@ -273,7 +273,7 @@ fn main() {
         // `worker.rs` logs `Parse (12.3ms)`, `Resolve (…)`, `Flatten (…)` and so
         // on for every model — and this callback used to ignore its argument, so
         // all of it went into a void. Which phase of HRW's compile path dominates
-        // on a large model was recorded in `docs/architecture.md` as an
+        // on a large model was recorded in `docs/long-runs.md` as an
         // *Inference* because of that, when the measurement was already being
         // produced and thrown away.
         //

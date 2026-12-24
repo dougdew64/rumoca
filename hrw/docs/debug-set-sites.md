@@ -256,5 +256,5 @@ does not. Continue (F5) runs all threads, which is why it advances the animation
 
 Live trace on Windows has several other environmental requirements — a linker-folding hazard
 in the anchor itself, the build profile, and the GPU backend. See
-[`architecture.md` § Live trace debugging on Windows](architecture.md#live-trace-debugging-on-windows)
+[`setup-windows.md`, *Live trace debugging*](setup-windows.md#live-trace-debugging--why-each-precaution-exists)
 and [`../README.md`](../README.md).

@@ -50,7 +50,7 @@
 //!    *(This slot was the lab file, `.hrw-bridge/answer.md`, the one channel that ran
 //!    the other way: Claude wrote an Answer and HRW rendered it. It was removed on
 //!    2026-11-07 under charter Decision 19 — HRW causes questions, and answers live
-//!    on the platform. `docs/architecture.md` lists the channels as they are now.)*
+//!    on the platform. `docs/architecture-reference.md` lists the channels as they are now.)*
 //!
 //! The `.hrw-bridge/` directory is gitignored. The paths are repo-relative
 //! (via `CARGO_MANIFEST_DIR`) so they are stable across Claude Code sessions.
@@ -2168,8 +2168,8 @@ pub const VIEW_FILE: &str = crate::manifest_path!(".hrw-bridge", "test-run", "vi
 /// Doug, 2026-08-13, arguing for an MCP server instead: *"HRW having to write out
 /// lengthy files which are usually ignored"*. He is right about the cost — the bridge
 /// already writes **1.5 MB per compile** for a four-component circuit, and publishing
-/// every view on every compile would add to a path that `docs/architecture.md` §11
-/// already measures as HRW's scaling bottleneck.
+/// every view on every compile would add to a path that `docs/long-runs.md` (the testing
+/// architecture) already measures as HRW's scaling bottleneck.
 ///
 /// So this writes **only the view the reader is actually looking at**, at the moment it
 /// changes. One small file, always current, nothing speculative. That removes the waste

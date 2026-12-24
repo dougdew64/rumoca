@@ -7,9 +7,9 @@ how to resume, and what each abort verdict means.
 an unbounded run took Doug's machine down on 2026-07-31.
 
 **Copy-paste procedures for the two runs that take minutes to hours.** Written to be used
-without re-deriving anything. *Why* each precaution exists is in
-[`architecture.md`](architecture.md) §11 "Running the checks at scale"; this page is the
-*how*.
+without re-deriving anything. *Why* each precaution exists is at the end of this page,
+[*Why the checks look the way they do*](#why-the-checks-look-the-way-they-do--the-testing-architecture);
+the rest is the *how*.
 
 | Run | Cost | When |
 |---|---|---|
@@ -456,7 +456,7 @@ parameter passed through `-File`, not just this one.
 | `ok` | completed | nothing |
 | `aborted:free-ram` | **the machine was tight**, not the model | retried automatically on the next run; close things or stop rust-analyzer |
 | `aborted:proc-ceiling` | the model wants more memory than this machine can safely give | **a stated bound, not a defect** — see below. Never retried. |
-| `aborted:timeout` | **HRW's compile path** is slow on that model — measured, not the checks | expected on very large systems; see `architecture.md` §11 "Where the cost on large systems actually is" |
+| `aborted:timeout` | **HRW's compile path** is slow on that model — measured, not the checks | expected on very large systems; see *Where the cost on large systems actually is*, below |
 
 #### Some models cannot pass on this machine, and that is a stated bound
 
@@ -610,3 +610,360 @@ of this runbook said `C:/tmp`, which put hours of work one cleanup away from gon
   what lets the table say which Rumoca and which MSL it describes.
 - If a run was interrupted and resumed, the CSV is still sorted and deterministic — the
   merge sorts, and the fidelity report is written in corpus order.
+
+## Why the checks look the way they do — the testing architecture
+
+*(Moved here from `architecture.md` §11 on 2026-12-23, when that file became a map. The sections above are the how; this is the why.)*
+
+**Five different questions, five instruments.** The clarifying frame is that these are not
+layers of one suite — they answer *different* questions, and conflating them is how a
+project acquires a false sense of coverage.
+
+| Question | Instrument | Who can run it | Lives in |
+|---|---|---|---|
+| Does HRW's own code work? | the fast unit suite, `cargo test -p hrw --lib` | Claude | every `src/*.rs` |
+| Does HRW work against a real compile? | the slow tests, `--features slow-tests` | Claude | `src/worker.rs`, `src/fidelity.rs` |
+| Does the window show what HRW computed, where it should? | the window's tests (elements found by name and clicked) | Claude | `gpui/tests/window.rs` |
+| **Does the rendered UI look right?** | a picture (`shot`), then Doug's eyes | Claude looks; **only Doug confirms** | `gpui/examples/shot.rs` |
+| **Does HRW tell the truth about Rumoca?** | F1-F9 fidelity checks | Claude | `src/fidelity.rs`, `src/worker.rs` |
+| **Does Rumoca tell the truth about Modelica?** | the oracle (System Modeler) | Doug's tools (Windows) | `scripts/oracle.wls`, `docs/reports/specimen-oracle-report.csv` |
+| How much of Modelica does Rumoca handle? | the MSL survey | Claude | `examples/survey_msl.rs` |
+| Do the docs still point at real code? | citation checker, provenance tags | Claude | `src/doc_citations.rs` |
+
+Row 4 is the one to stare at. **Claude can look at a picture, and a picture can still be
+wrong where a test is right**: a clipped child is still found by a test that looks elements up.
+So the window's tests check what is drawn and where, `shot` lets Claude look before calling a
+view ready, and where only the screen can show it, Doug's report is the verification. *(Until
+2026-12-04 this row was the fixture labs, which HRW no longer shows; until 2026-12-11 the
+window was egui's, tested with `egui_kittest`.)* The window's tests run in the gate on every
+code change ([`running-things.md`](running-things.md), *Match the gate to the change*).
+
+### When each runs
+
+Policy in `docs/fidelity-plan.md`, summarised: the fast loop every edit; the pre-commit run
+— which **includes the small-scale fidelity checks** — every commit; the large-scale suite
+on three triggers: after a Rumoca rebase, before an upstream PR, and when HRW changes how it
+emits or reads stage JSON. That third trigger is code-shaped rather than judgement-shaped on
+purpose, because "when a change gives reason to doubt fidelity" is exactly the judgement
+that has already failed twice.
+
+### The design decisions that make it affordable
+
+**Invariants, not expected answers.** The load-bearing decision. Over thousands of
+unfamiliar models, *"is this the right answer for this model?"* is an investigation per row
+— the triage cost that ruled out a compile census (`ideas.md` #51). An invariant asks
+instead whether a property holds for *every* model, so a violation is definitionally a bug
+with nothing to adjudicate. F4 — *the BLT blocks partition the equations* — needs no
+knowledge of the model at all.
+
+**Reading is safe; re-deriving is not.** HRW does two things with Rumoca's output:
+
+| | Failure mode |
+|---|---|
+| Reads a phase result and renders it | **distortion** — a dropped field, a transposed index |
+| **Re-runs the algorithm** to animate it | **divergence** — a *different answer*, presented as the compiler's |
+
+`tearing_anim`, `matching_anim` and `tarjan_anim` all re-ran, when this was written.
+**F1 existed entirely for that second row**, because an animation teaching a decision
+Rumoca never made is the worst failure available to a tool whose purpose is explanation.
+*(All three now play frames captured from the compile, or a live session through it, and
+F1 was retired into `check_f2`. Past tense since the 2026-11-07 sweep.)*
+
+**Non-vacuity guards.** Every check skips subjects it does not apply to, so a corpus
+producing no blocks and no matchings would pass in silence. Hence the floors ("at least 5
+reports had a matching") and the printed coverage line: **"0 violations" means nothing
+without "over how much".**
+
+**The checkers are themselves tested.** Each of F2-F5 is handed a report that violates it
+alone (`fidelity::tests::each_invariant_catches_its_own_violation`). A clean run is then
+evidence rather than an absence of evidence.
+
+**Attribution discipline.** `examples/survey_msl.rs` calls `Session` directly rather than
+going through `WorkerState::compile`. Routed through HRW, a bug in HRW's stage extraction
+would be recorded as a *Rumoca* failure — the misattribution that turns a capability map
+into an unfair scorecard (`docs/upstream-strategy.md`).
+
+**The reports compose.** `docs/reports.md` is the authority: an oracle mismatch is an
+admissible upstream finding **only if that model is also fidelity-green**, since otherwise
+the mismatch may be HRW lying rather than Rumoca erring. **Survey → eligible; fidelity →
+trustworthy; oracle → findings.** All three reports share their first four columns and are
+joined on `name`, read by the single loader in `src/report.rs`.
+
+### The survey, and why it looks the way it does
+
+`examples/survey_msl.rs` compiles every MSL model and records outcome plus IR shape. Its
+shape was decided by measurement rather than design taste:
+
+- **Reduction is capped** (`--max-reduce-eq`, default 800). A full run reached model 1,400
+  of 2,626 in 29 minutes, then spent **97 more on four models** — the Spice3 four-bit-adder
+  family, 2,477 to 10,175 equations. The median model needing reduction has **24**
+  equations, so the cap skips 5.9% of reductions and removes ~93% of the cost. Skipped rows
+  are recorded, never omitted: **a stated bound is honest; an unfinishable run is not.**
+- **Sharded by process** (`--slice i/N`). `Session` is not thread-safe, and separate
+  processes make the question moot: each has its own session, one shard crashing does not
+  take the run, and memory is observable per worker. Slicing indexes the sorted name list
+  and `--merge` sorts, so output is byte-identical whatever the shard count — which is what
+  keeps it reproducible for a maintainer.
+- **Sessions are rebuilt periodically** (`--rebuild-every`). One session accumulated 8.3 GB
+  of committed memory over 2,626 compiles. Rebuilding bounds that, and is what lets several
+  shards fit in RAM at once. It also bounds exposure to `upstream-issues.md` #1, where a
+  failed resolve can poison a later compile in the same session.
+- **Written incrementally, and instrumented.** Rows are appended and flushed as produced, so
+  a run is resumable and watchable — the first full run wrote nothing until the end and was
+  piped through `tail`, which buffers to EOF, so a kill at 96% would have discarded
+  everything with no progress ever shown. A health line every window now reports rate,
+  outcome mix and the slowest model; any model over `--slow-secs` is named immediately with
+  its equation count. **Anomalies are judged against the run's own history** — a window over
+  3× its median so far, or a success rate collapsing to half the run's average — rather than
+  against thresholds someone guessed.
+
+### Running the checks at scale — two callers, one definition
+
+The F1-F9 checks have **two callers**, and that is deliberate:
+
+| Caller | Corpus | Role |
+|---|---|---|
+| `fidelity::tests` | the 10 curated specimens | fast pre-commit gate |
+| `examples/fidelity_msl.rs` | any named subset of the MSL survey | the scale runs |
+
+The checks themselves are ordinary module functions in `src/fidelity.rs`, not test-only code.
+They were test-only until 2026-07-31; moving them out was necessary for the second caller and
+is *right* for a reason beyond that — **a check that exists twice is a check that drifts**,
+which is the exact defect F1 and F7 each found in HRW itself.
+
+### Bounded by process lifetime, and why that is not paranoia
+
+**An unbounded 53-model run made the development machine unusable and forced a hard
+power-cycle** (2026-07-31). The runner rebuilt its session every 200 models; the corpus was
+53, so **no rebuild ever fired**, and one session accumulated across the largest systems in
+the MSL — a 10,175-equation model and one with 110 functions whose inlined bodies are
+enormous.
+
+**The lesson is not "rebuild more often".** It is:
+
+> A session rebuild releases what the *session* holds. It cannot release what the allocator
+> has fragmented or what any other cache retains. **Only process exit is a memory bound**,
+> because the OS reclaims unconditionally.
+
+So the runner processes `--max-models` (default 25) and **exits**; `--resume` skips rows
+already in the report and the sink appends. `scripts/measure-fidelity.ps1` runs ONE MODEL PER
+PROCESS with a watchdog and
+**refuses to start one below a free-RAM floor**, so the failure mode is *"stops early and says
+so"* rather than *"takes the desktop down"*. Verified by watching free RAM return to the same
+value after every chunk.
+
+**Never run this unbounded.** The cost of being wrong is not a slow run; it is someone's
+machine.
+
+**And chunking alone is NOT sufficient — measured, not assumed.** The first chunked re-run
+took free RAM from 13 GB to 6.5 GB in a single 10-model chunk, and the next chunk reached
+4.28 GB resident with 3.5 GB free before it was killed. Two things were wrong:
+
+- **A single chunk is unbounded.** Chunking bounds accumulation *across* chunks; it does
+  nothing about ten expensive models inside one.
+- **The free-RAM floor checks at the wrong moment.** It runs *between* chunks, so it can
+  never stop a chunk already in flight — which is the only moment that matters.
+
+The per-model footprint is the real quantity, and it is not yet measured. Until it is,
+**chunk size must be small enough that one chunk cannot exhaust RAM**, and the honest
+statement is that this harness has a known, unquantified memory cost per model — not that it
+is safe.
+
+There is a second lesson worth keeping, because it is about process rather than memory: the
+survey had already taught all of this that same morning — `--slice`, `--resume`,
+`--rebuild-every` and incremental writes were built for exactly this failure — and none of it
+was carried across to a runner that does *more* per model. **A lesson learned in one tool is
+not learned until it is applied to the next one.**
+
+### Staged corpora — small first, deliberately
+
+Nine of twelve violations in F6-F9's first runs were the *check's* fault. Running the full
+corpus first would produce a flood dominated by the instrument's own bugs, and triaging that
+is miserable. So the corpus grows in stages, each one's failures fixed before the next:
+
+| Stage | Corpus | What it is for |
+|---|---|---|
+| **A** | 10 curated specimens | the baseline; already green |
+| **B** | ~20 MSL, spread | shakes out *"my check assumes a shape MSL does not have"* |
+| **C** | ~50, **stratified by IR shape** | the extremes, where the bugs are; measures real cost |
+| **D** | the full sample | the run that produces the artifact |
+
+**Stage C is not cheaper per model than a random sample — it is more expensive**, because
+stratification deliberately selects the tails. That is the point of it: stage C found the F8
+materialisation bug precisely because it selected a model with 110 functions, a shape neither
+the curated specimens nor a 20-model spread contained.
+
+A stratified selection must be checked for *empty strata*. The first stage-C selection
+returned 37 models with **zero failures** in it, because failure rows carry no `n_equations`
+and a "skip zero-valued" guard silently dropped every failure bucket — leaving F9 with no data
+at all. A stratum that quietly vanishes looks exactly like one that was covered.
+
+### Running the checks at scale without taking the machine down
+
+**On 2026-07-31 an unbounded fidelity run made Doug's machine unusable and forced a hard
+power-cycle.** Everything in this subsection exists because of that, and it is written out
+in full because the reasoning is less obvious than the fix.
+
+#### What went wrong
+
+The runner rebuilt its `Session` every 200 models. The corpus was **53**, so **no rebuild
+ever fired**, and one process accumulated across the largest systems in the MSL — a
+10,175-equation model, and one with 110 functions whose inlined bodies are enormous.
+
+**The mistake was believing a session rebuild is a memory bound. It is not one.** A rebuild
+releases what the *session* holds; it cannot release what the allocator has fragmented or
+what any other cache retains. **Only process exit does**, because the OS reclaims
+unconditionally.
+
+Worse, the lesson was already available: the survey had run away that same morning, and
+`--slice`, `--rebuild-every`, `--resume` and incremental writes were built precisely so a
+long run could not. None of it was carried to the fidelity runner, which does strictly *more*
+per model.
+
+#### The design that replaced it
+
+**One model per process.** `scripts/measure-fidelity.ps1` launches `fidelity_msl --max-models 1
+--resume` per model, so the worst case is bounded by a single model rather than by a corpus.
+Measured peaks: **0.9-3.2 GB per model**, which explains the 6.5 GB a ten-model chunk
+reached.
+
+**Guard on FREE RAM, not on process size.** "The machine stays usable" is a free-RAM
+property. A 10 GB process is fine with 20 GB free; a 6 GB process is fatal with 1 GB free.
+Doug proposed a 30 GB ceiling; the machine has **31.7 GB total and had 7.8 GB free**, so that
+guard could never have fired — and *a guard that cannot trigger is indistinguishable from no
+guard*, which is precisely how the first crash happened.
+
+| Guard | Value | Why |
+|---|---|---|
+| free-RAM floor | 3 GB | below this Windows thrashes and the desktop stops responding |
+| process ceiling | 5 GB | secondary net, ~2x the worst model observed |
+| sample interval | **2s, during the run** | a between-chunks check cannot stop a chunk in flight |
+
+**An abort is a measurement, not a failure** — "this model needs more than the ceiling" is a
+fact worth recording, and it lands in the profile as a verdict.
+
+#### But two aborts are not the same kind of fact
+
+`aborted:proc-ceiling` and `aborted:timeout` are properties of the **model**. `aborted:free-ram`
+is a property of the **machine at that moment** — three models aborted that way while
+rust-analyzer held 5.7 GB, and had ample room minutes later.
+
+So the profile **retries free-RAM aborts and keeps the others**. Treating a transient machine
+state as a settled result would bake it into the artifact permanently, and it would do so on
+exactly the heavy models a stratified corpus exists to exercise.
+
+#### The IDE is a bigger consumer than the harness
+
+Measured, and counter-intuitive enough to record: **rust-analyzer alone held more resident
+memory than two parallel fidelity workers would need** — 5.7 GB while indexing.
+
+Why this workspace is close to a worst case for it: **173k lines of our code against 989
+dependency packages and 642 MB of third-party source**, a ratio near 100:1. `wgpu`, `naga`,
+`ash`, `nalgebra` and `faer` are all expensive to index — a shader compiler, four GPU backends,
+and deeply generic numerics. rust-analyzer's cost tracks the **dependency closure**, not the
+project's line count, so a much larger project with lighter dependencies would index faster.
+
+**Do not kill the process to reclaim it.** VS Code treats an unexpected exit as a *crash* and
+restarts the server within seconds; the only effect is paying the re-index cost again. A kill
+was measured to be undone in under two minutes. The durable stop is Command Palette →
+**"rust-analyzer: Stop server"**, an *intentional* stop the client does not resurrect —
+verified 2026-07-31, and it freed **5.5 GB** (4.55 -> 10.06 GB free).
+
+That is a VS Code command and unreachable from a shell, so `scripts/measure-fidelity.ps1` **reports
+rather than acts**: a pre-flight naming the exact command when headroom is thin, and a
+closing reminder to restart. Automating the reminder is possible; automating the action is
+not, and attempting it would make things worse.
+
+#### Where the cost on large systems actually is — measured, after a wrong first answer
+
+**Measured 2026-07-31** by running one model with each check individually enabled
+(`--only-checks`), which turns the per-process watchdog into a per-check profiler. Subject:
+`Modelica.Electrical.QuasiStatic.Machines.Examples.TransformerTestbench`, 4,193 equations.
+
+| checks enabled | peak RSS | seconds |
+|---|---|---|
+| **none** | **3,541 MB** | **30.2** |
+| F2 | 3,525 MB | 32.6 |
+| F3, F4, F5, F6, F7 | ~3,500 MB each | ~30.7 each |
+| all | 3,525 MB | 43.0 |
+
+**With no checks running at all: 30.2 s and 3.5 GB.** Memory is flat across every row — the
+checks contribute essentially nothing to it — and the checks add ~13 s on top of a 30 s
+baseline, about 42%.
+
+**So the cost is in HRW's own compile path, not in F1-F9.** The earlier note in this section
+claimed the opposite, and stated it as fact: it inferred from the survey taking 18.4 s on
+`IMC_Transformer` while the fidelity sweep exceeded 300 s that the difference must be the
+checks. It is not. **The two runs do not use the same compile path.**
+
+| | Calls | Builds |
+|---|---|---|
+| survey | `Session::compile_model_strict_reachable_uncached_with_recovery` | the `CompilationResult` |
+| fidelity sweep | `WorkerState::compile_model_by_name` | **that, plus ten stage JSON trees, `def_index`, the equation sheet, the identifier index, and three sets of animation frames** |
+
+That extra construction is what costs 30 s and 3.5 GB, and it is what blows past 5 GB on the
+Spice3 models (10,175 equations, 7.7 GB) in **under twenty seconds** — fast and enormous,
+which is the signature of allocation rather than computation.
+
+**This matters for what to fix.** Optimising the checks would recover ~42%, on a baseline
+that is already over the timeout for the largest models. The scaling problem is in **stage IR
+construction**, which is HRW's own product and used by the app itself — so it is a finding
+about HRW's behaviour on large models, not about the test harness.
+
+*Inference — not checked against the source.* Within that path the likely dominators are the
+ten `serde_json::Value` stage trees, which materialise the entire IR as an owned tree per
+stage. `docs/ideas.md` #54 Part B — per-phase timing — would settle it.
+
+**Recorded at length because the wrong answer survived two rounds of reasoning.** The first
+explanation blamed a deadlocked `OutputCapture`; the second blamed the checks and was written
+into this document; only running the model with the checks *switched off* settled it. A cost
+hypothesis is cheap to state, expensive to trust, and worth measuring before it is documented.
+
+#### Whether to buy more RAM
+
+Checked rather than assumed, because it looked like an obvious yes. **It is not.** DDR5 64 GB
+kits were ~$870-970 in July 2026 — DRAM makers shifted capacity to HBM for AI accelerators,
+and prices are expected to stay elevated until ~2028.
+
+More importantly, **RAM was never the problem**: the crash was an unbounded run, and the work
+is now bounded and safe at 32 GB. More memory would buy only wall-clock — six parallel
+workers at ~2.5 GB each, turning a ~45-minute serial sweep into ~8 minutes. **Not worth $800
+for a run performed a few times a month.** Stopping the language server during a sweep buys
+more headroom than half that upgrade would.
+
+### What has actually gone wrong — the instructive part
+
+**Of 12 violations across F6-F9's first runs, nine were the check's fault**, and they share
+one shape:
+
+> **A check that knows one form of the truth reports every other form as a defect.**
+
+F6 re-listed the DAE's variable partitions by hand, omitted the two discrete ones, and
+reported `BouncingBall`'s `c` as a phantom variable. F9 demanded structure from stages where
+Rumoca supplied none — carrying nothing is *faithful* there — and then looked for it under
+`"error"` when `OverInitRc` publishes a determinacy verdict and no error key at all. That is
+the same failure mode as HRW inventing a decision, one level up: on the instrument rather
+than the subject.
+
+The three **real** bugs, by contrast:
+
+| Check | Bug |
+|---|---|
+| F1 | the singular matching resolved **0 of 97** equations on `Drivetrain` — `partial_matching_to_json` reimplemented `equation_label` and drifted from it |
+| F7 | **6,169 broken node paths** — object keys containing `.` were written bare, split into segments on the way back, and navigated to nothing |
+| F5 | would have caught F1's bug independently, from a different direction |
+
+All three were **HRW-internal drift**: weeks old, introduced by ordinary work, and none
+suspected by anyone. That is why the small-scale checks sit in the pre-commit run rather
+than behind a trigger.
+
+**And one the whole suite could not see:** F1-F9 were green while `cargo build -p hrw --bin
+hrw` was broken, because `cargo test` never builds the binary. A green suite describes only
+what it covers.
+
+### The honest limit
+
+**F1-F9 establish that HRW agrees with Rumoca. They do not establish that Rumoca is right,
+and they do not test the rendered UI.** Every published document must carry that
+qualification, for the reason `docs/upstream-strategy.md` gives: one visible overreach costs
+more than several missing checks.

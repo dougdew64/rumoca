@@ -268,7 +268,7 @@ seconds; `docs/ideas.md` **#48** (memoize compiled specimens) is.
 
 **Long runs → [`docs/long-runs.md`](long-runs.md)**, the runbook for the MSL survey and the
 fidelity sweep: copy-paste commands, what to watch, how to resume, what each abort verdict
-means. *Why* each precaution exists is `docs/architecture.md` §11.
+means. *Why* each precaution exists is at the end of `docs/long-runs.md`.
 
 **NEVER run the fidelity sweep unbounded, and never in a bare loop** — an unbounded 53-model run
 made Doug's machine unusable and forced a hard power-cycle (2026-07-31). **Use the watchdog, and

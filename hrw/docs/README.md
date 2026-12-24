@@ -85,7 +85,8 @@ on a tab showing 48 equations.
 
 | Document | Describes |
 |---|---|
-| 👤 [`architecture.md`](architecture.md) | How HRW works, including §11 the testing architecture and the scale/safety rules. |
+| 👤 [`architecture.md`](architecture.md) | A map of HRW's source: the layers, one view end to end, where a new view goes, the GPUI ideas. |
+| [`architecture-reference.md`](architecture-reference.md) | How each subsystem works in detail, for lookup. (The testing architecture is in `long-runs.md`; the Windows debugging record in `setup-windows.md`.) |
 | [`../gpui/src/lib.rs`](../gpui/src/lib.rs), [`../gpui/src/window.rs`](../gpui/src/window.rs) | **Doug's way into the window's code** — the GPUI window is where his visualizations will go. The top of `lib.rs` maps the modules (start with `tree_view`); the top of `window.rs` explains how GPUI draws, for a reader who knows Qt. Views are in `gpui/src/views/`; a view's data is built in `src/` first. Run, test and picture it from `hrw/gpui` ([`running-things.md`](running-things.md)). |
 | [`debug-set-sites.md`](debug-set-sites.md) | IR field → the Rumoca line that assigns it, for arming a breakpoint. |
 | 👤 [`lectures/`](lectures/) | **The lectures**, in the shape the deleted `dae-pendulum.md` arrived at: the problem as the field met it, the solution **worked by hand** so the reader can redo the arithmetic, then what Rumoca does with it *including where it stops*. Charter Decision 18. **Read in VS Code, not HRW** — the reason is rendered math, so a lecture uses `$…$` freely and `hrw://` links never (VS Code cannot follow them). **Checked only at a rebase**, [`updating-rumoca.md`](updating-rumoca.md) step 6b. Start at 👤 [`lecture-01-euler.md`](lectures/lecture-01-euler.md). Doug means to invest in this directory (2026-12-23). |

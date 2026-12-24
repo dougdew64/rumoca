@@ -222,7 +222,7 @@ pub struct Violation {
 /// (5,061 equations) compiles in 18.4s in the survey and exceeds 300s under the
 /// fidelity checks, with index reduction skipped in both — so the cost is in the
 /// checks, but *which* check was inference, not measurement
-/// (`docs/architecture.md` §11).
+/// (the testing architecture, at the end of `docs/long-runs.md`).
 ///
 /// It matters beyond curiosity: 44 models in the corpus are >=1,200 equations,
 /// and at 300s each that is 3.7 hours of a full run producing **no data** on

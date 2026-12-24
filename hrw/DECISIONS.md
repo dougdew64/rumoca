@@ -7462,3 +7462,21 @@ cleanup; the live documents), each finding checked before fixing.
   corpus (item 12). A reviewer had reported it answered; the old text showed it still open.
 - **Open**: items 1–8 and 12–16 of `docs/tech-debt.md`, among them the DefId guard (7), the
   discarded-preparation display (13) and solve lowering's unobserved re-tears (14).
+
+## 2026-12-23 (night) — `architecture.md` becomes a map for Doug; its detail moves out whole
+
+**The 2026-08-23 trade changed, and Doug changed it.** `architecture.md` was kept as lookup
+insurance and deliberately not improved for reading, because nobody read it. On 2026-12-23 Doug
+began reading HRW's source and will write GPUI views, so a reader exists and asked for a map.
+Charter v1.27 went with it (no references to labs as current).
+
+- **`architecture.md`** is now a map of about 330 lines: HRW in one picture, the layers, the
+  Incidence matrix followed from Rumoca's recording hook to the screen, where a new view goes,
+  the GPUI ideas with the nearest C++ idea and the file that explains each, running and looking,
+  and the two generated tables (unchanged, still checked).
+- **Nothing was cut; it moved whole.** The subsystem detail went to
+  `docs/architecture-reference.md`, which keeps the insurance role and is now covered by
+  `qualified_citations_resolve`. The Windows live-trace record went to the end of
+  `docs/setup-windows.md` (its sections renamed "precaution 1–5"). The testing architecture and
+  the scale and safety rules (old §11) went to the end of `docs/long-runs.md`, which already was
+  their *how*. Every pointer to the old sections, in documents and code comments, was updated.

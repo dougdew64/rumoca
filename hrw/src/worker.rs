@@ -2421,7 +2421,7 @@ impl WorkerState {
         // compiler actually worked. Breakpoints in a phase crate then fire exactly
         // once per model per session and never again, which on 2026-07-28 read as a
         // debugger defect and cost four rounds of misdiagnosis (see
-        // `docs/architecture.md` § Rumoca's compile cache).
+        // `docs/setup-windows.md`, *Live trace debugging*, precaution 5).
         //
         // The `remove_document`/`update_document` dance above defeats *document*
         // caching; it does not touch this one.

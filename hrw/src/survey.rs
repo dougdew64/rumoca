@@ -507,7 +507,7 @@ type ColumnProbe = (&'static str, fn(&SurveyRow) -> Option<usize>);
 /// non-zero**.
 ///
 /// That is the non-vacuity lesson the fidelity checks already learned
-/// (`docs/architecture.md` §11), applied to the survey: a check — or a column —
+/// (the testing architecture, at the end of `docs/long-runs.md`), applied to the survey: a check — or a column —
 /// that can never fire looks exactly like one that passes.
 ///
 /// Reported rather than asserted, because a legitimately all-zero column is

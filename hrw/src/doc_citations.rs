@@ -1960,6 +1960,9 @@ mod tests {
             // nobody, so its prose had no correction loop at all, and one paragraph
             // had been describing a *deleted* re-run for weeks.
             "docs/architecture.md",
+            // Its detail moved here when `architecture.md` became a map (2026-12-23),
+            // and the insurance argument above moved with it.
+            "docs/architecture-reference.md",
             // **`docs/tech-debt.md` and `docs/unattended-run-log.md` are deliberately
             // NOT here, and this was measured rather than assumed** (2026-11-06).
             // Adding both produced 11 failures, every one in `tech-debt.md` and every

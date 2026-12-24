@@ -1994,7 +1994,7 @@ cadence 45 minutes compounds into real time.
 - **The watchdog stays per-process and unchanged.** It is the safety property, and batching
   must not weaken it.
 
-**Relates to:** `docs/long-runs.md` (the runbook), `docs/architecture.md` §11 (why the run is
+**Relates to:** `docs/long-runs.md` (the runbook), `docs/long-runs.md` (its testing-architecture part) (why the run is
 bounded by process lifetime at all), and the standing boundary in `docs/fidelity-plan.md` —
 note this is a **scheduling** change, not an optimisation of HRW, so it does not cross it.
 
@@ -2164,7 +2164,7 @@ education, and the maintainer-facing performance profile in **#54** — not for 
 faster at extreme models.
 
 **Relates to:** #54 (the performance profile — this is its measurement arm), `long-runs.md`,
-`docs/architecture.md` §11.
+`docs/long-runs.md` (its testing-architecture part).
 
 ---
 
@@ -2518,7 +2518,7 @@ absent because a grep counted `"location"` and not `"span"`, and a `filter_map` 
 nine sites hidden behind `str_vec`. A profiler produces numbers that feel like facts, and *"where
 is the time going"* has the same shape as both mistakes.
 
-**`docs/architecture.md` §11 and the fidelity sweep's per-check timing already exist** as the
+**`docs/long-runs.md` (its testing-architecture part) and the fidelity sweep's per-check timing already exist** as the
 pattern to follow: measure the thing, not a proxy for it, and say what was not measured.
 
 **Not scheduled.** Stage one is not finished; this is recorded so the oracle's timing is a
@@ -3245,7 +3245,7 @@ each keeps one line saying what it was and where it landed; the reasoning is in 
 | **#28** | Source-to-equation traceability — bridging the OO/flat divide | 2026-07-25 | `source_map_ui()` in `app.rs` |
 | **#29** | Solver stepping visualization — what the integrator does at each step | 2026-07-25 | solver diagnostics: step size, Newton iterations |
 | **#32** | In-app lab view — labs rendered inside HRW with clickable navigation | 2026-07-25 | three UI modes; superseded in shape by **#42** Answers |
-| **#39** | Crash and diagnostic log — troubleshootable without a live session | 2026-07-28 | `src/diagnostics.rs`, `examples/crash_probe.rs`; `architecture.md` §9 |
+| **#39** | Crash and diagnostic log — troubleshootable without a live session | 2026-07-28 | `src/diagnostics.rs`, `examples/crash_probe.rs`; `architecture-reference.md`, *Supporting modules* |
 | **#40** | Instrument `pre()` lowering | 2026-07-29 | `pre_lowering_anim` on the Events stage. **The finding** — phases take an *observer callback*, not a `LiveTrace`, since that dependency would run backwards through the pipeline: `DECISIONS.md` 2026-07-29 |
 | **#44** | Show `Matching ▶` when the Structural stage is singular | 2026-07-29 | one UI condition — the feature was *written and then gated out of reach*, and nothing tested it: `tech-debt.md` |
 | **#4** | Reconsider the arc close-out gates | obsolete 2026-12-23 | the arc close-out ritual is gone; it survives only in `DECISIONS.md` |

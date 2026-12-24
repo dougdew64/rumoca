@@ -663,12 +663,10 @@ the next phase touches — is procedure and lives there.
 > with zero violations), **and so is the post-sweep cleanup** Doug ruled on: the labs and their
 > code, `docs/compiler-phases/`, the guide, six documents, retired plans and scripts
 > (`DECISIONS.md`, 2026-12-23 late). **Step 11's sweep is done too** (`DECISIONS.md`, 2026-12-23 night; open items
-> in `docs/tech-debt.md`). **Queued next, in order:** **(2)** a separate
-> cleanup: CLAUDE.md's rules section (history out, each rule's scope kept), and
-> **`architecture.md` rewritten as a map for Doug**, who began reading HRW's source on 2026-12-23
-> and will write GPUI views: the layers, one view end to end, where a new view goes, the GPUI
-> ideas once, and the generated tables; history to `DECISIONS.md`. Show Doug the structure before
-> writing it in full. **(3)** push 0.11.1 when Doug says, then delete the old branches; **(4)** HCF
+> in `docs/tech-debt.md`). **`architecture.md` is now a map for Doug**
+> (approved outline; detail moved whole to `docs/architecture-reference.md`, `setup-windows.md`
+> and `long-runs.md`; `DECISIONS.md`, 2026-12-23 night). **Queued next, in order:** **(2)** the
+> rest of the cleanup: CLAUDE.md's rules section (history out, each rule's scope kept). **(3)** push 0.11.1 when Doug says, then delete the old branches; **(4)** HCF
 > integration (`docs/ideas.md` #101, #102).
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
