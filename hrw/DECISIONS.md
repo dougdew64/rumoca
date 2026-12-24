@@ -8162,3 +8162,14 @@ Rust string) and over "press F5 past it" (a habit, not a fix):
   at 3, `process_component_clause` was folded into its one caller and stop 6's breakpoint never
   stopped (confirmed: no symbol in the binary). Doug: education and accuracy over speed, so long
   as HRW stays usable.
+
+## 2026-12-24 — A symbol's line is its definition, never a call that opens a line
+
+Doug armed stop 3's breakpoint on `parse_to_syntax`, reloaded, and nothing stopped. The request
+had armed line 397 of `rumoca-phase-parse/src/lib.rs`, `parse_to_syntax(source, file_name)…`, a
+call inside `parse_to_ast_with_errors`: `bridge::line_defining` tried its two shapes line by line,
+and the enum-variant shape (name opening the line, then `(`) matched the call before the `fn` on
+line 417. Only HRW's colouring parse went through that call, so the earlier "hit" was there, and
+Claude's guess that inlining had moved it was wrong. Fixed: a keyword definition anywhere in the
+file wins, the variant shape is only the fallback, and a keyword match must end the name. Code
+links (`hrw://src`) used the same search and opened at the call too.

@@ -315,38 +315,52 @@ pub fn resolve_source(target: &str) -> Option<SourceTarget> {
 /// **enum variants were not**, and `hrw://src/…/trace.rs#SetFormed` failed on the first
 /// run of `fixture_labs_reference_files_that_exist` — which is the whole argument for
 /// the checker, since the alternative was Doug clicking it.
+///
+/// **A keyword definition anywhere in the file wins over the second shape** (2026-12-24).
+/// The two were tried line by line, so `parse_to_syntax(source, file_name)` — a *call*
+/// opening line 397 of `rumoca-phase-parse/src/lib.rs` — matched the variant shape before
+/// `pub fn parse_to_syntax` on line 417, and a walk's breakpoint went on the call, which the
+/// compile's parse never runs (Doug found it). The second shape is now only a fallback, for
+/// a symbol that has no keyword definition. And a keyword match must end the name: `fn
+/// parse_to_syntax` no longer matches `fn parse_to_syntax_with_errors`.
 fn line_defining(source: &str, symbol: &str) -> Option<usize> {
     let keywords = [
         "fn ", "struct ", "enum ", "const ", "static ", "trait ", "type ", "mod ",
     ];
-    source
-        .lines()
-        .enumerate()
-        .find(|(_, raw)| {
-            // Comments stripped first: a doc comment naming the symbol must not win
-            // over the definition it documents, and in this repository doc comments
-            // routinely name the item several lines above it.
-            let code = raw.split("//").next().unwrap_or("");
-            if keywords
-                .iter()
-                .any(|kw| code.contains(&format!("{kw}{symbol}")))
-            {
-                return true;
-            }
-            // An enum variant or a struct field: the name opens the line, followed by
-            // its payload, a comma, or a type. A *use* site cannot match, because there
-            // the name is qualified (`ConnectionStep::SetFormed`) and so does not start
-            // the line's code.
-            code.trim_start().strip_prefix(symbol).is_some_and(|rest| {
-                // `SetFormed {` leaves a SPACE before the brace, so the remainder is
-                // trimmed before it is judged. Trimming here also keeps a longer name
-                // from matching a shorter query — `SetFormed` against `Set` leaves
-                // `Formed {`, which is neither empty nor punctuation.
-                let rest = rest.trim_start();
-                rest.is_empty() || rest.starts_with(['{', '(', ',', ':'])
-            })
+    // Comments stripped first: a doc comment naming the symbol must not win over the
+    // definition it documents, and in this repository doc comments routinely name the item
+    // several lines above it.
+    let code = |raw: &str| raw.split("//").next().unwrap_or("").to_owned();
+    // `rest` begins right after the symbol: the name ends there unless an identifier
+    // character follows.
+    let ends_name = |rest: &str| !rest.starts_with(|c: char| c.is_alphanumeric() || c == '_');
+    let keyword_line = source.lines().position(|raw| {
+        let code = code(raw);
+        keywords.iter().any(|kw| {
+            let wanted = format!("{kw}{symbol}");
+            code.match_indices(&wanted)
+                .any(|(at, _)| ends_name(&code[at + wanted.len()..]))
         })
-        .map(|(i, _)| i + 1)
+    });
+    let variant_line = || {
+        source.lines().position(|raw| {
+            // An enum variant or a struct field: the name opens the line, followed by its
+            // payload, a comma, or a type. A use site written qualified
+            // (`ConnectionStep::SetFormed`) does not start the line's code.
+            code(raw)
+                .trim_start()
+                .strip_prefix(symbol)
+                .is_some_and(|rest| {
+                    // `SetFormed {` leaves a SPACE before the brace, so the remainder is
+                    // trimmed before it is judged. Trimming here also keeps a longer name
+                    // from matching a shorter query — `SetFormed` against `Set` leaves
+                    // `Formed {`, which is neither empty nor punctuation.
+                    let rest = rest.trim_start();
+                    rest.is_empty() || rest.starts_with(['{', '(', ',', ':'])
+                })
+        })
+    };
+    keyword_line.or_else(variant_line).map(|i| i + 1)
 }
 
 /// Resolve a `hrw://notebook/<name>` target to a file on disk.
@@ -3284,6 +3298,43 @@ mod tests {
         // Well-formed and absent is still nothing — the same clause as the notebook's,
         // because a link to a deleted document must fail rather than open something else.
         assert!(resolve_doc("no-such-document.md").is_none());
+    }
+
+    /// **A symbol's line is its definition, never a call that opens a line**
+    /// (2026-12-24: a walk's breakpoint on `parse_to_syntax` went on a call to it).
+    #[test]
+    fn a_symbol_is_found_at_its_definition_not_at_a_call() {
+        // **The shape that put a walk's breakpoint on a call** (2026-12-24): a line opening
+        // with the name and `(` comes first, the definition after it.
+        let source = "fn caller() {\n    parse_to_syntax(source, name).done()\n}\n\
+                      fn parse_to_syntax_with_errors() {}\n\
+                      pub fn parse_to_syntax(source: &str) {}\n";
+        assert_eq!(
+            line_defining(source, "parse_to_syntax"),
+            Some(5),
+            "the definition"
+        );
+        // An enum variant has no keyword, so the second shape still finds it.
+        let variants =
+            "enum Step {\n    Start(u32),\n    SetFormed {\n        set: usize,\n    },\n}\n";
+        assert_eq!(line_defining(variants, "SetFormed"), Some(3));
+        assert_eq!(
+            line_defining(variants, "Set"),
+            None,
+            "a longer name is not a shorter one"
+        );
+        // And on the real file the walk linked: the `fn` line, not the call on line 397.
+        let found = resolve_source("crates/rumoca-phase-parse/src/lib.rs#parse_to_syntax")
+            .expect("resolves");
+        let text = std::fs::read_to_string(&found.path).expect("the file");
+        let line = found.line.expect("a line");
+        assert!(
+            text.lines()
+                .nth(line - 1)
+                .unwrap()
+                .contains("pub fn parse_to_syntax("),
+            "line {line}"
+        );
     }
 
     /// `hrw://src/<path>#<symbol>` finds the definition, and refuses everything else.
