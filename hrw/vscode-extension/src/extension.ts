@@ -37,6 +37,15 @@ import {
 } from './arm_verdict';
 import { execFile } from 'child_process';
 import {
+    BREAKPOINTS_FILE,
+    REPORT_VIEW_FILE,
+    RawBreakpoint,
+    ReportPosition,
+    buildBreakpointsState,
+    buildReportView,
+    reportPosition,
+} from './editor_state';
+import {
     ITEMS_FILE,
     ITEMS_SEEN_FILE,
     OPEN_ACK_FILE,
@@ -80,6 +89,15 @@ interface BreakpointRequest {
 let armedBreakpoints: vscode.Breakpoint[] = [];
 let currentSpecimen: string | undefined;
 let statusItem: vscode.StatusBarItem;
+/**
+ * Where `breakpoints.json` is published (`editor_state.ts`): the bridge directory
+ * once `activate` has found one. Undefined until then, and nothing is written.
+ */
+let stateBridgeDir: string | undefined;
+/** The report tab that wrote `report-view.json` last, so only it marks it closed. */
+let lastViewPanel: vscode.WebviewPanel | undefined;
+/** The output channel `publishBreakpoints` reports a failed write to. */
+let stateOutput: vscode.OutputChannel | undefined;
 
 export function activate(context: vscode.ExtensionContext): void {
     const output = vscode.window.createOutputChannel('HRW Bridge');
@@ -114,6 +132,15 @@ export function activate(context: vscode.ExtensionContext): void {
     }
 
     output.appendLine(`Watching ${bridgeDir} for breakpoint requests`);
+
+    // Doug's breakpoints, for Claude (`editor_state.ts`): published now and on every
+    // change, by hand or by HRW, so the hook can say what is set.
+    stateBridgeDir = bridgeDir;
+    stateOutput = output;
+    publishBreakpoints(output);
+    context.subscriptions.push(
+        vscode.debug.onDidChangeBreakpoints(() => publishBreakpoints(output))
+    );
 
     const requestPath = path.join(bridgeDir, REQUEST_FILE);
 
@@ -475,6 +502,73 @@ function writeDebugState(
 }
 
 /**
+ * Write a JSON file into the bridge directory atomically, as `writeDebugState`
+ * does: a reader never sees half a file.
+ */
+function writeBridgeJson(
+    bridgeDir: string,
+    name: string,
+    value: unknown,
+    output: vscode.OutputChannel,
+): void {
+    const dest = path.join(bridgeDir, name);
+    const tmp = `${dest}.tmp`;
+    try {
+        fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n');
+        fs.renameSync(tmp, dest);
+    } catch (err) {
+        output.appendLine(`Failed to write ${name}: ${err}`);
+    }
+}
+
+/**
+ * Publish every breakpoint VS Code holds to `breakpoints.json`
+ * (`editor_state.ts`), each marked enabled or not and armed by HRW or not.
+ */
+function publishBreakpoints(output: vscode.OutputChannel): void {
+    if (!stateBridgeDir) { return; }
+    const armed = new Set(armedBreakpoints.map(bp => bp.id));
+    const list: RawBreakpoint[] = [];
+    for (const bp of vscode.debug.breakpoints) {
+        const common = {
+            enabled: bp.enabled,
+            condition: bp.condition ?? null,
+            armedByHrw: armed.has(bp.id),
+        };
+        if (bp instanceof vscode.SourceBreakpoint) {
+            list.push({
+                kind: 'source',
+                path: bp.location.uri.fsPath,
+                // VS Code's lines are 0-based; everything HRW names is 1-based.
+                line: bp.location.range.start.line + 1,
+                ...common,
+            });
+        } else if (bp instanceof vscode.FunctionBreakpoint) {
+            list.push({ kind: 'function', name: bp.functionName, ...common });
+        }
+    }
+    writeBridgeJson(stateBridgeDir, BREAKPOINTS_FILE, buildBreakpointsState(list, Date.now()), output);
+}
+
+/**
+ * Publish where a report tab is to `report-view.json` (`editor_state.ts`).
+ */
+function publishReportView(
+    bridgeDir: string,
+    panel: vscode.WebviewPanel,
+    page: string,
+    position: ReportPosition | null,
+    closed: boolean,
+    output: vscode.OutputChannel,
+): void {
+    lastViewPanel = closed ? undefined : panel;
+    const tab = closed
+        ? { visible: false, active: false, closed: true }
+        : { visible: panel.visible, active: panel.active, closed: false };
+    writeBridgeJson(bridgeDir, REPORT_VIEW_FILE, buildReportView(page, position, tab, Date.now()), output);
+}
+
+/**
  * Snapshot `vscode.debug.breakpoints` as plain data for `arm_verdict`.
  *
  * **`enabled` is carried, and that is the point.** A disabled breakpoint stays
@@ -642,6 +736,9 @@ function updateStatus(): void {
     } else {
         statusItem.hide();
     }
+    // Which breakpoints HRW armed is part of what Claude is told, so it is
+    // republished with every change to the armed list.
+    if (stateOutput) { publishBreakpoints(stateOutput); }
 }
 
 export function deactivate(): void {
@@ -935,12 +1032,33 @@ function adoptPanel(
 ): { panel: vscode.WebviewPanel; outPath: string } {
     const own = { panel: created, outPath };
     reportPanels.set(file, own);
-    created.onDidDispose(() => reportPanels.delete(file));
+    // Where this tab's page is (`position` messages), for `report-view.json`.
+    let position: ReportPosition | null = null;
+    created.onDidDispose(() => {
+        reportPanels.delete(file);
+        // Only the tab that last described itself may say the tab is gone.
+        if (lastViewPanel === created) {
+            publishReportView(bridgeDir, created, own.outPath, null, true, output);
+        }
+    });
+    // Shown, hidden behind another tab, focused: rewritten when it is this tab's to say.
+    created.onDidChangeViewState(() => {
+        if (created.active || lastViewPanel === created) {
+            publishReportView(bridgeDir, created, own.outPath, position, false, output);
+        }
+    });
     // The tray changed: write the whole set for the prompt hook (or remove the
     // file when it is empty), and always answer the page, so a failed write
     // shows there instead of vanishing. There is one items file, so any other
     // report tab's set has just been replaced, and that page is told.
     created.webview.onDidReceiveMessage(message => {
+        // Where the page is: a stage, a sub-view, a walk's stop.
+        const moved = reportPosition(message);
+        if (moved) {
+            position = moved;
+            publishReportView(bridgeDir, created, own.outPath, position, false, output);
+            return;
+        }
         // A link to source (Parse's Summary): open the file beside the report, at its
         // line. The bridge directory is `<repo>/hrw/.hrw-bridge`.
         const repoRoot = path.resolve(bridgeDir, '..', '..');

@@ -39,7 +39,7 @@
 //! **The two files are written by different mechanisms, and keeping them in step is
 //! the whole correctness of this hook.** `focus.json` is written by `bridge::write`
 //! whenever the context changes; `session.json` only at the end of a frame in which an
-//! action was RECORDED. Since 2026-11-07 `bridge::write` records a `context-emitted`
+//! action was RECORDED or (since 2026-12-24) the window's snapshot changed. Since 2026-11-07 `bridge::write` records a `context-emitted`
 //! action itself, so every context change moves both files in the same frame. Before
 //! that, the Question Bar's × buttons recorded nothing, and this hook went on
 //! reporting a point Doug had cleared.
@@ -105,6 +105,8 @@ pub fn report(inputs: &Inputs) -> Vec<String> {
     report_context(&mut out, &bridge, now_ms, inputs.hrw_running);
     // Last, and outside `report_context`, whose early returns must not hide a stop.
     report_debug_stop(&mut out, &bridge, &inputs.root, now_ms, inputs.hrw_running);
+    report_breakpoints(&mut out, &bridge, &inputs.root, now_ms);
+    report_report_view(&mut out, &bridge, now_ms);
     out
 }
 
@@ -559,10 +561,12 @@ fn report_context(out: &mut Vec<String>, bridge: &Path, now_ms: u128, hrw_runnin
     // after a launch with no clicking it still describes the app at startup. The line
     // read "captured 8m ago" over state that was minutes stale. Found 2026-08-30 while
     // diagnosing why the 🎯 button did nothing: session.json's mtime never moved.
+    // (Since 2026-12-24 a change on screen writes it too, `diagnostics::flush_session`,
+    // so an old age now means the window has not changed, or has not drawn.)
     say(
         out,
         format!(
-            "state as of {} - session.json is rewritten only when HRW records an action",
+            "state as of {} - session.json is rewritten when HRW records an action or what its window shows changes (a plot's zoom does not count)",
             format_age(seconds_between(session_mtime, now_ms))
         ),
     );
@@ -1112,6 +1116,166 @@ fn shown_path(path: &str, root: &Path) -> String {
         .strip_prefix(root)
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_else(|_| path.to_owned())
+}
+
+// ===========================================================================
+// WHAT DOUG HAS SET UP IN VS CODE
+// ===========================================================================
+
+/// Breakpoints printed. The rest are counted, and the file has them.
+const BREAKPOINTS_SHOWN: usize = 12;
+
+/// The age of a bridge file's `writtenAtMs`, or a phrase saying it has none.
+fn written_age(state: &Value, now_ms: u128) -> String {
+    state["writtenAtMs"]
+        .as_u64()
+        .map(|ms| format_age(seconds_between(u128::from(ms), now_ms)))
+        .unwrap_or_else(|| "at an unknown time".to_owned())
+}
+
+/// **Doug's breakpoints, as VS Code holds them** (Doug, 2026-12-24). The bridge
+/// extension writes `breakpoints.json` at start and on every change
+/// (`vscode-extension/src/editor_state.ts`). That day Claude said a breakpoint was
+/// armed, then guessed why it was not; Doug had cleared it himself.
+///
+/// **Always one line at least**: "none" when VS Code holds none, and UNKNOWN when the
+/// file is missing, since then nothing was published (an extension not yet rebuilt and
+/// reloaded) and the breakpoints may be anything. Each says whether it is enabled
+/// and whether HRW armed it. A line breakpoint is where VS Code put it; whether the
+/// debugger bound it there is not something VS Code tells extensions.
+fn report_breakpoints(out: &mut Vec<String>, bridge: &Path, root: &Path, now_ms: u128) {
+    let path = bridge.join("breakpoints.json");
+    if !path.exists() {
+        say(
+            out,
+            "breakpoints: UNKNOWN - the bridge extension has not published breakpoints.json (it needs npm run build and Developer: Reload Window)",
+        );
+        return;
+    }
+    let state = match read_json(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            say(
+                out,
+                format!("breakpoints: breakpoints.json is unreadable: {e}"),
+            );
+            return;
+        }
+    };
+    let age = written_age(&state, now_ms);
+    let list: &[Value] = state["breakpoints"].as_array().map_or(&[], Vec::as_slice);
+    if list.is_empty() {
+        say(out, format!("breakpoints: none (VS Code, written {age})"));
+        return;
+    }
+    let shown: Vec<String> = list
+        .iter()
+        .take(BREAKPOINTS_SHOWN)
+        .map(|bp| {
+            let place = if bp["kind"] == "function" {
+                format!("function {}", text(&bp["name"]))
+            } else {
+                format!(
+                    "{}:{}",
+                    shown_path(&text(&bp["path"]), root),
+                    text(&bp["line"])
+                )
+            };
+            let mut notes = vec![
+                if bp["enabled"] == Value::Bool(false) {
+                    "DISABLED"
+                } else {
+                    "enabled"
+                }
+                .to_owned(),
+            ];
+            if bp["armedByHrw"] == Value::Bool(true) {
+                notes.push("armed by HRW".to_owned());
+            }
+            if present(&bp["condition"]) {
+                notes.push(format!("if {}", text(&bp["condition"])));
+            }
+            format!("{place} ({})", notes.join(", "))
+        })
+        .collect();
+    let more = list.len().saturating_sub(BREAKPOINTS_SHOWN);
+    say(
+        out,
+        format!(
+            "breakpoints ({} in VS Code, written {age}): {}{}",
+            list.len(),
+            shown.join("; "),
+            if more > 0 {
+                format!("; and {more} more in breakpoints.json")
+            } else {
+                String::new()
+            }
+        ),
+    );
+}
+
+/// **Where the report tab is** (Doug, 2026-12-24): the page, whether it is on screen,
+/// its stage and sub-view, and the walk's stop. The page tells the extension
+/// (`hrwReportPosition` in `compile_report.rs`), which writes `report-view.json`.
+///
+/// Nothing when no report tab has ever written it; one line when the tab was closed,
+/// so a closed tab never reads as the one on screen.
+fn report_report_view(out: &mut Vec<String>, bridge: &Path, now_ms: u128) {
+    let path = bridge.join("report-view.json");
+    if !path.exists() {
+        return;
+    }
+    let state = match read_json(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            say(
+                out,
+                format!("report tab: report-view.json is unreadable: {e}"),
+            );
+            return;
+        }
+    };
+    let age = written_age(&state, now_ms);
+    let page = Path::new(&text(&state["page"])).file_name().map_or_else(
+        || text(&state["page"]),
+        |n| n.to_string_lossy().into_owned(),
+    );
+    if state["closed"] == Value::Bool(true) {
+        say(out, format!("report tab: closed ({page}, {age})"));
+        return;
+    }
+    let screen = match (state["visible"].as_bool(), state["active"].as_bool()) {
+        (Some(true), Some(true)) => "on screen, focused",
+        (Some(true), _) => "on screen",
+        _ => "hidden behind another tab",
+    };
+    let p = &state["position"];
+    let mut place = Vec::new();
+    if present(&p["stageName"]) {
+        place.push(format!("stage: {}", text(&p["stageName"])));
+    }
+    if present(&p["view"]) {
+        place.push(format!("view: {}", text(&p["view"])));
+    }
+    if present(&p["walk"]) {
+        let at = match (p["stop"].as_u64(), p["stops"].as_u64()) {
+            (Some(stop), Some(stops)) => format!("stop {stop} of {stops}: {}", text(&p["where"])),
+            (None, Some(stops)) => format!("at its question, before stop 1 of {stops}"),
+            _ => "position unknown".to_owned(),
+        };
+        place.push(format!("walk \"{}\" - {at}", text(&p["walk"])));
+    }
+    say(
+        out,
+        format!(
+            "report tab ({page}, {screen}, written {age}): {}",
+            if place.is_empty() {
+                "no position reported yet".to_owned()
+            } else {
+                place.join(" - ")
+            }
+        ),
+    );
 }
 
 // ===========================================================================
@@ -1857,5 +2021,106 @@ mod tests {
         assert!(!shown.contains("STOPPED"), "{shown}");
         let (shown, _) = run("none", None);
         assert!(!shown.contains("debugger"), "{shown}");
+    }
+
+    /// Doug's breakpoints and the report tab's place reach the prompt (2026-12-24), as
+    /// the extension wrote them. Must-fire: every case prints what the file holds, a
+    /// missing breakpoints file says UNKNOWN rather than none, and a closed tab says so.
+    #[test]
+    fn the_hook_reports_breakpoints_and_the_report_tab() {
+        let now = SystemTime::now();
+        let written = millis(now) as u64 - 42_000;
+        let f = Fixture::new("vscode");
+        let root = f.0.to_string_lossy().into_owned();
+        let write = |name: &str, value: Value| {
+            std::fs::write(f.bridge().join(name), value.to_string()).expect("write fixture");
+        };
+
+        // Nothing published: unknown, never "none"; no report line.
+        let shown = f.run(None, now);
+        assert!(shown.contains("breakpoints: UNKNOWN"), "{shown}");
+        assert!(!shown.contains("report tab"), "{shown}");
+
+        write(
+            "breakpoints.json",
+            serde_json::json!({ "version": 1, "writtenAtMs": written, "breakpoints": [] }),
+        );
+        let shown = f.run(None, now);
+        assert!(
+            shown.contains("breakpoints: none (VS Code, written 42s ago)"),
+            "{shown}"
+        );
+
+        write(
+            "breakpoints.json",
+            serde_json::json!({ "version": 1, "writtenAtMs": written, "breakpoints": [
+                { "kind": "function", "name": "parse_to_syntax", "enabled": true,
+                  "condition": null, "armedByHrw": false },
+                { "kind": "source", "path": format!("{root}/crates/rumoca-phase-parse/src/lib.rs"),
+                  "line": 417, "enabled": true, "condition": null, "armedByHrw": true },
+                { "kind": "source", "path": "/elsewhere/x.rs", "line": 3, "enabled": false,
+                  "condition": "i > 2", "armedByHrw": false },
+            ]}),
+        );
+        let shown = f.run(None, now);
+        assert!(
+            shown.contains(
+                "breakpoints (3 in VS Code, written 42s ago): function parse_to_syntax (enabled); \
+                 crates/rumoca-phase-parse/src/lib.rs:417 (enabled, armed by HRW); \
+                 /elsewhere/x.rs:3 (DISABLED, if i > 2)"
+            ),
+            "{shown}"
+        );
+
+        let position = serde_json::json!({
+            "stage": "parse", "stageName": "Parse", "view": "Summary",
+            "walk": "Parse: how Night.mo's text became a tree", "stop": 3, "stops": 9,
+            "where": "Parse: classes",
+        });
+        write(
+            "report-view.json",
+            serde_json::json!({ "version": 1, "writtenAtMs": written,
+                "page": "/b/.hrw-bridge/reports/Night.html", "closed": false,
+                "visible": true, "active": false, "position": position }),
+        );
+        let shown = f.run(None, now);
+        assert!(
+            shown.contains(
+                "report tab (Night.html, on screen, written 42s ago): stage: Parse - view: Summary - \
+                 walk \"Parse: how Night.mo's text became a tree\" - stop 3 of 9: Parse: classes"
+            ),
+            "{shown}"
+        );
+
+        let mut question = position.clone();
+        question["stop"] = Value::Null;
+        write(
+            "report-view.json",
+            serde_json::json!({ "version": 1, "writtenAtMs": written,
+                "page": "/b/Night.html", "closed": false,
+                "visible": false, "active": false, "position": question }),
+        );
+        let shown = f.run(None, now);
+        assert!(shown.contains("hidden behind another tab"), "{shown}");
+        assert!(
+            shown.contains("at its question, before stop 1 of 9"),
+            "{shown}"
+        );
+
+        write(
+            "report-view.json",
+            serde_json::json!({ "version": 1, "writtenAtMs": written,
+                "page": "/b/Night.html", "closed": true,
+                "visible": false, "active": false, "position": null }),
+        );
+        let shown = f.run(None, now);
+        assert!(
+            shown.contains("report tab: closed (Night.html, 42s ago)"),
+            "{shown}"
+        );
+        assert!(
+            shown.lines().all(|l| l.starts_with(TAG)),
+            "every line tagged: {shown}"
+        );
     }
 }

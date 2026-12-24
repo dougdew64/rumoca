@@ -8224,3 +8224,23 @@ Doug, after I read `debug-state.json` with a command at every step: *"Any reduct
 this area will be beneficial."* `context_hook::report_debug_stop` prints the stop with every
 prompt (location, eight frames, locals cut at 300 characters, a string's bytes left out); the
 extension already published everything needed, so only the Rust hook changed.
+
+## 2026-12-24 — Claude sees Doug's breakpoints, the report tab's place, and every change on screen
+
+Doug: *"I really, really wish that you could see 100% of what I do for HRW and VS Code."* That
+day I told him a breakpoint was armed, then guessed why it was not; he had cleared it himself.
+Every gap that could be closed was closed the way the debugger stop was: the writer publishes a
+file in `.hrw-bridge/`, and the prompt hook prints it.
+
+- **Breakpoints**: the extension writes `breakpoints.json` at start and on every change
+  (`editor_state.ts`), each enabled or not and armed by HRW or not; the hook says `UNKNOWN` when
+  nothing was published, never "none". Whether the debugger bound one is still not visible to an
+  extension.
+- **The report tab**: the page posts its stage, sub-view and walk stop (`hrwReportPosition` in
+  `compile_report.rs`), the extension writes `report-view.json` with whether the tab is on screen,
+  and `closed` when it closes.
+- **HRW's window**: `session.json` is written when the snapshot changes as well as on an action
+  (`diagnostics::flush_session`), so a stage tab or a panel no longer waits for the next click. A
+  plot's zoom and the log's count alone do not write.
+- **Not closable**: the screen itself (Wayland) and what Doug reads. Open editors and errors were
+  already reachable through Claude's VS Code tools, on demand.

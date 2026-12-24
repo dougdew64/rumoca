@@ -441,6 +441,10 @@ its most local scope.
 **Since 2026-12-24 the `[hrw-context]` hook prints the stop with every message** (location, eight
 frames, the locals cut at 300 characters; `context_hook::report_debug_stop`), so a step needs no
 command. Read the file only for what the summary cuts: deeper frames, whole values, expansions.
+**It prints Doug's breakpoints too** (`breakpoints.json`, written by the extension at start and on
+every change; `UNKNOWN` when the extension has not published it) **and where the report tab is**
+(`report-view.json`: the page's stage, sub-view and walk stop, or `closed`). Never say a breakpoint
+is set, or why it is not, from memory: read the line.
 
 **Three rules for reading it, and the first is not optional:**
 

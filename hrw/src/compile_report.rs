@@ -3166,8 +3166,11 @@ const JS: &str = r#"
       }
       // The source panel's links belong to the view on screen, as in the window.
       if (shown === stage.key) linkSource();
+      if (shown === stage.key && window.hrwReportPosition) window.hrwReportPosition();
     };
     d._current = () => view;
+    // The sub-view's label as its tab shows it, for the position the page reports.
+    d._label = () => (row.find((t) => t.view === view) || { label: view }).label;
     d._fill = () => d._view(view);
     d._tree = () => (bodies.Tree ? bodies.Tree.body.querySelector(':scope > details') : null);
     d._unitTree = () => (bodies.Unit ? bodies.Unit.body.querySelector(':scope > details') : null);
@@ -3211,6 +3214,7 @@ const JS: &str = r#"
       other.tab.setAttribute('aria-selected', String(k === key));
     }
     at.d._view(view || at.d._current());
+    if (window.hrwReportPosition) window.hrwReportPosition();
     return at.d;
   }
 
@@ -3390,6 +3394,28 @@ const JS: &str = r#"
   let walk = data.walk;
   let walkAt = -1;
   const walkView = {};
+
+  // **Where the page is, told to the extension** (Doug, 2026-12-24: Claude could not see
+  // the report tab): the stage, its sub-view, and the walk's stop. The extension writes it
+  // to `report-view.json` and the prompt hook prints it. Set on `window` here, after the
+  // walk's variables exist, so a call before this line (the first `select`) is a no-op;
+  // the page's other script calls it once VS Code's API is in hand.
+  window.hrwReportPosition = function () {
+    const api = window.hrwVscode;
+    if (!api || !shown || !stageEls[shown]) return;
+    const d = stageEls[shown].d;
+    const onStop = walk && walkAt >= 0;
+    api.postMessage({
+      kind: 'position',
+      stage: shown,
+      stageName: d.dataset.stageName || null,
+      view: d._label ? d._label() : null,
+      walk: walk ? walk.title : null,
+      stop: onStop ? walkAt + 1 : null,
+      stops: walk ? walk.stops.length : null,
+      where: onStop && walkView.where ? walkView.where.textContent : null,
+    });
+  };
   if (walk) {
     const walkPanel = el('div', 'walk');
     const head = el('div', 'walk-head');
@@ -3419,6 +3445,7 @@ const JS: &str = r#"
         walkAt = -1;
         walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
         walkView.prose.innerHTML = walk.question_html || '';
+        window.hrwReportPosition();
         // The plots mark this walk's moments, not the last one's.
         const box = root.querySelector('.sim');
         if (box && box._moments) box._moments(walk.moments);
@@ -3531,8 +3558,9 @@ const JS: &str = r#"
     // Before the first stop: the question, and how to begin.
     walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
     walkView.prose.innerHTML = walk.question_html || '';
-    walkView.next.addEventListener('click', () => showStop(walkAt + 1));
-    walkView.prev.addEventListener('click', () => showStop(walkAt < 0 ? -1 : walkAt - 1));
+    // Each step tells the extension where the page now is (`hrwReportPosition`).
+    walkView.next.addEventListener('click', () => { showStop(walkAt + 1); window.hrwReportPosition(); });
+    walkView.prev.addEventListener('click', () => { showStop(walkAt < 0 ? -1 : walkAt - 1); window.hrwReportPosition(); });
     // Exported from the window mid-walk: open at the stop that was on screen.
     if (Number.isInteger(walk.start)) showStop(walk.start);
     // A source link in the prose (`walk_marks`, `[[src: …]]`): light its line in the
@@ -3643,6 +3671,8 @@ pub(crate) const GATHER_JS: &str = r#"
   // VS Code hands its API out once per page, so the page's other script (the Parse
   // Summary's links to source, `openSource`) borrows it from here.
   window.hrwVscode = vscode;
+  // Where the page is, now that the extension can be told (`hrwReportPosition`).
+  if (vscode && window.hrwReportPosition) window.hrwReportPosition();
   if (vscode) {
     // Record this page's own file (the extension marks it in <head>), so VS Code can
     // reopen the tab on it after a reload.
@@ -6027,6 +6057,66 @@ pub(crate) mod tests {
             out["status3"], "Stop 2 of 2",
             "back from the first wraps to the last"
         );
+    }
+
+    /// **The page tells the extension where it is** (Doug, 2026-12-24), for
+    /// `report-view.json` and the prompt hook: once VS Code's API is in hand, then on a
+    /// stage tab, a sub-view, and each walk step, with the stop and its place. Must-fire:
+    /// each gesture posts a position, and outside VS Code nothing is posted or broken.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_page_tells_the_extension_where_it_is() {
+        let mut data = follow_fixture();
+        let walk = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": ["equations", 0, "text"], "text": "First." },
+            { "stage": "flatten", "path": ["variables", "x"], "text": "Then." },
+        ]));
+        attach_walk(&mut data, &walk).unwrap();
+        let page = render_html(&data);
+        let stub = r#"<script>
+          window.__posted = [];
+          function acquireVsCodeApi() { return { postMessage: (m) => window.__posted.push(JSON.parse(JSON.stringify(m))), setState() {} }; }
+        </script>"#;
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const last = () => window.__posted.filter((m) => m.kind === 'position').pop() || null;
+          const out = {};
+          await wait(20);
+          out.opened = last();
+          document.querySelector('.stage-tab[data-stage="dae"]').click(); await wait(20);
+          out.tab = last();
+          const next = document.querySelector('.walk button[title="Next stop"]');
+          next.click(); await wait(20);
+          out.stop1 = last();
+          next.click(); await wait(20);
+          out.stop2 = last();
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, stub, driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        let title = walk.title.as_str();
+        assert_eq!(out["opened"]["kind"], "position", "{out}");
+        assert_eq!(out["opened"]["walk"], title);
+        assert_eq!(
+            out["opened"]["stop"],
+            serde_json::Value::Null,
+            "at its question"
+        );
+        assert_eq!(out["opened"]["stops"], 2);
+        assert_eq!(out["tab"]["stage"], "dae");
+        assert_eq!(out["tab"]["stageName"], "DAE");
+        assert!(out["tab"]["view"].is_string(), "{out}");
+        assert_eq!(out["stop1"]["stage"], "flatten");
+        assert_eq!(out["stop1"]["stop"], 1);
+        assert_eq!(out["stop1"]["where"], "Flatten: equations > 0 > text");
+        assert_eq!(out["stop2"]["stop"], 2);
+        assert_eq!(out["stop2"]["where"], "Flatten: variables > x");
     }
 
     /// A page exported from the window mid-walk opens at the stop the window showed, its

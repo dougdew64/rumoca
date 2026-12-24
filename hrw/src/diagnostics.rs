@@ -164,6 +164,9 @@ struct Diag {
     /// An action was recorded and `session.json` has not been rewritten since.
     /// Cleared by [`flush_session`] at end of frame.
     session_dirty: bool,
+    /// The snapshot as `session.json` last carried it, its fast-moving parts set aside
+    /// ([`settled`]). A frame whose snapshot differs writes the file too, action or not.
+    written: Option<Value>,
     log: VecDeque<Event>,
     /// Set once the panic hook has written a file, so a *second* panic while
     /// unwinding does not overwrite the first — the first is the interesting one.
@@ -248,6 +251,7 @@ pub fn init() {
             snapshot: None,
             actions: VecDeque::new(),
             session_dirty: false,
+            written: None,
             log: VecDeque::new(),
             crash_written: false,
             in_flight: None,
@@ -305,12 +309,22 @@ pub fn record_action(kind: &str, detail: impl Into<String>) {
 ///
 /// Splitting append-from-write keeps both properties: actions stay in the order they
 /// happened, and the state block describes what those actions *did*.
+///
+/// **And when what the window shows has changed** (Doug, 2026-12-24: *"I really, really
+/// wish that you could see 100% of what I do"*). Until then a stage tab, a sub-view or
+/// a panel shown or hidden recorded no action, so the file, and the prompt hook that
+/// reads it, went on describing the window as it was at the last click that did. Now a
+/// frame whose snapshot differs from the one last written writes it, with the
+/// fast-moving parts set aside so a zoom or a stream of log lines does not rewrite the
+/// file every frame ([`settled`]).
 pub fn flush_session() {
     let session = with_diag(|d| {
-        if !d.session_dirty {
+        let now = d.snapshot.as_ref().map(settled);
+        if !should_write(d.session_dirty, now.as_ref(), d.written.as_ref()) {
             return None;
         }
         d.session_dirty = false;
+        d.written = now;
         Some(d.report(None))
     });
     // `with_diag` gives `Option<Option<Value>>`: outer for "diagnostics are live",
@@ -318,6 +332,27 @@ pub fn flush_session() {
     if let Some(report) = session.flatten() {
         let _ = write_json(&dir().join("session.json"), &report);
     }
+}
+
+/// Whether `session.json` is due: an action was recorded, or the window's settled
+/// snapshot differs from the one last written. No snapshot yet means nothing changed.
+fn should_write(dirty: bool, now: Option<&Value>, written: Option<&Value>) -> bool {
+    dirty || now.is_some_and(|now| Some(now) != written)
+}
+
+/// **A snapshot with its fast-moving parts set aside**, for deciding whether the window
+/// has changed: the plot's time window (it moves every frame of a zoom or a pan) and
+/// the counts (a compile streams log lines). They are still written whenever anything
+/// else is; they just do not cause a write by themselves.
+fn settled(snapshot: &Value) -> Value {
+    let mut settled = snapshot.clone();
+    if let Some(sim) = settled.get_mut("simulation").and_then(Value::as_object_mut) {
+        sim.remove("window");
+    }
+    if let Some(object) = settled.as_object_mut() {
+        object.remove("counts");
+    }
+    settled
 }
 
 /// Mirror a log line into the crash buffer as it arrives.
@@ -381,6 +416,7 @@ pub(crate) fn seed_for_test() -> DiagTestGuard {
         snapshot: None,
         actions: VecDeque::new(),
         session_dirty: false,
+        written: None,
         log: VecDeque::new(),
         crash_written: true, // never write a crash file from a test
         in_flight: None,
@@ -905,6 +941,7 @@ mod tests {
             snapshot: None,
             actions: VecDeque::new(),
             session_dirty: false,
+            written: None,
             log: VecDeque::new(),
             crash_written: true, // never write a crash file from a test
             in_flight: None,
@@ -935,6 +972,43 @@ mod tests {
         // A second flush with nothing recorded is a no-op.
         flush_session();
         assert!(!with_diag(|d| d.session_dirty).unwrap_or(true));
+    }
+
+    /// **A change on screen writes `session.json` without an action** (2026-12-24): a
+    /// stage tab or a panel changed nothing on disk until the next recorded click, so
+    /// the prompt hook described the window as it had been. A zoom or a stream of log
+    /// lines alone does not write; nothing at all does not write.
+    #[test]
+    fn a_change_on_screen_is_written_without_an_action() {
+        let parse = json!({ "stage_tab": "Parse", "sub_view": "summary",
+                            "simulation": { "window": [0.0, 1.0] }, "counts": { "log_entries": 3 } });
+        let written = settled(&parse);
+
+        // Nothing to say yet, or nothing changed: no write.
+        assert!(!should_write(false, None, None));
+        assert!(!should_write(false, Some(&written), Some(&written)));
+        // The first snapshot, and an action, always write.
+        assert!(should_write(false, Some(&written), None));
+        assert!(should_write(true, Some(&written), Some(&written)));
+
+        // Another stage tab writes.
+        let mut flatten = parse.clone();
+        flatten["stage_tab"] = json!("Flatten");
+        assert!(should_write(
+            false,
+            Some(&settled(&flatten)),
+            Some(&written)
+        ));
+
+        // A zoom and new log lines alone do not.
+        let mut zoomed = parse.clone();
+        zoomed["simulation"]["window"] = json!([0.2, 0.4]);
+        zoomed["counts"]["log_entries"] = json!(40);
+        assert!(!should_write(
+            false,
+            Some(&settled(&zoomed)),
+            Some(&written)
+        ));
     }
 
     use super::seed_for_test as seed_diag;
@@ -1174,6 +1248,7 @@ mod tests {
             snapshot: None,
             actions: VecDeque::new(),
             session_dirty: false,
+            written: None,
             log: VecDeque::new(),
             crash_written: false,
             in_flight: None,
