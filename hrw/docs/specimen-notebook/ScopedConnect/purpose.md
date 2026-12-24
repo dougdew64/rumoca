@@ -19,13 +19,13 @@ asymmetry, and `RcCircuit` **cannot exercise it**: all four of its connects sit 
 its sets come out three potential and three flow and the rule *"the set count is twice the node
 count"* holds by accident. Here it fails outright — **three potential sets, seven flow sets, three
 junctions** — which is what makes this a stop that breaks the model rather than reinforcing it.
-The audit that found the hole is in
-`fixture-labs/README.md`, under the rule that an abstraction
+The audit that found the hole was in
+`fixture-labs/README.md` (deleted 2026-12-23; git history), under the rule that an abstraction
 with no stop is untested confidence.
 
 ## Why a divider rather than something smaller
 
-It has to **simulate**, or the lab cannot use it past Flatten, and it has to have a junction whose
+It has to **simulate**, or a walk cannot use it past Flatten, and it has to have a junction whose
 connects are genuinely split across scopes. Two series segments is the smallest thing that is both.
 `Segment` is declared inside the model rather than at file scope for the reason recorded on
 [`IncompatibleConnect`](../IncompatibleConnect/purpose.md): a second top-level class makes the

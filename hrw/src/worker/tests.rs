@@ -3135,8 +3135,8 @@ fn a_broken_specimen_does_not_poison_the_next_compile() {
 /// established here**; the observation that it differs is what this test is
 /// built on, and that is unchanged.
 /// Compiling twice in a row holds the session constant and isolates the property
-/// actually at issue. *(The session-dependence itself is logged in
-/// `docs/tech-debt.md`; it is adjacent to upstream issue 1.)*
+/// actually at issue. *(The session-dependence itself was closed on 2026-12-17, when
+/// the session came to hold one specimen at a time; it was adjacent to upstream issue 1.)*
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
@@ -3780,7 +3780,7 @@ fn the_dae_stage_indexes_its_sources_and_publishes_no_source_text() {
         // the text-bearing wire shape is gone rather than merely emptied.
         let id = entry
             .get("source_id")
-            .and_then(|v| v.as_u64())
+            .and_then(crate::bridge::wide_id)
             .unwrap_or_else(|| panic!("each entry needs a source_id: {entry:?}"));
         let named = entry
             .get("file")
@@ -5255,9 +5255,8 @@ end HistoryOps;
 ///
 /// - A smooth model yields **no** sites. A walk that over-collected would find
 ///   something in `SingleInertia`, which has no `when` clause at all.
-/// - `BouncingBall` yields **exactly one**, its `pre(v)`. It is the only curated
-///   specimen using a history operator, which `docs/tech-debt.md` records as a
-///   specimen gap rather than hiding behind a scratch model.
+/// - `BouncingBall` yields **exactly one**, its `pre(v)`. *(It was the only curated
+///   specimen using a history operator until `ThresholdCounter` joined the corpus.)*
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
@@ -7896,8 +7895,10 @@ fn committed_trace_files_match_their_manifests() {
 /// The first version used `compile_specimen_shared`, so the MSL loaded once and the
 /// whole check cost 49 s. **It passed alone and failed in the full suite** — nine
 /// files across `GearWithBrake` and `MissingComponentClass`. That is not a flake: it
-/// is `tech-debt.md`'s open item *"a stage's emitted JSON depends on what else the
-/// session holds"*, arriving as a consequence nobody had drawn from it.
+/// was `tech-debt.md`'s item *"a stage's emitted JSON depends on what else the
+/// session holds"*, arriving as a consequence nobody had drawn from it. *(Probed and
+/// closed 2026-12-17: the session now holds one specimen at a time, and a specimen compiled
+/// alone or after ten others is byte-identical in all twelve stages.)*
 ///
 /// **The consequence is about the notebook, not the test.** A committed trace is one
 /// sample of a function that takes the session as a hidden argument. `gen_trace` runs

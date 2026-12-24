@@ -77,8 +77,8 @@ impl StructuralView {
 //
 // **The enum went rather than keeping a one-variant version**, which would have
 // drawn a selector with one item and, worse, kept Initialization in
-// `node_link_check::STAGES_WITH_SUB_VIEWS` — making a lab's node link into it
-// obliged to name a sub-view that is the stage's only one. `sub_view_name_for`
+// `node_link_check::STAGES_WITH_SUB_VIEWS` (deleted with the labs, 2026-12-23) — making a
+// lab's node link into it obliged to name a sub-view that is the stage's only one. `sub_view_name_for`
 // returns `None` for it now, which is what it already does for every other
 // tree-only stage, and that list's own both-directions test is what forced the
 // entry out.
@@ -366,8 +366,7 @@ pub(crate) fn structural_view_offered_by_stage(
 
 /// Whether a stage note reports a structurally singular system.
 ///
-/// One function, because the *labs* are now checked against the same rule the
-/// app applies, and the note's wording varies: `RcCircuit` carries `null`,
+/// One function, because the note's wording varies: `RcCircuit` carries `null`,
 /// `Drivetrain` carries `"singular"`, and `BenchActuator` carries a sentence
 /// beginning *"structural analysis failed: structurally singular system: 47
 /// matched out of 48…"*. A substring test is right here for the same reason it
@@ -415,11 +414,9 @@ pub(crate) fn matrix_reports(
 /// refused it, said so in the status bar, and left the sub-view where it was.
 /// Six such links existed across three labs and one run found one of them.
 ///
-/// `every_lab_sub_view_link_is_available_for_its_specimen` calls **this**
-/// function against each specimen's committed manifest note, so the check cannot
-/// drift from the behaviour — the reimplementation hazard
-/// `docs/fidelity-plan.md` warns about.
-pub(crate) fn structural_view_available_from_stage(
+/// `every_lab_sub_view_link_is_available_for_its_specimen` called **this** function
+/// against each specimen's manifest note until the labs went (2026-12-23).
+fn structural_view_available_from_stage(
     v: StructuralView,
     is_index_reduction: bool,
     is_singular: bool,

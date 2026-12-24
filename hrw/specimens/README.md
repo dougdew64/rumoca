@@ -15,7 +15,7 @@ the models HRW is developed and tested against, and they exist because the MSL d
 contain what a *study* instrument needs: a minimal case per behaviour, with the reason it was
 written recorded next to it.
 
-The MSL is here too — 2,626 models, vendored and surveyed — and it is the better corpus for
+The MSL is here too — vendored and surveyed (`docs/reports/msl-survey.csv`) — and it is the better corpus for
 *scale* questions ("does an unseen IR shape break us?"). These are the better corpus
 for *shape* questions ("what does index reduction actually do?"), because each isolates one
 thing and nothing else.

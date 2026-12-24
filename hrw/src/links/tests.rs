@@ -1,5 +1,5 @@
-//! The tests of [`super`]: what a link means, and that every link in the labs and the
-//! purpose notes leads somewhere.
+//! The tests of [`super`]: what a link means, and that every link in the purpose notes
+//! leads somewhere.
 
 use std::path::PathBuf;
 

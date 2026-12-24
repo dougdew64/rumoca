@@ -7432,3 +7432,33 @@ project rather than HCF in particular.
 
 <!-- historical: src/autoplay.rs -->
 <!-- historical: src/guide.rs -->
+
+## 2026-12-23 (night) — Step 11: the post-rebase tech-debt sweep
+
+Three read-only reviewers (the crate diff against v0.11.1; HRW's code across the rebase and the
+cleanup; the live documents), each finding checked before fixing.
+
+- **Crates** (a separate commit): `rumoca-phase-instantiate/src/lib.rs` was 2,001 lines, one over
+  upstream's limit (SPEC_0021), from the fork's reference-trace call; it moved into
+  `declaration_trace.rs`. `rumoca-compile/src/lib.rs` failed rustfmt after the conflict merge.
+  Docs that 0.11.1 made false were narrowed: a `FormalChart::Primary` chart can belong to a
+  preparation state selection discards under input derivatives; a tearing plan is the structural
+  phase's, which solve lowering may re-tear; the step recorder does not report input events. HRW
+  and Doug's name came out of crate comments. A typecheck-error path cloned its diagnostics with no
+  observer open. The input-derivative test now asserts the whole route sequence (added, a
+  preparation, trimmed, a second preparation) in a panic-safe scope.
+- **HRW**: HRW's own source index published 64-bit `source_id`s as JSON numbers, which the report
+  page's `JSON.parse` rounds, so an index entry disagreed on screen with the spans naming it; it
+  now publishes decimal strings, and `wide_id` has a test of its own. Stale text HRW still emitted
+  (a focus.json note about labs, `check_machine`'s extension warning), a dead `Walk.specimen`
+  field, a dead page variable, the extension's dead `from` field, the matching reference's
+  leftover functions, and comments naming the guide, the labs or closed items as open. The
+  instance card's DefId sentence now says it is Rumoca's contract, not yet checked by HRW.
+  `survey_msl` refuses unknown arguments and requires `--out`.
+- **Documents**: about sixty present-tense mentions of labs, the guide, `--guide`, deleted
+  documents and the old branch name. **One charter sentence (Decision 9's "the labs rule already
+  says so") was edited and reverted**: the charter is Doug's, and v1.26 did not cover it.
+- **Lost in the tech-debt cut and restored**: whether two vendored libraries belong to the survey's
+  corpus (item 12). A reviewer had reported it answered; the old text showed it still open.
+- **Open**: items 1–8 and 12–16 of `docs/tech-debt.md`, among them the DefId guard (7), the
+  discarded-preparation display (13) and solve lowering's unobserved re-tears (14).

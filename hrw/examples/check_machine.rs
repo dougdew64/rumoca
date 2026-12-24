@@ -40,8 +40,8 @@
 //! - **The parsed-artifact cache** — per machine and keyed on a fingerprint of
 //!   `crates/`, so a first compile re-parses the whole MSL. Advisory: it predicts a
 //!   slow gate, which should not be diagnosed as a hang.
-//! - **The VS Code bridge extension** — built and junctioned per machine. Advisory:
-//!   only `matching-live.md` needs it.
+//! - **The VS Code bridge extension** — built and junctioned per machine. It shows the
+//!   compilation report and carries the report's gathered items and the debug state.
 //! - **Stable's `rust-src`** — `.vscode/settings.json` runs rust-analyzer under the
 //!   *stable* toolchain (the pinned nightly's cargo rejects the analyzer's
 //!   `--lockfile-path`, and the fallback loses the dependency graph, so Go to
@@ -299,7 +299,7 @@ fn main() {
         _ => r.line(
             Verdict::Warn,
             "VS Code bridge extension",
-            "only matching-live.md needs it; the other labs run from HRW alone",
+            "the compilation report, its gathered items and the debug state need it; the window runs without it",
             "hrw/docs/setup-windows.md section 6 -- npm install, npm run build, then the junction",
         ),
     }

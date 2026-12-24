@@ -5178,8 +5178,11 @@ fn replace_source_map_with_a_portable_index(
         .filter_map(|&id| {
             let id = rumoca_core::SourceId(id);
             let (name, text) = map.get_source(id)?;
+            // A decimal string, as Rumoca writes a `SourceId` since 0.11.1 (SPEC_0007):
+            // a JSON number past 2^53 is rounded by the report page's `JSON.parse`, and
+            // the index entry would then disagree on screen with the spans naming it.
             Some(serde_json::json!({
-                "source_id": id.0,
+                "source_id": id.0.to_string(),
                 "file": portable_source_name(name),
                 "content_bytes": text.len(),
             }))
@@ -6637,14 +6640,15 @@ pub fn is_def_id_key(key: &str) -> bool {
 /// Collect every DefId appearing under a DefId-named key anywhere in the IR.
 ///
 /// Recursively runs the JSON tree. When it finds an object key that matches
-/// one of `DEF_ID_KEYS` and whose value is a u64, it inserts the id into
+/// one of `DEF_ID_KEYS` and whose value is a DefId (a decimal string since 0.11.1,
+/// read with `bridge::wide_id`), it inserts the id into
 /// `out`. `BTreeSet` deduplicates automatically (a DefId may appear in
 /// multiple places in the IR).
 ///
 /// The `if ... && let Some(n) = ...` syntax is a Rust "let chain" — it
 /// combines a boolean check with a pattern-match in one `if` guard. The
-/// `let Some(n) = val.as_u64()` part is an *irrefutable pattern* — it
-/// succeeds if `as_u64()` returns `Some`, binding the inner value to `n`.
+/// `let Some(n) = wide_id(val)` part is a *refutable pattern* — it
+/// succeeds if `wide_id` returns `Some`, binding the inner value to `n`.
 fn collect_def_ids(v: &serde_json::Value, out: &mut BTreeSet<u64>) {
     match v {
         serde_json::Value::Object(map) => {

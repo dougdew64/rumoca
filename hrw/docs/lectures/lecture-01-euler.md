@@ -94,7 +94,7 @@ $$z' = \begin{pmatrix} \varphi' \\ \omega' \end{pmatrix}
      = \begin{pmatrix} \omega \\ 1 \end{pmatrix} \tag{1.4}$$
 
 **Every simulation in this project is this problem**, possibly with complications piled on top; the
-rungs above this one are those complications, one at a time.
+lectures after this one are those complications, one at a time.
 
 ### Who divided by $J$?
 
@@ -121,7 +121,7 @@ with $J = 1$ and again with $J = 2.5$ gives the identity mass matrix both times 
 
 **One division, on a model with two equations, and that is the whole of it here.** Which is exactly
 why this is the right first specimen: the compiler's job is visible and small enough to hold in
-your head. The rest of the ladder is that same job getting harder — equations arriving through
+your head. The later lectures are that same job getting harder — equations arriving through
 connectors instead of being written down, equations that must be solved *simultaneously* because
 none can be isolated alone, and equations where no amount of rearrangement yields a rate at all.
 
@@ -180,7 +180,7 @@ buys less than it appears to:
 
 So the pencil does not fail here because the problem is exotic — it fails because the problem
 stopped being idealised. **Most initial value problems worth simulating are in that category, and
-every model you meet later in the ladder is.**
+every model you meet in the later lectures is.**
 
 So the problem is: **produce numbers when no formula exists.**
 
@@ -545,7 +545,7 @@ because anything explained it.)*
 
 ---
 
-## 5. What this rung cost to find out
+## 5. What this lecture cost to find out
 
 Three things in §4 did not exist this morning, and a fourth was wrong.
 

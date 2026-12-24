@@ -123,9 +123,9 @@ Issue 2 suits that far better than issue 1:
 - **HRW's usefulness is the point of the story rather than an aside**, so nobody has to
   claim it.
 
-`docs/fixture-labs/the-oracle.md` already runs this narrative and would want tightening
-for a recording — a demo lab is a third kind after ad hoc and fixture: few stops, no
-scrolling, deterministic start, nothing needing a second read.
+A walk over `IncompatibleConnect` would run this narrative (the deleted
+`fixture-labs/the-oracle.md` lab did; git history): few stops, deterministic start, nothing
+needing a second read.
 
 ---
 
@@ -2077,7 +2077,7 @@ to a maintainer is the disagreement itself.
 It means Rumoca's wall on constrained mechanics is **not only** the missing Pantelides
 implementation. A user who does the index reduction by hand — the standard workaround, and the
 way the field worked from 1972 until 1988 — still cannot simulate. See
-`specimen-ladder.md` rung 5.
+`specimens/README.md` (`StabilizedPendulum`, `CartesianPendulum`).
 
 ---
 

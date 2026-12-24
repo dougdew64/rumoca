@@ -117,7 +117,7 @@ public wrapper nothing in the structural analysis calls. The analysis calls
 **Solve lowering's re-tear reaches the same function**, through
 `proven_tearing::retear_block` → `tear_algebraic_loop_with_causal_candidates`, so for
 `ProportionalLoop` the `n == 3` condition should stop in both the structural tearing and the
-re-tear the run iterates on (read from the code, not yet run under the debugger) (`fixture-labs/tearing.md`, Station 2). In the re-tear the
+re-tear the run iterates on (read from the code, not yet run under the debugger) (the deleted `fixture-labs/tearing.md`, Station 2; git history). In the re-tear the
 observer is `()`, so no HRW frame accompanies that stop.)*
 
 **Reliability note.** Conditions on a *plain scalar local* (`n`, an `usize`) are the dependable

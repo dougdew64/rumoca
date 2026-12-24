@@ -58,7 +58,7 @@ the flag, since the one-element default would at least have matched.
 
 ## The split — why one moved to Rust and one did not
 
-`verification-plan.md` item 3 asked whether both drivers should become Rust binaries, and its
+`verification-plan.md` (deleted 2026-12-23) item 3 asked whether both drivers should become Rust binaries, and its
 checkpoint said to re-ask on newer evidence. Answered 2026-08-01: **they are not the same
 case.**
 

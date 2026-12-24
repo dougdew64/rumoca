@@ -44,11 +44,11 @@
       // by name when one moves. Update the line here, in BOTH configs.
       "preRunCommands": [
         "breakpoint set -n rumoca_phase_instantiate::instantiate_class",
-        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1907",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1899",
         "breakpoint set -n rumoca_phase_instantiate::mod_env::populate_modification_environment",
-        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1923",
-        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1969",
-        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1979",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1915",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1961",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1971",
         "breakpoint set -n rumoca_eval_ast::eval_instantiate::component_params::extract_binding",
         "breakpoint set -f crates/rumoca-phase-instantiate/src/attributes.rs -l 29"
       ],
@@ -68,11 +68,11 @@
       // The same eight breakpoints as the Circuit config above, which explains them.
       "preRunCommands": [
         "breakpoint set -n rumoca_phase_instantiate::instantiate_class",
-        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1907",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1899",
         "breakpoint set -n rumoca_phase_instantiate::mod_env::populate_modification_environment",
-        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1923",
-        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1969",
-        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1979",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1915",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1961",
+        "breakpoint set -f crates/rumoca-phase-instantiate/src/lib.rs -l 1971",
         "breakpoint set -n rumoca_eval_ast::eval_instantiate::component_params::extract_binding",
         "breakpoint set -f crates/rumoca-phase-instantiate/src/attributes.rs -l 29"
       ],

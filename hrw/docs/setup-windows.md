@@ -41,19 +41,19 @@ is what to install.**
 ```powershell
 git clone https://github.com/dougdew64/rumoca.git
 cd rumoca
-git checkout hrw-rebase-0.11.0
+git checkout hrw-rebase-0.11.1
 ```
 
-**The working branch is `hrw-rebase-0.11.0`, not `hrw`** *(corrected 2026-11-16, and again
-2026-11-28 for the 0.11.0 rebase)*. `hrw` is frozen at 2026-09-25, before the 0.10.4 rebase, and
-checking it out gives old code on an old Rumoca. `hrw-rebase-0.10.4` is the previous branch. See [Switching machines](#switching-machines) for what a pull does not bring.
+**The working branch is `hrw-rebase-0.11.1`, not `hrw`** *(corrected 2026-11-16, and again
+2026-11-28 and 2026-12-23 for the 0.11.0 and 0.11.1 rebases)*. `hrw` is frozen at 2026-09-25, before the 0.10.4 rebase, and
+checking it out gives old code on an old Rumoca. `hrw-rebase-0.11.0` is the previous branch. See [Switching machines](#switching-machines) for what a pull does not bring.
 
 **Line endings are handled for you, but check if tests fail oddly.**
 [`../.gitattributes`](../.gitattributes) pins `eol=lf` for everything under `hrw/`, because
 Git for Windows ships `core.autocrlf=true` in its **system** config
 (`C:/Program Files/Git/etc/gitconfig`) and a CRLF checkout breaks the tests that read
 repository files as exact text. If a clone predates that file, the symptom is tests that read
-files failing, such as `lab_catalogue_is_current`, sometimes **for a false reason** (in 2026-08
+files failing, such as `the_working_tree_is_checked_out_with_lf_endings`, sometimes **for a false reason** (in 2026-08
 an egui-era test said a struct was not closed by `}`, when the line was `}\r`). The repair:
 
 ```powershell
@@ -148,7 +148,7 @@ cargo run -- ..\specimens\CartesianPendulum.mo   # or `cargo run` and open a mod
 Windows than the MSVC Build Tools of step 1, it is not recorded here yet.
 
 `cargo run -p hrw` from the repository root no longer opens a window: `hrw` only writes pages
-(`--report --file <Model.mo>`, `--guide`).
+(`--report --file <Model.mo>`).
 
 ---
 
@@ -307,7 +307,7 @@ The committed file, for reference — at the **repository root**:
 **Why only these five.** Everything else Claude runs often is either already auto-allowed by
 Claude Code (`grep`, `sed -n`, `cat`, `echo`, `git status`, `git diff`) or genuinely mutating and
 *should* keep asking — `git push`, `git commit`, and `cargo run --example gen_*`, which rewrites
-`architecture.md` and `CATALOGUE.md`.
+`architecture.md`, field help and traces.
 
 **The two `--check` forms are read-only** and pair with the rule that every `crates/rumoca-*` edit
 runs `fmt` as well as `clippy` (`CLAUDE.md`). The bare `cargo fmt -p hrw` that *rewrites* files is
@@ -352,9 +352,9 @@ files there need `git add -f` to be tracked.
 
 ## Switching machines
 
-**The routine: `git pull` (on `hrw-rebase-0.11.0`), then `cargo run -p hrw --example check_machine`.**
+**The routine: `git pull` (on `hrw-rebase-0.11.1`), then `cargo run -p hrw --example check_machine`.**
 **After a rebase the branch name changes, and a pull does not follow it:** a clone still on
-`hrw-rebase-0.10.4` needs `git fetch` then `git checkout hrw-rebase-0.11.0` once, before the
+`hrw-rebase-0.11.0` needs `git fetch` then `git checkout hrw-rebase-0.11.1` once, before the
 routine applies. *(Added 2026-11-28.)*
 The checker verifies what a pull does not bring — the context hook's settings, a locked binary,
 the parsed-MSL cache, sleep settings — and session state travels in `CLAUDE.md`'s handoff box.

@@ -1,4 +1,4 @@
-//! HRW's colours: one palette, so the window, the report and the guide cannot differ.
+//! HRW's colours: one palette, so the window and the report cannot differ.
 
 /// A colour: red, green, blue, and how opaque it is (255 is solid).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -201,8 +201,8 @@ pub fn syntax_color(kind: crate::modelica_lex::TokenKind, dark_mode: bool) -> Op
 
 /// The colour for a kind of Rumoca's semantic tokens (`crate::source_tokens`), or
 /// `None` for the default text colour. **The one palette for source colouring**: the
-/// window's source pane uses it (`hrw/gpui/src/theme.rs`), and the report's and guide's
-/// pages get CSS generated from
+/// window's source pane uses it (`hrw/gpui/src/theme.rs`), and the report's pages get CSS
+/// generated from
 /// it (`source_tokens::page_css`), so the views cannot colour Modelica differently.
 ///
 /// The kinds the lexer also knows reuse [`syntax_color`] exactly, so text that does not

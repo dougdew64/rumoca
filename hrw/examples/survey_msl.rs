@@ -174,6 +174,14 @@ struct Config {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if let Some(why) = hrw::survey::survey_args_refusal(&args[1..]) {
+        eprintln!(
+            "survey_msl: {why}\nflags with a value: {}\nswitches: {}",
+            hrw::survey::SURVEY_VALUE_FLAGS.join(" "),
+            hrw::survey::SURVEY_SWITCHES.join(" "),
+        );
+        std::process::exit(2);
+    }
 
     if let Some(list) = arg_value(&args, "--merge") {
         // `--since`: Unix seconds, taken before the shards started. Required, because
@@ -194,9 +202,9 @@ fn main() {
     }
 
     let cfg = Config {
-        out: arg_value(&args, "--out").unwrap_or_else(|| {
-            format!("{}/docs/reports/msl-survey.csv", env!("CARGO_MANIFEST_DIR"))
-        }),
+        // Required by `survey_args_refusal` above, so a run never writes the committed
+        // survey unless told to.
+        out: arg_value(&args, "--out").expect("checked above"),
         limit: arg_value(&args, "--limit").and_then(|v| v.parse().ok()),
         resume: args.iter().any(|a| a == "--resume"),
         only_skipped: args.iter().any(|a| a == "--only-skipped"),

@@ -23,7 +23,7 @@ C = x^2 + y^2 - L^2,    Cdd + 2*alpha*Cd + beta^2*C = 0
 published by Baumgarte in 1972, sixteen years before Pantelides. The resulting model is index 1
 in the portable Modelica subset, with no compiler feature required.
 
-It exists so the ladder has a rung between "index 3 is a wall" and "the compiler removes the
+It exists so the specimens include a step between "index 3 is a wall" and "the compiler removes the
 wall": **the wall was first climbed by hand**, and a reader can write that model themselves.
 
 ## What it found, 2026-09-24 — two walls, not one
@@ -107,7 +107,7 @@ Modeler** before anything was concluded (`WSMSimulate`, `{0, 2}`):
 | 2.0 | 0.7935661992 | −0.6084839254 | 17.90768161 | −5.6e−12 | 17.90768161 |
 
 Two things to read there. `lambda` agrees with the analytic tension `m(v^2 - g*y)/L^2` — the same
-identity derived in `dae-pendulum.md` — to about 1e−9, so the physics is
+identity derived in `dae-pendulum.md` (deleted 2026-12-23; git history) — to about 1e−9, so the physics is
 the pendulum's and not an artefact of the stabilisation. And the constraint residual is **smaller
 at t = 2 than at t = 0.25**, which is the whole purpose of the `alpha` and `beta` terms: an
 unstabilised twice-differentiated constraint drifts, and this one is pulled back.

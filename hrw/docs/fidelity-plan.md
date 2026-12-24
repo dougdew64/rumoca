@@ -199,11 +199,11 @@ density. Start there.
 
 ### A note on how to use the demo
 
-Let the lab **be** the bug report rather than accompany it. A report that doubles as a
+Let the walk **be** the bug report rather than accompany it. A report that doubles as a
 pitch can read as using a maintainer's review time for promotion; "here is the malfunction,
 run stop by stop" is simply the clearest explanation they will receive, and HRW's
-usefulness is then demonstrated **implicitly**. `docs/fixture-labs/the-oracle.md` is
-already this shape — it explains a real Rumoca defect and never argues that HRW is good.
+usefulness is then demonstrated **implicitly**. The deleted `fixture-labs/the-oracle.md` lab
+was this shape (git history) — it explained a real Rumoca defect and never argues that HRW is good.
 
 ## The one-sentence property
 

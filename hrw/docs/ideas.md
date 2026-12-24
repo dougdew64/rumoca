@@ -588,7 +588,7 @@ bridging from the Modelica source (where Doug thinks) to HRW (where Doug observe
 to the debugger (where Doug verifies understanding).
 
 **This is one of the highest-value features on the backlog.** It directly serves the
-learning mission (`docs/vision.md`) by maximizing both axes of the multiplicative
+learning mission (charter §1) by maximizing both axes of the multiplicative
 pair — context identification (right-click on a Modelica identifier is the most
 natural starting point) × context-sensitive explanation (the traced/debugged state
 is the richest possible context for Claude to explain).
@@ -835,102 +835,6 @@ setting the followed identifier through the one entry point the other views use)
 need a label to become a laid-out, measured, hit-testable run instead of one text call. Doing
 them separately rewrites the same code twice. Written for egui's painter; re-check against the
 GPUI window first.
-
----
-
-## 41. Claude's teaching database — infrastructure for answering Doug's questions
-
-Requested 2026-07-29 (Doug), after abandoning the end-to-end lab because its
-prose was worse than the live conversation, and after establishing that **no part
-of HRW needs to work without Claude**:
-
-> Design and implement whatever you need in order to make use of those documents
-> and any new documents however would best enable you to answer my questions so
-> that I can learn.
-
-**Unusual for this backlog:** every other item builds something Doug looks at.
-This one builds something *Claude* reads. Doug consumes it only indirectly,
-through better answers.
-
-### The governing rule
-
-`docs/compiler-phases/` is Claude's database (authorship corrected 2026-07-29 —
-Claude wrote 100% of it; CLAUDE.md had wrongly credited Doug). What goes in
-follows **store what cannot be regenerated**:
-
-- **Store:** Doug's questions, the confusion behind them, what finally made a
-  thing click, and decisions with rationale.
-- **Do not store:** Claude's explanations of what a phase does. Those regenerate
-  on demand, and writing them down builds an echo chamber a later session
-  mistakes for an authoritative outside source. This is not hypothetical — the
-  `end_to_end_tour.md` Station 8 failure (describes a 7x7 incidence matrix on a tab
-  that shows 48 equations) is exactly this, and Claude nearly adopted the same
-  documents as trusted reference without noticing.
-
-### Staging — deliberately incremental
-
-The lab's mistake was building explanatory infrastructure ahead of real use.
-Do not repeat it here. Build in this order, and only advance when the previous
-stage has enough content to justify the next:
-
-**(A) The question ledger — start immediately, costs nothing.** Per phase (or one
-central file, decide when there is enough to retrieve from): date, the question
-*verbatim*, the HRW context it was asked in, what unlocked it, concepts touched.
-This is the irreplaceable content; everything below is machinery for reading it.
-
-Capture the HRW context from `.hrw-bridge/focus.json`, which already holds the
-assembled noun. Over months this answers the question Claude cannot otherwise
-ask: *what was Doug looking at when he got stuck?* That is a far better feature
-signal than "which tab was opened most".
-
-**(B) A citation checker — cheap, mechanical, do it early.** The docs cite
-`crates/**/*.rs` paths and named tests. An example binary (`cargo run -p hrw
---example check_doc_citations`) that verifies every cited path and symbol still
-exists. An ad-hoc version of this run on 2026-07-29 found 16 of 17 paths resolve
-and one broken, since fixed: a test file that had moved to 
-`crates/rumoca-sim/src/solve_lowering/tests.rs`.
-Catches the lab's failure mode mechanically, and is the "emitter correct,
-reasoner supplements" discipline applied to Claude's own memory.
-
-**(C) Provenance tags — a convention plus a lint.** Every claim marked `verified`
-(checked against code/tools, with the file), `cellier` (with a citation), or
-`inference`. Only the first two are trusted on re-read. Existing text is
-`unverified` and upgrades **lazily**: when a real question sends Claude into the
-source, the claims actually checked get promoted. No audit project — the database
-becomes trustworthy exactly where it is used most. A lint that reports untagged
-claims makes the coverage visible.
-
-**(D) A generated index — defer until (A) has content.** Concept -> where
-discussed -> question count -> last verified. **Generated, never hand-maintained**,
-or it rots like everything else here has.
-
-**(E) Repeat detection — falls out of (A) + (D).** A rising question count on one
-concept is a signal, and it splits two ways that call for opposite responses:
-the *concept* is hard (the earlier explanation failed — try a different angle),
-or the *thing is not visible in HRW* (a feature request, and a better one than
-Claude would invent).
-
-### Deliberately not yet: usage telemetry
-
-Doug raised `session.json`. Today's diagnostics log is a crash artifact with a
-rotating ring buffer — built to survive a panic, not to accumulate months of
-behaviour. Longitudinal usage would be a separate append-only artifact. Temper
-the expectation too: "opened the incidence matrix 40 times" is weak evidence next
-to "asked what a dummy derivative is three times". Questions are the signal;
-clicks are corroboration at best. Build after (A) has proven what it is missing.
-
-### Why this matters more than it looks
-
-The arrangement makes Claude the author, maintainer, primary reader, *and* judge
-of what is true enough to write down — four roles with no independent check.
-The mitigations are (1) provenance tags, (2) the citation checker, and (3) most
-importantly, **Cellier's problems**, which are the only part of the system where
-something outside the loop gets to say Claude was wrong.
-
-**Relates to:** the `hrw-works-with-claude-not-without` principle, `#9`
-(animations, for the replay/reveal distinction), `#35` (lab progress tracking —
-now largely superseded), `docs/context-assembly.md`, and the retirement of
-`end_to_end_tour.md`'s explanatory prose.
 
 ---
 
@@ -1823,7 +1727,7 @@ This is the part worth getting right, because the obvious move is wrong.
 A curriculum is a **verb**, not a noun. It is an utterance — *"run me from the simplest
 algebraic loop to the hardest, explaining what tearing does at each"* — and HRW's whole
 premise is that Claude supplies the verb while HRW supplies an exact noun
-(`docs/context-assembly.md`, `hrw-works-with-claude-not-without`).
+(`docs/context-assembly.md` (deleted 2026-12-23), `hrw-works-with-claude-not-without`).
 
 So the thing to build is **query surface**, not lesson storage:
 
@@ -2300,7 +2204,7 @@ it*. Claude says a block is well-conditioned → *compute the condition number*.
 can be executed is worth more than one that can only be believed.
 
 **Relates to:** #5 (four-bar — the closed kinematic chain is exactly the index-3 DAE these
-chapters explain), #43, #53 (ad hoc curricula), `question-ledger.md`.
+chapters explain), #43, #53 (ad hoc curricula), `question-ledger.md` (deleted 2026-12-23).
 
 ---
 
@@ -2547,7 +2451,7 @@ the structural half of that sentence; this is the numerical half.
 reversed it, and gave the reason himself: he learned more in two hours from `dae-pendulum.md` than
 in months of pipeline-ordered lab work, because that document **began with problems and reached
 solutions in the order they were invented** — ODE numerics, then algebraic constraints layered on
-top, then modelling languages on top of that. See `question-ledger.md`, 2026-09-24.
+top, then modelling languages on top of that. See `question-ledger.md` (deleted 2026-12-23), 2026-09-24.
 
 **Under discovery order this item stops being stage two and becomes stage one.** Simulation is the
 bottom layer; the compiler is the answer to problems the bottom layer exposes. His own framing:
@@ -2557,7 +2461,7 @@ simulated."*
 **`SingleInertia` is the vehicle for building it.** 2 states, **0 algebraics**, no events, index
 reduction a no-op — a genuinely plain ODE, measured 2026-09-24. Nothing to solve simultaneously and
 nothing to enforce, so **a wrong reading is the instrument's fault, not the model's**. That is what
-you want under a new instrument. `docs/specimen-ladder.md` has the full ladder and what each later
+you want under a new instrument. `docs/specimen-ladder.md` (deleted 2026-12-23) had the full ladder and what each later
 rung adds.
 
 **What does NOT change:** the deferral's technical premise, which is `#22`'s subject — whether the
@@ -2978,7 +2882,6 @@ conversations. So, there is a real limit to what we can say in those other conve
 | default branch | **`main`** — upstream Rumoca, and `hrw/CLAUDE.md` there is a **404** |
 | the work lives at | `github.com/dougdew64/rumoca/tree/hrw` |
 | `hrw/CLAUDE.md` | 65 KB — written for a Claude that already has the repo and will edit it |
-| `hrw/docs/vision.md` | 38 KB |
 | `hrw/docs/README.md` | 12 KB — an index of *documents*, not of project *state* |
 | the memory store | keyed to the path `c--Users-dougd-source-repos-rumoca`; loads nowhere else |
 
@@ -3091,53 +2994,6 @@ should be designed knowing it is coming, not retrofitted.
 **What exists to build on:** `SimData`, the plot pane with its discontinuity segmentation, and
 `SimData::non_finite_series` for refusing to draw what cannot be drawn faithfully.
 
-## 89. Three stations `connect-expansion` owes — RAISED 2026-09-22
-
-**Produced by applying the overview rule** (`fixture-labs/README.md`,
-rule 4's redistribution half): each of these is a claim the overview makes that **no station in
-that lab can reach**, which the rule says to file rather than keep or delete. Two of them answer
-questions Doug actually asked this month, so deleting them would lose real content; what they
-lack is a specimen.
-
-**89a. Order independence, and the redundant `connect`.** The overview used to say *"order cannot
-change which variables end up together, and a `connect` whose two ends are already in one set does
-nothing at all — `union` compares roots before it merges."* Removed 2026-09-22 because `RcCircuit`
-has no redundant `connect` and reordering is not something a station can ask the reader to do.
-**Needs:** a specimen wiring the same junction twice — `connect(a, b); connect(b, a);` — where the
-set count is the same as without it. That is a two-line model. The station's `Expected` writes
-itself: the same 6 sets and 7 equations as Station 1, from five statements instead of four.
-
-**89b. The unconnected *potential* variable, and MLS §4.7.** The overview carries eight lines on
-why a dangling pin needs no connection equation — local balancing means the component's own
-equations plus `flow = 0` already fix its potential — and why the genuinely missing case is a
-connector with no component behind it, caught not here but by matching. **Added 2026-09-20 to
-answer Doug's question; correct, and unstationed.** *(Its prose is flagged in
-`question-ledger.md` as incomplete and **Doug's to rewrite, not Claude's**.)*
-**Needs:** `DanglingPin` and `OrphanConnector` promoted from scratch into the corpus. Both already
-exist, and **both are already oracle-validated** — System Modeler simulates the first and refuses
-the second with *"Variables not solvable in any equation: 'p.v'"*, the same variable Rumoca names.
-The measurements are in the ledger. This is the closest of the three to ready.
-
-**89c. The compatibility claim — a `Pin` wired to a `Flange`.** The overview says a connector
-variable with no counterpart is routed nowhere, so nothing merges *and nothing is checked*, and
-then **admits no station can reach it**: *"`RcCircuit` cannot show you why."* The lab's closing
-section already routes the legality question to `the-oracle`.
-**Needs:** a deliberate mismatch specimen, and a decision about which lab owns it — this one, or
-`the-oracle`, or `failure-flatten`. **Decide the owner before writing the specimen**, because the
-answer changes what the station claims.
-
-**Where the prose lives meanwhile — corrected 2026-09-22, same day.** All three claims were first
-filed here and **left in the overview**, which is half the disposition: the overview came out five
-lines shorter than it went in, and Doug said so. 89b and 89c now sit in `connect-expansion`'s
-**"What this lab cannot check"** section, where a reader meets them as stated limits rather than as
-briefing for an experiment that never arrives. 89a is gone from the lab entirely, because unlike the
-other two it was never answering a question — it was mechanism with no reader behind it. The
-overview went 72 → 50 lines once the rule was applied properly.
-
-**Why these are filed together.** They are one measurement, not three ideas: an overview
-accumulates exactly the claims with nowhere to go, so the count of unstationed abstractions is the
-metric the overview rule replaces a line budget with. `connect-expansion` had three.
-
 ## 90. Point at GRAPHICS, not only text — RAISED 2026-09-22 by Doug
 
 > *"Eventually, I will want to work with you to enable point-at for graphics."*
@@ -3150,7 +3006,7 @@ still described in words, which is the friction the text work removed everywhere
 
 **The half that already exists, and it is the larger half.** *Addressing* is done:
 `hrw://stage/Structural/Incidence/equation/4` already names one incidence row, and
-`docs/fixture-labs/index-reduction.md` Station 1 uses it. `SubView::from_slug` resolves views by
+`SubView::from_slug` resolves views by
 their capture names, and `App::aim_at_equation` already centres the canvas on a node. **So the
 work is a GESTURE, not a new addressing scheme** — and probably not a new `Focus` variant either,
 since a graphic element that has a link has a node behind it.
@@ -3165,7 +3021,7 @@ exactly the kind of extension that should wait for the scenario that needs it.
 matrix and the plots draw shapes; their *axis labels* and surrounding text are already pointable
 through the stage-pane wrapper, so the gap is precisely the marks themselves. The wrapper senses
 hover only and does not steal clicks, so a per-cell interaction can be added underneath it without
-fighting it — see `docs/pointing-plan.md` for why that sense was chosen.
+fighting it — see `docs/pointing-plan.md` (deleted 2026-12-23) for why that sense was chosen.
 
 ## 95. Find equations, and anything else with an identity through the stages — RAISED 2026-12-03 by Doug
 
@@ -3429,6 +3285,8 @@ each keeps one line saying what it was and where it landed; the reasoning is in 
 | **#93** | Find variable in the Modelica source | 2026-12-03 | `rumoca_core::reference_trace`, `source_mentions.rs`, `gpui/src/window/find.rs` |
 | **#66** | A curriculum lab for every phase and algorithm | superseded 2026-12-23 | by walks: an algorithm is taught at its stage by a walk (#100), written when Doug reaches it |
 | **#94** | A living "How Rumoca Works" guide in VS Code | superseded 2026-12-23 | by walks (Doug's ruling): the guide's two chapters were never read and were deleted with `src/guide.rs`; walks do its job and are used |
+| **#41** | Claude's teaching database — infrastructure for answering Doug's questions | obsolete 2026-12-23 | stages A–C landed (`docs/provenance.md`, `doc_citations`); its subject, `docs/compiler-phases/`, and the question ledger were deleted |
+| **#89** | Three stations `connect-expansion` owes | obsolete 2026-12-23 | the labs were deleted; the specimen needs (a redundant or reversed `connect`) remain good walk material |
 
 **Not listed here, and deliberately:**
 

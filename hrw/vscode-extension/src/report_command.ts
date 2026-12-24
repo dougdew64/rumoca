@@ -67,8 +67,6 @@ export interface ItemsMessage {
     report_id: string | null;
     /** The variable the page was following when the set last changed, if any. */
     following?: string | null;
-    /** Where the items were gathered, when not a compilation report (the guide wrote it; nothing does since it went on 2026-12-23). */
-    from?: string | null;
     items: ReportItem[];
 }
 
@@ -108,7 +106,6 @@ export function itemsRecord(
         report: reportPath,
         report_id: m.report_id ?? null,
         following: typeof m.following === 'string' && m.following ? m.following : null,
-        from: typeof m.from === 'string' && m.from ? m.from : null,
         items,
     };
 }

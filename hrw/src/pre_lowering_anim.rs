@@ -69,7 +69,7 @@
 //!
 //! The frames here are playback of what the compile produced — the correct
 //! category, not a re-execution presented as the compile. The seam live stepping
-//! would need is recruited by its own `unbuilt:` tag in `docs/tech-debt.md`.
+//! would need is `docs/ideas.md` #96.
 
 use serde_json::Value;
 

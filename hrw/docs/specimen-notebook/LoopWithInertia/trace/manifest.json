@@ -2,7 +2,7 @@
   "model": "LoopWithInertia",
   "specimen": "specimens/LoopWithInertia.mo",
   "specimen_fnv1a": "b79116227c500c5a",
-  "rumoca_rev": "dbd1c33e5",
+  "rumoca_rev": "ee6089e2d",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

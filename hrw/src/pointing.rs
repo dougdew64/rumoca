@@ -11,7 +11,7 @@
 //!
 //! **A region wrapper knows what region it is.** So a selection's origin is a fact *declared at
 //! the call site*, not one inferred afterwards from whichever stage tab happened to be showing —
-//! which is what `view.stage_view` gives, and which `tech-debt.md` records as an open defect.
+//! which is what `view.stage_view` gives (an egui-era defect, closed as moot when that window went).
 //!
 //! # The egui window's one non-obvious constraint, and why the GPUI window does not have it
 //!
@@ -41,7 +41,7 @@ use crate::worker::StageKind;
 pub enum PointOrigin {
     // **There was a `LabProse` origin here** — a lab's prose in the lab panel, the only
     // origin with a file, which HRW checked contained the selected text. It went with the
-    // lab panel on 2026-12-04 (the labs are being folded into the guide), and with it
+    // lab panel on 2026-12-04 (the labs themselves were deleted on 2026-12-23), and with it
     // `source_file`: no remaining origin names a file.
     // **There was an `Answer` origin here** — Claude's answer document, rendered in the same
     // panel as lab prose and, unlike it, in no file. It went with the HRW Answer on

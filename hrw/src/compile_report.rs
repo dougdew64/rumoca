@@ -542,7 +542,7 @@ pub const NOT_SIMULATED_NO_LOWERING: &str =
 /// model's own tolerance. Called on the compile's thread right after the compile, so the run
 /// integrates the preparation the stage tabs show (the retained runtime,
 /// `worker::simulate`). `None` when the compile did not reach solve lowering.
-pub fn simulate_for_report(
+fn simulate_for_report(
     target: &Target,
     model: &str,
     stages: &StageBundle,
@@ -1233,17 +1233,11 @@ pub fn mentions_by_stage(
 /// strings. A stop with an empty path is the whole stage.
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct Walk {
-    /// The specimen the walk's report compiles, relative to `hrw/`
-    /// (`specimens/Drivetrain.mo`). Read by the guide (`crate::guide`), which builds
-    /// each example's report itself; `--report --walk` compiles its own `--file`.
-    #[serde(default)]
-    pub specimen: Option<String>,
     pub title: String,
     #[serde(default)]
     pub question: Option<String>,
     /// The stop time the report's run uses, when the walk has plot stops that need a
-    /// longer run than the default (`worker::DEFAULT_SIM_T_END`). Read by `--report`;
-    /// the guide's cached runs use the default.
+    /// longer run than the default (`worker::DEFAULT_SIM_T_END`). Read by `--report`.
     #[serde(default)]
     pub t_end: Option<f64>,
     pub stops: Vec<WalkStop>,
@@ -1989,11 +1983,11 @@ body { font: 14px/1.5 var(--vscode-font-family, system-ui, sans-serif);
 /* The page fills its tab (Doug, 2026-12-03). */
 main { max-width: none; margin: 0; padding: 1rem 1.5rem 3rem; }
 /* Links look like links (Doug, 2026-12-04): the theme's link colour and a solid underline,
-   one rule for every link the report and the guide draw. Most are <a> without href, which
+   one rule for every link the report draws. Most are <a> without href, which
    a browser leaves unstyled, so this says it explicitly. */
-a[href], a.code, a.fv-link, a.iv-go { color: var(--vscode-textLink-foreground, LinkText);
+a[href], a.fv-link, a.iv-go { color: var(--vscode-textLink-foreground, LinkText);
   text-decoration: underline; cursor: pointer; }
-a[href]:hover, a.code:hover, a.fv-link:hover, a.iv-go:hover {
+a[href]:hover, a.fv-link:hover, a.iv-go:hover {
   color: var(--vscode-textLink-activeForeground, LinkText); }
 /* A stage's transformation, in its own sub-view (Summary, Transforms). */
 .dc-summary { margin: 0.5rem 0 0.75rem; }
@@ -3174,7 +3168,7 @@ const JS: &str = r#"
 
   // ---- Gathering items for a question ----
   //
-  // The tray is `GATHER_JS`, shared with the guide's pages; this tells it about the
+  // The tray is `GATHER_JS`; this tells it about the
   // report: where its `+` buttons are, what a gathered item is part of, and what to
   // send with the set.
   // What an element is part of: its stage, and the innermost tree row holding it.
@@ -3202,7 +3196,8 @@ const JS: &str = r#"
 })();
 "#;
 
-/// **The tray for gathering items for a question, shared by the report and the guide.**
+/// **The tray for gathering items for a question** (shared with the guide's pages until
+/// the guide was deleted on 2026-12-23).
 ///
 /// Doug adds report rows (`+`) and text selections (*Add to question*) to a tray, then
 /// types his question in the Claude chat. Every change posts the whole set to the HRW
@@ -3226,7 +3221,6 @@ pub(crate) const GATHER_JS: &str = r#"
   const page = window.hrwGather;
   const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null;
   if (vscode) {
-    window.hrwVscode = vscode; // acquireVsCodeApi may be called once; the guide's links share it
     // Record this page's own file (the extension marks it in <head>), so VS Code can
     // reopen the tab on it after a reload.
     const marker = document.querySelector('meta[name="hrw-page"]');
@@ -3253,7 +3247,7 @@ pub(crate) const GATHER_JS: &str = r#"
   let pendingText = null;
 
   function label(item) {
-    // A guide passage has no stage or path: it is named by its section.
+    // An item with no stage path (selected text outside a stage) is named by its page.
     const where = item.path.length ? item.path.join(' > ') : '(whole stage)';
     const base = item.stage_key ? `${item.stage_name || '?'}: ${where}` : (item.stage_name || 'this page');
     if (item.kind !== 'text') return base;

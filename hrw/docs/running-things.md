@@ -112,7 +112,7 @@ denied` on `hrw/gpui/target/debug/hrw-gpui.exe`, which the window steps relink (
 --all-targets`, and `cargo test`, whose integration tests build the bin). The runner checks the
 lock before it starts and says whether an `hrw-gpui.exe` process holds it; close the window and
 re-run. It checks `target/debug/hrw.exe` the same way, which since 2026-12-11 is only the page
-writer (`hrw --report`, `--guide`) and is held only while a report is being written. **On Linux
+writer (`hrw --report`) and is held only while a report is being written. **On Linux
 nothing is locked**: a running binary is replaced without complaint, so the window may stay open.
 *(Until 2026-12-11 the window was `hrw.exe` itself, and the advice here was to split the gate's
 test line so neither half pulled in the bin.)*
@@ -203,8 +203,8 @@ and that list is the one home for it; what follows is only what the list cannot 
 - **Any other verdict, on Windows, refuses to start while the window holds `hrw-gpui.exe`** (or
   something holds `hrw.exe`); see above.
 
-**And since 2026-11-08 a DOCS run runs no tests at all** — only `gen_lab_catalogue`, about a
-second. It had still run the whole `--lib` suite (68–132 s), which made a markdown fix cost more
+**And since 2026-11-08 a DOCS run runs no tests at all**, and since the labs went
+(2026-12-23) no generators either: about a second. It had still run the whole `--lib` suite (68–132 s), which made a markdown fix cost more
 than many code changes; Doug ruled that unacceptable. The doc checkers run with the next code
 change's gate instead. The rule set is `CLAUDE.md`'s *cost rules*.
 
@@ -404,8 +404,6 @@ you the code was clean **in a shape it will not ship in**.
 - **Ask before adding a dependency.** Record accepted ones in `../DECISIONS.md`.
 - **A `crates/` edit costs Doug one full MSL re-parse on his next launch** — the artifact cache key
   hashes the whole `crates/` tree. Say so when proposing one; he pays it and cannot see it coming.
-- **`docs/compiler-phases/` is refreshed at the REBASE, not at every change** — steps 6 and 7 of
-  [`updating-rumoca.md`](updating-rumoca.md), which own that procedure.
 - **`cargo test -p rumoca-phase-dae` aborts on this fork, and that is expected.**
   `value_recursion_bound_is_reported_on_a_small_stack` runs on a thread it gives a 256 KiB
   stack, which overflows at the fork's `opt-level = 0` for that crate (root `Cargo.toml`, kept so

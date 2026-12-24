@@ -234,7 +234,7 @@ keeps it as the variable's binding rather than as a separate equation.
   `walks/written/` by `walk.json`'s title. An earlier version of a walk can share the title:
   take the one written for the model's text as it is (its `source.mo` is the file's text), and
   of those the newest `done.json`.
-- A walk HRW did not write (opened by `hrw://walk/…`, or the guide's) has no job folder; its
+- A walk HRW did not write (opened by `hrw://walk/…`, or one of `docs/walk-examples/`) has no job folder; its
   questions are not recorded.
 
 **The writer, writing again**, reads `questions.md` before choosing the stops, and:

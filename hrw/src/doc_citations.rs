@@ -156,7 +156,8 @@ mod tests {
     /// The paths one document has tagged `<!-- historical: PATH -->`.
     ///
     /// **A reference document may legitimately cite a file that is gone**, because
-    /// `docs/compiler-phases/` describes how Rumoca worked and a version bump can
+    /// a document may describe how Rumoca worked (as `docs/compiler-phases/` did until it
+    /// was deleted on 2026-12-23), and a version bump can
     /// *rewrite* a pass rather than move it. The v0.10.0 rebase did exactly that:
     /// `dae_prepare/` became `dae_transform/`, and six of the seven functions those
     /// documents name do not exist anywhere in the new tree. **Repointing those
@@ -222,8 +223,8 @@ mod tests {
     /// gate reported 915 tests green. It was found by grep, days later, and only because
     /// someone happened to look.
     ///
-    /// **`fixture_lab_links_all_resolve` covers the labs; the governing documents had no
-    /// equivalent** — which is exactly the asymmetry that makes a green run misleading:
+    /// **`fixture_lab_links_all_resolve` covered the labs (deleted with them, 2026-12-23);
+    /// the governing documents had no equivalent** — which is exactly the asymmetry that makes a green run misleading:
     /// the confidence a gate produces does not know what it failed to measure.
     ///
     /// **Skipped deliberately**, each because it is not a claim about a file in this repo:
@@ -1582,7 +1583,7 @@ mod tests {
     /// Tag a claim of absence so it can be checked:
     ///
     /// ```markdown
-    /// Frame addressing is not built yet. <!-- unbuilt: hrw://stage/*/frame -->
+    /// Frame addressing is not built yet. <!-- unbuilt: links::frame_link -->
     /// ```
     ///
     /// **Coverage is expected to be low, and that is fine** — the tag is added when

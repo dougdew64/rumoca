@@ -154,7 +154,6 @@ describe('report command helpers', () => {
             report: '/r/Rover.html',
             report_id: 'Rover@1',
             following: 'wheelbase',
-            from: null,
             items: [
                 { kind: 'node', stage_key: 'dae', stage_name: 'DAE', path: ['equations', '3', 'rhs'] },
                 { kind: 'text', stage_key: 'dae', stage_name: 'DAE', path: [], text: 'der(v)' },

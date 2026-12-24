@@ -1,58 +1,29 @@
-//! Generated reference for stepping the matching search under a debugger.
+//! The source lines a debugger stops at while the matching search runs: the
+//! anchors behind `hrw://breakpoint/<anchor>` (`links.rs`).
 //!
-//! ## Why this module exists
+//! An anchor is found by what its line **says**, read out of the traced source
+//! as this binary was compiled against it, never by a stored line number, so a
+//! rebase that moves the code moves the anchor with it and a renamed call fails
+//! [`anchor_by_name`] loudly rather than arming the wrong line.
 //!
-//! `docs/ideas.md` #73's live-trace labs quote three things from
-//! `crates/rumoca-phase-structural/src/matching.rs`: **which line emits which
-//! `MatchingStep`**, **the frame-by-frame ledger for a specimen**, and **the
-//! recursion depth at each frame**. `CLAUDE.md` already warns that labs quoting
-//! line numbers "go stale silently, and a learner following one with wrong line
-//! numbers is simply confused" — nothing compiles a Markdown table.
-//!
-//! Two of those three were established by Doug running a debugger for an hour
-//! per specimen. **All three are derivable without one**, and this module
-//! derives them:
-//!
-//! - [`emit_sites`] reads the emit line for each step variant **out of the
-//!   source**, so the table cannot disagree with the code it describes.
-//! - [`derive_depths`] recovers the call depth from the step sequence alone —
-//!   `TryDisplace` descends, `DisplaceOk`/`DisplaceFail` return.
-//! - `ledger` runs the real traced algorithm over a specimen's recorded
-//!   incidence and renders the whole run.
-//!
-//! ## What it does NOT replace
-//!
-//! Everything the runs discovered about the **instrument** rather than the
-//! algorithm: that an anchor stop exposes only `frame_index`, that `Option`
-//! payloads are invisible one level down, that `var`/`iter` reading unavailable
-//! means the loop *ended*, and the frame-delay paint race. None of that is in
-//! the source, and none of it is derivable here. Neither is the check that
-//! matters most — **whether a lab's promised rhythm survives contact with a
-//! human**, which `#73` requires before Station 5 ships.
-//!
-//! **The error this would have caught**: `EquationFailed` was stated as
-//! `matching.rs:137` for a day. 137 is where the variant is *named*; 133 is the
-//! `emit_matching_frame(` call the stack reports. Read by hand from the wrong
-//! line of the same call, in the one row never observed.
-
-use std::collections::BTreeMap;
-
-use rumoca_phase_structural::MatchingStep;
+//! *(Until 2026-12-23 this module also generated a reference document of the
+//! matching search, its emit sites, step ledger and recursion depths, for the
+//! live-trace labs. The labs and that document were deleted that day; git
+//! history has both.)*
 
 /// The traced algorithm's source, read at build time from the sibling crate.
 ///
-/// `include_str!` rather than a runtime read: the table then describes the
+/// `include_str!` rather than a runtime read: the anchors then name lines of the
 /// source this binary was **compiled against**, so a stale checkout cannot
-/// produce a table that looks current.
+/// produce an anchor that looks current.
 const MATCHING_SOURCE: &str = include_str!("../../crates/rumoca-phase-structural/src/matching.rs");
 
-/// The anchor's source, for the three lines a live lab tells the reader to
-/// stop at.
+/// The anchor's source, for the lines a reader is sent to stop at.
 ///
 /// A sibling file since the v0.10.0 rebase, rather than one in the structural
 /// crate — see `live_trace.rs`'s header for why it moved. Still `include_str!`
-/// for the same reason as `MATCHING_SOURCE`: the table describes the source
-/// this binary was compiled against.
+/// for the same reason as `MATCHING_SOURCE`: the anchors name lines of the
+/// source this binary was compiled against.
 const LIVE_TRACE_SOURCE: &str = include_str!("live_trace.rs");
 
 /// A line a live-trace lab points the reader at, found by what the line
@@ -89,6 +60,15 @@ pub fn anchor_by_name(name: &str) -> Option<(&'static str, usize, &'static str)>
         .into_iter()
         .find(|a| a.name == name)
         .map(|a| (a.file, a.line, a.what))
+}
+
+/// Strip a trailing `//` line comment so commented-out parens cannot unbalance
+/// the scan. `matching.rs` has no string literal containing `//`.
+fn strip_comment(line: &str) -> &str {
+    match line.find("//") {
+        Some(i) => &line[..i],
+        None => line,
+    }
 }
 
 /// First line at or after `from` satisfying `pred`, 1-based. `None` is a
@@ -213,286 +193,9 @@ pub fn anchors() -> Vec<Anchor> {
     out
 }
 
-/// Strip a trailing `//` line comment so commented-out parens cannot unbalance
-/// the scan. `matching.rs` has no string literal containing `//`.
-fn strip_comment(line: &str) -> &str {
-    match line.find("//") {
-        Some(i) => &line[..i],
-        None => line,
-    }
-}
-
-/// Every `MatchingStep::Variant` named in `seg`, in order.
-fn variants_in(seg: &str) -> Vec<String> {
-    const MARKER: &str = "MatchingStep::";
-    let mut out = Vec::new();
-    let mut rest = seg;
-    while let Some(i) = rest.find(MARKER) {
-        let tail = &rest[i + MARKER.len()..];
-        let end = tail
-            .find(|c: char| !c.is_alphanumeric() && c != '_')
-            .unwrap_or(tail.len());
-        if end > 0 {
-            out.push(tail[..end].to_owned());
-        }
-        rest = &tail[end..];
-    }
-    out
-}
-
-/// Map each `MatchingStep` variant to the 1-based line of the `emit(` call
-/// that emits it.
-///
-/// **The helper is `emit` on v0.10.0, not `emit_matching_frame`.** The
-/// observation seam gave every algorithm a module-local `emit` taking the
-/// observer, the step and the running state, so the old name is gone. The
-/// scanner skips the `fn emit(` definition line, because `emit(` alone would
-/// otherwise open a call region at the helper itself and attribute the first
-/// variant it then saw to the wrong line.
-///
-/// **The call line, not the line naming the variant.** A stack frame reports
-/// where the call was made, so that is the number a debugger shows and the only
-/// one worth quoting in a lab.
-///
-/// A variant can map to more than one line, and one does:
-/// `DisplaceOk`/`DisplaceFail` share a single emit whose `step:` is an `if`
-/// expression. That is why the value is a `Vec` — collapsing it to one line
-/// would hide that **the emit site does not determine the outcome**.
-///
-/// Scanning stops at `#[cfg(test)]`, so test fixtures cannot contribute rows.
-#[must_use]
-pub fn emit_sites(source: &str) -> BTreeMap<String, Vec<usize>> {
-    let mut sites: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-    let mut call_line: Option<usize> = None;
-    let mut balance: i32 = 0;
-
-    for (idx, raw) in source.lines().enumerate() {
-        if raw.trim_start().starts_with("#[cfg(test)]") {
-            break;
-        }
-        let line = strip_comment(raw);
-
-        // Start of a call: begin counting from its opening paren.
-        let mut from = 0;
-        if call_line.is_none()
-            && !line.contains("fn emit(")
-            && let Some(pos) = line.find("emit(")
-        {
-            call_line = Some(idx + 1);
-            balance = 0;
-            from = pos + "emit".len();
-        }
-
-        let Some(line_of_call) = call_line else {
-            continue;
-        };
-        let seg = &line[from.min(line.len())..];
-
-        for v in variants_in(seg) {
-            let lines = sites.entry(v).or_default();
-            if !lines.contains(&line_of_call) {
-                lines.push(line_of_call);
-            }
-        }
-
-        balance += i32::try_from(seg.matches('(').count()).unwrap_or(0);
-        balance -= i32::try_from(seg.matches(')').count()).unwrap_or(0);
-        if balance <= 0 {
-            call_line = None;
-        }
-    }
-    sites
-}
-
-/// Recursion depth at each frame — the number of `augment_traced` frames on the
-/// stack when it was emitted.
-///
-/// **Derivable from the step sequence alone**, which is what makes the ledger a
-/// generated artifact rather than a debugging session:
-///
-/// - `TryEquation` is emitted by the driver, *outside* `augment_traced` — depth
-///   0 — and the call it precedes runs at depth 1.
-/// - `TryDisplace` is emitted *before* the recursive call, so it sits at the
-///   current depth and the frames after it are one deeper.
-/// - `DisplaceOk`/`DisplaceFail` are emitted *after* that call returned, so the
-///   depth has already come back up.
-/// - `EquationFailed` is the driver again — depth 0.
-///
-/// Pinned against both debugger runs by
-/// `the_derived_depths_match_what_the_debugger_showed`.
-#[must_use]
-pub fn derive_depths(steps: &[MatchingStep]) -> Vec<usize> {
-    let mut out = Vec::with_capacity(steps.len());
-    let mut depth = 0usize;
-    for step in steps {
-        match step {
-            MatchingStep::TryEquation(_) => {
-                out.push(0);
-                depth = 1;
-            }
-            MatchingStep::EquationFailed(_) => {
-                depth = 0;
-                out.push(0);
-            }
-            MatchingStep::TryDisplace { .. } => {
-                out.push(depth);
-                depth += 1;
-            }
-            MatchingStep::DisplaceOk { .. } | MatchingStep::DisplaceFail { .. } => {
-                depth = depth.saturating_sub(1);
-                out.push(depth);
-            }
-            _ => out.push(depth),
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// **Every step variant has an emit site, and `EquationFailed`'s is 133.**
-    ///
-    /// 133 is the `emit_matching_frame(` call; **137** is where the variant is
-    /// named, inside the struct-literal argument. It was published as 137 for a
-    /// day — read by hand from the wrong line of the same call, in the one row
-    /// no run had ever observed. This test is the mechanism that makes reading
-    /// it by hand unnecessary.
-    #[test]
-    fn every_step_has_an_emit_site() {
-        let sites = emit_sites(MATCHING_SOURCE);
-        for variant in [
-            "TryEquation",
-            "Explore",
-            "FoundFree",
-            "TryDisplace",
-            "DisplaceOk",
-            "DisplaceFail",
-            "Assign",
-            "EquationFailed",
-        ] {
-            assert!(
-                sites.contains_key(variant),
-                "no emit site found for {variant} \u{2014} the scanner missed it, \
-                 and a missing row is how a lab ends up quoting a guess: {sites:?}"
-            );
-        }
-
-        // The call line, never the line naming the variant.
-        let failed = &sites["EquationFailed"];
-        let src_line = MATCHING_SOURCE
-            .lines()
-            .nth(failed[0] - 1)
-            .expect("the recorded line must exist in the source");
-        // `emit(` since the v0.10.0 observation seam renamed the helper; see
-        // `emit_sites`.
-        assert!(
-            src_line.contains("emit(") && !src_line.contains("fn emit("),
-            "EquationFailed's site must be the emit CALL line, got line {} = {src_line:?}",
-            failed[0]
-        );
-    }
-
-    /// **The two displacement outcomes now have their own emit sites, and that
-    /// is a change a lab reader can feel.**
-    ///
-    /// On 0.9.20 one `emit` carried an `if` choosing between `DisplaceOk` and
-    /// `DisplaceFail`, so both reported the same line. This test asserted that
-    /// equality, and its reason was sound: collapsing the list to one entry
-    /// would have hidden that **the emit site did not determine the outcome** —
-    /// a lab assuming a line number names a step would have been wrong.
-    ///
-    /// 0.10.0's iterative augmenting search reaches them at genuinely different
-    /// points. `DisplaceFail` fires when a frame is popped as exhausted, which
-    /// the recursive form signalled by a `false` return; `DisplaceOk` fires
-    /// during `commit_augment`, for every frame below the innermost. So the
-    /// line *does* determine the outcome now.
-    ///
-    /// **Which makes the lab's job easier, not harder**, and is why this test
-    /// inverts rather than retires: a reader stopped at either line knows which
-    /// branch they are in without inspecting a local. The assertion keeps the
-    /// property checkable in the new direction, so a future change that merged
-    /// them back would have to say so here.
-    #[test]
-    fn the_two_displacement_outcomes_have_distinct_emit_sites() {
-        let sites = emit_sites(MATCHING_SOURCE);
-        let ok = &sites["DisplaceOk"];
-        let fail = &sites["DisplaceFail"];
-        assert_eq!(ok.len(), 1, "DisplaceOk is emitted once: {ok:?}");
-        assert_eq!(fail.len(), 1, "DisplaceFail is emitted once: {fail:?}");
-        assert_ne!(
-            ok, fail,
-            "the iterative search reaches these at different points \u{2014} \
-             `DisplaceFail` on an exhausted pop, `DisplaceOk` during the commit \
-             \u{2014} so each line determines its outcome. If they share a line \
-             again, a lab citing either must stop claiming the line names the \
-             step."
-        );
-    }
-
-    /// **The derived depths match what the debugger actually showed.**
-    ///
-    /// Both sequences were read off live stacks on 2026-08-08 by counting
-    /// `augment_traced` frames (`docs/ideas.md` #73). They are the oracle: a
-    /// derivation checked only against itself would be the vacuous-test trap
-    /// this project hit the same day.
-    #[test]
-    fn the_derived_depths_match_what_the_debugger_showed() {
-        use MatchingStep::{
-            Assign, DisplaceFail, DisplaceOk, Explore, FoundFree, TryDisplace, TryEquation,
-        };
-
-        // ProportionalLoop, observed depths 0,1,1,1,0,1,1,2,2,2,1,1.
-        let proportional = [
-            TryEquation(0),
-            Explore { eq: 0, var: 0 },
-            FoundFree { eq: 0, var: 0 },
-            Assign { eq: 0, var: 0 },
-            TryEquation(1),
-            Explore { eq: 1, var: 0 },
-            TryDisplace {
-                eq: 1,
-                var: 0,
-                holder: 0,
-            },
-            Explore { eq: 0, var: 2 },
-            FoundFree { eq: 0, var: 2 },
-            Assign { eq: 0, var: 2 },
-            DisplaceOk { eq: 1, var: 0 },
-            Assign { eq: 1, var: 0 },
-        ];
-        assert_eq!(
-            derive_depths(&proportional),
-            vec![0, 1, 1, 1, 0, 1, 1, 2, 2, 2, 1, 1],
-            "ProportionalLoop's depths must match the run stack"
-        );
-
-        // A failing displacement: observed on TwiceDefined until 2026-11-26 (on the
-        // unsimplified DAE), depths 0,1,1,1,0,1,1,1,0. Kept as a synthetic case
-        // because derive_depths must still handle the shape — CapacitorLoop takes it
-        // on the real path.
-        let twice = [
-            TryEquation(0),
-            Explore { eq: 0, var: 0 },
-            FoundFree { eq: 0, var: 0 },
-            Assign { eq: 0, var: 0 },
-            TryEquation(1),
-            Explore { eq: 1, var: 0 },
-            TryDisplace {
-                eq: 1,
-                var: 0,
-                holder: 0,
-            },
-            DisplaceFail { eq: 1, var: 0 },
-            MatchingStep::EquationFailed(1),
-        ];
-        assert_eq!(
-            derive_depths(&twice),
-            vec![0, 1, 1, 1, 0, 1, 1, 1, 0],
-            "a failing displacement's depths must match the run stack"
-        );
-    }
 
     /// **Every anchor is found.** A `None` from the scan would silently drop a
     /// row, and a lab citing a line the reference does not list is exactly the

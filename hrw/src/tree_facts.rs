@@ -311,7 +311,7 @@ pub fn declaring_classes(
 /// **Since 0.11.1 DefIds are derived from the definition itself**, so the two trees
 /// should agree and this guard may now withhold correct labels (Drivetrain's Resistor
 /// is one id in both). Withholding is safe; lifting it waits on checking that every
-/// specimen's DefIds agree (`docs/tech-debt.md`, open items of 2026-12-23).
+/// specimen's DefIds agree (`docs/tech-debt.md`, item 7).
 pub fn def_index_for(
     stage: Option<StageKind>,
     def_index: &BTreeMap<u64, DefInfo>,
@@ -763,6 +763,17 @@ mod tests {
         );
         assert_eq!(
             nav_target("type_def_id", &json!(100), &index, &TreeOptions::default()).as_deref(),
+            Some("Modelica.Mechanics.Rotational.Inertia"),
+        );
+        // And as Rumoca writes a DefId since 0.11.1: a decimal string.
+        assert_eq!(
+            nav_target(
+                "type_def_id",
+                &json!("100"),
+                &index,
+                &TreeOptions::default()
+            )
+            .as_deref(),
             Some("Modelica.Mechanics.Rotational.Inertia"),
         );
     }

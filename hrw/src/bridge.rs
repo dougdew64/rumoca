@@ -178,8 +178,7 @@ pub(crate) const BREAKPOINT_ACK_FILE: &str =
 /// 2026-07-29 and Claude recommended against; this is that split.
 ///
 /// Living under the gitignored bridge directory makes them **ephemeral by
-/// construction**, the same rule as `lab.md`: what persists is the *question*, in
-/// `docs/question-ledger.md`. A probe worth keeping gets promoted into `specimens/`
+/// construction**: what persists is the question, in the conversation. A probe worth keeping gets promoted into `specimens/`
 /// deliberately, with a `// purpose:` line — which is the moment it stops being a probe.
 #[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const SCRATCH_SPECIMEN_DIR: &str = crate::manifest_path!(".hrw-bridge", "specimens");
@@ -257,8 +256,9 @@ pub struct SourceTarget {
 /// This is [`crate::matching_ledger::anchor_by_name`]'s decision applied to lab prose,
 /// and `HrwLink::OpenLab`'s before it: **a number in prose rots silently when code
 /// moves, while a name fails loudly.** The line is computed from the file at click time,
-/// so a link that resolves is right by construction, and a symbol that has been renamed
-/// away fails in `doc_citations::lab_source_links_resolve` rather than in front of Doug.
+/// so a link that resolves is right by construction. *(A renamed symbol failed
+/// `doc_citations::lab_source_links_resolve` until the labs went on 2026-12-23; no
+/// document now holds an `hrw://src/…#symbol` link, so nothing checks one.)*
 ///
 /// # What counts as finding a symbol
 ///
@@ -747,8 +747,8 @@ const MATCHING_FILE: &str = crate::manifest_path!(
 
 /// Resolve a short source-file name to the path the extension needs.
 ///
-/// **Only the files a lab may arm a breakpoint in**, deliberately: a link is
-/// user-facing text, and resolving arbitrary paths from one would let a lab point
+/// **Only the files a link may arm a breakpoint in**, deliberately: a link is
+/// user-facing text, and resolving arbitrary paths from one would let it point
 /// the debugger anywhere.
 pub fn traced_source_path(file: &str) -> std::io::Result<std::path::PathBuf> {
     let raw = match file {
@@ -2396,8 +2396,7 @@ fn build(ask: &Ask) -> Value {
                 "note": "text the reader pointed at, for which HRW names no file -- `from` \
                          says which region drew it. Compiler output and the other stage \
                          panes, the specimen list and the compile log are in no file: **do \
-                         not go looking for them in the markdown, and do not edit a lab to \
-                         make them match.** The specimen's Modelica source and its purpose \
+                         not go looking for them in the markdown.** The specimen's Modelica source and its purpose \
                          note do come from files (the capture's `specimen`, and the model's \
                          purpose.md under hrw/docs/specimen-notebook/), but HRW has not \
                          checked that the text is in them, so treat either as a lead, not a \
@@ -2974,8 +2973,8 @@ fn shape(v: &Value) -> Value {
 
 /// **A 64-bit id as Rumoca's JSON carries it**: a `SourceId` or a `DefId`, which since
 /// 0.11.1 are written as decimal strings (`"source": "1234…"`, SPEC_0007's 64-bit id
-/// rule), and a plain number in HRW's own older traces and in its own publications.
-/// `None` for anything else.
+/// rule), and a plain number in traces written before 0.11.1. HRW's own publications
+/// write them as strings too (`source_map.files[].source_id`). `None` for anything else.
 ///
 /// **Read every such id through this, never with `as_u64()` alone**: on 0.11.1 that
 /// returns `None` for every id, silently, and a span names no file (found by
@@ -2991,6 +2990,22 @@ pub fn wide_id(value: &Value) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// **A 64-bit id reads from either form, and from nothing else.** The string form is
+    /// the reason `wide_id` exists (Rumoca writes ids as decimal strings since 0.11.1),
+    /// and an id past 2^53 must come back exact, which is what a JSON number cannot
+    /// promise a reader.
+    #[test]
+    fn a_wide_id_reads_from_a_string_or_a_number() {
+        assert_eq!(
+            wide_id(&json!("2394632367292244608")),
+            Some(2_394_632_367_292_244_608)
+        );
+        assert_eq!(wide_id(&json!(149)), Some(149));
+        for not_an_id in [json!(null), json!(true), json!("x7"), json!(-1), json!(1.5)] {
+            assert_eq!(wide_id(&not_an_id), None, "{not_an_id}");
+        }
+    }
 
     /// A page path becomes segments by what each step meets: `"0"` indexes an array but
     /// is a key in an object; a step that is not there is `None`.

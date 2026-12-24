@@ -740,9 +740,84 @@ pub fn merge_refusals(parts: &[MergePart], since_unix: u64, merged_rows: usize) 
     why
 }
 
+/// The flags `examples/survey_msl` takes a value after.
+pub const SURVEY_VALUE_FLAGS: &[&str] = &[
+    "--out",
+    "--merge",
+    "--since",
+    "--limit",
+    "--slice",
+    "--models",
+    "--max-reduce-eq",
+    "--rebuild-every",
+    "--slow-secs",
+    "--window",
+];
+
+/// The flags `examples/survey_msl` takes alone.
+pub const SURVEY_SWITCHES: &[&str] = &["--resume", "--only-skipped"];
+
+/// Why `survey_msl` should refuse these arguments (the program name excluded), or `None`.
+///
+/// **Found 2026-12-23**: the survey ignored anything it did not recognise, so `survey_msl
+/// --help` began an unguarded, in-process survey of all 2,791 models — the run
+/// `docs/long-runs.md` forbids on Linux — and, with no `--out`, wrote over the committed
+/// `docs/reports/msl-survey.csv`. So an unknown argument is refused, and `--out` is
+/// required: every recipe and the per-model runner already pass it, and a mistyped flag
+/// must not be able to replace the corpus file.
+pub fn survey_args_refusal(args: &[String]) -> Option<String> {
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if SURVEY_VALUE_FLAGS.contains(&a) {
+            if args.get(i + 1).is_none_or(|v| v.starts_with("--")) {
+                return Some(format!("{a} needs a value"));
+            }
+            i += 2;
+        } else if SURVEY_SWITCHES.contains(&a) {
+            i += 1;
+        } else {
+            return Some(format!("unknown argument {a:?}"));
+        }
+    }
+    if !args.iter().any(|a| a == "--out") {
+        return Some(
+            "--out <csv> is required, so no run can overwrite the committed survey by default"
+                .to_owned(),
+        );
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An unknown flag, `--help` included, and a missing `--out` are refused; the recipes'
+    /// own argument lists are accepted. Must-fire: the defect this exists for began a full
+    /// survey on `--help`.
+    #[test]
+    fn the_survey_refuses_what_it_does_not_understand() {
+        let v = |s: &str| s.split_whitespace().map(str::to_owned).collect::<Vec<_>>();
+        for refused in [
+            "--help",
+            "--out a.csv --hlep",
+            "",
+            "--models X",
+            "--out",
+            "--out --resume",
+        ] {
+            assert!(survey_args_refusal(&v(refused)).is_some(), "{refused:?}");
+        }
+        for accepted in [
+            "--slice 0/6 --rebuild-every 200 --out p.csv",
+            "--models Modelica.A,Modelica.B --out p.csv",
+            "--merge a.csv,b.csv --since 1 --out m.csv",
+            "--only-skipped --out m.csv",
+        ] {
+            assert_eq!(survey_args_refusal(&v(accepted)), None, "{accepted:?}");
+        }
+    }
 
     fn row(name: &str, outcome: &str, structural: &str, reduced: &str) -> SurveyRow {
         SurveyRow {

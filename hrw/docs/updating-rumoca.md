@@ -176,7 +176,7 @@ this is the rebase-time instance of it):
 | the canonical file list | `bridge::STAGE_FILE_NAMES` |
 | what a compile publishes | `StageBundle::as_stage_pairs` |
 | which crate supplies tooltips | `StageKind::ir_crate` |
-| sub-view rosters | `SubView`, `STAGES_WITH_SUB_VIEWS` (`node_link_check`) |
+| sub-view rosters | `SubView` (`stage_view.rs`) |
 
 Several of these are pinned against each other by tests — `stage_kind_all_is_exhaustive`,
 `every_stage_file_name_is_in_the_canonical_list`, `stage_pairs_names_match_stage_file_names`,
@@ -414,14 +414,9 @@ property is whether its **numbers are still true**, and that can only change whe
 string; every hit is a claim to re-take, and updating the header is how the next rebase knows what
 it is looking at.
 
-**Known to change at 0.10.0**, from `specimen-ladder.md`'s own rot list — so expect lecture edits
-wherever a lecture leans on one of these:
-
-- the initialization defect is fixed, so `RcCircuit`, `OverInitRc`, `Drivetrain` and
-  `GearWithBrake` come back, and **rung 4's `LoopWithInertia` may stop being flat**
-- `LoopWithInertia` and `BenchActuator`'s `L.i` were both recorded healthy while flat-lined
-  (2026-09-24) — **a lecture citing either as working is suspect even before the rebase**
-- `StabilizedPendulum`'s open question resolves either way: does IC planning match `lambda`?
+**A lecture leaning on a specimen whose behaviour changed must be re-read**, not only
+re-measured: the 0.11.1 re-measure of lecture 1 found the solver's startup changed (three
+order-1 steps where 0.10.4 took one), which moved every number and kept the argument.
 
 **And a lecture may become WRONG IN ITS ARGUMENT, not merely in a digit.** Lecture 1's §4 explains a
 constant `phi` offset by *"exactly one step ran at order 1"*. If the rebase changes startup order
@@ -553,7 +548,7 @@ comes next:
   spaces inside string literals, three of them fields emitted to Claude. The compiler accepted
   all of it, and it was found **four days later**, by eye, in a screenshot.
 - **Renamed and removed things still described in prose.** Comments, docs, emitted strings and
-  lab text name the old surface, and no compiler error points at a sentence.
+  walk text name the old surface, and no compiler error points at a sentence.
 - **Workarounds whose reason is gone.** A shim for the old API, a disabled surface waiting on a
   re-model, an `upstream-issues.md` entry the release fixed (step 3c catches only the last).
 

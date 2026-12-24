@@ -1,12 +1,10 @@
 //! **Flatten, made readable**: the model as written beside the equations Flatten made
 //! of it, with each `connect` linked to the equations of its connection set.
 //!
-//! A report's Flatten stage was a JSON tree of `Binary` / `VarRef` nodes, and a guide
-//! chapter about Flatten could show nothing else (Doug, 2026-12-03: *"that compilation
+//! A report's Flatten stage was a JSON tree of `Binary` / `VarRef` nodes, and the guide's
+//! Flatten chapter (deleted 2026-12-23) could show nothing else (Doug, 2026-12-03: *"that compilation
 //! report is mostly just lists of unexpanded nodes"*). This computes what a reader
-//! needs instead; [`FLATTEN_VIEW_JS`] draws it in the report's Flatten stage, and the
-//! guide's Flatten chapter opens that report rather than drawing a copy (Doug,
-//! 2026-12-03).
+//! needs instead; [`FLATTEN_VIEW_JS`] draws it in the report's Flatten stage.
 //!
 //! # Where each part comes from
 //!

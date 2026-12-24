@@ -5,7 +5,7 @@
 **Read when:** every session, first.
 
 Rust observatory for studying the Rumoca Modelica compiler: a GPUI window (`gpui/`), and
-reports and a guide drawn as VS Code pages. The egui window it began with was deleted on
+compilation reports drawn as VS Code pages. The egui window it began with was deleted on
 2026-12-11 (`DECISIONS.md`).
 **[`docs/README.md`](docs/README.md) is the document index** — every file, its purpose, and
 whether it is live. Go there rather than guessing.
@@ -180,7 +180,7 @@ work was pending by absence. `fidelity.rs` had this discipline
 **"REPORTER" HAS WIDENED TWICE, AND THE SECOND TIME WAS 2026-09-01.** It began as *code*, then the
 Context Bar showed that **a pane is a reporter**. Then a **document** proved to be one: `CLAUDE.md`
 carried five broken links through a FULL gate because nothing resolves this file's markdown links,
-while `fixture_lab_links_all_resolve` covers the labs. **A document that cites is reporting, and an
+while `fixture_lab_links_all_resolve` covered the labs (deleted with them, 2026-12-23). **A document that cites is reporting, and an
 unresolved citation is silence passing.** Expect the noun to widen again rather than treating the
 current list as the boundary.
 
@@ -383,13 +383,13 @@ conversation to be about my education rather than about HRW features."* The reas
 features had crowded out the learning they exist to serve, and a session that produces no
 learning has missed its purpose however much code it ships.
 
-**When Doug reports something during a lab session, the first question is *"what does this teach,
+**When Doug reports something during a learning session, the first question is *"what does this teach,
 and is it true?"*** — not *"what should we build?"* A feature is warranted when it unblocks the
 learning; [`docs/ideas.md`](docs/ideas.md) is where the rest goes. **Treat an hour of HRW polish
 during a session as a cost** — and charter Decision 14 raised that cost rather than lowering it,
 because the hour now competes with an exchange that teaches directly.
 
-**Neither the labs nor the UI are fundamental — the mathematics as Rumoca implements it is.** So
+**Neither the walks nor the UI are fundamental — the mathematics as Rumoca implements it is.** So
 a mismatch may be fixed by changing the *pane*, and on 2026-08-13 one was. But **labels must
 expose Rumoca's structure, not a pedagogically convenient one**; when prose and pane disagree,
 **Rumoca is the arbiter.**
@@ -457,7 +457,7 @@ two things Doug could click were guaranteed to be refused, and he reported them 
 
 **That report is the third of its kind, and every time the reason was on screen.** A refused link
 notifies in the **status bar**, which reads as *nothing happened* to anyone not looking there — the
-observation the labs' *an expectation must say WHERE to look* rule is built from. **Say it in the
+observation behind the rule that an explanation must say WHERE to look. **Say it in the
 answer, wherever it is given**, once, near the first link.
 
 **When a 🎯 capture arrives, locate the passage in the file the capture names.** The emitted text
@@ -593,7 +593,7 @@ the next phase touches — is procedure and lives there.
 > `cargo run --example shot` draws any tab, `hrw://` link or `all` to a picture with no
 > screen; look at one, small and large, before telling Doug a view is ready. Bring his window
 > to a view with a `follow` list in `screenshot-request.json` (the reply has no picture on
-> Linux). `hrw` itself (`src/main.rs`) now only writes pages: `--report` and `--guide`.
+> Linux). `hrw` itself (`src/main.rs`) now only writes pages: `--report`.
 >
 > **egui was deleted on 2026-12-11**, after Doug tested the window in detail (*"The gpui UI
 > seems to be working correctly"*) and every function and test of egui's had a counterpart
@@ -653,7 +653,7 @@ the next phase touches — is procedure and lives there.
 > ### ⟶ THE 0.11.1 REBASE IS IN PROGRESS, on `hrw-rebase-0.11.1` — started 2026-12-23
 >
 > **Base: the `v0.11.1` tag**; `pre-0.11.1-rebase` tags the old tip (`hrw-rebase-0.11.0`, pushed and
-> untouched). Steps 0–10 are done and the gate is green; **nothing on the branch is pushed**. What 0.11.1 changed and what HRW had to follow is in
+> untouched). Steps 0–11 are done and the gate is green; **nothing on the branch is pushed**. What 0.11.1 changed and what HRW had to follow is in
 > `DECISIONS.md`, 2026-12-23 (night): 64-bit ids are JSON strings (read them with
 > `bridge::wide_id`), DefIds are content-derived, and the input-derivative selection route is
 > recorded. **Still open from 0.11.0: the System Modeler oracle** (Windows only until Wolfram's
@@ -662,8 +662,8 @@ the next phase touches — is procedure and lives there.
 > **Step 10 is done** (`DECISIONS.md`, 2026-12-23 night: 2,086 MSL models compile, 2,774 checked
 > with zero violations), **and so is the post-sweep cleanup** Doug ruled on: the labs and their
 > code, `docs/compiler-phases/`, the guide, six documents, retired plans and scripts
-> (`DECISIONS.md`, 2026-12-23 late). **Queued next, in order:** **(1)** step 11's tech-debt sweep,
-> including functions nothing calls (`docs/tech-debt.md` items 1–11 are open); **(2)** a separate
+> (`DECISIONS.md`, 2026-12-23 late). **Step 11's sweep is done too** (`DECISIONS.md`, 2026-12-23 night; open items
+> in `docs/tech-debt.md`). **Queued next, in order:** **(2)** a separate
 > cleanup: CLAUDE.md's rules section (history out, each rule's scope kept), and
 > **`architecture.md` rewritten as a map for Doug**, who began reading HRW's source on 2026-12-23
 > and will write GPUI views: the layers, one view end to end, where a new view goes, the GPUI
@@ -772,7 +772,7 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
 > 1. **A conversation never triggers a gate, a test or a build.** Answering a question writes
 >    nothing unless Doug asks for a change. A side issue raised mid-question is recorded or done
 >    in the background — never in his thread (memory: don't block the learning thread).
-> 2. **A DOCS commit runs no tests.** The gate regenerates the lab catalogue and stops (~1 s);
+> 2. **A DOCS commit runs no tests.** The gate runs nothing in the DOCS lane and stops (~1 s);
 >    the doc checkers run with the next code change's gate, and what they find is fixed then, in
 >    a batch. Never force `--full` on a docs-only commit.
 > 3. **Edits may stay uncommitted during a conversation.** Commit at a natural break or when

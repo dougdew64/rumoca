@@ -36,11 +36,11 @@ that leaves the machine or cannot be undone** — filing an issue, posting anywh
 something git does not hold.
 
 **THE ONE HOLE IN THAT MODEL, named the day it was stated: GITIGNORED STATE IS NOT PROTECTED.**
-`.hrw-bridge/` — `lab.md`, `focus.json`, `view.json`, scratch specimens and notebooks — is
-outside git, so commit-never-push does **not** make an overnight change to it reversible.
-`lab.md` in particular is Claude's answer to Doug's last question, and deleting it would destroy
-something no `git reset` restores. **Treat `.hrw-bridge/` as read-only overnight**, except where a
-test already restores what it touched (`ui_tests::Answer`).
+`.hrw-bridge/` — `focus.json`, `view.json`, the walks with Doug's recorded questions, report
+items, scratch specimens and notebooks — is outside git, so commit-never-push does **not** make an
+overnight change to it reversible. The walks in particular hold Doug's questions, and deleting
+them would destroy something no `git reset` restores. **Treat `.hrw-bridge/` as read-only
+overnight**; tests use the sandboxed `.hrw-bridge/test-run/` (`test_support::ScratchSpecimen`).
 
 ### What Claude will and will not do
 
@@ -57,7 +57,7 @@ test already restores what it touched (`ui_tests::Answer`).
 
 - touch `worker.rs`'s **compile path**, or how the **MSL** is loaded, cached or shared
 - change **what any pane claims**, or trade fidelity for anything
-- **rewrite lab prose.** Fixing a checker-caught number or a dead link is fine.
+- **rewrite walk, lecture or purpose prose.** Fixing a checker-caught number or a dead link is fine.
 - **raise any ceiling or budget**
 - **push**
 
@@ -107,8 +107,9 @@ the accumulating history `CLAUDE.md`'s *Current work* had to be rescued from.
 things, two of them two releases old. Record in
 [`unattended-run-log.md`](unattended-run-log.md).
 
-**Do not queue the same lens again.** The rebase procedure's remaining steps are **6 (labs), 6b
-(lectures) and 7 (`compiler-phases`)**, and all three are prose that v0.10.4 falsified. A night may
+**Do not queue the same lens again.** *(Night 8, 2026-11-04:)* the rebase procedure's remaining
+steps were 6, 6b and 7, all prose that v0.10.4 had falsified. *(Since 2026-12-23 step 6 checks
+purpose pages and walk examples, and step 7 is retired.)* A night may
 *measure* them and may not *write* them, so there is no unattended item left in this procedure
 worth a slot — what remains needs Doug awake, which is the rotation rule working rather than a gap.
 
@@ -210,7 +211,7 @@ Absolute, regardless of how safe it looks at 3 a.m.:
 - **Anything that changes what a pane *claims*.** Accuracy outranks everything, and a pane's claim
   is the one thing no checker here verifies for meaning.
 - **Anything trading fidelity for anything else.**
-- **Lab prose.** Doug's lab runs are his primary learning exercise; rewriting an explanation
+- **Walk and lecture prose.** Explanations are Doug's learning material; rewriting one
   unsupervised is not Claude's to do. Fixing a checker-caught number or a dead link is fine.
 - **Raising any ceiling or budget** — the reading-path ceilings (`docs/reading-budgets.txt`), the
   field-count ratchet, the orphaned-doc budget. Raised with nobody reading the reasoning, it is a
@@ -285,7 +286,7 @@ grew" and bills for it; this sees the thing itself.
 ### What the night may do, and what waits for Doug
 
 `CLAUDE.md` already authorises Claude to reorganise and condense documents without asking. **The
-line is the same one that governs lab prose: an explanation is Doug's learning material, so
+line is the same one that governs walk and lecture prose: an explanation is Doug's learning material, so
 trimming one is his call.**
 
 | do it unattended | leave it for Doug |

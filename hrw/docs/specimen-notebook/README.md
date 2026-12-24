@@ -1,10 +1,8 @@
-# HRW Lab Notebook
+# HRW Specimen Notebook
 
 One directory per specimen — `docs/specimen-notebook/<Model>/` — recording how Rumoca
 compiles it, anchored to the specimen's actual IR. This is **HRW's own
-specimen-driven record**, kept distinct from `docs/compiler-phases` (the
-*phase-generic* material). **Both are written by Claude** — an earlier version of
-this file credited the phase docs to Doug, which was wrong; see `hrw/CLAUDE.md`.
+specimen-driven record**, written by Claude.
 
 Each entry has two parts:
 
@@ -38,8 +36,9 @@ Each entry has two parts:
   - **Authored to trigger** — the phenomenon someone made this file *for*. Genuinely
     unregenerable: the code never says what it is for.
 
-  *(A second, "Where it has been used", linked into the question ledger; both went on
-  2026-12-23, when the ledger was deleted.)*
+  *(A second, "Where it has been used", linked into the question ledger. The ledger was
+  deleted on 2026-12-23; the empty sections went with it, and four pages keep theirs as a
+  record of which labs used them.)*
 
 ## Adding / regenerating an entry
 
@@ -50,8 +49,7 @@ cargo run --example gen_trace -- <Model>     # (re)writes docs/specimen-notebook
 Then write `purpose.md` (start from [`_TEMPLATE.md`](_TEMPLATE.md)) — **intent only**:
 a few lines on the phenomenon it was authored to trigger, and no run-through, no
 mechanism, no numbers. Numbers live in `trace/`; mechanism is regenerated on demand.
-When the specimen answers a question, add a one-line *link* under "Where it has been
-used" and put the entry itself in the ledger.
+A question about a walk of the specimen goes in that walk's `questions.md`.
 
 On a Rumoca pin bump, regenerate every entry's trace. **There is no longer prose
 to re-read against the diff**, which is the point: the trace is generated and the

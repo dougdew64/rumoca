@@ -258,8 +258,9 @@ fn no_equations(class: &Value, owner: Option<&Value>) -> String {
 /// this sentence said so; it would now be false (rebase, 2026-12-23).
 fn def_note(id: u64) -> String {
     format!(
-        "{id}: the definition this body copies, as a DefId. A DefId is derived from the \
-         definition itself, so Resolve gives it the same number; source_scope names the \
+        "{id}: the definition this body copies, as a DefId. Rumoca derives a DefId from \
+         the definition itself, so Resolve should give it the same number (Rumoca's \
+         contract; HRW has not yet checked it on every specimen); source_scope names the \
          class."
     )
 }
@@ -859,8 +860,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("a.mo"), "model A end A;").unwrap();
         let dae = json!({ "source_map": { "files": [
-            { "source_id": 7, "file": "a.mo", "content_bytes": 14 },
-            { "source_id": 8, "file": "a.mo", "content_bytes": 99 },
+            { "source_id": "7", "file": "a.mo", "content_bytes": 14 },
+            { "source_id": "8", "file": "a.mo", "content_bytes": 99 },
         ] } });
         let files = SourceFiles::from_dae(&dae, &dir);
         let good = files.place(&json!({ "source": 7, "start": 6, "end": 7 }));

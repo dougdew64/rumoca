@@ -66,7 +66,7 @@ machines** (Tailscale is the usual low-effort choice) rather than exposing SSH t
 ### Files: Wolfram sees only the main machine's disk
 
 Any path in a Wolfram call is a **main-machine path**. Before a System Modeler run, bring the main
-machine's clone up to date over SSH (`git pull` on `hrw-rebase-0.11.0`) so it holds the specimen
+machine's clone up to date over SSH (`git pull` on the live branch, named in the root `CLAUDE.md`) so it holds the specimen
 being checked — or pass the model text in the call rather than a path.
 
 ## Open questions — decide before relying on it

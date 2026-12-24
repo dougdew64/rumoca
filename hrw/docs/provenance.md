@@ -3,11 +3,11 @@
 **Purpose:** the tag vocabulary that separates what Claude verified from what it inferred.
 **Status:** authority. A wrong tag fails a test, because a tag is a claim about
 trustworthiness.
-**Read when:** writing or editing anything in `compiler-phases/`, or citing a source file.
+**Read when:** marking a claim as verified or inferred in any document, or citing a source file.
 
 **How Claude marks what it knows from what it guessed.** `docs/ideas.md` #41 stage C.
 
-The teaching database is Claude's own prose, months old, read back by a later session with
+Claude's prose in `docs/` is months old, read back by a later session with
 no memory of writing it. Untagged, it is indistinguishable from an authoritative outside
 source — which is the echo chamber the whole arrangement exists to avoid. A tag says which
 kind of claim a passage is, so a later session knows whether to trust it or re-check it.
@@ -46,7 +46,7 @@ thing it points at** — the failure mode that produced every stale record found
 
 ## Upgrading is lazy, deliberately
 
-There is **no audit project.** Tagging 9,000 lines up front would be a week of work
+There is **no audit project.** Tagging every document up front would be a week of work
 producing tags nobody had checked — the same mistake as writing lab prose ahead of use.
 
 Instead: when a real question sends Claude into the source, the claims it *actually

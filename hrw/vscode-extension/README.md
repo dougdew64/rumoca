@@ -45,7 +45,7 @@ afterwards for `npm` to be on `PATH`.
 cd hrw\vscode-extension
 npm install
 npm run build
-npm test          # 11 tests — the surface contract and the request/ack schemas
+npm test          # the surface contract, the request/ack schemas and the report command
 ```
 
 Then install it by **linking this folder into VS Code's extensions directory**, in a shell

@@ -187,11 +187,10 @@ fn generate_trace(name: &str) -> Result<(), String> {
     }
 
     // **The equation sheet, as the bridge publishes it** (2026-11-26) — the text the
-    // Flatten → Equations pane renders from the compiled DAE. Labs quote those
-    // equations, and `equation_text_quoted_in_labs_matches_the_traces` checks them
-    // against this file. Until then it checked them against the Structural tab's
-    // incidence, which showed the same DAE; since that tab shows the system solve
-    // lowering analyses — after its simplifications — it no longer does.
+    // Flatten → Equations pane renders from the compiled DAE, kept so the equations
+    // as the pane shows them can be read from the notebook. (The labs quoted them, and
+    // a test checked those quotes against this file until the labs were deleted on
+    // 2026-12-23; nothing in the code reads it now.)
     if let Some(sheet) = &equation_sheet {
         std::fs::write(
             trace_dir.join("equations.json"),

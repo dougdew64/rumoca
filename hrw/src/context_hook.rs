@@ -34,7 +34,7 @@
 //!
 //! The capture file is ~740 KB and parsing it on every prompt would tax every message
 //! Doug sends. `session.json` is ~7 KB and already carries the same summary —
-//! `context.pointing_at`, the open lab and the UI mode.
+//! `context.pointing_at`.
 //!
 //! **The two files are written by different mechanisms, and keeping them in step is
 //! the whole correctness of this hook.** `focus.json` is written by `bridge::write`
