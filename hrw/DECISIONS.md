@@ -8121,3 +8121,20 @@ Doug's review of the first Parse walk found two weaknesses Claude named, and ask
   `hrw://src` is but only for Rust files, refused by the walk check when it does not resolve, and
   armed add-only through the existing request file (window) or the extension's `handleAdd`
   (report).
+
+## 2026-12-24 — Three columns: the walk, the source, the stages
+
+Doug: the walk view on the left, the Modelica source in the middle, the stages on the right, the
+first two toggled from the View menu. A walk stop explains, lights a source line and opens a
+stage view, so the three are now side by side, and the walk has the whole height its diagrams
+need (it had half a column).
+
+- **The walk chooser is part of the walk's column and is seen only with it** (Doug's ruling).
+  Anything that opens a walk shows the column.
+- **View → Walk (Ctrl+J), View → Source (Ctrl+B)**; what is shown and each column's share of
+  the width are `settings::Layout`, kept in `gpui-settings.json`. `window::column_widths`
+  keeps every shown column and the stages at `MIN_PANEL` while the window allows; with the
+  walk hidden the source column behaves exactly as the old left panel.
+- **The window's tests start with the walk column hidden**: most are about the source and the
+  stages and were laid out with two columns; `three_columns_follow_their_dividers` and the
+  walk tests show it.

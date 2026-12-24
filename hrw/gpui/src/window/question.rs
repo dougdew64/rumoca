@@ -491,7 +491,7 @@ impl HrwWindow {
     pub(super) fn screen(&self, cx: &App) -> Screen {
         Screen {
             sub_view: self.sub_view_slug(),
-            left: self.show_source.then_some(self.left_tab),
+            left: self.settings.layout.show_source.then_some(self.left_tab),
             log: self.tab == Tab::Log,
             shown: self.view_on_screen().and_then(|view| view.shown(cx)),
         }
@@ -559,7 +559,8 @@ impl HrwWindow {
             "window": "gpui",
             "specimen": self.session.asked.as_ref().map(Asked::id),
             "model": model,
-            "left_panel_open": self.show_source,
+            "left_panel_open": self.settings.layout.show_source,
+            "walk_column_open": self.settings.layout.show_walk,
             "specimen_detail": self.left_tab.name(),
             "stage_tab": self.stage.name(),
             "sub_view": self.sub_view_slug(),

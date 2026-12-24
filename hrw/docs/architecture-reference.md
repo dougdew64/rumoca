@@ -270,23 +270,22 @@ whole window; GPUI lays it out with flexbox rules and only then draws. Durable s
 
 ### Panel layout
 
-HRW has **one layout** since 2026-12-04 (`DECISIONS.md`, *one layout*). The left panel shows
-the **walk panel** above the loaded model's **Source** (or its **Purpose** note), and **View →
-Left panel** (Ctrl+B) hides it to give the stage views the full width (the walk panel then
-sits above the tabs). Models are opened from **File → Open…**, **File → Open Recent ▸** and
-**File → Open library model…**; **File → Reload** recompiles.
+HRW has **three columns** since 2026-12-24 (`DECISIONS.md`): the **walk** (its chooser and the
+open walk, the whole height), the loaded model's **Source** (or its **Purpose** note), and the
+stages. **View → Walk** (Ctrl+J) and **View → Source** (Ctrl+B) hide the first two; the chooser
+is part of the walk's column, and opening a walk shows it. What is shown and each column's
+width are kept with the settings (`gpui/src/settings.rs`, `Layout`). Models are opened from
+**File → Open…**, **File → Open Recent ▸** and **File → Open library model…**; **File →
+Reload** recompiles.
 
 ```
-┌───────────────────────┬──────────────────────────────────┐
-│  Walk [Model: … ▾] ✕  │  Find variable [        ] ← → ✕  │
-│  ◀ ▶  stop 2 of 9     ├──────────────────────────────────┤
-│  (the stop's prose)   │  Log│Parse│...│▶ Simulation      │
-├───────────────────────┤  Summary│Tree│... (sub-views)    │
-│  Source │ Purpose     │  Stage views                     │
-│  (the model's .mo,    │                                  │
-│   lines linked to     │                                  │
-│   the stage on screen)│                                  │
-└───────────────────────┴──────────────────────────────────┘
+┌──────────────────┬──────────────────┬──────────────────────────────┐
+│ Walk [Parse: …▾]✕│ Source │ Purpose │ Find variable [      ] ← → ✕ │
+│ ◀ ▶  stop 5 of 9 │ (the model's .mo,├──────────────────────────────┤
+│ (the stop's      │  lines linked to │ Log│Parse│...│▶ Simulation   │
+│  prose, its      │  the stage on    │ Summary│Tree│... (sub-views) │
+│  diagram)        │  screen)         │ Stage views                  │
+└──────────────────┴──────────────────┴──────────────────────────────┘
 ```
 
 **Walks** (`gpui/src/window/walk.rs`, `src/walk_writer.rs`, `src/walk_marks.rs`,
@@ -296,8 +295,8 @@ the model and writes new ones (a headless Claude following `docs/walk-writing.md
 folder under `.hrw-bridge/walks/written/`), and a model's newest model walk opens by itself.
 `docs/walk-writing.md` is the method; `DECISIONS.md` (2026-12-17 to 12-23) the history.
 
-A divider sets the left panel's width, and each panel fits its contents into the width it is
-given.
+Each divider sets the width of the column before it (`window::column_widths`), and each column
+fits its contents into the width it is given; the stages take the rest.
 
 ### Navigation links (`hrw://`)
 

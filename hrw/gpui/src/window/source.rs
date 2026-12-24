@@ -1,4 +1,4 @@
-//! The left panel: the model's source. It is coloured, the names of the model's variables
+//! The source's column, the middle one: the model's source. It is coloured, the names of the model's variables
 //! can be clicked to follow them, the followed one is marked, and a line the compiler
 //! blames is numbered in red.
 

@@ -1,6 +1,6 @@
 //! **What the reader has set**, kept between sessions in `.hrw-bridge/gpui-settings.json`:
-//! the text size, the Modelica libraries, and the models opened most recently (File → Open
-//! recent). No drawing.
+//! the text size, the Modelica libraries, the models opened most recently (File → Open
+//! recent), and the columns shown and how wide they are ([`Layout`]). No drawing.
 
 use std::path::{Path, PathBuf};
 
@@ -20,6 +20,37 @@ pub struct Settings {
     pub libraries: Vec<PathBuf>,
     /// The models opened most recently, the latest first, at most [`RECENT_KEPT`].
     pub recent: Vec<Asked>,
+    pub layout: Layout,
+}
+
+/// **The window's three columns** (Doug, 2026-12-24): the walk on the left, the Modelica
+/// source in the middle, the stages on the right. The first two can be hidden (View →
+/// Walk, View → Source); each one's width is its share of the window, set by dragging the
+/// divider after it. The stages take what is left.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Layout {
+    pub show_walk: bool,
+    pub show_source: bool,
+    /// The walk column's share of the window's width, from 0 to 1.
+    pub walk_split: f32,
+    /// The source column's share.
+    pub source_split: f32,
+}
+
+/// The walk column's share of the window when nothing has been dragged.
+pub const OPENING_WALK_SPLIT: f32 = 0.28;
+/// The source column's share when nothing has been dragged.
+pub const OPENING_SOURCE_SPLIT: f32 = 0.30;
+
+impl Default for Layout {
+    fn default() -> Self {
+        Self {
+            show_walk: true,
+            show_source: true,
+            walk_split: OPENING_WALK_SPLIT,
+            source_split: OPENING_SOURCE_SPLIT,
+        }
+    }
 }
 
 impl Default for Settings {
@@ -28,6 +59,7 @@ impl Default for Settings {
             scale: 1.0,
             libraries: hrw::msl_roots(),
             recent: Vec::new(),
+            layout: Layout::default(),
         }
     }
 }
@@ -73,6 +105,20 @@ impl Settings {
                 .take(RECENT_KEPT)
                 .collect();
         }
+        let layout = &saved["layout"];
+        let flag = |key: &str, default: bool| layout[key].as_bool().unwrap_or(default);
+        let share = |key: &str, default: f32| {
+            layout[key]
+                .as_f64()
+                .map_or(default, |v| (v as f32).clamp(0.0, 1.0))
+        };
+        let opening = Layout::default();
+        settings.layout = Layout {
+            show_walk: flag("show_walk", opening.show_walk),
+            show_source: flag("show_source", opening.show_source),
+            walk_split: share("walk_split", opening.walk_split),
+            source_split: share("source_split", opening.source_split),
+        };
         (settings, None)
     }
 
@@ -104,6 +150,18 @@ impl Settings {
                 })
                 .collect();
             saved.insert("recent".into(), Value::Array(recent));
+        }
+        if self.layout != default.layout {
+            let l = self.layout;
+            saved.insert(
+                "layout".into(),
+                json!({
+                    "show_walk": l.show_walk,
+                    "show_source": l.show_source,
+                    "walk_split": l.walk_split,
+                    "source_split": l.source_split,
+                }),
+            );
         }
         if let Some(folder) = file.parent() {
             std::fs::create_dir_all(folder)?;
@@ -137,6 +195,9 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).expect("text").trim(), "{}");
         settings.set_scale(1.26);
         settings.libraries.push("/a library".into());
+        // The columns shown and their widths are kept too.
+        settings.layout.show_walk = false;
+        settings.layout.source_split = 0.5;
         settings.write(&file).expect("written");
         let (read, problem) = Settings::read(&file);
         assert_eq!(read, settings);

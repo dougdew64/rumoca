@@ -121,6 +121,8 @@ impl HrwWindow {
             }
         };
         hrw::diagnostics::record_action("walk", file.display().to_string());
+        // A walk asked for is a walk to read: its column is shown (Doug, 2026-12-24).
+        self.reveal_walk();
         // A run's walk HRW wrote is about the run its job recorded: run to that, so its
         // sentences describe the run on screen (sweep, 2026-12-23).
         let mut walk = walk;
@@ -777,7 +779,16 @@ impl HrwWindow {
     /// 2026-12-23): the walks written for the model, and the two that can be written, are
     /// one click away, and nothing else takes room from the source.
     fn no_walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        self.session.compiled.as_ref()?;
+        if self.session.compiled.is_none() {
+            // The column is there before a model is: say what it is for.
+            return Some(
+                div()
+                    .debug_selector(|| "walk-empty".into())
+                    .p_3()
+                    .child(weak("Walks: open a model to choose one or write one."))
+                    .into_any_element(),
+            );
+        }
         Some(
             div()
                 .debug_selector(|| "walk-empty".into())
@@ -838,7 +849,8 @@ impl HrwWindow {
             }))
     }
 
-    /// The panel above the tabs: the title, ◀ ▶, where the stop is, and its prose.
+    /// The walk's column: the chooser, ◀ ▶, where the stop is, and its prose, filling the
+    /// column (Doug, 2026-12-24: a column of its own).
     pub(super) fn walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         let Some(walking) = self.walking.as_ref() else {
             return self.no_walk_panel(cx);
@@ -863,6 +875,10 @@ impl HrwWindow {
         // The walk's name, how it was written (`Model: `, `Run: `) before its title; just
         // the title for a walk HRW did not write.
         let named = match walking.label {
+            // A title that already starts with the label is not given it twice.
+            Some(kind) if walking.walk.title.starts_with(&format!("{kind}:")) => {
+                walking.walk.title.clone()
+            }
             Some(kind) => format!("{kind}: {}", walking.walk.title),
             None => walking.walk.title.clone(),
         };
@@ -987,14 +1003,10 @@ impl HrwWindow {
         Some(
             div()
                 .debug_selector(|| "walk".into())
-                .flex_none()
                 .w_full()
-                // A FIXED share of the column, not one that fits the text: a height that
-                // followed each stop's text moved the source below it up and down at every
-                // step (Doug, 2026-12-23). The rest is the source's, whose lines the links
-                // light; a long stop scrolls inside (`walk-prose`). Change the 0.5 to give
-                // the walk more or less of the column.
-                .h(gpui::relative(0.5))
+                // The whole column, whatever the stop's length: a long stop scrolls inside
+                // (`walk-prose`), so the column never changes size as the walk steps.
+                .flex_1()
                 .min_h_0()
                 .px_3()
                 .py_2()

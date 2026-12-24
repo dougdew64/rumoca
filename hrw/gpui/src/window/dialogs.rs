@@ -239,6 +239,12 @@ impl HrwWindow {
         &self.settings
     }
 
+    /// Show and size the columns as `layout` says, for tests and pictures.
+    pub fn set_layout(&mut self, layout: crate::settings::Layout, cx: &mut Context<Self>) {
+        self.settings.layout = layout;
+        cx.notify();
+    }
+
     /// Keep the settings in this file from now on. The window HRW starts keeps them in
     /// [`Settings::file`]; a test's window keeps them in memory unless it says where.
     pub fn keep_settings_in(&mut self, file: PathBuf) {

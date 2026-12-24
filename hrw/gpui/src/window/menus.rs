@@ -257,18 +257,29 @@ impl HrwWindow {
             |_, _, cx| cx.quit(),
             cx,
         ));
-        let view = vec![Self::entry(
-            "left-panel",
-            if self.show_source {
-                "\u{2713} Left panel"
-            } else {
-                "\u{2003} Left panel"
-            },
-            Some("Ctrl+B"),
-            true,
-            |this, _, _| this.show_source = !this.show_source,
-            cx,
-        )];
+        // A tick before what is shown; an em space keeps the words lined up when not.
+        let ticked = |shown: bool, name: &str| {
+            format!("{} {name}", if shown { "\u{2713}" } else { "\u{2003}" })
+        };
+        let layout = self.settings.layout;
+        let view = vec![
+            Self::entry(
+                "walk-column",
+                ticked(layout.show_walk, "Walk"),
+                Some("Ctrl+J"),
+                true,
+                |this, _, cx| this.toggle_walk_column(cx),
+                cx,
+            ),
+            Self::entry(
+                "source-column",
+                ticked(layout.show_source, "Source"),
+                Some("Ctrl+B"),
+                true,
+                |this, _, cx| this.toggle_source_column(cx),
+                cx,
+            ),
+        ];
         let help = vec![
             Self::entry(
                 "using-hrw",

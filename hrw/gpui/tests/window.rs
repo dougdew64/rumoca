@@ -24,7 +24,7 @@ use hrw_gpui::session::{Asked, Run, Session};
 use hrw_gpui::tree_view::TreeView;
 use hrw_gpui::window::{
     DIVIDER, HrwWindow, MIN_PANEL, OPENING_SPLIT, StopTimeFrom, Tab, WalkState, bind_keys,
-    left_width,
+    column_widths, left_width,
 };
 use serde_json::Value;
 
@@ -37,8 +37,29 @@ fn app(seed: u64) -> TestAppContext {
     cx
 }
 
+/// A window to drive, **with the walk's column hidden**: most tests are about the source
+/// and the stages, and were laid out with those two columns. A walk a test opens shows the
+/// column, as it does for Doug; [`show_walk_column`] shows it for a test about the three.
 fn window(cx: &mut TestAppContext) -> (Entity<HrwWindow>, &mut VisualTestContext) {
-    cx.add_window_view(|window, cx| HrwWindow::with_session(Session::without_worker(), window, cx))
+    let (view, cx) = cx.add_window_view(|window, cx| {
+        HrwWindow::with_session(Session::without_worker(), window, cx)
+    });
+    view.update(cx, |w, cx| {
+        let mut layout = w.settings().layout;
+        layout.show_walk = false;
+        w.set_layout(layout, cx);
+    });
+    (view, cx)
+}
+
+/// Show the walk's column, as the window does by default.
+fn show_walk_column(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) {
+    view.update(cx, |w, cx| {
+        let mut layout = w.settings().layout;
+        layout.show_walk = true;
+        w.set_layout(layout, cx);
+    });
+    cx.run_until_parked();
 }
 
 fn specimen(model: &str) -> PathBuf {
@@ -131,7 +152,7 @@ fn drag(cx: &mut VisualTestContext, from: gpui::Point<Pixels>, to: gpui::Point<P
 }
 
 fn drag_divider_to(cx: &mut VisualTestContext, x: f32) {
-    let from = bounds(cx, "divider").center();
+    let from = bounds(cx, "source-divider").center();
     drag(cx, from, point(px(x), from.y));
 }
 
@@ -159,8 +180,8 @@ fn inside(cx: &mut VisualTestContext, outer: &str, inner: &str, when: &str) {
 /// takes the rest, and what is in each stays in it.
 fn check_panels(cx: &mut VisualTestContext, expected: f32, when: &str) {
     let (left, divider, right) = (
-        bounds(cx, "left"),
-        bounds(cx, "divider"),
+        bounds(cx, "source-column"),
+        bounds(cx, "source-divider"),
         bounds(cx, "right"),
     );
     assert!(
@@ -173,8 +194,8 @@ fn check_panels(cx: &mut VisualTestContext, expected: f32, when: &str) {
             && (f(divider.right()) - f(right.left())).abs() <= 1.0,
         "{when}: a gap beside the divider",
     );
-    inside(cx, "left", "source-name", when);
-    inside(cx, "left", "source-body", when);
+    inside(cx, "source-column", "source-name", when);
+    inside(cx, "source-column", "source-body", when);
     inside(cx, "right", "tabs", when);
     let mut lowest: f32 = 0.0;
     let names = std::iter::once("Log")
@@ -225,6 +246,89 @@ fn a_tiny_window_does_not_teach_the_divider_a_new_split() {
     resize(cx, 267.0, 800.0);
     resize(cx, 1920.0, 800.0);
     check_panels(cx, left_width(461.0 / 1152.0, 1920.0), "back from 267 wide");
+}
+
+/// **Three columns, each as wide as its divider says** (Doug, 2026-12-24): the walk, the
+/// source, the stages; each divider touches the columns either side, a drag moves only the
+/// column before it, and what is in each stays in it.
+#[test]
+fn three_columns_follow_their_dividers() {
+    let mut app = app(75);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1600.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    show_walk_column(&view, cx);
+    let check = |cx: &mut VisualTestContext, when: &str| {
+        let layout = view.read_with(cx, |w, _| w.settings().layout);
+        let (walk, source) = column_widths(&layout, 1600.0);
+        let (walk, source) = (walk.expect("shown"), source.expect("shown"));
+        let order = [
+            "walk-column",
+            "walk-divider",
+            "source-column",
+            "source-divider",
+            "right",
+        ];
+        let at: Vec<_> = order.iter().map(|n| bounds(cx, n)).collect();
+        assert!(
+            (f(at[0].size.width) - walk).abs() <= 1.0,
+            "{when}: walk {}",
+            f(at[0].size.width)
+        );
+        assert!(
+            (f(at[2].size.width) - source).abs() <= 1.0,
+            "{when}: source {}",
+            f(at[2].size.width)
+        );
+        for pair in at.windows(2) {
+            assert!(
+                (f(pair[0].right()) - f(pair[1].left())).abs() <= 1.0,
+                "{when}: a gap"
+            );
+        }
+        inside(cx, "walk-column", "walk-empty", when);
+        inside(cx, "source-column", "source-body", when);
+        inside(cx, "right", "tabs", when);
+    };
+    check(cx, "as it opens");
+    let from = bounds(cx, "walk-divider").center();
+    drag(cx, from, point(px(500.0), from.y));
+    check(cx, "the walk's divider dragged");
+    let walk_now = f(bounds(cx, "walk-column").size.width);
+    assert!((walk_now - 500.0).abs() <= 1.0, "{walk_now}");
+    let from = bounds(cx, "source-divider").center();
+    drag(cx, from, point(px(1000.0), from.y));
+    check(cx, "the source's divider dragged");
+    assert!(
+        (f(bounds(cx, "walk-column").size.width) - walk_now).abs() <= 1.0,
+        "the walk column kept its width"
+    );
+    assert!((f(bounds(cx, "source-divider").left()) - 1000.0).abs() <= 2.0);
+}
+
+/// Every shown column and the stages keep their narrowest while the window can hold them;
+/// a hidden column takes no room.
+#[test]
+fn the_columns_keep_their_minimums() {
+    let mut layout = hrw_gpui::settings::Layout::default();
+    let (walk, source) = column_widths(&layout, 1600.0);
+    assert_eq!(walk, Some(0.28 * 1600.0));
+    assert_eq!(source, Some(0.30 * 1600.0));
+    // Both dragged wide: the source and the stages still get their narrowest.
+    layout.walk_split = 0.95;
+    layout.source_split = 0.95;
+    let (walk, source) = column_widths(&layout, 1600.0);
+    let (walk, source) = (walk.unwrap(), source.unwrap());
+    assert_eq!(walk, 1600.0 - 2.0 * (DIVIDER + MIN_PANEL));
+    assert_eq!(source, MIN_PANEL);
+    // Hidden, a column is no width at all, and the source is measured from the left.
+    layout.show_walk = false;
+    assert_eq!(
+        column_widths(&layout, 1000.0),
+        (None, Some(left_width(0.95, 1000.0)))
+    );
+    layout.show_source = false;
+    assert_eq!(column_widths(&layout, 1000.0), (None, None));
 }
 
 #[test]
@@ -698,7 +802,7 @@ fn a_tree_opens_by_click_and_by_key() {
     cx.simulate_keystrokes("ctrl-b");
     cx.run_until_parked();
     assert!(
-        find(cx, "left").is_none(),
+        find(cx, "source-column").is_none(),
         "the window's keys still work when the tree that had the focus is gone",
     );
     click(cx, "tab:DAE");
@@ -731,7 +835,7 @@ fn a_rows_menu_copies_and_leads_to_the_source() {
     menu_on(cx, equation);
     click(cx, "menu-item:show-source");
     assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(8));
-    inside(cx, "left", "source-body", "the source is shown");
+    inside(cx, "source-column", "source-body", "the source is shown");
     bounds(cx, "source-line:8");
     assert!(find(cx, "row-menu").is_none(), "the menu closed");
 
@@ -1026,7 +1130,7 @@ fn a_followed_variable_is_counted_on_every_tab() {
     );
     inside(
         cx,
-        "left",
+        "source-column",
         "found-in-source",
         "the source says how many it has",
     );
@@ -2045,10 +2149,10 @@ fn a_specimens_purpose_is_beside_its_source() {
     click(cx, "tab:left:Purpose");
     bounds(cx, "no-purpose");
     open(&view, "BouncingBall", cx);
-    inside(cx, "left", "note", "the note");
+    inside(cx, "source-column", "note", "the note");
     assert!(find(cx, "source-name").is_none());
     open(&view, "SingleInertia", cx);
-    inside(cx, "left", "note", "the next model's note");
+    inside(cx, "source-column", "note", "the next model's note");
     let notice = |cx: &mut VisualTestContext, target: &str| {
         view.update(cx, |w, cx| w.follow_note_link(target, cx));
         view.read_with(cx, |w, _| w.notice().map(str::to_owned))
@@ -2059,7 +2163,7 @@ fn a_specimens_purpose_is_beside_its_source() {
     cx.run_until_parked();
     inside(
         cx,
-        "left",
+        "source-column",
         "source-name",
         "a link to the source shows the source",
     );
@@ -2117,7 +2221,12 @@ chapters = ["ch01-the-ball"]
     };
     hear(&view, root.join("models/BouncingBall.mo"), cx);
     click(cx, "tab:left:Purpose");
-    inside(cx, "left", "note", "the project's section is drawn");
+    inside(
+        cx,
+        "source-column",
+        "note",
+        "the project's section is drawn",
+    );
     let text = view.read_with(cx, |w, _| w.purpose_text().map(str::to_owned));
     let text = text.expect("the Purpose tab has text for a project model");
     assert!(text.starts_with("## In A Test Project (ATP)"), "{text}");
@@ -2564,7 +2673,10 @@ fn text_is_selected_and_copied() {
     // From the start of line 2 to the end of line 4, dragged upwards.
     let number = |cx: &mut VisualTestContext, n: u32| bounds(cx, &format!("line-number:{n}"));
     let (second, fourth) = (number(cx, 2), number(cx, 4));
-    let end = point(bounds(cx, "left").right() - px(2.0), fourth.center().y);
+    let end = point(
+        bounds(cx, "source-column").right() - px(2.0),
+        fourth.center().y,
+    );
     let start = point(second.right() + px(13.0), second.center().y);
     drag(cx, end, start);
     let got = selected(cx);
@@ -2739,7 +2851,7 @@ fn a_library_models_source_is_its_declaring_file() {
     let model = "Modelica.Blocks.Continuous.FirstOrder";
     view.update(cx, |w, cx| w.open_library_model(model, cx));
     cx.run_until_parked();
-    inside(cx, "left", "no-source", "while it compiles");
+    inside(cx, "source-column", "no-source", "while it compiles");
     assert!(find(cx, "source-line:1").is_none());
     let answer = deep(move || {
         let mut worker = hrw::worker::WorkerState::new();
@@ -2766,7 +2878,7 @@ fn a_library_models_source_is_its_declaring_file() {
     assert!(text.contains("FirstOrder"), "{text}");
     inside(
         cx,
-        "left",
+        "source-column",
         &format!("line-number:{line}"),
         "the declaration is in view",
     );
@@ -3150,10 +3262,15 @@ fn a_walk_steps_through_its_stops() {
         view.read_with(cx, |w, _| w.session.run == Run::Going),
         "a walk that reads the run starts one"
     );
-    inside(cx, "left", "walk", "the panel, above the source");
-    // With the source hidden, it goes above the tabs instead.
+    inside(cx, "walk-column", "walk", "the walk, in its own column");
+    // With the source hidden, it stays there (Doug, 2026-12-24: three columns).
     cx.simulate_keystrokes("ctrl-b");
-    inside(cx, "right", "walk", "the panel, with the source hidden");
+    inside(
+        cx,
+        "walk-column",
+        "walk",
+        "the walk, with the source hidden",
+    );
     cx.simulate_keystrokes("ctrl-b");
     let path = specimen("BouncingBall");
     let run_file = path.clone();
@@ -4168,6 +4285,7 @@ fn the_stop_time_starts_at_the_models_declared_one() {
         "t-end-from",
         "where the stop time came from",
     );
+    show_walk_column(&view, cx);
     click(cx, "walk-chooser");
     inside(cx, "walk-list", "walk-action:run", "the walk to write");
     click(cx, "walk-chooser");
@@ -4229,14 +4347,21 @@ fn menus_open_act_and_close() {
     cx.run_until_parked();
     assert!(find(cx, "menu").is_none());
 
+    // View → Walk and View → Source hide their columns, and the stages take it all.
+    show_walk_column(&view, cx);
     click(cx, "menu:View");
-    click(cx, "menu-item:left-panel");
-    assert!(find(cx, "left").is_none() && find(cx, "menu").is_none());
+    click(cx, "menu-item:walk-column");
+    assert!(find(cx, "walk-column").is_none() && find(cx, "menu").is_none());
+    click(cx, "menu:View");
+    click(cx, "menu-item:source-column");
+    assert!(find(cx, "source-column").is_none() && find(cx, "menu").is_none());
     let right = bounds(cx, "right");
     assert_eq!(f(right.size.width), 1280.0, "the right side takes it all");
     cx.simulate_keystrokes("ctrl-b");
+    cx.simulate_keystrokes("ctrl-j");
     cx.run_until_parked();
-    bounds(cx, "left");
+    bounds(cx, "source-column");
+    bounds(cx, "walk-column");
 }
 
 /// Reload compiles the file again and leaves the reader on the same stage and sub-tab.
@@ -4698,6 +4823,7 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
         view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
     };
 
+    show_walk_column(&view, cx);
     click(cx, "walk-chooser");
     click(cx, "walk-action:run");
     assert!(
@@ -4728,7 +4854,7 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     assert!(!view.read_with(cx, |w, _| w.writing_walk()));
     assert!(notice(cx).contains("not proven"), "{}", notice(cx));
     assert_eq!(walk_stops(&view, cx).len(), 2);
-    inside(cx, "left", "walk", "the written walk's panel");
+    inside(cx, "walk-column", "walk", "the written walk's panel");
     // Export carries it, at the stop on screen.
     click(cx, "button:walk-next");
     click(cx, "button:walk-next");
@@ -4833,7 +4959,13 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         w.use_walk_writer(Writer::Stand(stand.clone()), jobs.clone())
     });
 
-    inside(cx, "left", "walk-empty", "the chooser, with no walk open");
+    show_walk_column(&view, cx);
+    inside(
+        cx,
+        "walk-column",
+        "walk-empty",
+        "the chooser, with no walk open",
+    );
     // With no run, Add to plot says to run the model first.
     let said = view.update(cx, |w, cx| {
         w.why_not_plottable_for_test(&["h".to_owned()], cx)

@@ -1,4 +1,6 @@
-//! The window: the model's source on the left, what the compiler did on the right.
+//! The window: three columns (Doug, 2026-12-24): the walk on the left, the model's source
+//! in the middle, what the compiler did on the right. The first two can be hidden (View →
+//! Walk, View → Source); `crate::settings::Layout` keeps what is shown and how wide.
 //!
 //! **How GPUI draws**, for a reader who knows Qt. `render` is called when the
 //! state changed (`cx.notify()`), and returns a *description* of the whole window. GPUI
@@ -7,9 +9,10 @@
 //! what the panels of HRW's egui window (deleted 2026-12-11) did, and what made that
 //! window's left panel width so hard to fix.
 //!
-//! **The layout rule that matters:** the divider decides the left panel's width, and the
-//! panel's contents fit themselves into it. `min_w_0` says a panel may be narrower than
-//! its contents want, and `flex_none` that nothing may stretch it.
+//! **The layout rule that matters:** each divider decides the width of the column before it
+//! ([`column_widths`]), and a column's contents fit themselves into it. `min_w_0` says a
+//! column may be narrower than its contents want, and `flex_none` that nothing may stretch
+//! it. The stages' column takes the rest.
 //!
 //! **Handlers.** `cx.listener(|this, event, window, cx| …)` is a callback that gets
 //! `&mut` access to this window's state. A `debug_selector` names an element so a test
@@ -81,8 +84,8 @@ use source::PreparedSource;
 pub use source::coloured;
 pub use walk::WalkState;
 
-/// The left panel's share of the window when it opens.
-pub const OPENING_SPLIT: f32 = 0.38;
+/// The source column's share of the window when nothing has been dragged.
+pub const OPENING_SPLIT: f32 = crate::settings::OPENING_SOURCE_SPLIT;
 /// The narrowest either side may get: what is useful to look at, not a number the
 /// contents force.
 pub const MIN_PANEL: f32 = 160.0;
@@ -104,8 +107,10 @@ actions!(
         Reload,
         /// Run the compiled model.
         Simulate,
-        /// Show or hide the source.
-        ToggleLeftPanel,
+        /// Show or hide the source's column.
+        ToggleSource,
+        /// Show or hide the walk's column.
+        ToggleWalk,
         /// Larger text.
         Larger,
         /// Smaller text.
@@ -130,7 +135,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-f3", FindPrevious, None),
         KeyBinding::new("ctrl-r", Reload, None),
         KeyBinding::new("f5", Simulate, None),
-        KeyBinding::new("ctrl-b", ToggleLeftPanel, None),
+        KeyBinding::new("ctrl-b", ToggleSource, None),
+        KeyBinding::new("ctrl-j", ToggleWalk, None),
         KeyBinding::new("ctrl-=", Larger, None),
         KeyBinding::new("ctrl-+", Larger, None),
         KeyBinding::new("ctrl--", Smaller, None),
@@ -174,10 +180,9 @@ pub struct HrwWindow {
     stay_on_log: bool,
     /// The sub-tab chosen on each stage, by its slug.
     views: HashMap<StageKind, String>,
-    /// The left panel's share of the window, changed only by dragging the divider.
-    split: f32,
-    dragging: bool,
-    show_source: bool,
+    /// The divider being dragged, if one is: the walk column's or the source column's.
+    /// What is shown and how wide is `settings.layout`.
+    dragging: Option<Divider>,
     left_tab: LeftTab,
     purpose: Option<Purpose>,
     menu: Option<Menu>,
@@ -274,12 +279,48 @@ pub struct HrwWindow {
     pretend: Option<Decorations>,
 }
 
-/// The left panel's width in a window `window` wide: the reader's fraction, kept inside
-/// the two minimums. Computed every time and never stored, so a narrow window cannot
-/// overwrite the reader's own split (the egui window's defect of 2026-08-16).
+/// The two dividers: the one after the walk column, and the one after the source column.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Divider {
+    Walk,
+    Source,
+}
+
+/// A column's width, wanting `want`, in `room`: the space for it and everything to its right
+/// less the divider after it and the narrowest the stages may get. Never narrower than
+/// [`MIN_PANEL`] while the room allows.
+fn fit(want: f32, room: f32) -> f32 {
+    let widest = (room - DIVIDER - MIN_PANEL).max(0.0);
+    want.min(widest).max(MIN_PANEL.min(widest))
+}
+
+/// One column's width in a window `window` wide, alone before the stages: the reader's
+/// share, kept inside the two minimums. The source column's when the walk's is hidden.
 pub fn left_width(split: f32, window: f32) -> f32 {
-    let widest = (window - DIVIDER - MIN_PANEL).max(0.0);
-    (split * window).min(widest).max(MIN_PANEL.min(widest))
+    fit(split * window, window)
+}
+
+/// **The walk and source columns' widths** in a window `total` wide, each `None` when
+/// hidden: each the reader's share of the window, kept so that every shown column and the
+/// stages keep [`MIN_PANEL`] while the window allows. Computed every time and never
+/// stored, so a narrow window cannot overwrite the reader's own shares (the egui window's
+/// defect of 2026-08-16).
+pub fn column_widths(layout: &crate::settings::Layout, total: f32) -> (Option<f32>, Option<f32>) {
+    // The walk column leaves room for the source column, when it is shown, as well as the
+    // stages: its divider and its narrowest.
+    let after_walk = if layout.show_source {
+        DIVIDER + MIN_PANEL
+    } else {
+        0.0
+    };
+    let walk = layout
+        .show_walk
+        .then(|| fit(layout.walk_split * total, total - after_walk));
+    let used = walk.map_or(0.0, |w| w + DIVIDER);
+    let source = layout
+        .show_source
+        .then(|| fit(layout.source_split * total, total - used));
+    (walk, source)
 }
 
 impl HrwWindow {
@@ -344,9 +385,7 @@ impl HrwWindow {
             notice: None,
             stay_on_log: false,
             views: HashMap::new(),
-            split: OPENING_SPLIT,
-            dragging: false,
-            show_source: true,
+            dragging: None,
             left_tab: LeftTab::default(),
             purpose: None,
             menu: None,
@@ -633,7 +672,7 @@ impl HrwWindow {
 
     /// Show a line of the source, counted from 1, and mark it.
     pub fn show_source_line(&mut self, line: u32, cx: &mut Context<Self>) {
-        self.show_source = true;
+        self.reveal_source();
         self.left_tab = LeftTab::Source;
         self.source_mark = Some(line);
         self.scroll_source_to(line);
@@ -867,18 +906,93 @@ impl HrwWindow {
     }
 
     fn drag(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.dragging {
+        let Some(divider) = self.dragging else {
             return;
-        }
+        };
         // The button can be released outside the window, where no event reaches us.
         if event.pressed_button != Some(MouseButton::Left) {
-            self.dragging = false;
-            cx.notify();
+            self.end_drag(cx);
             return;
         }
         let (offset, total) = inside(self.decorations(window), window);
-        self.split = ((f32::from(event.position.x) - offset) / total).clamp(0.0, 1.0);
+        let x = f32::from(event.position.x) - offset;
+        let layout = &mut self.settings.layout;
+        match divider {
+            Divider::Walk => layout.walk_split = (x / total).clamp(0.0, 1.0),
+            // The source column starts after the walk column and its divider.
+            Divider::Source => {
+                let (walk, _) = column_widths(layout, total);
+                let start = walk.map_or(0.0, |w| w + DIVIDER);
+                layout.source_split = ((x - start) / total).clamp(0.0, 1.0);
+            }
+        }
         cx.notify();
+    }
+
+    /// The drag is over: the new width is kept with the settings.
+    fn end_drag(&mut self, cx: &mut Context<Self>) {
+        if self.dragging.take().is_some() {
+            self.keep_settings();
+        }
+        cx.notify();
+    }
+
+    /// **Show or hide the walk's column** (View → Walk, Ctrl+J). Its chooser is part of
+    /// it, so hiding it hides the chooser too (Doug, 2026-12-24).
+    pub fn toggle_walk_column(&mut self, cx: &mut Context<Self>) {
+        self.settings.layout.show_walk = !self.settings.layout.show_walk;
+        self.keep_settings();
+        cx.notify();
+    }
+
+    /// **Show or hide the source's column** (View → Source, Ctrl+B).
+    pub fn toggle_source_column(&mut self, cx: &mut Context<Self>) {
+        self.settings.layout.show_source = !self.settings.layout.show_source;
+        self.keep_settings();
+        cx.notify();
+    }
+
+    /// Show the source's column, for something that lights a line or opens a note in it.
+    pub(super) fn reveal_source(&mut self) {
+        if !self.settings.layout.show_source {
+            self.settings.layout.show_source = true;
+            self.keep_settings();
+        }
+    }
+
+    /// Show the walk's column, for a walk that has just been opened.
+    pub(super) fn reveal_walk(&mut self) {
+        if !self.settings.layout.show_walk {
+            self.settings.layout.show_walk = true;
+            self.keep_settings();
+        }
+    }
+
+    /// A divider, which a drag moves: `which` decides the width of the column before it.
+    fn divider(&self, which: Divider, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let (id, selector) = match which {
+            Divider::Walk => ("walk-divider", "walk-divider"),
+            Divider::Source => ("source-divider", "source-divider"),
+        };
+        div()
+            .id(id)
+            .debug_selector(move || selector.into())
+            .w(px(DIVIDER))
+            .h_full()
+            .flex_none()
+            .cursor_col_resize()
+            .bg(rgb(if self.dragging == Some(which) {
+                theme::SELECTED
+            } else {
+                theme::LINE
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _: &MouseDownEvent, _, cx| {
+                    this.dragging = Some(which);
+                    cx.notify();
+                }),
+            )
     }
 
     /// What is happening now, in one line.
@@ -939,7 +1053,7 @@ impl Render for HrwWindow {
         let title = self.title();
         window.set_window_title(&title);
         let (_, total) = inside(self.decorations(window), window);
-        let left = px(left_width(self.split, total));
+        let (walk_width, source_width) = column_widths(&self.settings.layout, total);
         let (sub_tabs, body) = match self.tab {
             _ if self.classes.on_screen() => (None, self.class_body(cx)),
             Tab::Log => (None, self.log_body(cx)),
@@ -949,51 +1063,36 @@ impl Render for HrwWindow {
             ),
             Tab::Stage(kind) => (self.sub_tab_row(kind, cx), self.stage_body(kind, cx)),
         };
+        // A side column: the width its divider decides, its contents fitted inside.
+        let column = |selector: &'static str, width: f32| {
+            div()
+                .debug_selector(move || selector.into())
+                .w(px(width))
+                .h_full()
+                .flex_none()
+                .min_w_0()
+                .overflow_hidden()
+                .bg(rgb(theme::PANEL))
+                .flex()
+                .flex_col()
+        };
+        // The walk's column: its chooser and the open walk, the whole height, so a stop's
+        // text and diagram have room; its source links light lines in the next column.
+        let walk_column =
+            walk_width.map(|width| column("walk-column", width).children(self.walk_panel(cx)));
+        let source_column = source_width.map(|width| {
+            column("source-column", width)
+                .child(div().flex_1().min_h_0().child(self.source_panel(cx)))
+        });
         let panels = div()
             .flex_1()
             .min_h_0()
             .w_full()
             .flex()
-            .when(self.show_source, |row| {
-                row.child(
-                    div()
-                        .debug_selector(|| "left".into())
-                        .w(left)
-                        .h_full()
-                        .flex_none()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .bg(rgb(theme::PANEL))
-                        .flex()
-                        .flex_col()
-                        // A walk-through's narration sits above the source, so the plots
-                        // or trees it talks about have the right side to themselves, and
-                        // its source links light lines just below it.
-                        .children(self.walk_panel(cx))
-                        .child(div().flex_1().min_h_0().child(self.source_panel(cx))),
-                )
-                .child(
-                    div()
-                        .id("divider")
-                        .debug_selector(|| "divider".into())
-                        .w(px(DIVIDER))
-                        .h_full()
-                        .flex_none()
-                        .cursor_col_resize()
-                        .bg(rgb(if self.dragging {
-                            theme::SELECTED
-                        } else {
-                            theme::LINE
-                        }))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                                this.dragging = true;
-                                cx.notify();
-                            }),
-                        ),
-                )
-            })
+            .children(walk_column.map(|c| c.into_any_element()))
+            .children(walk_width.map(|_| self.divider(Divider::Walk, cx)))
+            .children(source_column.map(|c| c.into_any_element()))
+            .children(source_width.map(|_| self.divider(Divider::Source, cx)))
             .child(
                 div()
                     .debug_selector(|| "right".into())
@@ -1003,9 +1102,6 @@ impl Render for HrwWindow {
                     .overflow_hidden()
                     .flex()
                     .flex_col()
-                    // With the left panel hidden, the narration goes on top, and Find
-                    // variable sits between it and the tabs, as on the page.
-                    .children((!self.show_source).then(|| self.walk_panel(cx)).flatten())
                     .child(self.find_bar(cx))
                     .child(self.tab_row(cx))
                     .children(sub_tabs)
@@ -1023,10 +1119,8 @@ impl Render for HrwWindow {
             .on_action(cx.listener(|this, _: &FindPrevious, _, cx| this.step_find(false, cx)))
             .on_action(cx.listener(|this, _: &Reload, _, cx| this.reload(cx)))
             .on_action(cx.listener(|this, _: &Simulate, _, cx| this.simulate(cx)))
-            .on_action(cx.listener(|this, _: &ToggleLeftPanel, _, cx| {
-                this.show_source = !this.show_source;
-                cx.notify();
-            }))
+            .on_action(cx.listener(|this, _: &ToggleSource, _, cx| this.toggle_source_column(cx)))
+            .on_action(cx.listener(|this, _: &ToggleWalk, _, cx| this.toggle_walk_column(cx)))
             .on_action(cx.listener(|this, _: &Larger, _, cx| this.change_scale(Some(0.05), cx)))
             .on_action(cx.listener(|this, _: &Smaller, _, cx| this.change_scale(Some(-0.05), cx)))
             .on_action(cx.listener(|this, _: &NormalSize, _, cx| this.change_scale(None, cx)))
@@ -1040,10 +1134,7 @@ impl Render for HrwWindow {
             .on_mouse_move(cx.listener(Self::drag))
             .on_mouse_up(
                 MouseButton::Left,
-                cx.listener(|this, _: &MouseUpEvent, _, cx| {
-                    this.dragging = false;
-                    cx.notify();
-                }),
+                cx.listener(|this, _: &MouseUpEvent, _, cx| this.end_drag(cx)),
             )
             .size_full()
             .flex()

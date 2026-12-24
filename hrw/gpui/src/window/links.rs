@@ -91,7 +91,10 @@ impl HrwWindow {
             }
             HrwLink::ShowSource(line) => match line {
                 Some(line) => self.show_source_line(line, cx),
-                None => (self.show_source, self.left_tab) = (true, LeftTab::Source),
+                None => {
+                    self.reveal_source();
+                    self.left_tab = LeftTab::Source;
+                }
             },
             HrwLink::Follow(name) => {
                 self.follow(Some(&name), cx);
