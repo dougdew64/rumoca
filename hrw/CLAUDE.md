@@ -461,7 +461,11 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > extend summaries or stage walks to other stages until Doug moves on. **Also built that day**:
 > Rumoca's parse-capture scope (`rumoca_phase_parse::parse_trace`, the real parse observed
 > untrimmed), the `tokens` and `derivation` diagrams drawn from it, and walk breakpoints
-> (`hrw://breakpoint/src/…`, `ideas.md` #103 delivered). Next, his call; then #102.
+> (`hrw://breakpoint/src/…`, `ideas.md` #103 delivered; Doug hit one). Then: **three columns**
+> (walk, source, stages; `settings::Layout`), **HRW never parses to colour** (the source is
+> coloured from the compile's tree, so a parser breakpoint stops only in the compile's parse),
+> and `rumoca-phase-parse` at **opt-level 0** in debug builds so its functions can be stepped.
+> Charter v1.28, Decision 24: compute once, every surface only draws. Next, his call; then #102.
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
 >
