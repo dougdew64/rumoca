@@ -7978,3 +7978,28 @@ Doug's order: slices 1–3 of the HCF integration (`docs/ideas.md` #101).
   `compile_report::report_stop_time` now follows the window's rule, with a test.
 - **Still open, for Doug**: where walks are stored and how they stay honest when a model changes
   (#101's questions).
+
+## 2026-12-24 — Walks are committed in `hrw/walks/`; questions are temporary
+
+Doug: walks are HRW's system data and belong in this repository, which already holds
+non-sensitive personal material by his choice; and his questions need never be committed, since
+a rewrite improves the walk and the walk carries the answer.
+
+- **Committed**: `hrw/walks/<project>/<Model>/<walk>/` (`bridge::WALKS_DIR`), holding `walk.json`,
+  `source.mo` (the text it was written for, which tells a stale walk), `done.json`, and a
+  `job.json` without the machine's absolute paths. `<project>` is the manifest's short name
+  (`HCF`), or `plain`. `every_committed_walk_is_whole_and_reads` checks each.
+- **Not committed**: the job folder under `.hrw-bridge/walks/written/` keeps `report.json` (17 MB
+  for Night, rebuildable), the logs, the draft, and `questions.md`.
+- **A rewrite revises**: the published walk is carried into the rewrite as `walk.previous.json`
+  and the writer keeps what still checks (`docs/walk-writing.md`, *Writing a walk again*), so an
+  earlier answer survives a later rewrite without the question that prompted it. Until now a
+  rewrite started over, which is why questions had been kept for ever.
+- **Questions are used up**: once the rewrite passes and is published, the questions it was given
+  are deleted; one asked meanwhile waits (`Job::replace_with`). Accepted cost: a question asked on
+  one machine and not yet rewritten into a walk does not travel.
+- **HRW writes into `hrw/walks/` and does not commit**; walks are committed with the session's
+  other work. The two existing Night walks were moved there.
+- Tests never touch the repository's walks: under `cfg(test)` and the `sandbox-bridge` feature
+  `WALKS_DIR` is redirected as `BRIDGE_DIR` is, and any other bridge folder gets a store inside
+  it (`walk_writer::walks_store`).

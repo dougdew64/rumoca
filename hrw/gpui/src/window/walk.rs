@@ -249,7 +249,8 @@ impl HrwWindow {
     /// `, answering 3 questions`: how many questions asked about a walk the next version
     /// will answer (`walk_writer::QUESTIONS`), or nothing when there are none.
     fn questions_note(&self, walk_file: Option<PathBuf>) -> String {
-        let count = walk_file.map_or(0, |file| hrw::walk_writer::question_count(&file));
+        let bridge = self.bridge_folder();
+        let count = walk_file.map_or(0, |file| hrw::walk_writer::question_count(&bridge, &file));
         hrw::walk_writer::answering(count)
     }
 

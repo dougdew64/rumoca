@@ -364,7 +364,7 @@ mod tests {
         job.prepare(&data, Some(&source), 2.0).unwrap();
         std::fs::copy(
             crate::manifest_path!("docs", "walk-examples", "bouncing-ball.json"),
-            job.walk_file(),
+            job.work_walk(),
         )
         .unwrap();
         let checked = crate::walk_writer::check_dir(&job.dir);

@@ -3126,7 +3126,9 @@ and which chapter covers which model), and HRW reads any project that has one â€
 models when opening, resolving its libraries, and giving the walk writer its narrative and
 sources to cite. Walks are then keyed by project and model, so the storage decision above serves
 HCF and HMS alike. **Built 2026-12-23** (slices 1â€“3: HCF's manifest, `src/project.rs`, the Purpose
-tab and the walk writer; `DECISIONS.md`); walk storage is still to settle.
+tab and the walk writer; `DECISIONS.md`). **Walk storage settled 2026-12-24**: walks are committed
+in `hrw/walks/<project>/<Model>/`, a rewrite revises the old walk, and questions are temporary,
+deleted once a rewrite answers them (`DECISIONS.md`).
 
 **HRW is HCF's fourth way in.** HCF's structure (`~/dev/hcf/docs/pages/four-ways-in.md`, agreed
 2026-12-21) is four ways in, differing in kind: **the film** (what happened, in order; a

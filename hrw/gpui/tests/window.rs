@@ -4687,8 +4687,12 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     ));
     // **The walk panel's chooser lists the model's walks and opens another** (Doug,
     // 2026-12-23: only the walk opened last could be seen). A second walk, a run's, is
-    // written beside the first.
-    let other = jobs.join("walks").join("written").join("BouncingBall-hand");
+    // published beside the first, among the committed walks (`walk_writer::walks_store`).
+    let other = jobs
+        .join("walks-store")
+        .join("plain")
+        .join("BouncingBall")
+        .join("BouncingBall-hand");
     std::fs::create_dir_all(&other).unwrap();
     std::fs::write(
         other.join("job.json"),
@@ -4754,11 +4758,12 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         ["Model: What the ball is", "Run: The second walk"],
         "the old walk stays"
     );
-    // A question asked about it goes to the walk written again, and stays with it.
+    // A question asked about it goes to the walk written again, which answers it, and is
+    // then used up: the walk carries the answer, not the question (Doug, 2026-12-23).
     let model_walk = view.read_with(cx, |w, _| w.walks_written_for_test()[0].clone());
     click(cx, "walk-chooser");
     std::fs::write(
-        hrw::walk_writer::questions_file(&model_walk),
+        hrw::walk_writer::questions_file(&jobs, &model_walk),
         "## Stop 1\n**Asked:** Why 0.8?\n",
     )
     .unwrap();
@@ -4773,7 +4778,13 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         view.read_with(cx, |w, _| w.walk_choice_labels()),
         ["Model: The ball, again", "Run: The second walk"]
     );
-    assert_eq!(hrw::walk_writer::question_count(&model_walk), 1);
+    assert_eq!(hrw::walk_writer::question_count(&jobs, &model_walk), 0);
+    // Published to the committed walks of that bridge, never beside the questions.
+    assert!(
+        model_walk.starts_with(jobs.join("walks-store")),
+        "{}",
+        model_walk.display()
+    );
     let _ = std::fs::remove_dir_all(&scratch);
 }
 

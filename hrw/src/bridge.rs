@@ -131,6 +131,17 @@ pub const BRIDGE_DIR: &str = crate::manifest_path!(".hrw-bridge");
 #[cfg(any(test, feature = "sandbox-bridge"))]
 pub const BRIDGE_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run");
 
+/// **Where finished walks are kept: `hrw/walks/`, committed** (Doug, 2026-12-23: walks are
+/// HRW's data, and the repository keeps them). The working files a walk is written from
+/// (the report, the logs, the questions waiting to be answered) stay under the bridge;
+/// `walk_writer` says which file goes where. Redirected under test exactly as
+/// [`BRIDGE_DIR`] is, so no test writes a walk into the repository.
+#[cfg(not(any(test, feature = "sandbox-bridge")))]
+pub const WALKS_DIR: &str = crate::manifest_path!("walks");
+/// The walks directory under `cargo test` — see the non-test [`WALKS_DIR`].
+#[cfg(any(test, feature = "sandbox-bridge"))]
+pub const WALKS_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run", "walks-store");
+
 /// Path to the stage-files directory (one JSON file per pipeline stage).
 ///
 /// These files are rewritten once per compile. Claude can diff any two stages

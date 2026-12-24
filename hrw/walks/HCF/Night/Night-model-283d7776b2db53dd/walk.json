@@ -1,0 +1,127 @@
+{
+  "title": "Night: six copies of one core, for the last fifty seconds",
+  "question": "Night.mo is an account of Chernobyl Unit 4 from 01:23:00 to 01:23:50, driven only by recorded or published inputs. What is it built from, what does each part's equation say, where does each number come from, and what does it leave out?",
+  "stops": [
+    {
+      "stage": "flatten",
+      "path": [],
+      "story": {
+        "text": "At 01:23:04 the turbine's stop valves closed and four of the eight main circulating pumps began to coast down with it; the flow through the core fell by 10 to 15 percent in 35 seconds. At 01:23:40 the senior reactor control engineer pressed the emergency protection button, EPS-5, and the rods started down. At 01:23:43 the recordings show the power past 530 MW, and at 01:23:49 a fuel channel rupturing. Whether the power rose before the button, and how much reactivity the rods added in their first seconds, are disputed in the sources.",
+        "from": [
+          "hcf/chapters/ep2-ch12-the-last-minute.txt",
+          "hcf/chapters/ep2-ch12-sources.md, claims 2, 3, 8, 16, 20, 26, 39: INSAG-7 Annex I, Table I-I, pp. 54-55; 1-4.6.2, p. 65; 1-4.6.3, p. 66",
+          "hcf/models/README.txt, Night.mo"
+        ]
+      },
+      "text": "**The model, and the question it answers.** Its header says what it is: [[src: Chernobyl Unit 4, 26 April 1986, from 01:23:00 to 01:23:50.]] and [[src: The run is an account of the last fifty seconds, driven only by recorded or]] published inputs.\n\nIts clock is the record's: [[src: Time zero is 01:23:00, so the clock's seconds read directly]]. So every time in the model is a time in the record, and each copy [[src: can be checked against the record.]]\n\nThe check the model is built for: [[src: 01:23:43  t = 43  power excursion rate and power protection signals; power above 530 MW]]. Each copy carries a Boolean for it, [[src: Boolean above_530MW = P_MW > 530]].\n\nThis stop is the whole Flatten stage: the source on the left beside the flat model. Flatten made **594 variables** (348 of them parameters) and **240 equations**: 222 from component equations and 18 from `connect` statements. *Before the next stop: why 594, and why 240?*",
+      "why": "Flatten (Modelica Specification §5.6, the flattening procedure) turns the hierarchy of declared components into one flat list of variables and equations, each named by its full instance path (`soviet.kin.n`). Nothing in it is a component any more; the next stop shows the hierarchy it was made from."
+    },
+    {
+      "stage": "flatten",
+      "tree": "",
+      "story": {
+        "text": "Two things are disputed. How much reactivity the emergency rods added in their first seconds: the Soviet curve as the US DOE team read it, the DOE team's own estimate, and the GRS curve of 1996. And whether the power rose before the button: INSAG-7's Soviet commission says the recordings show no rise; INSAG-1 has it rising slowly from 01:23:31, and GRS-S-40 has it rising from 01:23:31 to about 10 to 11 percent of rated power at the button.",
+        "from": [
+          "hcf/models/README.txt, Night.mo",
+          "hcf/models/Night.mo, header: DOE/NE-0076 PDF pp. 37, 40, 183; GRS-121 Fig. 7-4; INSAG-7 Annex I, 1-4.6.2; GRS-S-40 p. 27; NUREG-1250 Table 4.1",
+          "hcf/chapters/ep2-ch12-sources.md, claims 11, 14, 47, 48"
+        ]
+      },
+      "text": "**The structure: six copies of one core, one per account.** The model's only body is six declarations of one class:\n\n- [[src: RbmkNightCore soviet(scram = 1);]]\n- [[src: RbmkNightCore doe(scram = 2);]]\n- [[src: RbmkNightCore grs(scram = 3);]]\n- [[src: RbmkNightCore soviet_rise(scram = 1, rising = true);]]\n- [[src: RbmkNightCore doe_rise(scram = 2, rising = true);]]\n- [[src: RbmkNightCore grs_rise(scram = 3, rising = true);]]\n\nThe header says why: [[src: So the run carries six copies of the same core: one per published scram value, each]] once with the power flat until the button and once with it rising. Three rod curves times two power courses is six. The copies differ only in two modifiers, `scram` and `rising`.\n\nSo Flatten's counts are six times one core's: 594 = 6 × 99 variables, 222 = 6 × 37 component equations, 18 = 6 × 3 connection equations. The copies share no variable and no equation, so the flat model is six independent systems solved side by side.",
+      "why": "Six disjoint subsystems in one model is a choice about the run, not the physics: one compile and one integration answer all six accounts, on one clock. Whether the solver's step is then set by the fastest copy is a question for a run walk; this is my reasoning about a shared integrator, not something this compile shows."
+    },
+    {
+      "stage": "flatten",
+      "tree": "soviet",
+      "story": {
+        "text": "The series' model of these fifty seconds is built from five parts: the emergency rods and the stand-in send their reactivity to a sum; the sum goes to the chain reaction, which sends its power to the fuel and to the stand-in; the fuel sends heat to the steam, which also takes the recorded flow; and the fuel and the steam send their reactivity back to the sum.",
+        "from": [
+          "hcf/pages/src/ep2-ch12-the-last-minute.html, figure \"nightmodel\" (the series' own model)",
+          "hcf/models/Night.mo, comment above EmergencyRods"
+        ]
+      },
+      "text": "**One core: five parts and a sum.** `RbmkNightCore` declares [[src: Rbmk.Neutrons kin(n0 = n0, beta = beta, Lambda = Lambda) \"the chain reaction\";]], [[src: Rbmk.Fuel fuel(]], [[src: Rbmk.Boiling steam(]], [[src: EmergencyRods rods(scram = scram]] and [[src: Hold hold(n0 = n0]]. The first three are from `Rbmk.mo`, the series' package of components; the last two are the night's own, in this file.\n\nThey are joined in two ways. Three `connect`s pass the power and the heat: [[src: connect(kin.power, fuel.power);]], [[src: connect(kin.power, hold.power);]], [[src: connect(fuel.heat, steam.heat);]]. And one equation adds up the reactivities: [[src: kin.reactivity.rho = rods.reactivity.rho + hold.reactivity.rho + steam.reactivity.rho + fuel.reactivity.rho;]]\n\nThat sum is the whole feedback loop: power heats fuel, fuel heats water, water makes steam, and the fuel's temperature and the steam each put reactivity back into the chain reaction.\n\nThe tree's count, 37 flat equations, is the subtree's: 17 in this class (the flow, the sum, and the named outputs such as `P_MW`) plus 8 + 4 + 4 + 1 + 3 from the five parts. The three connection equations ([[hrw://stage/Flatten/node/equations[222] | the first]]) are counted apart.",
+      "why": "Why the sum is written as an equation rather than with connectors: a Modelica `connect` of plain (non-flow) variables makes them equal (§9.2), so connecting four reactivity ports to one would force all four to be the same number. Adding them needs an explicit equation. This is my reading of why the model is written this way; the model does not say."
+    },
+    {
+      "stage": "flatten",
+      "tree": "soviet.kin",
+      "story": {
+        "text": "Point kinetics, the standard equations of reactor theory. A share beta, 0.0048, of the neutrons comes late, from fission products that decay, in six groups. Below one beta of reactivity the delayed neutrons pace the chain reaction; at one beta the prompt neutrons alone keep it going, and in this reactor one generation follows another in less than one thousandth of a second. The whole core is one point, so the model cannot show the power moving to the bottom of the core.",
+        "from": [
+          "hcf/pages/src/ep2-ch12-the-last-minute.html, figure \"kinmodel\"",
+          "hcf/models/Rbmk.mo, Neutrons: DOE/NE-0076 Appendix F (PDF page 165), Table 8 p. 6-39 (PDF page 82); NUREG-1250",
+          "hcf/chapters/ep2-ch12-the-last-minute.txt, Prompt criticality"
+        ]
+      },
+      "text": "**The chain reaction: `Rbmk.Neutrons`.** Its equations are in `Rbmk.mo`, which the source panel does not carry, so they are linked here as Flatten made them:\n\n- [[hrw://stage/Flatten/node/equations[0] | `der(n) = (reactivity.rho - beta) / Lambda * n + lam * c;`]] — the power.\n- [[hrw://stage/Flatten/node/structured_equations[0] | `der(c[i]) = share[i] * beta / Lambda * n - lam[i] * c[i];`, for i in 1:6]] — the six delayed-neutron sources.\n- [[hrw://stage/Flatten/node/equations[7] | `power.n = n;`]] — the power out to the fuel and the stand-in.\n\nThe numbers the core passes in: beta = {{param(soviet.beta)}}, from [[src: beta     0.0048, Lambda 0.77 ms: DOE/NE-0076 Appendix F (PDF page 165), from a WIMS]] calculation, and Lambda = {{param(soviet.Lambda)}} s. The six shares and decay constants are `Rbmk.mo`'s arrays, from [[src: Six groups of delayed neutrons: DOE/NE-0076 Table 8, p. 6-39 (PDF page 82).]]\n\nFlatten wrote the `for` loop out as six flat equations (1 to 6) and also recorded them as one structured family; DAE construction kept that family compact rather than as one equation per element. So the DAE's state count names `c` once: of its **36 states**, six per copy, `kin.n` and the array `kin.c` are two. Solve lowering lays out **60** state scalars, ten per copy, `c` being six. (The sixth DAE state per copy is a surprise, and the stand-in's stop explains it.)",
+      "why": "`lam * c` is the scalar product of two 6-vectors (Modelica's `*` on two vectors, §10.6), Σ λᵢcᵢ: the delayed neutrons arriving. The term (ρ − β)/Λ · n is why one beta matters: below it the prompt term is negative and the power can grow only as fast as the cᵢ supply neutrons; above it the prompt term alone is positive and grows on the scale of Λ = {{param(soviet.Lambda)}} s. This is the textbook point-kinetics model with six delayed groups; the model's comment says the same in words."
+    },
+    {
+      "stage": "flatten",
+      "tree": "soviet.fuel",
+      "story": {
+        "text": "Heat is made in the fuel and \"must be conducted to the coolant from the fuel\": the fuel warms until it passes on what it makes. 215 t of uranium dioxide, whose heat capacity and stored energy are from IAEA-TECDOC-1496. Before the correction of 2026-12-20 all the heat reached the water about 1 s after it was made, though most of it must first pass through the fuel, about 12 s.",
+        "from": [
+          "hcf/models/Rbmk.mo, Fuel: DOE/NE-0076 p. C-9; Table 3 (PDF page 46); IAEA-TECDOC-1496 p. 25, eqs. 1 and 2",
+          "hcf/models/README.txt, Corrected 2026-12-20"
+        ]
+      },
+      "text": "**The fuel: `Rbmk.Fuel`.** Its four flat equations ([[hrw://stage/Flatten/node/equations[8] | the first]]), from `Rbmk.mo`:\n\n- `m_fuel / M_UO2 * uo2Cp(T_f) * der(T_f) = (1 - direct) * (power.n * P_nom - G * (T_f - T_c));` — an energy balance: heat stored = heat made − heat passed to the water.\n- `heat.Q = direct * power.n * P_nom + (1 - direct) * G * (T_f - T_c);` — the heat reaching the water.\n- `reactivity.rho = alpha_f * (T_f - T_f0);` — the Doppler feedback.\n- `h = uo2H(T_f) / (M_UO2 * 1000);` — stored energy, J/g.\n\nThe numbers: m_fuel = {{param(soviet.fuel.m_fuel)}} kg; [[src: parameter Real alpha_D(unit = \"1/K\") = -1.2e-5 \"fuel temperature coefficient\";]] (a unary minus, so Flatten records an expression and `param` cannot read it), from [[src: alpha_D  -1.2 x 10^-5 per degree: INSAG-7 Annex II Table II-I; NUREG-1250 Table 2.4.]]; and two **assumed** numbers, dT_nom = {{param(soviet.dT_nom)}} K and direct = {{param(soviet.direct)}}: [[src: dT_nom   Average fuel above coolant at full power, 600 K: assumed.]] [[src: It sets how fast heat]] leaves the fuel: with it, steam follows the power about 12 s late.\n\nFlatten records `G` as the expression `P_nom / dT_nom`, not a number: it is evaluated later.",
+      "why": "The first equation is a first-order lag. Linearised, its time constant is (m/M)·c_p / ((1 − direct)·G). With m/M = {{param(soviet.fuel.m_fuel) / param(soviet.fuel.M_UO2):.0}} mol, G = {{param(soviet.P_nom) / param(soviet.dT_nom):.0}} W/K, and c_p ≈ 79 J/(mol K) (my evaluation of `uo2Cp` near the starting temperature, about 596 K), it is about {{param(soviet.fuel.m_fuel) / param(soviet.fuel.M_UO2) * 79 / ((1 - param(soviet.direct)) * param(soviet.P_nom) / param(soviet.dT_nom)):.1}} s: the comment's 12 s. That arithmetic is mine. `uo2Cp` and `uo2H` are Modelica functions (§12), called inside the equations, which is why the heat capacity varies with temperature."
+    },
+    {
+      "stage": "flatten",
+      "tree": "soviet.steam",
+      "story": {
+        "text": "Less flow means more steam in the core. Thirty-five seconds after the start, the commission says, the flow had fallen by ten to fifteen percent. Closing the turbine's valves also raised the steam pressure, which means less steam, and the commission says the pressure rise offset the extra steam only to a small extent. The model leaves out that rise in pressure.",
+        "from": [
+          "hcf/chapters/ep2-ch12-the-last-minute.txt",
+          "hcf/chapters/ep2-ch12-sources.md, claims 8, 9: INSAG-7 Annex I, 1-4.6.2, p. 65",
+          "hcf/pages/src/ep2-ch12-the-last-minute.html, figure \"nightmodel\", caption"
+        ]
+      },
+      "text": "**The steam: `Rbmk.Boiling`, and the recorded flow that drives it.** Its four flat equations ([[hrw://stage/Flatten/node/equations[12] | the first]]), from `Rbmk.mo`:\n\n- `x_eq = max(0, (heat.Q - flow_frac * mdot0 * cp_l * dT_sub) / (flow_frac * mdot0 * h_fg)) / 2;` — the steam quality the present heat and flow would make: heat left after bringing the water to boiling, over the latent heat, halved for the channel's average.\n- `a_eq = x_eq * rho_l / (x_eq * rho_l + (1 - x_eq) * rho_g);` — the void fraction that quality gives.\n- `tau_v * der(a) = a_eq - a;` — the void follows within τ_v.\n- `reactivity.rho = c_void * (a - a0);` — positive: more steam, more reactivity.\n\nThe flow is an input, the core's own equation: [[src: flow_frac = if time < 4 then 1.0 else if time < 22]] …, from [[src: Measured at 01:23:22: 27 900 and 27 000 m3/h on the two sides (GRS-121 App.), 2%]] and the 10 to 15 % of INSAG-7, [[src: taken as 12.5%]].\n\nThe numbers: c_void = {{param(soviet.c_void)}} per unit void, from [[src: c_void   0.03 per unit void fraction \"at the start of the Chernobyl-4 accident sequence\":]] DOE/NE-0076; mdot0 = {{param(soviet.mdot0)}} kg/s; dT_sub = {{param(soviet.dT_sub)}} K, [[src: dT_sub   3 K of inlet subcooling: INSAG-7 Annex I, p. 64.]]; and τ_v = {{param(soviet.tau_v)}} s, [[src: tau_v    How fast the steam fraction follows the heat reaching the water, 1 s: assumed.]]",
+      "why": "This is the positive feedback the account turns on: power → heat → void → reactivity → power, with c_void > 0. The fuel's lag (previous stop) and τ_v sit in that loop, which is why the 2026-12-20 correction, sending the heat through the fuel, changed the results. The `flow_frac` equation is piecewise in `time`, so its switches at t = 4 and t = 22 are times Rumoca can know in advance: they are among the 63 time events DAE construction recorded. That they are among them is my reading of the expression; the [[hrw://stage/Events | Events stage]] lists them."
+    },
+    {
+      "stage": "flatten",
+      "tree": "soviet.rods",
+      "story": {
+        "text": "With the rods fully withdrawn, each rod's graphite displacer sat in the middle of the core with a column of water below it. As the rod began to fall, the displacer pushed that water out of the bottom of the channel, and in the lower core the first effect of the scram was to add reactivity: the positive scram effect. Full insertion took 18 seconds. In the German report's estimate the rods of that night added about six tenths of a beta at most; the Soviet curve reaches about 0.9 beta, the DOE team's 0.1.",
+        "from": [
+          "hcf/chapters/ep2-ch12-the-last-minute.txt",
+          "hcf/chapters/ep2-ch12-sources.md, claims 21, 23: INSAG-7 2.2, p. 4; 2.3, p. 4; and the 2026-12-20 table: GRS-121 Fig. 7-4, read by eye"
+        ]
+      },
+      "text": "**The emergency rods: the disputed input.** `EmergencyRods` is one equation, [[hrw://stage/Flatten/node/equations[16] | flat equation 16]], whose `scram` modifier picks a curve:\n\n- scram = 1, [[src: reactivity.rho = if scram == 1 then (if time < t_button + 0.25 then 0]] … a ramp of 1.5 thousandths per second for 3 s, then held: [[src: soviet  The Soviet curve as the US Department of Energy team read it: a ramp of 1.5]].\n- scram = 2, [[src: else if scram == 2 then]] … a ramp to 0.5 thousandths: [[src: doe     The DOE team's own calculation: \"may have totaled only about 0.5 millik\" (PDF page]].\n- scram = 3, [[src: else beta * grsScram(time - t_button);]], the function `grsScram`, a piecewise-linear table [[src: read by eye from the figure, to about 0.2 s and 0.05 beta.]]\n\nThe button: t_button = {{param(soviet.t_button)}} s, from the record, [[src: 01:23:40  t = 40  EPS-5 button pressed; rods begin to move in]]. Each part declares its own `t_button`, and the core passes its value to the rods and the stand-in.\n\n**Where the sources and the model's value sit apart.** The DOE line quotes RAMONA runs that [[src: 40); its RAMONA runs found under 10 cents (Appendix H, PDF page 183).]] The model's doe value, 0.5 thousandths, is {{0.0005 / param(soviet.beta) * 100:.1}} cents at this beta: just over the RAMONA bound, and within the \"about\" of the other quote. That arithmetic is mine; it is small, but it is where the model's number meets its two sources.",
+      "why": "Before Rumoca, this is just an expression in `time`. Every branch condition on `time` compares it with a parameter (the others test `scram`), so its switching instants are known before the run: time events, which the solver can step to exactly rather than search for. `grsScram` is a function with an algorithm section (§12), so its `if` branches are inside a function call; whether Rumoca sees those switches as time events is not something this stop shows."
+    },
+    {
+      "stage": "flatten",
+      "tree": "soviet.hold",
+      "story": {
+        "text": "The model lacks what held the power during the rundown: the rising drum pressure, which collapsed steam, and the automatic control rods. Neither has a published curve. So a stand-in puts in whatever reactivity keeps the power on its course: flat at 200 megawatts, as the commission has it, or rising steadily from 01:23:31 to 10.5 percent of full power at the button, 336 megawatts, within the 10 to 11 percent of the GRS report of 1987. The stand-in is the series' own device, not a model of the pressure or of the automatic rods. And GRS's later report, of 1996, has the power starting to rise as soon as the turbine valves closed, with the automatic rods going in to oppose the rise.",
+        "from": [
+          "hcf/pages/src/ep2-ch12-the-last-minute.html, figure \"holdmodel\": INSAG-7 Annex I, 1-4.6.2, p. 65; GRS-S-40 p. 27; NUREG-1250 Table 4.1, p. 4-18",
+          "hcf/chapters/ep2-ch12-the-last-minute.txt; ep2-ch12-sources.md, revised 2026-12-17: GRS-121 (1996) chronology pp. 163-164"
+        ]
+      },
+      "text": "**The stand-in: `Hold`, which is not physics.** [[src: model Hold \"Stand-in for what held the power on its recorded course until the button\"]]. Its three equations:\n\n- [[src: n_held = if rising and time > t_rise then n0 * exp(k_rise * (min(time, t_button) - t_rise)) else n0;]] — the course: flat, or an exponential rise from t_rise = {{param(soviet.t_rise)}} s to P_button = {{param(soviet.P_button)}} W at the button, with [[src: k_rise(unit = \"1/s\") = log(P_button / P0) / (t_button - t_rise)]].\n- [[src: der(rho) = if time < t_button then kp]] … — the reactivity it puts in, frozen at the button.\n- [[src: reactivity.rho = rho;]]\n\nIts gains are assumed: kp = {{param(soviet.kp)}}, ki = {{param(soviet.ki)}} per second; [[src: ASSUMED, and halving them changes the 530 MW times by at most 0.02 s.]]\n\n**Where the narrative and the model differ.** The model carries two courses for the power before the button, flat ([[src: 01:23:04 to 01:23:40   no rise in reactor power (INSAG-7 Annex I, section I-4.6.2)]]) and rising from 01:23:31 (INSAG-1, GRS-S-40). Chapter 12 cites a third, GRS-121's of 1996, rising from 01:23:04, and no copy carries it.\n\n**What the compile made of `der(power.n)`.** The stand-in differentiates its connector's variable, which the connection makes equal to `kin.n`. DAE construction gives a variable the role *state* when an equation takes its derivative, so it made `soviet.hold.power.n` a state beside `soviet.kin.n`: six DAE states per copy (`kin.n`, `kin.c`, `fuel.T_f`, `steam.a`, `hold.power.n`, `hold.rho`) where the physics has five. Simplify's `quotient_aliases` merged `kin.power.n` and `fuel.power.n` onto `kin.n`, but kept `hold.power.n` as a state with its defining equation (the [[hrw://stage/Simplify | Simplify stage]] lists it as retained). The coordinates the solver integrates, ten per copy, are `n`, six `c`, `T_f`, `a` and `rho`, with none for `hold.power.n`: the [[hrw://stage/IndexReduction | Index reduction stage]] lists them, after six reduction rounds.",
+      "why": "Integrate the `der(rho)` equation and it is a proportional-integral controller on the relative power error e = (n_held − n)/n0: ρ = kp·e + ki·∫e dt, since the bracket is de/dt times n0 when rising and −dn/dt when flat. That reading is mine; the comment says it \"acts on how far the power is from that course and how fast the power is leaving it\". Writing `der(power.n)` asks the compiler to know dn/dt: Flatten keeps it as written, and it is a later stage's work to see that `power.n` = `kin.n`, whose derivative is the first equation of the chain reaction."
+    },
+    {
+      "stage": "flatten",
+      "path": [],
+      "story": {
+        "text": "What the model cannot do: it is one point, so it cannot show the power moving to the bottom of the core, or the hottest fuel, which fails first. Drum pressure is held constant. After a copy's fuel_failed turns true, its numbers are not an account of anything. What to use the model for: which published inputs can reach the record's 530 megawatts at about 3 seconds, and that prompt criticality follows within seconds in each that does. Not the size of the peak.",
+        "from": [
+          "hcf/models/README.txt, Night.mo, What the model cannot do",
+          "hcf/pages/src/ep2-ch12-the-last-minute.html, What to use the model for"
+        ]
+      },
+      "text": "**What it assumes, and what each costs**, in the model's own words.\n\n- One point: [[src: The model's limits. The whole core is one point.]] The header names what that hides: the power moving to the bottom of the core as the rods went in, and a DOE calculation's hottest fuel, [[src: about 2000 degrees hotter than the core's centre (DOE/NE-0076, PDF page 184); one point shows]] neither.\n- The rods' later effect ignored: [[src: its final value, ignoring the rods' later negative effect. That is an assumption, and it]] [[src: favors a runaway: the doe_rise copy's late excursion depends on it.]]\n- Pressure held: [[src: Drum pressure is held constant,]] though it rose and partly offset the steam.\n- Unmeasured feedback: [[src: The void coefficient below 50% power was never measured (INSAG-7, p. 36).]]\n- The fuel cannot break: [[src: Boolean fuel_failed = fuel.failed]] marks [[src: failed, 1242 J/g (DOE/NE-0076 Table 3, PDF page 46): fuel_failed turns true.]] After that [[src: are not an account of anything: the fuel broke and the model goes on as if it had not.]] And `fuel_breaking`'s 920 J/g [[src: disintegrate; that threshold applies to the hottest fuel, which this model cannot show.]]\n- The assumed numbers: dT_nom, direct, τ_v and the stand-in's gains; the project's `models/README.txt` lists a sensitivity run for each.\n\nIn Rumoca's account, those four Booleans per copy are the model's only state events: the [[hrw://stage/Events/node/relations | 24 relations]] are `fuel.h >= fuel.h_breaking`, `fuel.h >= fuel.h_fail`, `rho >= beta` (prompt critical) and `P_MW > 530`, six copies of each. The model's checks against the record are what the solver will hunt for with root finding.",
+      "why": "A Boolean declared with a binding such as `P_MW > 530` is a relation on continuous variables (§8.5). Its truth can change between steps, so DAE construction gives it a root surface the integrator monitors, and the instant it flips is located by root finding rather than read off a sample. Rumoca recorded no other relation: every other `if` condition in the model is on `time` or a parameter."
+    }
+  ]
+}

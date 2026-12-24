@@ -220,10 +220,12 @@ look as if it answered.
 ## Questions asked about a walk
 
 Doug asks about walks in the chat, not in the window (charter Decision 19). **Each question asked
-about a walk HRW wrote is recorded beside it**, in the job folder's `questions.md`, so that
-*Write it again* answers it in the walk itself and the next reader does not have to ask (Doug,
-2026-12-23: walks should get better from the questions asked about them). The context hook names
-the file whenever a walk is open.
+about a walk HRW wrote is recorded in its job folder**, `.hrw-bridge/walks/written/<walk>/questions.md`,
+so that *Write it again* answers it in the walk itself and the next reader does not have to ask
+(Doug, 2026-12-23: walks should get better from the questions asked about them). The context hook
+names the file whenever a walk is open. **Questions are temporary**: the finished walk is
+committed in `hrw/walks/`, the questions never are, and a rewrite that answers them deletes
+them, since the walk now carries the answers.
 
 **The answering session records**, after answering: one entry per question, appended, never
 rewriting an earlier one.
@@ -240,21 +242,30 @@ keeps it as the variable's binding rather than as a separate equation.
   write `Before stop 1`; a question about the whole walk, `The whole walk`.
 - `Asked` is Doug's question, in his words. `Answered` is one to three sentences of what the
   answer said; a wrong answer he corrected is recorded as corrected.
-- A question asked from an exported page names its walk by title; find its job folder under
-  `walks/written/` by `walk.json`'s title. An earlier version of a walk can share the title:
+- A question asked from an exported page names its walk by title; find the walk under
+  `hrw/walks/` by `walk.json`'s title, and record in the job folder of the same name under
+  `.hrw-bridge/walks/written/`. An earlier version of a walk can share the title:
   take the one written for the model's text as it is (its `source.mo` is the file's text), and
   of those the newest `done.json`.
 - A walk HRW did not write (opened by `hrw://walk/…`, or one of `docs/walk-examples/`) has no job folder; its
   questions are not recorded.
 
-**The writer, writing again**, reads `questions.md` before choosing the stops, and:
+### Writing a walk again
 
+*Write it again* **revises the walk; it does not start over.** The walk it replaces is in the job
+folder as `walk.previous.json`, and the questions asked about it in `questions.md`. The writer:
+
+- **starts from `walk.previous.json`** and keeps every stop and sentence that the current
+  `report.json` and the project still support, so an answer an earlier rewrite added survives
+  this one. What no longer checks (a model edited since, a Rumoca change) is corrected, not kept.
 - **answers each question in the walk**: in the stop it was asked at, inside its sections (the
   system's story, or Rumoca's account), or in a stop added where it belongs. The answer recorded
   is a starting point, not a quotation; it obeys every rule above like any other sentence.
 - **reads the questions as a map of what the walk failed to say.** Several about one stop mean
   the stop explains too little; a question about a term means the walk used it undefined.
-- **never edits `questions.md`**: it is Doug's record, carried to the next version as it is.
+- **never edits `questions.md`**. HRW deletes the questions the rewrite was given once the new
+  walk has passed and is published; one asked while it was written waits for the next rewrite
+  (`walk_writer::Job::replace_with`).
 
 ## The worked example
 

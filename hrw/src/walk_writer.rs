@@ -7,21 +7,25 @@
 //! background, and opens the walk when it is ready. Walk files are this module's business,
 //! not Doug's.
 //!
-//! A job folder, under `.hrw-bridge/walks/written/<Model>-<key>/` (a model walk's,
-//! `<Model>-model-<key>/`), holds:
+//! **A walk lives in two places** (Doug, 2026-12-23). The finished walk is HRW's data and
+//! is committed; what it was written from can be made again, or is waiting to be used up:
 //!
-//! - `report.json` — the report's data (`compile_report::page_data`), run included: the
-//!   one source the walk is written from and checked against;
-//! - `source.mo` — the model's text, when the window has it;
-//! - `job.json` — the model's name, the stop time and the key;
-//! - `walk.json` — the walk, once written; `walk.draft.json`, the writer's own before the
-//!   review;
-//! - `write.log`, `review.log` — what each pass said;
-//! - `done.json` — written last, when the walk passed the review and the check;
-//! - `questions.md` — Doug's questions about the walk, recorded in the chat ([`QUESTIONS`]).
+//! - **the walk's folder**, `hrw/walks/<project>/<Model>/<Model>-<key>/`
+//!   ([`crate::bridge::WALKS_DIR`]; a model walk's, `<Model>-model-<key>/`; `<project>` is the
+//!   model's project's short name, or `plain`), committed: `walk.json`; `source.mo`, the
+//!   model's text it was written for; `job.json`, what it is about (model, kind, key, stop
+//!   time); and `done.json`, that it passed the review and the check;
+//! - **the job folder**, `.hrw-bridge/walks/written/<Model>-<key>/`, gitignored: the same
+//!   files while the walk is written, and `report.json` (the report's data, run included:
+//!   the one source the walk is written from and checked against), `walk.draft.json` (the
+//!   writer's own before the review), `write.log`, `review.log`, and `questions.md`, Doug's
+//!   questions waiting for the next rewrite ([`QUESTIONS`]).
 //!
-//! A walk written again is written beside its folder, in `<folder>.next`, and replaces it
-//! only once it has passed ([`Job::staged`], [`Job::replace_with`]).
+//! A walk written again is written beside its job folder, in `<folder>.next`, **revising the
+//! walk it replaces** (`walk.previous.json`) to answer the questions; once it has passed it is
+//! published over the old one, and the questions it answered are deleted ([`Job::staged`],
+//! [`Job::carry_forward`], [`Job::replace_with`]). The walk carries the improvement, so the
+//! questions are temporary.
 //!
 //! **A run's walk is keyed by the model's name, its text, and the run's stop time and
 //! tolerance; a model walk by the name and text alone**, so a walk is written once per
@@ -44,20 +48,44 @@ use crate::compile_report::{ProseForm, check_walk, read_walk};
 /// The folder under `.hrw-bridge/walks/` that written walks' job folders live in.
 pub const WRITTEN: &str = "written";
 
-/// **Doug's questions about a walk**, in its job folder: each one asked in the chat, under
-/// the stop it was asked at, with what the answer said (Doug, 2026-12-23: walks should get
-/// better from the questions asked about them). *Write it again* hands them to the writer.
-/// The form is the guide's section *Questions asked about a walk*.
+/// **Doug's questions about a walk**, in its job folder under the bridge, never beside the
+/// committed walk: each one asked in the chat, under the stop it was asked at, with what the
+/// answer said (Doug, 2026-12-23: walks should get better from the questions asked about
+/// them). *Write it again* hands them to the writer, and deletes them once the walk answers
+/// them. The form is the guide's section *Questions asked about a walk*.
 pub const QUESTIONS: &str = "questions.md";
 
-/// The questions file beside a walk.
-pub fn questions_file(walk_file: &Path) -> PathBuf {
-    walk_file.with_file_name(QUESTIONS)
+/// The walk a rewrite revises, copied into the rewrite's job folder ([`Job::carry_forward`]).
+pub const PREVIOUS: &str = "walk.previous.json";
+
+/// **The committed walks' root for a bridge folder**: [`crate::bridge::WALKS_DIR`] for HRW's
+/// own bridge, and a folder inside any other (a test's), so a test never writes into the
+/// repository's walks.
+pub fn walks_store(bridge: &Path) -> PathBuf {
+    if bridge == Path::new(crate::bridge::BRIDGE_DIR) {
+        PathBuf::from(crate::bridge::WALKS_DIR)
+    } else {
+        bridge.join("walks-store")
+    }
 }
 
-/// How many questions are recorded about the walk in `walk_file`: one `## ` heading each.
-pub fn question_count(walk_file: &Path) -> usize {
-    std::fs::read_to_string(questions_file(walk_file))
+/// **The questions file of the walk in `walk_file`**: in the job folder of the same name
+/// under `bridge`, whether `walk_file` is the committed walk or the job folder's own.
+pub fn questions_file(bridge: &Path, walk_file: &Path) -> PathBuf {
+    let name = walk_file
+        .parent()
+        .and_then(Path::file_name)
+        .unwrap_or_default();
+    bridge
+        .join("walks")
+        .join(WRITTEN)
+        .join(name)
+        .join(QUESTIONS)
+}
+
+/// How many questions are waiting about the walk in `walk_file`: one `## ` heading each.
+pub fn question_count(bridge: &Path, walk_file: &Path) -> usize {
+    std::fs::read_to_string(questions_file(bridge, walk_file))
         .map(|text| text.lines().filter(|line| line.starts_with("## ")).count())
         .unwrap_or(0)
 }
@@ -152,6 +180,9 @@ pub struct Job {
     /// what the model is *for* ([`Job::project`]).
     pub model_file: Option<PathBuf>,
     pub kind: WalkKind,
+    /// The committed walks' root ([`walks_store`]); the walk's own folder under it is
+    /// [`Job::store_dir`].
+    pub store_root: PathBuf,
 }
 
 impl Job {
@@ -174,6 +205,7 @@ impl Job {
             dir,
             model_file: None,
             kind: WalkKind::Simulation,
+            store_root: walks_store(bridge),
         }
     }
 
@@ -191,6 +223,7 @@ impl Job {
             dir,
             model_file: None,
             kind: WalkKind::Model,
+            store_root: walks_store(bridge),
         }
     }
 
@@ -214,8 +247,71 @@ impl Job {
             .map(Path::to_path_buf)
     }
 
+    /// **The walk's committed folder**: `<root>/<project>/<Model>/<name>/`, where `<project>`
+    /// is the short name of the project whose manifest lists or holds the model's file
+    /// (`crate::project`), or `plain`, and `<name>` is the job folder's own name. Named from
+    /// the key, not from `dir`, so a rewrite in `<folder>.next` publishes to the same place.
+    pub fn store_dir(&self) -> PathBuf {
+        use crate::project::Membership;
+        let project = match self.model_file.as_deref().map(crate::project::find) {
+            Some(Membership::Listed { manifest, .. } | Membership::Unlisted { manifest, .. }) => {
+                manifest
+                    .project
+                    .short
+                    .clone()
+                    .unwrap_or_else(|| manifest.project.name.clone())
+            }
+            _ => "plain".to_owned(),
+        };
+        let name = match self.kind {
+            WalkKind::Model => format!("{}-model-{}", self.model, self.key),
+            WalkKind::Simulation => format!("{}-{}", self.model, self.key),
+        };
+        self.store_root.join(project).join(&self.model).join(name)
+    }
+
+    /// **The finished walk**, as the window opens it: the committed one.
     pub fn walk_file(&self) -> PathBuf {
+        self.store_dir().join("walk.json")
+    }
+
+    /// The walk in the job folder, where the passes write and check it.
+    pub fn work_walk(&self) -> PathBuf {
         self.dir.join("walk.json")
+    }
+
+    /// **Publish the job folder's finished walk** to [`Job::store_dir`]: the walk, the text it
+    /// was written for, `done.json`, and a `job.json` of what it is about. The job folder's
+    /// `job.json` also names the model's file and project by absolute path, which belong to
+    /// one machine, so the committed one leaves them out.
+    pub fn publish(&self) -> Result<PathBuf, String> {
+        let to = self.store_dir();
+        if to.exists() {
+            std::fs::remove_dir_all(&to).map_err(|e| format!("clear {}: {e}", to.display()))?;
+        }
+        std::fs::create_dir_all(&to).map_err(|e| format!("create {}: {e}", to.display()))?;
+        for name in ["walk.json", "source.mo", "done.json"] {
+            let from = self.dir.join(name);
+            if from.is_file() {
+                std::fs::copy(&from, to.join(name)).map_err(|e| format!("publish {name}: {e}"))?;
+            }
+        }
+        let job: serde_json::Value = std::fs::read_to_string(self.dir.join("job.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let kept = serde_json::json!({
+            "model": self.model,
+            "kind": self.kind.word(),
+            "key": self.key,
+            "t_end": job["t_end"],
+        });
+        std::fs::write(
+            to.join("job.json"),
+            serde_json::to_string_pretty(&kept).unwrap_or_default(),
+        )
+        .map_err(|e| format!("publish job.json: {e}"))?;
+        Ok(to.join("walk.json"))
     }
 
     /// **The same job, written beside the walk it will replace** (Doug, 2026-12-23: *Write
@@ -230,27 +326,46 @@ impl Job {
         staged
     }
 
-    /// **Carry the questions asked about this job's walk to `staged`**, prepared already,
-    /// so the walk written again answers them and keeps them for the next time.
-    pub fn carry_questions(&self, staged: &Job) -> Result<(), String> {
-        let from = self.dir.join(QUESTIONS);
-        if !from.is_file() {
-            return Ok(());
+    /// **Carry this walk forward to `staged`**, prepared already: the committed walk, as
+    /// [`PREVIOUS`], for the rewrite to revise rather than start again; and the questions
+    /// waiting about it, for the rewrite to answer.
+    pub fn carry_forward(&self, staged: &Job) -> Result<(), String> {
+        let walk = self.walk_file();
+        if walk.is_file() {
+            std::fs::copy(&walk, staged.dir.join(PREVIOUS))
+                .map_err(|e| format!("carry the walk forward: {e}"))?;
         }
-        std::fs::copy(&from, staged.dir.join(QUESTIONS))
-            .map(|_| ())
-            .map_err(|e| format!("carry the questions: {e}"))
+        let questions = self.dir.join(QUESTIONS);
+        if questions.is_file() {
+            std::fs::copy(&questions, staged.dir.join(QUESTIONS))
+                .map_err(|e| format!("carry the questions: {e}"))?;
+        }
+        Ok(())
     }
 
-    /// **Put a finished `staged` walk in this job's place**, the old one removed, and return
-    /// the walk's file.
+    /// **Put a finished `staged` walk in this job's place**, the old job folder removed, and
+    /// return the walk's (committed) file.
     ///
-    /// The questions are carried again first: one asked about the old walk while the new
-    /// one was written (minutes) was appended to the old folder's file, which is a
-    /// superset of the copy taken at the start. And the old folder is moved aside, not
-    /// removed, until the new one is in place, so a rename that fails loses neither walk.
+    /// **The questions the rewrite answered are deleted**: they are the copy taken when it
+    /// started ([`Job::carry_forward`]), and the walk now carries their answers. One asked
+    /// while it was written (minutes) was appended to the old folder's file after that copy,
+    /// so it is kept, waiting for the next rewrite. A file that no longer begins with the
+    /// copy is kept whole rather than guessed at. And the old folder is moved aside, not
+    /// removed, until the new one is in place, so a rename that fails loses neither.
     pub fn replace_with(&self, staged: &Job) -> Result<PathBuf, String> {
-        self.carry_questions(staged)?;
+        let answered = std::fs::read_to_string(staged.dir.join(QUESTIONS)).unwrap_or_default();
+        let now = std::fs::read_to_string(self.dir.join(QUESTIONS)).unwrap_or_default();
+        let waiting = now.strip_prefix(answered.as_str()).unwrap_or(&now);
+        let staged_questions = staged.dir.join(QUESTIONS);
+        if waiting.trim().is_empty() {
+            if staged_questions.is_file() {
+                std::fs::remove_file(&staged_questions)
+                    .map_err(|e| format!("delete the answered questions: {e}"))?;
+            }
+        } else {
+            std::fs::write(&staged_questions, waiting.trim_start())
+                .map_err(|e| format!("keep the questions still waiting: {e}"))?;
+        }
         let mut aside = self.dir.file_name().unwrap_or_default().to_os_string();
         aside.push(".old");
         let aside = self.dir.with_file_name(aside);
@@ -271,9 +386,10 @@ impl Job {
         Ok(self.walk_file())
     }
 
-    /// Whether the walk was written, reviewed and checked: `done.json` is written last.
+    /// Whether the walk was written, reviewed, checked and published: the committed folder's
+    /// `done.json` is written with it.
     pub fn done(&self) -> bool {
-        self.dir.join("done.json").is_file() && self.walk_file().is_file()
+        self.store_dir().join("done.json").is_file() && self.walk_file().is_file()
     }
 
     /// **Save what the walk is about**: the report's data, the source, and the job's
@@ -420,24 +536,24 @@ pub struct WrittenWalk {
     pub current: bool,
 }
 
-/// **The finished walks written for `model`** under the bridge folder: every job folder
-/// whose `job.json` names the model and which is done (`done.json`), model walks first,
-/// then the newest. `source_text` is the model's text now, to tell a current walk from one
-/// written before an edit ([`fit`]).
+/// **The finished walks written for `model`**, from the committed walks of the bridge folder
+/// ([`walks_store`]): every walk folder, under any project, whose `job.json` names the model
+/// and which is done (`done.json`), model walks first, then the newest. `source_text` is the
+/// model's text now, to tell a current walk from one written before an edit ([`fit`]).
 pub fn written_walks(bridge: &Path, model: &str, source_text: Option<&str>) -> Vec<WrittenWalk> {
-    let root = bridge.join("walks").join(WRITTEN);
-    let Ok(entries) = std::fs::read_dir(&root) else {
-        return Vec::new();
-    };
-    let mut found: Vec<(std::time::SystemTime, WrittenWalk)> = entries
+    // `<root>/<project>/<model>/<walk>/`: every project's folder for this model.
+    let root = walks_store(bridge);
+    let folders: Vec<PathBuf> = std::fs::read_dir(&root)
+        .into_iter()
         .flatten()
-        .filter_map(|entry| {
-            let dir = entry.path();
-            // A walk being written again, or an old one moved aside to be replaced.
-            let name = dir.to_string_lossy();
-            if name.ends_with(NEXT) || name.ends_with(".old") {
-                return None;
-            }
+        .flatten()
+        .map(|project| project.path().join(model))
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flat_map(|entries| entries.flatten().map(|e| e.path()))
+        .collect();
+    let mut found: Vec<(std::time::SystemTime, WrittenWalk)> = folders
+        .into_iter()
+        .filter_map(|dir| {
             let job: serde_json::Value =
                 serde_json::from_str(&std::fs::read_to_string(dir.join("job.json")).ok()?).ok()?;
             if job["model"].as_str() != Some(model) || !dir.join("done.json").is_file() {
@@ -593,16 +709,25 @@ impl Pass {
         let check = format!("{} --check-walk {dir}", checker.display());
         // Where the model's own account of itself is, when it has a file (the guide's
         // section *The model's project* says what to do with it).
-        // Doug's questions about the walk this one replaces, when there are any.
-        let questions = if job.dir.join(QUESTIONS).is_file() {
+        // A rewrite revises the walk it replaces, and answers the questions asked about it.
+        let previous = if job.dir.join(PREVIOUS).is_file() {
             format!(
-                " {dir}/{QUESTIONS} holds Doug's questions about the walk this one replaces, \
-                 each under the stop it was asked at: follow the guide's section *Questions \
-                 asked about a walk*."
+                " {dir}/{PREVIOUS} is the walk this one replaces: revise it, as the guide's \
+                 section *Writing a walk again* says, rather than starting again."
             )
         } else {
             String::new()
         };
+        let questions = if job.dir.join(QUESTIONS).is_file() {
+            format!(
+                " {dir}/{QUESTIONS} holds Doug's questions about the walk this one replaces, \
+                 each under the stop it was asked at: answer every one in the walk, as the \
+                 guide's section *Questions asked about a walk* says."
+            )
+        } else {
+            String::new()
+        };
+        let questions = format!("{previous}{questions}");
         let project = match (job.project(), &job.model_file) {
             (Some(project), Some(file)) => format!(
                 " The model's file is {}, in the project {}: read the project as the guide's \
@@ -687,19 +812,20 @@ impl Pass {
 }
 
 /// **Write the walk for a prepared job**: the write pass, then the review pass, each
-/// checked; `done.json` is written only when both passed. `checker` is an executable that
-/// takes `--check-walk <job folder>` (the GPUI window's own). Blocks for minutes: call it
-/// off the window's thread.
+/// checked; `done.json` is written only when both passed, and the walk is then published to
+/// its committed folder ([`Job::publish`]), whose `walk.json` is returned. `checker` is an
+/// executable that takes `--check-walk <job folder>` (the GPUI window's own). Blocks for
+/// minutes: call it off the window's thread.
 pub fn write(job: &Job, writer: &Writer, checker: &Path) -> Result<PathBuf, String> {
     run_pass(Pass::Write, job, writer, checker)?;
-    let walk = job.walk_file();
+    let walk = job.work_walk();
     let draft = job.dir.join("walk.draft.json");
     std::fs::copy(&walk, &draft).map_err(|e| format!("keep the draft: {e}"))?;
     run_pass(Pass::Review, job, writer, checker)?;
     let done = serde_json::json!({ "reviewed": true });
     std::fs::write(job.dir.join("done.json"), done.to_string())
         .map_err(|e| format!("write done.json: {e}"))?;
-    Ok(walk)
+    job.publish()
 }
 
 /// Run one pass, its output to `<pass>.log`, and check the walk it left.
@@ -829,15 +955,23 @@ mod tests {
         let walk = |title: &str| serde_json::json!({ "title": title, "stops": [] }).to_string();
         for (job, title) in [(&model, "What Night is"), (&run, "The last fifty seconds")] {
             job.prepare(&data, Some(text), 50.0).unwrap();
-            std::fs::write(job.walk_file(), walk(title)).unwrap();
+            std::fs::write(job.work_walk(), walk(title)).unwrap();
             std::fs::write(job.dir.join("done.json"), "{}").unwrap();
+            job.publish().unwrap();
         }
+        // Published under `plain`, the model having no project, and never under the bridge.
+        assert!(
+            model
+                .walk_file()
+                .starts_with(bridge.join("walks-store").join("plain").join("Night"))
+        );
         let unfinished = Job::new(&bridge, "Night", Some(text), 2.0, None);
         unfinished.prepare(&data, Some(text), 2.0).unwrap();
         let other = Job::new(&bridge, "Day", Some("model Day end Day;"), 50.0, None);
         other.prepare(&data, None, 50.0).unwrap();
-        std::fs::write(other.walk_file(), walk("Day")).unwrap();
+        std::fs::write(other.work_walk(), walk("Day")).unwrap();
         std::fs::write(other.dir.join("done.json"), "{}").unwrap();
+        other.publish().unwrap();
 
         let listed = written_walks(&bridge, "Night", Some(text));
         let titles: Vec<&str> = listed.iter().map(|w| w.title.as_str()).collect();
@@ -964,7 +1098,7 @@ mod tests {
             if let Some(t) = t_end {
                 walk["t_end"] = t.into();
             }
-            std::fs::write(job.walk_file(), walk.to_string()).unwrap();
+            std::fs::write(job.work_walk(), walk.to_string()).unwrap();
         };
         walk(
             serde_json::json!([{ "stage": "dae", "path": ["x"], "text": "x" }]),
@@ -987,7 +1121,7 @@ mod tests {
         assert!(check_dir(&job.dir).unwrap_err().contains("t_end"));
         // Preparing again starts from nothing.
         job.prepare(&data, None, 1.0).unwrap();
-        assert!(!job.walk_file().exists() && !job.dir.join("source.mo").exists());
+        assert!(!job.work_walk().exists() && !job.dir.join("source.mo").exists());
         let _ = std::fs::remove_dir_all(&bridge);
     }
 
@@ -1019,6 +1153,7 @@ mod tests {
             dir,
             model_file: None,
             kind: WalkKind::Simulation,
+            store_root: walks_store(Path::new(crate::bridge::BRIDGE_DIR)),
         };
         let checker = Path::new(env!("CARGO_MANIFEST_DIR")).join("gpui/target/debug/hrw-gpui");
         let writer = find_writer().expect("a writer");
@@ -1066,6 +1201,10 @@ mod tests {
         std::fs::write(good.dir.join("review-walk.json"), walk_at("x")).unwrap();
         assert_eq!(write(&good, &writer, checker), Ok(good.walk_file()));
         assert!(good.done());
+        // Published: the walk, done.json and what it is about, without the working files.
+        let published = good.store_dir();
+        assert!(published.join("done.json").is_file() && published.join("job.json").is_file());
+        assert!(!published.join("report.json").exists() && !published.join("write.log").exists());
         assert!(good.dir.join("walk.draft.json").is_file());
         assert!(good.dir.join("write.log").is_file() && good.dir.join("review.log").is_file());
 
@@ -1082,66 +1221,163 @@ mod tests {
         let _ = std::fs::remove_dir_all(&bridge);
     }
 
-    /// **A walk written again replaces the old one only when it is finished** (Doug,
-    /// 2026-12-23): it is written beside it, listed nowhere meanwhile, and put in its place
-    /// at the end. Must-fire: while it is written, the old walk is the one listed.
+    /// **A walk written again revises the old one, replaces it only when it is finished, and
+    /// uses up the questions it answered** (Doug, 2026-12-23). It is written beside it, with
+    /// the old walk and the questions carried forward; the old walk stays listed until the new
+    /// one is published; then the questions the rewrite was given are deleted, and one asked
+    /// meanwhile waits for the next rewrite. Must-fire: a rewrite with nothing to revise or
+    /// answer is told nothing.
     #[test]
-    fn a_walk_written_again_replaces_the_old_only_when_done() {
+    fn a_walk_written_again_revises_the_old_and_uses_up_its_questions() {
         let bridge = std::env::temp_dir().join(format!("hrw-walk-again-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&bridge);
         let text = "model M Real x; end M;";
         let job = Job::model_walk(&bridge, "M", Some(text));
         let finish = |job: &Job, title: &str| {
+            let questions = std::fs::read_to_string(job.dir.join(QUESTIONS)).ok();
+            let previous = std::fs::read_to_string(job.dir.join(PREVIOUS)).ok();
             job.prepare(&serde_json::json!({}), Some(text), 0.0)
                 .unwrap();
+            // `prepare` clears the folder, as it does before the window carries forward.
+            for (name, kept) in [(QUESTIONS, questions), (PREVIOUS, previous)] {
+                if let Some(kept) = kept {
+                    std::fs::write(job.dir.join(name), kept).unwrap();
+                }
+            }
             let walk = serde_json::json!({ "title": title, "stops": [] });
-            std::fs::write(job.walk_file(), walk.to_string()).unwrap();
+            std::fs::write(job.work_walk(), walk.to_string()).unwrap();
             std::fs::write(job.dir.join("done.json"), "{}").unwrap();
         };
         finish(&job, "The first");
-        // Doug's questions about the first walk (Doug, 2026-12-23).
+        job.publish().unwrap();
+        // Doug's questions about the first walk, in its job folder, never beside the
+        // committed walk.
+        let questions = questions_file(&bridge, &job.walk_file());
+        assert_eq!(questions, job.dir.join(QUESTIONS));
         std::fs::write(
-            questions_file(&job.walk_file()),
+            &questions,
             "## Stop 1\n**Asked:** why?\n\n## Before stop 1\n**Asked:** what?\n",
         )
         .unwrap();
-        assert_eq!(question_count(&job.walk_file()), 2);
+        assert_eq!(question_count(&bridge, &job.walk_file()), 2);
+        assert!(!job.store_dir().join(QUESTIONS).exists());
         assert_eq!(answering(2), ", answering 2 questions");
         assert_eq!(answering(1), ", answering 1 question");
         assert_eq!(answering(0), "");
+
         let staged = job.staged();
         assert_eq!(staged.key, job.key);
+        assert_eq!(
+            staged.store_dir(),
+            job.store_dir(),
+            "a rewrite publishes in place"
+        );
         assert!(staged.dir.to_string_lossy().ends_with(".next"));
-        finish(&staged, "The second");
-        // Carried to the walk written again, whose writer and reviewer are told of them;
-        // a walk with none is told nothing.
+        staged
+            .prepare(&serde_json::json!({}), Some(text), 0.0)
+            .unwrap();
         let checker = Path::new("/bin/true");
-        assert!(!Pass::Write.prompt(&staged, checker).contains(QUESTIONS));
-        job.carry_questions(&staged).unwrap();
+        let told = Pass::Write.prompt(&staged, checker);
+        assert!(
+            !told.contains(QUESTIONS) && !told.contains(PREVIOUS),
+            "{told}"
+        );
+        job.carry_forward(&staged).unwrap();
+        assert!(
+            staged.dir.join(PREVIOUS).is_file(),
+            "the old walk, to revise"
+        );
         for pass in [Pass::Write, Pass::Review] {
             let prompt = pass.prompt(&staged, checker);
             assert!(prompt.contains("Questions asked about a walk"), "{prompt}");
+            assert!(prompt.contains("Writing a walk again"), "{prompt}");
         }
+        finish(&staged, "The second");
         let titles = |bridge: &Path| -> Vec<String> {
             written_walks(bridge, "M", Some(text))
                 .into_iter()
                 .map(|w| w.title)
                 .collect()
         };
-        assert_eq!(titles(&bridge), ["The first"]);
-        // A question asked about the old walk while the new one was written (sweep,
-        // 2026-12-23: it was lost when the old folder was removed).
-        let asked_meanwhile = std::fs::read_to_string(questions_file(&job.walk_file())).unwrap()
-            + "\n## Stop 2\n**Asked:** and this?\n";
-        std::fs::write(questions_file(&job.walk_file()), asked_meanwhile).unwrap();
+        assert_eq!(
+            titles(&bridge),
+            ["The first"],
+            "the old walk, until the new is published"
+        );
+        // A question asked about the old walk while the new one was written.
+        let asked_meanwhile =
+            std::fs::read_to_string(&questions).unwrap() + "\n## Stop 2\n**Asked:** and this?\n";
+        std::fs::write(&questions, asked_meanwhile).unwrap();
+        staged.publish().unwrap();
         assert_eq!(job.replace_with(&staged), Ok(job.walk_file()));
         assert_eq!(titles(&bridge), ["The second"]);
         assert!(!staged.dir.exists());
         assert_eq!(
-            question_count(&job.walk_file()),
-            3,
-            "kept, with the one asked meanwhile"
+            question_count(&bridge, &job.walk_file()),
+            1,
+            "the two answered are gone; the one asked meanwhile waits"
+        );
+        assert!(
+            std::fs::read_to_string(&questions)
+                .unwrap()
+                .contains("and this?")
         );
         let _ = std::fs::remove_dir_all(&bridge);
+    }
+
+    /// **Every committed walk is whole and reads** (Doug, 2026-12-23: walks are HRW's data,
+    /// kept in `hrw/walks/`). Each walk folder, at `<project>/<Model>/<walk>/`, has its walk
+    /// (which parses as a walk), the text it was written for, `done.json`, and a `job.json`
+    /// naming the model it sits under and no machine's paths; and no questions, which wait
+    /// under the bridge until a rewrite uses them up. Read only: it opens the repository's
+    /// walks and writes nothing. Checking each walk against a compile is the window's, when
+    /// it opens one.
+    #[test]
+    fn every_committed_walk_is_whole_and_reads() {
+        let root = Path::new(crate::manifest_path!("walks"));
+        let mut walks = 0;
+        for project in std::fs::read_dir(root).into_iter().flatten().flatten() {
+            for model in std::fs::read_dir(project.path())
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
+                for walk in std::fs::read_dir(model.path())
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                {
+                    let dir = walk.path();
+                    let at = dir.display();
+                    for name in ["walk.json", "source.mo", "done.json", "job.json"] {
+                        assert!(dir.join(name).is_file(), "{at}: no {name}");
+                    }
+                    assert!(
+                        !dir.join(QUESTIONS).exists(),
+                        "{at}: questions are never committed"
+                    );
+                    read_walk(&dir.join("walk.json")).unwrap_or_else(|e| panic!("{at}: {e}"));
+                    let job: serde_json::Value = serde_json::from_str(
+                        &std::fs::read_to_string(dir.join("job.json")).unwrap(),
+                    )
+                    .unwrap_or_else(|e| panic!("{at}: job.json: {e}"));
+                    assert_eq!(
+                        job["model"].as_str(),
+                        model.file_name().to_str(),
+                        "{at}: filed under another model"
+                    );
+                    assert!(
+                        job.get("model_file").is_none() && job.get("project").is_none(),
+                        "{at}: job.json carries a machine's paths"
+                    );
+                    walks += 1;
+                }
+            }
+        }
+        assert!(
+            walks > 0,
+            "no committed walks were found under {}",
+            root.display()
+        );
     }
 }

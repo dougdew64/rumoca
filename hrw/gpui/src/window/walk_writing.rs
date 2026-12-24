@@ -291,10 +291,11 @@ impl HrwWindow {
                 thread_job.clone()
             };
             // Step by step, stopping at the first that fails: prepare the folder, carry
-            // the old walk's questions to a rewrite, write, and put a rewrite in place.
+            // the old walk and its questions to a rewrite (which revises it), write and
+            // publish, and put a rewrite in place (which uses up the questions it answered).
             let mut written = into.prepare(&data, source.as_deref(), t_end);
             if again && written.is_ok() {
-                written = thread_job.carry_questions(&into);
+                written = thread_job.carry_forward(&into);
             }
             let mut written = written.and_then(|()| walk_writer::write(&into, &writer, &checker));
             if again && written.is_ok() {
