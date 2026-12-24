@@ -7981,6 +7981,8 @@ Doug's order: slices 1–3 of the HCF integration (`docs/ideas.md` #101).
 
 ## 2026-12-24 — Walks are committed in `hrw/walks/`; questions are temporary
 
+*Its question half is superseded by the next entry: questions are not recorded at all.*
+
 Doug: walks are HRW's system data and belong in this repository, which already holds
 non-sensitive personal material by his choice; and his questions need never be committed, since
 a rewrite improves the walk and the walk carries the answer.
@@ -8003,3 +8005,23 @@ a rewrite improves the walk and the walk carries the answer.
 - Tests never touch the repository's walks: under `cfg(test)` and the `sandbox-bridge` feature
   `WALKS_DIR` is redirected as `BRIDGE_DIR` is, and any other bridge folder gets a store inside
   it (`walk_writer::walks_store`).
+
+## 2026-12-24 — Walks improve from the conversation, on Doug's word; questions are not recorded
+
+Same day as the entry above, and it supersedes its question half. Doug: he cannot know when
+asking whether a question should change a walk; the answer and the exchange after it decide, so
+after a few he may ask for the questions and answers to improve the walk. That also hands the
+walk the answers *as they stand after the debate*, which a recorded one-to-three-sentence
+summary written before he reacted could not. And most questions are not for the walk: *"I
+definitely do not want to pollute walks with answers for every one of my questions."*
+
+- **Nothing records questions.** `questions.md`, its counting, the hook's line about it and the
+  chooser's "answering N questions" are gone.
+- **When Doug asks, the answering session revises the walk in the conversation**, under the
+  guide's rules, in the job folder; `examples/revise_walk` runs the check, the review pass and
+  publication (`walk_writer::review_and_publish`). The guide's section *Improving a walk from the
+  conversation*.
+- ***Write it again* stays, for a stale walk**, and still revises rather than starting over.
+- **The cost accepted**: until he asks, the chat is the only record, and compaction keeps only its
+  gist; so he asks while it is fresh. The beta question of 2026-12-23 was a test and is not folded
+  in (Doug).

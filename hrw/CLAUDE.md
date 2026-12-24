@@ -450,7 +450,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > rest of the cleanup is done too**: CLAUDE.md's rules keep each rule and its scope, and their old
 > text is verbatim in `DECISIONS.md`, 2026-12-23 night. **HCF integration slices 1–3 are done**
 > (HCF's `hrw-project.toml`, `src/project.rs`; `DECISIONS.md`, 2026-12-23 night); **walks are committed in
-> `hrw/walks/`, and questions are temporary** (`DECISIONS.md`, 2026-12-24); next, with Doug:
+> `hrw/walks/`, and improved from the conversation only when Doug asks** (`DECISIONS.md`, 2026-12-24); next, with Doug:
 > #102.
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
@@ -626,9 +626,9 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
   [`docs/updating-rumoca.md`](docs/updating-rumoca.md).
 - **`docs/compiler-phases/`, the question ledger and the fixture labs were deleted on
   2026-12-23** (`DECISIONS.md`). The phase reference went stale between rebases, and the Rumoca
-  source is the reference; Doug's questions now live in the chat, and about a walk in its job
-  folder's `questions.md` until a rewrite answers them (walks themselves are committed in
-  `walks/`). The ledger's one lesson still applies: **a repeated question branches two ways**
+  source is the reference; Doug's questions now live in the chat; nothing records them, and a walk
+  changes only when he asks for the questions and answers to improve it (`docs/walk-writing.md`,
+  *Improving a walk from the conversation*; walks are committed in `walks/`). The ledger's one lesson still applies: **a repeated question branches two ways**
   — the concept is hard (try a different angle), or the thing is not visible in HRW (a feature
   request, better than any Claude invents).
 - **[`docs/upstream-strategy.md`](docs/upstream-strategy.md)** — **consult when planning work**,

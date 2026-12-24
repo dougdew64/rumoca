@@ -246,14 +246,6 @@ impl HrwWindow {
             .collect()
     }
 
-    /// `, answering 3 questions`: how many questions asked about a walk the next version
-    /// will answer (`walk_writer::QUESTIONS`), or nothing when there are none.
-    fn questions_note(&self, walk_file: Option<PathBuf>) -> String {
-        let bridge = self.bridge_folder();
-        let count = walk_file.map_or(0, |file| hrw::walk_writer::question_count(&bridge, &file));
-        hrw::walk_writer::answering(count)
-    }
-
     /// **The two walks that can be written**, at the foot of the chooser's list: the one
     /// place they are asked for (Doug, 2026-12-23). The run's stop time is in its label, so
     /// the run a walk will be about is seen before minutes are spent on it.
@@ -266,21 +258,16 @@ impl HrwWindow {
         let model_words = match (self.writing_model_walk(), model_again) {
             (true, _) => "Writing a model walk\u{2026}".to_owned(),
             (false, false) => "Write a model walk".to_owned(),
-            (false, true) => format!(
-                "Write the model walk again{}",
-                self.questions_note(self.model_walk_file_on_screen())
-            ),
+            (false, true) => "Write the model walk again".to_owned(),
         };
         let run_words = match (self.writing_walk(), run_again) {
             (true, _) => "Writing a walk\u{2026}".to_owned(),
             (false, false) => format!("Write a walk for the run to t = {t_end} s"),
-            (false, true) => format!(
-                "Write the walk for the run to t = {t_end} s again{}",
-                self.questions_note(self.walk_job_file_on_screen())
-            ),
+            (false, true) => format!("Write the walk for the run to t = {t_end} s again"),
         };
-        const AGAIN: &str = "Claude writes a new walk, which replaces the one written before \
-                             once it has passed. Until then that one stays.";
+        const AGAIN: &str = "Claude revises the walk, for a model or a Rumoca that changed; \
+                             the new version replaces the old once it has passed. Until then \
+                             the old one stays.";
         let model_about = if model_again {
             AGAIN
         } else {

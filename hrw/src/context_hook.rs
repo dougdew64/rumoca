@@ -592,7 +592,7 @@ fn report_context(out: &mut Vec<String>, bridge: &Path, now_ms: u128, hrw_runnin
         .and_then(|a| a["at"].as_str())
         .and_then(parse_utc_millis);
 
-    report_walk_and_plots(out, bridge, app);
+    report_walk_and_plots(out, app);
     report_point_age(out, ctx, actions, now_ms);
     report_focus_file(out, &focus_path, actions, started, now_ms);
     report_point_and_follow(out, ctx);
@@ -605,7 +605,7 @@ fn report_context(out: &mut Vec<String>, bridge: &Path, now_ms: u128, hrw_runnin
 /// Both are as of the last recorded action, like everything in `session.json`: stepping a
 /// stop and showing or hiding a curve are actions, but zooming the plot is not, so the
 /// time window can be older than the screen.
-fn report_walk_and_plots(out: &mut Vec<String>, bridge: &Path, app: &Value) {
+fn report_walk_and_plots(out: &mut Vec<String>, app: &Value) {
     let walk = &app["walk"];
     if present(walk) {
         let at = match (walk["stop"].as_u64(), walk["stops"].as_u64()) {
@@ -628,24 +628,6 @@ fn report_walk_and_plots(out: &mut Vec<String>, bridge: &Path, app: &Value) {
                 text(&walk["file"])
             ),
         );
-        // **Where a question about it is recorded** (Doug, 2026-12-23): a walk HRW wrote
-        // keeps the questions asked about it in its job folder under the bridge, until
-        // writing it again answers them.
-        // Said on every prompt with a walk open, since nothing else would remind the
-        // answering session.
-        let file = std::path::PathBuf::from(text(&walk["file"]));
-        if crate::walk_writer::walk_kind(&file).is_some() {
-            let questions = crate::walk_writer::questions_file(bridge, &file);
-            let count = crate::walk_writer::question_count(bridge, &file);
-            say(
-                out,
-                format!(
-                    "a question about this walk is recorded in {} ({count} so far), as \
-                     hrw/docs/walk-writing.md, *Questions asked about a walk*, says",
-                    questions.display()
-                ),
-            );
-        }
     }
     let sim = &app["simulation"];
     let shown: Vec<String> = sim["shown"]
@@ -1509,54 +1491,8 @@ mod tests {
         );
         assert!(!shown.contains("walk open"), "{shown}");
         assert!(shown.contains("x11 and 3 more"), "{shown}");
-        // Must-fire: a walk HRW wrote (its committed folder has `job.json`) says where a
-        // question about it is recorded, and how many are; a walk from elsewhere does not.
-        // The questions are in the job folder of the same name under the bridge, never
-        // beside the committed walk.
+        // No line about recorded questions: walks are improved from the conversation, on
+        // Doug's word, and nothing is recorded (Doug, 2026-12-24).
         assert!(!shown.contains("a question about this walk"), "{shown}");
-        let store = std::env::temp_dir()
-            .join(format!("hrw-hook-store-{}", std::process::id()))
-            .join("Night-model-k");
-        std::fs::create_dir_all(&store).unwrap();
-        std::fs::write(
-            store.join("job.json"),
-            r#"{"model": "Night", "kind": "model"}"#,
-        )
-        .unwrap();
-        let f = Fixture::new("questions");
-        let job = f
-            .bridge()
-            .join("walks")
-            .join("written")
-            .join("Night-model-k");
-        std::fs::create_dir_all(&job).unwrap();
-        std::fs::write(
-            job.join("questions.md"),
-            "## Stop 2\n**Asked:** a\n\n## Stop 3\n**Asked:** b\n",
-        )
-        .unwrap();
-        let mut written = walk.clone();
-        written["file"] = Value::String(store.join("walk.json").display().to_string());
-        let session = serde_json::json!({
-            "app": {
-                "model": "Night", "stage_tab": "Flatten", "context": { "seq": 0 },
-                "walk": written,
-            },
-            "actions": [],
-        });
-        std::fs::write(
-            f.bridge().join("diagnostics").join("session.json"),
-            session.to_string(),
-        )
-        .expect("write fixture session.json");
-        let shown = f.run(None, SystemTime::now());
-        assert!(
-            shown.contains(&format!(
-                "a question about this walk is recorded in {} (2 so far)",
-                job.join("questions.md").display()
-            )),
-            "{shown}"
-        );
-        let _ = std::fs::remove_dir_all(store.parent().unwrap());
     }
 }

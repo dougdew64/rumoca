@@ -48,8 +48,8 @@ where it is your reasoning rather than something the data shows, say so in the s
 - `source.mo` — the model's text (absent for a library model).
 - `job.json` — the model's name and stop time, and, when the model has a file, `model_file`
   and `project`.
-- `questions.md` — only when the walk is written again: Doug's questions about the walk it
-  replaces (*Questions asked about a walk*, below). Read it before choosing the stops.
+- `walk.previous.json` — only when the walk is written again: the walk it replaces, to revise
+  (*Writing a walk again*, below).
 
 ## The model's project
 
@@ -212,60 +212,37 @@ A second Claude rereads the finished walk, **as a sceptic, not as its author**. 
 
 Remove or hedge what fails; do not add new material. Then check the walk again.
 
-**When the job folder has `questions.md`, check one thing more: each question is answered** in
-the stop it was asked at, or in a stop added for it. An answer the review removes as unsupported
-leaves its question unanswered; say so in the pass's last lines, rather than letting the walk
-look as if it answered.
+## Improving a walk from the conversation
 
-## Questions asked about a walk
+Doug asks about walks in the chat, never in the window (charter Decision 19), and **nothing is
+recorded while he asks** (Doug, 2026-12-24). Whether a question should change a walk is decided
+by the answer and the exchange after it, so it is his call and comes afterwards: when he asks
+for the questions and answers to improve the walk, the walk changes; until then it does not.
+Most questions are not for the walk at all, and a walk is not a record of everything asked.
 
-Doug asks about walks in the chat, not in the window (charter Decision 19). **Each question asked
-about a walk HRW wrote is recorded in its job folder**, `.hrw-bridge/walks/written/<walk>/questions.md`,
-so that *Write it again* answers it in the walk itself and the next reader does not have to ask
-(Doug, 2026-12-23: walks should get better from the questions asked about them). The context hook
-names the file whenever a walk is open. **Questions are temporary**: the finished walk is
-committed in `hrw/walks/`, the questions never are, and a rewrite that answers them deletes
-them, since the walk now carries the answers.
+**When he asks**, the answering session revises the walk itself, in the conversation:
 
-**The answering session records**, after answering: one entry per question, appended, never
-rewriting an earlier one.
-
-```markdown
-## Stop 3 — Flatten: the tree > soviet.hold
-**Asked:** What is a binding equation?
-**Answered:** A declaration's `= expression` becomes an equation of the flat model; Flatten
-keeps it as the variable's binding rather than as a separate equation.
-```
-
-- The heading names the stop from the hook's `walk open:` line, which reads `stop 3 of 6:
-  <place>`: write `Stop 3 — <place>`. At the walk's question (`at its question, before stop 1`)
-  write `Before stop 1`; a question about the whole walk, `The whole walk`.
-- `Asked` is Doug's question, in his words. `Answered` is one to three sentences of what the
-  answer said; a wrong answer he corrected is recorded as corrected.
-- A question asked from an exported page names its walk by title; find the walk under
-  `hrw/walks/` by `walk.json`'s title, and record in the job folder of the same name under
-  `.hrw-bridge/walks/written/`. An earlier version of a walk can share the title:
-  take the one written for the model's text as it is (its `source.mo` is the file's text), and
-  of those the newest `done.json`.
-- A walk HRW did not write (opened by `hrw://walk/…`, or one of `docs/walk-examples/`) has no job folder; its
-  questions are not recorded.
+1. **Find the walk's job folder**: `.hrw-bridge/walks/written/<walk>/`, named as the walk's
+   folder in `hrw/walks/` is (the hook's `walk open:` line gives the walk's file). It holds the
+   `report.json` the walk is checked against. A walk whose job folder is not on this machine is
+   written again first (*Write it again* in the window), then revised.
+2. **Edit `walk.json` there**, under every rule above. Fold in what he asked for, from the
+   answers **as they stand after the exchange**: his corrections, the settled result. An answer
+   becomes the walk's prose, not a quotation of the chat: places that resolve, marks read from
+   the run, stories that cite their sources. Put each in the stop it belongs to, or a stop added
+   for it, and change nothing he did not ask about.
+3. **Run `cargo run -p hrw --example revise_walk -- <job folder>`**: the check, the review pass
+   below, and publication to `hrw/walks/` (`walk_writer::review_and_publish`). An answer the
+   review removes as unsupported is said to Doug, not left looking as if the walk carries it.
+4. **Tell Doug what changed**, stop by stop, and that the window lists the new version.
 
 ### Writing a walk again
 
-*Write it again* **revises the walk; it does not start over.** The walk it replaces is in the job
-folder as `walk.previous.json`, and the questions asked about it in `questions.md`. The writer:
-
-- **starts from `walk.previous.json`** and keeps every stop and sentence that the current
-  `report.json` and the project still support, so an answer an earlier rewrite added survives
-  this one. What no longer checks (a model edited since, a Rumoca change) is corrected, not kept.
-- **answers each question in the walk**: in the stop it was asked at, inside its sections (the
-  system's story, or Rumoca's account), or in a stop added where it belongs. The answer recorded
-  is a starting point, not a quotation; it obeys every rule above like any other sentence.
-- **reads the questions as a map of what the walk failed to say.** Several about one stop mean
-  the stop explains too little; a question about a term means the walk used it undefined.
-- **never edits `questions.md`**. HRW deletes the questions the rewrite was given once the new
-  walk has passed and is published; one asked while it was written waits for the next rewrite
-  (`walk_writer::Job::replace_with`).
+*Write it again* **revises the walk; it does not start over.** It is for a walk gone stale (the
+model edited, a Rumoca change), and the walk it replaces is in the job folder as
+`walk.previous.json`. The writer **starts from it** and keeps every stop and sentence that the
+current `report.json` and the project still support, so what an earlier revision added survives
+this one. What no longer checks is corrected, not kept.
 
 ## The worked example
 

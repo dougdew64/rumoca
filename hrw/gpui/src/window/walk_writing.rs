@@ -250,11 +250,6 @@ impl HrwWindow {
         Some(compiled.model_walk_job(&self.bridge_folder(), self.session.source_text()))
     }
 
-    /// The model walk file the model on screen has, written or not.
-    pub(super) fn model_walk_file_on_screen(&self) -> Option<PathBuf> {
-        self.model_walk_job_on_screen().map(|job| job.walk_file())
-    }
-
     /// Whether a model walk of the model on screen is being written now.
     pub fn writing_model_walk(&self) -> bool {
         self.model_walk_job_on_screen()

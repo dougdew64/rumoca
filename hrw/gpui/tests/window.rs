@@ -4758,15 +4758,9 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         ["Model: What the ball is", "Run: The second walk"],
         "the old walk stays"
     );
-    // A question asked about it goes to the walk written again, which answers it, and is
-    // then used up: the walk carries the answer, not the question (Doug, 2026-12-23).
+    // Written again, it revises the walk it replaces, which is published in its place.
     let model_walk = view.read_with(cx, |w, _| w.walks_written_for_test()[0].clone());
     click(cx, "walk-chooser");
-    std::fs::write(
-        hrw::walk_writer::questions_file(&jobs, &model_walk),
-        "## Stop 1\n**Asked:** Why 0.8?\n",
-    )
-    .unwrap();
     rewrite("The ball, again", "e");
     click(cx, "walk-chooser");
     click(cx, "walk-action:model");
@@ -4778,8 +4772,7 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         view.read_with(cx, |w, _| w.walk_choice_labels()),
         ["Model: The ball, again", "Run: The second walk"]
     );
-    assert_eq!(hrw::walk_writer::question_count(&jobs, &model_walk), 0);
-    // Published to the committed walks of that bridge, never beside the questions.
+    // Published to the committed walks of that bridge.
     assert!(
         model_walk.starts_with(jobs.join("walks-store")),
         "{}",
