@@ -438,6 +438,10 @@ an `ide_opened_file` event, and a **selected** line arrives, but the running pro
 not. So the bridge extension publishes it: stack frames, the innermost location, and the locals of
 its most local scope.
 
+**Since 2026-12-24 the `[hrw-context]` hook prints the stop with every message** (location, eight
+frames, the locals cut at 300 characters; `context_hook::report_debug_stop`), so a step needs no
+command. Read the file only for what the summary cuts: deeper frames, whole values, expansions.
+
 **Three rules for reading it, and the first is not optional:**
 
 - **CHECK `writtenAtMs` AND `seq` BEFORE BELIEVING ANY OF IT.** A payload from the *previous* step

@@ -235,7 +235,7 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**86 modules, 89,236 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**86 modules, 89,599 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -245,9 +245,9 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `bridge.rs` | 5,340 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
+| `context_hook.rs` | 1,861 |
 | `equation_sheet.rs` | 1,799 |
 | `stage_summaries.rs` | 1,546 |
-| `context_hook.rs` | 1,498 |
 | `walk_writer.rs` | 1,493 |
 | `diagnostics.rs` | 1,484 |
 | `survey.rs` | 1,336 |
@@ -325,5 +325,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 15 |
-| **total** | **89,236** |
+| **total** | **89,599** |
 <!-- END GENERATED module-sizes -->

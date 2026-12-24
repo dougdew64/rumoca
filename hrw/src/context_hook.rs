@@ -103,6 +103,8 @@ pub fn report(inputs: &Inputs) -> Vec<String> {
     report_question(&mut out, &bridge, inputs.prompt.as_deref(), now_ms);
     report_items(&mut out, &bridge, now_ms);
     report_context(&mut out, &bridge, now_ms, inputs.hrw_running);
+    // Last, and outside `report_context`, whose early returns must not hide a stop.
+    report_debug_stop(&mut out, &bridge, &inputs.root, now_ms, inputs.hrw_running);
     out
 }
 
@@ -874,6 +876,245 @@ fn report_point_and_follow(out: &mut Vec<String>, ctx: &Value) {
 }
 
 // ===========================================================================
+// THE DEBUGGER STOP
+// ===========================================================================
+
+/// Frames printed, innermost first. The rest are counted, and the file has them.
+const STOP_FRAMES: usize = 8;
+/// Locals printed. The rest are counted, and the file has them.
+const STOP_VARIABLES: usize = 20;
+/// Characters of one rendered value. A `&str` local can hold a whole model's source.
+const STOP_VALUE_CHARS: usize = 300;
+/// Expanded elements printed beside one aggregate.
+const STOP_CHILDREN: usize = 8;
+
+/// **Where Doug is stopped in the debugger, on every prompt** (Doug, 2026-12-24:
+/// *"Any reduction of friction in this area will be beneficial."*)
+///
+/// Claude cannot see a debug session; the bridge extension publishes each stop to
+/// `debug-state.json` (`vscode-extension/src/debug_state.ts`). Until this, Claude read
+/// that 45 KB file with a command on every step, most of it the byte-by-byte
+/// expansion of a `&str`. Now a stop arrives with the message: the location, the
+/// innermost frames, and the locals, each value cut short and said to be.
+///
+/// The file's own rules carry over (`docs/running-things.md`, *Reading a debugger
+/// stop*): the age and `seq` come first; `variables: null` is NOT FETCHED, never
+/// "no locals"; a capped list says so. **The file stays the detail**: this prints a
+/// summary and names it.
+///
+/// Says nothing when the file does not exist (no debug session has ever run in this
+/// clone), one line when the program is running, and a block when it is stopped.
+/// The extension rewrites the file on `continued` and when a session ends, so a
+/// `stopped: true` left behind means VS Code itself stopped without writing; the line
+/// says so when HRW's window was not running.
+fn report_debug_stop(
+    out: &mut Vec<String>,
+    bridge: &Path,
+    root: &Path,
+    now_ms: u128,
+    hrw_running: Option<bool>,
+) {
+    let path = bridge.join("debug-state.json");
+    if !path.exists() {
+        return;
+    }
+    let state = match read_json(&path) {
+        Ok(s) => s,
+        Err(e) => {
+            say(
+                out,
+                format!("debugger: debug-state.json is unreadable: {e}"),
+            );
+            return;
+        }
+    };
+    let age = state["writtenAtMs"]
+        .as_u64()
+        .map(|ms| format_age(seconds_between(u128::from(ms), now_ms)))
+        .unwrap_or_else(|| "at an unknown time (no writtenAtMs)".to_owned());
+    let seq = text(&state["seq"]);
+
+    if state["stopped"] != Value::Bool(true) {
+        say(
+            out,
+            format!("debugger: not stopped (#{seq}, written {age})"),
+        );
+        return;
+    }
+
+    // The location line, with the reason, and the exception text when there is one:
+    // `reason` alone cannot tell a routine first-chance exception from a crash.
+    let loc = &state["location"];
+    let place = if loc.is_null() {
+        "no frame reported".to_owned()
+    } else {
+        format!(
+            "{}:{} in {}",
+            shown_path(&text(&loc["path"]), root),
+            text(&loc["line"]),
+            text(&loc["frame"])
+        )
+    };
+    say(
+        out,
+        format!(
+            "debugger STOPPED (#{seq}, written {age}, reason: {}) at {place}",
+            text(&state["reason"])
+        ),
+    );
+    for key in ["description", "text"] {
+        if present(&state[key]) {
+            say(out, format!("  {key}: {}", cut(&text(&state[key]))));
+        }
+    }
+    if hrw_running == Some(false) {
+        say(
+            out,
+            "  HRW's window was NOT running when this message was sent: this stop is left over, or the program being debugged is not HRW",
+        );
+    }
+
+    // The stack, innermost first. `frameCount` is the truth; `frames` may be capped.
+    let frames: &[Value] = state["frames"].as_array().map_or(&[], Vec::as_slice);
+    let total = state["frameCount"].as_u64().unwrap_or(frames.len() as u64);
+    say(
+        out,
+        format!(
+            "  stack, innermost first ({} of {total}{}):",
+            frames.len().min(STOP_FRAMES),
+            if state["framesTruncated"] == Value::Bool(true) {
+                ", the file's list itself capped"
+            } else {
+                ""
+            }
+        ),
+    );
+    for (i, f) in frames.iter().take(STOP_FRAMES).enumerate() {
+        say(
+            out,
+            format!(
+                "    #{i} {} ({}:{})",
+                cut(&text(&f["name"])),
+                shown_path(&text(&f["path"]), root),
+                text(&f["line"])
+            ),
+        );
+    }
+
+    // The locals. Null is not fetched, which is not the same as none.
+    let scope = text(&state["variablesScope"]);
+    let Some(vars) = state["variables"].as_array() else {
+        say(
+            out,
+            format!("  locals NOT FETCHED: {}", text(&state["variablesError"])),
+        );
+        return;
+    };
+    if vars.is_empty() {
+        say(out, format!("  locals ({scope}): none in scope"));
+        return;
+    }
+    let unavailable = state["variablesUnavailable"].as_u64().unwrap_or(0);
+    say(
+        out,
+        format!(
+            "  locals ({scope}, {} of {}{}{}):",
+            vars.len().min(STOP_VARIABLES),
+            text(&state["variableCount"]),
+            if unavailable > 0 {
+                format!(", {unavailable} not live at this line")
+            } else {
+                String::new()
+            },
+            if state["variablesTruncated"] == Value::Bool(true) {
+                ", the file's list itself capped"
+            } else {
+                ""
+            }
+        ),
+    );
+    for v in vars.iter().take(STOP_VARIABLES) {
+        say(out, format!("    {}", variable_line(v)));
+    }
+    say(
+        out,
+        format!(
+            "  (values cut at {STOP_VALUE_CHARS} characters; the whole stop is in hrw/.hrw-bridge/debug-state.json)"
+        ),
+    );
+}
+
+/// One local: `name: type = value`, its expanded elements beside it.
+///
+/// **A string's bytes are not shown.** The adapter expands a `&str` into its bytes
+/// (`[0] = 47`, `[1] = 47`, …), which repeat the value already printed as text.
+/// Elements are skipped only when every one is an indexed `unsigned char` or `u8`,
+/// which is that shape and no other.
+fn variable_line(v: &Value) -> String {
+    let name = text(&v["name"]);
+    let ty = text(&v["type"]);
+    let head = if ty.is_empty() {
+        name
+    } else {
+        format!("{name}: {ty}")
+    };
+    if v["available"] == Value::Bool(false) {
+        return format!("{head} = (not live at this line: {})", text(&v["value"]));
+    }
+    let mut line = format!("{head} = {}", cut(&text(&v["value"])));
+    let children: &[Value] = v["children"].as_array().map_or(&[], Vec::as_slice);
+    // `[raw]` is the adapter's view of the `&str` itself, beside its bytes.
+    let bytes = children.iter().all(|c| {
+        let name = text(&c["name"]);
+        (name.starts_with('[') && matches!(text(&c["type"]).as_str(), "unsigned char" | "u8"))
+            || name == "[raw]"
+    });
+    if !children.is_empty() && !bytes {
+        let shown: Vec<String> = children
+            .iter()
+            .take(STOP_CHILDREN)
+            .map(|c| format!("{}={}", text(&c["name"]), cut_to(&text(&c["value"]), 60)))
+            .collect();
+        let more = children.len().saturating_sub(STOP_CHILDREN);
+        let truncated = more > 0 || v["childrenTruncated"] == Value::Bool(true);
+        line.push_str(&format!(
+            "   {{ {}{} }}",
+            shown.join(", "),
+            if truncated { ", …" } else { "" }
+        ));
+    }
+    line
+}
+
+/// A value on one line, cut at [`STOP_VALUE_CHARS`] with the full length said.
+fn cut(s: &str) -> String {
+    cut_to(s, STOP_VALUE_CHARS)
+}
+
+/// A value on one line, cut at `max` characters with the full length said.
+/// Newlines are written `\n`, so a multi-line value cannot break the tagged lines.
+/// The length said is the value's own, as the debugger rendered it, not the escaped
+/// line's (which the escapes would inflate).
+fn cut_to(s: &str, max: usize) -> String {
+    let count = s.chars().count();
+    let one_line = s.replace('\r', "").replace('\n', "\\n");
+    if one_line.chars().count() <= max {
+        return one_line;
+    }
+    let head: String = one_line.chars().take(max).collect();
+    format!("{head}… ({count} characters in all)")
+}
+
+/// A path relative to the project root when it is inside it, so a frame reads
+/// `crates/rumoca-phase-parse/src/lib.rs` rather than the machine's home folder.
+fn shown_path(path: &str, root: &Path) -> String {
+    Path::new(path)
+        .strip_prefix(root)
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| path.to_owned())
+}
+
+// ===========================================================================
 // THE PROCESS PROBE
 // ===========================================================================
 
@@ -1494,5 +1735,127 @@ mod tests {
         // No line about recorded questions: walks are improved from the conversation, on
         // Doug's word, and nothing is recorded (Doug, 2026-12-24).
         assert!(!shown.contains("a question about this walk"), "{shown}");
+    }
+
+    /// A debugger stop reaches the prompt: location, frames, locals, each value cut
+    /// short and said to be, a string's bytes left out, and the file's distinctions
+    /// kept — not fetched is not "none", running is said, and no file means no line.
+    /// Must-fire: every case prints what the file holds.
+    #[test]
+    fn the_hook_reports_where_the_debugger_is_stopped() {
+        let now = SystemTime::now();
+        let run = |name: &str, state: Option<Value>| {
+            let f = Fixture::new(name);
+            if let Some(state) = state {
+                std::fs::write(f.bridge().join("debug-state.json"), state.to_string())
+                    .expect("write fixture debug-state.json");
+            }
+            let root = f.0.to_string_lossy().into_owned();
+            (f.run(None, now), root)
+        };
+        let written = millis(now) as u64 - 29_000;
+        let long_source = format!("// How Chernobyl Failed\n{}", "x".repeat(1000));
+        let bytes: Vec<Value> = (0..64)
+            .map(|i| serde_json::json!({"name": format!("[{i}]"), "value": "47", "type": "unsigned char"}))
+            .chain([serde_json::json!({"name": "[raw]", "value": "&str"})])
+            .collect();
+        let stop = |root: &str| {
+            serde_json::json!({
+                "seq": 73, "writtenAtMs": written, "stopped": true, "reason": "step",
+                "location": {
+                    "path": format!("{root}/crates/rumoca-phase-parse/src/lib.rs"),
+                    "line": 454, "frame": "rumoca_phase_parse::parse_once_to_ast",
+                },
+                "frameCount": 34, "framesTruncated": false,
+                "frames": (0..10).map(|i| serde_json::json!({
+                    "name": format!("frame_{i}"),
+                    "path": format!("{root}/crates/x/src/f{i}.rs"), "line": i,
+                })).collect::<Vec<_>>(),
+                "variables": [
+                    {"name": "source", "type": "&str", "value": long_source,
+                     "available": true, "children": bytes},
+                    {"name": "items", "type": "Vec<i32>", "value": "size=2", "available": true,
+                     "children": [{"name": "[0]", "value": "5", "type": "i32"},
+                                  {"name": "[1]", "value": "6", "type": "i32"}]},
+                    {"name": "later", "type": "u32", "value": "<optimized out>",
+                     "available": false},
+                ],
+                "variableCount": 3, "variablesUnavailable": 1, "variablesTruncated": false,
+                "variablesScope": "Local",
+            })
+        };
+
+        // Stopped. The fixture root is known only once the fixture exists, so write twice.
+        let f = Fixture::new("stopped");
+        let root = f.0.to_string_lossy().into_owned();
+        std::fs::write(f.bridge().join("debug-state.json"), stop(&root).to_string())
+            .expect("write fixture debug-state.json");
+        let shown = f.run(None, now);
+        assert!(
+            shown.contains(
+                "debugger STOPPED (#73, written 29s ago, reason: step) at \
+                 crates/rumoca-phase-parse/src/lib.rs:454 in rumoca_phase_parse::parse_once_to_ast"
+            ),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("stack, innermost first (8 of 34):"),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("#0 frame_0 (crates/x/src/f0.rs:0)"),
+            "{shown}"
+        );
+        assert!(shown.contains("#7 frame_7"), "{shown}");
+        assert!(!shown.contains("frame_8"), "{shown}");
+        assert!(
+            shown.contains("locals (Local, 3 of 3, 1 not live at this line):"),
+            "{shown}"
+        );
+        // A long value is cut and says so; its newline cannot break a tagged line.
+        assert!(
+            shown.contains("source: &str = // How Chernobyl Failed\\nxxx"),
+            "{shown}"
+        );
+        assert!(shown.contains("(1024 characters in all)"), "{shown}");
+        assert!(!shown.contains("[0]=47"), "a string's bytes: {shown}");
+        assert!(
+            shown.contains("items: Vec<i32> = size=2   { [0]=5, [1]=6 }"),
+            "{shown}"
+        );
+        assert!(
+            shown.contains("later: u32 = (not live at this line"),
+            "{shown}"
+        );
+        assert!(shown.contains("HRW's window was NOT running"), "{shown}");
+        assert!(
+            shown.lines().all(|l| l.starts_with(TAG)),
+            "every line tagged: {shown}"
+        );
+
+        // Not fetched is said as such, never as no locals.
+        let mut unfetched = stop(&root);
+        unfetched["variables"] = Value::Null;
+        unfetched["variablesError"] = Value::from("the stopped event carried no threadId");
+        std::fs::write(f.bridge().join("debug-state.json"), unfetched.to_string())
+            .expect("write fixture debug-state.json");
+        let shown = f.run(None, now);
+        assert!(
+            shown.contains("locals NOT FETCHED: the stopped event carried no threadId"),
+            "{shown}"
+        );
+
+        // Running: one line. No file: no debugger line at all.
+        let (shown, _) = run(
+            "running",
+            Some(serde_json::json!({"seq": 74, "writtenAtMs": written, "stopped": false})),
+        );
+        assert!(
+            shown.contains("debugger: not stopped (#74, written 29s ago)"),
+            "{shown}"
+        );
+        assert!(!shown.contains("STOPPED"), "{shown}");
+        let (shown, _) = run("none", None);
+        assert!(!shown.contains("debugger"), "{shown}");
     }
 }
