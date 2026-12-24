@@ -431,10 +431,10 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > in shared Rust**. Following works like the report's *Find variable* and is not context
 > data. Export never recompiles; the report page gathers items and the question is typed in chat.
 >
-> ### ⟶ THE 0.11.1 REBASE IS IN PROGRESS, on `hrw-rebase-0.11.1` — started 2026-12-23
+> ### ⟶ THE 0.11.1 REBASE IS DONE AND PUSHED, on `hrw-rebase-0.11.1` — 2026-12-23
 >
-> **Base: the `v0.11.1` tag**; `pre-0.11.1-rebase` tags the old tip (`hrw-rebase-0.11.0`, pushed and
-> untouched). Steps 0–11 are done and the gate is green; **nothing on the branch is pushed**. What 0.11.1 changed and what HRW had to follow is in
+> **Base: the `v0.11.1` tag**; `pre-0.11.1-rebase` tags the old tip. Steps 0–11 are done, the gate is green, and **the branch
+> was pushed on 2026-12-23**; the old branches were deleted and kept as `archive/<branch>` tags. What 0.11.1 changed and what HRW had to follow is in
 > `DECISIONS.md`, 2026-12-23 (night): 64-bit ids are JSON strings (read them with
 > `bridge::wide_id`), DefIds are content-derived, and the input-derivative selection route is
 > recorded. **Still open from 0.11.0: the System Modeler oracle** (Windows only until Wolfram's
@@ -448,7 +448,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > (approved outline; detail moved whole to `docs/architecture-reference.md`, `setup-windows.md`
 > and `long-runs.md`; `DECISIONS.md`, 2026-12-23 night). **The
 > rest of the cleanup is done too**: CLAUDE.md's rules keep each rule and its scope, and their old
-> text is verbatim in `DECISIONS.md`, 2026-12-23 night. **Queued next:** **(3)** push 0.11.1 when Doug says, then delete the old branches; **(4)** HCF
+> text is verbatim in `DECISIONS.md`, 2026-12-23 night. **Queued next:** HCF
 > integration (`docs/ideas.md` #101, #102).
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)

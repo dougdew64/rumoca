@@ -45,8 +45,8 @@ git checkout hrw-rebase-0.11.1
 ```
 
 **The working branch is `hrw-rebase-0.11.1`, not `hrw`** *(corrected 2026-11-16, and again
-2026-11-28 and 2026-12-23 for the 0.11.0 and 0.11.1 rebases)*. `hrw` is frozen at 2026-09-25, before the 0.10.4 rebase, and
-checking it out gives old code on an old Rumoca. `hrw-rebase-0.11.0` is the previous branch. See [Switching machines](#switching-machines) for what a pull does not bring.
+2026-11-28 and 2026-12-23 for the 0.11.0 and 0.11.1 rebases)*. The older branches (`hrw`, `hrw-rebase-0.10.0`, `-0.10.4`, `-0.11.0`, `dougs-docs`) were deleted
+on 2026-12-23 and survive as tags named `archive/<branch>`. See [Switching machines](#switching-machines) for what a pull does not bring.
 
 **Line endings are handled for you, but check if tests fail oddly.**
 [`../.gitattributes`](../.gitattributes) pins `eol=lf` for everything under `hrw/`, because
@@ -354,8 +354,8 @@ files there need `git add -f` to be tracked.
 
 **The routine: `git pull` (on `hrw-rebase-0.11.1`), then `cargo run -p hrw --example check_machine`.**
 **After a rebase the branch name changes, and a pull does not follow it:** a clone still on
-`hrw-rebase-0.11.0` needs `git fetch` then `git checkout hrw-rebase-0.11.1` once, before the
-routine applies. *(Added 2026-11-28.)*
+an old branch (such as `hrw-rebase-0.11.0`, deleted on GitHub 2026-12-23) needs `git fetch --prune`,
+`git checkout hrw-rebase-0.11.1` and `git branch -D <old branch>` once, before the routine applies. *(Added 2026-11-28.)*
 The checker verifies what a pull does not bring — the context hook's settings, a locked binary,
 the parsed-MSL cache, sleep settings — and session state travels in `CLAUDE.md`'s handoff box.
 

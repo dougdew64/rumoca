@@ -5,8 +5,9 @@ branch**, this workspace additionally hosts the **HRW observatory** — a GPUI a
 Rumoca compiler — as the workspace member **`hrw/`**.
 
 **The live branch is `hrw-rebase-0.11.1`** (the 0.11.1 rebase, since 2026-12-23;
-`hrw-rebase-0.11.0` is the previous one). "The `hrw` branch" below names the fork's line of work;
-the git branch literally called `hrw` is frozen before the 0.10.4 rebase. Switching machines:
+it is the only `hrw` branch left). "The `hrw` branch" below names the fork's line of work. The
+old branches were deleted on 2026-12-23 and kept as tags, `archive/<branch>` (for example
+`archive/hrw-rebase-0.11.0`), so the commits older documents cite stay reachable. Switching machines:
 `hrw/docs/setup-windows.md`, *Switching machines*.
 
 ## Where the instructions live
