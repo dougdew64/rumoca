@@ -450,8 +450,16 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > rest of the cleanup is done too**: CLAUDE.md's rules keep each rule and its scope, and their old
 > text is verbatim in `DECISIONS.md`, 2026-12-23 night. **HCF integration slices 1–3 are done**
 > (HCF's `hrw-project.toml`, `src/project.rs`; `DECISIONS.md`, 2026-12-23 night); **walks are committed in
-> `hrw/walks/`, and improved from the conversation only when Doug asks** (`DECISIONS.md`, 2026-12-24); next, with Doug:
-> #102.
+> `hrw/walks/`, and improved from the conversation only when Doug asks** (`DECISIONS.md`, 2026-12-24).
+>
+> **NOW (2026-12-24): DOUG IS LEARNING PARSE, AND PARSE ONLY, BEFORE ANY OTHER STAGE** (his choice).
+> Built that day: Parse's Summary as a table and a past-tense narrative (`src/parse_view.rs`, template
+> `docs/stage-narratives/parse.md`); **stage walks** (`WalkKind::Stage`, *Write a walk of Parse* on
+> the Summary, the guide's *Stage walks*), whose prose links Rumoca's code by `hrw://src` (checked);
+> Parse's *Compile unit* view; and **data-bound diagrams** (`src/diagram.rs`, kind `tree`). Do not
+> extend summaries or stage walks to other stages until Doug moves on. Next candidates, his call:
+> the token-strip and derivation diagrams (both need Rumoca instrumentation), and `ideas.md` #103
+> (a stop arms a breakpoint at its code); then #102.
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
 >
