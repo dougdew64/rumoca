@@ -1901,6 +1901,10 @@ struct UnitParse {
     /// The text the session stored differs from the text HRW handed it: Rumoca
     /// expanded an extension construct first.
     expanded: bool,
+    /// What the parser did with the file (`rumoca_phase_parse::parse_trace`): from this
+    /// call when it parsed, or, when the session kept its tree, from the parse that made
+    /// that tree (`WorkerState::parse_traces`).
+    trace: Option<std::sync::Arc<rumoca_phase_parse::parse_trace::ParseTrace>>,
 }
 
 /// Worker-thread-owned state: the persistent session and its loaded libraries.
@@ -1963,6 +1967,9 @@ pub struct WorkerState {
     /// What each `update_document` call of the last `register_specimen` did, in the
     /// order it made them: the file, whether it parsed, and how long it took.
     unit_parse: Vec<UnitParse>,
+    /// The trace of the parse that made each document's tree, by URI, so a file the
+    /// session keeps unparsed still shows how its tree was made.
+    parse_traces: HashMap<String, std::sync::Arc<rumoca_phase_parse::parse_trace::ParseTrace>>,
     /// Guard for the thread-local tracing subscriber. This is an RAII guard —
     /// while it exists (`Some`), the `TracingForwarder` subscriber is active on
     /// this thread. When dropped (set to `None`), the subscriber is deactivated.
@@ -2289,6 +2296,7 @@ impl WorkerState {
             library_documents: 0,
             library_loads: Vec::new(),
             unit_parse: Vec::new(),
+            parse_traces: HashMap::new(),
             tracing_guard: None,
         }
     }
@@ -2958,11 +2966,22 @@ impl WorkerState {
     /// One `update_document` call, and what it did: whether the session's revision
     /// moved (Rumoca parsed), how long it took, and whether the text it stored is the
     /// text it was given. Observation only: the call is the one registration makes.
+    ///
+    /// **The call runs inside a parse-capture scope** (`parse_trace::capture`), so the
+    /// parse it makes is recorded as it happens: the session's own parse, not a second.
+    /// The first trace is of the file's text; any after it are the parser's recovery
+    /// passes over patched text (a file with errors), which are not the file.
     fn update_and_observe(&mut self, uri: &str, text: &str) -> UnitParse {
         let before = self.session.revision();
         let started = std::time::Instant::now();
-        self.session.update_document(uri, text);
+        let ((), traces) = rumoca_phase_parse::parse_trace::capture(|| {
+            self.session.update_document(uri, text);
+        });
         let micros = u64::try_from(started.elapsed().as_micros()).unwrap_or(u64::MAX);
+        if let Some(first) = traces.into_iter().next() {
+            self.parse_traces
+                .insert(uri.to_owned(), std::sync::Arc::new(first));
+        }
         let expanded = self
             .session
             .get_document(uri)
@@ -2972,6 +2991,7 @@ impl WorkerState {
             parsed: self.session.revision() != before,
             micros,
             expanded,
+            trace: self.parse_traces.get(uri).cloned(),
         }
     }
 
@@ -2989,6 +3009,8 @@ impl WorkerState {
                 parsed: false,
                 micros: 0,
                 expanded: false,
+                // Parsed with its library, outside any capture: no trace.
+                trace: None,
             }]
         };
         let files = observed
@@ -3009,6 +3031,7 @@ impl WorkerState {
                 // The tree itself, for the compile unit's view (`parse_view::unit_tree`):
                 // the session's own, as the Parse stage's is.
                 facts.tree = serde_json::to_value(doc.best_effort()).unwrap_or_default();
+                facts.trace = seen.trace.clone();
                 Some(facts)
             })
             .collect();

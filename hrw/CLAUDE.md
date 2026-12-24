@@ -457,9 +457,10 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > `docs/stage-narratives/parse.md`); **stage walks** (`WalkKind::Stage`, *Write a walk of Parse* on
 > the Summary, the guide's *Stage walks*), whose prose links Rumoca's code by `hrw://src` (checked);
 > Parse's *Compile unit* view; and **data-bound diagrams** (`src/diagram.rs`, kind `tree`). Do not
-> extend summaries or stage walks to other stages until Doug moves on. Next candidates, his call:
-> the token-strip and derivation diagrams (both need Rumoca instrumentation), and `ideas.md` #103
-> (a stop arms a breakpoint at its code); then #102.
+> extend summaries or stage walks to other stages until Doug moves on. **Also built that day**:
+> Rumoca's parse-capture scope (`rumoca_phase_parse::parse_trace`, the real parse observed
+> untrimmed), the `tokens` and `derivation` diagrams drawn from it, and walk breakpoints
+> (`hrw://breakpoint/src/…`, `ideas.md` #103 delivered). Next, his call; then #102.
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
 >

@@ -1061,6 +1061,19 @@ fn parse_facts_say_which_files_were_parsed_on_this_compile() {
     assert_eq!(parts.lines, 8);
     assert!(!parts.expanded && parts.errors == 0);
 
+    // **Each file carries what the parser did with it on this compile** (the capture
+    // scope around registration's own `update_document`): its tokens are its text,
+    // exactly, and its rules begin at the grammar's start.
+    let trace = first.files[0]
+        .trace
+        .as_ref()
+        .expect("a trace of the real parse");
+    let joined: String = trace.tokens.iter().map(|t| t.text.as_str()).collect();
+    assert_eq!(joined, "model Top\n  Parts.Decay d;\nend Top;\n");
+    assert!(trace.succeeded);
+    assert_eq!(trace.rules[1].rule, "stored_definition");
+    assert!(first.files[1].trace.is_some(), "the neighbour's too");
+
     let second = facts(&mut w);
     assert!(
         second.files[0].parsed_now,
@@ -1070,6 +1083,8 @@ fn parse_facts_say_which_files_were_parsed_on_this_compile() {
         !second.files[1].parsed_now,
         "the neighbour's unchanged text was kept: {second:?}"
     );
+    // A kept file shows the parse that made the tree the session kept.
+    assert_eq!(second.files[1].trace, first.files[1].trace);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -10916,6 +10931,12 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "session.revision(",
             "not a phase: the session's revision counter, read around registration's own \
              `update_document` calls to see whether Rumoca parsed (Parse's Summary)",
+        ),
+        (
+            "src/worker.rs",
+            "rumoca_phase_parse::parse_trace::capture(",
+            "not a phase: a capture scope around registration's own `update_document`, \
+             recording the session's parse as it runs (the token and derivation diagrams)",
         ),
         (
             "src/source_tokens.rs",

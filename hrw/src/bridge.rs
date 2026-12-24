@@ -793,9 +793,35 @@ pub fn traced_source_path(file: &str) -> std::io::Result<std::path::PathBuf> {
 /// breakpoint when the specimen *changes*, so a link carrying one could tear
 /// down the live-trace anchor as a side effect of arming something else.
 pub fn arm_source_breakpoint(file: &str, line: usize) -> std::io::Result<()> {
+    let path = traced_source_path(file)?;
+    write_breakpoint_request(&path, line)
+}
+
+/// **Where a breakpoint in the code goes** (`hrw://breakpoint/src/<path>#<symbol>`,
+/// `docs/ideas.md` #103): the file, canonical, and the line the symbol is defined on.
+/// Only a Rust file under the workspace with the symbol defined in it, resolved as
+/// [`resolve_source`] resolves an `hrw://src` link, so a link cannot point the debugger
+/// anywhere else. A breakpoint on a function's `fn` line stops as the function is entered.
+pub fn resolve_breakpoint(target: &str) -> Option<(PathBuf, usize)> {
+    let found = resolve_source(target)?;
+    let rust = found.path.extension().is_some_and(|e| e == "rs");
+    let line = found.line?;
+    let path = fs::canonicalize(&found.path).ok()?;
+    #[cfg(windows)]
+    let path = strip_windows_prefix(&path);
+    rust.then_some((path, line))
+}
+
+/// Arm a breakpoint at `path:line`, a place [`resolve_breakpoint`] found. Add-only, as
+/// [`arm_source_breakpoint`] is, and through the same request file.
+pub fn arm_breakpoint_at(path: &Path, line: usize) -> std::io::Result<()> {
+    write_breakpoint_request(path, line)
+}
+
+/// The request the bridge extension arms from (`vscode-extension/src/extension.ts`).
+fn write_breakpoint_request(path: &Path, line: usize) -> std::io::Result<()> {
     // A stale ack must not be mistaken for this request's reply.
     let _ = fs::remove_file(BREAKPOINT_ACK_FILE);
-    let path = traced_source_path(file)?;
     let request = json!({
         "version": 1,
         "breakpoints": [{ "path": path.display().to_string(), "line": line }]

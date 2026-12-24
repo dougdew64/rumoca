@@ -3220,20 +3220,6 @@ neither comes from Claude's recall. A cross-level explanation is only as good as
 and it is the most persuasive kind, so it is the one that most needs the check (charter
 Decisions 7 and 21). Shapes the HCF work of #101, after the 0.11.1 rebase.
 
-## 103. A stage walk's stop arms a debugger breakpoint at the code it describes — RAISED 2026-12-24 by Doug
-
-*"I LOVE your idea to arm debugger breakpoints! Let's ensure that we do not forget to build that
-later."* A stage walk (first Parse's, 2026-12-24) pairs each stop in the window with the Rumoca
-code that produced it, reached by an `hrw://src` link. The next step: a stop can also arm a
-breakpoint at that code, so stepping the walk and stepping Rumoca in the debugger while the model
-compiles become one activity — step 2 of the learning plan Doug set on 2026-12-23 (read Rust, then
-step through code). The pieces exist: `hrw://breakpoint/<anchor>` (`links::HrwLink::ArmBreakpoint`,
-add-only, `bridge::arm_source_breakpoint`) arms a breakpoint by a named anchor resolved at click
-time, and the extension reports whether it armed (`live_debug::BreakpointAck`). What is missing:
-anchors for Parse's code (today's live in `matching_ledger`), a walk field or link for them, the
-writing guide's rule for when a stop arms one, and a check that every anchor resolves. Build it
-once the Parse stage walk has been used.
-
 ---
 
 # Delivered and closed
@@ -3304,6 +3290,7 @@ each keeps one line saying what it was and where it landed; the reasoning is in 
 | **#94** | A living "How Rumoca Works" guide in VS Code | superseded 2026-12-23 | by walks (Doug's ruling): the guide's two chapters were never read and were deleted with `src/guide.rs`; walks do its job and are used |
 | **#41** | Claude's teaching database — infrastructure for answering Doug's questions | obsolete 2026-12-23 | stages A–C landed (`docs/provenance.md`, `doc_citations`); its subject, `docs/compiler-phases/`, and the question ledger were deleted |
 | **#89** | Three stations `connect-expansion` owes | obsolete 2026-12-23 | the labs were deleted; the specimen needs (a redundant or reversed `connect`) remain good walk material |
+| **#103** | A stage walk's stop arms a breakpoint at the code it describes | 2026-12-24 | `hrw://breakpoint/src/<file>#<symbol>` (`links::HrwLink::ArmBreakpointInCode`, `bridge::resolve_breakpoint`), checked in walk prose; armed by the window and by the report through the extension |
 
 **Not listed here, and deliberately:**
 

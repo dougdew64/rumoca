@@ -132,7 +132,16 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
   A path that does not resolve, or a diagram of more than 60 boxes, refuses the walk: start
   deeper, or lower `depth`. A diagram leaves out positions and empty, null or false fields,
   and draws a token as its text; say nothing about what it leaves out as if it were absent
-  from the tree.
+  from the tree. Two more kinds, on a `parse` stop, are drawn from the parser's own record of
+  this compile (`.parse_traces`): `{ "kind": "tokens", "line": 101 }`, every token the scanner
+  made on that line (whitespace faint, since the parser skips it), and
+  `{ "kind": "derivation", "line": 101, "rule": "component_clause" }`, the grammar rules the
+  parser applied to the first `component_clause` on that line, down to its tokens. Both take
+  `file` for another file of the compile unit.
+- `[[hrw://breakpoint/src/crates/rumoca-phase-parse/src/elements.rs#process_component_clause |
+  process_component_clause]]` offers a **breakpoint** at that function: one click arms it, and
+  it stops there when the code next runs under the debugger (*Debug HRW (GPUI window)*, then a
+  compile). Only a Rust function in the repository; the check refuses anything else.
 - **No `t_end`.** The walk is about the run in `report.json`.
 - `text` is what to look at; `why` is the mathematics behind it, shown beneath, open.
 - `story` (optional) is what the system is doing, from the model's project, shown above `text`
@@ -265,6 +274,15 @@ Rules particular to a stage walk:
 - **Use diagrams where a structure is the point**: the AST node a declaration became, and an
   expression's tree, where precedence is nesting (`k_rise`'s binding). A diagram is of a
   small subtree; a whole class is too big to read.
+- **Show the scanner and the parser at work on the same declaration**: a `tokens` diagram of
+  its line, where tokens are the concept, then a `derivation` of its rule, where LL(k) and
+  recursive descent are (the derivation is the parser's descent, top-down, and a folded chain
+  is the expression grammar's levels of precedence), then a `tree` of the AST node it became.
+  Read `modelica.par` for the rules the derivation names.
+- **Offer a breakpoint where a stop's code can be stepped through** (`docs/ideas.md` #103): at
+  the function that does what the stop explains (`update_document`, `parse_to_syntax`,
+  `process_component_clause`), and say in the prose what Doug will see when it stops. One or
+  two in a walk, where stepping teaches more than reading.
 - **How the libraries' trees were got is in the Summary** (`.parse_view.libraries` and the
   narrative's first paragraph): from Rumoca's on-disk cache, parsed, or reused from an earlier
   load in the same run of HRW. Say which, as the Summary does.

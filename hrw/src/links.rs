@@ -160,6 +160,13 @@ pub enum HrwLink {
     /// **Add-only** (`bridge::arm_source_breakpoint`): `docs/ideas.md` #74 makes
     /// removal a one-way door, so a toggle would break the next click.
     ArmBreakpoint(String),
+    /// `hrw://breakpoint/src/<path>#<symbol>` — **arm a breakpoint at a function in
+    /// Rumoca's or HRW's code** (`docs/ideas.md` #103, 2026-12-24): a walk stop's way to
+    /// let Doug step through the code it describes. Resolved like `hrw://src`
+    /// ([`crate::bridge::resolve_breakpoint`]): a Rust file under the workspace and a
+    /// symbol defined in it, whose line the breakpoint goes on. Add-only, as
+    /// [`Self::ArmBreakpoint`] is.
+    ArmBreakpointInCode(String),
     /// `hrw://load/<Specimen>` — load and compile a specimen by name.
     LoadSpecimen(String),
     /// `hrw://stage/<Stage>[/<SubView>]` — switch to a stage tab, optionally to a
@@ -502,7 +509,7 @@ impl HrwLink {
             // may well want the breakpoints in place *before* loading a specimen, which
             // is exactly what `matching-live.md` warns them not to do the other way
             // round.
-            Self::ArmBreakpoint(_) => false,
+            Self::ArmBreakpoint(_) | Self::ArmBreakpointInCode(_) => false,
             // A floating window is **chrome**: Settings, Using HRW and About say nothing
             // about a model and are reachable from the menu with nothing loaded. Making
             // one need a specimen would reproduce 2026-08-31 exactly — a notice about
@@ -581,6 +588,7 @@ impl HrwLink {
             Self::OpenSource(target) => format!("src/{target}"),
             Self::OpenInSystemModeler(name) => format!("systemmodeler/{name}"),
             Self::ArmBreakpoint(name) => format!("breakpoint/{name}"),
+            Self::ArmBreakpointInCode(target) => format!("breakpoint/src/{target}"),
             Self::OpenWindow(w) => format!("window/{}", w.slug()),
         }
     }
@@ -646,6 +654,11 @@ pub fn parse_hrw_link(url: &str) -> Option<HrwLink> {
         // **Validated here, not at dispatch.** An unknown anchor failing to
         // parse is what puts `fixture_lab_links_all_resolve` in front of it, so
         // a renamed anchor breaks the suite instead of a run.
+        // A breakpoint in the code, by path and symbol (resolved at use, and by the walk
+        // check before a walk can carry one).
+        ["breakpoint", "src", rest @ ..] if !rest.is_empty() => {
+            Some(HrwLink::ArmBreakpointInCode(rest.join("/")))
+        }
         ["breakpoint", name] if crate::matching_ledger::anchor_by_name(name).is_some() => {
             Some(HrwLink::ArmBreakpoint((*name).to_owned()))
         }
@@ -801,6 +814,20 @@ pub fn carry_outside(
                 Err(e) => format!("could not arm {file}:{line}: {e}"),
             },
             None => format!("no breakpoint anchor named {name}"),
+        }),
+        HrwLink::ArmBreakpointInCode(target) => Some(match bridge::resolve_breakpoint(target) {
+            Some((path, line)) => match bridge::arm_breakpoint_at(&path, line) {
+                Ok(()) => format!(
+                    "asked the bridge for a breakpoint at {}:{line}; it stops there when this \
+                     code next runs under the debugger",
+                    path.display()
+                ),
+                Err(e) => format!("could not arm {}:{line}: {e}", path.display()),
+            },
+            None => format!(
+                "cannot arm {target} \u{2014} it must be a Rust file under the workspace, with \
+                 the `#symbol` defined in it"
+            ),
         }),
         _ => return None,
     })

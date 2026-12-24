@@ -56,6 +56,8 @@ pub enum BoxKind {
     Leaf,
     /// A node whose children were not drawn, because the diagram stops at its depth.
     Cut,
+    /// A token the parser skips: whitespace or a comment.
+    Skipped,
 }
 
 impl BoxKind {
@@ -64,6 +66,7 @@ impl BoxKind {
             BoxKind::Branch => "branch",
             BoxKind::Leaf => "leaf",
             BoxKind::Cut => "cut",
+            BoxKind::Skipped => "skipped",
         }
     }
 }
@@ -306,8 +309,13 @@ impl Diagram {
                  panel can show: start it deeper in the tree, or give it a smaller `depth`"
             ));
         }
+        Ok(Self::laid_out(&root, TREE_RULES))
+    }
+
+    /// Lay out a built tree of nodes, top-down, with `caption` under it.
+    fn laid_out(root: &Node, caption: &str) -> Self {
         let mut rows = Vec::new();
-        row_heights(&root, 0, &mut rows);
+        row_heights(root, 0, &mut rows);
         let mut tops = Vec::with_capacity(rows.len());
         let mut y = 0.0;
         for h in &rows {
@@ -315,14 +323,96 @@ impl Diagram {
             y += h + GAP_Y;
         }
         let mut out = Diagram {
-            width: subtree_width(&root),
+            width: subtree_width(root),
             height: y - GAP_Y,
             boxes: Vec::new(),
             lines: Vec::new(),
-            caption: TREE_RULES.to_owned(),
+            caption: caption.to_owned(),
         };
-        place(&root, 0.0, 0, &tops, &mut out);
-        Ok(out)
+        place(root, 0.0, 0, &tops, &mut out);
+        out
+    }
+
+    /// **One line's tokens, as the scanner made them** (`kind: "tokens"`): every token
+    /// on line `line` of a file's parse trace (`parse_view::traces_json`), in order, a box
+    /// each with its text and the grammar's name for its kind. Whitespace and comments
+    /// are drawn faint: the scanner made them and the parser skipped them.
+    pub fn tokens(trace: &Value, line: u64) -> Result<Self, String> {
+        let tokens = trace_tokens(trace)?;
+        let on_line: Vec<&TraceToken> = tokens
+            .iter()
+            .filter(|t| t.line == line && t.kind != "Newline")
+            .collect();
+        if on_line.is_empty() {
+            return Err(format!("no token starts on line {line}"));
+        }
+        if on_line.len() + 1 > MAX_BOXES {
+            return Err(format!(
+                "line {line} has {} tokens, more than a diagram can show",
+                on_line.len()
+            ));
+        }
+        let root = Node {
+            lines: vec![format!("line {line}")],
+            kind: BoxKind::Branch,
+            children: on_line
+                .iter()
+                .map(|t| Node {
+                    lines: vec![shown_text(&t.text), t.kind_label()],
+                    kind: if t.skipped {
+                        BoxKind::Skipped
+                    } else {
+                        BoxKind::Leaf
+                    },
+                    children: Vec::new(),
+                })
+                .collect(),
+        };
+        Ok(Self::laid_out(&root, TOKENS_RULES))
+    }
+
+    /// **The rules the parser applied to one construct** (`kind: "derivation"`): the first
+    /// application of `rule` whose first token is on line `line`, and every rule beneath it
+    /// down to the tokens, `depth` levels deep. A chain of rules each with a single part is
+    /// one box naming the chain; rules that matched nothing, whitespace and comments are
+    /// left out ([`DERIVATION_RULES`]).
+    pub fn derivation(trace: &Value, line: u64, rule: &str, depth: usize) -> Result<Self, String> {
+        if depth > MAX_DERIVATION_DEPTH {
+            return Err(format!(
+                "a derivation goes at most {MAX_DERIVATION_DEPTH} levels deep, and this asks \
+                 for {depth}"
+            ));
+        }
+        let tokens = trace_tokens(trace)?;
+        let rules = trace_rules(trace)?;
+        let first_word = |r: &TraceRule| {
+            let (a, b) = r.span?;
+            (a..=b).find(|i| tokens.get(*i).is_some_and(|t| !t.skipped))
+        };
+        let start = rules
+            .iter()
+            .position(|r| r.name == rule && first_word(r).is_some_and(|i| tokens[i].line == line))
+            .ok_or_else(|| format!("no `{rule}` begins on line {line} in the parser's trace"))?;
+        let mut children = vec![Vec::new(); rules.len()];
+        for (i, r) in rules.iter().enumerate() {
+            if let Some(parent) = r.parent.filter(|p| *p < rules.len()) {
+                children[parent].push(i);
+            }
+        }
+        let tree = Derivation {
+            tokens: &tokens,
+            rules: &rules,
+            children: &children,
+        };
+        let mut count = 0;
+        let root = tree.node(start, depth, &mut count);
+        if count > MAX_BOXES {
+            return Err(format!(
+                "this derivation would draw {count} boxes, more than the {MAX_BOXES} a walk's \
+                 panel can show: choose a smaller rule, or a smaller `depth`"
+            ));
+        }
+        Ok(Self::laid_out(&root, DERIVATION_RULES))
     }
 
     /// The form the window reads back.
@@ -381,6 +471,206 @@ impl Diagram {
         }
         svg.push_str("</svg>");
         svg
+    }
+}
+
+/// What a token diagram shows, said under it.
+pub const TOKENS_RULES: &str = "Every token the scanner made on this line, in order, from the \
+     parser's own record of this compile. Faint boxes are whitespace and comments: tokens the \
+     parser skips. A kind parol named after its regular expression is cut short, with its \
+     number in the grammar's terminal list.";
+
+/// What a derivation leaves out, said under it.
+pub const DERIVATION_RULES: &str = "The grammar rules Rumoca's parser applied, from its own \
+     record of this compile: each box a rule, each leaf a token it matched. A box naming several \
+     rules is a chain of rules each with a single part. Rules that matched nothing (absent \
+     optional parts), whitespace and comments are left out.";
+
+/// How deep a derivation goes when the walk does not say.
+pub const DEFAULT_DERIVATION_DEPTH: usize = 12;
+
+/// The deepest a walk may ask a derivation to go.
+pub const MAX_DERIVATION_DEPTH: usize = 24;
+
+/// A token of a trace, read back from `parse_view::traces_json`.
+struct TraceToken {
+    text: String,
+    kind: String,
+    kind_index: u64,
+    line: u64,
+    skipped: bool,
+}
+
+/// The longest kind name a box shows whole.
+const KIND_NAME: usize = 16;
+
+impl TraceToken {
+    /// **The token's kind, as a box shows it.** parol names a terminal the grammar
+    /// defines only by a regular expression after the expression itself (the identifier
+    /// is `LBracketUnderscoreAMinusZa…`), so a long name is cut short and the kind's
+    /// number added, which the grammar's terminal list gives (`TERMINAL_NAMES`). Nothing
+    /// is renamed.
+    fn kind_label(&self) -> String {
+        if self.kind.chars().count() <= KIND_NAME {
+            return self.kind.clone();
+        }
+        let short: String = self.kind.chars().take(KIND_NAME - 2).collect();
+        format!("{short}\u{2026} #{}", self.kind_index)
+    }
+}
+
+/// A rule node of a trace, read back from `parse_view::traces_json`.
+struct TraceRule {
+    name: String,
+    parent: Option<usize>,
+    span: Option<(usize, usize)>,
+}
+
+fn trace_tokens(trace: &Value) -> Result<Vec<TraceToken>, String> {
+    let tokens = trace["tokens"]
+        .as_array()
+        .ok_or("the parser's trace has no tokens")?;
+    Ok(tokens
+        .iter()
+        .map(|t| TraceToken {
+            text: t[0].as_str().unwrap_or_default().to_owned(),
+            kind: t[1].as_str().unwrap_or_default().to_owned(),
+            kind_index: t[5].as_u64().unwrap_or_default(),
+            line: t[2].as_u64().unwrap_or_default(),
+            skipped: t[4].as_bool().unwrap_or_default(),
+        })
+        .collect())
+}
+
+fn trace_rules(trace: &Value) -> Result<Vec<TraceRule>, String> {
+    let rules = trace["rules"]
+        .as_array()
+        .ok_or("the parser's trace has no rules")?;
+    let index = |v: &Value| v.as_u64().and_then(|n| usize::try_from(n).ok());
+    Ok(rules
+        .iter()
+        .map(|r| TraceRule {
+            name: r[0].as_str().unwrap_or_default().to_owned(),
+            parent: index(&r[1]),
+            span: index(&r[2]).zip(index(&r[3])),
+        })
+        .collect())
+}
+
+/// A token's text for its box: whitespace as `␣`, a long comment cut short with `…`.
+fn shown_text(text: &str) -> String {
+    if !text.is_empty() && text.chars().all(char::is_whitespace) {
+        return "\u{2423}".repeat(text.chars().count().min(8));
+    }
+    let short: String = text.chars().take(30).collect();
+    if short.len() < text.len() {
+        format!("{short}\u{2026}")
+    } else {
+        text.to_owned()
+    }
+}
+
+/// A trace's rules and tokens, with each rule's children, for building a derivation.
+struct Derivation<'a> {
+    tokens: &'a [TraceToken],
+    rules: &'a [TraceRule],
+    children: &'a [Vec<usize>],
+}
+
+/// One part of a rule as drawn: a rule beneath it, or a token it matched itself.
+enum Part {
+    Rule(usize),
+    Token(usize),
+}
+
+impl Derivation<'_> {
+    /// The tokens of a rule that are words of the language (not skipped).
+    fn words(&self, rule: usize) -> Vec<usize> {
+        let Some((a, b)) = self.rules[rule].span else {
+            return Vec::new();
+        };
+        (a..=b)
+            .filter(|i| self.tokens.get(*i).is_some_and(|t| !t.skipped))
+            .collect()
+    }
+
+    /// A rule's visible parts, in the order of the text: its child rules that matched a
+    /// word, and the words it matched itself (those in no child's span).
+    fn parts(&self, rule: usize) -> Vec<Part> {
+        let mut parts: Vec<(usize, Part)> = Vec::new();
+        let mut covered = std::collections::HashSet::new();
+        for &child in &self.children[rule] {
+            let words = self.words(child);
+            if let Some(first) = words.first() {
+                parts.push((*first, Part::Rule(child)));
+                covered.extend(words);
+            }
+        }
+        for word in self.words(rule) {
+            if !covered.contains(&word) {
+                parts.push((word, Part::Token(word)));
+            }
+        }
+        parts.sort_by_key(|(at, _)| *at);
+        parts.into_iter().map(|(_, part)| part).collect()
+    }
+
+    /// The node for `rule`, `depth` levels still to draw: a chain of single-part rules
+    /// folded into one box, then its parts.
+    fn node(&self, rule: usize, depth: usize, count: &mut usize) -> Node {
+        *count += 1;
+        let mut chain = vec![rule];
+        let mut parts = self.parts(rule);
+        while let [Part::Rule(only)] = parts.as_slice() {
+            let only = *only;
+            chain.push(only);
+            parts = self.parts(only);
+        }
+        let name = |r: usize| self.rules[r].name.clone();
+        let lines = match chain.as_slice() {
+            [one] => vec![name(*one)],
+            [a, b] => vec![name(*a), name(*b)],
+            [a, .., z] => vec![
+                name(*a),
+                match chain.len() - 2 {
+                    1 => "\u{22ee} 1 more rule".to_owned(),
+                    n => format!("\u{22ee} {n} more rules"),
+                },
+                name(*z),
+            ],
+            [] => Vec::new(),
+        };
+        if depth == 0 && !parts.is_empty() {
+            let mut lines = lines;
+            lines.push(format!("\u{25b8} {} parts not drawn", parts.len()));
+            return Node {
+                lines,
+                kind: BoxKind::Cut,
+                children: Vec::new(),
+            };
+        }
+        let children = parts
+            .into_iter()
+            .map(|part| match part {
+                Part::Rule(r) => self.node(r, depth - 1, count),
+                Part::Token(t) => {
+                    *count += 1;
+                    Node {
+                        lines: vec![
+                            shown_text(&self.tokens[t].text),
+                            self.tokens[t].kind_label(),
+                        ],
+                        kind: BoxKind::Leaf,
+                        children: Vec::new(),
+                    }
+                }
+            })
+            .collect();
+        Node {
+            lines,
+            kind: BoxKind::Branch,
+            children,
+        }
     }
 }
 
@@ -463,6 +753,65 @@ mod tests {
         let refused = Diagram::tree("many", &wide, 2).unwrap_err();
         assert!(refused.contains("101 boxes"), "{refused}");
         assert!(Diagram::tree("x", &wide, MAX_DEPTH + 1).is_err());
+    }
+
+    /// A real trace of a small file, as the page carries it.
+    fn traced(source: &str) -> Value {
+        let (_, traces) = rumoca_phase_parse::parse_trace::capture(|| {
+            rumoca_phase_parse::parse_to_ast(source, "M.mo")
+        });
+        let t = &traces[0];
+        json!({
+            "tokens": t.tokens.iter().map(|k| json!([k.text, k.kind, k.line, k.column, k.skipped, k.kind_index])).collect::<Vec<_>>(),
+            "rules": t.rules.iter().map(|r| {
+                let (a, b) = r.tokens.map_or((None, None), |(a, b)| (Some(a), Some(b)));
+                json!([r.rule, r.parent, a, b])
+            }).collect::<Vec<_>>(),
+        })
+    }
+
+    /// **A token strip is every token on the line**, punctuation and whitespace too,
+    /// each with the grammar's name for its kind; the skipped ones are marked.
+    #[test]
+    fn a_token_strip_shows_every_token_on_the_line() {
+        let trace = traced("model M\n  Real x(start = 1);\nend M;\n");
+        let d = Diagram::tokens(&trace, 2).expect("a strip");
+        let texts: Vec<String> = d.boxes.iter().skip(1).map(|b| b.lines.join(" ")).collect();
+        assert_eq!(texts[0], "\u{2423}\u{2423} Whitespace");
+        assert!(texts.contains(&"( LParen".to_owned()), "{texts:?}");
+        assert!(texts.contains(&"; Semicolon".to_owned()), "{texts:?}");
+        assert_eq!(d.boxes[1].kind, BoxKind::Skipped);
+        assert!(Diagram::tokens(&trace, 9).is_err(), "no line 9");
+        // The identifier's kind, which parol named after its regular expression, is cut
+        // short with its number.
+        let real = texts.iter().find(|t| t.starts_with("Real ")).expect("Real");
+        assert!(real.ends_with("#64"), "{real}");
+    }
+
+    /// **A derivation is the rules the parser applied**, down to the tokens: the clause's
+    /// rule at the top, the declaration's words at the leaves, chains folded and absent
+    /// optional parts left out.
+    #[test]
+    fn a_derivation_shows_the_rules_down_to_the_tokens() {
+        let trace = traced("model M\n  Real x(start = 1);\nend M;\n");
+        let d = Diagram::derivation(&trace, 2, "component_clause", 20).expect("a derivation");
+        assert_eq!(d.boxes[0].lines[0], "component_clause");
+        let leaves: Vec<String> = d
+            .boxes
+            .iter()
+            .filter(|b| b.kind == BoxKind::Leaf)
+            .map(|b| b.lines[0].clone())
+            .collect();
+        assert_eq!(leaves, ["Real", "x", "(", "start", "=", "1", ")"]);
+        assert!(
+            d.boxes
+                .iter()
+                .any(|b| b.lines.iter().any(|l| l.contains(" more rule"))),
+            "a chain is folded"
+        );
+        assert!(Diagram::derivation(&trace, 1, "component_clause", 20).is_err());
+        let shallow = Diagram::derivation(&trace, 2, "component_clause", 1).expect("cut");
+        assert!(shallow.boxes.iter().any(|b| b.kind == BoxKind::Cut));
     }
 
     /// The SVG carries every box and line, its text escaped.

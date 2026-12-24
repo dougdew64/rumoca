@@ -38,7 +38,7 @@ give about this stage, and where Rumoca cannot give one yet, the answer is to in
 | top-level classes of every file | the Parse tree | dropped from the table for width; the narrative names the opened file's, and every file's tree is in Parse's *Compile unit* view (2026-12-24) |
 | expressions, AST nodes, deepest nesting | the Parse tree | computable |
 | comments, annotations | the Parse tree | to check |
-| tokens | the lexer | instrumenting Rumoca |
+| tokens | the lexer | counted nowhere yet; every token is in the parser's trace (`rumoca_phase_parse::parse_trace`, 2026-12-24), which the token and derivation diagrams draw |
 | time of the parse alone, without expansion and bookkeeping | inside `update_document` | instrumenting Rumoca |
 | which library classes the model uses | Resolve's bindings | Resolve's data |
 

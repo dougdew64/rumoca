@@ -104,6 +104,11 @@ pub struct FileFacts {
     /// and the only view of the others' (`unit_tree`).
     #[serde(default)]
     pub tree: Value,
+    /// What the parser did with the file, token by token and rule by rule
+    /// (`rumoca_phase_parse::parse_trace`), for the token and derivation diagrams;
+    /// `None` for a library model's file, parsed with its library.
+    #[serde(skip)]
+    pub trace: Option<std::sync::Arc<rumoca_phase_parse::parse_trace::ParseTrace>>,
 }
 
 /// What a file's tree holds, counted over every class in it, nested ones included.
@@ -460,6 +465,7 @@ impl ParseView {
             f.path = relative.to_string_lossy().replace('\\', "/");
             // The view draws no tree; `unit_tree` takes them from the facts.
             f.tree = Value::Null;
+            f.trace = None;
         }
         let opened = shown.files.first()?;
         Some(Self {
@@ -664,6 +670,38 @@ fn libraries_line(facts: &ParseFacts) -> String {
         plural(facts.library_documents, "file", "files"),
         library_roots(facts).join(", ")
     )
+}
+
+/// **What the parser did with each file, for the diagrams** (`crate::diagram`): one entry
+/// per file that has a trace, keyed as [`unit_tree`] keys them. Compact, as arrays, since a
+/// file of a few hundred lines has thousands of tokens and tens of thousands of rule nodes:
+///
+/// - `tokens`: `[text, kind, line, column, skipped, kind_index]` each;
+/// - `rules`: `[rule, parent, first, last]` each, `parent`, `first` and `last` indices or
+///   `null`, in the order the parser opened them; the first is parol's unnamed root.
+pub fn traces_json(view: &ParseView, facts: &ParseFacts) -> Value {
+    let mut out = serde_json::Map::new();
+    for (shown, file) in view.files.iter().zip(&facts.files) {
+        let Some(trace) = &file.trace else { continue };
+        let tokens: Vec<Value> = trace
+            .tokens
+            .iter()
+            .map(|t| json!([t.text, t.kind, t.line, t.column, t.skipped, t.kind_index]))
+            .collect();
+        let rules: Vec<Value> = trace
+            .rules
+            .iter()
+            .map(|r| {
+                let (first, last) = r.tokens.map_or((None, None), |(a, b)| (Some(a), Some(b)));
+                json!([r.rule, r.parent, first, last])
+            })
+            .collect();
+        out.insert(
+            shown.path.clone(),
+            json!({ "tokens": tokens, "rules": rules, "succeeded": trace.succeeded }),
+        );
+    }
+    Value::Object(out)
 }
 
 /// **The compile unit's trees, for its view**: one entry per file, keyed by the path the

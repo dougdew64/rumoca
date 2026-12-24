@@ -633,6 +633,15 @@ pub fn render(
                 }),
                 crate::compile_report::inline_marks(&escape(text))
             ),
+            // Armed by the extension (`arm-breakpoint`), under the repository.
+            Link::Breakpoint {
+                text, path, line, ..
+            } => format!(
+                "<a class=\"walk-break\" href=\"#\" data-file=\"{}\" data-line=\"{line}\" title=\"Arm a breakpoint at {}, line {line}\">\u{23fa} {}</a>",
+                escape(path),
+                escape(path),
+                crate::compile_report::inline_marks(&escape(text))
+            ),
         };
         html = html.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
     }
@@ -660,6 +669,12 @@ pub enum Target {
         path: String,
         line: Option<usize>,
     },
+    /// `hrw://breakpoint/src/<file>#<symbol>`: a breakpoint at that line of a Rust file,
+    /// armed when clicked (`docs/ideas.md` #103).
+    Breakpoint {
+        path: String,
+        line: usize,
+    },
 }
 
 /// What finds a link's target, or says why there is none: the report's data and the
@@ -683,6 +698,13 @@ enum Link {
         text: String,
         path: String,
         line: Option<usize>,
+    },
+    /// `[[hrw://breakpoint/src/… | text]]`: a breakpoint to arm there.
+    Breakpoint {
+        url: String,
+        text: String,
+        path: String,
+        line: usize,
     },
 }
 
@@ -713,6 +735,7 @@ pub fn render_markdown(
             Link::Place { url, text, .. } | Link::Code { url, text, .. } => {
                 format!("[{text}]({url})")
             }
+            Link::Breakpoint { url, text, .. } => format!("[\u{23fa} {text}]({url})"),
         };
         markdown = markdown.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
     }
@@ -844,6 +867,12 @@ fn resolve(
                 links.push(match target {
                     Target::Place(place) => Link::Place { url, text, place },
                     Target::Code { path, line } => Link::Code {
+                        url,
+                        text,
+                        path,
+                        line,
+                    },
+                    Target::Breakpoint { path, line } => Link::Breakpoint {
                         url,
                         text,
                         path,

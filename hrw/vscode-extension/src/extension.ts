@@ -46,6 +46,7 @@ import {
     isModelicaFile,
     itemsRecord,
     openAck,
+    breakpointTarget,
     modelFolderOf,
     openFileTarget,
     parseOpenRequest,
@@ -950,6 +951,13 @@ function adoptPanel(
         );
         if (target) {
             void openFileInEditor(target, output);
+            return;
+        }
+        // A breakpoint a walk's stop offers (`docs/ideas.md` #103): armed as HRW's own
+        // requests are, add-only; it stops when that code next runs under the debugger.
+        const breakpoint = breakpointTarget(message, repoRoot, fs.existsSync);
+        if (breakpoint) {
+            handleAdd({ version: 1, breakpoints: [breakpoint] }, output);
             return;
         }
         // `own.outPath`, not the first call's: the tab may since show a page

@@ -8097,3 +8097,27 @@ Doug's review of the first Parse walk found two weaknesses Claude named, and ask
   it leaves out positions and empty, null or false fields, draws a token as its text, and says
   so under every diagram; more than 60 boxes is refused. Token strips and the derivation need
   Rumoca instrumentation (the scanner's tokens; parol's rule applications) and are next.
+
+## 2026-12-24 — Rumoca's parse observed as it runs; token and derivation diagrams; walk breakpoints
+
+- **Instrumentation, in `rumoca-phase-parse`** (`parse_trace`): a capture scope, the shape of
+  `rumoca-phase-structural`'s preparation trace. Rumoca parses with parol's tree *trimmed*, which
+  tells a tree builder nothing; inside a scope the same parse runs untrimmed into a recording
+  builder (`parse_into_observed`, the generated `parse_into` less the trim, pinned to it by a test
+  that reads the generated file). Trimming changes only what the builder is told, so the AST is
+  the same (tested). The record is every token the scanner made, whitespace and comments marked
+  as skipped, and every rule node with its parent and token span; parol's own root is recorded as
+  it is, unnamed. Observation only, additive, a candidate upstream API.
+- **HRW opens the scope around registration's own `update_document` calls**, so the trace is of
+  the session's parse, not a second one; a file the session keeps unparsed shows the trace of the
+  parse that made its tree. The first trace is the file's; later ones are recovery passes over
+  patched text and are not kept. Traces reach the page as `parse_traces`, compact arrays.
+- **Two diagram kinds from it**: `tokens` (one line, a box per token with the grammar's kind
+  name; a kind parol named after its regular expression is cut short with its number, nothing
+  renamed) and `derivation` (the rules the parser applied to one construct, down to the tokens;
+  single-part chains folded into one box naming the ends and the count; rules that matched
+  nothing left out). Both say so under the diagram.
+- **Walk breakpoints** (`ideas.md` #103): `hrw://breakpoint/src/<file>#<symbol>`, resolved as
+  `hrw://src` is but only for Rust files, refused by the walk check when it does not resolve, and
+  armed add-only through the existing request file (window) or the extension's `handleAdd`
+  (report).

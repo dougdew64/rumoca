@@ -51,7 +51,11 @@ impl HrwWindow {
     }
 
     fn carry_out(&mut self, action: HrwLink, cx: &mut Context<Self>) {
-        if matches!(action, HrwLink::ArmBreakpoint(_)) && self.live.is_waiting() {
+        if matches!(
+            action,
+            HrwLink::ArmBreakpoint(_) | HrwLink::ArmBreakpointInCode(_)
+        ) && self.live.is_waiting()
+        {
             // Both are asked for in the same file, so this would replace the other.
             self.notice = Some(
                 "a Debug session is still arming \u{2014} wait for it to stop, then click this \
@@ -106,6 +110,7 @@ impl HrwWindow {
             HrwLink::OpenWindow(window) => self.open_dialog(window, cx),
             // `carry_outside` has done these.
             HrwLink::ArmBreakpoint(_)
+            | HrwLink::ArmBreakpointInCode(_)
             | HrwLink::OpenNotebook(_)
             | HrwLink::OpenDoc(_)
             | HrwLink::OpenSource(_)

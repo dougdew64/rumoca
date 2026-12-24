@@ -220,6 +220,30 @@ export function openFileTarget(
 }
 
 /**
+ * **The breakpoint an `arm-breakpoint` message asks for** (a walk's
+ * `hrw://breakpoint/src/…` link, `docs/ideas.md` #103), or `undefined` when the
+ * message is not one or names a place a breakpoint should not go: only a Rust file
+ * under the repository that exists, at a line from 1. HRW's walk check resolved the
+ * line from the symbol; this only keeps the page from arming anything else.
+ */
+export function breakpointTarget(
+    message: unknown,
+    repoRoot: string,
+    exists: (file: string) => boolean,
+): { path: string; line: number } | undefined {
+    const m = message as { kind?: unknown; base?: unknown; path?: unknown; line?: unknown } | null;
+    if (!m || m.kind !== 'arm-breakpoint' || m.base !== 'repo') { return undefined; }
+    if (typeof m.line !== 'number' || !Number.isInteger(m.line) || m.line < 1) { return undefined; }
+    const target = openFileTarget(
+        { kind: 'open-file', base: 'repo', path: m.path, line: m.line },
+        { repo: repoRoot },
+        exists,
+    );
+    if (!target || path.extname(target.path) !== '.rs') { return undefined; }
+    return { path: target.path, line: m.line };
+}
+
+/**
  * The folder of the model a report is of: the directory of `source_path` in the JSON
  * beside the page (`compile_report::data_path`), which keeps the path the page leaves
  * out. `undefined` for a library model or a page without one.

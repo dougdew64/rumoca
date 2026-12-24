@@ -47,8 +47,10 @@ pub fn draw(diagram: &Diagram) -> AnyElement {
     let boxes = diagram.boxes.iter().map(|b| {
         let border = match b.kind {
             BoxKind::Branch => rgb(theme::WEAK),
-            BoxKind::Leaf | BoxKind::Cut => rgb(theme::LINE),
+            BoxKind::Leaf | BoxKind::Cut | BoxKind::Skipped => rgb(theme::LINE),
         };
+        // Whitespace and comments, which the parser skips, are drawn faint.
+        let faint = b.kind == BoxKind::Skipped;
         div()
             .absolute()
             .left(theme::size(b.x))
@@ -65,6 +67,7 @@ pub fn draw(diagram: &Diagram) -> AnyElement {
             .bg(rgb(theme::PANEL))
             .font_family(theme::MONO)
             .text_size(theme::size(13.0))
+            .when(faint, |d| d.opacity(0.45))
             .children(b.lines.iter().enumerate().map(|(i, line)| {
                 let text = div().whitespace_nowrap().child(line.clone());
                 if i == 0 {

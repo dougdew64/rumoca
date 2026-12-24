@@ -18,6 +18,7 @@ import {
     itemsRecord,
     isModelicaFile,
     openAck,
+    breakpointTarget,
     modelFolderOf,
     openFileTarget,
     parseOpenRequest,
@@ -288,6 +289,17 @@ describe('report command helpers', () => {
             undefined, 'no model folder (a library model)');
         assert.equal(openFileTarget({ kind: 'items', base: 'repo', path: 'crates/x/src/lib.rs' }, roots, exists), undefined);
         assert.equal(ask('repo', 'crates/x/src/lib.rs', 0)?.line, undefined, 'a line is 1-based');
+    });
+
+    it('arms a breakpoint only in a Rust file of the repository, at a real line', () => {
+        const there = new Set(['/repo/crates/x/src/lib.rs', '/repo/crates/x/src/modelica.par']);
+        const exists = f => there.has(f);
+        const ask = (p, line) => breakpointTarget({ kind: 'arm-breakpoint', base: 'repo', path: p, line }, '/repo', exists);
+        assert.deepEqual(ask('crates/x/src/lib.rs', 256), { path: '/repo/crates/x/src/lib.rs', line: 256 });
+        assert.equal(ask('crates/x/src/modelica.par', 3), undefined, 'not Rust');
+        assert.equal(ask('crates/x/src/lib.rs', 0), undefined, 'no line 0');
+        assert.equal(ask('../etc/x.rs', 3), undefined, 'outside');
+        assert.equal(breakpointTarget({ kind: 'open-file', base: 'repo', path: 'crates/x/src/lib.rs', line: 3 }, '/repo', exists), undefined);
     });
 
     it('finds the model folder in the JSON beside the page', () => {

@@ -375,6 +375,8 @@ pub fn page_data(
         data["parse_view"] = view.to_json();
         // Every file's tree, for the *Compile unit* view and the walk stops on it.
         data["parse_unit"] = crate::parse_view::unit_tree(&view, facts);
+        // What the parser did with each file, for the token and derivation diagrams.
+        data["parse_traces"] = crate::parse_view::traces_json(&view, facts);
     }
     // What Index reduction did (`crate::index_reduction_view`): its Summary tab.
     if let Some(view) = stages
@@ -1443,11 +1445,16 @@ pub struct WalkStop {
 /// **A diagram a stop asks for** (`crate::diagram`): its kind, and where in the compile it
 /// is drawn from. The walk names the place; HRW draws what the data holds there.
 ///
-/// - `kind`: `"tree"`, a subtree of a stage's IR, a box per node.
-/// - `path`: the subtree's root, in the stop's stage (or in `file`'s tree).
-/// - `file`: a file of Parse's compile unit, on a `parse` stop.
-/// - `depth`: how many levels below the root to draw (default
-///   [`crate::diagram::DEFAULT_DEPTH`]).
+/// - `kind`: `"tree"`, a subtree of a stage's IR, a box per node; `"tokens"`, every token
+///   the scanner made on one line; `"derivation"`, the grammar rules the parser applied to
+///   one construct. The last two are drawn from the parser's own record of this compile
+///   (`parse_view::traces_json`), on a `parse` stop.
+/// - `path`: a tree's root, in the stop's stage (or in `file`'s tree).
+/// - `file`: a file of Parse's compile unit, on a `parse` stop; the opened file when absent.
+/// - `line`: the line of a `tokens` or `derivation` diagram, from 1.
+/// - `rule`: a derivation's grammar rule, as `modelica.par` names it (`component_clause`).
+/// - `depth`: how many levels below the root to draw (defaults
+///   [`crate::diagram::DEFAULT_DEPTH`], [`crate::diagram::DEFAULT_DERIVATION_DEPTH`]).
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct DiagramSpec {
     pub kind: String,
@@ -1457,6 +1464,10 @@ pub struct DiagramSpec {
     pub file: Option<String>,
     #[serde(default)]
     pub depth: Option<usize>,
+    #[serde(default)]
+    pub line: Option<u64>,
+    #[serde(default)]
+    pub rule: Option<String>,
 }
 
 /// **Draw the diagram a stop asks for**, from the report's data: the stage's value (or the
@@ -1466,9 +1477,39 @@ fn draw_diagram(
     stage: &str,
     spec: &DiagramSpec,
 ) -> Result<crate::diagram::Diagram, String> {
+    if matches!(spec.kind.as_str(), "tokens" | "derivation") {
+        if stage != "parse" {
+            return Err(format!("a `{}` diagram is on a `parse` stop", spec.kind));
+        }
+        // The opened file, as the Summary's table lists it first, unless one is named.
+        let opened = data["parse_view"]["files"][0]["path"].as_str();
+        let file = spec
+            .file
+            .as_deref()
+            .or(opened)
+            .ok_or("no parse trace in the report")?;
+        let trace = data["parse_traces"]
+            .get(file)
+            .ok_or_else(|| format!("no parse trace of `{file}` in the report"))?;
+        let line = spec
+            .line
+            .ok_or_else(|| format!("a `{}` diagram names its `line`", spec.kind))?;
+        return if spec.kind == "tokens" {
+            crate::diagram::Diagram::tokens(trace, line)
+        } else {
+            let rule = spec
+                .rule
+                .as_deref()
+                .ok_or("a `derivation` diagram names its `rule`")?;
+            let depth = spec
+                .depth
+                .unwrap_or(crate::diagram::DEFAULT_DERIVATION_DEPTH);
+            crate::diagram::Diagram::derivation(trace, line, rule, depth)
+        };
+    }
     if spec.kind != "tree" {
         return Err(format!(
-            "no diagram of kind `{}`: the kind is `tree`",
+            "no diagram of kind `{}`: the kinds are `tree`, `tokens` and `derivation`",
             spec.kind
         ));
     }
@@ -1626,9 +1667,23 @@ fn place_of(data: &serde_json::Value, url: &str) -> Result<crate::walk_marks::Ta
                 line: found.line,
             });
         }
+        // **A breakpoint at a function** (`docs/ideas.md` #103): a Rust file under the
+        // repository and a symbol defined in it, refused unless both resolve.
+        Some(HrwLink::ArmBreakpointInCode(target)) => {
+            let (_, line) = crate::bridge::resolve_breakpoint(&target).ok_or_else(|| {
+                format!(
+                    "no breakpoint can go at `{target}` (a Rust file under the repository, \
+                     with the `#symbol` defined in it)"
+                )
+            })?;
+            let path = target.split('#').next().unwrap_or_default().to_owned();
+            return Ok(Target::Breakpoint { path, line });
+        }
         Some(_) => {
             return Err(
-                "a walk links to a stage, a node of one, or code (`hrw://src/…`)".to_owned(),
+                "a walk links to a stage, a node of one, code (`hrw://src/…`) or a breakpoint \
+                 (`hrw://breakpoint/src/…`)"
+                    .to_owned(),
             );
         }
         None => return Err("not a link HRW can follow".to_owned()),
@@ -2217,6 +2272,7 @@ svg.diagram line { stroke: currentColor; stroke-opacity: 0.45; stroke-width: 1.2
 svg.diagram rect { fill: var(--vscode-editor-background, #1e1e1e); stroke: currentColor; stroke-opacity: 0.5; }
 svg.diagram g.leaf rect { stroke-opacity: 0.3; }
 svg.diagram g.cut rect { stroke-dasharray: 4 3; }
+svg.diagram g.skipped { opacity: 0.45; }
 svg.diagram text { fill: currentColor; font-size: 13px; text-anchor: middle; font-family: var(--vscode-editor-font-family, monospace); }
 svg.diagram text.key { font-weight: 600; }
 .pv-opened, .pv-weak { opacity: 0.7; }
@@ -3476,6 +3532,16 @@ const JS: &str = r#"
       }
       // A link into Rumoca's code (`walk_marks::Link::Code`): opened in an editor tab by
       // the extension, under the repository, as Parse's Summary's links are.
+      // A breakpoint at a function (`walk_marks::Link::Breakpoint`): armed by the
+      // extension, as HRW's window arms one; it stops when that code next runs under the
+      // debugger.
+      const brk = ev.target.closest('a.walk-break');
+      if (brk) {
+        ev.preventDefault();
+        const api = window.hrwVscode;
+        if (api) api.postMessage({ kind: 'arm-breakpoint', base: 'repo', path: brk.dataset.file, line: Number(brk.dataset.line) });
+        return;
+      }
       const code = ev.target.closest('a.walk-code');
       if (code) {
         ev.preventDefault();
@@ -6640,6 +6706,48 @@ pub(crate) mod tests {
         ] {
             assert!(place_of(&data, wrong).is_err(), "{wrong} was accepted");
         }
+    }
+
+    /// **A walk's breakpoint goes only on a Rust function that is there**
+    /// (`docs/ideas.md` #103): the link resolves to the line the symbol is defined on, and
+    /// the window and the report both render it as a link that arms it.
+    #[test]
+    fn a_walk_breakpoint_resolves_to_a_rust_function() {
+        use crate::walk_marks::Target;
+        let data = serde_json::json!({});
+        let link = "hrw://breakpoint/src/crates/rumoca-compile/src/session/session_impl.rs#update_document";
+        match place_of(&data, link) {
+            Ok(Target::Breakpoint { path, line }) => {
+                assert_eq!(path, "crates/rumoca-compile/src/session/session_impl.rs");
+                let text =
+                    std::fs::read_to_string(crate::bridge::workspace_root().join(&path)).unwrap();
+                assert!(
+                    text.lines()
+                        .nth(line - 1)
+                        .unwrap()
+                        .contains("fn update_document"),
+                    "line {line}"
+                );
+            }
+            other => panic!("not a breakpoint: {other:?}"),
+        }
+        for wrong in [
+            "hrw://breakpoint/src/crates/rumoca-phase-parse/src/modelica.par#component_clause",
+            "hrw://breakpoint/src/crates/rumoca-compile/src/parse.rs#no_such_function",
+        ] {
+            assert!(place_of(&data, wrong).is_err(), "{wrong} was accepted");
+        }
+        let places = |url: &str| place_of(&data, url);
+        let text = format!("Step in: [[{link} | update_document]].");
+        let html = crate::walk_marks::render(&text, None, None, Some(&places)).unwrap();
+        assert!(html.contains("class=\"walk-break\""), "{html}");
+        let markdown =
+            crate::walk_marks::render_markdown(&text, None, None, Some(&places)).unwrap();
+        assert!(markdown.contains(&format!("({link})")), "{markdown}");
+        assert_eq!(
+            crate::links::parse_hrw_link(link).map(|l| l.describe()),
+            Some(link.trim_start_matches("hrw://").to_owned())
+        );
     }
 
     /// **A walk may stop on any file Parse covered, and draw a diagram from the data**
