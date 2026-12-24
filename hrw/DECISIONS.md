@@ -8192,3 +8192,35 @@ for my education, and full variable information at breakpoints enables me to lea
   window after a Rumoca change took about four minutes here.
 - **Doug's standing ruling for walk breakpoints**: the crate is built at `opt-level = 0`, done
   without asking (`CLAUDE.md`, Debugging conventions).
+
+## 2026-12-24 — A walk is out of date when any file of its compile unit changes
+
+A walk compared only its model's own file (`source.mo`) with the file now, so a parameter changed
+in `Rbmk.mo` left `Night`'s walks looking current while a simulation walk's numbers were the old
+run's. Doug asked whether a parameter change needs the walks regenerated; this was the gap.
+
+- **Parse records each file's fingerprint** (`FileFacts::fingerprint`, FNV of the session's text),
+  `Compiled::unit_key` hashes the unit's other files by path and fingerprint, every walk job
+  records it in `job.json` (`Job::of_unit`), and `walk_writer::fit` compares it with the compile on
+  screen. A file added to the unit or taken out of it changes the key too.
+- **From the compile, not from disk**: an edit not yet reloaded leaves the walk current, since the
+  window still shows the compile it describes.
+- **The key is portable**: paths relative to the model's folder and line endings read as `\n`,
+  since it is committed with the walk and Doug works on Windows too. And **`publish` keeps it**:
+  the first version wrote it only into the job folder, and the committed `job.json`, which the
+  window reads, dropped it. The test checked the job folder; it now checks the published walk.
+- **The unit is Rumoca's, so it is wide**: for `Night`, all six files in HCF's `models/`, so an edit
+  to `Day.mo` marks `Night`'s walks too. That over-warns where Night uses none of `Day.mo`; HRW
+  cannot tell which classes a walk's account depends on, and a warning too many is the safe side.
+- **Walks written before this recorded no unit** and are judged by their own file, as before.
+  Night's three were given today's key by hand (`b0e0298e60f4f525`, from a real compile), which is
+  right because every file of the unit is unchanged since 2026-12-21 and the walks are later.
+- Tests: `an_edit_to_a_neighbour_makes_a_walk_out_of_date`, and
+  `a_neighbours_edit_changes_the_compiles_unit_key` on real compiles of a two-file folder.
+
+## 2026-12-24 — The context hook prints where the debugger is stopped
+
+Doug, after I read `debug-state.json` with a command at every step: *"Any reduction of friction in
+this area will be beneficial."* `context_hook::report_debug_stop` prints the stop with every
+prompt (location, eight frames, locals cut at 300 characters, a string's bytes left out); the
+extension already published everything needed, so only the Rust hook changed.

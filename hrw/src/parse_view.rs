@@ -84,6 +84,11 @@ pub struct FileFacts {
     /// The text the session holds for the file, which the tree's spans point into.
     pub bytes: usize,
     pub lines: usize,
+    /// That text's fingerprint (`walk_writer::fingerprint`), from which a walk tells
+    /// that a file of its compile unit has changed since it was written
+    /// (`walk_writer::unit_key`).
+    #[serde(default)]
+    pub fingerprint: String,
     /// The session's text differs from the file's: Rumoca rewrote an extension
     /// construct before parsing (`expanded_document_source`).
     pub expanded: bool,

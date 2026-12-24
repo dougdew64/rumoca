@@ -207,6 +207,7 @@ impl Compiled {
         let source_text = self.page_source(source_text);
         crate::walk_writer::Job::new(bridge, &self.name(), source_text, t_end, tolerance)
             .of_file(&self.path)
+            .of_unit(self.unit_key())
     }
 
     /// The job for a model walk of this compile (`walk_writer::WalkKind::Model`): about the
@@ -217,7 +218,9 @@ impl Compiled {
         source_text: Option<&str>,
     ) -> crate::walk_writer::Job {
         let source_text = self.page_source(source_text);
-        crate::walk_writer::Job::model_walk(bridge, &self.name(), source_text).of_file(&self.path)
+        crate::walk_writer::Job::model_walk(bridge, &self.name(), source_text)
+            .of_file(&self.path)
+            .of_unit(self.unit_key())
     }
 
     /// The job for a stage walk of this compile (`walk_writer::WalkKind::Stage`): how
@@ -231,6 +234,44 @@ impl Compiled {
         let source_text = self.page_source(source_text);
         crate::walk_writer::Job::stage_walk(bridge, &self.name(), source_text, stage)
             .of_file(&self.path)
+            .of_unit(self.unit_key())
+    }
+
+    /// **The fingerprint of this compile's unit, the opened file aside**
+    /// (`walk_writer::unit_key`), from the files Parse covered. A walk records it, and the
+    /// window compares it, so an edit to a neighbour marks the model's walks as written
+    /// for an earlier version. `None` when the compile recorded no Parse facts.
+    ///
+    /// **Each path is relative to the model's folder**, with `/` between parts: the key is
+    /// committed with the walk, and an absolute path would differ on Doug's other machine
+    /// and mark every walk out of date there.
+    pub fn unit_key(&self) -> Option<String> {
+        let facts = self.parse_facts.as_ref()?;
+        let folder = facts.files.iter().find(|f| f.opened).and_then(|f| {
+            std::path::Path::new(&f.path)
+                .parent()
+                .map(|p| p.to_path_buf())
+        });
+        let relative = |path: &str| -> String {
+            let path = std::path::Path::new(path);
+            let rel = folder
+                .as_deref()
+                .and_then(|folder| path.strip_prefix(folder).ok())
+                .unwrap_or(path);
+            rel.components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/")
+        };
+        let files: Vec<(String, &str)> = facts
+            .files
+            .iter()
+            .filter(|f| !f.opened)
+            .map(|f| (relative(&f.path), f.fingerprint.as_str()))
+            .collect();
+        Some(crate::walk_writer::unit_key(
+            files.iter().map(|(path, print)| (path.as_str(), *print)),
+        ))
     }
 
     /// The report data a model walk or a stage walk is written from: the page's own, with
@@ -389,5 +430,63 @@ mod tests {
         let checked = crate::walk_writer::check_dir(&job.dir);
         let _ = std::fs::remove_dir_all(&bridge);
         assert_eq!(checked, Ok(5));
+    }
+
+    /// **A neighbour's edit changes the compile's `unit_key`**, on real compiles: a model
+    /// whose component lives in a second file of its folder (Rumoca's compile unit) is
+    /// compiled, the second file's parameter is changed, and it is compiled again. The
+    /// opened file's own edit is `source.mo`'s business, so it leaves the key alone, and
+    /// so do the folder and the line endings, which differ on Doug's other machine.
+    #[test]
+    fn a_neighbours_edit_changes_the_compiles_unit_key() {
+        let dir = std::env::temp_dir().join(format!("hrw-unit-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let key_in = |dir: &std::path::Path, top_text: &str, part_text: &str| {
+            std::fs::create_dir_all(dir).unwrap();
+            let top = dir.join("Top.mo");
+            let part = dir.join("Part.mo");
+            std::fs::write(&top, top_text).unwrap();
+            std::fs::write(&part, part_text).unwrap();
+            let message = crate::worker::compile_specimen(&top, Vec::new()).expect("a compile");
+            let compiled = Compiled::from_message(message)
+                .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));
+            let facts = compiled.parse_facts.as_ref().expect("Parse facts");
+            assert!(
+                facts
+                    .files
+                    .iter()
+                    .any(|f| !f.opened && f.path.ends_with("Part.mo")),
+                "Part.mo is in the compile unit: {:?}",
+                facts.files.iter().map(|f| &f.path).collect::<Vec<_>>()
+            );
+            assert!(facts.files.iter().all(|f| f.fingerprint.len() == 16));
+            compiled.unit_key().expect("a unit key")
+        };
+        let key_of = |top_text: &str, part_text: &str| key_in(&dir, top_text, part_text);
+        let top_text = "model Top\n  Part p;\nend Top;\n";
+        let before = key_of(
+            top_text,
+            "model Part\n  parameter Real k = 1;\n  Real x = k;\nend Part;\n",
+        );
+        let after = key_of(
+            top_text,
+            "model Part\n  parameter Real k = 2;\n  Real x = k;\nend Part;\n",
+        );
+        let own_edit = key_of(
+            "model Top\n  Part p;\n  Real y = 1;\nend Top;\n",
+            "model Part\n  parameter Real k = 2;\n  Real x = k;\nend Part;\n",
+        );
+        // The same files in another folder, as on Doug's other machine, with Windows line
+        // endings: the key is committed with the walk, so it must not change.
+        let elsewhere = key_in(
+            &dir.join("another").join("machine"),
+            "model Top\r\n  Part p;\r\n  Real y = 1;\r\nend Top;\r\n",
+            "model Part\r\n  parameter Real k = 2;\r\n  Real x = k;\r\nend Part;\r\n",
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_ne!(before, after, "a neighbour's edit changes the key");
+        assert_eq!(after, own_edit, "the opened file's edit does not");
+        assert_eq!(after, elsewhere, "nor the folder, nor the line endings");
     }
 }

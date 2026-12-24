@@ -82,21 +82,51 @@ pub const WRITER_ENV: &str = "HRW_WALK_WRITER";
 /// the run's stop time and tolerance, as 16 hex digits. FNV rather than std's hasher,
 /// whose output may change between Rust releases, which would orphan every written walk.
 pub fn key(model: &str, source_text: Option<&str>, t_end: f64, tolerance: Option<f64>) -> String {
+    fnv(&[
+        model.as_bytes(),
+        source_text.unwrap_or_default().as_bytes(),
+        &t_end.to_bits().to_le_bytes(),
+        &tolerance.map_or(u64::MAX, f64::to_bits).to_le_bytes(),
+    ])
+}
+
+/// FNV-1a over `parts`, each followed by a separator, as 16 hex digits.
+fn fnv(parts: &[&[u8]]) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut eat = |bytes: &[u8]| {
-        for byte in bytes {
+    for part in parts {
+        for byte in *part {
             hash ^= u64::from(*byte);
             hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
         }
         // A separator, so ("ab", "c") and ("a", "bc") differ.
         hash ^= 0xff;
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    };
-    eat(model.as_bytes());
-    eat(source_text.unwrap_or_default().as_bytes());
-    eat(&t_end.to_bits().to_le_bytes());
-    eat(&tolerance.map_or(u64::MAX, f64::to_bits).to_le_bytes());
+    }
     format!("{hash:016x}")
+}
+
+/// **A file's text, fingerprinted** (FNV-1a, 16 hex digits), as `parse_view::FileFacts`
+/// records it for each file Parse covered. Line endings are read as `\n`, so a Windows
+/// checkout that writes `\r\n` fingerprints the same as this one: Doug works on both.
+pub fn fingerprint(text: &str) -> String {
+    fnv(&[text.replace("\r\n", "\n").as_bytes()])
+}
+
+/// **The fingerprint of a compile unit's other files** (Doug, 2026-12-24): each file's
+/// path and [`fingerprint`], in path order, hashed together. A walk records it, so an edit
+/// to `Rbmk.mo` marks `Night`'s walks as written for an earlier version, as an edit to
+/// `Night.mo` does: a parameter in a neighbour changes the run as much as one in the
+/// model's own file. A file added to the unit or taken out of it changes it too. The
+/// paths are the caller's to make portable: [`crate::compiled::Compiled::unit_key`] gives
+/// them relative to the model's folder, so the key is the same on every machine.
+pub fn unit_key<'a>(files: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
+    let mut files: Vec<(&str, &str)> = files.into_iter().collect();
+    files.sort_unstable();
+    let parts: Vec<&[u8]> = files
+        .iter()
+        .flat_map(|(path, print)| [path.as_bytes(), print.as_bytes()])
+        .collect();
+    fnv(&parts)
 }
 
 /// **What a walk is about** (Doug, 2026-12-23; stage walks 2026-12-24).
@@ -178,6 +208,9 @@ pub struct Job {
     /// The committed walks' root ([`walks_store`]); the walk's own folder under it is
     /// [`Job::store_dir`].
     pub store_root: PathBuf,
+    /// The fingerprint of the compile unit's other files ([`unit_key`]), when the compile
+    /// recorded them: saved in `job.json`, so [`fit`] can tell an edit to a neighbour.
+    pub unit_key: Option<String>,
 }
 
 impl Job {
@@ -201,6 +234,7 @@ impl Job {
             model_file: None,
             kind: WalkKind::Simulation,
             store_root: walks_store(bridge),
+            unit_key: None,
         }
     }
 
@@ -219,6 +253,7 @@ impl Job {
             model_file: None,
             kind: WalkKind::Model,
             store_root: walks_store(bridge),
+            unit_key: None,
         }
     }
 
@@ -248,12 +283,19 @@ impl Job {
             model_file: None,
             kind: WalkKind::Stage(stage),
             store_root: walks_store(bridge),
+            unit_key: None,
         }
     }
 
     /// The same job, for the model in `file`.
     pub fn of_file(mut self, file: &Path) -> Self {
         self.model_file = Some(file.to_path_buf());
+        self
+    }
+
+    /// The same job, written from a compile whose unit's other files have `unit_key`.
+    pub fn of_unit(mut self, unit_key: Option<String>) -> Self {
+        self.unit_key = unit_key;
         self
     }
 
@@ -332,6 +374,8 @@ impl Job {
             "kind": self.kind.word(),
             "key": self.key,
             "t_end": job["t_end"],
+            // What `fit` compares the compile unit by: a hash, so it carries no paths.
+            "unit_key": self.unit_key,
         });
         std::fs::write(
             to.join("job.json"),
@@ -425,6 +469,7 @@ impl Job {
             "has_source": source_text.is_some(),
             "model_file": self.model_file,
             "project": self.project(),
+            "unit_key": self.unit_key,
         });
         write(
             "job.json",
@@ -476,7 +521,8 @@ pub enum Fit {
     Unknown,
     /// Written for another model.
     OtherModel { written_for: String },
-    /// Written for this model's source as it was before an edit.
+    /// Written for this model's source as it was before an edit: to its own file, or to
+    /// another file of its compile unit.
     EditedSince,
 }
 
@@ -496,8 +542,8 @@ impl Fit {
     pub fn warning(&self) -> Option<&'static str> {
         match self {
             Fit::EditedSince => Some(
-                "Written for an earlier version of this model's source: some statements may \
-                 no longer hold. Write it again from the walk chooser to get a current one.",
+                "Written for an earlier version of this model's source (its own file or another \
+                 file of its compile unit): some statements may no longer hold. Write it again from the walk chooser to get a current one.",
             ),
             _ => None,
         }
@@ -505,7 +551,16 @@ impl Fit {
 }
 
 /// [`Fit`] of the walk in `walk_file` to the model `model`, whose source is `source_text`.
-pub fn fit(walk_file: &Path, model: &str, source_text: Option<&str>) -> Fit {
+///
+/// `unit_key` is the compile's [`unit_key`] now. A walk whose `job.json` has none was
+/// written before 2026-12-24, when only the model's own file was compared, and is
+/// judged by that file alone: nothing recorded its neighbours.
+pub fn fit(
+    walk_file: &Path,
+    model: &str,
+    source_text: Option<&str>,
+    unit_key: Option<&str>,
+) -> Fit {
     let Some(dir) = walk_file.parent() else {
         return Fit::Unknown;
     };
@@ -520,8 +575,14 @@ pub fn fit(walk_file: &Path, model: &str, source_text: Option<&str>) -> Fit {
             written_for: written_for.to_owned(),
         };
     }
-    match (std::fs::read_to_string(dir.join("source.mo")), source_text) {
-        (Ok(then), Some(now)) if then != now => Fit::EditedSince,
+    if let (Ok(then), Some(now)) = (std::fs::read_to_string(dir.join("source.mo")), source_text)
+        && then != now
+    {
+        return Fit::EditedSince;
+    }
+    let unit_then = job.as_ref().and_then(|j| j["unit_key"].as_str());
+    match (unit_then, unit_key) {
+        (Some(then), Some(now)) if then != now => Fit::EditedSince,
         _ => Fit::Fits,
     }
 }
@@ -541,8 +602,14 @@ pub struct WrittenWalk {
 /// **The finished walks written for `model`**, from the committed walks of the bridge folder
 /// ([`walks_store`]): every walk folder, under any project, whose `job.json` names the model
 /// and which is done (`done.json`), model walks first, then the newest. `source_text` is the
-/// model's text now, to tell a current walk from one written before an edit ([`fit`]).
-pub fn written_walks(bridge: &Path, model: &str, source_text: Option<&str>) -> Vec<WrittenWalk> {
+/// model's text now and `unit_key` its compile unit's other files', to tell a current walk
+/// from one written before an edit ([`fit`]).
+pub fn written_walks(
+    bridge: &Path,
+    model: &str,
+    source_text: Option<&str>,
+    unit_key: Option<&str>,
+) -> Vec<WrittenWalk> {
     // `<root>/<project>/<model>/<walk>/`: every project's folder for this model.
     let root = walks_store(bridge);
     let folders: Vec<PathBuf> = std::fs::read_dir(&root)
@@ -567,7 +634,7 @@ pub fn written_walks(bridge: &Path, model: &str, source_text: Option<&str>) -> V
                 .and_then(|m| m.modified())
                 .ok()?;
             let kind = WalkKind::from_word(job["kind"].as_str().unwrap_or_default());
-            let current = fit(&file, model, source_text) == Fit::Fits;
+            let current = fit(&file, model, source_text, unit_key) == Fit::Fits;
             let walk = WrittenWalk {
                 file,
                 kind,
@@ -879,6 +946,7 @@ impl Job {
             model_file: job["model_file"].as_str().map(PathBuf::from),
             kind: WalkKind::from_word(job["kind"].as_str().unwrap_or_default()),
             store_root: walks_store(bridge),
+            unit_key: job["unit_key"].as_str().map(str::to_owned),
         })
     }
 }
@@ -964,10 +1032,10 @@ mod tests {
         std::fs::write(dir.join("source.mo"), "model Night end Night;").unwrap();
 
         assert_eq!(
-            fit(&walk, "Night", Some("model Night end Night;")),
+            fit(&walk, "Night", Some("model Night end Night;"), None),
             Fit::Fits
         );
-        let other = fit(&walk, "Day", Some("model Day end Day;"));
+        let other = fit(&walk, "Day", Some("model Day end Day;"), None);
         assert_eq!(
             other,
             Fit::OtherModel {
@@ -975,15 +1043,78 @@ mod tests {
             }
         );
         assert!(other.refusal("Day").is_some_and(|r| r.contains("`Night`")));
-        let edited = fit(&walk, "Night", Some("model Night Real x; end Night;"));
+        let edited = fit(&walk, "Night", Some("model Night Real x; end Night;"), None);
         assert_eq!(edited, Fit::EditedSince);
         assert!(edited.warning().is_some() && edited.refusal("Night").is_none());
         // A hand-written walk, with no job folder around it, is not judged.
         let loose = std::env::temp_dir()
             .join("hrw-no-such-folder")
             .join("walk.json");
-        assert_eq!(fit(&loose, "Night", None), Fit::Unknown);
+        assert_eq!(fit(&loose, "Night", None, None), Fit::Unknown);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// **An edit to another file of the compile unit makes a walk out of date too**
+    /// (Doug, 2026-12-24): a parameter changed in `Rbmk.mo` changes `Night`'s run as much
+    /// as one in `Night.mo`. The walk records its unit's fingerprint in `job.json` when it
+    /// is prepared; one written before that recorded nothing and is judged by its own file.
+    #[test]
+    fn an_edit_to_a_neighbour_makes_a_walk_out_of_date() {
+        let bridge = std::env::temp_dir().join(format!("hrw-walk-unit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bridge);
+        let text = "model Night end Night;";
+        let unit = |rbmk: &str| unit_key([("/m/Rbmk.mo", rbmk), ("/m/Push.mo", "p")]);
+        let then = unit(&fingerprint("parameter Real beta = 0.0050;"));
+        let job = Job::model_walk(&bridge, "Night", Some(text)).of_unit(Some(then.clone()));
+        job.prepare(&serde_json::json!({}), Some(text), 0.0)
+            .unwrap();
+        let walk = job.work_walk();
+
+        assert_eq!(fit(&walk, "Night", Some(text), Some(&then)), Fit::Fits);
+        let now = unit(&fingerprint("parameter Real beta = 0.0065;"));
+        assert_eq!(
+            fit(&walk, "Night", Some(text), Some(&now)),
+            Fit::EditedSince
+        );
+        assert!(
+            Fit::EditedSince
+                .warning()
+                .is_some_and(|w| w.contains("another file of its compile unit"))
+        );
+        // Order does not matter; a file added or taken out does.
+        let rbmk = fingerprint("parameter Real beta = 0.0050;");
+        assert_eq!(
+            then,
+            unit_key([("/m/Push.mo", "p"), ("/m/Rbmk.mo", rbmk.as_str())])
+        );
+        assert_ne!(then, unit_key([("/m/Push.mo", "p")]));
+        // Read back as the job it was written from.
+        assert_eq!(
+            Job::from_dir(&bridge, &job.dir).unwrap().unit_key,
+            Some(then.clone())
+        );
+        // And published: the window opens the committed walk, whose `job.json` `publish`
+        // writes afresh. It dropped the key at first, which this test did not see while it
+        // checked only the job folder.
+        let published = job.publish().unwrap();
+        assert_ne!(published, walk);
+        assert_eq!(fit(&published, "Night", Some(text), Some(&then)), Fit::Fits);
+        assert_eq!(
+            fit(&published, "Night", Some(text), Some(&now)),
+            Fit::EditedSince
+        );
+        // Windows line endings fingerprint as these do.
+        assert_eq!(fingerprint("a\r\nb\r\n"), fingerprint("a\nb\n"));
+
+        // A walk from before 2026-12-24: no unit recorded, judged by its own file alone.
+        let old = Job::model_walk(&bridge, "Night", Some(text));
+        old.prepare(&serde_json::json!({}), Some(text), 0.0)
+            .unwrap();
+        assert_eq!(
+            fit(&old.work_walk(), "Night", Some(text), Some(&now)),
+            Fit::Fits
+        );
+        let _ = std::fs::remove_dir_all(&bridge);
     }
 
     /// **A model walk is a job of its own kind** (2026-12-23): keyed by the model and its
@@ -1028,7 +1159,7 @@ mod tests {
         std::fs::write(other.dir.join("done.json"), "{}").unwrap();
         other.publish().unwrap();
 
-        let listed = written_walks(&bridge, "Night", Some(text));
+        let listed = written_walks(&bridge, "Night", Some(text), None);
         let titles: Vec<&str> = listed.iter().map(|w| w.title.as_str()).collect();
         assert_eq!(titles, ["What Night is", "The last fifty seconds"]);
         assert_eq!(listed[0].kind, WalkKind::Model);
@@ -1041,7 +1172,12 @@ mod tests {
         );
         assert_eq!(walk_kind(&listed[1].file).map(WalkKind::label), Some("Run"));
         assert_eq!(walk_kind(&bridge.join("mine.json")), None);
-        let edited = written_walks(&bridge, "Night", Some("model Night Real x; end Night;"));
+        let edited = written_walks(
+            &bridge,
+            "Night",
+            Some("model Night Real x; end Night;"),
+            None,
+        );
         assert!(
             edited.iter().all(|w| !w.current),
             "written for the old text"
@@ -1085,7 +1221,7 @@ mod tests {
             job.publish().unwrap();
         }
         assert!(stage.done());
-        let listed = written_walks(&bridge, "Night", Some(text));
+        let listed = written_walks(&bridge, "Night", Some(text), None);
         let titles: Vec<&str> = listed.iter().map(|w| w.title.as_str()).collect();
         assert_eq!(
             titles,
@@ -1263,6 +1399,7 @@ mod tests {
             model_file: None,
             kind: WalkKind::Simulation,
             store_root: walks_store(Path::new(crate::bridge::BRIDGE_DIR)),
+            unit_key: None,
         };
         let checker = Path::new(env!("CARGO_MANIFEST_DIR")).join("gpui/target/debug/hrw-gpui");
         let writer = find_writer().expect("a writer");
@@ -1375,7 +1512,7 @@ mod tests {
         assert!(!Pass::Review.prompt(&staged, checker).contains(PREVIOUS));
         finish(&staged, "The second");
         let titles = |bridge: &Path| -> Vec<String> {
-            written_walks(bridge, "M", Some(text))
+            written_walks(bridge, "M", Some(text), None)
                 .into_iter()
                 .map(|w| w.title)
                 .collect()

@@ -184,6 +184,7 @@ impl HrwWindow {
             &self.bridge_folder(),
             &compiled.name(),
             self.session.source_text(),
+            compiled.unit_key().as_deref(),
         );
         let newest = written
             .into_iter()
@@ -218,6 +219,7 @@ impl HrwWindow {
                 &self.bridge_folder(),
                 &compiled.name(),
                 self.session.source_text(),
+                compiled.unit_key().as_deref(),
             )),
             _ => None,
         };
@@ -439,6 +441,7 @@ impl HrwWindow {
             &self.bridge_folder(),
             &compiled.name(),
             self.session.source_text(),
+            compiled.unit_key().as_deref(),
         );
         for found in &written {
             let belongs = found.current
@@ -575,10 +578,14 @@ impl HrwWindow {
             // (`hrw::walk_writer::fit`): another model's walk is refused before its stops
             // are checked, since its places may happen to resolve here too.
             let open = self.session.compiled.as_ref().map(|c| c.name());
+            let unit = self.session.compiled.as_ref().and_then(|c| c.unit_key());
             let fit = match (self.walking.as_ref(), open.as_deref()) {
-                (Some(walking), Some(open)) => {
-                    hrw::walk_writer::fit(&walking.file, open, self.session.source_text())
-                }
+                (Some(walking), Some(open)) => hrw::walk_writer::fit(
+                    &walking.file,
+                    open,
+                    self.session.source_text(),
+                    unit.as_deref(),
+                ),
                 _ => hrw::walk_writer::Fit::Unknown,
             };
             warning = fit.warning().map(str::to_owned);

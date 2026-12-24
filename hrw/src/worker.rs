@@ -3026,6 +3026,10 @@ impl WorkerState {
                 facts.expanded = seen.expanded;
                 facts.bytes = text.as_deref().map_or(0, str::len);
                 facts.lines = text.as_deref().map_or(0, |t| t.lines().count());
+                facts.fingerprint = text
+                    .as_deref()
+                    .map(crate::walk_writer::fingerprint)
+                    .unwrap_or_default();
                 facts.errors = doc.parse_errors().len();
                 facts.recovered_only = doc.parsed().is_none();
                 // The tree itself, for the compile unit's view (`parse_view::unit_tree`):
