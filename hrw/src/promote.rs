@@ -162,6 +162,33 @@ pub fn not_checked_sentence(profile: &[ProfileRow]) -> String {
             timeout.len(),
         ));
     }
+    // **Every other verdict that is not `ok`, whatever it is called.**
+    //
+    // Until 2026-12-23 only the three `aborted:*` kinds above were counted, so the 0.11.1
+    // sweep's 17 `crashed:signal-9` models (the run's memory cap killed them before the
+    // watchdog's own ceiling fired) produced an EMPTY sentence: the sidecar said, by its
+    // silence, that every model was checked. Grouped by verdict so the reader sees which
+    // kind of stop it was; the known three keep their plainer wording above.
+    let known = [
+        "ok",
+        "aborted:proc-ceiling",
+        "aborted:timeout",
+        "aborted:free-ram",
+    ];
+    let mut others: BTreeMap<&str, Vec<&ProfileRow>> = BTreeMap::new();
+    for r in profile {
+        if !known.contains(&r.verdict.as_str()) {
+            others.entry(r.verdict.as_str()).or_default().push(r);
+        }
+    }
+    for (verdict, rows) in others {
+        let worst = rows.iter().map(|r| r.peak_ws_mb).max().unwrap_or(0);
+        parts.push(format!(
+            "{} model(s) ended as `{verdict}` (reaching {:.1} GB) and were NOT checked",
+            rows.len(),
+            worst as f64 / 1024.0,
+        ));
+    }
     if parts.is_empty() {
         return String::new();
     }
@@ -319,6 +346,12 @@ mod tests {
             ("b", 9000, "aborted:free-ram"),
             ("c", 900, "aborted:timeout"),
             ("d", 800, "ok"),
+            // Verdicts the three kinds above do not name: the scope's memory cap
+            // killing a model first, and a model that produced no row. Missing until
+            // 2026-12-23, when 17 `crashed:signal-9` models went unreported.
+            ("e", 10_000, "crashed:signal-9"),
+            ("f", 9_500, "crashed:signal-9"),
+            ("g", 700, "no-row"),
         ]
         .iter()
         .map(|(n, m, v)| ProfileRow {
