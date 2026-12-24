@@ -235,32 +235,32 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**85 modules, 87,330 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**85 modules, 87,622 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,355 |
 | `worker.rs` | 7,623 |
-| `compile_report.rs` | 6,391 |
+| `compile_report.rs` | 6,467 |
 | `bridge.rs` | 5,263 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
 | `equation_sheet.rs` | 1,799 |
 | `stage_summaries.rs` | 1,546 |
 | `context_hook.rs` | 1,498 |
+| `walk_writer.rs` | 1,493 |
 | `diagnostics.rs` | 1,484 |
-| `walk_writer.rs` | 1,359 |
 | `survey.rs` | 1,336 |
 | `lib.rs` | 1,240 |
 | `matching_anim.rs` | 1,233 |
 | `simulation_view.rs` | 1,204 |
 | `tree_facts.rs` | 1,148 |
+| `walk_marks.rs` | 1,133 |
 | `flatten_view.rs` | 1,082 |
 | `incidence_view.rs` | 1,077 |
-| `walk_marks.rs` | 1,069 |
 | `reduction_view.rs` | 1,033 |
+| `parse_view.rs` | 1,002 |
 | `instance_view.rs` | 998 |
-| `parse_view.rs` | 998 |
 | `worker/preparation.rs` | 990 |
 | `links.rs` | 974 |
 | `dae_expr_format.rs` | 971 |
@@ -295,10 +295,10 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `stage_view.rs` | 459 |
 | `sweep_watchdog.rs` | 430 |
 | `live_debug.rs` | 395 |
+| `compiled.rs` | 393 |
 | `report_replay.rs` | 393 |
 | `report_matrix.rs` | 386 |
 | `structural_view.rs` | 386 |
-| `compiled.rs` | 379 |
 | `source_mentions.rs` | 376 |
 | `dae_counts.rs` | 367 |
 | `colors.rs` | 365 |
@@ -324,5 +324,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 15 |
-| **total** | **87,330** |
+| **total** | **87,622** |
 <!-- END GENERATED module-sizes -->

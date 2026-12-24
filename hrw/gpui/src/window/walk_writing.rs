@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use super::*;
-use hrw::walk_writer::{self, Job};
+use hrw::walk_writer::{self, Job, WalkKind};
 
 /// Added to the status line when a walk is written again.
 const REPLACES: &str = " It replaces the walk written before once it has passed; until then \
@@ -72,8 +72,7 @@ impl HrwWindow {
 
     /// Whether a model walk is written for the model's text as it is.
     pub(super) fn model_walk_written(&self) -> bool {
-        self.model_walk_job_on_screen()
-            .is_some_and(|job| job.done())
+        self.compile_walk_written(WalkKind::Model)
     }
 
     fn write_run_walk(&mut self, again: bool, cx: &mut Context<Self>) {
@@ -169,16 +168,33 @@ impl HrwWindow {
     /// for its text before. It needs a compile and no run: a model walk is about what the
     /// model says, and is checked against the compile (`param` marks, source quotes).
     pub fn write_model_walk(&mut self, cx: &mut Context<Self>) {
-        self.write_the_model_walk(false, cx);
+        self.write_compile_walk(WalkKind::Model, false, cx);
     }
 
     /// **Write the model walk again**: a new one replaces the one written for this text,
     /// once it has passed.
     pub fn write_model_walk_again(&mut self, cx: &mut Context<Self>) {
-        self.write_the_model_walk(true, cx);
+        self.write_compile_walk(WalkKind::Model, true, cx);
     }
 
-    fn write_the_model_walk(&mut self, again: bool, cx: &mut Context<Self>) {
+    /// **Write a walk of how `stage` works, on the model on screen** (Doug, 2026-12-24),
+    /// or open the one written for its text before; asked for from the stage's Summary.
+    /// Like a model walk it needs a compile and no run.
+    pub fn write_stage_walk(&mut self, stage: StageKind, again: bool, cx: &mut Context<Self>) {
+        self.write_compile_walk(WalkKind::Stage(stage), again, cx);
+    }
+
+    /// How the status line names a walk about the compile.
+    fn compile_walk_words(kind: WalkKind, name: &str) -> String {
+        match kind {
+            WalkKind::Stage(stage) => format!("a walk of {} on {name}", stage.name()),
+            _ => format!("a model walk of {name}"),
+        }
+    }
+
+    /// Write a walk about the compile alone, a model walk or a stage walk: the two differ
+    /// only in their job (`Compiled::model_walk_job`, `Compiled::stage_walk_job`).
+    fn write_compile_walk(&mut self, kind: WalkKind, again: bool, cx: &mut Context<Self>) {
         cx.notify();
         let Some(compiled) = self
             .session
@@ -192,19 +208,20 @@ impl HrwWindow {
             return;
         };
         let name = compiled.name();
-        let Some(job) = self.model_walk_job_on_screen() else {
+        let words = Self::compile_walk_words(kind, &name);
+        let Some(job) = self.compile_walk_job_on_screen(kind) else {
             return;
         };
         if job.done() && !again {
             self.open_walk(job.walk_file(), cx);
             self.notice = Some(format!(
-                "The model walk written earlier for this text. {WRITTEN_NOTE}"
+                "The walk written earlier for this text. {WRITTEN_NOTE}"
             ));
             return;
         }
         if self.walks_writing.contains(&job.key) {
             self.notice = Some(format!(
-                "A model walk of {name} is being written; it opens here when ready"
+                "Claude is writing {words}; it opens here when ready"
             ));
             return;
         }
@@ -225,10 +242,14 @@ impl HrwWindow {
                 return;
             }
         };
-        hrw::diagnostics::record_action("write-model-walk", name.clone());
+        let action = match kind {
+            WalkKind::Stage(_) => "write-stage-walk",
+            _ => "write-model-walk",
+        };
+        hrw::diagnostics::record_action(action, name.clone());
         self.notice = Some(format!(
-            "Claude is writing a model walk of {name}, in the background. It takes a few \
-             minutes and opens here when ready.{}",
+            "Claude is writing {words}, in the background. It takes a few minutes and opens \
+             here when ready.{}",
             if again { REPLACES } else { "" }
         ));
         // As for a run's walk: the text the page shows, none for a library model.
@@ -240,20 +261,38 @@ impl HrwWindow {
         self.start_writing(job, again, name, data, saved, 0.0, writer, checker, cx);
     }
 
-    /// The model walk job for the model on screen: `None` without a finished compile.
-    fn model_walk_job_on_screen(&self) -> Option<Job> {
+    /// The job of a walk about the compile on screen, of `kind`: `None` without a finished
+    /// compile, or for a run's walk.
+    fn compile_walk_job_on_screen(&self, kind: WalkKind) -> Option<Job> {
         let compiled = self
             .session
             .compiled
             .as_ref()
             .filter(|_| !self.session.compiling)?;
-        Some(compiled.model_walk_job(&self.bridge_folder(), self.session.source_text()))
+        let bridge = self.bridge_folder();
+        let text = self.session.source_text();
+        match kind {
+            WalkKind::Model => Some(compiled.model_walk_job(&bridge, text)),
+            WalkKind::Stage(stage) => Some(compiled.stage_walk_job(&bridge, text, stage)),
+            WalkKind::Simulation => None,
+        }
     }
 
     /// Whether a model walk of the model on screen is being written now.
     pub fn writing_model_walk(&self) -> bool {
-        self.model_walk_job_on_screen()
+        self.writing_compile_walk(WalkKind::Model)
+    }
+
+    /// Whether a walk about the compile on screen, of `kind`, is being written now.
+    pub fn writing_compile_walk(&self, kind: WalkKind) -> bool {
+        self.compile_walk_job_on_screen(kind)
             .is_some_and(|job| self.walks_writing.contains(&job.key))
+    }
+
+    /// Whether a walk about the compile on screen, of `kind`, is written for its text.
+    pub fn compile_walk_written(&self, kind: WalkKind) -> bool {
+        self.compile_walk_job_on_screen(kind)
+            .is_some_and(|job| job.done())
     }
 
     /// **Start writing a prepared job's walk** on a thread of its own (the writing blocks for
@@ -332,7 +371,7 @@ impl HrwWindow {
             Ok(file) => {
                 let on_screen = self.walk_job_on_screen().is_some_and(|j| j.key == job.key)
                     || self
-                        .model_walk_job_on_screen()
+                        .compile_walk_job_on_screen(job.kind)
                         .is_some_and(|j| j.key == job.key);
                 if on_screen {
                     self.open_walk(file, cx);

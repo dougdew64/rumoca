@@ -1,7 +1,8 @@
 //! **Walks Claude writes for the window, on request** (Doug, 2026-12-18).
 //!
 //! The GPUI window's walk chooser asks for a walk through the model (*Write a model walk*),
-//! or through the model and run on screen (*Write a walk for the run*). Nobody types a
+//! or through the model and run on screen (*Write a walk for the run*); a stage's Summary asks
+//! for a walk of how that stage works (*Write a walk of Parse*, `WalkKind::Stage`, 2026-12-24). Nobody types a
 //! question and nobody chooses a file: the window
 //! saves what the walk is to be about in a **job folder**, starts a separate Claude in the
 //! background, and opens the walk when it is ready. Walk files are this module's business,
@@ -98,7 +99,7 @@ pub fn key(model: &str, source_text: Option<&str>, t_end: f64, tolerance: Option
     format!("{hash:016x}")
 }
 
-/// **What a walk is about** (Doug, 2026-12-23).
+/// **What a walk is about** (Doug, 2026-12-23; stage walks 2026-12-24).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WalkKind {
     /// What happened in one run: the curves, the events, the solver.
@@ -106,31 +107,60 @@ pub enum WalkKind {
     /// What the model says, why, and where each part comes from: its structure, its
     /// equations, its parameters and their sources, its assumptions. Needs no run.
     Model,
+    /// **How one compilation stage works, taught on this model** (Doug, 2026-12-24): each
+    /// stop a place in the window, its prose explaining the concept and linking the
+    /// Rumoca code that produced it (`hrw://src`). Started from the stage's Summary, whose
+    /// narrative is its outline. Needs no run. Parse's first.
+    Stage(crate::worker::StageKind),
 }
 
 impl WalkKind {
-    /// As `job.json` records it.
-    pub fn word(self) -> &'static str {
+    /// As `job.json` records it: `simulation`, `model`, or `stage:<key>` (`stage:parse`).
+    pub fn word(self) -> String {
         match self {
-            WalkKind::Simulation => "simulation",
-            WalkKind::Model => "model",
+            WalkKind::Simulation => "simulation".to_owned(),
+            WalkKind::Model => "model".to_owned(),
+            WalkKind::Stage(stage) => format!("stage:{}", stage.notebook_key()),
         }
     }
 
     /// **How a walk of this kind is named where walks are chosen** (Doug, 2026-12-23):
-    /// *Model* or *Run*, before its title, on the page and in the window alike.
+    /// *Model*, *Run*, or the stage's name, before its title, on the page and in the
+    /// window alike.
     pub fn label(self) -> &'static str {
         match self {
             WalkKind::Simulation => "Run",
             WalkKind::Model => "Model",
+            WalkKind::Stage(stage) => stage.name(),
         }
+    }
+
+    /// Whether a walk of this kind is about the compile alone, and so needs no run.
+    pub fn about_the_compile(self) -> bool {
+        !matches!(self, WalkKind::Simulation)
     }
 
     fn from_word(word: &str) -> Self {
         if word == "model" {
-            WalkKind::Model
-        } else {
-            WalkKind::Simulation
+            return WalkKind::Model;
+        }
+        let stage = word.strip_prefix("stage:").and_then(|key| {
+            crate::worker::StageKind::ALL
+                .iter()
+                .find(|s| s.notebook_key() == key)
+        });
+        match stage {
+            Some(stage) => WalkKind::Stage(*stage),
+            None => WalkKind::Simulation,
+        }
+    }
+
+    /// Where the chooser lists it: model walks first, then stage walks, then runs.
+    fn order(self) -> u8 {
+        match self {
+            WalkKind::Model => 0,
+            WalkKind::Stage(_) => 1,
+            WalkKind::Simulation => 2,
         }
     }
 }
@@ -192,6 +222,35 @@ impl Job {
         }
     }
 
+    /// **The job for a stage walk** (2026-12-24): keyed by the model's name and text and
+    /// the stage, in `written/<Model>-<stage>-<key>/` (`Night-parse-…`).
+    pub fn stage_walk(
+        bridge: &Path,
+        model: &str,
+        source_text: Option<&str>,
+        stage: crate::worker::StageKind,
+    ) -> Self {
+        let stage_key = stage.notebook_key();
+        let key = key(
+            &format!("{model}\u{0}stage:{stage_key}"),
+            source_text,
+            0.0,
+            None,
+        );
+        let dir = bridge
+            .join("walks")
+            .join(WRITTEN)
+            .join(format!("{model}-{stage_key}-{key}"));
+        Self {
+            model: model.to_owned(),
+            key,
+            dir,
+            model_file: None,
+            kind: WalkKind::Stage(stage),
+            store_root: walks_store(bridge),
+        }
+    }
+
     /// The same job, for the model in `file`.
     pub fn of_file(mut self, file: &Path) -> Self {
         self.model_file = Some(file.to_path_buf());
@@ -230,6 +289,9 @@ impl Job {
         };
         let name = match self.kind {
             WalkKind::Model => format!("{}-model-{}", self.model, self.key),
+            WalkKind::Stage(stage) => {
+                format!("{}-{}-{}", self.model, stage.notebook_key(), self.key)
+            }
             WalkKind::Simulation => format!("{}-{}", self.model, self.key),
         };
         self.store_root.join(project).join(&self.model).join(name)
@@ -519,9 +581,7 @@ pub fn written_walks(bridge: &Path, model: &str, source_text: Option<&str>) -> V
         })
         .collect();
     found.sort_by(|(a_when, a), (b_when, b)| {
-        (a.kind != WalkKind::Model)
-            .cmp(&(b.kind != WalkKind::Model))
-            .then(b_when.cmp(a_when))
+        a.kind.order().cmp(&b.kind.order()).then(b_when.cmp(a_when))
     });
     found.into_iter().map(|(_, walk)| walk).collect()
 }
@@ -674,6 +734,19 @@ impl Pass {
                  {project}{previous} Write the walk to {dir}/walk.json and run `{check}` until it \
                  passes. Change no other file. End with one line saying what the walk is about."
             ),
+            (Pass::Write, WalkKind::Stage(stage)) => format!(
+                "Write a stage walk of the {stage} stage for the model in the job folder \
+                 {dir}, following {guide} (read it first, all of it, and its section *Stage \
+                 walks* most closely). Its outline is the stage's Summary, \
+                 `.{key}_view.narrative` in report.json: every fact the walk states about \
+                 what the stage did comes from there or from the stage's tree, and every \
+                 claim about how Rumoca does it from the Rumoca source you read.{project}\
+                 {previous} Write the walk to {dir}/walk.json and run `{check}` until it \
+                 passes. Change no other file. End with one line saying what the walk is \
+                 about.",
+                stage = stage.name(),
+                key = stage.notebook_key(),
+            ),
             (Pass::Write, WalkKind::Simulation) => format!(
                 "Write a walk-through for the run in the job folder {dir}, following {guide} \
                  (read it first, all of it).{project}{previous} Write the walk to \
@@ -681,14 +754,21 @@ impl Pass {
                  `{check}` until it passes. Change no other file. End with one line saying \
                  what the walk is about."
             ),
-            (Pass::Review, _) => format!(
+            (Pass::Review, kind) => format!(
                 "Review the walk-through {dir}/walk.json, following the section *The review \
                  pass* of {guide} (read the whole guide first).{project} Check every \
                  sentence \
                  against {dir}/report.json and {dir}/source.mo, and every story against the \
-                 files its `from` names; remove or hedge whatever they do not show. Then run \
+                 files its `from` names; remove or hedge whatever they do not show.{code} \
+                 Then run \
                  `{check}` until it passes. Change no other file. End with one line per \
-                 sentence you changed, saying why."
+                 sentence you changed, saying why.",
+                code = if matches!(kind, WalkKind::Stage(_)) {
+                    " Check every claim about Rumoca's code against the code each `hrw://src` \
+                     link opens: read the function, not its name."
+                } else {
+                    ""
+                },
             ),
         }
     }
@@ -966,6 +1046,60 @@ mod tests {
             edited.iter().all(|w| !w.current),
             "written for the old text"
         );
+        let _ = std::fs::remove_dir_all(&bridge);
+    }
+
+    /// **A stage walk is a job of its own kind** (2026-12-24): keyed by the model, its text
+    /// and the stage, recorded as `"kind": "stage:parse"`, named by the stage where walks
+    /// are chosen and listed after the model walk and before the runs; its prompt sends the
+    /// writer to the guide's *Stage walks* and the Summary's narrative.
+    #[test]
+    fn stage_walks_are_their_own_kind_and_are_listed() {
+        use crate::worker::StageKind;
+        let bridge = std::env::temp_dir().join(format!("hrw-stage-walks-{}", std::process::id()));
+        let text = "model Night end Night;";
+        let stage = Job::stage_walk(&bridge, "Night", Some(text), StageKind::Parse);
+        let model = Job::model_walk(&bridge, "Night", Some(text));
+        let run = Job::new(&bridge, "Night", Some(text), 50.0, None);
+        assert_ne!(stage.key, model.key, "a stage walk is not the model walk");
+        assert!(stage.dir.ends_with(format!("Night-parse-{}", stage.key)));
+        assert_eq!(stage.kind.word(), "stage:parse");
+        assert_eq!(WalkKind::from_word("stage:parse"), stage.kind);
+        assert_eq!(stage.kind.label(), "Parse");
+        assert!(stage.kind.about_the_compile() && !run.kind.about_the_compile());
+        let prompt = Pass::Write.prompt(&stage, Path::new("check"));
+        assert!(prompt.contains("Stage walks"), "{prompt}");
+        assert!(prompt.contains(".parse_view.narrative"), "{prompt}");
+        let review = Pass::Review.prompt(&stage, Path::new("check"));
+        assert!(review.contains("hrw://src"), "{review}");
+        let data = serde_json::json!({});
+        let walk = |title: &str| serde_json::json!({ "title": title, "stops": [] }).to_string();
+        for (job, title) in [
+            (&run, "The last fifty seconds"),
+            (&stage, "How Night was parsed"),
+            (&model, "What Night is"),
+        ] {
+            job.prepare(&data, Some(text), 0.0).unwrap();
+            std::fs::write(job.work_walk(), walk(title)).unwrap();
+            std::fs::write(job.dir.join("done.json"), "{}").unwrap();
+            job.publish().unwrap();
+        }
+        assert!(stage.done());
+        let listed = written_walks(&bridge, "Night", Some(text));
+        let titles: Vec<&str> = listed.iter().map(|w| w.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            [
+                "What Night is",
+                "How Night was parsed",
+                "The last fifty seconds"
+            ]
+        );
+        assert_eq!(
+            walk_kind(&listed[1].file),
+            Some(WalkKind::Stage(StageKind::Parse))
+        );
+        assert_eq!(listed[1].t_end, None, "a stage walk is about no run");
         let _ = std::fs::remove_dir_all(&bridge);
     }
 

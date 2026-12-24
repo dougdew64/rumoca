@@ -620,12 +620,12 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
 
     // 1. Before anything is opened.
     let mut p = vec![
-        Span::Strong("Before the model is opened.".to_owned()),
+        Span::Strong("Before the model was opened.".to_owned()),
         text(" "),
     ];
     if facts.libraries.is_empty() {
         p.push(text(
-            "No libraries were loaded, so the session holds only this model's files.",
+            "No libraries were loaded, so the session held only this model's files.",
         ));
     } else {
         p.push(text(format!(
@@ -634,10 +634,10 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
             plural(facts.library_documents, "file", "files")
         )));
         p.push(code("parse_source_root_with_cache"));
-        p.push(text("), and the session keeps their trees ("));
+        p.push(text("), and the session kept their trees ("));
         p.push(code("load_libraries"));
         p.push(text(
-            "). They are parsed before any model is opened, whether or not the model uses them.",
+            "). They were parsed before the model was opened, whether or not it used them.",
         ));
     }
     out.push(p);
@@ -648,8 +648,8 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
         p.push(text(format!("{model} is a library model: its file, ")));
         p.push(file_link(opened));
         p.push(text(
-            ", was parsed with its library, so nothing is parsed for this compile and the \
-             stage reads the tree the session already holds.",
+            ", was parsed with its library, so nothing was parsed for this compile and the \
+             stage read the tree the session already held.",
         ));
         out.push(p);
     } else {
@@ -661,19 +661,19 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
         let others: Vec<&FileFacts> = facts.files.iter().filter(|f| !f.opened).collect();
         if others.is_empty() {
             p.push(text(
-                " Its folder holds no other file of its compile unit, so Parse covers this \
+                " Its folder held no other file of its compile unit, so Parse covered this \
                  one file.",
             ));
         } else {
             p.push(text(
                 " It also read the other files of its compile unit, the files Rumoca \
-                 compiles together with it (",
+                 compiled together with it (",
             ));
             p.push(code("collect_compile_unit_source_files"));
             p.push(text("): "));
             p.extend(listed(others.iter().map(|f| file_link(f)).collect()));
             p.push(text(format!(
-                ". So Parse covers {}, not one.",
+                ". So Parse covered {}, not one.",
                 plural(facts.files.len(), "file", "files")
             )));
         }
@@ -684,7 +684,7 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
     if !facts.library_model {
         let mut p = vec![
             Span::Strong("Rumoca's Parse, file by file.".to_owned()),
-            text(" HRW hands each file's text to "),
+            text(" HRW handed each file's text to "),
             code("update_document"),
             text("."),
         ];
@@ -700,44 +700,46 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
             p.push(text(if kept.len() == 1 { " was" } else { " were" }));
             p.push(text(
                 " already in the session with the same text from an earlier compile, so it \
-                 kept those trees without parsing again. HRW removes the opened file first, \
-                 so that one is always parsed.",
+                 kept those trees without parsing again. HRW removed the opened file first, \
+                 so that one was parsed again.",
             ));
         }
         out.push(p);
 
         let expanded: Vec<&FileFacts> = facts.files.iter().filter(|f| f.expanded).collect();
         let mut p = vec![
-            text("First, Rumoca rewrites its extension constructs into standard Modelica text ("),
+            text(
+                "Before parsing, Rumoca would have rewritten any of its extension constructs into standard Modelica text (",
+            ),
             code("expanded_document_source"),
             text(")."),
         ];
         if expanded.is_empty() {
             p.push(text(
-                " None of these files uses one, so each was parsed as written.",
+                " None of these files used one, so each was parsed as written.",
             ));
         } else {
             p.push(text(" "));
             p.extend(listed(expanded.iter().map(|f| file_link(f)).collect()));
             p.push(text(
-                " were rewritten; the tree is of the rewritten text, which is the program \
-                 Rumoca compiles.",
+                " were rewritten first; the tree was built from the rewritten text, which is the \
+                 program Rumoca compiled.",
             ));
         }
         out.push(p);
     }
 
     let mut p = vec![
-        text("The parser is generated by a tool called parol from the grammar in "),
+        text("Rumoca's parser, which a tool called parol generated from the grammar in "),
         code("modelica.par"),
         text(
-            ": an LL(k) parser, in C++ terms a generated recursive-descent parser. It \
-             makes one ",
+            " (an LL(k) parser, in C++ terms a generated recursive-descent parser), made \
+             one ",
         ),
         code("StoredDefinition"),
         text(" per file, the tree in the Tree sub-view. "),
         file_link(opened),
-        text(" holds "),
+        text(" held "),
     ];
     p.extend(listed(
         opened
@@ -751,39 +753,41 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
 
     let failing: Vec<&FileFacts> = facts.files.iter().filter(|f| f.errors > 0).collect();
     let mut p = vec![
-        text("Parse never fails outright ("),
+        text("Parse could not have failed outright ("),
         code("parse_to_syntax"),
-        text("): on a syntax error it keeps the errors and a best-effort tree."),
+        text("): on a syntax error it would have kept the errors and a best-effort tree."),
     ];
     if failing.is_empty() {
         p.push(text(" No file here had one."));
     } else {
         p.push(text(" Here "));
         p.extend(listed(failing.iter().map(|f| file_link(f)).collect()));
-        p.push(text(" had errors; the table counts them."));
+        p.push(text(
+            " had errors, which Parse kept with a best-effort tree; the table counts them.",
+        ));
     }
     out.push(p);
 
     // 4. What Parse does not do.
     let mut p = vec![
-        Span::Strong("What Parse does not do.".to_owned()),
-        text(" It does not look up names."),
+        Span::Strong("What Parse did not do.".to_owned()),
+        text(" It did not look up names."),
     ];
     if let Some((type_name, name)) = &opened.first_component {
         p.push(text(" "));
         p.push(file_link(opened));
-        p.push(text(" declares "));
+        p.push(text(" declared "));
         p.push(Span::Code(name.clone()));
         p.push(text(" of type "));
         p.push(Span::Code(type_name.clone()));
         p.push(text(format!(
-            "; after Parse, {type_name} is only a name in the tree, and nothing has found \
+            "; after Parse, {type_name} was only a name in the tree, and nothing had found \
              the class it names."
         )));
     }
     let names: usize = opened.type_names.len();
     p.push(text(format!(
-        " This file's trees use {}; finding the class each names is Resolve's job.",
+        " This file's tree used {}; finding the class each names was left to Resolve.",
         plural(names, "distinct type name", "distinct type names")
     )));
     out.push(p);
@@ -801,7 +805,7 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
     }
 
     out.push(vec![text(
-        "So Parse turns each file's text into a tree, file by file, and nothing more.",
+        "So Parse turned each file's text into a tree, file by file, and nothing more.",
     )]);
     out
 }
@@ -906,9 +910,9 @@ mod tests {
             "Top.mo into a string",
             "compile unit",
             "Parts.mo",
-            "So Parse covers 2 files",
+            "So Parse covered 2 files",
             "Parts.mo was already in the session",
-            "declares d of type Parts.Decay",
+            "declared d of type Parts.Decay",
             "1 distinct type name",
             "model Top",
         ] {

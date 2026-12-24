@@ -427,7 +427,7 @@ impl HrwWindow {
     /// the model's text as it is; a run's walk only when it was written for the run on
     /// screen (its own job), since its numbers are read from the run the page carries.
     pub(super) fn walks_for_export(&self) -> ExportedWalks {
-        use hrw::walk_writer::{WalkKind, written_walks};
+        use hrw::walk_writer::written_walks;
         let mut walks: Vec<(PathBuf, Walk, String)> = Vec::new();
         let Some(compiled) = self.session.compiled.as_ref() else {
             return (Vec::new(), (0, None));
@@ -440,7 +440,7 @@ impl HrwWindow {
         );
         for found in &written {
             let belongs = found.current
-                && (found.kind == WalkKind::Model || this_run.as_ref() == Some(&found.file));
+                && (found.kind.about_the_compile() || this_run.as_ref() == Some(&found.file));
             if !belongs {
                 continue;
             }

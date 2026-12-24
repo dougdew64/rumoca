@@ -45,6 +45,8 @@ give about this stage, and where Rumoca cannot give one yet, the answer is to in
 
 ## How to read this
 
+- **The narrative is an account of what happened, so it is in the past tense** (Doug,
+  2026-12-24); the template below predates that and is in the present.
 - Plain text is the same for every model.
 - `{slot}` is filled from the open model's compile. Every slot names where its fact comes from
   in the table below, because the narrative is only as true as its slots.

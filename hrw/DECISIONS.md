@@ -8053,3 +8053,26 @@ first (*"the richer the facts, the greater the value"*). Version 1 is Parse:
   at forty characters and wrap, for the purpose notes' tables.
 - No Rumoca crate changed. What would need one (tokens, the parse's own time) is listed in the
   template's *Not in version 1*.
+
+## 2026-12-24 — Stage walks: a walk of how a stage works, from its Summary; code links in walk prose
+
+Doug: the Summary's narrative gives the facts to a reader who knows parsing, and should not carry
+the one-time explanation of the concepts; he wants *"a button to generate a walk of parsing"*,
+with stops in the code, specific to HRW, Rumoca and the model, the narrative feeding the prompt.
+
+- **A third walk kind, `WalkKind::Stage(StageKind)`** (`job.json` kind `stage:parse`), keyed by the
+  model, its text and the stage, written from Parse's Summary (*Write a walk of Parse*, then *Open
+  the walk of Parse* / *Write it again*). It needs no run; the window's model-walk code became
+  `write_compile_walk`, shared by both. The chooser lists stage walks after the model walk.
+- **Its outline is the Summary's narrative** (`.parse_view.narrative` in `report.json`); the guide's
+  new *Stage walks* section says each stop goes problem first, then this model's instance (a tree
+  node and its source line), then the code that did it, and that every claim about Rumoca comes
+  from the code read in this checkout. The review pass checks code claims against the code.
+- **Walk prose may link code**: `[[hrw://src/<file>#<symbol> | words]]`, resolved by the existing
+  `bridge::resolve_source` and **refused by the check when the file or symbol is not there**
+  (`compile_report::a_walk_links_only_to_code_that_is_there`), so a stale link fails when the walk
+  is written. The window follows it into VS Code; the report posts `open-file` with base `repo`.
+- Arming a breakpoint at a stop's code is next (`docs/ideas.md` #103, Doug: *"Let's ensure that we
+  do not forget"*). Parse stays the only stage with a Summary narrative and a stage walk until
+  Doug has learned Parse (his choice).
+- The narrative went to the past tense the same day: it is an account of what happened (Doug).

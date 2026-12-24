@@ -220,7 +220,21 @@ impl Compiled {
         crate::walk_writer::Job::model_walk(bridge, &self.name(), source_text).of_file(&self.path)
     }
 
-    /// The report data a model walk is written from: the page's own, with no run.
+    /// The job for a stage walk of this compile (`walk_writer::WalkKind::Stage`): how
+    /// `stage` works, taught on this model and its text; no run.
+    pub fn stage_walk_job(
+        &self,
+        bridge: &std::path::Path,
+        source_text: Option<&str>,
+        stage: StageKind,
+    ) -> crate::walk_writer::Job {
+        let source_text = self.page_source(source_text);
+        crate::walk_writer::Job::stage_walk(bridge, &self.name(), source_text, stage)
+            .of_file(&self.path)
+    }
+
+    /// The report data a model walk or a stage walk is written from: the page's own, with
+    /// no run.
     pub fn model_walk_data(&self, source_text: Option<&str>) -> serde_json::Value {
         self.page_data(self.page_source(source_text), None)
     }

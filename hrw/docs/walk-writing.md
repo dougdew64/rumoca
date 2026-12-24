@@ -3,7 +3,8 @@
 **Purpose:** how Claude writes a walk-through of one model's compile and run, unasked, and how a
 second pass reviews it.
 **Status:** live. Followed by the headless Claude that HRW's window starts (the walk chooser's
-*Write a walk for the run* or *Write a model walk*, `src/walk_writer.rs`), and by any session writing a walk by hand.
+*Write a walk for the run* or *Write a model walk*, and a stage's *Write a walk of …*,
+`src/walk_writer.rs`), and by any session writing a walk by hand.
 **Read when:** writing or reviewing a walk.
 
 ## What a walk is for
@@ -118,6 +119,9 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
   `{{at(solver.order, event(1))}}`: the mark is read from the run when the walk is checked, so it
   cannot be wrong and cannot go stale.
 - `[[src: der(h) = v]]` links the one source line holding that text.
+- `[[hrw://src/crates/rumoca-compile/src/parse.rs#expanded_document_source | the expansion]]`
+  links Rumoca's code (a stage walk's, *Stage walks* below): a file under the repository and a
+  symbol defined in it, both checked.
 - `[[hrw://stage/SolveLowering/node/events.root_conditions | root condition 0]]` links a place
   in the compile. **Link stages by their HRW names** (`SolveLowering`, `IndexReduction`,
   `Events`, …), not by the stop keys; the node path is dotted, with `[i]` for an index.
@@ -196,6 +200,68 @@ Rules particular to a model walk:
   component's equations, what Flatten made of a parameter's binding. Keep it short; the model is
   the subject.
 
+## Stage walks
+
+A **stage walk** (Doug, 2026-12-24) teaches **how one compilation stage works**, on this model,
+through Rumoca's code. The stage's Summary already says *what* the stage did on this compile;
+the walk teaches the concepts behind it, which Doug needs once and the Summary should not carry.
+`job.json` says `"kind": "stage:<key>"` (`stage:parse`). It is about no run: **no plot stops**,
+and nothing from `report.json`'s `simulation`. Parse's is the first; the rules below are general,
+and the section *Parse* after them is particular.
+
+**Its outline is the stage's Summary**: `.<key>_view` in `report.json` (`.parse_view`), whose
+`narrative` is the account of what the stage did, paragraph by paragraph (each a list of spans:
+`text`, `strong`, `code`, and `link` with its `base` and `path`), and whose `files` and `stats`
+are the table. **Follow the narrative's order**, and give each of its claims the stop that
+teaches the concept behind it. The facts the walk states about this compile come from there or
+from the stage's tree; the walk adds the *how*, never a different *what*.
+
+Each stop, in this order:
+
+1. **The problem first.** What the stage must solve at this step, in a sentence or two, before
+   any mechanism (Doug learns top-down, problem before solution).
+2. **The model's own instance.** The stop's place shows this model's piece of the stage's output
+   (a node of its tree), and the prose quotes the source line it came from with `[[src: …]]`.
+3. **The code that did it**, linked: `[[hrw://src/<file from the repository root>#<symbol> |
+   the words]]`, for example
+   `[[hrw://src/crates/rumoca-phase-parse/src/modelica.par#component_clause | the grammar rule]]`.
+   The symbol is a function, struct, enum, const or type name, an enum variant or field that
+   opens its line, or a grammar rule's name. **The check refuses a link whose file or symbol is
+   not in this checkout**, so a link that passes points at real code; that it points at the
+   *right* code is yours to make true.
+
+Rules particular to a stage walk:
+
+- **Read every function you link, and claim only what it does.** A claim about how Rumoca works
+  comes from the source in this checkout: never from a function's name, a comment's promise, or
+  memory of how compilers usually work. Where you reason beyond what you read, say so.
+- **Name the textbook concept once, where it first appears** (for Parse: token, lexer, grammar,
+  LL(k), recursive descent, abstract syntax tree, error recovery), with a contemporary C++
+  analogue where one helps. These are introductions for Doug, not reminders.
+- **Past tense for what happened on this compile; present for how the code works.** *"Parse made
+  one `StoredDefinition` for Night.mo"*, but *"`update_document` returns early when the text is
+  unchanged"*.
+- **Stay in the stage, and link back, never forward** (charter Decision 22). The next stage
+  appears only as what this one left undone, as the Summary's last paragraph says.
+- **Stories are rare.** A stage is about Rumoca, not the modelled system; give a story only where
+  the project says something about the stage itself.
+- Six to nine stops.
+
+### Parse
+
+- **The stage's tree is the opened file's `StoredDefinition` only.** A stop's `path` starts at
+  it: `["classes", "Night", "components", "soviet"]`. The compile unit's other files are in the
+  Summary's table but have no tree here, so they are named and linked in prose, never stops.
+- **The narrative's code links are the starting points**: `register_specimen`, `update_document`,
+  `expanded_document_source`, `modelica.par`, `parse_to_syntax`, `StoredDefinition`, each
+  resolved in `.parse_view.narrative`. Follow them into the code and link what you find there.
+- **Show the grammar at work on one declaration of this model**: the rule in `modelica.par` that
+  matched it, the generated parser's part in that, and the AST struct it filled
+  (`crates/rumoca-ir-ast/src/nodes.rs`), with the tree node as the stop.
+- **What happened on this compile is in the Summary**: which files were parsed and which kept
+  (`stats`, *Parsed*), and that nothing was expanded or failed. Say what the table says, in
+  the past tense, and teach why it could be so.
+
 ## The review pass
 
 A second Claude rereads the finished walk, **as a sceptic, not as its author**. For every sentence:
@@ -206,6 +272,8 @@ A second Claude rereads the finished walk, **as a sceptic, not as its author**. 
 - **Does each place show what the sentence says it shows?** Open the node in `report.json`.
 - **Is a word wrong?** "Rises" of a value that falls, "first" of one that is second, "always" of
   something seen three times.
+- **In a stage walk, does each claim about Rumoca's code match the code its link opens?**
+  Read the function, not its name. A claim the code does not bear out is removed or hedged.
 - **Is a story's every fact in the files its `from` names?** Open them. A fact found nowhere
   there is removed, not hedged: a story is the project's claim, and a guess is not. The same
   for each moment: its time and its words must be in the files its `from` names.

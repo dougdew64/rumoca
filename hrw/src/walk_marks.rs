@@ -619,6 +619,20 @@ pub fn render(
                 escape(url),
                 crate::compile_report::inline_marks(&escape(text))
             ),
+            // The page holds no absolute path: the extension finds the file under the
+            // repository (`open-file`, base `repo`), as Parse's Summary's links do.
+            Link::Code {
+                text, path, line, ..
+            } => format!(
+                "<a class=\"walk-code\" href=\"#\" data-file=\"{}\" data-line=\"{}\" title=\"{}\">{}</a>",
+                escape(path),
+                line.map_or_else(String::new, |n| n.to_string()),
+                escape(&match line {
+                    Some(n) => format!("{path}, line {n}"),
+                    None => path.clone(),
+                }),
+                crate::compile_report::inline_marks(&escape(text))
+            ),
         };
         html = html.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
     }
@@ -634,9 +648,24 @@ pub struct Place {
     pub path: Vec<String>,
 }
 
-/// What finds a link's place, or says why there is none: the report's data, behind a
-/// function so this module needs none of it (`compile_report::check_walk` supplies it).
-pub type Places<'a> = &'a dyn Fn(&str) -> Result<Place, String>;
+/// **Where a link in a walk's prose leads**: a place in the compile, or a place in the
+/// code (Doug, 2026-12-24: a stage walk pairs what the window shows with the Rumoca code
+/// that produced it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Target {
+    Place(Place),
+    /// `hrw://src/<file>#<symbol>`: a file under the repository, by its path from the
+    /// repository's root, and the line the symbol is defined on (`bridge::resolve_source`).
+    Code {
+        path: String,
+        line: Option<usize>,
+    },
+}
+
+/// What finds a link's target, or says why there is none: the report's data and the
+/// repository, behind a function so this module needs neither
+/// (`compile_report::check_walk` supplies it).
+pub type Places<'a> = &'a dyn Fn(&str) -> Result<Target, String>;
 
 /// A link found in a walk's prose.
 enum Link {
@@ -647,6 +676,13 @@ enum Link {
         url: String,
         text: String,
         place: Place,
+    },
+    /// `[[hrw://src/… | text]]`: a place in the code.
+    Code {
+        url: String,
+        text: String,
+        path: String,
+        line: Option<usize>,
     },
 }
 
@@ -672,8 +708,11 @@ pub fn render_markdown(
                 };
                 format!("[{code}](hrw://source/{line})")
             }
-            // The window follows the link itself (`links::parse_hrw_link`).
-            Link::Place { url, text, .. } => format!("[{text}]({url})"),
+            // The window follows the link itself (`links::parse_hrw_link`): a place, or
+            // the code opened in VS Code (`links::carry_outside`).
+            Link::Place { url, text, .. } | Link::Code { url, text, .. } => {
+                format!("[{text}]({url})")
+            }
         };
         markdown = markdown.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
     }
@@ -797,14 +836,19 @@ fn resolve(
             Some(places) => places(url),
         };
         match found {
-            Ok(place) => {
+            Ok(target) => {
                 placed.push(OPEN);
                 placed.push_str(&links.len().to_string());
                 placed.push(CLOSE);
-                links.push(Link::Place {
-                    url: url.to_owned(),
-                    text: text.to_owned(),
-                    place,
+                let (url, text) = (url.to_owned(), text.to_owned());
+                links.push(match target {
+                    Target::Place(place) => Link::Place { url, text, place },
+                    Target::Code { path, line } => Link::Code {
+                        url,
+                        text,
+                        path,
+                        line,
+                    },
                 });
             }
             Err(e) => problems.push(format!("`[[{url} | …]]`: {e}")),
@@ -1027,9 +1071,13 @@ mod tests {
     #[test]
     fn a_link_into_the_compile_is_checked_and_drawn() {
         let places = |url: &str| match url {
-            "hrw://stage/Events/node/roots[0]" => Ok(Place {
+            "hrw://stage/Events/node/roots[0]" => Ok(Target::Place(Place {
                 stage: "events".to_owned(),
                 path: vec!["roots".to_owned(), "0".to_owned()],
+            })),
+            "hrw://src/crates/x/src/lib.rs#parse" => Ok(Target::Code {
+                path: "crates/x/src/lib.rs".to_owned(),
+                line: Some(12),
             }),
             _ => Err("no such place".to_owned()),
         };
@@ -1050,6 +1098,22 @@ mod tests {
         assert_eq!(
             markdown,
             "The root [**h <= 0**](hrw://stage/Events/node/roots[0]) fired."
+        );
+        // A link into the code: an anchor naming the file under the repository and its
+        // line on the page, and the `hrw://src` link itself in the window.
+        let code = "Parsed by [[hrw://src/crates/x/src/lib.rs#parse | `parse`]].";
+        let html = render(code, None, None, Some(&places)).unwrap();
+        assert!(
+            html.contains(
+                "<a class=\"walk-code\" href=\"#\" data-file=\"crates/x/src/lib.rs\" \
+                 data-line=\"12\""
+            ),
+            "{html}"
+        );
+        let markdown = render_markdown(code, None, None, Some(&places)).unwrap();
+        assert_eq!(
+            markdown,
+            "Parsed by [`parse`](hrw://src/crates/x/src/lib.rs#parse)."
         );
         let all = render(
             "[[hrw://stage/Dae/node/x | x]] [[hrw://stage/Events]] [[hrw://x | y",

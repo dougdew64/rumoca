@@ -1525,12 +1525,33 @@ impl ProseForm {
 /// (`hrw://stage/Events/node/root_conditions[0]`), parsed by the window's own
 /// `links::parse_hrw_link`, so a link that passes here is one the window follows. The node
 /// must be in the stage's value ([`value_at`]).
-fn place_of(data: &serde_json::Value, url: &str) -> Result<crate::walk_marks::Place, String> {
+fn place_of(data: &serde_json::Value, url: &str) -> Result<crate::walk_marks::Target, String> {
     use crate::links::HrwLink;
+    use crate::walk_marks::Target;
     let (kind, segs) = match crate::links::parse_hrw_link(url) {
         Some(HrwLink::SwitchStage(kind, _)) => (kind, Vec::new()),
         Some(HrwLink::PointAtNode(kind, _, segs)) => (kind, segs),
-        Some(_) => return Err("a walk links to a stage, or to a node of one".to_owned()),
+        // **A link into the code** (a stage walk's, 2026-12-24): a file under the
+        // repository and, after `#`, a symbol defined in it. Refused unless both resolve
+        // in this checkout, so a walk cannot send Doug to code that is not there.
+        Some(HrwLink::OpenSource(target)) => {
+            let found = crate::bridge::resolve_source(&target).ok_or_else(|| {
+                format!(
+                    "no such code in this repository: `{target}` (the path must be a file \
+                     under the repository, and a `#symbol` must be defined in it)"
+                )
+            })?;
+            let path = target.split('#').next().unwrap_or_default().to_owned();
+            return Ok(Target::Code {
+                path,
+                line: found.line,
+            });
+        }
+        Some(_) => {
+            return Err(
+                "a walk links to a stage, a node of one, or code (`hrw://src/…`)".to_owned(),
+            );
+        }
         None => return Err("not a link HRW can follow".to_owned()),
     };
     let stage = kind.notebook_key().to_owned();
@@ -1544,7 +1565,7 @@ fn place_of(data: &serde_json::Value, url: &str) -> Result<crate::walk_marks::Pl
     if value_at(data, &stage, &path).is_none() {
         return Err(format!("no such place in {} in this report", kind.name()));
     }
-    Ok(crate::walk_marks::Place { stage, path })
+    Ok(Target::Place(crate::walk_marks::Place { stage, path }))
 }
 
 /// **A stop that resolved**: where it leads, and its prose with every mark read.
@@ -3274,6 +3295,16 @@ const JS: &str = r#"
           row.classList.add('current');
           row.scrollIntoView({ block: 'center' });
         }
+        return;
+      }
+      // A link into Rumoca's code (`walk_marks::Link::Code`): opened in an editor tab by
+      // the extension, under the repository, as Parse's Summary's links are.
+      const code = ev.target.closest('a.walk-code');
+      if (code) {
+        ev.preventDefault();
+        const api = window.hrwVscode;
+        const line = Number(code.dataset.line) || null;
+        if (api) api.postMessage({ kind: 'open-file', base: 'repo', path: code.dataset.file, line });
         return;
       }
       const link = ev.target.closest('a.walk-src');
@@ -6387,5 +6418,50 @@ pub(crate) mod tests {
         );
         assert_eq!(out["where"], "Flatten: (whole stage)");
         assert_eq!(out["current"], false, "no tree row is marked");
+    }
+
+    /// **A walk links only to code that is there** (a stage walk's code links,
+    /// 2026-12-24): the file under the repository and the symbol defined in it, both read
+    /// in this checkout. A symbol renamed away, a missing file or a path that climbs out
+    /// refuses the walk, so it is caught when the walk is written, not under Doug's cursor.
+    #[test]
+    fn a_walk_links_only_to_code_that_is_there() {
+        use crate::walk_marks::Target;
+        let data = serde_json::json!({});
+        let found = place_of(
+            &data,
+            "hrw://src/crates/rumoca-compile/src/parse.rs#expanded_document_source",
+        );
+        match found {
+            Ok(Target::Code { path, line }) => {
+                assert_eq!(path, "crates/rumoca-compile/src/parse.rs");
+                let text = std::fs::read_to_string(crate::bridge::workspace_root().join(&path))
+                    .expect("the file");
+                let at = line.expect("the symbol's line");
+                assert!(
+                    text.lines()
+                        .nth(at - 1)
+                        .unwrap()
+                        .contains("fn expanded_document_source"),
+                    "line {at}"
+                );
+            }
+            other => panic!("not a code link: {other:?}"),
+        }
+        // A grammar rule is found by its name opening the line.
+        assert!(matches!(
+            place_of(
+                &data,
+                "hrw://src/crates/rumoca-phase-parse/src/modelica.par#component_clause"
+            ),
+            Ok(Target::Code { line: Some(_), .. })
+        ));
+        for wrong in [
+            "hrw://src/crates/rumoca-compile/src/parse.rs#no_such_function",
+            "hrw://src/crates/rumoca-compile/src/no_such_file.rs",
+            "hrw://src/../etc/passwd",
+        ] {
+            assert!(place_of(&data, wrong).is_err(), "{wrong} was accepted");
+        }
     }
 }

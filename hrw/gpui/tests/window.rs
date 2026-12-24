@@ -2195,7 +2195,7 @@ fn parse_summary_draws_the_table_and_the_account() {
         .collect::<Vec<_>>()
         .join("\n");
     assert!(said.contains("Rumoca's Parse, file by file."), "{said}");
-    assert!(said.contains("What Parse does not do."), "{said}");
+    assert!(said.contains("What Parse did not do."), "{said}");
     // Every source link reads back to a file the window can open.
     let links: Vec<String> = blocks
         .iter()
@@ -2211,6 +2211,77 @@ fn parse_summary_draws_the_table_and_the_account() {
         let (path, _) = found.expect("a file link");
         assert!(path.is_file(), "{target} names no file");
     }
+}
+
+/// **Parse's Summary writes a walk of Parse** (Doug, 2026-12-24): its button starts the
+/// writer with no run, the walk opens when it has passed the check (a code link included),
+/// and the button then opens it and offers to write it again.
+#[test]
+fn parse_summary_writes_a_walk_of_parse() {
+    use hrw::walk_writer::Writer;
+    use std::os::unix::fs::PermissionsExt;
+    let mut app = app(74);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    let scratch = std::env::temp_dir().join(format!("hrw-gpui-stage-walk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).unwrap();
+    let walk = serde_json::json!({
+        "title": "How BouncingBall was parsed",
+        "stops": [
+            { "stage": "parse", "path": ["classes", "BouncingBall"],
+              "text": "One class, made by [[hrw://src/crates/rumoca-phase-parse/src/modelica.par#stored_definition | the grammar's start rule]]." },
+            { "stage": "parse", "path": [], "text": "The whole tree." },
+        ],
+    });
+    std::fs::write(scratch.join("walk.json"), walk.to_string()).unwrap();
+    let stand = scratch.join("writer.sh");
+    std::fs::write(
+        &stand,
+        format!(
+            "#!/bin/sh\ncp \"{}/walk.json\" \"$2/walk.json\"\n",
+            scratch.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&stand, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let jobs = scratch.join("bridge");
+    view.update(cx, |w, _| {
+        w.use_walk_writer(Writer::Stand(stand.clone()), jobs.clone())
+    });
+    click(cx, "tab:Parse");
+    inside(
+        cx,
+        "right",
+        "button:stage-walk",
+        "the walk's button on Parse's Summary",
+    );
+    assert!(
+        find(cx, "button:stage-walk-again").is_none(),
+        "nothing written yet"
+    );
+    click(cx, "button:stage-walk");
+    let notice = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
+    };
+    assert!(notice(cx).contains("a walk of Parse"), "{}", notice(cx));
+    assert_eq!(
+        view.read_with(cx, |w, _| w.session.run.clone()),
+        Run::None,
+        "no run"
+    );
+    until(cx, "the walk", |cx| {
+        view.read_with(cx, |w, _| {
+            matches!(w.walk_state(), Some((WalkState::Ready(_), _)))
+        })
+    });
+    assert_eq!(walk_stops(&view, cx).len(), 2);
+    assert!(notice(cx).contains("not proven"), "{}", notice(cx));
+    // Written now: the button opens it, and it can be written again.
+    click(cx, "tab:Parse");
+    bounds(cx, "button:stage-walk-again");
+    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 // ---- Classes ----

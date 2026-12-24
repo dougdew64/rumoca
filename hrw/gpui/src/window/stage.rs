@@ -327,6 +327,7 @@ impl HrwWindow {
             "Summary" if parse_note.is_some() => page_of()
                 .child(heading)
                 .children(note)
+                .child(self.stage_walk_bar(kind, cx))
                 .children(parse_note)
                 .children(errors)
                 .into_any_element(),
@@ -383,6 +384,51 @@ impl HrwWindow {
             self.parse_note = Some(note);
         }
         self.parse_note.clone()
+    }
+
+    /// **The stage walk's buttons, above a stage's Summary** (Doug, 2026-12-24): the
+    /// Summary says what the stage did; the walk teaches how it works, on this model,
+    /// stop by stop with the Rumoca code behind each (`walk_writer::WalkKind::Stage`).
+    /// *Write a walk of Parse* until one is written for the model's text; then *Open the
+    /// walk of Parse* and *Write it again*. While Claude writes it, the button says so.
+    fn stage_walk_bar(&self, kind: StageKind, cx: &mut Context<Self>) -> gpui::Div {
+        use hrw::walk_writer::WalkKind;
+        let walk = WalkKind::Stage(kind);
+        let writing = self.writing_compile_walk(walk);
+        let written = self.compile_walk_written(walk);
+        let first = if writing {
+            format!("Claude is writing a walk of {}\u{2026}", kind.name())
+        } else if written {
+            format!("Open the walk of {}", kind.name())
+        } else {
+            format!("Write a walk of {}", kind.name())
+        };
+        let open = button("stage-walk", first, !writing)
+            .tooltip(tip(
+                "A walk that teaches how this stage works, on this model: each stop a place \
+                 in this window, with links to the Rumoca code that made it. Claude writes it \
+                 in the background in a few minutes; ask questions about it in the chat.",
+            ))
+            .when(!writing, |b| {
+                b.on_click(cx.listener(move |this, _, _, cx| {
+                    this.write_stage_walk(kind, false, cx);
+                }))
+            });
+        let again = (written && !writing).then(|| {
+            button("stage-walk-again", "Write it again", true)
+                .tooltip(tip(
+                    "Write the walk again; the new one replaces it once it has passed",
+                ))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.write_stage_walk(kind, true, cx);
+                }))
+        });
+        div()
+            .debug_selector(|| "stage-walk-bar".into())
+            .flex()
+            .gap_2()
+            .child(open)
+            .children(again)
     }
 
     /// The note Parse's Summary is drawn with, once it has been shown (for tests).
