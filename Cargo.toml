@@ -314,8 +314,6 @@ incremental = true
 codegen-units = 16
 
 # Speed up parser-heavy runtime in normal debug builds.
-[profile.dev.package.rumoca-phase-parse]
-opt-level = 3
 [profile.dev.package.rumoca-compile]
 opt-level = 2
 [profile.dev.package.parol_runtime]
@@ -340,6 +338,14 @@ opt-level = 3
 
 # Carries the live-trace breakpoint anchor.
 [profile.dev.package.rumoca-phase-structural]
+opt-level = 0
+
+# The parser, stepped through from HRW's Parse walk (2026-12-24). Rumoca builds it at
+# opt-level 3 in debug builds for speed; at that level a private function with one
+# caller (`elements::process_component_clause`) is folded into it and a breakpoint on
+# it never stops. The cost is a slower parse in debug builds when the MSL is not
+# served from Rumoca's on-disk cache.
+[profile.dev.package.rumoca-phase-parse]
 opt-level = 0
 
 # DAE construction: pre() lowering, when-equation lowering, event structure.
