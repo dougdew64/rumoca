@@ -147,7 +147,10 @@ pub struct CapturedIncidenceRow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FormalChart {
-    /// The primary chart: the system state selection hands on to be integrated.
+    /// The primary chart of the preparation it belongs to: the system that
+    /// preparation hands on to be integrated. A preparation can be superseded:
+    /// state selection under input derivatives runs a second one on a trimmed
+    /// system, and only the last preparation's primary chart is integrated.
     Primary,
     /// The alternate chart at this position of the selection's alternates,
     /// prepared beside the primary.

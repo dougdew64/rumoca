@@ -94,10 +94,12 @@ pub(crate) fn record_typechecked(overlay: &ast::InstanceOverlay) {
     });
 }
 
-pub(crate) fn record_typecheck_diagnostics(diags: &[Diagnostic]) {
+/// Copies the diagnostics only when a scope is open, so a compile with no observer
+/// pays nothing for them.
+pub(crate) fn record_typecheck_diagnostics<'a>(diags: impl IntoIterator<Item = &'a Diagnostic>) {
     CAPTURE.with(|c| {
         if let Some(cap) = c.borrow_mut().as_mut() {
-            cap.typecheck_diagnostics = diags.to_vec();
+            cap.typecheck_diagnostics = diags.into_iter().cloned().collect();
         }
     });
 }
@@ -231,7 +233,7 @@ mod tests {
         start_typed_model_capture();
         record_instantiated(&ast::InstanceOverlay::default());
         // Typecheck failed: no typechecked overlay, but the diagnostics are kept.
-        record_typecheck_diagnostics(&[]);
+        record_typecheck_diagnostics(&[] as &[Diagnostic]);
         let got = take_typed_model_capture();
         assert!(got.instantiated.is_some());
         assert!(

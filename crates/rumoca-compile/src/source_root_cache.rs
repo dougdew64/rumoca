@@ -600,8 +600,8 @@ mod tests {
     use crate::parse::parse_files_parallel_with_cache_statuses;
     use crate::source_roots::PackageLayoutError;
 
-    /// **The key must follow the bytes.** A consumer memoising on it — HRW's
-    /// parsed-source-root memo does — is relying on an edit to any `.mo` file
+    /// **The key must follow the bytes.** A consumer memoising a parse on it is
+    /// relying on an edit to any `.mo` file
     /// changing the key, because otherwise it serves a parse of source that no
     /// longer exists.
     ///

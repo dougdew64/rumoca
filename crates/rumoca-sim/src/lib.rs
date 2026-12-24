@@ -414,10 +414,10 @@ pub struct RunObservation {
     /// ended before a session existed: a model that terminated during
     /// initialization.
     pub trace_roles: Option<Vec<rumoca_solver::fmi_me::step_observation::MeTraceRole>>,
-    /// Every event the session entered Event Mode for, in order: its time, its
-    /// cause, and for a located crossing which root conditions crossed
+    /// Every event the session entered Event Mode for while integrating, in order:
+    /// its time, its cause, and for a located crossing which root conditions crossed
     /// ([`MeEventRecord`](rumoca_solver::fmi_me::step_observation::MeEventRecord)).
-    /// Reported on both integrators. `None` exactly when `trace_roles` is: with
+    /// Reported on both integrators. An input event, entered when a host writes an input, is not reported. `None` exactly when `trace_roles` is: with
     /// no session finished, an empty list would claim a run with no events.
     pub events: Option<Vec<rumoca_solver::fmi_me::step_observation::MeEventRecord>>,
 }

@@ -230,9 +230,9 @@ fn the_report_and_the_trace_describe_one_run() {
 /// On the singular path the trace comes back beside the error, so a caller
 /// needs no second unobserved matching run to show what failed.
 ///
-/// This is what let HRW stop re-running `maximum_matching` to render the
-/// partial matching of a system that did not sort — a re-run that described an
-/// execution which produced nothing.
+/// So a consumer rendering the partial matching of a system that did not sort
+/// need not re-run `maximum_matching`, a re-run that would describe an execution
+/// which produced nothing.
 #[test]
 fn a_failed_report_still_carries_the_matching_that_failed() {
     let compiled = compile(INDEX_TWO, "IndexTwo");

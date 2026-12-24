@@ -93,7 +93,8 @@ pub enum MeTraceRole {
     Settled,
 }
 
-/// One event the session entered Event Mode for, as it decided it.
+/// One event the session entered Event Mode for while integrating, as it decided
+/// it. An input event, entered when a host writes an input, is not reported.
 ///
 /// Reported when the session is about to enter Event Mode, so a consumer can say
 /// *why* a trajectory jumps where it does: the cause, and for a located crossing
@@ -247,7 +248,8 @@ impl MeStepRecorder {
         (self.records, self.trace_roles)
     }
 
-    /// The events the session entered Event Mode for, in order.
+    /// The events the session entered Event Mode for while integrating, in order.
+    /// An input event, entered when a host writes an input, is not reported.
     #[must_use]
     pub fn events(&self) -> &[MeEventRecord] {
         &self.events
@@ -336,9 +338,9 @@ mod tests {
     /// A step size is the difference of the endpoints, including when the
     /// solver takes a very small one.
     ///
-    /// The small case is the reason these plots exist: Doug could not verify a
-    /// solver claim because a 1e-4 step rendered as `0.000`, so a step size
-    /// that reaches a reader as zero is the failure this type sits upstream of.
+    /// The small case matters most: a reader shown a 1e-4 step as `0.000`
+    /// cannot check a claim about it, so a step size that reaches a reader as
+    /// zero is the failure this type sits upstream of.
     #[test]
     fn a_tiny_step_keeps_its_magnitude() {
         let record = MeStepRecord {

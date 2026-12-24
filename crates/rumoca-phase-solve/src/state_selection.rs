@@ -570,8 +570,12 @@ fn basis_names(source: dae::DaeView<'_>, basis: &[(u32, usize, u32)]) -> Vec<Str
 /// Inline the after-index-reduction calls of a prepared candidate, report its
 /// formal-scope alias classes, and apply the formal quotient.
 ///
-/// Every caller hands the result on as the selection's primary chart, so a
-/// preparation trace labels this quotient [`FormalChart::Primary`].
+/// Every caller hands the result on as the primary chart of the preparation it
+/// runs in, so a preparation trace labels this quotient [`FormalChart::Primary`].
+/// Under input derivatives (`prepare_with_input_derivatives`) a whole preparation
+/// may be discarded and run again on the trimmed system, so a trace can hold an
+/// earlier preparation's primary chart that is not the one integrated; the route
+/// `SelectionRoute::InputDerivativesTrimmed` marks where the second one starts.
 fn quotient_formal_candidate(
     candidate: PreparedDae<'_>,
 ) -> Result<(PreparedDae<'_>, AliasQuotientReport), StructuralError> {

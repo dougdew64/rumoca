@@ -241,7 +241,10 @@ pub enum TearingStep {
     },
     /// This pass finished. `residuals` equations remain, driven by the solver
     /// against `tears` guessed variables -- that pair is the size of the
-    /// iteration the solver is left with, and the whole point of the exercise.
+    /// iteration this plan leaves, and the whole point of the exercise. Solve
+    /// lowering may still change it: it can re-tear a block, tear blocks it
+    /// merged, or solve a tear row explicitly (`rumoca-phase-solve`'s
+    /// `proven_tearing` and `clipped_feedback`), and none of that is observed here.
     Complete { tears: usize, residuals: usize },
     /// This pass produced no plan the compiler can use, for one of three
     /// reasons: no remaining unknown was left to cut (every equation
@@ -252,7 +255,8 @@ pub enum TearingStep {
     NoProgress,
     /// The plan this loop actually adopted, fired once per loop after both
     /// priorities have been compared. The pass whose `PassStart` named this
-    /// priority is the one describing the compiler's plan.
+    /// priority is the one describing the structural phase's plan; solve
+    /// lowering may change it afterwards (see [`Self::Complete`]).
     PlanSelected {
         priority: TearPriorityKind,
         tears: usize,
@@ -983,9 +987,8 @@ mod algorithms {
         );
     }
 
-    /// An equation that cannot be matched must say so. This is the path HRW's
-    /// predecessor deliberately kept observed: a system that fails to match is
-    /// the one whose search is most worth watching.
+    /// An equation that cannot be matched must say so: a system that fails to
+    /// match is the one whose search is most worth watching.
     #[test]
     fn an_equation_with_no_augmenting_path_is_reported_as_failed() {
         let (match_eq, steps) =

@@ -401,9 +401,7 @@ fn typed_model_outcome_from_instantiated(
         unit_metadata_policy,
     ) {
         Err(diags) => {
-            crate::observe::record_typecheck_diagnostics(
-                &diags.iter().cloned().collect::<Vec<_>>(),
-            );
+            crate::observe::record_typecheck_diagnostics(diags.iter());
             (
                 TypedModelOutcome::TypecheckError(diags.iter().cloned().collect()),
                 true,

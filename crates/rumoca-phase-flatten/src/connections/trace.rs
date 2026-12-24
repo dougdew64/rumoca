@@ -174,10 +174,9 @@ thread_local! {
 ///
 /// # What it buys, and why it is not a re-run
 ///
-/// Every other live-stepped view in Rumoca's observatory **re-runs** its phase
-/// with an observer attached, so the debugger has something to stop inside.
-/// That is a second execution, and the tool must then show it was configured
-/// like the first.
+/// A live-stepped view could **re-run** its phase with an observer attached, so
+/// the debugger has something to stop inside. That is a second execution, and the
+/// tool must then show it was configured like the first.
 ///
 /// With this, the pass being stepped **is the compilation**. The reader stops
 /// in the real run, in the real call stack, with the real values. Nothing has

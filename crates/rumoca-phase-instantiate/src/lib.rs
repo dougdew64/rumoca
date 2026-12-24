@@ -43,6 +43,7 @@ mod component_provenance;
 mod component_redeclarations;
 mod conditional_components;
 mod connections;
+mod declaration_trace;
 mod dims;
 mod entry;
 mod errors;
@@ -1240,16 +1241,7 @@ fn build_instance_data(
         &args.qualified_name,
         WrittenValues::of(&args.attrs, args.binding.as_ref()),
     );
-    // Observation only: this declaration's name, written once in its class,
-    // is this instance (`rumoca_core::reference_trace`).
-    rumoca_core::reference_trace::emit(|| rumoca_core::reference_trace::ResolvedReference {
-        role: rumoca_core::reference_trace::ReferenceRole::Declaration,
-        span: rumoca_core::reference_trace::written_span(
-            &args.comp.name_token.location,
-            &args.comp.name_token.location,
-        ),
-        resolved: args.qualified_name.to_flat_string(),
-    });
+    declaration_trace::emit_declaration(args.comp, &args.qualified_name);
     let instance_data = ast::InstanceData {
         instance_id: args.instance_id,
         owner_class_id: args.owner_class_id,

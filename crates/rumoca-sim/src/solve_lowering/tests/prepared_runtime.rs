@@ -642,15 +642,17 @@ end InputDerivative;
 
 /// The input-derivative route is recorded where it runs, before the routes of the
 /// preparation it starts, so a reader is told why the reduction reads `der(Hset)`.
+/// Here `der(q)` is added and then left unread, so the system is trimmed and
+/// prepared a second time: the routes are the two preparations, each opened by
+/// the route that started it, and only the second one is integrated.
 #[test]
 fn the_input_derivative_route_is_recorded() {
     use rumoca_phase_solve::preparation_trace::{
         self as solve_trace, SelectionRoute, SolvePreparationEvent,
     };
     let model = compile(INPUT_DERIVATIVE, "InputDerivative");
-    solve_trace::start_capture();
-    let prepared = crate::prepare_runtime_observed(&model, &auto_options(), |_| {});
-    let events = solve_trace::take_capture();
+    let (prepared, events) =
+        solve_trace::capture(|| crate::prepare_runtime_observed(&model, &auto_options(), |_| {}));
     prepared.expect("upstream prepares it");
     let routes: Vec<&SelectionRoute> = events
         .iter()
@@ -659,8 +661,15 @@ fn the_input_derivative_route_is_recorded() {
             _ => None,
         })
         .collect();
-    assert!(
-        routes.contains(&&SelectionRoute::InputDerivativesAdded),
-        "{routes:?}"
+    assert_eq!(
+        routes,
+        [
+            &SelectionRoute::InputDerivativesAdded,
+            &SelectionRoute::ReducerAccepted,
+            &SelectionRoute::PreferencesDecided,
+            &SelectionRoute::InputDerivativesTrimmed,
+            &SelectionRoute::ReducerAccepted,
+            &SelectionRoute::PreferencesDecided,
+        ],
     );
 }

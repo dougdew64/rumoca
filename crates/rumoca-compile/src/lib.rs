@@ -46,9 +46,9 @@ mod adversarial_when_call_tests;
 pub mod cache;
 mod codegen_api;
 mod codegen_target;
-mod embedded_packages;
 #[cfg(test)]
 mod dae_construction_trace_tests;
+mod embedded_packages;
 mod experiment;
 mod instrumentation;
 #[cfg(test)]
@@ -246,9 +246,9 @@ pub mod compile {
         SourceRootActivityKind, SourceRootActivityPhase, SourceRootActivitySnapshot,
         SourceRootDurability, SourceRootKind, SourceRootLoadMode, SourceRootLoadReport,
         SourceRootStatusSnapshot, StrictCheckTiming, StrictCompilation, StrictCompileFailure,
-        StrictCompileReport, StrictCompileTree, StructuralOverride, WorkspaceSymbol, WorkspaceSymbolKind,
-        WorkspaceSymbolSnapshotTiming, compile_phase_timing_stats, install_compile_phase_observer,
-        reset_compile_phase_timing_stats,
+        StrictCompileReport, StrictCompileTree, StructuralOverride, WorkspaceSymbol,
+        WorkspaceSymbolKind, WorkspaceSymbolSnapshotTiming, compile_phase_timing_stats,
+        install_compile_phase_observer, reset_compile_phase_timing_stats,
     };
 }
 

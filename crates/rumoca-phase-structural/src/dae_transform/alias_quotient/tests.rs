@@ -493,8 +493,7 @@ fn a_retained_manifold_expression_is_replayed_onto_the_quotient() {
     });
 }
 
-/// **The traced report is the plan the quotient applied** (`hrw/docs/tech-debt.md`,
-/// 2026-11-28 #3): each member the report names eliminated is one the plan substitutes,
+/// **The traced report is the plan the quotient applied**: each member the report names eliminated is one the plan substitutes,
 /// onto the same representative with the same sign, the plan substitutes no other, and
 /// the class the plan refused is reported unchanged with its reason.
 #[test]

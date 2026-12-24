@@ -554,11 +554,10 @@ fn maximize_preserved_preferences(
             &locked_preferences,
         );
         // **Emitted in each branch rather than through a `step` variable.** A
-        // consumer that maps a step kind to the source line emitting it — HRW's
-        // matching ledger does, for the live lab's breakpoints — can only see
-        // the variant when it is named at the call. Computing it first left
-        // both of these with no emit site at all, so the generated reference
-        // listed every other step and silently omitted these two.
+        // consumer that maps a step kind to the source line emitting it (to set a
+        // breakpoint on that step, say) can only see the variant when it is named
+        // at the call. Computing it first left both of these with no emit site at
+        // all, so such a map listed every other step and silently omitted these two.
         if claimed {
             locked_preferences[eq] = true;
             emit(
