@@ -280,6 +280,22 @@ impl HrwWindow {
                     _ => Some(format!("{view} has no frames to go to")),
                 }
             }
+            // A node of Parse's compile unit: the file's name, then its path in that tree.
+            Then::Node(path) if view == hrw::stage_view::UNIT_VIEW => {
+                let page = self.session.page.as_ref();
+                let unit = page.and_then(|p| p.get("parse_unit"));
+                if unit.is_some_and(|v| bridge::node_exists(v, &path)) {
+                    if let Some(tree) = self.unit_tree(cx) {
+                        tree.update(cx, |tree, cx| tree.reveal(&path, cx));
+                    }
+                    None
+                } else {
+                    Some(format!(
+                        "no node at {} in the compile unit",
+                        bridge::describe_path(&path)
+                    ))
+                }
+            }
             Then::Node(path) => {
                 let compiled = self.session.compiled.as_ref();
                 let value = compiled.and_then(|c| c.stages.get(stage).value.as_ref());

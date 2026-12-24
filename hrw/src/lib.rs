@@ -95,6 +95,7 @@ pub mod dae_construction;
 pub mod dae_counts;
 pub mod dae_expr_format;
 pub mod diagnostics;
+pub mod diagram;
 pub mod doc_citations;
 pub mod doc_sizes;
 pub mod equation_sheet;

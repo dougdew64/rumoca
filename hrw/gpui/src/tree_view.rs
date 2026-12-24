@@ -84,13 +84,20 @@ pub enum Of {
     Stage(Arc<Compiled>, StageKind),
     /// A class gone to from another tree.
     Class(Arc<ClassIr>),
+    /// **Parse's compile unit** (2026-12-24): every file's tree, from the page's
+    /// `parse_unit` (`hrw::parse_view::unit_tree`), keyed by file.
+    Unit(Arc<Value>),
 }
+
+/// No definitions: a compile unit's trees are Parse's, which resolves nothing.
+static NO_DEFINITIONS: BTreeMap<u64, DefInfo> = BTreeMap::new();
 
 impl Of {
     fn label(&self) -> &str {
         match self {
             Self::Stage(_, stage) => stage.name(),
             Self::Class(class) => &class.name,
+            Self::Unit(_) => hrw::stage_view::UNIT_LABEL,
         }
     }
 
@@ -98,6 +105,7 @@ impl Of {
         match self {
             Self::Stage(compiled, stage) => compiled.stages.get(*stage).value.as_ref(),
             Self::Class(class) => Some(&class.value),
+            Self::Unit(page) => page.get("parse_unit"),
         }
     }
 
@@ -105,7 +113,7 @@ impl Of {
     fn previous(&self) -> Option<&Value> {
         match self {
             Self::Stage(compiled, stage) => compiled.previous_value(*stage),
-            Self::Class(_) => None,
+            Self::Class(_) | Self::Unit(_) => None,
         }
     }
 
@@ -113,13 +121,14 @@ impl Of {
         match self {
             Self::Stage(compiled, stage) => compiled.trees.def_index(*stage),
             Self::Class(class) => &class.definitions,
+            Self::Unit(_) => &NO_DEFINITIONS,
         }
     }
 
     fn options<'a>(&'a self, followed: &'a [String]) -> TreeOptions<'a> {
         match self {
             Self::Stage(compiled, stage) => compiled.tree_options(*stage, followed),
-            Self::Class(_) => TreeOptions::default(),
+            Self::Class(_) | Self::Unit(_) => TreeOptions::default(),
         }
     }
 
@@ -128,6 +137,7 @@ impl Of {
         FIELD_HELP.for_stage(match self {
             Self::Stage(_, stage) => *stage,
             Self::Class(_) => StageKind::Resolve,
+            Self::Unit(_) => StageKind::Parse,
         })
     }
 }

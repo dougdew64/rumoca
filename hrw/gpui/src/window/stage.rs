@@ -2,6 +2,7 @@
 
 use super::*;
 use hrw::error_blocks::{Block, blocks, error_of, has_content_beside_the_error};
+use hrw::stage_view::UNIT_VIEW as UNIT;
 use hrw::structural_view::DAE_LINK;
 
 impl HrwWindow {
@@ -340,6 +341,11 @@ impl HrwWindow {
                 .children(errors)
                 .into_any_element(),
             "Tree" => self.tree_body(kind, note, errors, tree),
+            // Parse's compile unit: every file's tree, in the same tree view.
+            UNIT => {
+                let unit = self.unit_tree(cx);
+                self.tree_body(kind, note, errors, unit)
+            }
             _ => {
                 if let Some(drawn) = self.stage_view(kind, &view, cx) {
                     let element = drawn.element();

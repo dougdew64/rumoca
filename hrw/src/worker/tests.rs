@@ -882,8 +882,10 @@ fn planar_mechanics_library_parses() {
 #[test]
 fn a_memoised_source_root_parse_returns_the_same_documents() {
     let root = PathBuf::from(crate::manifest_path!("lib", "PlanarMechanics.mo"));
-    let first = parsed_source_root(&root).expect("first parse");
-    let second = parsed_source_root(&root).expect("memoised parse");
+    let (first, _) = parsed_source_root(&root).expect("first parse");
+    let (second, how) = parsed_source_root(&root).expect("memoised parse");
+    // Parse's Summary says so: the second call ran nothing (`LibraryLoad::Memo`).
+    assert_eq!(how, crate::parse_view::LibraryLoad::Memo);
 
     assert!(
         !first.is_empty(),

@@ -8076,3 +8076,24 @@ with stops in the code, specific to HRW, Rumoca and the model, the narrative fee
   do not forget"*). Parse stays the only stage with a Summary narrative and a stage walk until
   Doug has learned Parse (his choice).
 - The narrative went to the past tense the same day: it is an account of what happened (Doug).
+
+## 2026-12-24 — Parse's compile unit can be seen; how the libraries were got is said; walks draw diagrams from the data
+
+Doug's review of the first Parse walk found two weaknesses Claude named, and asked for diagrams.
+
+- **Every file Parse covered has its tree in view.** The worker sends each file's tree with the
+  facts (the session's own); the page carries `parse_unit` (file → tree) and Parse gains a
+  *Compile unit* sub-view (`stage_view::UNIT_VIEW`, a link slug too). A walk stop may name a
+  `file` and land there. In the window, that tree's rows refuse *show source*, *point at* and
+  *debug*, which assume the opened file and the Parse stage's tree; a neighbour's row would have
+  lit a line of the wrong file.
+- **How the libraries' trees were got is a fact, not a guess.** HRW's memo now keeps Rumoca's
+  `cache_status` with the documents, and records when a call reused the memo by whether the
+  parse ran at all (`parse_view::LibraryLoad`). The Summary's first paragraph says which.
+- **Diagrams are data-bound, like plots** (`src/diagram.rs`): a stop names a kind and a place,
+  HRW lays out what the data holds there as boxes and lines, and both surfaces draw that one
+  list (SVG in the report, `gpui/src/views/diagram.rs` in the window). Claude never draws: a
+  freehand diagram would teach Claude's picture of Rumoca, unchecked. The first kind is `tree`;
+  it leaves out positions and empty, null or false fields, draws a token as its text, and says
+  so under every diagram; more than 60 boxes is refused. Token strips and the derivation need
+  Rumoca instrumentation (the scanner's tokens; parol's rule applications) and are next.

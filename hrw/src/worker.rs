@@ -1958,6 +1958,8 @@ pub struct WorkerState {
     libraries: Vec<PathBuf>,
     /// How many library files those roots loaded (`load_libraries`), for Parse's Summary.
     library_documents: usize,
+    /// How each root's trees were got, in the same order (`parsed_source_root`).
+    library_loads: Vec<crate::parse_view::LibraryLoad>,
     /// What each `update_document` call of the last `register_specimen` did, in the
     /// order it made them: the file, whether it parsed, and how long it took.
     unit_parse: Vec<UnitParse>,
@@ -2080,10 +2082,33 @@ type ParsedDocuments = Vec<(String, StoredDefinition)>;
 /// *defined* as the virgin-session value (`CLAUDE.md`, *Running things*), and this
 /// memo leaves that untouched because parsing the same bytes twice yields the same
 /// AST both times.
-fn parsed_source_root(root: &Path) -> Result<ParsedDocuments, String> {
+///
+/// **And how they were got** (`crate::parse_view::LibraryLoad`, for Parse's Summary,
+/// 2026-12-24): what Rumoca's on-disk cache said when it ran (`cache_status`), or that this
+/// call reused the memo and ran nothing. Whether the parse below ran at all is what decides
+/// the second, so it is observed, not inferred.
+fn parsed_source_root(
+    root: &Path,
+) -> Result<(ParsedDocuments, crate::parse_view::LibraryLoad), String> {
+    use crate::parse_view::LibraryLoad;
+    let ran = std::cell::Cell::new(false);
     let parse = |root: &Path| {
+        ran.set(true);
         parse_source_root_with_cache(root)
-            .map(|parsed| parsed.documents)
+            .map(|parsed| {
+                let load = match parsed.cache_status {
+                    rumoca_compile::source_roots::SourceRootCacheStatus::Hit => {
+                        LibraryLoad::FromCache
+                    }
+                    rumoca_compile::source_roots::SourceRootCacheStatus::Miss => {
+                        LibraryLoad::Parsed
+                    }
+                    rumoca_compile::source_roots::SourceRootCacheStatus::Disabled => {
+                        LibraryLoad::CacheDisabled
+                    }
+                };
+                (parsed.documents, load)
+            })
             .map_err(|e| format!("{}: {e:#}", root.display()))
     };
     if !MEMO_ENABLED.load(std::sync::atomic::Ordering::Relaxed) {
@@ -2091,11 +2116,15 @@ fn parsed_source_root(root: &Path) -> Result<ParsedDocuments, String> {
     }
     let fingerprint =
         source_root_input_cache_key(root).map_err(|e| format!("{}: {e:#}", root.display()))?;
-    memoised_by_fingerprint(source_root_memo(), root, &fingerprint, parse)
+    let (documents, load) = memoised_by_fingerprint(source_root_memo(), root, &fingerprint, parse)?;
+    let load = if ran.get() { load } else { LibraryLoad::Memo };
+    Ok((documents, load))
 }
 
-fn source_root_memo() -> &'static Mutex<HashMap<PathBuf, (String, ParsedDocuments)>> {
-    static MEMO: OnceLock<Mutex<HashMap<PathBuf, (String, ParsedDocuments)>>> = OnceLock::new();
+type MemoEntry = (String, (ParsedDocuments, crate::parse_view::LibraryLoad));
+
+fn source_root_memo() -> &'static Mutex<HashMap<PathBuf, MemoEntry>> {
+    static MEMO: OnceLock<Mutex<HashMap<PathBuf, MemoEntry>>> = OnceLock::new();
     MEMO.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -2258,6 +2287,7 @@ impl WorkerState {
             last_sibling_uris: Vec::new(),
             libraries: Vec::new(),
             library_documents: 0,
+            library_loads: Vec::new(),
             unit_parse: Vec::new(),
             tracing_guard: None,
         }
@@ -2851,8 +2881,10 @@ impl WorkerState {
     pub fn load_libraries(&mut self, roots: Vec<PathBuf>) -> Result<usize, String> {
         let mut session = Session::new(SessionConfig::default());
         let mut total = 0usize;
+        let mut loads = Vec::new();
         for root in &roots {
-            let documents = parsed_source_root(root)?;
+            let (documents, load) = parsed_source_root(root)?;
+            loads.push(load);
             let key = source_root_source_set_key(&root.to_string_lossy());
             total += session.replace_parsed_source_set(
                 &key,
@@ -2867,6 +2899,7 @@ impl WorkerState {
         self.last_sibling_uris.clear();
         self.libraries = roots;
         self.library_documents = total;
+        self.library_loads = loads;
         Ok(total)
     }
 
@@ -2973,6 +3006,9 @@ impl WorkerState {
                 facts.lines = text.as_deref().map_or(0, |t| t.lines().count());
                 facts.errors = doc.parse_errors().len();
                 facts.recovered_only = doc.parsed().is_none();
+                // The tree itself, for the compile unit's view (`parse_view::unit_tree`):
+                // the session's own, as the Parse stage's is.
+                facts.tree = serde_json::to_value(doc.best_effort()).unwrap_or_default();
                 Some(facts)
             })
             .collect();
@@ -2983,6 +3019,7 @@ impl WorkerState {
                 .map(|r| r.to_string_lossy().into_owned())
                 .collect(),
             library_documents: self.library_documents,
+            library_loads: self.library_loads.clone(),
             library_model: !specimen,
             files,
         }

@@ -369,11 +369,12 @@ pub fn page_data(
     // **Parse's Summary: a table, then the stage's account for this model**
     // (`crate::parse_view`, Doug 2026-12-24), from what the worker saw Parse do. A
     // compile that carries no facts keeps the plain lines above.
-    if let Some(view) = captures
-        .parse
-        .and_then(|facts| crate::parse_view::ParseView::build(facts, model))
+    if let Some(facts) = captures.parse
+        && let Some(view) = crate::parse_view::ParseView::build(facts, model)
     {
         data["parse_view"] = view.to_json();
+        // Every file's tree, for the *Compile unit* view and the walk stops on it.
+        data["parse_unit"] = crate::parse_view::unit_tree(&view, facts);
     }
     // What Index reduction did (`crate::index_reduction_view`): its Summary tab.
     if let Some(view) = stages
@@ -834,6 +835,14 @@ pub fn sub_view_tabs(data: &serde_json::Value) -> serde_json::Value {
     let tab = |view: &str, label: &str, hover: Option<&str>| serde_json::json!({ "view": view, "label": label, "hover": hover });
     let tree = || tab("Tree", "Tree", None);
     let mut rows: Vec<(StageKind, Vec<serde_json::Value>)> = Vec::new();
+    // Parse: Tree (the opened file's), then every file's tree where the compile carried
+    // them (`parse_view::unit_tree`, 2026-12-24).
+    if has("parse_unit") {
+        rows.push((
+            StageKind::Parse,
+            vec![tree(), tab(UNIT_VIEW, UNIT_LABEL, Some(UNIT_HOVER))],
+        ));
+    }
     // A readable view's row: the view, when present, then Tree.
     let readable = |first: Option<serde_json::Value>| -> Vec<serde_json::Value> {
         first.into_iter().chain([tree()]).collect()
@@ -1402,6 +1411,15 @@ pub struct WalkStop {
     /// rather than a row of the raw tables. Only on a `flatten` stop with no `path`.
     #[serde(default)]
     pub tree: Option<String>,
+    /// **A file of Parse's compile unit** (`"Rbmk.mo"`, as the Summary's table names it),
+    /// for a `parse` stop on a file other than the opened one: `path` is then in that
+    /// file's tree, and the stop opens Parse's *Compile unit* view there (2026-12-24).
+    #[serde(default)]
+    pub file: Option<String>,
+    /// **A diagram drawn from the compile's data** under the stop's prose (2026-12-24):
+    /// see [`DiagramSpec`].
+    #[serde(default)]
+    pub diagram: Option<DiagramSpec>,
     /// The Simulation tab's plots, set up for this stop: which curves, over which times.
     /// Only on a `simulation` stop with no `path`. See [`PlotStop`].
     #[serde(default)]
@@ -1420,6 +1438,67 @@ pub struct WalkStop {
     /// (Doug, 2026-12-22: HCF's chapters for `Night`). Shown above `text`. See [`Story`].
     #[serde(default)]
     pub story: Option<Story>,
+}
+
+/// **A diagram a stop asks for** (`crate::diagram`): its kind, and where in the compile it
+/// is drawn from. The walk names the place; HRW draws what the data holds there.
+///
+/// - `kind`: `"tree"`, a subtree of a stage's IR, a box per node.
+/// - `path`: the subtree's root, in the stop's stage (or in `file`'s tree).
+/// - `file`: a file of Parse's compile unit, on a `parse` stop.
+/// - `depth`: how many levels below the root to draw (default
+///   [`crate::diagram::DEFAULT_DEPTH`]).
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct DiagramSpec {
+    pub kind: String,
+    #[serde(default)]
+    pub path: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub file: Option<String>,
+    #[serde(default)]
+    pub depth: Option<usize>,
+}
+
+/// **Draw the diagram a stop asks for**, from the report's data: the stage's value (or the
+/// compile-unit file's tree) at `spec.path`. Every way it can fail is a refusal naming why.
+fn draw_diagram(
+    data: &serde_json::Value,
+    stage: &str,
+    spec: &DiagramSpec,
+) -> Result<crate::diagram::Diagram, String> {
+    if spec.kind != "tree" {
+        return Err(format!(
+            "no diagram of kind `{}`: the kind is `tree`",
+            spec.kind
+        ));
+    }
+    let root = match &spec.file {
+        Some(file) if stage != "parse" => {
+            return Err(format!("a diagram of `{file}` is on a `parse` stop"));
+        }
+        Some(file) => data["parse_unit"]
+            .get(file)
+            .ok_or_else(|| format!("no file `{file}` in Parse's compile unit"))?,
+        None => stage_in(data, stage)
+            .map(|s| &s["value"])
+            .filter(|v| !v.is_null())
+            .ok_or_else(|| format!("no stage `{stage}` with a tree in the report"))?,
+    };
+    let path: Vec<String> = spec.path.iter().map(path_step).collect();
+    let segs = crate::bridge::segs_of(root, &path)
+        .ok_or_else(|| format!("the diagram's path `{}` does not resolve", path.join(" > ")))?;
+    let value = crate::bridge::navigate(root, &segs)
+        .ok_or_else(|| "the diagram's path does not resolve".to_owned())?;
+    let label = path
+        .last()
+        .cloned()
+        .or_else(|| spec.file.clone())
+        .unwrap_or_else(|| stage.to_owned());
+    crate::diagram::Diagram::tree(
+        &label,
+        value,
+        spec.depth.unwrap_or(crate::diagram::DEFAULT_DEPTH),
+    )
 }
 
 /// **The engineering layer of a stop**: what the system the model represents is doing
@@ -1579,6 +1658,10 @@ pub struct CheckedStop {
     pub path: Vec<String>,
     /// A node of the Flatten view's instance tree.
     pub tree: Option<String>,
+    /// A file of Parse's compile unit, whose tree `path` is in.
+    pub file: Option<String>,
+    /// The diagram drawn under the prose.
+    pub diagram: Option<crate::diagram::Diagram>,
     /// A plot stop's curves and window.
     pub plot: Option<CheckedPlot>,
     /// The prose, in the form asked for.
@@ -1609,8 +1692,17 @@ impl CheckedStop {
             ),
             (None, Some(node)) if node.is_empty() => "the tree > (root)".to_owned(),
             (None, Some(node)) => format!("the tree > {node}"),
-            (None, None) if self.path.is_empty() => "(whole stage)".to_owned(),
-            (None, None) => self.path.join(" > "),
+            (None, None) => {
+                let path = if self.path.is_empty() {
+                    "(whole stage)".to_owned()
+                } else {
+                    self.path.join(" > ")
+                };
+                match &self.file {
+                    Some(file) => format!("{file} > {path}"),
+                    None => path,
+                }
+            }
         };
         format!("{}: {at}", self.stage_name)
     }
@@ -1700,6 +1792,9 @@ fn walk_json(data: &serde_json::Value, walk: &Walk) -> Result<serde_json::Value,
                 "stage_name": stop.stage_name,
                 "path": stop.path,
                 "tree": stop.tree,
+                "file": stop.file,
+                "diagram_svg": stop.diagram.as_ref().map(crate::diagram::Diagram::to_svg),
+                "diagram_caption": stop.diagram.as_ref().map(|d| d.caption.clone()),
                 "plot": stop.plot.map(|p| serde_json::json!({
                     "show": p.show, "from": p.from, "to": p.to,
                 })),
@@ -1810,6 +1905,8 @@ pub fn check_walk(
                         stage_name: "Simulation".to_owned(),
                         path: Vec::new(),
                         tree: None,
+                        file: None,
+                        diagram: None,
                         plot: Some(plot),
                         prose: prose_text,
                         why,
@@ -1835,6 +1932,50 @@ pub fn check_walk(
             ));
             continue;
         };
+        // A diagram is drawn now, so a walk whose diagram cannot be drawn is refused.
+        let diagram = match &stop.diagram {
+            Some(spec) => match draw_diagram(data, &stop.stage, spec) {
+                Ok(diagram) => Some(diagram),
+                Err(problem) => {
+                    problems.push(format!("stop {}: {problem}", i + 1));
+                    continue;
+                }
+            },
+            None => None,
+        };
+        // **A stop on a compile-unit file** (2026-12-24): its path is in that file's tree.
+        if let Some(file) = &stop.file {
+            let problem = if stop.stage != "parse" {
+                Some("a stop on a `file` is a `parse` stop".to_owned())
+            } else {
+                match data["parse_unit"].get(file) {
+                    None => Some(format!("no file `{file}` in Parse's compile unit")),
+                    Some(tree) => crate::bridge::segs_of(tree, &path)
+                        .is_none()
+                        .then(|| format!("`{}` does not resolve in {file}", path.join(" > "))),
+                }
+            };
+            if let Some(problem) = problem {
+                problems.push(format!("stop {}: {problem}", i + 1));
+                continue;
+            }
+            let prose_text = prose(&stop.text, &mut problems, i + 1);
+            let why = stop.why.as_deref().map(|w| prose(w, &mut problems, i + 1));
+            let story = story(stop, &mut problems, i + 1);
+            stops.push(CheckedStop {
+                stage: stop.stage.clone(),
+                stage_name: stage["name"].as_str().unwrap_or(&stop.stage).to_owned(),
+                path,
+                tree: None,
+                file: Some(file.clone()),
+                diagram,
+                plot: None,
+                prose: prose_text,
+                why,
+                story,
+            });
+            continue;
+        }
         if value_at(data, &stop.stage, &path).is_none() {
             problems.push(format!(
                 "stop {}: `{}` does not resolve in {}",
@@ -1870,6 +2011,8 @@ pub fn check_walk(
             stage_name,
             path,
             tree: stop.tree.clone(),
+            file: None,
+            diagram,
             plot: None,
             prose: prose_text,
             why,
@@ -2067,6 +2210,15 @@ a[href]:hover, a.fv-link:hover, a.iv-go:hover {
 .pv-table td, .pv-table th { white-space: nowrap; }
 .pv-table .pv-label { cursor: help; }
 .pv-scroll { overflow-x: auto; }
+/* A walk's diagram (`diagram::Diagram::to_svg`): boxes and lines in the editor's colours. */
+.walk-diagram { margin: 0.5rem 0; overflow-x: auto; }
+.walk-diagram figcaption { font-size: 0.85em; opacity: 0.7; margin-top: 0.2rem; }
+svg.diagram line { stroke: currentColor; stroke-opacity: 0.45; stroke-width: 1.2; }
+svg.diagram rect { fill: var(--vscode-editor-background, #1e1e1e); stroke: currentColor; stroke-opacity: 0.5; }
+svg.diagram g.leaf rect { stroke-opacity: 0.3; }
+svg.diagram g.cut rect { stroke-dasharray: 4 3; }
+svg.diagram text { fill: currentColor; font-size: 13px; text-anchor: middle; font-family: var(--vscode-editor-font-family, monospace); }
+svg.diagram text.key { font-weight: 600; }
 .pv-opened, .pv-weak { opacity: 0.7; }
 .pv p { max-width: 52rem; line-height: 1.45; }
 a.source-link { font-family: var(--vscode-editor-font-family, monospace); cursor: pointer; }
@@ -2838,6 +2990,17 @@ const JS: &str = r#"
       tree.open = true;
       tree._fill();
     },
+    // **Parse's compile unit** (`parse_view::unit_tree`): every file Parse covered, each
+    // with its tree. Its rows are not the Parse stage's, so an item gathered here names
+    // `parse_unit` rather than a path the stage does not have.
+    Unit(body) {
+      const tree = node(null, data.parse_unit, []);
+      tree.classList.add('tree');
+      tree.dataset.stage = 'parse_unit';
+      body.append(tree);
+      tree.open = true;
+      tree._fill();
+    },
   };
 
   const stageEls = {};
@@ -2923,6 +3086,7 @@ const JS: &str = r#"
     d._current = () => view;
     d._fill = () => d._view(view);
     d._tree = () => (bodies.Tree ? bodies.Tree.body.querySelector(':scope > details') : null);
+    d._unitTree = () => (bodies.Unit ? bodies.Unit.body.querySelector(':scope > details') : null);
     d._chip = chip;
     subTabs.addEventListener('click', (e) => {
       const b = e.target.closest('button.sub-tab');
@@ -3074,12 +3238,13 @@ const JS: &str = r#"
     }
   }
 
-  // Show `stageKey`'s Tree sub-view and open it along `path`, building only what lies
-  // on the way.
-  function reveal(stageKey, path) {
-    const stage = select(stageKey, 'Tree');
+  // Show `stageKey`'s Tree sub-view (or Parse's compile unit, `view` 'Unit') and open it
+  // along `path`, building only what lies on the way.
+  function reveal(stageKey, path, view) {
+    const unit = view === 'Unit';
+    const stage = select(stageKey, unit ? 'Unit' : 'Tree');
     if (!stage) return null;
-    let at = stage._tree();
+    let at = unit ? stage._unitTree() : stage._tree();
     if (!at) return null;
     for (let i = 0; i < path.length; i++) {
       at.open = true;
@@ -3203,12 +3368,21 @@ const JS: &str = r#"
         ? `${plot.show.join(', ')}, t = ${+plot.from.toPrecision(6)} to ${+plot.to.toPrecision(6)}`
         : tree
         ? `the tree > ${stop.tree || '(root)'}`
-        : stop.path.length ? stop.path.join(' > ') : '(whole stage)');
+        : (stop.file ? stop.file + ' > ' : '')
+          + (stop.path.length ? stop.path.join(' > ') : '(whole stage)'));
       // The stop's own text in its own box, beneath the headings added before it.
       walkView.prose.innerHTML = '';
       const text = el('div', 'walk-text');
       text.innerHTML = stop.html;
       walkView.prose.append(text);
+      // A diagram drawn from the compile's data (`diagram::Diagram::to_svg`), under the
+      // text it illustrates, with what it leaves out.
+      if (stop.diagram_svg) {
+        const figure = el('figure', 'walk-diagram');
+        figure.innerHTML = stop.diagram_svg;
+        figure.append(el('figcaption', null, stop.diagram_caption || ''));
+        walkView.prose.append(figure);
+      }
       // The engineering layer first, in its own band with its sources, then Rumoca's
       // account under its own heading: problem before mechanism (Doug, 2026-12-22).
       // Both headings on every stop: a stop with no story says so (`NO_STORY`).
@@ -3261,7 +3435,10 @@ const JS: &str = r#"
         window.scrollBy(0, -bars.offsetHeight - 8);
         return;
       }
-      const row = reveal(stop.stage, stop.path);
+      // A stop on a file of Parse's compile unit opens that view, at that file's node.
+      const row = stop.file
+        ? reveal(stop.stage, [stop.file, ...stop.path], 'Unit')
+        : reveal(stop.stage, stop.path);
       if (row) {
         row.classList.add('current');
         row.scrollIntoView({ block: 'center' });
@@ -6462,6 +6639,83 @@ pub(crate) mod tests {
             "hrw://src/../etc/passwd",
         ] {
             assert!(place_of(&data, wrong).is_err(), "{wrong} was accepted");
+        }
+    }
+
+    /// **A walk may stop on any file Parse covered, and draw a diagram from the data**
+    /// (2026-12-24): a `file` stop's path is in that file's tree, and a `diagram` is laid
+    /// out when the walk is checked, so either refuses the walk when its place is not
+    /// there. The page carries the stop's file and the diagram as SVG.
+    #[test]
+    fn a_walk_stops_on_a_compile_unit_file_and_draws_a_diagram() {
+        let token = |t: &str| serde_json::json!({ "text": t, "location": {}, "token_number": 1, "token_type": 64 });
+        let data = serde_json::json!({
+            "stages": [{ "key": "parse", "name": "Parse", "value": {
+                "classes": { "Top": { "components": { "d": {
+                    "name": "d", "type_name": { "name": [token("Parts"), token("Decay")] } } } } } } }],
+            "parse_unit": {
+                "Top.mo": { "classes": { "Top": {} } },
+                "Parts.mo": { "classes": { "Parts": { "classes": { "Decay": { "name": token("Decay") } } } } } },
+            "simulation": null,
+        });
+        let walk = |stop: serde_json::Value| -> Walk {
+            serde_json::from_value(serde_json::json!({ "title": "t", "stops": [stop] })).unwrap()
+        };
+        let good = walk(serde_json::json!({
+            "stage": "parse", "file": "Parts.mo", "path": ["classes", "Parts", "classes", "Decay"],
+            "text": "The model it names.",
+            "diagram": { "kind": "tree", "path": ["classes", "Top", "components", "d"] },
+        }));
+        let stops = check_walk(&data, &serde_json::Value::Null, &good, ProseForm::Html)
+            .expect("the walk checks");
+        assert_eq!(stops[0].file.as_deref(), Some("Parts.mo"));
+        assert_eq!(
+            stops[0].place(),
+            "Parse: Parts.mo > classes > Parts > classes > Decay"
+        );
+        let diagram = stops[0].diagram.as_ref().expect("a diagram");
+        let texts: Vec<String> = diagram.boxes.iter().map(|b| b.lines.join(" | ")).collect();
+        assert!(
+            texts.contains(&"type_name | Parts.Decay".to_owned()),
+            "{texts:?}"
+        );
+        let json = walk_json(&data, &good).expect("its page form");
+        assert_eq!(json["stops"][0]["file"], "Parts.mo");
+        assert!(
+            json["stops"][0]["diagram_svg"]
+                .as_str()
+                .unwrap()
+                .starts_with("<svg")
+        );
+
+        for (stop, why) in [
+            (
+                serde_json::json!({ "stage": "parse", "file": "Gone.mo", "path": [], "text": "x" }),
+                "no file `Gone.mo`",
+            ),
+            (
+                serde_json::json!({ "stage": "parse", "file": "Parts.mo", "path": ["classes", "Nope"], "text": "x" }),
+                "does not resolve in Parts.mo",
+            ),
+            (
+                serde_json::json!({ "stage": "parse", "path": [], "text": "x",
+                "diagram": { "kind": "tree", "path": ["classes", "Nope"] } }),
+                "does not resolve",
+            ),
+            (
+                serde_json::json!({ "stage": "parse", "path": [], "text": "x",
+                "diagram": { "kind": "flowchart", "path": [] } }),
+                "no diagram of kind",
+            ),
+        ] {
+            let refused = check_walk(
+                &data,
+                &serde_json::Value::Null,
+                &walk(stop),
+                ProseForm::Html,
+            )
+            .unwrap_err();
+            assert!(refused.contains(why), "{refused}");
         }
     }
 }

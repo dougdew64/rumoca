@@ -235,13 +235,13 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**85 modules, 87,622 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**86 modules, 88,473 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 11,355 |
-| `worker.rs` | 7,623 |
-| `compile_report.rs` | 6,467 |
+| `worker/tests.rs` | 11,357 |
+| `worker.rs` | 7,660 |
+| `compile_report.rs` | 6,721 |
 | `bridge.rs` | 5,263 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
@@ -251,18 +251,18 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `walk_writer.rs` | 1,493 |
 | `diagnostics.rs` | 1,484 |
 | `survey.rs` | 1,336 |
-| `lib.rs` | 1,240 |
+| `lib.rs` | 1,241 |
 | `matching_anim.rs` | 1,233 |
 | `simulation_view.rs` | 1,204 |
 | `tree_facts.rs` | 1,148 |
 | `walk_marks.rs` | 1,133 |
 | `flatten_view.rs` | 1,082 |
 | `incidence_view.rs` | 1,077 |
+| `parse_view.rs` | 1,067 |
 | `reduction_view.rs` | 1,033 |
-| `parse_view.rs` | 1,002 |
 | `instance_view.rs` | 998 |
 | `worker/preparation.rs` | 990 |
-| `links.rs` | 974 |
+| `links.rs` | 978 |
 | `dae_expr_format.rs` | 971 |
 | `field_help.rs` | 933 |
 | `connection_anim.rs` | 921 |
@@ -290,9 +290,10 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `pre_lowering_anim.rs` | 518 |
 | `source_tokens.rs` | 515 |
 | `instance_tree.rs` | 480 |
+| `diagram.rs` | 477 |
+| `stage_view.rs` | 470 |
 | `index_reduction_view.rs` | 468 |
 | `variable_browser.rs` | 468 |
-| `stage_view.rs` | 459 |
 | `sweep_watchdog.rs` | 430 |
 | `live_debug.rs` | 395 |
 | `compiled.rs` | 393 |
@@ -324,5 +325,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 15 |
-| **total** | **87,622** |
+| **total** | **88,473** |
 <!-- END GENERATED module-sizes -->

@@ -28,11 +28,45 @@ pub struct ParseFacts {
     pub libraries: Vec<String>,
     /// How many library files those roots loaded into the session.
     pub library_documents: usize,
+    /// How each root's trees were got, in `libraries`' order: from Rumoca's on-disk cache,
+    /// parsed, or reused from HRW's own memo (`worker::parsed_source_root`).
+    #[serde(default)]
+    pub library_loads: Vec<LibraryLoad>,
     /// A library model, asked for by name: its file was parsed with its library, so
     /// nothing was parsed for this compile.
     pub library_model: bool,
     /// Every file Parse covered, the opened file first.
     pub files: Vec<FileFacts>,
+}
+
+/// **How a library root's trees were got** when HRW loaded it (2026-12-24: the Summary
+/// had to say it could not tell). The first three are Rumoca's own word
+/// (`SourceRootCacheStatus`); the last is HRW's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LibraryLoad {
+    /// Rumoca found the trees in its on-disk cache and parsed nothing (`Hit`).
+    FromCache,
+    /// The cache held no current trees, so Rumoca parsed the files (`Miss`).
+    Parsed,
+    /// Rumoca's cache was turned off, so it parsed the files (`Disabled`).
+    CacheDisabled,
+    /// HRW had loaded the same root earlier in this process and reused those trees,
+    /// asking Rumoca for nothing.
+    Memo,
+}
+
+impl LibraryLoad {
+    /// The words for it, after "its trees were".
+    fn words(self) -> &'static str {
+        match self {
+            LibraryLoad::FromCache => "read from Rumoca's on-disk cache, without parsing",
+            LibraryLoad::Parsed => "parsed, as Rumoca's on-disk cache held none for them",
+            LibraryLoad::CacheDisabled => "parsed, with Rumoca's on-disk cache turned off",
+            LibraryLoad::Memo => {
+                "reused from an earlier load in this run of HRW, which asked Rumoca for nothing"
+            }
+        }
+    }
 }
 
 /// One file Parse covered.
@@ -66,6 +100,10 @@ pub struct FileFacts {
     /// The first component of the file's first top-level class, as `(type, name)`:
     /// the narrative's example of a name Parse leaves unresolved.
     pub first_component: Option<(String, String)>,
+    /// The file's tree, as the session holds it: the Parse stage's for the opened file,
+    /// and the only view of the others' (`unit_tree`).
+    #[serde(default)]
+    pub tree: Value,
 }
 
 /// What a file's tree holds, counted over every class in it, nested ones included.
@@ -420,6 +458,8 @@ impl ParseView {
                 .strip_prefix(&folder)
                 .map_or_else(|_| PathBuf::from(f.name()), Path::to_path_buf);
             f.path = relative.to_string_lossy().replace('\\', "/");
+            // The view draws no tree; `unit_tree` takes them from the facts.
+            f.tree = Value::Null;
         }
         let opened = shown.files.first()?;
         Some(Self {
@@ -595,24 +635,46 @@ fn stats(facts: &ParseFacts) -> Vec<Stat> {
     ]
 }
 
+/// The library roots by their folder names, each with how its trees were got: "msl
+/// (read from Rumoca's on-disk cache, without parsing)". A root with no record says
+/// nothing about how.
+fn library_roots(facts: &ParseFacts) -> Vec<String> {
+    facts
+        .libraries
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let name = Path::new(r)
+                .file_name()
+                .map_or_else(|| r.clone(), |n| n.to_string_lossy().into_owned());
+            match facts.library_loads.get(i) {
+                Some(load) => format!("{name} ({})", load.words()),
+                None => name,
+            }
+        })
+        .collect()
+}
+
 fn libraries_line(facts: &ParseFacts) -> String {
     if facts.libraries.is_empty() {
         return "No libraries were loaded into the session.".to_owned();
     }
-    let roots: Vec<String> = facts
-        .libraries
-        .iter()
-        .map(|r| {
-            Path::new(r)
-                .file_name()
-                .map_or_else(|| r.clone(), |n| n.to_string_lossy().into_owned())
-        })
-        .collect();
     format!(
-        "Libraries in the session: {} from {}, parsed when HRW loaded them.",
+        "Libraries in the session: {} from {}.",
         plural(facts.library_documents, "file", "files"),
-        roots.join(", ")
+        library_roots(facts).join(", ")
     )
+}
+
+/// **The compile unit's trees, for its view**: one entry per file, keyed by the path the
+/// view's table shows (relative to the opened file's folder), each the session's tree of
+/// that file. A walk stop on a file other than the opened one lands here.
+pub fn unit_tree(view: &ParseView, facts: &ParseFacts) -> Value {
+    let mut unit = serde_json::Map::new();
+    for (shown, file) in view.files.iter().zip(&facts.files) {
+        unit.insert(shown.path.clone(), file.tree.clone());
+    }
+    Value::Object(unit)
 }
 
 fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Span>> {
@@ -629,16 +691,17 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
         ));
     } else {
         p.push(text(format!(
-            "Before this compile, Rumoca parsed the libraries HRW loads ({}), through \
-             its on-disk cache (",
+            "When HRW loaded the libraries ({}), before this compile, their trees were got \
+             through Rumoca's on-disk cache (",
             plural(facts.library_documents, "file", "files")
         )));
         p.push(code("parse_source_root_with_cache"));
-        p.push(text("), and the session kept their trees ("));
+        p.push(text("), and the session kept them ("));
         p.push(code("load_libraries"));
-        p.push(text(
-            "). They were parsed before the model was opened, whether or not it used them.",
-        ));
+        p.push(text(format!(
+            "): {}. They were loaded whether or not the model used them.",
+            library_roots(facts).join("; ")
+        )));
     }
     out.push(p);
 
@@ -879,6 +942,7 @@ mod tests {
         ParseFacts {
             libraries: vec!["/lib/Modelica".to_owned()],
             library_documents: 2553,
+            library_loads: vec![LibraryLoad::FromCache],
             library_model: false,
             files: vec![opened, parts],
         }
@@ -907,6 +971,7 @@ mod tests {
         let said = words(&view);
         for expected in [
             "2553 files",
+            "Modelica (read from Rumoca's on-disk cache, without parsing)",
             "Top.mo into a string",
             "compile unit",
             "Parts.mo",

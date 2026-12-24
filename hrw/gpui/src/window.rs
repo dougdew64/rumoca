@@ -211,6 +211,8 @@ pub struct HrwWindow {
     search: Option<Entity<Search>>,
     /// Parse's Summary, drawn as a note from the page's Markdown (`hrw::parse_view`).
     parse_note: Option<Entity<crate::markdown::Note>>,
+    /// Parse's *Compile unit* view: every file's tree, made when first shown.
+    unit_tree: Option<Entity<TreeView>>,
     /// Source lines a view lit, counted from 1.
     lit_lines: Vec<u32>,
     /// Whether *What went wrong* is unfolded.
@@ -364,6 +366,7 @@ impl HrwWindow {
             drawn: HashMap::new(),
             search: None,
             parse_note: None,
+            unit_tree: None,
             lit_lines: Vec::new(),
             show_errors: true,
             log_rows: Vec::new(),
@@ -669,6 +672,36 @@ impl HrwWindow {
         Some(tree)
     }
 
+    /// **Parse's compile-unit tree** (2026-12-24), made the first time it is shown, from
+    /// the page's `parse_unit`; `None` when the page has none.
+    pub fn unit_tree(&mut self, cx: &mut Context<Self>) -> Option<Entity<TreeView>> {
+        if let Some(tree) = &self.unit_tree {
+            return Some(tree.clone());
+        }
+        let page = self.session.page.clone()?;
+        page.get("parse_unit")?;
+        let tree = cx.new(|cx| TreeView::new(tree_view::Of::Unit(page), cx));
+        // **Only what does not depend on where a row is.** The source pane holds the opened
+        // file, and a question points at a node of the stage on screen; a row of another
+        // file of the unit would light a line of the wrong file, or name a node the Parse
+        // stage does not have. So those are refused here, and following a name or opening
+        // a class, which do not depend on it, are kept.
+        cx.subscribe(&tree, |this, _, event: &TreeEvent, cx| match event {
+            TreeEvent::Follow(_) | TreeEvent::GoTo(_) => this.hear_tree(event, cx),
+            TreeEvent::ShowSource(_) | TreeEvent::PointAt(_) | TreeEvent::Debug(_) => {
+                this.notice = Some(
+                    "Not from the compile unit view: the source pane and the question are \
+                     about the opened file. Use Parse's Tree for its rows."
+                        .to_owned(),
+                );
+                cx.notify();
+            }
+        })
+        .detach();
+        self.unit_tree = Some(tree.clone());
+        Some(tree)
+    }
+
     /// Do what a tree asks for.
     fn hear_tree(&mut self, event: &TreeEvent, cx: &mut Context<Self>) {
         let point = |this: &Self, path: &[bridge::Seg]| {
@@ -692,6 +725,7 @@ impl HrwWindow {
         self.drawn.clear();
         self.search = None;
         self.parse_note = None;
+        self.unit_tree = None;
         self.lit_lines.clear();
     }
 

@@ -21,6 +21,7 @@ use serde_json::Value;
 use crate::theme;
 
 mod camera;
+pub mod diagram;
 pub mod flatten;
 pub mod instance;
 pub mod matrix;

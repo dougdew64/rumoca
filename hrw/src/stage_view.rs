@@ -457,3 +457,14 @@ fn structural_view_available_from_stage(
         StructuralView::Animate => None,
     }
 }
+
+/// **Parse's compile-unit view** (2026-12-24): every file Parse covered, each with the tree
+/// the session made of it. The Tree view holds only the opened file's; the rest of the
+/// unit was parsed too, and this is where it can be seen. The slug is what a link and a
+/// walk name.
+pub const UNIT_VIEW: &str = "Unit";
+/// Its tab's label.
+pub const UNIT_LABEL: &str = "Compile unit";
+/// Its tab's hover.
+pub const UNIT_HOVER: &str = "Every file Parse covered, the opened file and the others compiled \
+     with it, each with the tree Rumoca made of it";

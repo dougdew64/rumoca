@@ -32,6 +32,8 @@ pub enum SubView {
     /// A stage's Summary tab, on every stage but Structural and Index Reduction (whose
     /// Summary is `StructuralView::Summary`).
     Summary,
+    /// Parse's compile-unit view: every file's tree (`stage_view::UNIT_VIEW`).
+    ParseUnit,
 }
 
 impl SubView {
@@ -54,6 +56,7 @@ impl SubView {
             Self::Instantiate(v) => instantiate_view_name(*v),
             Self::Simplify(v) => simplify_view_name(*v),
             Self::Summary => crate::stage_view::SUMMARY_LABEL,
+            Self::ParseUnit => crate::stage_view::UNIT_VIEW,
         }
     }
 
@@ -76,6 +79,7 @@ impl SubView {
             return Some(Self::Summary);
         }
         Some(match stage {
+            StageKind::Parse if slug == crate::stage_view::UNIT_VIEW => Self::ParseUnit,
             StageKind::Structural | StageKind::IndexReduction => Self::Structural(match slug {
                 "Summary" => StructuralView::Summary,
                 "SpyPlot" => StructuralView::SpyPlot,

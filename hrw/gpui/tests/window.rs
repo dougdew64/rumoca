@@ -2231,8 +2231,11 @@ fn parse_summary_writes_a_walk_of_parse() {
         "title": "How BouncingBall was parsed",
         "stops": [
             { "stage": "parse", "path": ["classes", "BouncingBall"],
-              "text": "One class, made by [[hrw://src/crates/rumoca-phase-parse/src/modelica.par#stored_definition | the grammar's start rule]]." },
+              "text": "One class, made by [[hrw://src/crates/rumoca-phase-parse/src/modelica.par#stored_definition | the grammar's start rule]].",
+              "diagram": { "kind": "tree", "path": ["classes", "BouncingBall"], "depth": 1 } },
             { "stage": "parse", "path": [], "text": "The whole tree." },
+            { "stage": "parse", "file": "SingleInertia.mo", "path": ["classes", "SingleInertia"],
+              "text": "A neighbour, parsed in the same compile." },
         ],
     });
     std::fs::write(scratch.join("walk.json"), walk.to_string()).unwrap();
@@ -2276,10 +2279,27 @@ fn parse_summary_writes_a_walk_of_parse() {
             matches!(w.walk_state(), Some((WalkState::Ready(_), _)))
         })
     });
-    assert_eq!(walk_stops(&view, cx).len(), 2);
+    assert_eq!(walk_stops(&view, cx).len(), 3);
     assert!(notice(cx).contains("not proven"), "{}", notice(cx));
+    // The first stop draws its diagram under its text, from the Parse tree.
+    click(cx, "button:walk-next");
+    inside(
+        cx,
+        "walk",
+        "walk-diagram",
+        "the stop's diagram in the walk panel",
+    );
+    // The third is on a neighbour's tree: Parse's *Compile unit* view opens there.
+    click(cx, "button:walk-next");
+    click(cx, "button:walk-next");
+    assert_eq!(view.read_with(cx, |w, _| w.view(StageKind::Parse)), "Unit");
+    assert!(
+        find(cx, "walk-diagram").is_none(),
+        "no diagram on a stop without one"
+    );
     // Written now: the button opens it, and it can be written again.
     click(cx, "tab:Parse");
+    click(cx, "tab:view:Summary");
     bounds(cx, "button:stage-walk-again");
     let _ = std::fs::remove_dir_all(&scratch);
 }

@@ -125,6 +125,14 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 - `[[hrw://stage/SolveLowering/node/events.root_conditions | root condition 0]]` links a place
   in the compile. **Link stages by their HRW names** (`SolveLowering`, `IndexReduction`,
   `Events`, …), not by the stop keys; the node path is dotted, with `[i]` for an index.
+- `diagram` (optional) draws a picture from the compile's data under the stop's text:
+  `{ "kind": "tree", "path": [...], "depth": 3 }`, a subtree of the stop's stage, a box per
+  node, laid out by HRW (`src/diagram.rs`). Add `"file": "Rbmk.mo"` on a `parse` stop to
+  draw from another file of the compile unit. **The walk names the place; it never draws.**
+  A path that does not resolve, or a diagram of more than 60 boxes, refuses the walk: start
+  deeper, or lower `depth`. A diagram leaves out positions and empty, null or false fields,
+  and draws a token as its text; say nothing about what it leaves out as if it were absent
+  from the tree.
 - **No `t_end`.** The walk is about the run in `report.json`.
 - `text` is what to look at; `why` is the mathematics behind it, shown beneath, open.
 - `story` (optional) is what the system is doing, from the model's project, shown above `text`
@@ -249,9 +257,17 @@ Rules particular to a stage walk:
 
 ### Parse
 
-- **The stage's tree is the opened file's `StoredDefinition` only.** A stop's `path` starts at
-  it: `["classes", "Night", "components", "soviet"]`. The compile unit's other files are in the
-  Summary's table but have no tree here, so they are named and linked in prose, never stops.
+- **The stage's tree is the opened file's `StoredDefinition`.** A stop's `path` starts at it:
+  `["classes", "Night", "components", "soviet"]`. **Every other file of the compile unit has its
+  tree too**, in Parse's *Compile unit* view (`.parse_unit` in `report.json`, keyed by the
+  file's name as the Summary's table shows it): a stop with `"file": "Rbmk.mo"` and a `path`
+  in that file's tree opens it there. Use one where the prose is about that file.
+- **Use diagrams where a structure is the point**: the AST node a declaration became, and an
+  expression's tree, where precedence is nesting (`k_rise`'s binding). A diagram is of a
+  small subtree; a whole class is too big to read.
+- **How the libraries' trees were got is in the Summary** (`.parse_view.libraries` and the
+  narrative's first paragraph): from Rumoca's on-disk cache, parsed, or reused from an earlier
+  load in the same run of HRW. Say which, as the Summary does.
 - **The narrative's code links are the starting points**: `register_specimen`, `update_document`,
   `expanded_document_source`, `modelica.par`, `parse_to_syntax`, `StoredDefinition`, each
   resolved in `.parse_view.narrative`. Follow them into the code and link what you find there.

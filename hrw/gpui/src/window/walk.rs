@@ -667,6 +667,28 @@ impl HrwWindow {
         {
             if let Some(part) = stop.tree.clone() {
                 self.go(kind, Some("FlatEquations".to_owned()), Then::Part(part), cx);
+            } else if let Some(file) = stop.file.clone() {
+                // A file of Parse's compile unit: its node in the *Compile unit* view.
+                let steps: Vec<String> = std::iter::once(file).chain(stop.path.clone()).collect();
+                let segs = self
+                    .session
+                    .page
+                    .as_ref()
+                    .and_then(|page| bridge::segs_of(page.get("parse_unit")?, &steps));
+                match segs {
+                    Some(segs) => self.go(
+                        kind,
+                        Some(hrw::stage_view::UNIT_VIEW.to_owned()),
+                        Then::Node(segs),
+                        cx,
+                    ),
+                    None => {
+                        self.notice = Some(format!(
+                            "this window has no node at {} in the compile unit",
+                            steps.join(" > ")
+                        ));
+                    }
+                }
             } else if stop.path.is_empty() {
                 self.go(kind, None, Then::Look, cx);
             } else {
@@ -956,6 +978,11 @@ impl HrwWindow {
                     .then(|| layer("IN RUMOCA", "walk-layer-rumoca")),
             )
             .children(walking.prose.clone())
+            // A diagram drawn from the compile's data, under the text it illustrates.
+            .children(
+                stop.and_then(|stop| stop.diagram.as_ref())
+                    .map(crate::views::diagram::draw),
+            )
             .children(why);
         Some(
             div()
