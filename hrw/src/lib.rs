@@ -35,6 +35,8 @@
 //!   animated algorithm view (`Playback<T>`), plus the `Animated` trait.
 //! - **`pre_lowering_anim`** — replay of `pre()` lowering: where a `__pre__.x`
 //!   parameter slot is manufactured (idea #40).
+//! - **`project`** — a model's project (HCF's chapters and films), read from the
+//!   project's own `hrw-project.toml`, never guessed from a name.
 //! - **`colors`** — shared color constants used across canvas and view modules.
 //! - **`field_help`** — build-time-embedded doc comments for IR fields (fast help);
 //!   **`field_help_harvest`** makes the table from the crates and checks it is current.
@@ -132,6 +134,7 @@ pub mod playback;
 pub mod plot_labels;
 pub mod pointing;
 pub mod pre_lowering_anim;
+pub mod project;
 pub mod promote;
 pub mod reduction_anim;
 pub mod reduction_view;

@@ -234,13 +234,13 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**83 modules, 85,273 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**84 modules, 85,905 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,300 |
 | `worker.rs` | 7,523 |
-| `compile_report.rs` | 6,251 |
+| `compile_report.rs` | 6,302 |
 | `bridge.rs` | 5,252 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
@@ -249,11 +249,11 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `context_hook.rs` | 1,544 |
 | `diagnostics.rs` | 1,484 |
 | `survey.rs` | 1,336 |
-| `lib.rs` | 1,236 |
+| `lib.rs` | 1,239 |
 | `matching_anim.rs` | 1,233 |
 | `simulation_view.rs` | 1,204 |
 | `tree_facts.rs` | 1,148 |
-| `walk_writer.rs` | 1,142 |
+| `walk_writer.rs` | 1,147 |
 | `flatten_view.rs` | 1,082 |
 | `incidence_view.rs` | 1,077 |
 | `walk_marks.rs` | 1,069 |
@@ -279,6 +279,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `arch_doc.rs` | 628 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
+| `project.rs` | 568 |
 | `promote.rs` | 558 |
 | `report_plot.rs` | 536 |
 | `simplify_view.rs` | 536 |
@@ -296,7 +297,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `report_matrix.rs` | 386 |
 | `structural_view.rs` | 386 |
 | `source_mentions.rs` | 376 |
-| `compiled.rs` | 369 |
+| `compiled.rs` | 374 |
 | `dae_counts.rs` | 367 |
 | `colors.rs` | 365 |
 | `gate_policy.rs` | 344 |
@@ -321,5 +322,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 15 |
-| **total** | **85,273** |
+| **total** | **85,905** |
 <!-- END GENERATED module-sizes -->

@@ -53,8 +53,18 @@ where it is your reasoning rather than something the data shows, say so in the s
 
 ## The model's project
 
-`project` is the git repository holding the model, or its folder when there is none, and you
-may read all of it. For a model of HCF (*How Chernobyl Failed*, `~/dev/hcf`) it holds:
+`project` is the folder whose `hrw-project.toml` claims the model (`src/project.rs`), and you
+may read all of it. A model no manifest claims has no project, and its walk has no stories.
+
+**Start from `.project` in `report.json`**: the project's own account of this model, read from
+its manifest. `.chapters[]` are the chapters that use the model (`name`, and the `narration`
+and `page` files); `.drives[]` are the films and figures its runs draw, each labelled as the
+page's sources table labels it, with the data file and the tool that wrote it;
+`.not_from_model[]` are curves on those pages that are **not** the model's (a published figure
+read by eye, say), which a story must never attribute to the model. `.status` is `listed`;
+`unlisted` means the project names no chapter for this model, so choose from its README alone.
+
+For a model of HCF (*How Chernobyl Failed*, `~/dev/hcf`) the project also holds:
 
 - the model's **folder**: the component models it is built from (`Rbmk.mo`) and a
   `README.txt` saying what each model shows and **which variables to plot**. Read these first;

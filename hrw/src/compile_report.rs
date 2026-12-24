@@ -153,6 +153,36 @@ pub fn run_from_args(args: &[String]) -> Option<i32> {
     }
 }
 
+/// **The stop time of the report's run**, by the window's rule (`take_model_stop_time` in
+/// `gpui/src/window/run.rs`): a walk's own `t_end` first, then the model's
+/// `experiment(StopTime = …)`, then the default. Until 2026-12-23 the report skipped the
+/// model's, so a report of HCF's `Night` showed 2 of the 50 seconds it declares.
+///
+/// A declared stop time HRW cannot run is not used, and the second value says so, as the
+/// window's notice does; a walk's out-of-range `t_end` is refused by the caller instead.
+pub fn report_stop_time(walk: Option<f64>, declared: Option<f64>) -> (f64, Option<String>) {
+    if let Some(t) = walk {
+        return (t, None);
+    }
+    let default = crate::worker::DEFAULT_SIM_T_END;
+    match declared {
+        Some(t) if crate::links::refuse_stop_time(t).is_none() => (t, None),
+        Some(t) => {
+            let range = crate::simulation_view::SIM_T_END_RANGE;
+            (
+                default,
+                Some(format!(
+                    "The model declares experiment(StopTime = {t}), outside the {} to {} s \
+                     HRW can run, so the report's run stops at {default} s",
+                    range.start(),
+                    range.end(),
+                )),
+            )
+        }
+        None => (default, None),
+    }
+}
+
 /// Compile the target and write its page; returns where the page was written.
 ///
 /// A compile that stops at some stage still produces a page: the stopping stage
@@ -184,10 +214,13 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
     };
     // The Simulation tab's run, on this thread right after the compile: to the walk's
     // stop time when it names one, as a tour of a long run needs.
-    let t_end = walk
-        .as_ref()
-        .and_then(|w| w.t_end)
-        .unwrap_or(crate::worker::DEFAULT_SIM_T_END);
+    let (t_end, stop_note) = report_stop_time(
+        walk.as_ref().and_then(|w| w.t_end),
+        compiled.experiment_stop_time,
+    );
+    if let Some(note) = stop_note {
+        eprintln!("{note}");
+    }
     if !crate::simulation_view::SIM_T_END_RANGE.contains(&t_end) {
         return Err(format!(
             "the walk's t_end {t_end} is outside the stop times a run accepts ({:?})",
@@ -461,6 +494,9 @@ pub fn page_data(
     data["tabs"] = sub_view_tabs(&data);
     data["summary_label"] = serde_json::json!(crate::stage_view::SUMMARY_LABEL);
     data["plots_label"] = serde_json::json!(crate::simulation_view::PLOTS_LABEL);
+    // The model's place in its project (`crate::project`): `null` for a plain model or a
+    // library model, whose `source` is a name rather than a file.
+    data["project"] = crate::project::find(Path::new(source)).to_json();
     // A fresh identity per write: the page and its JSON share it, and the hook
     // refuses to resolve an item whose report_id the JSON no longer carries.
     data["report_id"] = serde_json::Value::String(format!("{model}@{}", now_ms()));
@@ -1237,7 +1273,8 @@ pub struct Walk {
     #[serde(default)]
     pub question: Option<String>,
     /// The stop time the report's run uses, when the walk has plot stops that need a
-    /// longer run than the default (`worker::DEFAULT_SIM_T_END`). Read by `--report`.
+    /// longer run than the model declares (or the default, `worker::DEFAULT_SIM_T_END`).
+    /// Read by `--report` (`report_stop_time`).
     #[serde(default)]
     pub t_end: Option<f64>,
     pub stops: Vec<WalkStop>,
@@ -3358,6 +3395,21 @@ pub(crate) mod tests {
         assert_eq!(parse_args(&args(&["--half"])), Ok(None));
     }
 
+    /// **The report runs to the model's declared stop time**, as the window does; a walk's
+    /// own `t_end` wins, and a declared time HRW cannot run falls back to the default and
+    /// says so (silence there would be a report quietly shorter than its model).
+    #[test]
+    fn the_report_runs_to_the_models_stop_time() {
+        let default = crate::worker::DEFAULT_SIM_T_END;
+        assert_eq!(report_stop_time(None, Some(50.0)), (50.0, None));
+        assert_eq!(report_stop_time(Some(10.0), Some(50.0)), (10.0, None));
+        assert_eq!(report_stop_time(None, None), (default, None));
+        let (t, note) = report_stop_time(None, Some(900.0));
+        assert_eq!(t, default);
+        let note = note.expect("an unusable stop time must be reported");
+        assert!(note.contains("StopTime = 900"), "{note}");
+    }
+
     #[test]
     fn report_takes_exactly_one_target() {
         assert_eq!(
@@ -3583,17 +3635,16 @@ pub(crate) mod tests {
         );
         assert!(dae["value"].is_object());
         // **The report simulates what it compiled**, on the compile's thread, to the
-        // default stop time: a real run, with real samples and the settings it used.
+        // stop time the model declares (RcCircuit's `experiment(StopTime = 1)`, which the
+        // report ignored until 2026-12-23): a real run, with real samples and the settings
+        // it used.
         let sim = &data["simulation"];
         assert_eq!(sim["simulated"], true, "{sim}");
         assert!(sim["times"].as_array().is_some_and(|t| t.len() > 2));
         assert!(
             sim["settings"]
                 .as_str()
-                .is_some_and(|s| s.starts_with(&format!(
-                    "Simulated to t = {},",
-                    crate::worker::DEFAULT_SIM_T_END
-                ))),
+                .is_some_and(|s| s.starts_with("Simulated to t = 1,")),
             "{}",
             sim["settings"]
         );

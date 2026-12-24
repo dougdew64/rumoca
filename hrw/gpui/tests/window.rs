@@ -2025,6 +2025,81 @@ fn a_specimens_purpose_is_beside_its_source() {
     assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(3));
 }
 
+/// **A model in a project shows its place there, from the project's manifest**
+/// (`hrw::project`): the chapters that use it and the figures its runs draw, above
+/// anything else on the Purpose tab. A model the manifest does not list says so, rather
+/// than looking like a plain one.
+#[test]
+fn a_project_model_shows_its_place_in_the_project() {
+    let root = std::env::temp_dir().join(format!("hrw-window-project-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("models")).unwrap();
+    for name in ["BouncingBall", "SingleInertia"] {
+        std::fs::copy(specimen(name), root.join(format!("models/{name}.mo"))).unwrap();
+    }
+    std::fs::write(
+        root.join(hrw::project::MANIFEST),
+        r#"
+[project]
+name = "A Test Project"
+short = "ATP"
+
+[[chapter]]
+id = "ch01-the-ball"
+number = 1
+title = "The ball"
+
+[[model]]
+file = "models/BouncingBall.mo"
+about = "A ball dropped on a floor"
+chapters = ["ch01-the-ball"]
+
+  [[model.drives]]
+  page = "ch01-the-ball"
+  what = "The opening film"
+  data = "pages/data/ball.json"
+  written_by = "tools/ball.py"
+"#,
+    )
+    .unwrap();
+
+    let mut app = app(72);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let hear = |view: &Entity<HrwWindow>, file: PathBuf, cx: &mut VisualTestContext| {
+        let path = file.clone();
+        let answer = deep(move || hrw::worker::compile_specimen(&path, Vec::new()))
+            .expect("no library to load");
+        view.update(cx, |w, cx| w.open(Asked::File(file), cx));
+        view.update(cx, |w, cx| w.hear_last(answer, cx));
+        cx.run_until_parked();
+    };
+    hear(&view, root.join("models/BouncingBall.mo"), cx);
+    click(cx, "tab:left:Purpose");
+    inside(cx, "left", "note", "the project's section is drawn");
+    let text = view.read_with(cx, |w, _| w.purpose_text().map(str::to_owned));
+    let text = text.expect("the Purpose tab has text for a project model");
+    assert!(text.starts_with("## In A Test Project (ATP)"), "{text}");
+    assert!(text.contains("Chapter 1, The ball"), "{text}");
+    assert!(text.contains("\u{201c}The opening film\u{201d}"), "{text}");
+    assert!(
+        text.contains("hrw-project.toml"),
+        "it names where it came from: {text}"
+    );
+    // The specimen's own note follows, since a model named BouncingBall has one.
+    let own = std::fs::read_to_string(hrw::models::purpose_file("BouncingBall")).expect("a note");
+    assert!(text.ends_with(&own), "{text}");
+
+    hear(&view, root.join("models/SingleInertia.mo"), cx);
+    let text = view.read_with(cx, |w, _| w.purpose_text().map(str::to_owned));
+    let text = text.expect("an unlisted model still says where it is");
+    assert!(
+        text.contains("No entry in the project's manifest lists this file"),
+        "{text}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 // ---- Classes ----
 
 /// A row that names a class leads to it and on to the next; a click there is a question

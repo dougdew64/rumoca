@@ -44,6 +44,9 @@ pub struct Compiled {
     /// The model's `experiment(StopTime = …)`, as Rumoca read it, when it declares a
     /// usable one: where the window's stop time starts.
     pub experiment_stop_time: Option<f64>,
+    /// The project the model's file belongs to, by its manifest (`crate::project`);
+    /// `Plain` for a library model, which is asked for by name and has no file of its own.
+    pub project: crate::project::Membership,
 }
 
 impl Compiled {
@@ -78,7 +81,9 @@ impl Compiled {
         let shown = library_source
             .as_ref()
             .map_or_else(|| path.to_string_lossy().into_owned(), |l| l.uri.clone());
+        let project = crate::project::find(&path);
         Ok(Self {
+            project,
             trees: TreeSource::new(
                 &stages,
                 equation_sheet.as_ref(),

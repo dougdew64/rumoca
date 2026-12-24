@@ -448,8 +448,9 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > (approved outline; detail moved whole to `docs/architecture-reference.md`, `setup-windows.md`
 > and `long-runs.md`; `DECISIONS.md`, 2026-12-23 night). **The
 > rest of the cleanup is done too**: CLAUDE.md's rules keep each rule and its scope, and their old
-> text is verbatim in `DECISIONS.md`, 2026-12-23 night. **Queued next:** HCF
-> integration (`docs/ideas.md` #101, #102).
+> text is verbatim in `DECISIONS.md`, 2026-12-23 night. **HCF integration slices 1–3 are done**
+> (HCF's `hrw-project.toml`, `src/project.rs`; `DECISIONS.md`, 2026-12-23 night); next, with Doug:
+> where walks are stored (`docs/ideas.md` #101), then #102.
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
 >

@@ -1,5 +1,6 @@
 //! **The left panel's other tab, Purpose**: why a specimen exists (a note in
-//! `docs/specimen-notebook/<Model>/purpose.md`). It was the Model tab for a day
+//! `docs/specimen-notebook/<Model>/purpose.md`), and, for a model in a project such as
+//! HCF, its place in that project (`hrw::project`, read from the project's manifest). It was the Model tab for a day
 //! (2026-12-23), holding the model's walks and the actions that write them, until the
 //! walk panel's chooser became the one place for those; Doug means to rework this tab.
 
@@ -28,6 +29,11 @@ impl LeftTab {
 /// The note, read when the tab is first looked at for a model.
 pub(super) struct Purpose {
     model: String,
+    /// The compile it was read for: the same name in another file is another model, with
+    /// another project.
+    compiled: Option<Arc<hrw::compiled::Compiled>>,
+    /// What the note draws, kept for tests and for Claude to read back.
+    text: Option<String>,
     note: Option<Entity<Note>>,
 }
 
@@ -60,15 +66,28 @@ impl HrwWindow {
     pub(super) fn read_purpose(&mut self, cx: &mut Context<Self>) {
         // The model's name, as before the tab was the Model tab: a compile that names no
         // model has no note to read (sweep, 2026-12-23: its file path was read as a name).
-        let model = self.session.compiled.as_ref().and_then(|c| c.model.clone());
-        if self.left_tab != LeftTab::Purpose
-            || self.purpose.as_ref().map(|p| &p.model) == model.as_ref()
-        {
+        let compiled = self.session.compiled.clone();
+        let model = compiled.as_ref().and_then(|c| c.model.clone());
+        let same = |p: &Purpose| {
+            Some(&p.model) == model.as_ref()
+                && match (&p.compiled, &compiled) {
+                    (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                    _ => false,
+                }
+        };
+        if self.left_tab != LeftTab::Purpose || self.purpose.as_ref().is_some_and(same) {
             return;
         }
         self.purpose = model.map(|model| {
-            let text = std::fs::read_to_string(purpose_file(&model)).ok();
-            let note = text.map(|text| {
+            // The project's section first (what the model is for, in its project's
+            // words), then the specimen's own note; either may be missing.
+            let project = compiled.as_ref().and_then(|c| c.project.markdown());
+            let own = std::fs::read_to_string(purpose_file(&model)).ok();
+            let text = match (project, own) {
+                (Some(p), Some(o)) => Some(format!("{p}\n{o}")),
+                (p, o) => p.or(o),
+            };
+            let note = text.clone().map(|text| {
                 let note = cx.new(|_| Note::new(&text));
                 cx.subscribe(&note, |this, _, LinkClicked(target), cx| {
                     this.follow_note_link(target, cx);
@@ -76,8 +95,19 @@ impl HrwWindow {
                 .detach();
                 note
             });
-            Purpose { model, note }
+            Purpose {
+                model,
+                compiled: compiled.clone(),
+                text,
+                note,
+            }
         });
+    }
+
+    /// The Markdown the Purpose tab draws for the model on screen, once the tab has been
+    /// looked at: the project's section and the specimen's note.
+    pub fn purpose_text(&self) -> Option<&str> {
+        self.purpose.as_ref()?.text.as_deref()
     }
 
     /// **The Purpose tab**: the specimen's purpose note, or where one would be.

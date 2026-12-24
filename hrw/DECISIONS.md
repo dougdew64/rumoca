@@ -7955,3 +7955,26 @@ links no test resolves.)* **Both triggers and the debt itself are in
 the next phase touches — is procedure and lives there.
 
 </details>
+
+## 2026-12-23 (night) — HRW reads a model's project from the project's manifest (HCF first)
+
+Doug's order: slices 1–3 of the HCF integration (`docs/ideas.md` #101).
+
+- **HCF** (its own repository, under its rules; committed, not pushed): `hrw-project.toml` at its
+  root lists its chapters and, for each model, the chapters that use it, the films and figures its
+  runs draw (each labelled as the page's sources table labels it, with the data file and the tool
+  that wrote it), the pages that run it live, and the curves that are not a model's (the
+  post-button seconds, INSAG-7 Fig. II-11 read by eye). `tools/manifest.py` checks every entry
+  against HCF's files, and fails on a label that is not a row of its page's sources table. Three
+  stale lines in HCF were fixed after compiling all five model files through HRW.
+- **HRW**: `src/project.rs` finds the manifest by walking up from the model's folder and tells
+  four cases apart (listed, unlisted, plain, unreadable) by path alone, never by name; a copy
+  elsewhere is plain on purpose. The page data carries `project`; the window's Purpose tab shows
+  the project's section above the specimen's note; the walk writer's project is now the
+  manifest's root (it was the git repository holding the model, a guess), and
+  `docs/walk-writing.md` sends it to `.project` first.
+- **A defect found on the way**: `hrw --report` ignored the model's `experiment(StopTime)`, which
+  the window honours, so a report of `Night` showed 2 of its 50 seconds.
+  `compile_report::report_stop_time` now follows the window's rule, with a test.
+- **Still open, for Doug**: where walks are stored and how they stay honest when a model changes
+  (#101's questions).

@@ -203,22 +203,15 @@ impl Job {
     /// **The model's project: the folder the writer may read for what the model is for**
     /// (Doug, 2026-12-22). A walk chosen from the mathematics alone misses it: `Night`'s
     /// reactivity and six core powers are what its account is about, and only HCF's
-    /// README, chapters and component models say so. So the writer reads the git
-    /// repository holding the model (`~/dev/hcf`), or the model's own folder when there
-    /// is none. Read only: the writer writes nothing outside the job folder.
+    /// README, chapters and component models say so. The project is the one whose
+    /// manifest claims the model's folder (`crate::project::find`, since 2026-12-23; it
+    /// was the git repository holding the model, a guess the manifest replaced). A plain
+    /// model has none, and its walk has no stories. Read only: the writer writes nothing
+    /// outside the job folder.
     pub fn project(&self) -> Option<PathBuf> {
-        let folder = self
-            .model_file
-            .as_ref()?
-            .canonicalize()
-            .ok()?
-            .parent()?
-            .to_path_buf();
-        let root = folder
-            .ancestors()
-            .find(|dir| dir.join(".git").exists())
-            .map(Path::to_path_buf);
-        Some(root.unwrap_or(folder))
+        crate::project::find(self.model_file.as_ref()?)
+            .root()
+            .map(Path::to_path_buf)
     }
 
     pub fn walk_file(&self) -> PathBuf {
@@ -613,7 +606,7 @@ impl Pass {
         let project = match (job.project(), &job.model_file) {
             (Some(project), Some(file)) => format!(
                 " The model's file is {}, in the project {}: read the project as the guide's \
-                 section *The model's project* says.",
+                 section *The model's project* says, starting from `.project` in report.json.",
                 file.display(),
                 project.display()
             ),
@@ -868,15 +861,19 @@ mod tests {
     }
 
     /// **The writer may read the model's project, and write only its job folder.** The
-    /// project is the git repository holding the model (HCF for `Night`), so a walk can
+    /// project is the one whose manifest holds the model (HCF for `Night`), so a walk can
     /// choose its stops from what the model is for, and its stories can cite the files
     /// they come from (Doug, 2026-12-22).
     #[test]
     fn the_writer_reads_the_models_project_and_writes_only_its_job() {
         let root = std::env::temp_dir().join(format!("hrw-walk-project-{}", std::process::id()));
         let models = root.join("models");
-        std::fs::create_dir_all(root.join(".git")).unwrap();
         std::fs::create_dir_all(&models).unwrap();
+        std::fs::write(
+            root.join(crate::project::MANIFEST),
+            "[project]\nname = \"Test\"\n[[model]]\nfile = \"models/Night.mo\"\n",
+        )
+        .unwrap();
         let file = models.join("Night.mo");
         std::fs::write(&file, "model Night end Night;").unwrap();
         let root = root.canonicalize().unwrap();
@@ -909,8 +906,16 @@ mod tests {
             prompt.contains("The model's project") || prompt.contains("*The model's project*"),
             "the prompt does not send the writer to the project: {prompt}"
         );
-        // Without a file, there is no project to read.
+        // Without a file, there is no project to read; nor for a file no manifest claims,
+        // even inside a git repository (the guess the manifest replaced).
         assert_eq!(Job::new(&bridge, "Night", None, 50.0, None).project(), None);
+        let plain = std::env::temp_dir().join(format!("hrw-walk-plain-{}", std::process::id()));
+        std::fs::create_dir_all(plain.join(".git")).unwrap();
+        std::fs::write(plain.join("Plain.mo"), "model Plain end Plain;").unwrap();
+        let plain_job =
+            Job::new(&bridge, "Plain", None, 1.0, None).of_file(&plain.join("Plain.mo"));
+        assert_eq!(plain_job.project(), None);
+        let _ = std::fs::remove_dir_all(&plain);
         let _ = std::fs::remove_dir_all(&root);
     }
 

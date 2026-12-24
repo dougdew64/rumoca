@@ -117,6 +117,9 @@ rumoca-sim = { path = "../crates/rumoca-sim" }  # prepare_runtime_observed + sim
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 serde = "1"
 serde_json = "1.0.150"
+# A model's project manifest, `hrw-project.toml` (`src/project.rs`). The workspace's own
+# version, already in `Cargo.lock`.
+toml = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 
