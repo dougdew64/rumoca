@@ -46,16 +46,9 @@ import {
     isModelicaFile,
     itemsRecord,
     openAck,
-    openCodeRequest,
-    openPageRequest,
     parseOpenRequest,
     repoRootFromExtension,
     bridgeDirOf,
-    cargoGuideArgs,
-    chapterTitle,
-    GUIDE_DIR,
-    guideChapterStem,
-    guidePagePath,
     reportOutPath,
     restoredPage,
     wasDelivered,
@@ -99,7 +92,6 @@ export function activate(context: vscode.ExtensionContext): void {
     // the report needs no bridge directory to exist yet, since HRW creates it.
     registerReportCommand(context, output);
     registerReportSerializer(context, output);
-    registerGuideCommands(context, output);
 
     context.subscriptions.push(
         vscode.debug.onDidTerminateDebugSession(() => {
@@ -817,85 +809,6 @@ function repoRootFor(context: vscode.ExtensionContext): string | undefined {
     return repoRoot;
 }
 
-// ---- The guide (`hrw/src/guide.rs`) ----
-//
-// *Open Guide Chapter* (Command Palette) lists the chapters in hrw/docs/guide/ and
-// opens the one chosen; *Open as Guide Chapter* does the same from a chapter's .md
-// in the Explorer or its editor. Both rebuild the chapter first (`hrw --guide
-// <chapter>`), so the page always matches its source and has passed the build's
-// checks: a chapter whose code links or example stops do not resolve is refused,
-// and the refusal is shown rather than an old page.
-
-function registerGuideCommands(
-    context: vscode.ExtensionContext,
-    output: vscode.OutputChannel,
-): void {
-    context.subscriptions.push(
-        vscode.commands.registerCommand('hrw.openGuideChapter', async () => {
-            const repoRoot = repoRootFor(context);
-            if (!repoRoot) { return; }
-            const dir = path.join(repoRoot, GUIDE_DIR);
-            const chapters = fs.existsSync(dir)
-                ? fs.readdirSync(dir).filter(f => f.toLowerCase().endsWith('.md')).sort()
-                : [];
-            if (chapters.length === 0) {
-                vscode.window.showWarningMessage(`HRW: no guide chapters in ${dir}.`);
-                return;
-            }
-            const picked = await vscode.window.showQuickPick(
-                chapters.map(f => {
-                    const stem = path.basename(f, '.md');
-                    const title = chapterTitle(fs.readFileSync(path.join(dir, f), 'utf-8'), stem);
-                    return { label: title, description: f, stem };
-                }),
-                { placeHolder: 'Open a chapter of the guide' },
-            );
-            if (picked) { await openGuideChapter(context, repoRoot, picked.stem, picked.label, output); }
-        }),
-        vscode.commands.registerCommand('hrw.openGuideChapterFile', async (resource?: vscode.Uri) => {
-            const repoRoot = repoRootFor(context);
-            if (!repoRoot) { return; }
-            const file = resource?.fsPath ?? vscode.window.activeTextEditor?.document.uri.fsPath;
-            const stem = file ? guideChapterStem(repoRoot, file) : undefined;
-            if (!file || !stem) {
-                vscode.window.showWarningMessage(`HRW: only a .md file in ${GUIDE_DIR} is a guide chapter.`);
-                return;
-            }
-            const open = vscode.workspace.textDocuments.find(d => d.uri.fsPath === file);
-            if (open?.isDirty) { await open.save(); }
-            await openGuideChapter(context, repoRoot, stem, chapterTitle(fs.readFileSync(file, 'utf-8'), stem), output);
-        }),
-    );
-}
-
-/** Rebuild one chapter, then show it; a refused build shows its problems instead. */
-async function openGuideChapter(
-    context: vscode.ExtensionContext,
-    repoRoot: string,
-    stem: string,
-    title: string,
-    output: vscode.OutputChannel,
-): Promise<void> {
-    const args = cargoGuideArgs(stem);
-    output.appendLine(`Guide: cargo ${args.join(' ')}`);
-    const result = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: `HRW: building the guide chapter "${title}"…` },
-        () => runCargo(args, repoRoot),
-    );
-    if (result.error) {
-        output.appendLine(result.stderr);
-        output.show(true);
-        vscode.window.showErrorMessage(
-            `HRW: the chapter "${title}" was not built (${result.error}). See the HRW Bridge output.`
-        );
-        return;
-    }
-    const page = guidePagePath(repoRoot, stem);
-    const bridgeDir = path.join(repoRoot, 'hrw', '.hrw-bridge');
-    watchDeliveries(context, bridgeDir, output);
-    showReport(page, page, bridgeDir, output, title);
-}
-
 interface CargoResult { error?: string; stderr: string }
 
 function runCargo(args: string[], cwd: string): Promise<CargoResult> {
@@ -936,7 +849,7 @@ function showReport(
 }
 
 /**
- * Bring report and guide tabs back after a reload. VS Code restores a webview tab
+ * Bring report tabs back after a reload. VS Code restores a webview tab
  * only for a view type with a serializer, and hands it the state the page recorded;
  * the page records its own path (`withPageMarker`, then `GATHER_JS`), so the tab is
  * reopened on the same file. A page whose file has gone says so rather than showing
@@ -956,7 +869,7 @@ function registerReportSerializer(
                     output.appendLine(`Report tab not restored: ${page ?? 'it recorded no page'}`);
                     panel.webview.html =
                         '<p style="font-family: sans-serif">This HRW page no longer exists. ' +
-                        'Generate it again (right-click a .mo file, or hrw --guide).</p>';
+                        'Generate it again (right-click a .mo file).</p>';
                     return;
                 }
                 panel.webview.options = { enableScripts: true };
@@ -979,8 +892,8 @@ function setPage(panel: vscode.WebviewPanel, outPath: string, title: string): vo
 }
 
 /**
- * Register a report or guide tab, new or restored after a reload, and answer its page:
- * opening examples and code, and writing the gathered items for the prompt hook.
+ * Register a report tab, new or restored after a reload, and answer its page by
+ * writing the gathered items for the prompt hook.
  */
 function adoptPanel(
     created: vscode.WebviewPanel,
@@ -997,27 +910,6 @@ function adoptPanel(
     // shows there instead of vanishing. There is one items file, so any other
     // report tab's set has just been replaced, and that page is told.
     created.webview.onDidReceiveMessage(message => {
-        // A guide page's example card: open its walk-through's report in a tab.
-        const page = openPageRequest(message);
-        if (page) {
-            if (fs.existsSync(page)) {
-                showReport(page, page, bridgeDir, output, path.basename(page, '.html'));
-            } else {
-                output.appendLine(`Guide example NOT opened: no page at ${page}`);
-                void vscode.window.showErrorMessage(`HRW: no page at ${page}; rebuild the guide.`);
-            }
-            return;
-        }
-        // A guide page's code link: open the file at the line the build resolved.
-        const code = openCodeRequest(message);
-        if (code) {
-            const at = new vscode.Range(code.line - 1, 0, code.line - 1, 0);
-            void vscode.window.showTextDocument(vscode.Uri.file(code.path), {
-                selection: at,
-                viewColumn: vscode.ViewColumn.One,
-            });
-            return;
-        }
         // `own.outPath`, not the first call's: the tab may since show a page
         // written elsewhere (an export of the same model).
         const record = itemsRecord(message, own.outPath, Date.now());

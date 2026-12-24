@@ -35,4 +35,4 @@ different fixes.
 
 ## Where it has been used
 
-- [`dae-construction.md`](../../fixture-labs/dae-construction.md) Station 6 — the mirror of Station 5.
+- `dae-construction.md` Station 6 — the mirror of Station 5.

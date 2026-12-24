@@ -22,9 +22,3 @@ Initialization tab shows the lowered plan — row 0 `Solved` for `C.v` (from `C.
 The **run** then fails at its first instant, because the check does not hold: with `C.v = 0` the
 current is 5 V / 100 Ω = 0.05 A, so `der(C.v)` = 0.05 / 1 mF = 50, and the simulation error
 reports that surplus-check residual, `5.000000e1`.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

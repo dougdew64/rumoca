@@ -34,9 +34,3 @@ Rumoca 0.9.20, default settings, `t_end = 2`:
 The error is small and does not grow by orders of magnitude across the run — consistent with a
 tolerance-controlled solver rather than with accumulation. **That table is the point of the
 specimen**: it is a number a reader can check, not a claim to be believed.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here.

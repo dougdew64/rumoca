@@ -97,7 +97,7 @@ fn corpus(hrw: &Path) -> Vec<(String, String)> {
     for rel in hrw::doc_sizes::CONDITIONAL {
         push(rel);
     }
-    for rel in ["DECISIONS.md", "docs/tech-debt.md", "docs/vision.md"] {
+    for rel in ["DECISIONS.md", "docs/tech-debt.md"] {
         push(rel);
     }
     out

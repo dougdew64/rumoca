@@ -18,7 +18,3 @@ there is: declare a variable, forget its equation. It exists because auditing th
 **Landed where it was aimed**, and taught something in passing: Rumoca's balance check catches a
 missing equation *before* structural analysis runs, which is earlier and more specific than a
 structural singularity. Claude had expected a structural failure and was wrong.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not** here.

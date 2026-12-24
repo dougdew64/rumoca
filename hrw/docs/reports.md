@@ -2,31 +2,13 @@
 
 **Purpose:** how the survey, fidelity and oracle reports compose — survey says *eligible*,
 fidelity says *trustworthy*, oracle says *finding*.
-**Status:** **half retired 2026-08-03.** Authority for the oracle test (#43); **no longer
-authority for the corpus list**, which shipped without the join this document argued for.
-**Read when:** before building the corpus list or designing the oracle test. It constrains how the
-oracle is *designed*, not merely how its results are shown.
+**Status:** authority for how the three reports compose and for the oracle's admissibility rule.
+**Read when:** before reading an oracle mismatch as a finding, or before changing a report's columns.
 
-> **What the sweep did to this document, 2026-08-03.** The composition below is an argument
-> that three reports want to be *columns and predicates over one row set* rather than three
-> views. **Two of the three turned out to be constants.** The 2026-08-02 fidelity sweep — the
-> first to check Parse IR for real rather than against an empty AST — returned 2,614 rows of
-> `outcome=ok, n_violations=0`. A column that reads `ok` everywhere is decoration, and a
-> predicate over a constant matches everything or nothing, so **`ideas.md` #52 deleted the join
-> rather than building it.**
->
-> **The argument is not wrong; its premise was untested.** It was written before any fidelity
-> data existed. What survives is the part about the *oracle*, whose findings vary per model by
-> construction — and the free constraint that it must emit the same `name` key, which is the
-> only piece of the join still worth protecting.
-
-Agreed with Doug 2026-07-31. *(Retitled 2026-08-01: the "Test mode" it was written for was
-dropped in favour of one corpus list with a filter — see #52. **Nothing about the reports
-changed**, which is the point: the composition below was always about the data, and it is what
-survived the mode.)* **The design authority for the corpus list
-(`docs/ideas.md` #52) and for the oracle test (#43)** — consult it before building either,
-because the composition below is a constraint on how the oracle test is *designed*, not
-merely on how its results are displayed.
+*(Trimmed 2026-12-23. Until then this page was "half retired": a 2026-08-03 sweep showed the
+fidelity report is green on every model, so the three-way join it argued for was never built
+(`ideas.md` #52). What survives is the oracle half and the shared `name` key. The full text is in
+git history.)*
 
 ## The three
 
@@ -34,7 +16,7 @@ merely on how its results are displayed.
 |---|---|---|---|
 | **Survey** / capability map | how much of MSL does **Rumoca** compile, and where does it stop | `examples/survey_msl.rs` | a published table |
 | **Fidelity** | does **HRW** agree with Rumoca, per model | F1-F9 (`src/fidelity.rs`, `worker.rs`) | **a commit** — we own HRW |
-| **Oracle** | does **Rumoca** agree with **System Modeler** | not built (#43) | **a PR** — we do not own Rumoca |
+| **Oracle** | does **Rumoca** agree with **System Modeler** | `scripts/oracle.wls` ([`long-runs.md`](long-runs.md)) | **a PR** — we do not own Rumoca |
 
 Doug's framing of the asymmetry, which is the right one: *"Just because we identify oracle
 mismatches, we don't get to fix those."* Ownership decides what a row's resolution looks

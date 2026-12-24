@@ -6,7 +6,7 @@ circuits, vehicles) as equations, which a compiler turns into a simulation. HRW 
 [Rumoca](https://github.com/CogniPilot/rumoca) as a library on a model you open, shows what
 every compiler stage did to it, and simulates the result. Each view reads data Rumoca recorded
 during the run that produced the simulation, not an approximation made afterwards, and that
-claim is checked: across 2,776 models of the Modelica Standard Library, HRW invented nothing
+claim is checked: across 2,774 models of the Modelica Standard Library, HRW invented nothing
 and omitted nothing ([how](#does-it-tell-the-truth)).
 
 **Questions work by pointing.** Click a matrix row, a variable or a source line, and it goes
@@ -27,7 +27,7 @@ clicked into the question tray (bottom right), and Claude's answer about **this*
 in the chat on the left.*
 
 HRW lives in a fork of Rumoca ([`dougdew64/rumoca`](https://github.com/dougdew64/rumoca)),
-on the `hrw-rebase-0.11.0` branch.
+on the `hrw-rebase-0.11.1` branch.
 
 ---
 
@@ -49,7 +49,7 @@ work can be offered upstream.
 | **Live debugger stepping** | For five of the six (not `pre()` lowering): the real algorithm pauses at each step and the animation follows. Not a re-implementation — the actual Rumoca code |
 | **Source ↔ equation traceability** | Find a variable and see where it went in every stage; click a DAE equation and see the source line it came from |
 | **A compilation report** | Any compile exported as one self-contained page with the same stage tabs and views, opened in VS Code beside the chat |
-| **A verified corpus** | Fidelity checks over **2,776 MSL models**, zero violations |
+| **A verified corpus** | Fidelity checks over **2,774 MSL models**, zero violations |
 
 ## Does it tell the truth?
 
@@ -61,10 +61,10 @@ So HRW checks itself against the compiler it observes. Eight checks (F2–F7, F9
 **HRW must invent nothing and omit nothing** — run at two scales: the curated specimens on every
 commit, and the full Modelica Standard Library before anything is published.
 
-- **2,776 MSL models checked, zero violations** (the 2026-12-03 sweep,
+- **2,774 MSL models checked, zero violations** (the 2026-12-23 sweep, on Rumoca 0.11.1,
   [`docs/reports/msl-fidelity-report.csv`](docs/reports/msl-fidelity-report.csv), with
   [provenance](docs/reports/msl-fidelity-report.meta.json))
-- 15 more exceeded the run's per-process memory ceiling and were **not checked**; the artifact
+- 17 more were stopped for using too much memory and were **not checked**; the artifact
   **says so** rather than omitting them
 - **The first sweep found two real bugs in HRW itself** — both weeks old, both introduced by
   ordinary work, neither suspected by anyone
@@ -84,8 +84,8 @@ description. Neither half is asked to do the other's work, and **what HRW emits 
 than approximate**: a missing fact is recoverable, a false one is not.
 
 The channel runs both ways. Claude can answer with a *walk-through* — a sequence of stops
-through a compilation report, each checked to resolve before the page is written — or with a
-chapter of the guide ([`docs/guide/`](docs/guide/)), when a question needs more than prose.
+through a compilation report or the window, each checked to resolve before it is shown — when a
+question needs more than prose. HRW can also ask Claude to write a walk of a run unprompted.
 
 ---
 
@@ -96,7 +96,7 @@ and on to live-trace debugging; its last section covers Linux (Fedora). HRW's wi
 GPUI, so far built and run on Linux only. The short version:
 
 ```sh
-git clone https://github.com/dougdew64/rumoca.git && cd rumoca && git checkout hrw-rebase-0.11.0
+git clone https://github.com/dougdew64/rumoca.git && cd rumoca && git checkout hrw-rebase-0.11.1
 # (not `hrw`: that branch is frozen before the 0.10.4 rebase)
 # stage MSL 4.1.0 into hrw/vendor/msl/  — a fresh clone has none; see the setup guide
 cd hrw/gpui    # the window is its own workspace, on stable Rust
@@ -113,9 +113,7 @@ whether it is live.
 | Start here | For |
 |---|---|
 | [`docs/CHARTER.md`](docs/CHARTER.md) | Purpose, scope, and binding decisions |
-| [`docs/vision.md`](docs/vision.md) | What this is ultimately for |
 | [`docs/architecture.md`](docs/architecture.md) | How the code works |
-| [`docs/compiler-phases/the-chain-of-problems.md`](docs/compiler-phases/the-chain-of-problems.md) | Why the pipeline has the shape it has |
 | [`DECISIONS.md`](DECISIONS.md) | Every nontrivial implementation choice, with rationale |
 | [`CLAUDE.md`](CLAUDE.md) | Working agreements for Claude |
 
@@ -123,17 +121,16 @@ whether it is live.
 
 ```
 hrw/
-├── src/               # HRW's shared Rust: the worker, every view's data, the report and guide writer
+├── src/               # HRW's shared Rust: the worker, every view's data, the report and walk writers
 ├── gpui/              # HRW's window (GPUI), a cargo workspace of its own on stable Rust
 ├── examples/          # Tools run with `cargo run -p hrw --example …`: the gate, trace generation, sweeps
 ├── tests/             # Integration tests
 ├── specimens/         # Modelica models, authored in Wolfram System Modeler
 ├── lib/               # Modelica libraries a test loads (PlanarMechanics)
 ├── vendor/msl/        # Gitignored — staged MSL 4.1.0
-├── vendor/katex/      # KaTeX (MIT), inlined into the guide's pages
 ├── vscode-extension/  # The HRW Debugger Bridge (out/ gitignored)
-├── scripts/           # One-off rename scripts and the System Modeler oracle
-├── docs/              # Charter, architecture, compiler phases, guide, specimen notebook
+├── scripts/           # The System Modeler oracle, the Windows sweep driver, a debugger helper
+├── docs/              # Charter, architecture, procedures, backlog, lectures, specimen notebook
 └── .hrw-bridge/       # Gitignored — runtime scratch: reports, the Claude bridge, debugger state
 ```
 

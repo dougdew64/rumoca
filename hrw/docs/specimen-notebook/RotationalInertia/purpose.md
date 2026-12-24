@@ -15,9 +15,3 @@ torque — but assembled from **MSL components wired by `connect`**.
 Authored as the **connector expansion** contrast. Holding the physics fixed and changing only how
 the model is written isolates exactly what `connect` adds: connection equations, flow sums, and
 the resolve/instantiate work a hand-written model skips.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

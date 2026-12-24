@@ -33,9 +33,3 @@ Rumoca 0.9.20, default settings, `t_end = 2`:
 mode whose true value is positive-definite is characteristic behaviour for a multistep method
 stepping far beyond a dead transient; it is not an error, and it is a good first question for a
 solver lab.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here.

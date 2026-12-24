@@ -71,7 +71,7 @@ API exposes phase *results* but not the algorithms' *process*.
 hrw/
 ├── src/
 │   ├── lib.rs          # Module registration (the library crate)
-│   ├── main.rs         # `hrw --report` / `hrw --guide`: writes pages; opens no window
+│   ├── main.rs         # `hrw --report`: writes a model's report page; opens no window
 │   ├── worker.rs       # Background-thread compilation & simulation
 │   ├── compiled.rs     # A finished compile, and the page data window and report share
 │   ├── compile_report.rs  # The compilation report, a VS Code page
@@ -129,39 +129,37 @@ showing 48 equations. They are derived now, and
 `arch_doc::tests::architecture_regions_are_current` fails when they drift.
 
 <!-- BEGIN GENERATED module-sizes -->
-**87 modules, 91,433 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**83 modules, 85,470 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,299 |
 | `worker.rs` | 7,519 |
-| `compile_report.rs` | 6,258 |
-| `doc_citations.rs` | 5,846 |
-| `bridge.rs` | 5,280 |
+| `compile_report.rs` | 6,257 |
+| `bridge.rs` | 5,237 |
 | `fidelity.rs` | 3,617 |
+| `doc_citations.rs` | 3,353 |
 | `equation_sheet.rs` | 1,799 |
-| `context_hook.rs` | 1,601 |
-| `links/tests.rs` | 1,585 |
 | `stage_summaries.rs` | 1,546 |
+| `context_hook.rs` | 1,544 |
 | `diagnostics.rs` | 1,484 |
-| `guide.rs` | 1,294 |
 | `survey.rs` | 1,261 |
-| `lib.rs` | 1,240 |
+| `lib.rs` | 1,236 |
 | `matching_anim.rs` | 1,233 |
 | `simulation_view.rs` | 1,204 |
+| `walk_writer.rs` | 1,142 |
 | `tree_facts.rs` | 1,137 |
-| `walk_writer.rs` | 1,135 |
 | `flatten_view.rs` | 1,084 |
 | `incidence_view.rs` | 1,077 |
 | `walk_marks.rs` | 1,069 |
 | `reduction_view.rs` | 1,033 |
-| `links.rs` | 1,013 |
 | `instance_view.rs` | 997 |
 | `worker/preparation.rs` | 990 |
+| `links.rs` | 974 |
 | `dae_expr_format.rs` | 971 |
-| `matching_ledger.rs` | 954 |
 | `field_help.rs` | 933 |
 | `connection_anim.rs` | 921 |
+| `links/tests.rs` | 893 |
 | `tearing_anim.rs` | 863 |
 | `tarjan_anim.rs` | 814 |
 | `identifier_index.rs` | 809 |
@@ -173,15 +171,15 @@ showing 48 equations. They are derived now, and
 | `plot_labels.rs` | 655 |
 | `live_trace.rs` | 654 |
 | `playback.rs` | 631 |
-| `arch_doc.rs` | 629 |
+| `arch_doc.rs` | 628 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
+| `promote.rs` | 558 |
+| `matching_ledger.rs` | 536 |
 | `report_plot.rs` | 536 |
 | `simplify_view.rs` | 536 |
-| `promote.rs` | 525 |
 | `finding.rs` | 524 |
 | `source_view.rs` | 522 |
-| `node_link_check.rs` | 520 |
 | `pre_lowering_anim.rs` | 518 |
 | `source_tokens.rs` | 515 |
 | `instance_tree.rs` | 480 |
@@ -189,7 +187,6 @@ showing 48 equations. They are derived now, and
 | `variable_browser.rs` | 468 |
 | `stage_view.rs` | 462 |
 | `sweep_watchdog.rs` | 430 |
-| `gate_policy.rs` | 408 |
 | `live_debug.rs` | 395 |
 | `report_replay.rs` | 393 |
 | `report_matrix.rs` | 386 |
@@ -198,6 +195,7 @@ showing 48 equations. They are derived now, and
 | `compiled.rs` | 369 |
 | `dae_counts.rs` | 367 |
 | `colors.rs` | 365 |
+| `gate_policy.rs` | 344 |
 | `error_blocks.rs` | 343 |
 | `equation_sheet_view.rs` | 331 |
 | `models.rs` | 317 |
@@ -207,20 +205,18 @@ showing 48 equations. They are derived now, and
 | `report.rs` | 265 |
 | `test_support.rs` | 234 |
 | `worker/test_msl.rs` | 221 |
-| `autoplay.rs` | 215 |
 | `timing.rs` | 200 |
 | `report_source.rs` | 192 |
-| `lab.rs` | 160 |
 | `walk_breakpoints.rs` | 150 |
 | `pointing.rs` | 128 |
 | `json_read.rs` | 119 |
 | `matrix_marks.rs` | 114 |
 | `log_view.rs` | 107 |
 | `stage_hovers.rs` | 80 |
-| `doc_sizes.rs` | 78 |
+| `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
-| `main.rs` | 18 |
-| **total** | **91,433** |
+| `main.rs` | 15 |
+| **total** | **85,470** |
 <!-- END GENERATED module-sizes -->
 
 
@@ -1069,7 +1065,8 @@ reselect actually hits:
 **The cache was saving nothing measurable.** It skipped DAE construction — the
 part worth watching — while resolve and MSL reachability, which dominate the
 time, ran regardless. So the old behaviour paid for a compile and withheld the
-observable part of it. `examples/compile_timing.rs` reproduces the table.
+observable part of it. The table came from `examples/compile_timing.rs`, deleted 2026-12-23 and in
+git history.
 
 #### 7. Failure signatures
 
@@ -1208,16 +1205,13 @@ needs the resolved `ClassTree` (which contains the whole MSL) and the instance
 overlay on the UI thread. A worker-side live-debug path would be the right fix;
 see `docs/ideas.md` #9.
 
-### Lab mode — removed 2026-12-04
+### Lab mode — removed 2026-12-04; the labs deleted 2026-12-23
 
-HRW rendered **fixture labs** from `docs/fixture-labs/` in a Lab mode, one of three UI
-modes (Lab, Specimen, Debug). Doug retired it on 2026-12-04 (*"it never really worked
-all that well"*), and the modes with it: HRW has one layout, the left panel holding the
-model's source, with View → Left panel to hide it. The lab files remain
-until their useful content is folded into the guide's chapters; what still reads them
-is `lab::catalogue` (`CATALOGUE.md`) and the doc checkers, including the node-link
-checker (`node_link_check`). An `hrw://lab/…` link still parses, and following one
-says that labs are no longer shown. The account is in `DECISIONS.md`.
+HRW rendered **fixture labs** in a Lab mode, one of three UI modes (Lab, Specimen, Debug).
+Doug retired it on 2026-12-04 (*"it never really worked all that well"*), and the modes with
+it: HRW has one layout, the left panel holding the model's source, with View → Left panel to
+hide it. The lab files, their checkers, the `hrw://lab` link and the guide that was to absorb
+them were deleted on 2026-12-23. The account is in `DECISIONS.md`.
 
 ### Index reduction summary (`reduction_view.rs`; drawn by `gpui/src/views/search.rs`)
 
@@ -2138,8 +2132,7 @@ Two regions, marked by `<!-- BEGIN GENERATED … -->` comments and rewritten by
 the egui window's **`App` field groups** in §5, went with that window on 2026-12-11.)
 The generator lives in `hrw::arch_doc` rather than in the
 example, so `architecture_regions_are_current` checks the same code that writes the
-file — the same split, for the same reason, as `gen_lab_catalogue` and
-`hrw::lab::catalogue`. A missing marker is an error rather than a silent no-op, or a
+file. A missing marker is an error rather than a silent no-op, or a
 green currentness test could describe a document the generator never touched.
 
 **Not generated, deliberately: the suite's test count.** This document used to claim

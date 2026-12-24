@@ -18,9 +18,3 @@ code never says what it is *for*.
 *No mechanism, no run-through, no numbers — numbers live in `trace/`, and Claude regenerates
 mechanism from the IR more accurately than a stored copy nothing checks. If a sentence explains
 **how** rather than **why this file exists**, delete it.*
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one somebody trusts.

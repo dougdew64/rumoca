@@ -15,9 +15,3 @@ RotationalEMF(k=0.1) → Inertia(J=0.05)`.
 Authored as the **stiff** specimen — roughly a 1000x separation between the electrical time
 constant (`L/R ≈ 1e-4 s`) and the rotor's spin-up. It is the first specimen meant to be *run*
 rather than inspected, and the case where implicit BDF integration earns its keep.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

@@ -8,8 +8,8 @@
 //!
 //! # DOCS runs no tests — Doug's ruling, 2026-11-08
 //!
-//! A diff that cannot change the Rust build regenerates the lab catalogue and stops,
-//! in about a second. It used to run the whole `--lib` suite (968 tests, 68–132 s on
+//! A diff that cannot change the Rust build runs only what is left in its lane and stops,
+//! in about a second (it regenerated the lab catalogue until the labs went, 2026-12-23). It used to run the whole `--lib` suite (968 tests, 68–132 s on
 //! 11-08), because the document checkers live there — so a one-line markdown fix cost
 //! more than many code changes, which Doug ruled out. The doc checkers still run, **with the
 //! next code change's gate**,
@@ -207,7 +207,7 @@ fn main() {
     // property of the diff and never of a flag.
     let docs_only = hrw::gate_policy::is_docs_only(refs.iter().copied());
 
-    // `hrw.exe` is the page writer now (`hrw --report`, `--guide`), which the bridge
+    // `hrw.exe` is the page writer now (`hrw --report`), which the bridge
     // extension runs for a moment per report; HRW's window is `hrw-gpui.exe`, checked
     // below, where the steps that relink it are chosen. Both stay checked: `clippy hrw`
     // relinks `hrw.exe`, and a report being written holds it while it runs.
@@ -230,23 +230,8 @@ fn main() {
         );
     }
 
-    // **Doug's 2026-08-31 ruling, said at the moment the cost is about to be paid.**
-    // Not an abort: the shape is suspicious, not proof, and a session may have fixed an
-    // unrelated defect in the same commit. What it must not be is silent — every FULL
-    // gate he paid for during lab work that day came from lab-facing DATA living in
-    // `src/`, and each was invisible until the four minutes had already gone.
-    if hrw::gate_policy::full_gate_on_a_lab_edit_is_suspect(refs.iter().copied()) {
-        eprintln!(
-            "NOTE: this diff edits a lab AND touches src/, with no specimen added.\n\
-             Doug, 2026-08-31: \"unless we are adding a specimen, I will consider a full \
-             gate run during a lab edit to be a bug.\"\n\
-             The usual cause is lab-facing DATA in src/ that belongs in docs/ \u{2014} \
-             reading-budgets.txt, pinned-claims.txt and the derived pane roster were all \
-             this. Check before paying ~101 s.\n"
-        );
-    }
-
-    // **DOCS is light: the catalogue and nothing else** (see the module doc). Every
+    // **DOCS is light** (see the module doc; it regenerated the lab catalogue until the
+    // labs were deleted on 2026-12-23). Every
     // step skipped here either reads only the Rust source, which a docs-only diff
     // cannot change, or is a test the next code gate runs anyway.
     let light = docs_only && !full;
@@ -287,25 +272,6 @@ fn main() {
             "gen_architecture",
             &["run", "-q", "-p", "hrw", "--example", "gen_architecture"],
             "module sizes and App field groups are derived from the formatted source",
-        ));
-    }
-    steps.push(step(
-        "gen_lab_catalogue",
-        &["run", "-q", "-p", "hrw", "--example", "gen_lab_catalogue"],
-        "any `##` heading edit changes a lab's stop list",
-    ));
-    if !light {
-        steps.push(step(
-            "gen_matching_reference",
-            &[
-                "run",
-                "-q",
-                "-p",
-                "hrw",
-                "--example",
-                "gen_matching_reference",
-            ],
-            "emit lines and anchors are read from matching.rs as compiled",
         ));
     }
 
@@ -397,7 +363,7 @@ fn main() {
         steps.push(step(
             "gate (fast)",
             &["test", "-p", "hrw", "--lib", "--", "--test-threads=1"],
-            "the doc and lab checkers are what a docs-only change can break",
+            "the doc checkers are what a docs-only change can break",
         ));
     }
 

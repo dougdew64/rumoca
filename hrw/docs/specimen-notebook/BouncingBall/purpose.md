@@ -14,9 +14,3 @@ A ball falling under gravity that bounces: `when h <= 0 then reinit(v, -e * pre(
 Authored as the **hybrid / events** specimen — the equation structure changes at contact.
 Self-contained deliberately: the charter's stick-slip friction specimen needs the parked planar
 mechanics library, and an MSL `IdealDiode` rectifier fails Rumoca's typecheck.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

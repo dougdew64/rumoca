@@ -21,9 +21,3 @@ is this model with the idealization removed: the inertia is restored, so the sam
 *alongside* a state. This specimen isolates the loop; that one shows tearing and integration
 happening to the same system. Until it existed, no specimen in the notebook had both, and checks
 needing both silently ran half their assertions.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

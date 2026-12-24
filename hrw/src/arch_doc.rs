@@ -24,17 +24,16 @@
 //! that nothing checks.** `doc_citations` verifies that cited *paths* resolve; no
 //! test in this repository could see a cited *count* drift.
 //!
-//! ## The shape, and why it is not `CATALOGUE.md`'s
+//! ## The shape: regions, not a whole generated file
 //!
-//! `CATALOGUE.md` is generated whole — "**Generated — do not edit**" — and that
-//! works because every word of it is derived. `architecture.md` is 1,900 lines of
+//! A file generated whole (the lab catalogue was one, until the labs went on 2026-12-23)
+//! works only when every word of it is derived. `architecture.md` is 1,900 lines of
 //! hand-written reasoning with derived numbers sprinkled through it, and
 //! regenerating the file would destroy the part worth having. So the derived facts
 //! live in **marker-delimited regions** that [`splice`] rewrites in place, and the
 //! prose around them is never touched.
 //!
-//! Everything else follows [`crate::lab::catalogue`]'s pattern exactly, for its
-//! reason: the generator lives **here, in the library**, so
+//! The generator lives **here, in the library**, so
 //! `architecture_regions_are_current` checks the same code that writes the file
 //! rather than a second implementation of it. A checker that reimplements what it
 //! checks is the drift `docs/fidelity-plan.md` warns about.

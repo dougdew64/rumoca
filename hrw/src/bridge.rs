@@ -16,8 +16,19 @@
 //! The focus file carries **no answers** and embeds **no language model**. It is
 //! a pure description of context. The reasoning happens entirely in the Claude
 //! Code session, which reads the focus file along with the specimen source, the
-//! staged IR files, the Rumoca phase code, and Doug's `docs/compiler-phases`.
+//! staged IR files and the Rumoca phase code.
 //! This "thin emitter, thick reasoner" split is documented in DECISIONS.md.
+//!
+//! ## Who the focus file is for
+//!
+//! Doug, 2026-07-28: *"You are the consumer of context, not me. I am the consumer of
+//! your answers."* So the window's Question Bar is judged by Doug (glanceable, honest
+//! about what was assembled) and `focus.json` by Claude (*does it let Claude answer
+//! well?*, not readability or size). Emit facts no human would want if they help; a
+//! cap such as `MAX_NODE_BYTES` needs re-justifying on what Claude needs, not on file
+//! size; and Claude, as the consumer, states what the last answer lacked. It never
+//! softens exactness: richer facts, never interpretation. *(From
+//! `docs/context-assembly.md`, deleted 2026-12-23.)*
 //!
 //! ## The JSON file protocol
 //!
@@ -207,17 +218,7 @@ pub const QUESTION_FILE: &str = crate::manifest_path!(".hrw-bridge", "question.j
 #[cfg(any(test, feature = "sandbox-bridge"))]
 pub const QUESTION_FILE: &str = crate::manifest_path!(".hrw-bridge", "test-run", "question.json");
 
-/// Fixture labs — kept, versioned, and executed by `fixture_lab_links_all_resolve`.
-///
-/// Hard-coded rather than configurable: the directory is part of the repository layout,
-/// not a user preference, and one fewer setting is one fewer thing to be wrong.
-pub const FIXTURE_LABS_DIR: &str = crate::manifest_path!("docs", "fixture-labs");
-
-/// Notebooks belonging to fixture labs — versioned, because a fixture has expected
-/// outcomes and a test that vanishes on a fresh checkout is not a test.
-pub const FIXTURE_NOTEBOOKS_DIR: &str = crate::manifest_path!("docs", "fixture-labs", "notebooks");
-
-/// Notebooks Claude writes to answer one question — ephemeral, like `lab.md`.
+/// Notebooks Claude writes to answer one question — ephemeral, under the bridge directory.
 #[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const SCRATCH_NOTEBOOKS_DIR: &str = crate::manifest_path!(".hrw-bridge", "notebooks");
 /// Scratch notebooks under `cargo test` — see [`BRIDGE_DIR`].
@@ -225,13 +226,13 @@ pub const SCRATCH_NOTEBOOKS_DIR: &str = crate::manifest_path!(".hrw-bridge", "no
 pub const SCRATCH_NOTEBOOKS_DIR: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "notebooks");
 
-/// The repository documents a lab may link to with `hrw://doc/<name>`.
+/// The repository documents a walk or an answer may link to with `hrw://doc/<name>`.
 pub const DOCS_DIR: &str = crate::manifest_path!("docs");
 
 /// The workspace root — the tree `hrw://src/<path>` resolves against.
 ///
 /// One level above this crate, so it covers both `crates/rumoca-*` and `hrw/` itself.
-/// A lab grounded in Rumoca's code cites both.
+/// A walk or an answer grounded in Rumoca's code cites both.
 #[must_use]
 pub fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -339,13 +340,12 @@ fn line_defining(source: &str, symbol: &str) -> Option<usize> {
 
 /// Resolve a `hrw://notebook/<name>` target to a file on disk.
 ///
-/// Looks in the fixture directory first, then the scratch one, so a fixture lab keeps
-/// working even when an ad hoc notebook of the same name exists.
+/// Looks in the scratch notebooks directory (the fixture notebooks went with the labs,
+/// 2026-12-23).
 ///
-/// **Rejects anything with a path separator or `..`.** A lab is authored by Claude and
-/// versioned, but the verb hands a path to the operating system's file association — so
-/// the set of things it can open stays a *file name in one of two known directories*,
-/// rather than whatever a link happens to spell.
+/// **Rejects anything with a path separator or `..`.** The verb hands a path to the
+/// operating system's file association, so the set of things it can open stays a *file
+/// name in one known directory*, rather than whatever a link happens to spell.
 pub fn resolve_notebook(name: &str) -> Option<PathBuf> {
     if name.is_empty()
         || name.contains('/')
@@ -355,10 +355,8 @@ pub fn resolve_notebook(name: &str) -> Option<PathBuf> {
     {
         return None;
     }
-    [FIXTURE_NOTEBOOKS_DIR, SCRATCH_NOTEBOOKS_DIR]
-        .into_iter()
-        .map(|dir| Path::new(dir).join(name))
-        .find(|p| p.is_file())
+    let path = Path::new(SCRATCH_NOTEBOOKS_DIR).join(name);
+    path.is_file().then_some(path)
 }
 
 /// Resolve `hrw://doc/<name>` to a document under `hrw/docs/`.
@@ -375,8 +373,8 @@ pub fn resolve_notebook(name: &str) -> Option<PathBuf> {
 ///
 /// # What it refuses, and why a subdirectory is allowed here
 ///
-/// A notebook is a bare file name in one of two flat directories. Docs nest —
-/// `compiler-phases/the-chain-of-problems.md` is a legitimate target — so a `/` cannot
+/// A notebook is a bare file name in one flat directory. Docs nest —
+/// `lectures/lecture-01-euler.md` is a legitimate target — so a `/` cannot
 /// simply be banned. **`..` still is**, and the resolved path is checked to be inside
 /// `docs/` afterwards, so a traversal that survives the textual check cannot escape.
 pub fn resolve_doc(name: &str) -> Option<PathBuf> {
@@ -392,44 +390,6 @@ pub fn resolve_doc(name: &str) -> Option<PathBuf> {
         return None;
     }
     Some(path)
-}
-
-/// List the fixture labs, sorted by file name.
-///
-/// A fixture lab is a **test** with a pass/fail criterion, and is kept. (It was once
-/// contrasted here with the regenerated Answer, removed 2026-11-07.) See
-/// `docs/fixture-labs/camera-aiming.md` for the shape.
-/// **`README.md` is excluded**: the directory gained one on 2026-08-01 under the
-/// two-audience convention (`DECISIONS.md`), and without this it would appear in
-/// the lab picker as a lab called "README" whose stops do not exist. A README
-/// describes the directory; it is not a member of it.
-pub fn fixture_labs() -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(FIXTURE_LABS_DIR) else {
-        return Vec::new();
-    };
-    let mut found: Vec<PathBuf> = entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("md"))
-        // **Not every `.md` in this directory is a lab.**
-        //
-        // `README.md` documents the directory. `CATALOGUE.md` is *generated for
-        // Claude* — it exists so a question can be answered by citing a lab rather
-        // than retelling one (`docs/ideas.md` #63) — and Doug found it sitting in his
-        // picker on 2026-08-05, one row among fifteen, offering to be run.
-        //
-        // **This is the single definition of "is a lab file".** `lab::catalogue`
-        // had its own copy of this filter, which is how the catalogue managed to
-        // exclude itself while the picker did not. It now calls this function.
-        .filter(|p| {
-            !matches!(
-                p.file_stem().and_then(|n| n.to_str()),
-                Some("README") | Some("CATALOGUE")
-            )
-        })
-        .collect();
-    found.sort();
-    found
 }
 
 /// Claude asks HRW to photograph itself here; [`SCREENSHOT_RESULT_FILE`] is the reply.
@@ -885,7 +845,7 @@ const INSTRUCTIONS: &str = "\
 HRW bridge focus file. Writing it does NOT ask anything by itself — the user \
 asks in the Claude Code chat, and this describes what they had assembled. \
 Reason over it together with the specimen source, the staged IR under \
-`stages/`, the Rumoca phase code, and docs/compiler-phases.\n\n\
+`stages/` and the Rumoca phase code.\n\n\
 It carries what the user is POINTING AT — the `kind`/`node`/`cross_stage`/`stage` \
 fields at top level. One node, one stage, chosen deliberately. It is a NOUN: \
 pointing declares no verb, so `request` is normally null and THE VERB IS THE \
@@ -3189,16 +3149,16 @@ mod tests {
             assert!(resolve_notebook(bad).is_none(), "{bad:?} must be refused");
         }
 
-        // The real fixture notebook resolves, if this checkout has it.
-        let real = "structural-vs-numerical-rank.nb";
-        if Path::new(FIXTURE_NOTEBOOKS_DIR).join(real).is_file() {
-            let found = resolve_notebook(real).expect("the fixture notebook should resolve");
-            assert!(found.ends_with(real));
-            assert!(
-                found.starts_with(FIXTURE_NOTEBOOKS_DIR),
-                "resolved inside the fixture dir"
-            );
-        }
+        // A notebook in the scratch directory resolves (the sandboxed one under
+        // `cargo test`). Until 2026-12-23 the positive case was the fixture notebook,
+        // which went with the labs.
+        let name = format!("resolve-check-{}.nb", std::process::id());
+        let dir = Path::new(SCRATCH_NOTEBOOKS_DIR);
+        fs::create_dir_all(dir).unwrap();
+        fs::write(dir.join(&name), "Notebook[{}]").unwrap();
+        let found = resolve_notebook(&name);
+        let _ = fs::remove_file(dir.join(&name));
+        assert_eq!(found, Some(dir.join(&name)), "a scratch notebook resolves");
 
         // A name that is well-formed but absent still resolves to nothing.
         assert!(resolve_notebook("no-such-notebook.nb").is_none());
@@ -3207,7 +3167,7 @@ mod tests {
     /// `hrw://doc/<name>` resolves only to a markdown file under `hrw/docs/`.
     ///
     /// **The interesting difference from [`resolve_notebook`] is that a `/` must be
-    /// ALLOWED here** — docs nest, and `compiler-phases/the-chain-of-problems.md` is a
+    /// ALLOWED here** — docs nest, and `lectures/lecture-01-euler.md` is a
     /// legitimate target — so the separator cannot carry the refusal the way it does for a
     /// notebook. `..` still can, and the containment check afterwards is what makes that
     /// safe rather than merely careful: whatever the textual test lets through, a path
@@ -3227,7 +3187,7 @@ mod tests {
     ///   the textual check waves it through; `Path::join` then *discards the base* and
     ///   only the containment check refuses it. This is not a contrived spelling — it is
     ///   what a path pasted from a URL or a git-bash prompt looks like.
-    /// - **`compiler-phases/../upstream-issues.md`** canonicalises to a real file *inside*
+    /// - **`lectures/../upstream-issues.md`** canonicalises to a real file *inside*
     ///   `docs/`, so containment is satisfied and only the textual check refuses it. It is
     ///   refused deliberately rather than tolerated: the link checkers resolve a doc link
     ///   by its literal name, so a second spelling for the same file is a name they cannot
@@ -3246,23 +3206,20 @@ mod tests {
             "",
             "..",
             "../../Cargo.toml",
-            "../CLAUDE.md",                 // one level up is still outside `docs/`
-            r"..\CLAUDE.md",                // the Windows spelling of the same escape
-            r"C:\Windows\System32\eula.md", // absolute, and `join` would honour it
-            "upstream-issues",              // the extension is part of the name
-            "specimens/RcCircuit.mo",       // a real file, but not a document
-            &absolute_outside_docs,         // only the containment check refuses this
-            "compiler-phases/../upstream-issues.md", // only the textual check refuses this
+            "../CLAUDE.md",                   // one level up is still outside `docs/`
+            r"..\CLAUDE.md",                  // the Windows spelling of the same escape
+            r"C:\Windows\System32\eula.md",   // absolute, and `join` would honour it
+            "upstream-issues",                // the extension is part of the name
+            "specimens/RcCircuit.mo",         // a real file, but not a document
+            &absolute_outside_docs,           // only the containment check refuses this
+            "lectures/../upstream-issues.md", // only the textual check refuses this
         ] {
             assert!(resolve_doc(bad).is_none(), "{bad:?} must be refused");
         }
 
         // The document the labs actually link to, and one in a subdirectory — the case
         // `resolve_notebook`'s rule would have rejected outright.
-        for good in [
-            "upstream-issues.md",
-            "compiler-phases/the-chain-of-problems.md",
-        ] {
+        for good in ["upstream-issues.md", "lectures/lecture-01-euler.md"] {
             let found = resolve_doc(good).unwrap_or_else(|| panic!("{good} should resolve"));
             assert!(found.is_file());
             assert!(

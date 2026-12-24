@@ -14,9 +14,3 @@ no connectors.
 
 Authored as the **smallest dynamic model** in the collection: the cleanest possible view of what
 a *state* is and what the pipeline does to one. Every other specimen adds something to this.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

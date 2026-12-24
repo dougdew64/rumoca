@@ -446,13 +446,12 @@ pub fn page_data(
     // instance, the class instance it owns, and that body's equations quoted from the
     // files the DAE stage's index names.
     if let Some(instantiate) = stages.instantiate.value.as_ref() {
-        let files = stages
-            .dae
-            .value
-            .as_ref()
-            .map_or_else(crate::instance_view::SourceFiles::default, |dae| {
-                crate::instance_view::SourceFiles::from_dae(dae, &crate::guide::repo_root())
-            });
+        let files = stages.dae.value.as_ref().map_or_else(
+            crate::instance_view::SourceFiles::default,
+            |dae| {
+                crate::instance_view::SourceFiles::from_dae(dae, &crate::bridge::workspace_root())
+            },
+        );
         if let Some(view) = crate::instance_view::build(instantiate, &files) {
             data["instance_view"] = view;
         }
@@ -6097,10 +6096,11 @@ pub(crate) mod tests {
     }
 
     /// **Every kind of link the pages draw looks like a link, and the same** (Doug,
-    /// 2026-12-04): the guide's code links, Flatten's links, the Instantiate card's
-    /// links and an ordinary `href` all get a solid underline, the link colour (not the
-    /// text colour) and a pointer. Must-fire: a view's own style, such as the dotted
-    /// underline these replaced, makes one differ.
+    /// 2026-12-04): Flatten's links, the Instantiate card's links and an ordinary
+    /// `href` all get a solid underline, the link colour (not the text colour) and a
+    /// pointer. Must-fire: a view's own style, such as the dotted underline these
+    /// replaced, makes one differ. *(The guide's code links were a fifth kind until the
+    /// guide was deleted on 2026-12-23.)*
     #[test]
     #[cfg_attr(
         not(target_os = "linux"),
@@ -6108,13 +6108,12 @@ pub(crate) mod tests {
     )]
     fn every_link_looks_like_a_link() {
         let page = format!(
-            "<!doctype html><html><head><style>{CSS}{}{}{}</style></head><body><main class=\"guide\">\
-             <p id=\"text\">plain</p><a class=\"code\">code</a><a class=\"fv-link\">flat</a>\
+            "<!doctype html><html><head><style>{CSS}{}{}</style></head><body><main>\
+             <p id=\"text\">plain</p><a class=\"fv-link\">flat</a>\
              <div class=\"instance-view\"><a class=\"iv-go\">go</a></div>\
              <div class=\"flatten-view\"><a class=\"fv-link\">fv</a></div><a href=\"#x\">href</a></main><script></script></body></html>",
             crate::flatten_view::FLATTEN_VIEW_CSS,
             crate::instance_view::INSTANCE_VIEW_CSS,
-            crate::guide::GUIDE_CSS,
         );
         let driver = r#"<script>
           const look = (e) => { const s = getComputedStyle(e);
@@ -6132,7 +6131,7 @@ pub(crate) mod tests {
             .iter()
             .map(|l| l.as_str().unwrap())
             .collect();
-        assert_eq!(links.len(), 5);
+        assert_eq!(links.len(), 4);
         assert!(
             links.iter().all(|l| *l == links[0]),
             "every link alike: {links:?}"

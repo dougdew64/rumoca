@@ -15,9 +15,3 @@ A cross-domain power train — electrical → rotational → translational — w
 Authored to trigger the phenomenon every earlier specimen avoids: **high differential index**.
 Rigid ratio constraints between components that each carry their own inertia make the
 accelerations dependent, which pushes the DAE above index 1.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

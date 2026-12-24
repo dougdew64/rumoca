@@ -13,7 +13,3 @@ An equation assigning a `[3]` array to a `[2]` one.
 
 Authored for the **typecheck** failure path, and the cleanest of the diagnostic specimens: it
 produces exactly one diagnostic (`ET002`) with one label, on one line.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not** here.

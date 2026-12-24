@@ -991,10 +991,17 @@ mod tests {
     /// it is ignored unless asked for:
     /// `HRW_REAL_WALK_JOB=<job folder> cargo test -p hrw --lib real_writer -- --ignored`
     /// (with `hrw/gpui` built, `cargo build` there).
+    ///
+    /// **Without `HRW_REAL_WALK_JOB` it says so and returns.** It is a manual tool, and it
+    /// panicked when the ignored set was run as a whole (rebase step 3c, 2026-12-23),
+    /// which made that survey of what a release repaired report a failure that was not one.
     #[test]
-    #[ignore]
+    #[ignore = "manual: runs Claude on a job folder named by HRW_REAL_WALK_JOB"]
     fn real_writer() {
-        let dir = PathBuf::from(std::env::var_os("HRW_REAL_WALK_JOB").expect("HRW_REAL_WALK_JOB"));
+        let Some(dir) = std::env::var_os("HRW_REAL_WALK_JOB").map(PathBuf::from) else {
+            eprintln!("real_writer: HRW_REAL_WALK_JOB is not set, so nothing was run");
+            return;
+        };
         let model = dir
             .file_name()
             .and_then(|n| n.to_str())

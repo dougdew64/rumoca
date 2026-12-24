@@ -1,6 +1,6 @@
 # Lecture 1 — Euler, 1768: getting a number when there is no formula
 
-**Purpose:** the first rung of [`specimen-ladder.md`](../specimen-ladder.md). What problem numerical
+**Purpose:** the first lecture. What problem numerical
 integration solves, the single move Euler made, and what Rumoca does with it.
 **Status:** lecture — a draft to be argued with. **Ask, and this file gets revised.**
 **Read in VS Code's markdown preview**, which renders the math ($\LaTeX$ via KaTeX, on by default
@@ -124,7 +124,6 @@ why this is the right first specimen: the compiler's job is visible and small en
 your head. The rest of the ladder is that same job getting harder — equations arriving through
 connectors instead of being written down, equations that must be solved *simultaneously* because
 none can be isolated alone, and equations where no amount of rearrangement yields a rate at all.
-`the-pipeline` lab is the route through it.
 
 **And now (1.1) can be stated in general, which is where it gets genuinely circular:**
 
@@ -586,7 +585,7 @@ than from memory.
   and it is stronger than convenience: §2's trade **assumes** an evaluable $f$ exists, and on a
   two-equation model one already had to be built. What lectures 4 and on add is not the compiler's
   arrival but the arithmetic getting harder — connectors, simultaneity, and equations that yield no
-  rate at all. [`the-pipeline`](../fixture-labs/the-pipeline.md) is the lab route through it.
+  rate at all.
 
 ---
 

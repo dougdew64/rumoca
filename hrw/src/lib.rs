@@ -83,7 +83,6 @@ macro_rules! manifest_path {
 
 pub mod arch_doc;
 pub mod asking;
-pub mod autoplay;
 pub mod bridge;
 pub mod colors;
 pub mod compile_report;
@@ -109,14 +108,12 @@ pub mod flatten_view;
 /// Which pre-commit gate a change needs. Used by `examples/gate.rs`, and here
 /// rather than there so the decision is reachable by a test.
 pub mod gate_policy;
-pub mod guide;
 pub mod identifier_index;
 pub mod incidence_view;
 pub mod index_reduction_view;
 pub mod instance_tree;
 pub mod instance_view;
 pub mod json_read;
-pub mod lab;
 pub mod links;
 pub mod live_debug;
 pub mod live_trace;
@@ -127,7 +124,6 @@ pub mod matching_ledger;
 pub mod matrix_marks;
 pub mod modelica_lex;
 pub mod models;
-pub mod node_link_check;
 /// The acceptance ladder for `docs/ideas.md` #83 (general Pantelides). All five
 /// rungs pass on v0.10.4, none `#[ignore]`d (they were, until it landed). Test-only,
 /// but a normal module so the compiler keeps it building against today's API.

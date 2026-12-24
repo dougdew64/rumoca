@@ -14,9 +14,3 @@ Two idealized proportional loops chained, the first loop's output driving the se
 Authored to show that a system can hold **several independent simultaneous blocks**: loop A
 depends on nothing but the reference, loop B depends on A but not the reverse, so structural
 analysis finds two strongly-connected components rather than one.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

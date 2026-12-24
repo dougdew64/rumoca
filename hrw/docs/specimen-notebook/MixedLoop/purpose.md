@@ -15,9 +15,3 @@ loop — a pre-scaled reference and a post-scaled output.
 Authored to make **BLT ordering** visible. The earlier specimens are either all scalar or one
 all-consuming coupled block; neither shows a system that mixes scalar solves with a simultaneous
 block, which is what an ordering is *for*.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

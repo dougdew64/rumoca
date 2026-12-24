@@ -104,7 +104,6 @@ impl HrwWindow {
                 self.open_walk(file, cx);
             }
             HrwLink::OpenWindow(window) => self.open_dialog(window, cx),
-            HrwLink::OpenLab { lab, .. } => self.notice = Some(links::lab_not_shown(&lab)),
             // `carry_outside` has done these.
             HrwLink::ArmBreakpoint(_)
             | HrwLink::OpenNotebook(_)

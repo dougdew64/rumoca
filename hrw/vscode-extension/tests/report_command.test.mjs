@@ -18,16 +18,10 @@ import {
     itemsRecord,
     isModelicaFile,
     openAck,
-    openCodeRequest,
-    openPageRequest,
     parseOpenRequest,
     bridgeDirOf,
     restoredPage,
     withPageMarker,
-    cargoGuideArgs,
-    chapterTitle,
-    guideChapterStem,
-    guidePagePath,
     repoRootFromExtension,
     reportOutPath,
     wasDelivered,
@@ -68,7 +62,7 @@ describe('compilation report command surface', () => {
             'registered after the bridge check, the command would not exist on a fresh checkout');
     });
 
-    it('restores report and guide tabs after a reload', () => {
+    it('restores report tabs after a reload', () => {
         // VS Code restores a webview tab only for a view type with a serializer, and only
         // if the extension activates for it.
         const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.ts'), 'utf-8');
@@ -84,7 +78,7 @@ describe('compilation report command surface', () => {
         // The page records its path, under the name the serializer reads.
         const rust = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'compile_report.rs'), 'utf-8');
         assert.ok(rust.includes("meta[name=\"hrw-page\"]") && rust.includes('vscode.setState({ page: marker.content })'));
-        assert.equal(restoredPage({ page: '/r/hrw/.hrw-bridge/guide/flatten.html' }), '/r/hrw/.hrw-bridge/guide/flatten.html');
+        assert.equal(restoredPage({ page: '/r/hrw/.hrw-bridge/reports/Rover.html' }), '/r/hrw/.hrw-bridge/reports/Rover.html');
         assert.equal(restoredPage(withPageMarkerState()), undefined);
     });
 });
@@ -243,69 +237,17 @@ describe('report command helpers', () => {
         }
     });
 
-    it('reads a guide page\'s requests to open an example or code, and nothing else', () => {
-        assert.equal(openPageRequest({ kind: 'open-page', page: '/g/examples/a.html' }), '/g/examples/a.html');
-        for (const bad of [null, {}, { kind: 'open-page' }, { kind: 'open-page', page: '' }, { kind: 'items', page: '/p' }]) {
-            assert.equal(openPageRequest(bad), undefined, JSON.stringify(bad));
-        }
-        assert.deepEqual(openCodeRequest({ kind: 'open-code', path: '/r/a.rs', line: 584 }), { path: '/r/a.rs', line: 584 });
-        assert.deepEqual(openCodeRequest({ kind: 'open-code', path: '/r/a.rs', line: 'x' }), { path: '/r/a.rs', line: 1 },
-            'a bad line opens the file at its top rather than nowhere');
-        assert.equal(openCodeRequest({ kind: 'open-code' }), undefined);
-        // The page's side is Rust (hrw/src/guide.rs's GUIDE_JS): the kinds and fields must match.
-        const rust = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'guide.rs'), 'utf-8');
-        assert.ok(rust.includes("kind: 'open-page', page:"), 'the guide posts open-page with page');
-        assert.ok(rust.includes("kind: 'open-code', path:") && rust.includes('line: Number('), 'and open-code with path and line');
-        assert.equal(itemsRecord({ kind: 'items', from: 'the guide chapter "Flatten"', items: [] }, '/g.html', 0).from,
-            'the guide chapter "Flatten"');
-    });
-
     it('marks a page with its own path, and finds its bridge directory', () => {
         const html = '<!doctype html>\n<html>\n<head>\n<title>t</title></head><body></body></html>';
-        const marked = withPageMarker(html, '/r/hrw/.hrw-bridge/guide/a "b".html');
-        assert.ok(marked.includes('<head>\n<meta name="hrw-page" content="/r/hrw/.hrw-bridge/guide/a &quot;b&quot;.html">'), marked);
+        const marked = withPageMarker(html, '/r/hrw/.hrw-bridge/reports/a "b".html');
+        assert.ok(marked.includes('<head>\n<meta name="hrw-page" content="/r/hrw/.hrw-bridge/reports/a &quot;b&quot;.html">'), marked);
         assert.equal(withPageMarker('<p>no head</p>', '/p').startsWith('<meta name="hrw-page"'), true);
-        assert.equal(bridgeDirOf('/r/hrw/.hrw-bridge/guide/examples/x.html'), '/r/hrw/.hrw-bridge');
+        assert.equal(bridgeDirOf('/r/hrw/.hrw-bridge/reports/walks/x.html'), '/r/hrw/.hrw-bridge');
         assert.equal(bridgeDirOf('/r/hrw/.hrw-bridge/reports/Rover.html'), '/r/hrw/.hrw-bridge');
         assert.equal(bridgeDirOf('/elsewhere/page.html'), undefined);
         for (const bad of [null, {}, { page: 3 }]) {
             assert.equal(restoredPage(bad), undefined, JSON.stringify(bad));
         }
-    });
-
-    it('knows the guide: which files are chapters, their titles, pages and build', () => {
-        const repo = path.resolve('/repo');
-        assert.equal(guideChapterStem(repo, '/repo/hrw/docs/guide/flatten.md'), 'flatten');
-        assert.equal(guideChapterStem(repo, '/repo/hrw/docs/guide/examples/x.md'), undefined, 'not a subfolder');
-        assert.equal(guideChapterStem(repo, '/repo/hrw/docs/guide/flatten.json'), undefined);
-        assert.equal(guideChapterStem(repo, '/repo/hrw/docs/flatten.md'), undefined);
-        assert.equal(chapterTitle('Intro\n# Flatten\n\ntext', 'flatten'), 'Flatten');
-        assert.equal(chapterTitle('no heading', 'flatten'), 'flatten');
-        assert.equal(guidePagePath(repo, 'flatten'), path.join(repo, 'hrw', '.hrw-bridge', 'guide', 'flatten.html'));
-        assert.deepEqual(cargoGuideArgs('flatten'), ['run', '-q', '-p', 'hrw', '--', '--guide', 'flatten']);
-        // The page path is the Rust side's (hrw/src/guide.rs): `out_dir()` is the bridge's
-        // `guide` folder, and each chapter is written as `<stem>.html`.
-        const rust = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'guide.rs'), 'utf-8');
-        assert.ok(rust.includes('.join("guide")') && rust.includes('format!("{stem}.html")'));
-        assert.ok(rust.includes('"--guide"'), 'and it answers --guide');
-    });
-
-    it('offers the guide commands where a chapter is', () => {
-        const commands = PKG.contributes.commands.map(c => c.command);
-        assert.ok(commands.includes('hrw.openGuideChapter') && commands.includes('hrw.openGuideChapterFile'));
-        for (const menu of ['commandPalette', 'explorer/context', 'editor/context', 'editor/title/context']) {
-            const entry = PKG.contributes.menus[menu].find(e => e.command === 'hrw.openGuideChapterFile');
-            assert.ok(entry, `${menu} offers Open as Guide Chapter`);
-            const dirRule = /resourceDirname =~ \/(.*)\/$/.exec(entry.when);
-            assert.ok(entry.when.includes('resourceExtname == .md') && dirRule, entry.when);
-            const dir = new RegExp(dirRule[1]);
-            assert.ok(dir.test('/home/d/rumoca/hrw/docs/guide'), 'a chapter folder matches');
-            assert.ok(dir.test('C:\\r\\hrw\\docs\\guide'), 'on Windows too');
-            assert.ok(!dir.test('/home/d/rumoca/hrw/docs/guide/examples'), 'not the examples folder');
-        }
-        const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'extension.ts'), 'utf-8');
-        assert.ok(src.indexOf('registerGuideCommands(context, output)') < src.indexOf('No .hrw-bridge directory found'),
-            'registered before the early return');
     });
 
     it('names its commands the HRW way, and hides Clear Armed Breakpoints until it applies', () => {

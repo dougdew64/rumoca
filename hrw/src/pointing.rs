@@ -1,6 +1,6 @@
 //! Right-click *"Point at"* on selected text, from any region that opts in.
 //!
-//! Steps 1 and 2 of [`docs/pointing-plan.md`](../docs/pointing-plan.md). They land together
+//! Steps 1 and 2 of the pointing plan (`docs/pointing-plan.md`, deleted 2026-12-23). They land together
 //! because a [`PointOrigin`] nobody constructs is dead code.
 //!
 //! # What this is for, and it is not the gesture

@@ -19,9 +19,3 @@ rows is [`MeasuredOscillator`](../MeasuredOscillator/purpose.md)'s and
 [`OverInitRc`](../OverInitRc/purpose.md)'s. Also the well-posed counterpart to
 [`CapacitorLoop`](../CapacitorLoop/purpose.md): the same topology, one resistor away from
 compiling.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

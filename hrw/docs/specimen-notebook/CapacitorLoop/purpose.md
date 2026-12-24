@@ -22,5 +22,5 @@ cleanly. Loading the two back to back is the point.
 
 ## Where it has been used
 
-Entries in [`question-ledger.md`](../../question-ledger.md) — the record lives there; this is an index into it.
+Entries in the question ledger, `docs/question-ledger.md`, deleted 2026-12-23 and in git history; this was an index into it.
 - **2026-07-29** — *"Why did the structural phase fail for the CapacitorLoop specimen?"* Asked twice; the second was a re-test after source-line highlighting shipped. Produced the `CapacitorLoop`/`RcCircuit` contrast lab, in which Claude had to correct itself about single-nonzero columns being "a single point of failure".

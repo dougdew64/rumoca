@@ -237,8 +237,7 @@ someone else's code, in a public repository, with Doug's name on it.
   than editing the old text, because a half-updated entry reads as authoritative.
 
 **Un-ignore the acceptance tests.** Open entries carry `#[ignore]`d tests naming the defect as the
-reason — `worker::tests::rc_circuit_charges_its_capacitor` is one, and
-[`ui-findings.md`](ui-findings.md) C21 carries another. Running the ignored set is the cheapest
+reason — `worker::tests::rc_circuit_charges_its_capacitor` is one. Running the ignored set is the cheapest
 possible survey of what a release repaired:
 
 ```text
@@ -350,14 +349,10 @@ fix the tab before closing the rebase**, and give the fix a test that reaches th
   company. A committed trace is one sample of a function whose hidden argument is the session, and
   `gen_trace` runs one process per specimen — so what is committed is the **virgin-session** value.
 - **"Nothing else depends on it" was FALSE, and it made this step look optional** *(corrected
-  2026-09-04)*. Eight source files read `docs/specimen-notebook/`. Three matter here:
+  2026-09-04)*. Several source files read `docs/specimen-notebook/`. Two matter here:
   - `the_committed_notebook_matches_what_the_pipeline_produces_now` — a gate, and the only thing
     that catches trace *contents* drifting. The committed traces were stale for **25 days** before
     it existed.
-  - `node_link_check` judges every fixture lab's node links against the notebook
-    (`every_lab_node_link_lands_on_a_real_node`). A stale notebook therefore makes that check
-    quietly wrong rather than absent. *(It also judged HRW Answers until 2026-11-07, when the
-    Answer was removed.)*
   - `matching_ledger` and `pantelides_ladder` read trace data as reference values.
 - **Review the trace diff anyway** — it tells you what the rebase changed about each specimen (a
   changed residual, a different tearing, a new or removed block), and after a large release that
@@ -368,87 +363,34 @@ fix the tab before closing the rebase**, and give the fix a test that reaches th
   demand, and `purpose.md` makes no claim a rebase can invalidate. The trace is generated, so it
   cannot go stale either.
 
-## 5b. Regenerate the OTHER generated documents — three were missing from this list
+## 5b. Regenerate the other generated document
 
-**There are five generators and only two were named here** (`gen_field_help`, step 4;
-`gen_trace`, step 5). Found 2026-11-03, during the 0.10.0 rebase, by noticing that a change to
-the matching ledger necessarily invalidated a committed document no step mentioned:
+**Besides `gen_field_help` (step 4) and `gen_trace` (step 5), one more generator writes a
+committed document:**
 
 ```text
-cargo run -p hrw --example gen_matching_reference    # docs/.../matching-live-reference.md
-cargo run -p hrw --example gen_architecture          # docs/architecture.md's pipeline table
-cargo run -p hrw --example gen_lab_catalogue         # the lab catalogue
+cargo run -p hrw --example gen_architecture          # docs/architecture.md's generated regions
 ```
 
-**`gen_matching_reference` is the rebase-sensitive one.** It reads `matching.rs` for the emit-site
-line of every `MatchingStep` variant *and* runs the real matching over a specimen, so a rebase
-that moves a line, adds a step variant, or changes the matching API stales it on both axes. The
-0.10.0 rebase did all three.
+`arch_doc` tests fail when it is stale, so this step is about ordering rather than safety: run it
+here and the gate confirms the work, skip it and the gate reports it after you thought you were
+finished. *(Two more, `gen_matching_reference` and `gen_lab_catalogue`, went with the labs and
+`docs/compiler-phases/` on 2026-12-23.)*
 
-**Each is caught by a test, so this step is about ordering rather than safety.**
-`matching_ledger::tests::the_generated_reference_is_current` and
-`arch_doc::the_stage_roster_matches_stagekind` fail when their document is stale. Running the
-generators here means the gate confirms the work; skipping it means the gate *reports* the work,
-after you thought you were finished.
+## 6. Check the documents' claims against the new traces
 
-**Regenerating `matching-live-reference.md` moves line numbers that `matching-live.md` cites**, so
-step 6 below follows directly from this one.
+**A release can falsify a sentence without renaming anything**, and nothing but this step
+checks prose. *(Until 2026-12-23 this step checked the fixture labs, which were deleted that
+day; the 0.11.1 check found false claims in two labs, the guide and a purpose page.)*
 
-## 6. Update guided labs
-
-**Check every fixture lab's claims against the new traces, not only its names** *(added
-2026-11-27)*. A lab is a list of claims about what Rumoca does. A release can falsify one without
-renaming anything: four of the six failure labs went on teaching outcomes 0.10.x no longer
-produced, such as Resolve errors being only flagged when they now halt the compile, and no grep
-for a renamed function could have found that. Nothing checks lab prose except links and pins
-(`fixture_lab_links_all_resolve`, `every_pinned_lab_claim_holds`), so **this step is the only
-check there is.**
-
-- **Do it after step 5**, so the traces are the new release's. Every `**Expected:**` line, every
-  number, every quoted string, every named field, and every "fails at X" is checked against
-  `docs/specimen-notebook/<Model>/trace/` and `cargo run -p hrw --example failure_map`. Check each
-  specimen's `purpose.md` the same way.
-- **Split the labs among parallel read-only reviewers, then verify every finding against the trace
-  before editing.** That is how the 2026-11-27 audit ran: four reviewers covered 22 labs, and a
-  finding was acted on only once the trace confirmed it. A reviewer's report is a lead, not a
-  verdict.
-- **Pin what you correct.** When a station's claim is fixed and a test can hold it, add the
-  sentence to `docs/fixture-labs/pinned-claims.txt`, or give the claim a test that compiles the
-  specimen (`a_parse_failure_logs_only_the_parse_bracket` is the shape). Each pin is one claim the
-  next rebase does not have to read by hand.
+- **Do it after step 5**, so the traces are the new release's. Check every number, quoted string,
+  named field and "fails at X" in: each specimen's `purpose.md`, the tracked walks in
+  `docs/walk-examples/` (their stop *text*, which nothing checks; the window test checks only that
+  their stops open), and `upstream-issues.md` entries that quote a trace.
+- **Split the files among parallel read-only reviewers, then verify every finding against the trace
+  before editing.** A reviewer's report is a lead, not a verdict.
 - **Record what you could not verify**, such as an explanation that a trace shows the effect of
-  but not the cause. Mark it in the lab as a reading, not a measurement.
-
-**The rest of this step is the older, narrower check: renamed code named in lab prose.**
-
-- Guided labs (`docs/compiler-phases/*/guided-lab.md`) contain **line numbers, code snippets,
-  and local-variable names** from the Rumoca crates. A rebase that moves code, renames locals, or
-  changes trace-step variants will silently stale the lab without any compiler error.
-- **KNOWN STALE FOR 0.10.0: every `equation from X` label in lab prose** *(confirmed
-  2026-11-03 by reading the renderer, not by inference)*. `equation_label` now returns
-  `"{equation} ({source_text})"` — the equation's own Modelica source line — where 0.9.20
-  returned `"f_x[4] (equation from R)"`, naming the component it came from. So a lab table of
-  `equation from R` / `equation from src` rows with counts beside them describes labels HRW no
-  longer renders.
-
-  Affected: `docs/fixture-labs/connect-expansion.md` (a counted table),
-  `docs/fixture-labs/matching.md`, and
-  `docs/compiler-phases/phase6_dae_construction/dae_construction.md`. **Nothing catches this** —
-  `fixture_lab_links_all_resolve` checks links, not prose, and the numbers beside the labels are
-  still arithmetically consistent. It needs a real compile to correct against, so it is gated on
-  the build being green.
-
-  **`src/doc_citations.rs`'s `"f_x[4] (equation from R)"` must NOT be changed.** It is inside a
-  test comment recording what Doug's capture actually read on 2026-08-15 — a true statement about
-  that day, in the same category as `DECISIONS.md`'s pre-rename vocabulary. Correcting it would
-  falsify the history the comment exists to carry.
-- After fixing compile breakage (step 2), grep the lab files for any function, type, or variable
-  name that changed. Pay special attention to:
-  - `LiveTrace::push` line number (the breakpoint site)
-  - `MatchingStep` / `TarjanStep` enum variants (the frame types the lab runs through)
-  - `augment_traced` / `strongconnect` parameter lists and local names
-  - `emit_matching_frame` / `TracedTarjanState::record` call sites
-- Update the affected labs to match the new code — line numbers, code excerpts, and locals tables.
+  but not the cause. Mark it as a reading, not a measurement.
 
 ## 6b. Re-measure the lectures — the ONLY time they are checked
 
@@ -486,17 +428,11 @@ constant `phi` offset by *"exactly one step ran at order 1"*. If the rebase chan
 selection, the numbers and the explanation both move, and only the explanation will look fine.
 **Re-read the reasoning around any number that changed**, rather than substituting the new value.
 
-## 7. Refresh `docs/compiler-phases/` — if phases changed
-- **Claude maintains these and commits them.** *(Corrected 2026-08-01. This step said they were
-  "Doug's authored explanations" that "Claude does not rewrite automatically" — a framing
-  corrected on 2026-07-29, when it was established that **Claude wrote 100% of them**, on
-  Doug's request. `CLAUDE.md` was updated then and this step was not, so the two documents
-  contradicted each other and this one told Claude to refuse work that is its job.)*
-- The audience is **Claude, not Doug** — he reads them only indirectly, through answers. Their
-  job is to make Claude a better teacher over months.
-- If a phase's behaviour changed materially, update the affected pages. **Re-tag provenance
-  rather than leaving stale `verified` claims**: a tag is a claim about trustworthiness, and
-  one naming a file that moved is worse than no tag. See [`provenance.md`](provenance.md).
+## 7. (Retired 2026-12-23)
+
+This step refreshed `docs/compiler-phases/`, Claude's reference on the phases, deleted on
+2026-12-23 (`DECISIONS.md`) because it went stale between rebases and the Rumoca source is the
+reference. The step number is kept so the others do not move.
 
 ## 8. Smoke-test the app
 - `cd hrw/gpui && cargo run -- ../specimens/<Model>.mo` (the window is its own workspace; see
@@ -650,7 +586,7 @@ read `cargo build` / `cargo test` for brevity — this note sits at the end of t
 **Rule of thumb:** step 0 is research and decides whether the rest happens at all; steps 1–3 are
 mechanical and compiler-driven; 3b–3c say what the release actually changed; **3d is reading
 upstream's path, and it is judgement, not mechanics**; steps 4–5 are one command each (then review
-the diffs); **step 6 is a claim check of every lab against the traces**; steps 7 and 9 are human
+the diffs); **step 6 is a claim check of the documents against the traces**; step 9 is human
 judgement; **step 10 is hours of machine time and is the one that cannot be hurried**; step 11
 proposes the sweep that clears what the port left behind.
 

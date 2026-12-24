@@ -20,7 +20,7 @@ its sets come out three potential and three flow and the rule *"the set count is
 count"* holds by accident. Here it fails outright — **three potential sets, seven flow sets, three
 junctions** — which is what makes this a stop that breaks the model rather than reinforcing it.
 The audit that found the hole is in
-[`fixture-labs/README.md`](../../fixture-labs/README.md), under the rule that an abstraction
+`fixture-labs/README.md`, under the rule that an abstraction
 with no stop is untested confidence.
 
 ## Why a divider rather than something smaller

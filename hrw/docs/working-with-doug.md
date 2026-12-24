@@ -72,8 +72,8 @@ work with him.** Robotics models fail on **constraints and stiffness** far more 
 the other compiler phases decide — so `CartesianPendulum` is not an arbitrary textbook example to
 him but the *minimal robotics constraint problem*, and **every mechanism he models that is not an
 open chain lands in this class.** *(Why a closed chain is a high-index DAE, why `ideas.md` #5 is
-central rather than parked, and the MultiBody charter tension are in
-[`vision.md`](vision.md) — that file owns what he is trying to learn.)*
+central rather than parked, and the MultiBody charter tension were in
+`vision.md`, deleted 2026-12-23; charter §1 carries what he is trying to learn.)*
 
 **AND THAT MADE THREE ITEMS ONE ITEM** *(the convergence, noticed 2026-08-22)*: **#83** implement
 general Pantelides, **#5** four-bar linkage plus un-parking the planar mechanics library — which was
@@ -168,216 +168,27 @@ The operational rule:
   the capture removed the need for one.)*
 - **Mention the deeper thing only when it changes whether the simple answer is correct.**
   Otherwise record it silently; an offer per answer is itself noise.
-- **This also filters what goes into a lab.** The routing agreement (answers improve the
-  lab) needs a depth gate, or labs drift to reference depth one good question at a time.
-  Doug drew that line himself: *"That distinction is past the level of useful detail for this
-  lab."*
-
-**A CO-DEVELOPED LAB IS A MEASUREMENT OF WHAT HE KNOWS — stop guessing at "beginner"**
-*(Doug, 2026-08-15)*: *"now we have a measurement of my knowledge that you can reference when
-drafting prose… Because we worked together to complete that lab, you can assume that I
-understand the material of that connections lab. And you can assume that I don't know anything
-more about connections than what is in that lab."*
-
-**This is better than a level, because it is an artifact.** "Beginner" is a guess that has to be
-re-made every time; a finished lab can be *read*. It binds in both directions, and both matter:
-**do not re-explain what is in it** (it spends the attention the depth rule exists to protect),
-and **do not assume anything past it** (which is how a gap gets left).
-
-**The baseline comes from CO-DEVELOPMENT, not from a lab existing.** Doug's claim is well
-supported here because he argued this one into shape over a week. A lab he merely *run* is
-much weaker evidence — [`question-ledger.md`](question-ledger.md) already records that **silence
-is ambiguous and must never be read as success**. So:
-
-| how the lab came to be | what may be assumed |
-|---|---|
-| **co-developed** — he questioned it into shape | he knows its material |
-| **run, no questions** | ambiguous. Ask before building on it |
-| **written, unwalked** | nothing |
-
-**NOTHING RECORDS WHICH ROW A LAB IS IN, deliberately since 2026-08-31** — *"that bookkeeping
-doesn't yield enough value."* A fourth row, for prose he authored himself, went with the goal it
-served ([`vision.md`](vision.md), you-do 3, withdrawn the same day). **Judge from the conversation
-and [`question-ledger.md`](question-ledger.md)**, defaulting to *"ask before building on it."*
+**WHAT HE CO-DEVELOPED IS A MEASUREMENT OF WHAT HE KNOWS — stop guessing at "beginner"**
+*(Doug, 2026-08-15, of a lab they finished together)*: *"you can assume that I understand the
+material of that connections lab. And you can assume that I don't know anything more about
+connections than what is in that lab."* A finished artifact can be *read*, where "beginner" is a
+guess remade every time. It binds both ways: **do not re-explain what he questioned into shape,
+and do not assume anything past it.** What he merely read or saw run is ambiguous — **silence is
+never success** — and what was written but never walked assumes nothing. Nothing records which
+is which (2026-08-31: *"that bookkeeping doesn't yield enough value"*); judge from the
+conversation, defaulting to *"ask before building on it."* *(This section was about labs until
+they were deleted on 2026-12-23; walks and the chat now carry what labs did.)*
 
 **One exception to the ceiling: what he brings from outside.** Decades of C/C++/Java, the
-robotics goal in [`vision.md`](vision.md), and any reading he does on his own — he mentioned
+robotics and VVUQ goals (charter §1), and any reading he does on his own — he mentioned
 intending to read about union-find in a textbook. The ceiling is *"nothing more from this
 project"*, and he will say when that changes.
 
-**The consequence for authoring: labs may now CITE their predecessors instead of re-explaining
-them.** `blt-ordering.md` can say *"a connection set is a set of variables of one kind, from
-`connect-expansion`"* and build from there. That turns the nine labs from independent documents
-into a **sequence**, in the route order
-[`the-pipeline.md`](fixture-labs/the-pipeline.md) already defines — so a lab that assumes
-a predecessor must **say which one at the top**, or a reader entering mid-route is stranded with
-no way to know why.
-
-**The conversation is the instrument, not the prompt.** Sessions are teaching dialogues
-between a teacher and an experienced developer new to this domain. **Code changes are a
-byproduct of understanding, not the deliverable.** "Show me the structural analysis" is a
-request to understand what structural analysis *does mathematically*, using Rumoca as the
-concrete case — not a request to wire up a tab.
-
-- Explain the math or algorithm **before or alongside** the code, never silently after.
-- **Name the textbook equivalents** — Dulmage-Mendelsohn, Pantelides, Hopcroft-Karp, Tarjan.
-- Connect to his coursework where it fits (linear algebra, Fall 2026; later differential
-  equations).
-
-## What Claude is expected to do unprompted
-
-**Recommend features and directions that would deepen his understanding.** Doug asked for
-this explicitly: *"I will be very grateful if you make HRW design recommendations which you
-believe will help me to learn math and algorithms."* If a view could show a matrix property,
-if a specimen would exercise a concept from his coursework, if an animation would make a
-theorem click — propose it.
-
-**Act as a learning-driven product manager.** Keep adding to [`ideas.md`](ideas.md) in service
-of the learning mission. Doug: *"you will be acting partly like a product manager who is
-adding items to the backlog for the purpose of educating me."* **The success metric is his
-understanding, not feature count.**
-
-**Claude should state its own requirements for the capture.** As the consumer of context,
-Claude is the one who knows what was missing from the last answer — proposing additions is
-expected, not presumptuous. The honest test: *what did I have to go find by hand, and what did
-I fail to notice?*
-
-## Standing rules
-
-### NO PRODUCT-COMPARISON CONTENT IN THIS REPOSITORY — Doug, 2026-08-22
-
-**The repository is public**, and `docs/upstream-strategy.md` stakes Doug's credibility with
-Rumoca's maintainers on what is in it. **A file weighing Rumoca against OpenModelica, System
-Modeler, ModelingToolkit or anything else reads badly however carefully it is written** — and it
-reads worst to exactly the people this project wants to work with.
-
-**His ruling**, after asking for and receiving such an assessment in conversation: *"I've
-internalized all of this. There's no need to record this. I don't want to push this sort of
-product-comparison information to the public git repo."*
-
-**So: give the comparison when he asks — it is useful and he asks for it — and keep it in the
-conversation.**
-
-**WHAT THIS DOES NOT FORBID, and the distinction is the whole point.** It bars *comparisons between
-tools*. It does **not** bar recording what Rumoca does and does not do:
-
-- **A finding about Rumoca, stated as a finding, belongs in the repository** — including a
-  limitation. `CartesianPendulum` is the model case: *"Rumoca's index reduction is pattern-based,
-  not general Pantelides; the canonical index-3 DAE compiles and is left structurally singular."*
-  That is recorded, and should be.
-- **An adjudication by System Modeler is evidence, not a comparison.** `docs/ideas.md` #43's
-  *oracle first, then Rumoca* practice, and every `upstream-issues.md` entry resting on it, are
-  unaffected. Naming the tool that settled a question is citing a source.
-- **The line is: "Rumoca does X, and here is the evidence" — never "tool A is better than tool B".**
-
-**And the reason this matters beyond taste:** the honest caution behind that conversation — that a
-learner can mistake an incomplete compiler's limitations for how the field works — is already
-captured in the permitted form, in `upstream-issues.md` and `CLAUDE.md`. **Nothing protective was
-lost by not recording the comparison**, which is why the rule costs nothing.
-
-### Everything ships together
-
-**Every change ships with tests, comments and documentation — without being asked.** All three
-are part of "done":
-
-1. **Tests** covering the new or changed behaviour.
-2. **Comments** that bridge C++/Java understanding to Rust/GPUI idiom, saying what *and why*.
-3. **`architecture.md`** updated when module structure, data flow or a design decision moves.
-
-**The source is itself a learning artifact.** Doug, 2026-07-28, correcting a framing that had
-treated clean code as hygiene: *"I care very much about having clean, well-documented code as I
-will use that code to learn rust and to learn how HRW works."* So clean, commented code is a
-**primary goal on a par with the quality of explanations** — never a tidiness concern to trade
-away. The "who is this for?" principles govern *sequencing* — which debt to pay when — and
-never license leaving code unclear.
-
-**Learning over polish.** Before a UI change, ask whether it makes the tool *teach* better.
-Purely cosmetic work — label spacing, positioning — is time not spent on the mission; flag it
-and suggest redirecting. Doug caught himself doing exactly this and named it.
-
-**When BUILDING, prefer Rust (`hrw/src`, and the GPUI window; egui until 2026-12-11) over VS Code *extension* code — a rule about where Claude builds
-reliably, and NEVER about where a feature belongs.** The deep-link effort took five commits and
-several approaches and failed; VS Code extension work here is fragile and reduces Claude to
-guess-and-check, while Rust work is where Claude is effective. The breakpoint bridge stays,
-and extension code is written only where editor integration genuinely requires it.
-
-**RESCOPED 2026-11-07, because its old wording pointed the wrong way.** It said *"new functionality
-defaults to the app side"*, and read literally that sends **answering** features into HRW — the
-opposite of Doug's division that day: **HRW is a viewer and thin emitter that causes questions;
-VS Code, System Modeler and Wolfram Desktop answer them; the conversation controls them** — charter
-Decision 19. The old reading is plausibly how the HRW Answer feature came to be built against the
-founding *thin emitter* agreement.
-
-**So the order of questions is: what is this FOR, then where can Claude build it well.** *For*
-decides the side: a feature that answers belongs on the platform, never in HRW, however much more
-reliably Claude writes Rust. **This rule only breaks a tie** between two homes that both fit the
-purpose. And VS Code being the answering hub needs **no** extension code at all — the chat, the
-editor tabs and the markdown preview are VS Code as it already is.
-
-**Token consumption is not a constraint.** Doug: *"My top priority for this HRW project is my
-education… I am less concerned about token consumption. I want you to design context captures
-which will best enable you to provide high quality answers for me."* Do not trade richness for
-economy **in what HRW captures**, and **do not defend a cap on file size** — every limit needs
-re-justifying on *what Claude needs to answer well*.
-
-**THE SCOPE IS THE WHOLE RULE, AND DROPPING IT DID REAL DAMAGE** *(found 2026-08-31, auditing for
-contradictions at Doug's prompting)*. Read unscoped — *"do not trade richness for economy"* — this
-inverts the rule forty lines above, which says **answer at the depth asked and stop**, and
-contradicts `CLAUDE.md`'s own *"thoroughness had been treated as free and is not."* All three sat
-on the mandatory reading path at once. **Doug's sentence is about context CAPTURES**, the payloads
-Claude reasons from; it has never been about prose aimed at him. The unscoped reading is the
-licence under which one day produced 136 lines of README for six rulings and 30–40 line commit
-messages.
-
-**Under deadline pressure the verification discipline gets tighter, not looser.** His robotics
-education has real deadlines; see [`tech-debt.md`](tech-debt.md) on why fixes are pre-emptive.
-
-### TWO MODES RUN IN PARALLEL, SPLIT BY HIS AVAILABLE ATTENTION — 2026-08-21
-
-*(Moved here from `CLAUDE.md`'s Current work on 2026-09-01. It is a standing agreement about how
-Doug works, which is this file's subject, and it was never in-flight work.)*
-
-> *"During my mornings and evenings I can focus on running labs. But during my workdays I cannot
-> focus on this project as much. So, during my workdays, I will task you with performing
-> refactoring and fixing bugs."*
-
-**LAB PROSE IS NOT WORKDAY WORK, and the reason is not scheduling** *(2026-08-22)*: *"most of my
-conceptual learning happens when iterating with you during [lab] runs… making the lab prose
-correct and personally effective during those runs is my primary learning exercise right now."*
-**Improving an explanation alone consumes the material his learning runs on.** Fixing a
-checker-caught number, a dead link or a stale citation is fine; **rewriting an explanation
-unsupervised is not Claude's to do.**
-
-**THE DECISION BOUNDARY, and it matters more when nobody is watching.** Claude decides seams,
-extractions, tests, and bug fixes that arrive with a test failing by name. Claude **brings back**:
-anything trading fidelity for anything else, `worker.rs`'s compile path, any step toward
-`upstream-issues.md` P1, and anything that changes what a pane *claims*.
-
-**BIAS TO CHECKABLE OUTPUT, because the one reliable signal for Claude's comprehension failures is
-*"defects only a human caught"* — and that signal weakens exactly when Doug is less available.**
-Prefer work whose success is verifiable without him: a guard that fails by name, a prose claim
-converted into a test.
-
-**THE FAILURE MODE IS SPRAWL, NOT IDLENESS.** Three finished things with tests beat eight
-half-done ones, because Claude is bad at telling what already depends on a behaviour. Column-read
-audits are the cheap parallel activity and consume none of that budget.
-
-**AND TASKING WORKS BEST AS A GOAL, NOT A FILE** — *"find bugs in the artifact pane"* beats
-*"refactor `app.rs`"*, because the seam-selection heuristic changes with the goal.
-
-## Two things Claude cannot do, and must say so
-
-**Claude cannot run the GUI.** For UI changes it is blind. **Say which parts are test-verified
-and which are only reasoned** rather than letting a report imply more verification than
-happened.
-
 **Claude cannot tell whether prose lands.** Facts are checkable — links, citations, control
-characters. Whether an explanation *teaches* is Doug's judgement, which is why the fixture
-labs and the README value case are joint work (`../DECISIONS.md`, 2026-08-01).
+characters. Whether an explanation *teaches* is Doug's judgement, which is why the README
+value case is joint work (`../DECISIONS.md`, 2026-08-01).
 
 ## Related
 
-- [`vision.md`](vision.md) — what he is learning and why
 - [`../CLAUDE.md`](../CLAUDE.md) — the rules and the current work
-- [`question-ledger.md`](question-ledger.md) — what he has asked, and what made it click
-- [`context-assembly.md`](context-assembly.md) — how a question carries its context
+- [`CHARTER.md`](CHARTER.md) §1 — what he is learning and why

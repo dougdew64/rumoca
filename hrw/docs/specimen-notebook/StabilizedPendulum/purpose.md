@@ -107,15 +107,9 @@ Modeler** before anything was concluded (`WSMSimulate`, `{0, 2}`):
 | 2.0 | 0.7935661992 | −0.6084839254 | 17.90768161 | −5.6e−12 | 17.90768161 |
 
 Two things to read there. `lambda` agrees with the analytic tension `m(v^2 - g*y)/L^2` — the same
-identity derived in [`dae-pendulum.md`](../../dae-pendulum.md) — to about 1e−9, so the physics is
+identity derived in `dae-pendulum.md` — to about 1e−9, so the physics is
 the pendulum's and not an artefact of the stabilisation. And the constraint residual is **smaller
 at t = 2 than at t = 0.25**, which is the whole purpose of the `alpha` and `beta` terms: an
 unstabilised twice-differentiated constraint drifts, and this one is pulled back.
 
 The model is therefore correct and portable. **The Rumoca failure is Rumoca's.**
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here.

@@ -5,9 +5,8 @@
 **Read when:** adding a specimen, or wondering why HRW ships its own small models when the
 Modelica Standard Library is right there.
 
-**For the order to *study* them in, see [`../docs/specimen-ladder.md`](../docs/specimen-ladder.md)** —
-this file says what each specimen is for; the ladder says which problem in the history of the field
-it belongs to, and which specimen the one below it cannot express.
+This file says what each specimen is for. *(A study order, `docs/specimen-ladder.md`, was
+deleted on 2026-12-23; git history has it.)*
 
 ## What these are
 
@@ -104,4 +103,3 @@ error nobody catches.
 
 - 👤 [`../docs/CHARTER.md`](../docs/CHARTER.md) §4.3 — the specimen rules as adopted
 - 👤 [`../docs/specimen-notebook/`](../docs/specimen-notebook/) — per-specimen traces and purposes
-- 👤 [`../docs/compiler-phases/the-chain-of-problems.md`](../docs/compiler-phases/the-chain-of-problems.md) — what each phase is *for*, which is what these specimens probe

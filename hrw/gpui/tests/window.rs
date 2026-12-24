@@ -1847,12 +1847,14 @@ fn a_link_that_cannot_be_followed_says_why() {
         "hrw://nonsense",
         "http://example.org",
         "hrw://stage/Dae/Spy",
+        // A lab link said "no longer shown" until the labs were deleted (2026-12-23);
+        // now it is no link at all.
+        "hrw://lab/matching",
     ] {
         assert!(!view.update(cx, |w, cx| w.follow_link(link, cx)), "{link}");
         assert!(view.read_with(cx, |w, _| w.notice().is_some()), "{link}");
     }
     for (link, says) in [
-        ("hrw://lab/matching", "no longer shown"),
         ("hrw://notebook/NoSuchNotebook", "no notebook"),
         ("hrw://doc/no/such.md", "no document"),
         ("hrw://src/no/such.rs", "cannot resolve"),
@@ -3788,17 +3790,17 @@ fn the_plots_mark_rumocas_events_and_the_walks_moments() {
     assert!(markers(cx).1.is_empty(), "the moments go with the walk");
 }
 
-/// **The guide's walks through Drivetrain open every stop in the window**: tree stops in
+/// **The tracked walks through Drivetrain open every stop in the window**: tree stops in
 /// Flatten's view of the model's parts, and nodes of a stage's tree, each found (no notice).
-/// These are walks the report already proves (`guide`), so a stop the window cannot open
-/// is the window's defect.
+/// They were the guide's example walks until the guide was deleted on 2026-12-23, and now
+/// live in `docs/walk-examples/` so this coverage of tree stops stays.
 #[test]
-fn the_guides_walks_open_every_stop_in_the_window() {
+fn the_tracked_walks_open_every_stop_in_the_window() {
     let mut app = app(43);
     let (view, cx) = window(&mut app);
     resize(cx, 1400.0, 1000.0);
     open_with_library(&view, "Drivetrain", cx);
-    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/guide/examples");
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/walk-examples");
     for name in ["drivetrain-instance-tree", "drivetrain-r-v"] {
         let file = examples.join(format!("{name}.json"));
         view.update(cx, |w, cx| w.open_walk(file, cx));

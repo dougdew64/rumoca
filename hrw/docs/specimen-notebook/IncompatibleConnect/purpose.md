@@ -23,7 +23,3 @@ is right and Rumoca has a bug: [`docs/upstream-issues.md`](../../upstream-issues
 
 **Keep it exactly as it is.** When Rumoca is fixed it should start failing at flatten, and that
 transition is the test.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not** here.

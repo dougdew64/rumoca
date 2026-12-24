@@ -149,7 +149,7 @@ most one specimen document"*. Nobody noticed it was a fix, because
 the workaround; after, because the defect was gone. **A mitigation and a fix produce
 identical green**, which is how the workaround outlived its reason for five days.
 
-### The evidence, from `examples/repro_stale_resolve`
+### The evidence, from `examples/repro_stale_resolve` (deleted 2026-12-23; in git history)
 
 | consumer shape | step 3 |
 |---|---|
@@ -451,6 +451,11 @@ connectors are the same type before their members are paired.
 >
 > **Re-checked on the `v0.11.0` tag, 2026-12-03, from the survey only:** all six StateGraph
 > rows of `msl-survey.csv` still carry the same semantic-owner message.
+>
+> **Re-checked on v0.11.1, 2026-12-23, from the survey only:** the composite-step rows still fail
+> at DAE construction on `stateGraphRoot.subgraphStatePort.suspend` having more than one
+> semantic definition owner, now worded "invalid Appendix B discrete solved form: …". None
+> mentions a cycle. One survey run cannot show determinism; still do not file as written.
 
 **Severity:** low for a user, **real for CI**. A diagnostic whose text changes between
 identical runs breaks golden-file tests and makes log diffs noisy.
@@ -2072,7 +2077,7 @@ to a maintainer is the disagreement itself.
 It means Rumoca's wall on constrained mechanics is **not only** the missing Pantelides
 implementation. A user who does the index reduction by hand — the standard workaround, and the
 way the field worked from 1972 until 1988 — still cannot simulate. See
-[`specimen-ladder.md`](specimen-ladder.md) rung 5.
+`specimen-ladder.md` rung 5.
 
 ---
 

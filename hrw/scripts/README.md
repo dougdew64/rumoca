@@ -74,7 +74,7 @@ Its logic — the two guards and the bound — now lives in `src/promote.rs` wit
 driver is `examples/promote_run.rs`.
 
 **The watchdog keeps its recorded reason.** It is verified only by being run, which is a known
-gap rather than an exemption — see the must-fire audit in `../docs/verification-plan.md`.
+gap rather than an exemption — the must-fire audit of 2026-08-01 (`DECISIONS.md`).
 
 **One condition of the trigger genuinely weakened.** "Re-run repeatedly" was true while sweeps
 were daily; the corpus is now green and the suite runs after a rebase, before a PR, or when

@@ -15,9 +15,3 @@ a braking torque engaged by a `when` clause above a speed threshold.
 Authored as an **end-to-end lab** specimen: the gear constraint forces index reduction while the
 brake logic forces discrete events, so one model does nontrivial work in structural analysis,
 index reduction *and* events.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

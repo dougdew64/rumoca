@@ -36,41 +36,6 @@ pub fn needs_full_gate<'a>(changed: impl IntoIterator<Item = &'a str>) -> bool {
     })
 }
 
-/// Is this diff the shape Doug ruled a **bug** on 2026-08-31?
-///
-/// > *"Going forward, unless we are adding a specimen, I will consider a full gate run
-/// > during a lab edit to be a bug."*
-///
-/// # Why this is a warning and not an assertion
-///
-/// The rule is about a **cause**, and the cause is not visible from paths. A lab edit that
-/// drags in `src/` is a bug because the `src/` file held **lab-facing data** — that was
-/// true of the reading budgets, the pinned claims and the `PANES` roster, all three of
-/// which moved to `docs/` the day the rule was made. But a session might legitimately fix
-/// an unrelated defect in the same commit, and failing the gate for that would be a rule
-/// enforcing tidiness rather than the thing it is for.
-///
-/// **So it fires a note at the moment the cost is about to be paid**, names the rule, and
-/// names the likely cause. That is the honest strength of the evidence: the shape is
-/// suspicious, not proof.
-///
-/// # The one sanctioned exception, detected rather than remembered
-///
-/// Adding a specimen genuinely needs FULL — a corpus-matrix baseline is established by a
-/// real compile, and `the_corpus_outcome_matrix_is_unchanged` runs only under FULL. A
-/// diff that adds or edits a `specimens/*.mo` is therefore silent, which is exactly the
-/// carve-out Doug stated rather than a judgement about it.
-pub fn full_gate_on_a_lab_edit_is_suspect<'a>(changed: impl IntoIterator<Item = &'a str>) -> bool {
-    let paths: Vec<&str> = changed.into_iter().collect();
-    let edits_a_lab = paths
-        .iter()
-        .any(|p| p.starts_with("hrw/docs/fixture-labs/") && p.ends_with(".md"));
-    let adds_a_specimen = paths
-        .iter()
-        .any(|p| p.starts_with("hrw/specimens/") && p.ends_with(".mo"));
-    edits_a_lab && !adds_a_specimen && needs_full_gate(paths.iter().copied())
-}
-
 /// Does a change touch the path that decides **what HRW reports Rumoca did**?
 ///
 /// # Why this needs its own question
@@ -229,35 +194,6 @@ mod tests {
             needs_full_gate(["hrw/docs/reading-budgets.txt", "hrw/src/doc_citations.rs"]),
             "editing the checker itself is still a src/ change",
         );
-    }
-
-    /// **The lab-edit-plus-`src/` shape is reported, and the specimen carve-out is not.**
-    ///
-    /// Both arms matter and a single assertion would hide one: a check that never fires is
-    /// indistinguishable from a clean repository, and a check that always fires is noise
-    /// that gets ignored — which is how a warning stops being read.
-    #[test]
-    fn a_lab_edit_that_drags_in_source_is_reported_unless_a_specimen_came_with_it() {
-        let lab = "hrw/docs/fixture-labs/connect-expansion.md";
-
-        assert!(
-            full_gate_on_a_lab_edit_is_suspect([lab, "hrw/src/doc_citations.rs"]),
-            "a lab edit that forces a src/ change is the shape Doug ruled a bug"
-        );
-        assert!(
-            !full_gate_on_a_lab_edit_is_suspect([
-                lab,
-                "hrw/src/doc_citations.rs",
-                "hrw/specimens/ScopedConnect.mo",
-            ]),
-            "adding a specimen is the one sanctioned reason, and it is DETECTED rather \
-             than remembered"
-        );
-
-        // A lab edit alone is not suspect — it is not even FULL.
-        assert!(!full_gate_on_a_lab_edit_is_suspect([lab]));
-        // Nor is `src/` work with no lab in it, which is the ordinary FULL case.
-        assert!(!full_gate_on_a_lab_edit_is_suspect(["hrw/src/app.rs"]));
     }
 
     /// **One `src/` file among twenty documents still means FULL.**

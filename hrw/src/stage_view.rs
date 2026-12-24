@@ -2,7 +2,7 @@
 //! display names.
 //!
 //! Lifted out of `app.rs` on 2026-08-19, the first item-by-item move of
-//! [`docs/app-split-plan.md`](../docs/app-split-plan.md).
+//! `docs/app-split-plan.md` (deleted 2026-12-23, in git history).
 //!
 //! # Why these twelve items, and not the whole of field group 9
 //!

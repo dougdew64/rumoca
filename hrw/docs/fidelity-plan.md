@@ -261,8 +261,8 @@ DAE  ->  incidence matrix  ->  matching  ->  SCCs (Tarjan)  ->  BLT blocks  ->  
 - Those SCCs in topological order are the **BLT blocks** — the solve order.
 - Inside a coupled block, **tearing** chooses variables to guess so the rest solve explicitly.
 
-Drill-downs for each algorithm live in
-[`compiler-phases/phase7_structural_analysis/`](compiler-phases/phase7_structural_analysis/).
+Drill-downs for each algorithm lived in
+`compiler-phases/phase7_structural_analysis/` (deleted 2026-12-23; the Rumoca source is the reference).
 
 | Check | Link it guards | The failure it makes impossible to hide |
 |---|---|---|

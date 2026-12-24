@@ -33,14 +33,13 @@ Each entry has two parts:
   `CapacitorLoop`'s structural phase failed, Claude never opened its `purpose.md`
   and read the stage files instead. 630 lines became 317.
 
-  So each entry now answers exactly two questions:
+  So each entry now answers one question:
 
   - **Authored to trigger** — the phenomenon someone made this file *for*. Genuinely
     unregenerable: the code never says what it is for.
-  - **Where it has been used** — **links into** [`../question-ledger.md`](../question-ledger.md),
-    never copies. The per-specimen log the first conversion created duplicated the
-    ledger, and two places to append means the forgotten one eventually becomes the
-    one somebody trusts.
+
+  *(A second, "Where it has been used", linked into the question ledger; both went on
+  2026-12-23, when the ledger was deleted.)*
 
 ## Adding / regenerating an entry
 

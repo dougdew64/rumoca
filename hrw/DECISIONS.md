@@ -14,7 +14,7 @@ See `docs/CHARTER.md` for binding decisions; this file records the smaller calls
 >
 > **LINK TARGETS ARE THE EXCEPTION, and they were repointed on 2026-09-01.** A quotation is a claim
 > about what was said; **a link is a claim about where a file is *now*.** So the display text keeps
-> the historical name — `` [`docs/fixture-tours/README.md`](docs/fixture-labs/README.md) `` — while
+> the historical name — `` `docs/fixture-tours/README.md` `` — while
 > the target follows the file. `doc_citations::every_markdown_link_in_a_governing_document_resolves`
 > fails by name if one stops resolving.**
 
@@ -1647,7 +1647,7 @@ Of 38 memories, **9 carried claims the repository did not**, and they were the o
 session most needs and least infers: who Doug is, how he learns, what Claude is expected to do
 unprompted, and the standing quality bar. Ported 2026-08-01 into
 [`docs/working-with-doug.md`](docs/working-with-doug.md) (new),
-[`docs/context-assembly.md`](docs/context-assembly.md), [`docs/vision.md`](docs/vision.md) and
+`docs/context-assembly.md`, `docs/vision.md` and
 this file.
 
 **A keyword sweep is not sufficient to find them.** Two of the nine passed a naive grep and
@@ -3190,7 +3190,7 @@ than a judgement about which tour is relevant now.
 
 **Doug:** *"The tours are fundamentally important for this HRW project. We have to get the concepts
 and names right."* The plan and its full reasoning are
-[`docs/tour-kinds-plan.md`](docs/lab-kinds-plan.md); this is the decision and what it cost.
+`docs/tour-kinds-plan.md` (later `lab-kinds-plan.md`, deleted 2026-12-23); this is the decision and what it cost.
 
 ### The unit is a stop, because the top-level noun is already "tour"
 
@@ -3987,8 +3987,8 @@ risk, which is Claude removing something load-bearing and not noticing.
 | closed arc | was | the record, verified |
 |---|---:|---|
 | `#48` — the gate under a minute | 130 lines | [`docs/ideas.md`](docs/ideas.md) **#48**, 598 lines |
-| the `app.rs` split | 54 | [`docs/app-split-plan.md`](docs/app-split-plan.md), 2,526 lines |
-| the tour transport bar | 31 | [`docs/ui-findings.md`](docs/ui-findings.md) **C16** |
+| the `app.rs` split | 54 | `docs/app-split-plan.md` (deleted 2026-12-23), 2,526 lines |
+| the tour transport bar | 31 | `docs/ui-findings.md` **C16** |
 | the pendulum oracle run | 65 | [`docs/upstream-issues.md`](docs/upstream-issues.md), index-reduction entry |
 | orphaned doc comments | 33 | the checker's own doc comment — `doc_citations::tests_orphaned_docs` |
 | the arc sequence, steps 1–7 | 132 | this file's Arc records and `docs/ideas.md` #19–#22 |
@@ -4545,7 +4545,7 @@ textbooks."*
 ### Why the prose was long, which is the whole argument
 
 **A tour could not be asked questions**, so every confusion it might provoke had to be answered
-inline. That is *the textbook's constraint* — [`docs/vision.md`](docs/vision.md) already names
+inline. That is *the textbook's constraint* — `docs/vision.md` already names
 it in the we-do row: *"a textbook must work an example before asking you to try, because it
 cannot respond."* **The tours inherited it for PROSE long after HRW had removed it for PANES.**
 
@@ -4579,8 +4579,8 @@ now becomes practical, because he can pull it on demand instead of meeting it un
 
 ### Where it is written down, and how it is applied
 
-Rules in [`docs/fixture-tours/README.md`](docs/fixture-labs/README.md); pedagogy in
-[`docs/vision.md`](docs/vision.md), under the I-do / we-do / you-do frame it modifies.
+Rules in `docs/fixture-tours/README.md`; pedagogy in
+`docs/vision.md`, under the I-do / we-do / you-do frame it modifies.
 
 **One tour at a time, as he walks it** — the existing conversion rule, unchanged. **`connect-expansion`
 is first, at his request**, because it is the tour he has been using to get the format right.
@@ -4608,7 +4608,7 @@ was two hours old when it was deleted, and I wrote it without noticing what it w
 
 ### The tension with a principle this repository still holds, and should
 
-[`docs/vision.md`](docs/vision.md) says each you-do continuation should be *"protected and enabled
+`docs/vision.md` says each you-do continuation should be *"protected and enabled
 **before** it is needed — the acceptance criterion captured while it is cheap, not on the day it is
 wanted."* That principle produced `authored:`, which was never used at all.
 
@@ -4651,7 +4651,7 @@ lesson — `node` exists precisely because Rumoca has none — so abstract model
 be **labelled as the reader's**. And the failure mode is *true, checkable and useless*: naming a
 type teaches nothing, while the contrast and the rationale are what land.
 
-**Recorded in [`docs/fixture-tours/README.md`](docs/fixture-labs/README.md)** and applied first to
+**Recorded in `docs/fixture-tours/README.md`** and applied first to
 `connect-expansion`'s opening, at his request. The mandatory-reading budget rose 862 → 902 to hold
 it, with the reasoning on the constant.
 
@@ -4682,9 +4682,9 @@ the algorithm's reputation.**
 principle* for its reader — there is no artifact to check them against, so a wrong claim reads
 exactly like a right one. Here there is Rumoca, and both participants can check. Doug's four
 objections were each an **implementer's** question, the kind a textbook never answers. Recorded in
-[`docs/vision.md`](docs/vision.md) as HRW being a **complement** to textbooks; the operational test
+`docs/vision.md` as HRW being a **complement** to textbooks; the operational test
 and its worked cases are in
-[`docs/fixture-tours/README.md`](docs/fixture-labs/README.md). Budget 913 → 930.
+`docs/fixture-tours/README.md`. Budget 913 → 930.
 
 ## 2026-08-31 — the introduction builds the model, the stops reinforce or break it
 
@@ -4714,7 +4714,7 @@ set**, because `build_connection_sets` pushes flow inside the per-scope loop and
 That is a missing *challenging* stop, since the model predicts a `connect` yields its flow and
 potential equations together.
 
-Recorded in [`docs/fixture-tours/README.md`](docs/fixture-labs/README.md) with the audit.
+Recorded in `docs/fixture-tours/README.md` with the audit.
 Budget 930 → 965.
 
 ## 2026-08-31 — an abstraction must also lose to the code's own noun, and graphs/nodes leave the tours
@@ -7355,3 +7355,80 @@ verifier runs and as `updating-rumoca.md` already said.
 
 Also: the window's `[patch]` for `diffsol` went, since Rumoca now depends on its fork directly;
 five Instantiate breakpoint lines moved; field help regenerated.
+
+## 2026-12-23 (late) — The cleanup after the 0.11.1 rebase: what Doug retired, and why
+
+Doug asked for a cleanup of the project while the long runs went, covering what Claude had
+listed: retired features, the rulebook, the backlogs, dead code, egui leftovers. **Each deletion
+below was Doug's ruling on evidence Claude supplied** (size, last change, what cites it, what the
+document says about itself), under the guard that Claude is the wrong judge of what to cut.
+
+- **Ten plan documents deleted**: `app-split-plan`, `sweep-2026-08-19`, `lab-kinds-plan`,
+  `writing-a-lab`, `pointing-plan`, `history/answer-platform-plan`, `ui-pause-plan`,
+  `format-and-app-plan`, `verification-plan`, `source-tooling-plan`. Each was finished, moot or
+  written for the egui window. Their live parts moved first: the `worker.rs` refactor order to
+  `tech-debt.md`, the tree and canvas design to `ideas.md` #11 and #38.
+- **`tech-debt.md` cut from 5,172 lines to about 190**, and **`ideas.md` from 7,369 to about
+  3,300**, by two read-only reviewers' classification of every section and item. Closed and
+  obsolete ideas keep their numbers as one-line rows, because code and documents cite them.
+- **The labs are retired** *(Doug: "Yes")*. HRW stopped showing them on 2026-12-04, and folding
+  them into guide chapters would have meant writing chapters for every stage ahead of Doug's
+  learning, against how the Instantiate and Flatten work went. The files, their notebooks, the
+  lab-only tests and code (`lab.rs`, `autoplay.rs`, `hrw://lab`, the catalogue, the gate's lab
+  lane) go. When Doug reaches a stage, its explanation comes as a walk or an answer, drawing on the
+  deleted lab in git history and checked against the source then.
+- **`docs/compiler-phases/` is deleted** *(Doug: "I never read them")*. It was Claude's reference,
+  written before HRW, 9,100 lines with no marks of what still held; the 0.11.1 rebase found its
+  Resolve chapter describing DefIds as they were before. A stale map is worse than none for
+  Claude, who reads the source and the traces. **This overrides `CLAUDE.md`'s "Keep them"**, which
+  was written on 2026-09-01 after a session proposed deleting them on the wrong premise that they
+  were Doug's notes; Doug ruled knowing what they are.
+- **The guide is deleted and `ideas.md` #94 is superseded by walks** *(Doug)*. Its two chapters
+  were never read; walks do its job, explanation tied to real stops in a real run, and are used.
+- **The egui mentions in shared code stay**: every one is already marked as history ("egui's
+  then", "deleted 2026-12-11").
+- **Six more documents deleted** *(Doug, on the same evidence)*: `ui-findings.md` (an egui-era
+  findings log), `context-assembly.md` (the delivered design of the question context, written for
+  egui's Context Bar; anything still binding moves into the Question Bar's code comments),
+  `question-ledger.md` (dormant since 2026-11-02; questions now live in the chat and in each walk's
+  `questions.md`), and the three documents written for Doug to read that he had not: `vision.md`,
+  `dae-pendulum.md` and `specimen-ladder.md`. `unattended-runs.md`, its log and `remote-wolfram.md`
+  stay. `docs/lectures/` stays, to be invested in later.
+
+## 2026-12-23 (late) — HCF stays separate, gets a manifest, and Claude may change it from here
+
+Doug, after the analysis recorded in `docs/ideas.md` #101: **HCF stays a separate project**
+(its own public repository, `dougdew64/hcf`); **HCF gains a manifest and whatever other changes
+HRW needs to use it well**; and **Claude makes those changes to HCF from HRW conversations, as
+necessary**. This replaces the earlier standing rule that HRW sessions do not edit HCF's files.
+When Claude edits HCF, HCF's rules govern, not HRW's: read its `DECISIONS.md` first, commit each
+piece as it lands, push only when Doug asks (a push to its `main` publishes the site), and put
+nothing private in it. HCF is also the template for HMS, so the manifest describes a kind of
+project rather than HCF in particular.
+
+## 2026-12-23 (night) — Step 10 of the 0.11.1 rebase: the survey, the sweep and the slow sets
+
+- **Survey (2,791 models): 0.11.1 compiles 2,086, against 2,074 on 0.11.0.** Twelve models move
+  from failing at DAE construction to compiling: eleven QuasiStatic FundamentalWave machine
+  models (the induction and synchronous machine examples among them) and `ComplexExpression`.
+  The three Spice3 four-bit adders exceed the parallel run's 3 GB per-model limit, as on 0.11.0,
+  and were re-run alone at 8 GB, all succeeding; their rows were replaced and the sidecar says so.
+- **Fidelity sweep: 2,774 checked, zero violations.** 17 not checked, stopped for memory:
+  the old 15, less `SMEE_Generator_Polyphase` and `PlanarLoops_analytic` (now checked, `ok`), plus
+  four QuasiStatic machine examples that compile only since 0.11.1. They read `crashed:signal-9`
+  rather than `aborted:proc-ceiling` because the run's scope cap (10 GB) fired before the
+  watchdog's own per-process limit, which was not set below it; same meaning, unchecked.
+- **Found by promoting it, and fixed before committing:** `promote::not_checked_sentence` counted
+  only the three `aborted:*` verdicts, so 17 `crashed:*` models produced an empty sentence — the
+  sidecar claiming by silence that every model was checked. It now counts every verdict that is
+  not `ok`; its test includes verdicts the known kinds do not name.
+- **Slow tests: 912 passed, 1 failed**, `architecture_regions_are_current`, from today's cleanup
+  deleting two examples (regenerated in the cleanup pass). **Ignored set: 6 passed, 1 failed**,
+  `walk_writer::tests::real_writer`, a manual tool that panicked without its environment variable;
+  it now says so and returns (fixed in the same day's cleanup pass). **`msl_resolve` and the notebook check passed.**
+- **Also found:** passing `--help` to `survey_msl` started an unguarded full survey that overwrote
+  the committed survey; stopped at once and the file re-merged from the run's parts, identical
+  (`tech-debt.md` item 11).
+
+<!-- historical: src/autoplay.rs -->
+<!-- historical: src/guide.rs -->

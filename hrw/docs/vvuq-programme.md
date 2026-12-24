@@ -145,8 +145,8 @@ shipped against a working Pantelides has grounds for an opinion this project oth
 the opinion now wanted is not *"should it reduce this?"* but *"is a chart on the constraint
 manifold the same guarantee as a differentiated constraint, for a HIL rig?"* That is a V&V
 question, not a compiler-feature one, and it is closer to the destination this programme serves.
-The measured difference is in [`specimen-ladder.md`](specimen-ladder.md): the reduced pendulum
-holds its constraint to 4.6e-12, the hand-stabilized one to 2.9e-06.
+The measured difference is in `StabilizedPendulum`'s purpose page: on v0.11.1 the reduced pendulum
+holds its constraint to round-off, the hand-stabilized one to 2.0e-06.
 
 ## Credentials — what the field actually gates on
 

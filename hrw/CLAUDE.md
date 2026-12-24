@@ -346,8 +346,8 @@ probe, using *"is this verified?"* as the test instead of *"should the repositor
 
 **THE QUESTION APPLIES TO SCRIPTS AND ONE-OFF TOOLING TOO, and it went unasked on 2026-09-01.**
 Five generator scripts were written for the tour → lab rename and all five committed without the
-test ever being applied. **They probably do earn permanence** — a rename of that shape recurs, and
-they are the record of exactly what was substituted and what was deliberately protected. **The
+test ever being applied. They were kept as the record of what was substituted, and deleted on
+2026-12-23 with the other one-off rename scripts, since git holds that record too. **The
 defect is that the question was never asked**, which is the rule firing and Claude not hearing it.
 **Ask it out loud for anything single-use before committing it.**
 
@@ -406,13 +406,12 @@ the thing he objected to — a feature with no educational purpose constraining 
 that has nothing else. **So an authoring rule on Answers now needs a reason beyond "the labs
 have one", and a feature that imposes one is suspect rather than the rule being justified.**
 *(The no-bold rule is the worked example: it was derived for Answers from a lab ruling, by
-sound argument, and was still wrong. `docs/fixture-labs/README.md` carries why.)*
+sound argument, and was still wrong. The labs' README carried why; it is in git history.)*
 
 **And latency is a cost to minimise, not a neutral.** Most of it is fact-gathering, which is the
 value; the waste is verification ritual. *(Both paragraphs were written about the HRW Answer,
 which was removed 2026-11-07 along with its checker, `examples/check_answer`; they hold
-unchanged for an answer on the platform. The node-link checker survives as `node_link_check`,
-for the fixture labs.)*
+unchanged for an answer on the platform.)*
 
 **ANSWERS ARE GIVEN ON THE ANSWERING PLATFORM, NEVER IN HRW — AND CLAUDE CHOOSES THE SURFACE.**
 Doug, 2026-11-07: *"When answering questions, you are free to use this chat window, a VS code tab,
@@ -470,18 +469,16 @@ The hook reports the state on every prompt, including *"`focus.json` predates th
 reporting the absence and naming the likely candidates costs one exchange; guessing wrong costs an
 explanation of the wrong sentence, which Doug has no reason to suspect.
 
-**The rest is owned elsewhere and must not be restated here** — prose runs only to the first
-prediction, and one lab at a time ([`docs/fixture-labs/README.md`](docs/fixture-labs/README.md));
-concepts now, details later, and the two things Claude cannot judge
-([`docs/working-with-doug.md`](docs/working-with-doug.md)).
+**The rest is owned elsewhere and must not be restated here** — concepts now, details later,
+and the two things Claude cannot judge ([`docs/working-with-doug.md`](docs/working-with-doug.md)).
 
 ### Two signals that a file has outgrown what Claude can hold
 
 **State the trigger as "exceeds what Claude can hold, WITH DEFECTS TO SHOW FOR IT", never as
 "large".** Size is the heuristic this policy exists to refuse: it would equally have licensed
 splitting `worker.rs`, which was larger throughout the `app.rs` arc, caused none of the trouble,
-and whose production code is still one file. The arc's record is
-[`docs/app-split-plan.md`](docs/app-split-plan.md).
+and whose production code is still one file. The arc's record was `docs/app-split-plan.md`,
+deleted 2026-12-23 and in git history.
 
 **Handoff frequency is the second signal, and it MEASURES rather than triggers.** A model change
 and a file growing cannot be told apart by counting handoffs, so use it only across a stable model
@@ -580,7 +577,7 @@ the next phase touches — is procedure and lives there.
 > around, and do not read a plan's existence as a schedule. The plans are written down precisely
 > so neither of us has to carry them.
 >
-> **What IS live: step 1.** Compilation-stage questions, labs, and anything serving them.
+> **What IS live: step 1.** Compilation-stage questions, walks, and anything serving them.
 > `connect-expansion`'s unconnected-potential passage is owed and is squarely in that phase.
 >
 > **One correction this supersedes.** Claude said on 2026-09-19 that VVUQ Stage A was *"available
@@ -641,9 +638,8 @@ the next phase touches — is procedure and lives there.
 > the open walk to the report at the stop on screen. **Since 2026-12-22 the writer reads the
 > model's project** (`~/dev/hcf` for `Night`) to choose what to show, and a stop may carry a
 > sourced `story` of what the system is doing, drawn above Rumoca's account. Questions about a walk are asked in the
-> chat, never in the window. **The guide** (`docs/ideas.md` #94) has begun: chapters in `docs/guide/*.md`, their
-> example walks in `docs/guide/examples/`, rendered by `hrw --guide [chapter] [--open]`
-> (`src/guide.rs`), which refuses a chapter whose code links or example stops do not resolve.
+> chat, never in the window. *(The guide, `docs/ideas.md` #94, was deleted on 2026-12-23 and is
+> superseded by walks; its two example walks live on in `docs/walk-examples/`.)*
 > **Claude can see a page**
 > (2026-12-03): `chromium-browser --headless --no-sandbox --screenshot=<png> file://<page>`
 > renders a static view, and Doug still verifies interaction inside the VS Code webview.
@@ -654,35 +650,51 @@ the next phase touches — is procedure and lives there.
 > in shared Rust**. Following works like the report's *Find variable* and is not context
 > data. Export never recompiles; the report page gathers items and the question is typed in chat.
 >
-> ### ⟶ THE 0.11.0 REBASE IS IN PROGRESS, on `hrw-rebase-0.11.0` — started 2026-11-28
+> ### ⟶ THE 0.11.1 REBASE IS IN PROGRESS, on `hrw-rebase-0.11.1` — started 2026-12-23
 >
-> **Base: the `v0.11.0` tag (`e357a1369`), since 2026-12-02** (step 0b; `DECISIONS.md`, *the
-> base moved*). The rebase began 2026-11-28 on the release commit `ddbece0d6`, 25 commits
-> earlier; `pre-v0.11.0-tag-move` tags the tip before the move and `pre-0.11.0-rebase` the tip
-> before the rebase. On the tag: survey outcomes unchanged, sweep rows identical, step 3c
-> re-run, Doug's smoke test passed, force-pushed 2026-12-03. Done before the move: steps 0–7, 3c/3d and the tearing fix (Doug chose
-> to show both plans). Step 10 is done on Linux; steps 8 (Doug's smoke test) and 9 (About reads
-> 0.11.0) are done, and step 11's tech-debt sweep ran on 2026-11-28 (its open items, two of them
-> Doug's decisions, are in `docs/tech-debt.md` under *Open items the 2026-11-28 post-rebase
-> sweep found*). The MSL fidelity sweep ran on Linux 2026-11-29 (`examples/measure_fidelity.rs`):
-> 2,776 checked, no violations, 15 unchecked because HRW's own step capture outgrows 8 GB
-> (`docs/tech-debt.md` open item 13). **Still open: the System Modeler oracle**
-> (Windows only until Wolfram's tools are installed here; Doug's call). Progress is recorded in
-> `DECISIONS.md`, 2026-11-28. The `rumoca` CLI crate now needs `libudev` to build
-> (`systemd-devel` on Fedora).
+> **Base: the `v0.11.1` tag**; `pre-0.11.1-rebase` tags the old tip (`hrw-rebase-0.11.0`, pushed and
+> untouched). Steps 0–10 are done and the gate is green; **nothing on the branch is pushed**. What 0.11.1 changed and what HRW had to follow is in
+> `DECISIONS.md`, 2026-12-23 (night): 64-bit ids are JSON strings (read them with
+> `bridge::wide_id`), DefIds are content-derived, and the input-derivative selection route is
+> recorded. **Still open from 0.11.0: the System Modeler oracle** (Windows only until Wolfram's
+> tools are installed here; Doug's call).
 >
-> ### ⟶ STANDING FROM THE 0.10.x REBASES — their arcs are closed (`DECISIONS.md`, 2026-12-16)
+> **Step 10 is done** (`DECISIONS.md`, 2026-12-23 night: 2,086 MSL models compile, 2,774 checked
+> with zero violations), **and so is the post-sweep cleanup** Doug ruled on: the labs and their
+> code, `docs/compiler-phases/`, the guide, six documents, retired plans and scripts
+> (`DECISIONS.md`, 2026-12-23 late). **Queued next, in order:** **(1)** step 11's tech-debt sweep,
+> including functions nothing calls (`docs/tech-debt.md` items 1–11 are open); **(2)** a separate
+> cleanup: CLAUDE.md's rules section (history out, each rule's scope kept), and
+> **`architecture.md` rewritten as a map for Doug**, who began reading HRW's source on 2026-12-23
+> and will write GPUI views: the layers, one view end to end, where a new view goes, the GPUI
+> ideas once, and the generated tables; history to `DECISIONS.md`. Show Doug the structure before
+> writing it in full. **(3)** push 0.11.1 when Doug says, then delete the old branches; **(4)** HCF
+> integration (`docs/ideas.md` #101, #102).
+>
+> ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
 >
 > - **When to rebase again: `docs/updating-rumoca.md` step 0** — the next upstream tag; never an
 >   unmerged release branch.
-> - **No commit mixes `crates/` with `hrw/`, and it must stay true** — that is what keeps the
->   instrumentation a clean cherry-pick.
-> - **The maintainer invited Doug to submit PRs** *(2026-11-04)*, which reorders
->   `docs/upstream-strategy.md`; the strongest candidate is instrumenting
->   `rumoca-phase-solve::state_selection`, whose search still has no seam.
-> - **`src/field_help.json` is regenerated and current**; Night 8's *"do not regenerate"* is spent.
+> - **No commit mixes `crates/` with `hrw/`** — that is what keeps the instrumentation a clean
+>   cherry-pick.
+> - **The maintainer invited Doug to submit PRs** *(2026-11-04)*; the strongest candidate is
+>   instrumenting `rumoca-phase-solve::state_selection`, whose search still has no seam.
 > - **A stage with no IR has not necessarily been skipped** (`Stage::says_not_reached`).
 > - **Re-check a reported fix on the screen, not on a green suite.**
+> - **Do not read the reducer's report as the compiler's verdict.** `prepare_for_solve`'s reducer
+>   refuses `CartesianPendulum` (`would_create_vacuous_residual`) and state selection in
+>   `rumoca-phase-solve` then reduces it; five HRW defects were that mistake.
+> - **`CompliantDrive.mo`, a scratch specimen, is oracle-validated and promotable**; only the
+>   curated ritual is left (`// purpose:`, notebook trace, `purpose.md`, corpus baseline). It is
+>   not in this Linux machine's `.hrw-bridge/specimens/` (checked 2026-12-23); look on the Windows
+>   clone.
+> - **Claude can run the oracle himself — with `scripts/oracle.wls`, not the MCP server, for more
+>   than one model** ([`docs/long-runs.md`](docs/long-runs.md) says why).
+> - **`hrw/vscode-extension/out/` is gitignored**: an extension change reaches VS Code only after
+>   `npm run build` and *Developer: Reload Window*. **Say so in the same message as the change.**
+> - **Verify an answer's pointers against the trace, not only its counts** — where to look and
+>   what it will look like are what went wrong, never the numbers.
+> - **The `rumoca` CLI crate needs `libudev` to build** (`systemd-devel` on Fedora).
 >
 > ### ⟶ HRW QUESTIONS ARE ASKED IN HRW AND ANSWERED HERE — `?` delivers them (2026-11-07)
 >
@@ -696,35 +708,9 @@ the next phase touches — is procedure and lives there.
 > question against **its own `context`** in `question.json` — **never the live `pointing at:`
 > line**, which may have moved since. The hook labels the two; do not mix them.
 >
-> **Used, and Doug's verdict was "much better"; the HRW Answer feature is REMOVED** (same day,
-> after charter Decision 19 was ratified). Lab mode then showed fixture labs only (it went
-> on 2026-12-04), and nothing reads `.hrw-bridge/answer.md`. What went and what stayed is in `DECISIONS.md`, *2026-11-07
-> (later still)*. The account and the superseded referent-naming candidate are in
-> [`docs/ideas.md`](docs/ideas.md) #92.
->
-> ### ⟶ STANDING FROM THE 0.10.4 PENDULUM, INITIALIZATION AND EXTENSION ARCS — closed (`DECISIONS.md`, 2026-12-16)
->
-> - **Do not read the reducer's report as the compiler's verdict.** `prepare_for_solve`'s reducer
->   refuses `CartesianPendulum` (`would_create_vacuous_residual`) and state selection in
->   `rumoca-phase-solve` then reduces it; five HRW defects were that mistake.
-> - **`.hrw-bridge/specimens/CompliantDrive.mo` is oracle-validated and promotable**; only the
->   curated ritual is left (`// purpose:`, notebook trace, `purpose.md`, corpus baseline).
-> - **Claude can run the oracle himself — with `scripts/oracle.wls`, not the MCP server, for more
->   than one model** ([`docs/long-runs.md`](docs/long-runs.md) says why).
-> - **`hrw/vscode-extension/out/` is gitignored**: an extension change reaches VS Code only after
->   `npm run build` and *Developer: Reload Window*. **Say so in the same message as the change.**
-> - **Verify an answer's pointers against the trace, not only its counts** — where to look and
->   what it will look like are what went wrong, never the numbers.
->
 > ### ⟶ HOW THIS SECTION WORKS — and three guards the 2026-09-01 document review left behind
 >
-> **The review and the tour → lab rename are closed, and their record is
-> [`DECISIONS.md`](DECISIONS.md), *2026-09-01*.** This box carried them for two months under the
-> title *"THE DOCUMENT REVIEW IS RUNNING"*, which stopped being true the day it was written — and it
-> described the markdown-link checker gap twice, once as CLOSED and once as STILL OPEN. **The
-> history was moved there on 2026-11-07, not deleted**: nothing else held it.
->
-> **Three things from it still bind:**
+> **Three guards from the 2026-09-01 document review (`DECISIONS.md`) still bind:**
 >
 > - **Claude is the wrong judge of what to cut; supply evidence, not verdicts.** Twice on the day
 >   it was learned — a proposed deletion of 8,650 lines of Rumoca documentation resting on a premise
@@ -751,83 +737,22 @@ the next phase touches — is procedure and lives there.
 > reading path outgrows its limit (the failing test was retired 2026-11-08). **The limits, the unit and what crossing one means live in
 > [`docs/reading-budgets.txt`](docs/reading-budgets.txt) and nowhere else.**
 >
-> **THE TWO MODES DOUG WORKS IN — running labs when he can focus, low-supervision work
+> **THE TWO MODES DOUG WORKS IN — learning sessions when he can focus, low-supervision work
 > when he cannot — and the decision boundary that comes with them are in
 > [`docs/working-with-doug.md`](docs/working-with-doug.md), under *Standing rules*.**
 >
-> ### ⟶ THE LABS — order, standing constraints, and nothing about progress
+> ### ⟶ THE LABS ARE RETIRED (Doug, 2026-12-23), AND TWO THINGS FROM THEM STILL BIND
 >
-> **HRW NO LONGER SHOWS LABS (Doug, 2026-12-04)**, and has one layout — no Lab, Specimen
-> or Debug mode. The lab files stay until their useful content is folded into the guide's
-> chapters, then go; until then keep their links resolving and do not rework them.
-> `DECISIONS.md`, 2026-12-04. What follows is the labs' history and still binds lab files.
+> HRW stopped showing labs on 2026-12-04, and the lab files, their tests and their code were
+> deleted on 2026-12-23 (`DECISIONS.md`); walks and the conversation carry what labs did.
 >
-> **Doug runs labs in compiler-phase order** *(2026-08-22)*: **dae-construction → matching (→
-> matching-live) → blt-ordering → tearing → index-reduction → initialization → solve-lowering →
-> events**. **That is a rule about sequence, not a report on position.** *(It said "which is
-> `the-pipeline.md`'s own numbering" until 2026-11-26, when the route list was folded into that
-> lab's walk through HRW's tabs, which puts Events before Solve lowering. Neither is Rumoca's run
-> order exactly: Events is a tab, not a phase — DAE construction records the event data, and solve
-> lowering lowers it — so running events last, after solve-lowering, stands.)*
->
-> **The iteration loop, the gate traps and the one-lab-at-a-time rule are in
-> [`docs/fixture-labs/README.md`](docs/fixture-labs/README.md)** — read before touching a lab.
->
-> **`connect-expansion` was rewritten 2026-08-30 under the provoke-questions rules and again
-> 2026-08-31 under code-grounding** — its opening walks `connections/mod.rs` and every code name is
-> an `hrw://src` link. *(A fact about the artifact. Whether anyone has read it is not recorded, by
-> the rule below.)*
->
-> *(Retitled 2026-09-01. It read "THE WALK IS THE MODE", asserting a mode from 2026-08-21 that this
-> session was not in — a rename, a charter and two sweeps — and it carried a "WHERE THE WALK IS"
-> pointer naming the current and next lab. **That was walk-tracking in prose, which the rule below
-> forbids in exactly those words.**)*
->
-> **NOTHING TRACKS OR REPORTS WHAT HAS BEEN RUN, IN A MARKER OR IN PROSE** *(Doug, 2026-09-01)*:
-> *"that discipline was turning education into a chore, including frequent pesters from you about
-> the need to walk labs."* The `walked:`/`authored:` markers went on 2026-08-31 — *"that
-> bookkeeping doesn't yield enough value"* — **and this section went on doing it by hand anyway**,
-> keeping a backlog of which stops had no reader yet and surfacing it every session. That is the
-> pestering, and it is what a session reads first. **Do not reintroduce it in either form**; judge
-> from the conversation. **Doug runs a lab when he wants to, in whatever order he likes.**
->
-> **`index-reduction.md` carries a harder bar**, staked in public: **index reduction explained to
-> anybody with only basic calculus** — the bar is PREDICTION, not comprehension. That constraint,
-> the provoke-questions rules and the one-lab-at-a-time rule are all in
-> [`docs/fixture-labs/README.md`](docs/fixture-labs/README.md); read it before touching a lab.
->
-> **REFACTORING IS QUEUED, NOT IN FLIGHT: `worker.rs`, with bug discovery as the stated goal**
-> — Doug's standing order, 2026-08-21, which named `app.rs` first; that file went with egui on
-> 2026-12-11. The seam heuristic, why the
-> goal changes it, and the column-read audit are in
-> [`docs/app-split-plan.md`](docs/app-split-plan.md) §3b.
->
-> **THE ONE UNVERIFIABLE CLAIM LEFT IN `connect-expansion.md` Act 1** is there because **Flatten →
-> Connections has no `view.json` publisher**, and it is the only pane that shows connection sets.
-> Publishing it is: give its data type a `to_bridge_json`, then one arm in the window's
-> `publish_view` (`gpui/src/window/question.rs`).
->
-> ## Open questions a lab session may hit
->
-> - **RESOLVED 2026-11-26, and it was HRW's defect: `Drivetrain`'s state-count inconsistency.**
->   Index reduction "demoting nine states to three" while solve lowering reported 9 was HRW running
->   the reducer itself on the DAE before solve lowering's simplifications. The real run integrates 3
->   everywhere (`DECISIONS.md`, *the tabs show one real preparation*). **The `docs/upstream-issues.md`
->   entry built on it still needs re-reading against the real run** before anyone treats it as
->   Rumoca's.
-> - **RESOLVED 2026-09-02, and it was HRW's defect rather than Rumoca's.** `RcCircuit`'s one
->   `synthetic_root_conditions` with no `when` clause is correct: the field counts roots Rumoca
->   had to *synthesise* because no relation supplied one — here, over the MSL Resistor's
->   `R.T_heatPort`. **HRW published it as `zero_crossing_conditions`**, which reads as a claim
->   about all zero crossings; `BouncingBall` then showed **0**, a bouncing ball apparently
->   detecting no contact. **A renamed field is a claim, and no fidelity check could catch this
->   one because every value was right — the defect was in the label.** The upstream entry built
->   on it is retracted.
-> - **`#77`** — a live lab needs three panes and the layout has two. **Largely resolved 2026-08-12**
->   (`docs/ideas.md` #77, `DECISIONS.md`); labs are **taller** now, which is the correct trade.
->   **What survives is only the genuine three-pane case** — HRW at half width beside VS Code — so
->   `matching-live.md` alone may still want a layout change; do not build one for the other eight.
-
+> - **NOTHING TRACKS OR REPORTS WHAT DOUG HAS RUN OR READ, IN A MARKER OR IN PROSE** *(Doug,
+>   2026-09-01)*: *"that discipline was turning education into a chore, including frequent
+>   pesters from you."* It held for labs and holds for walks: do not keep a backlog of what he
+>   has not yet seen, and do not surface one. Judge from the conversation.
+> - **REFACTORING IS QUEUED, NOT IN FLIGHT: `worker.rs`, with bug discovery as the stated goal**
+>   — Doug's standing order, 2026-08-21. The seam heuristic and the column-read audit are in
+>   [`docs/tech-debt.md`](docs/tech-debt.md), *Queued: refactoring `worker.rs`*.
 
 ---
 
@@ -917,24 +842,12 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
   It is the exact tree HRW builds against, no Cargo-cache indirection. "Updating Rumoca" means
   **rebasing the `hrw` branch on upstream**, per
   [`docs/updating-rumoca.md`](docs/updating-rumoca.md).
-- **[`docs/compiler-phases/`](docs/compiler-phases/) — the closest thing that exists to Rumoca
-  documentation.** *(Corrected 2026-09-01. It was described here as "Claude's teaching database"
-  whose contents should be Doug's questions rather than Claude's explanations — which is not what
-  it is, is not how it came to exist, and caused a session to propose deleting 8,650 lines of it.)*
-  **Claude wrote these files for Doug BEFORE HRW existed**, and Doug copied them in; upstream
-  Rumoca has no equivalent. Start at
-  [`the-chain-of-problems.md`](docs/compiler-phases/the-chain-of-problems.md).
-  **They are reference, and their maintenance trigger is the Rumoca version bump** — steps 6 and 7
-  of [`docs/updating-rumoca.md`](docs/updating-rumoca.md), which own it. **Keep them.** Two tests
-  in `src/doc_citations.rs` check that their 41 `crates/` citations still resolve, which is what
-  makes a rebase surface what moved.
-  **They describe Rumoca as of the last refresh and carry no provenance tags**, so between
-  refreshes read them as a map rather than as a verified claim — the source is the arbiter.
-  **`the-chain-of-problems.md` is cited from six places in `src/`**; do not move it.
-- **[`docs/question-ledger.md`](docs/question-ledger.md)** — Doug's questions verbatim and what
-  made each click. **Scan it before answering in a familiar area.** A repeat branches two ways
-  demanding opposite responses: the concept is hard (try a different angle), or the thing is not
-  visible in HRW (a feature request, better than any Claude invents).
+- **`docs/compiler-phases/`, the question ledger and the fixture labs were deleted on
+  2026-12-23** (`DECISIONS.md`). The phase reference went stale between rebases, and the Rumoca
+  source is the reference; Doug's questions now live in the chat and in each walk's
+  `questions.md`. The ledger's one lesson still applies: **a repeated question branches two ways**
+  — the concept is hard (try a different angle), or the thing is not visible in HRW (a feature
+  request, better than any Claude invents).
 - **[`docs/upstream-strategy.md`](docs/upstream-strategy.md)** — **consult when planning work**,
   not only when preparing something to send. Engagement is a **means** to Doug's education, so
   questions must be worth answering: *"here are 380 MSL models failing at flatten with the same
@@ -945,16 +858,6 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
 - **[`docs/upstream-issues.md`](docs/upstream-issues.md)** — **Claude adds entries and never
   files them.** Only *reproduced* bugs, with suspect code marked unverified: a confident wrong
   diagnosis wastes a maintainer's time and costs the credibility this project is building.
-- **[`docs/fixture-labs/`](docs/fixture-labs/) — labs that are *tests*, not explanations.**
-  Versioned, unlike the removed HRW **Answer** (`.hrw-bridge/answer.md`, gitignored). **Only justified because
-  something runs them:** `fixture_lab_links_all_resolve` parses every link on every test run.
-  Three rules, each bought with a defect, and the README carries what each cost:
-  - **One lab per capability, narrow** — the scarce resource is Doug's attention per
-    expectation, not his sessions (`docs/ideas.md` #49).
-  - **An expectation must say WHERE to look** — he reported "nothing happened" at a stop
-    correctly refused with the reason on screen, in the status bar the lab never named.
-  - **Every `**Expected:**` line must be violable.** Hedged expectations teach him to read
-    them loosely, and terser prose does not license looser claims.
 - **[`docs/specimen-notebook/`](docs/specimen-notebook/)** — per specimen: `trace/` (durable
   per-stage IR + manifest, from `cargo run --example gen_trace -- <Model>`, **generated and
   therefore correct by construction — any number about a specimen is read from here**) and

@@ -1930,7 +1930,7 @@ pub struct WorkerState {
     /// The rebuild ran for five more days clearing state nothing created, because
     /// `a_broken_specimen_does_not_poison_the_next_compile` passed either way: **a
     /// mitigation and a fix produce identical green.** Withdrawn and removed 2026-08-26;
-    /// `examples/repro_stale_resolve` is the evidence and would catch a recurrence.
+    /// `examples/repro_stale_resolve` was the evidence (deleted 2026-12-23; in git history).
     last_specimen_uri: Option<String>,
     /// The other files of that specimen's compile unit (`register_specimen`), dropped
     /// with it for the same reason.
@@ -3483,9 +3483,9 @@ impl WorkerState {
         // document at all, so the broken one was still in the session; a `Session`
         // resolves every document it holds, found the unresolved reference, and
         // reported it correctly. The fix is the removal immediately below, added
-        // 2026-08-21 for unrelated reasons. `examples/repro_stale_resolve` shows both
-        // shapes: with the removal it is clean in four configurations, without it the
-        // symptom appears at once.
+        // 2026-08-21 for unrelated reasons. `examples/repro_stale_resolve` (deleted
+        // 2026-12-23, in git history) showed both shapes: with the removal it was clean in
+        // four configurations, without it the symptom appeared at once.
         //
         // **Nothing noticed for five days**, because `a_broken_specimen_does_not_poison
         // _the_next_compile` passed on both sides of that change — via the workaround

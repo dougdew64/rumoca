@@ -133,26 +133,6 @@ impl SubView {
 /// links with `==`, which `PartialEq` gives.
 #[derive(Debug, PartialEq)]
 pub enum HrwLink {
-    /// `hrw://lab/<name>[/station/<slug>]` — open a **fixture lab**, optionally at a
-    /// named stop.
-    ///
-    /// **The verb that lets one lab cite another.** Added 2026-08-05 for
-    /// `docs/ideas.md` #63: Claude's answering repertoire was text, then a freshly
-    /// written Answer, with no way to say *"the answer already exists — run
-    /// `failure-typecheck` from stop 2."* Ten link forms existed and none opened a
-    /// lab, so a composed answer could only *describe* a fixture in prose. The
-    /// expectations are the thing being lost by that: a fixture's `**Expected:**`
-    /// lines are versioned and were checked, while a retelling has whatever Claude
-    /// remembers of them.
-    ///
-    /// **Stops are addressed by SLUG, not by ordinal**, and that is the whole design
-    /// decision. `stop/2` is fragile in the way this project has been bitten by twice
-    /// already: inserting a stop shifts every later citation **silently**, exactly as
-    /// a source line number does (`docs/tech-debt.md`, the `worker.rs:3434` citation
-    /// that rotted inside a day). A slug derived from the heading text fails **loudly**
-    /// when the heading is renamed, and is immune to insertion — which is the
-    /// behaviour the link checker can act on.
-    OpenLab { lab: String, stop: Option<String> },
     /// `hrw://breakpoint/<anchor>` — **arm a source breakpoint the reader would
     /// otherwise set by hand.**
     ///
@@ -507,11 +487,10 @@ impl HrwLink {
         match self {
             // Loading IS the act; requiring a load first would be circular.
             Self::LoadSpecimen(_) | Self::LoadAndSwitch(..) => false,
-            // Opening a document — a lab, a doc, a notebook, a System Modeler model —
+            // Opening a document — a doc, a notebook, a System Modeler model —
             // is navigation between FILES. No model need be loaded to read one, and
             // `OpenDoc` sitting in this group is the fix for 2026-08-31.
-            Self::OpenLab { .. }
-            | Self::OpenNotebook(_)
+            Self::OpenNotebook(_)
             | Self::OpenDoc(_)
             | Self::OpenSource(_)
             | Self::OpenInSystemModeler(_) => false,
@@ -553,8 +532,6 @@ impl HrwLink {
     /// is what makes "Doug clicked Station 3" legible at a glance.
     pub fn describe(&self) -> String {
         match self {
-            Self::OpenLab { lab, stop: None } => format!("lab/{lab}"),
-            Self::OpenLab { lab, stop: Some(s) } => format!("lab/{lab}/station/{s}"),
             Self::LoadSpecimen(name) => format!("load/{name}"),
             Self::SwitchStage(kind, None) => format!("stage/{}", kind.slug()),
             Self::SwitchStage(kind, Some(sub)) => {
@@ -668,16 +645,6 @@ pub fn parse_hrw_link(url: &str) -> Option<HrwLink> {
         ["breakpoint", name] if crate::matching_ledger::anchor_by_name(name).is_some() => {
             Some(HrwLink::ArmBreakpoint((*name).to_owned()))
         }
-        ["lab", name, "station", slug] if !name.is_empty() && !slug.is_empty() => {
-            Some(HrwLink::OpenLab {
-                lab: (*name).to_owned(),
-                stop: Some((*slug).to_owned()),
-            })
-        }
-        ["lab", name] if !name.is_empty() => Some(HrwLink::OpenLab {
-            lab: (*name).to_owned(),
-            stop: None,
-        }),
         ["stage", stage, view] => {
             let kind = StageKind::from_slug(stage)?;
             let sub = SubView::from_slug(kind, view)?;
@@ -712,7 +679,7 @@ pub fn parse_hrw_link(url: &str) -> Option<HrwLink> {
         // `fixture_lab_links_all_resolve` see the typo.
         ["window", name] => FloatingWindow::from_slug(name).map(HrwLink::OpenWindow),
         // **Rest-joined, because docs nest.** A notebook is a bare file name; a document
-        // may be `compiler-phases/the-chain-of-problems.md`, so the tail is rejoined
+        // may be `lectures/lecture-01-euler.md`, so the tail is rejoined
         // rather than matched as one segment. `bridge::resolve_doc` refuses `..`.
         ["doc", rest @ ..] if !rest.is_empty() => {
             let name = rest.join("/");
@@ -860,11 +827,46 @@ pub fn no_such_model(name: &str) -> String {
     )
 }
 
-/// What to say to a link to a lab, which HRW no longer shows (Doug, 2026-12-04).
-pub fn lab_not_shown(lab: &str) -> String {
-    format!(
-        "labs are no longer shown in HRW \u{2014} read `{lab}` in hrw/docs/fixture-labs/{lab}.md"
-    )
+/// Every `hrw://` URL in the text, in document order, duplicates included.
+///
+/// Split out of `extract_hrw_links` on 2026-09-03 so `node_link_check` (then
+/// `answer_check`) could track the current specimen across a document; since
+/// `node_link_check` went with the labs (2026-12-23) only the link tests use it. The rejection rules are the interesting part and
+/// they are not obvious, so they live here once rather than in both callers.
+#[cfg(test)]
+pub(crate) fn hrw_links_in_order(text: &str) -> Vec<String> {
+    let mut links = Vec::new();
+    for cap in text.match_indices("hrw://") {
+        let start = cap.0;
+        let rest = &text[start..];
+        // A backtick ends a URL too: `hrw://notebook/` written in a **code span** is
+        // prose *about* the verb, not a link. Without it the extractor captured the
+        // backtick as part of the name and registered a hook that could never fire —
+        // found 2026-07-30 by the fixture file-reference test, which duly reported a
+        // notebook named "`" as missing.
+        let end = rest
+            .find([')', ' ', '\n', '"', '>', '`'])
+            .unwrap_or(rest.len());
+        let url = &rest[..end];
+        // **A METAVARIABLE IS NOT A LINK.** `hrw://lab/<name>` and `hrw://src/<workspace
+        // path>` are prose *describing* the verb, and a bare `hrw://tour/` written in a
+        // sentence names nothing at all. Both extract as real URLs and fail the reference
+        // checkers — which at least fails loudly, but for a document that is correct.
+        //
+        // Bitten **three times**: twice on 2026-08-31 and again on 2026-09-01, when a
+        // sentence explaining the rename contained `hrw://tour/` and
+        // `lab_citations_name_a_real_lab_and_a_real_station` reported a lab named "".
+        // The `<` case is the placeholder; the trailing-slash case is the bare verb.
+        // An ellipsis is a placeholder for the same reason `<` is: `hrw://stage/
+        // Structural/Tree/node/…` in prose names no node. Added 2026-09-03, when
+        // the node-link checker reached the one in `matching.md` and correctly called it a
+        // path that resolves to nothing.
+        if url.contains('<') || url.contains('\u{2026}') || url.ends_with('/') {
+            continue;
+        }
+        links.push(url.to_owned());
+    }
+    links
 }
 
 /// **The link that seeks frame `index`** of an animated view, where `index` is
@@ -966,47 +968,6 @@ pub fn open_with_os(path: &Path) -> std::io::Result<()> {
         .arg(path)
         .spawn()
         .map(|_| ())
-}
-
-/// Every `hrw://` URL in the text, in document order, duplicates included.
-///
-/// Split out of `extract_hrw_links` on 2026-09-03 so `node_link_check` (then
-/// `answer_check`) could track the
-/// current specimen across a document. The rejection rules are the interesting part and
-/// they are not obvious, so they live here once rather than in both callers.
-pub(crate) fn hrw_links_in_order(text: &str) -> Vec<String> {
-    let mut links = Vec::new();
-    for cap in text.match_indices("hrw://") {
-        let start = cap.0;
-        let rest = &text[start..];
-        // A backtick ends a URL too: `hrw://notebook/` written in a **code span** is
-        // prose *about* the verb, not a link. Without it the extractor captured the
-        // backtick as part of the name and registered a hook that could never fire —
-        // found 2026-07-30 by the fixture file-reference test, which duly reported a
-        // notebook named "`" as missing.
-        let end = rest
-            .find([')', ' ', '\n', '"', '>', '`'])
-            .unwrap_or(rest.len());
-        let url = &rest[..end];
-        // **A METAVARIABLE IS NOT A LINK.** `hrw://lab/<name>` and `hrw://src/<workspace
-        // path>` are prose *describing* the verb, and a bare `hrw://tour/` written in a
-        // sentence names nothing at all. Both extract as real URLs and fail the reference
-        // checkers — which at least fails loudly, but for a document that is correct.
-        //
-        // Bitten **three times**: twice on 2026-08-31 and again on 2026-09-01, when a
-        // sentence explaining the rename contained `hrw://tour/` and
-        // `lab_citations_name_a_real_lab_and_a_real_station` reported a lab named "".
-        // The `<` case is the placeholder; the trailing-slash case is the bare verb.
-        // An ellipsis is a placeholder for the same reason `<` is: `hrw://stage/
-        // Structural/Tree/node/…` in prose names no node. Added 2026-09-03, when
-        // the node-link checker reached the one in `matching.md` and correctly called it a
-        // path that resolves to nothing.
-        if url.contains('<') || url.contains('\u{2026}') || url.ends_with('/') {
-            continue;
-        }
-        links.push(url.to_owned());
-    }
-    links
 }
 
 #[cfg(test)]

@@ -36,9 +36,3 @@ sweep that "found nothing because there was nothing there".
 
 `doc_citations::the_corpus_covers_every_feature_the_checkers_need` fails if this model ever stops
 exhibiting both, so the hole cannot quietly reopen.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.

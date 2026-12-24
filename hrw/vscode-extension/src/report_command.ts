@@ -67,7 +67,7 @@ export interface ItemsMessage {
     report_id: string | null;
     /** The variable the page was following when the set last changed, if any. */
     following?: string | null;
-    /** Where the items were gathered, when not a compilation report (a guide chapter). */
+    /** Where the items were gathered, when not a compilation report (the guide wrote it; nothing does since it went on 2026-12-23). */
     from?: string | null;
     items: ReportItem[];
 }
@@ -154,20 +154,6 @@ export function openAck(seq: number, error?: string): Record<string, unknown> {
     return error === undefined ? { seq, opened: true } : { seq, opened: false, error };
 }
 
-/** A guide page asks for an example's report: the page's path, or `undefined`. */
-export function openPageRequest(message: unknown): string | undefined {
-    const m = message as { kind?: unknown; page?: unknown } | null;
-    return m && m.kind === 'open-page' && typeof m.page === 'string' && m.page ? m.page : undefined;
-}
-
-/** A guide page asks to open code: the file and 1-based line, or `undefined`. */
-export function openCodeRequest(message: unknown): { path: string; line: number } | undefined {
-    const m = message as { kind?: unknown; path?: unknown; line?: unknown } | null;
-    if (!m || m.kind !== 'open-code' || typeof m.path !== 'string' || !m.path) { return undefined; }
-    const line = typeof m.line === 'number' && Number.isInteger(m.line) && m.line >= 1 ? m.line : 1;
-    return { path: m.path, line };
-}
-
 /**
  * The page's HTML with a marker naming its own file, so the page can record it as its
  * webview state (`vscode.setState`, in `GATHER_JS`) and VS Code can hand it back after a
@@ -188,7 +174,7 @@ export function restoredPage(state: unknown): string | undefined {
 
 /**
  * The bridge directory a page lives under: its nearest ancestor named `.hrw-bridge`.
- * Reports and guide pages are all written beneath it, and a restored tab needs it to
+ * Report pages are all written beneath it, and a restored tab needs it to
  * write gathered items where the hook reads them.
  */
 export function bridgeDirOf(page: string): string | undefined {
@@ -198,36 +184,6 @@ export function bridgeDirOf(page: string): string | undefined {
         dir = path.dirname(dir);
     }
     return undefined;
-}
-
-// ---- The guide (`hrw/src/guide.rs`) ----
-
-/** Where the guide's chapters are written, relative to the repository root. */
-export const GUIDE_DIR = path.join('hrw', 'docs', 'guide');
-
-/** The chapter a file is, by its stem, if it is a `.md` directly in the guide's folder. */
-export function guideChapterStem(repoRoot: string, file: string): string | undefined {
-    const dir = path.resolve(repoRoot, GUIDE_DIR);
-    if (path.dirname(path.resolve(file)) !== dir || path.extname(file).toLowerCase() !== '.md') {
-        return undefined;
-    }
-    return path.basename(file, path.extname(file));
-}
-
-/** A chapter's title: its first `# ` heading, or its stem when it has none. */
-export function chapterTitle(markdown: string, stem: string): string {
-    const heading = markdown.split('\n').find(line => line.startsWith('# '));
-    return heading ? heading.slice(2).trim() : stem;
-}
-
-/** The page `hrw --guide <stem>` writes. */
-export function guidePagePath(repoRoot: string, stem: string): string {
-    return path.join(repoRoot, 'hrw', '.hrw-bridge', 'guide', `${stem}.html`);
-}
-
-/** The cargo command line that builds one chapter (and its examples' reports). */
-export function cargoGuideArgs(stem: string): string[] {
-    return ['run', '-q', '-p', 'hrw', '--', '--guide', stem];
 }
 
 /** Only Modelica files have a model to report on. */

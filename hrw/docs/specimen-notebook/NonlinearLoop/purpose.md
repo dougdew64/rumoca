@@ -15,9 +15,3 @@ the loop variable (`command * command`, not `command`).
 Authored to isolate a point that is easy to state and easy to forget: **structural analysis is
 blind to nonlinearity.** The incidence matrix asks only *which* unknowns appear in an equation,
 never how — so this and the linear loop have identical matching, BLT and tearing.
-
-## Where it has been used
-
-*No recorded question yet.* When one is answered using this specimen, add a line here linking to
-its entry — the entry itself lives in [`question-ledger.md`](../../question-ledger.md), **not**
-here. One place to append, or the copy that gets forgotten becomes the one someone trusts.
