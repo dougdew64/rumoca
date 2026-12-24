@@ -3220,6 +3220,54 @@ neither comes from Claude's recall. A cross-level explanation is only as good as
 and it is the most persuasive kind, so it is the one that most needs the check (charter
 Decisions 7 and 21). Shapes the HCF work of #101, after the 0.11.1 rebase.
 
+## 104. A report that works for someone else — RAISED 2026-12-24 by Doug
+
+Doug asked whether a friend with Rumoca v0.11.1, this extension and Claude Code could open an
+exported report and have his experience. Not today: the extension opens only pages written on its
+own machine (no command opens a received `.html`); its repository must hold `hrw/`; the code links
+and breakpoints name lines in the fork's instrumented crates, which differ from upstream's (line
+417 of `rumoca-phase-parse/src/lib.rs` is not upstream's 417); a breakpoint stops only under a
+debugged HRW running the model, whose folder (HCF) the friend lacks; and the **+** tray reaches
+Claude only through this repository's hook.
+
+**What it would take:** an *Open report file* command; the page recording the commit it was
+written at, its links resolved against the open checkout, and a warning when that checkout is not
+that commit; and the model's files carried with the page or named as missing. A shared page that
+quietly links the wrong lines would teach its reader something false, so the commit check is the
+part that cannot be left out. Serves #105 if that goes ahead.
+
+## 105. A book installed in VS Code: calculus in context, powered by Rumoca — RAISED 2026-12-24 by Doug
+
+*"I'm trying to figure out how to leverage what we've built to create something better than
+'Calculus in Context'. I'm envisioning something like a book which can be installed in VS Code.
+The book would provide the context (e.g. the Chernobyl disaster) for learning calculus, powered by
+Rumoca."* A vision, not a plan: recorded so it is not lost, and outside HRW's scope (charter §2),
+so it would be a project of its own, as HCF is. Doug: *"merely some idle musing."*
+
+**The line worth keeping: Claude Code as the tutor is what *Calculus in Context* never had.** That
+book builds calculus from models (an epidemic) that the reader steps through numerically; a reader
+stuck on a step had the page and nothing else. A book in VS Code has the conversation beside it,
+which is HRW's own discovery (charter Decision 20: the conversation is the center).
+
+**Most of it exists, in HCF rather than HRW.** HCF is already the accident in Modelica models,
+narrated simulations and sourced chapter pages. A book is HCF plus a reader that runs the models,
+the calculus brought forward as the subject, and the tutor. HRW would lend machinery, not content:
+walks (stops whose prose is checked against the run), plots with the system's events on the time
+axis, pages inside VS Code, the conversation. Rumoca's stages would not appear: to a calculus
+reader Rumoca is the engine, not the subject.
+
+**The calculus the night carries**, each already in Night: the derivative as the power's rate of
+change, and why positive feedback makes it exponential; the reactor period as the exponential's
+time constant; the energy deposited as the integral of power; power, steam and reactivity as
+coupled equations; the solver's step collapsing near 01:23:43 as why Euler's method fails on stiff
+growth; the six disputed scram values as how far a conclusion depends on its inputs.
+
+**The hard parts:** installation (HRW is built from a fork's source; a reader needs a packaged
+engine, upstream's released builds or a WebAssembly build in the page, not checked); the book must
+stand without the tutor, which needs an account; and accuracy at scale, every claim checked against
+its source (HCF's "verify, never recite", the walk checker). **Timing:** outside Doug's sequence
+and beside the VVUQ destination; recorded, not started. #104 is the step that serves both.
+
 ---
 
 # Delivered and closed
