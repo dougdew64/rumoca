@@ -1,0 +1,64 @@
+{
+  "title": "FirstOrder: how the solver finds its step size",
+  "question": "The solver starts with a very small step and grows it to one about a thousand times larger, on a curve with no events. What sets the first step, what lets the step grow, and what stops it growing?",
+  "prerequisites": [
+    {
+      "concept": "A first-order equation in Modelica, and der()",
+      "why": "The model of this walk is this kind of equation. Every stop assumes you can read it.",
+      "read": "modelica-by-example-equations"
+    },
+    {
+      "concept": "Solving a linear first-order differential equation by hand",
+      "why": "Stop 1 states the exact solution, x = 1 − e^(−t), and stop 6 compares the run with it. Neither derives it.",
+      "read": "pauls-notes-linear-equations"
+    },
+    {
+      "concept": "Backward differentiation formulas (BDF)",
+      "why": "The solver is a BDF method. Stops 4 to 6 are about how it chooses its step and do not explain the formulas.",
+      "read": "heath-bdf"
+    },
+    {
+      "concept": "The order of a BDF method, and why there are several",
+      "why": "Stop 5 is about the solver raising its order from 1 to 5.",
+      "read": "wikipedia-bdf"
+    }
+  ],
+  "stops": [
+    {
+      "stage": "simulation",
+      "plot": { "show": ["x"], "from": "start", "to": "end" },
+      "text": "**The whole run.** x starts at {{at(x, start)}} and climbs towards 1, more and more slowly. At t = 1 it is {{at(x, 1):.4}}, and at t = {{end}} it is {{at(x, end):.4}}. Rumoca entered Event Mode {{event_count}} times, so nothing interrupts the integration.\n\nNow look at the solver diagnostics below the curve. The first step is {{at(solver.h, start)}} s and the largest is {{max(solver.h)}} s, a ratio of {{max(solver.h) / at(solver.h, start):.0}}. The step does not grow smoothly: it climbs a staircase.\n\n**Before the next stop:** the curve is smooth everywhere. What did the solver know about it when it chose that tiny first step?",
+      "why": "The model is one equation, [[src: der(x) = 1 - x]]. With x(0) = 0 its exact solution is x = 1 − e^(−t), so this run can be checked against a closed form, which the last stop does.\n\nThe plotted points are not the solver's steps. For each output time inside a step, Rumoca's [[hrw://src/crates/rumoca-solver-diffsol/src/me_integrator.rs#sample | sample]] evaluates the solver's interpolating polynomial, which is built from its recent steps. That is why the curve looks smooth even where the steps are long."
+    },
+    {
+      "stage": "solve_lowering",
+      "path": ["continuous", "derivative_rhs", "nodes", 0, "ScalarPrograms", "programs", 0],
+      "text": "**What the solver was given.** This is the model's equation as the solver sees it: a program of four instructions. Load the constant 1, load entry 0 of y (which is x), subtract, and store the result as the output. It computes 1 − x, the right-hand side of [[src: der(x) = 1 - x]].\n\nThe solver can ask this program for the slope at any x. It is never given the formula 1 − e^(−t), or told that the curve flattens out.\n\n**Before the next stop:** the program gives the slope at a given x. Which x does the run begin from?",
+      "why": "The compile had little to do. [[hrw://stage/Structural/node/matching | Matching]] paired the one equation with the one unknown, `der(x)`. [[hrw://stage/IndexReduction/node/outcome | Index reduction]] found the system already index-1 and rebuilt nothing. x is the only state, and there are no algebraic variables to solve for.\n\nThe [[hrw://stage/SolveLowering/node/events.root_conditions | root conditions]] are empty too: the model has nothing that could cause an event. An event can make the solver throw away its history and choose a first step again. Without one, the staircase in this run comes from the solver alone."
+    },
+    {
+      "stage": "dae",
+      "path": ["storage", "variables", 0],
+      "text": "**Where the run begins.** The model gives no initial value: [[src: Real x;]] is the whole declaration. Yet the run begins at x = {{at(x, start)}}.\n\nIn this DAE variable, `start` is 0. That is not the value but an index into the DAE's list of expressions, and [[hrw://stage/Dae/node/storage.expressions.nodes[0] | expression 0]] is the literal 0.0. The `fixed` field is null: nothing in the model says that x must start there.\n\n**Before the next stop:** x starts at exactly zero. That turns out to matter to the first step.",
+      "why": "In Modelica every `Real` has a `start` attribute, and its default is 0 (Modelica Specification, chapter 4, the predefined type Real). For a state that is not `fixed`, `start` is a guess, not a condition.\n\nThis model has no initial equation either, so [[hrw://stage/Initialization | Initialization]] had no row to solve, and nothing moved x away from the guess. A different start value would give a different curve, x = 1 + (x₀ − 1) e^(−t), which also approaches 1."
+    },
+    {
+      "stage": "simulation",
+      "plot": { "show": ["x"], "from": "start", "to": "0.02" },
+      "text": "**The first step.** It is {{at(solver.h, start)}} s. Over this window x is almost a straight line, and a much longer step would have looked harmless.\n\nThe solver has no history yet. It has x and its slope at t = 0, and it can ask for the slope at a point just ahead. From those and the tolerance it makes a cautious guess.\n\nThen it corrects the guess upwards. By t = 0.02 the step is already {{at(solver.h, 0.02)}} s.\n\n**Before the next stop:** look at the step sizes in this window. Each time the size changes, by what factor does it change?",
+      "why": "Rumoca sets this up in [[hrw://src/crates/rumoca-solver-diffsol/src/me_integrator.rs#initial_state | initial_state]], which calls `set_step_size` in diffsol, the solver library it uses (`ode_solver/state.rs`). That function computes two candidates and takes the smaller.\n\nBoth measure sizes in units of the allowed error, atol + rtol·|x|. This model declares no tolerance, so both numbers are the default in [[hrw://src/crates/rumoca-solver/src/solver.rs#SimOptions | SimOptions]], 10⁻⁶.\n\n- **From x itself.** Normally this is a hundredth of |x| / |der(x)|, times 100. Here x is 0, so that ratio says nothing, and the code substitutes 10⁻⁶. Times 100, that is 10⁻⁴ s.\n- **From the slope.** √(0.01 / d), where d is the larger of the slope and its rate of change, in units of the allowed error. At x = 0 the slope is 1, so d is 1 / 10⁻⁶ = 10⁶, and the candidate is √(10⁻⁸) = 10⁻⁴ s.\n\nThe two agree in this run, which is a coincidence of this model's numbers and the default tolerance. I worked them out by hand from the code; the run records only the step that resulted."
+    },
+    {
+      "stage": "simulation",
+      "plot": { "show": ["x"], "from": "start", "to": "first(solver.h > 0.0768) + 0.1" },
+      "text": "**The staircase.** Every rise on it is a doubling. Count how many steps are taken at each size before the next doubling:\n\n- {{at(solver.h, start)}} s: {{(first(solver.h > 0.00015) - start) / at(solver.h, start):.0}} steps\n- {{at(solver.h, 0.001)}} s: {{(first(solver.h > 0.0006) - first(solver.h > 0.0003)) / at(solver.h, 0.001):.0}} steps\n- {{at(solver.h, 0.015)}} s: {{(first(solver.h > 0.0048) - first(solver.h > 0.0024)) / at(solver.h, 0.015):.0}} steps\n- {{at(solver.h, 0.08)}} s: {{(first(solver.h > 0.0192) - first(solver.h > 0.0096)) / at(solver.h, 0.08):.0}} steps\n- {{at(solver.h, 0.4)}} s: {{(first(solver.h > 0.0768) - first(solver.h > 0.0384)) / at(solver.h, 0.4):.0}} steps\n\nThose are five of the sizes, one for each BDF order from 1 to 5. The count is always the order plus one.\n\n**Before the next stop:** the last doubling is at t = {{first(solver.h > 0.0768):.4}} s. Why does it stop there?",
+      "why": "The rule is in diffsol's `step` (`ode_solver/bdf.rs`). After k + 1 equal steps at order k, it estimates the error it would make at order k − 1, k and k + 1. It picks the order that allows the longest step, and scales the step to suit.\n\nTwo limits turn that into a staircase. The growth factor is capped at 2. And if the order stays the same, any growth below 2 is ignored. So at an unchanged order the step either doubles or does not grow.\n\nA higher order did not win at every test, but the order did climb to the highest. Why? My reasoning: the error of an order-k formula goes as h^(k+1) times the (k+1)-th derivative of x. Every derivative of 1 − e^(−t) has the same size, e^(−t). So while h is small, each extra order multiplies the error by a small number.\n\n**One thing to know when reading the order plot:** each rise in order is drawn one step early. Rumoca's [[hrw://src/crates/rumoca-solver-diffsol/src/me_integrator.rs#advance | advance]] asks the solver for its order after the step has finished, when the solver may already have chosen the order for the next one. The first step drawn at order 2, at t = {{first(solver.order >= 2)}} s, was computed at order 1."
+    },
+    {
+      "stage": "simulation",
+      "plot": { "show": ["x"], "from": "first(solver.h > 0.0384)", "to": "end" },
+      "text": "**The top of the staircase.** From t = {{first(solver.h > 0.0768):.4}} s the step stays at {{max(solver.h)}} s for {{(first(solver.h < 0.05, after 1) - first(solver.h > 0.0768)) / max(solver.h):.0}} steps. The order is {{at(solver.order, 1)}}, the highest this solver has.\n\nThe last step is only {{at(solver.h, end)}} s. That one is not about accuracy: a full step from t = {{first(solver.h < 0.05, after 1):.4}} s would have passed the stop time, so the solver cut it to land on t = {{end}}.\n\n**How good is the result?** Subtract the exact 1 − e^(−t) from the run:\n\n- t = 0.5: {{(at(x, 0.5) - 0.3934693402873666) * 1e7:.1}} × 10⁻⁷\n- t = 1: {{(at(x, 1) - 0.6321205588285577) * 1e7:.1}} × 10⁻⁷\n- t = 2: {{(at(x, 2) - 0.8646647167633873) * 1e7:.1}} × 10⁻⁷\n\nThe first is before the last doubling, the other two after it.",
+      "why": "At order 5 the solver has no higher order to move to, so only a longer step is left. Once it has taken order + 1 steps at this size, it tests for a longer one after every step. The size stayed the same until the final cut, so the test did not allow a full doubling, and by the rule at the previous stop anything less is ignored. The run does not record the estimates themselves.\n\nSo, apart from the final cut, three things set the step in this run: a cautious guess at the start; then a cap of 2 on each increase, with a wait of order + 1 steps between increases; and, after the last doubling, the error estimate measured against the tolerance.\n\nThe tolerance limits the error the solver estimates **in each step**, not the total error of the run. Here the total also stayed below 10⁻⁶ at the three times above. I would expect this equation to help: two solutions that start apart approach each other as e^(−t), so an early error fades."
+    }
+  ]
+}
