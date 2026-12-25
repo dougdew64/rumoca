@@ -216,6 +216,13 @@ one when it carries the subject in a good order, ideally one with examples he ca
 HRW and the conversation make following it active. The walk-side lesson is in
 [`walk-writing.md`](walk-writing.md), *What the first Before you start taught*.
 
+**And it anchors everything in this conversation** *(Doug, the same day)*: *"as much as possible,
+I need to continue having this conversation anchor my entire learning effort. I have begun to
+develop an instinct for integrating everything with this conversation."* It is charter Decision
+20 seen from his side. **So when a learning activity starts, bring it into this workspace**,
+where Claude can read it: his practice models went into `hrw/practice/` for that reason, after
+Claude had advised a folder outside the repository. Default to inside; say only what it costs.
+
 **Claude cannot tell whether prose lands.** Facts are checkable — links, citations, control
 characters. Whether an explanation *teaches* is Doug's judgement, which is why the README
 value case is joint work (`../DECISIONS.md`, 2026-08-01).
