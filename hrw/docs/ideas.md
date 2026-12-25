@@ -3285,16 +3285,28 @@ sets the controller's inputs from the plant, reads its command, applies it with 
 the plant and calls `fmi3DoStep`. It compiles to WebAssembly only because it runs in a browser,
 against Rumoca 0.10.4.
 
-**Natively it is simpler.** Rumoca 0.11.1 has a native stepping session,
-`rumoca_sim::SimulationSession` (`set_input`, `step`, `advance_to`, `get`, `time`), so the master
-is Rust and the C++ exposes `extern "C"` FMI-named functions, linked with the `cc` crate or loaded
-from an FMU's shared library. No scratch buffer, no single static instance.
+**Natively there are two routes, and the second is Rumoca's own** *(corrected 2026-12-25: this
+first named only route 1, as if Rumoca had no coupling of its own)*.
+
+| | 1. FMI style, as robot-risk-lab | 2. Rumoca's lockstep coupling |
+|---|---|---|
+| Who runs the loop | a master we write in Rust, around `rumoca_sim::SimulationSession` (`set_input`, `step`, `advance_to`, `get`, `time`) | Rumoca's scheduled simulation, `rumoca sim --config <rumoca-scenario.toml>` (`rumoca-sim/src/scheduled_sim/`) |
+| What the C++ controller is | a library exporting `extern "C"` FMI-named functions, linked with the `cc` crate or loaded from an FMU's shared library | its own process (`[external_interface] command`), speaking UDP (`[transport.udp]`) with FlatBuffers messages routed to model variables (`[schema]`, `[send]`, `[receive]`) |
+| Pacing | the master's communication step | `mode = "lockstep"` (the default when coupled: wait for each controller packet before stepping), `realtime` or `as_fast_as_possible`; `steps_per_packet` and `[lockstep]` rates for a slow controller over a faster plant |
+| The practice it matches | automotive and FMI, closer to Doug's Caterpillar work | robotics and flight-controller SIL (the docs' example routes motors in and a gyro out) |
+
+Route 2 is documented in Rumoca's user guide (`docs/user-guide/src/simulation/scenario-tomls.md`).
+It has a third relative, `rumoca sim --serve-stdio`, a line-per-command JSON protocol over the
+session (`rumoca-sim/src/session_protocol.rs`). **Route 2 suits HRW's purpose better**: it is a
+coupling Rumoca provides, so learning it is learning Rumoca, where route 1 is learning a loop we
+built around it.
 
 **Where it lives: a run HRW observes, not a feature of the window.** A co-simulated run is a
 different run from the one preparation HRW's tabs show, so under *every tab observes the run that
-simulates* the master is shared Rust (likely on HCF's side, whose subject the controller is), and
-HRW learns to observe that run, with a test proving it does. **Unchecked:** whether
-`SimulationSession` integrates the same preparation HRW's tabs show, and whether 0.11.1 still
+simulates* HRW learns to observe that run, with a test proving it does; on route 1 the master is
+shared Rust (likely on HCF's side, whose subject the controller is). **Unchecked:** route 2 has
+been read, not run, and no committed example in this repository couples to an external process;
+whether either route integrates the same preparation HRW's tabs show; and whether 0.11.1 still
 accepts inputs only at the top level (0.10.4 did; robot-risk-lab added a top-level input per
 command).
 
@@ -3305,8 +3317,9 @@ story. The cost is sourcing: INSAG-7 describes what the regulators did, probably
 algorithms, and under HCF's rules every part of the controller needs a source or a label saying it
 is assumed.
 
-**Scope: settled by charter v1.29** (2026-12-25), which puts co-simulation with Rumoca as a
-participant in scope, SIL now and HIL once there is hardware, with controller code in C or C++.
+**Scope: settled by charter v1.29 and v1.30** (2026-12-25), which put co-simulation with Rumoca
+as a participant in scope, through FMI or Rumoca's own lockstep coupling, SIL now and HIL once
+there is hardware, with controller code in C or C++.
 **Timing:** learning simulation (the sequence's step 3) or later. Doug is learning Parse; recorded,
 not started.
 
