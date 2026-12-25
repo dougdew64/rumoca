@@ -99,15 +99,19 @@ paragraph was written about.
 systems programming deeply — threads, memory, build systems — so the gap is never concepts,
 it is **idiom**.
 
-**So translate, do not teach from zero — and TRANSLATE INTO CONTEMPORARY C++, NOT JAVA**
-*(2026-09-20)*. He is ramping up on C++17/20/23 and no longer writes Java, so modern C++ is the
-closer target, and **the goal is reading Rust, not writing it.** The mappings, each tagged with the
-C++ standard it arrived in and the one place the translation is loose, live in
-[`rust-for-cpp-readers.md`](rust-for-cpp-readers.md) — **that file is their one home; do not
-rebuild a table here.** The shape of it: `Option` ≈ `std::optional`, `Result` ≈ `std::expected`,
-a data-carrying `enum` ≈ `std::variant`, static traits ≈ **concepts**, `dyn` ≈ `virtual`.
-**Lifetimes have no analogue and are the one genuinely new thing.** For GPUI, the window's
-UI since 2026-12-10, the top of `gpui/src/window.rs` explains it for a reader who knows Qt.
+**COMPARE WITH RUST, NOT C++** *(Doug, 2026-12-24)*: *"I get that because I am a former C++
+developer that you are attempting to help me by providing comparisons with C++. But, I would
+rather that we instead be forward looking and compare to Rust if possible."* So when a concept
+wants an analogy, whether a parser's rule, a solver's state or a Modelica construct, it is a Rust
+one: a grammar rule's alternatives as an `enum`'s variants, a parse that may fail as a `Result`.
+Explain the Rust itself in Rust's terms, and point at *The Rust Programming Language* where a
+reading helps (`src/prerequisites.json` has its chapters on structs and enums). **The goal is
+reading Rust**, now with Rust as the frame rather than a translation of it.
+
+*(From 2026-09-20 to 2026-12-24 the rule was the opposite: translate Rust into contemporary
+C++, with the mappings in [`rust-for-cpp-readers.md`](rust-for-cpp-readers.md), which stays as a
+reference for a Rust idiom that resists a Rust-only explanation, never as the default. For GPUI,
+the top of `gpui/src/window.rs` explains it for a reader who knows Qt.)*
 
 *(This said `trait` → "a Java interface" and contrasted egui with "Swing/Qt" until 2026-11-07 —
 seven weeks after `CLAUDE.md` and `rust-for-cpp-readers.md` moved to C++, so two files on the

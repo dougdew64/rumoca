@@ -23,7 +23,7 @@ and curves it says matter, and give a stop a **story**: what the modelled system
 from the project, beside `text`'s account of what Rumoca did. The pairing is the point: the reader
 can ask whether a feature of the run is the system's physics or the solver's doing.
 
-The reader is Doug: decades of C/C++, built a DAE export and a generated C solver for HIL rigs, so
+The reader is Doug: decades of C/C++, now learning Rust (compare with Rust, never C++), built a DAE export and a generated C solver for HIL rigs, so
 DAEs, integration and code generation are reminders; matching, BLT, tearing and index reduction
 are newer to him. Name the textbook algorithm and the Modelica Specification section where one
 applies. Plain sentences, one idea each.
@@ -145,10 +145,10 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 - `prerequisites` (every walk lists them; *The method*, step 0) are what the walk builds on,
   drawn as *Before you start* under the question: each `{ "concept": "…", "why": "…",
   "read": "<id>" }`. **`read` is an id from HRW's list of verified readings,
-  `src/prerequisites.json`, and nothing else**: an id not on it refuses the walk. Leave `read`
-  out where the list has nothing for the concept; the walk then says *no reading on HRW's list
-  yet*, which tells Claude to find one, verify it, and add it. Never put a book, chapter or URL
-  in the walk yourself.
+  `src/prerequisites.json`, and nothing else**: an id not on it refuses the walk. **A concept
+  with no reading on the list is not listed**: the walk explains it, at the stop that first
+  needs it (*The method*, step 0). Never put a book, chapter or URL in the walk yourself. (An
+  item without `read`, drawn as *no reading on HRW's list yet*, is from before that rule.)
 - **No `t_end`.** The walk is about the run in `report.json`.
 - `text` is what to look at; `why` is the mathematics behind it, shown beneath, open.
 - `story` (optional) is what the system is doing, from the model's project, shown above `text`
@@ -168,6 +168,17 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
    already knows. This fixes the walk's floor: what is below it is linked, not explained,
    and what is above it is the walk's, or is left to his questions. Say in each `why` which
    stops need it.
+
+   **The readings teach what is general; the walk teaches what no reading can** (Doug,
+   2026-12-24: *"if a concept is discussed in a book, web page or other such resource, then it
+   should be sufficient to merely reference that concept in the 'Before you start' section … If
+   you cannot identify and link such a resource, then you should explain the concept in the
+   walk. In general, the walks should attempt to provide the scenario, model, simulation and
+   Rumoca details which will not be available in the resources"*). So test each paragraph: could
+   a book say this? Then it is a prerequisite, named and linked, and the walk does not teach it.
+   Only this scenario, this model, this run or Rumoca's code can say it? Then it is the walk's.
+   A concept no reading on the list covers is explained in the walk, briefly, where it is first
+   needed.
 1. **Read the model's project, if it has one, then the run's summary, then the source.** The
    project says which variables and moments the model is for; choose among those first. Then
    find what is *interesting to the mathematics*:
@@ -268,8 +279,10 @@ Rules particular to a stage walk:
   comes from the source in this checkout: never from a function's name, a comment's promise, or
   memory of how compilers usually work. Where you reason beyond what you read, say so.
 - **Name the textbook concept once, where it first appears** (for Parse: token, lexer, grammar,
-  LL(k), recursive descent, abstract syntax tree, error recovery), with a contemporary C++
-  analogue where one helps. These are introductions for Doug, not reminders.
+  LL(k), recursive descent, abstract syntax tree, error recovery). One with a reading is named,
+  not taught: its reading is in *Before you start* (step 0). One with no reading is explained,
+  with a **Rust** analogue where one helps, never a C++ one (Doug, 2026-12-24: *"I would rather
+  that we instead be forward looking and compare to Rust if possible."*).
 - **Past tense for what happened on this compile; present for how the code works.** *"Parse made
   one `StoredDefinition` for Night.mo"*, but *"`update_document` returns early when the text is
   unchanged"*.

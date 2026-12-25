@@ -51,12 +51,11 @@ how he learns, which nothing else in this repository carries. The short form:
   scenario selection and coverage (ISO 34502), acceptance criteria, the safety case (UL 4600) —
   and the programme carries it, with the standards for **robots** (ISO 10218, ISO/TS 15066,
   ANSI/A3 R15.08) beside the automotive ones. Cite standards from that roster, not from here.
-- **Decades of C/C++/Java, new to Rust and GPUI — and TRANSLATE TO CONTEMPORARY C++, not Java**
-  *(2026-09-20; he is ramping up on C++17/20/23 and no longer writes Java)*. The gap is *idiom*,
-  not concepts, and modern C++ is the closer target: `Option` ≈ `std::optional`, `Result` ≈
-  `std::expected`, data-carrying `enum` ≈ `std::variant`, static traits ≈ **concepts**, `dyn`
-  ≈ `virtual`, iterator chains ≈ **ranges**, ownership ≈ RAII + move with the compiler
-  enforcing it. **Lifetimes have no analogue and are the one genuinely new thing.**
+- **Decades of C/C++/Java, new to Rust and GPUI — and COMPARE WITH RUST, NOT C++** *(Doug,
+  2026-12-24: "be forward looking and compare to Rust if possible")*. An analogy for a concept is
+  a Rust one (a rule's alternatives as an `enum`, a parse that may fail as a `Result`); C++
+  mappings (`rust-for-cpp-readers.md`) are a last resort, not the default. The rule and its
+  history: `docs/working-with-doug.md`, *The background he brings*.
 - **BUT NOT NEW TO COMPILERS' BACK HALF — he built one** *(2026-09-19)*. At Caterpillar he
   shipped **DAE export + a generated C solver + a Simulation S-Function for dSPACE HIL rigs**,
   still in production after fifteen years. **So "frame compiler concepts as introductions" is
