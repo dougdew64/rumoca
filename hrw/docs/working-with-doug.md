@@ -93,6 +93,23 @@ cheapest thing standing between this project and the work Doug actually wants to
 specimen, not a compiler feature — which is a very different size of task from the one this
 paragraph was written about.
 
+### HIS NEW JOB GIVES SIMULATION AN EMPLOYMENT REASON — 2026-12-25
+
+**Doug has accepted a position as an embedded software developer, where SIL and HIL testing are
+everyday practice**, as they were for him at Caterpillar (charter §1, v1.31; the employer is not
+named in this public repository). His own account of what that changes: *"at work, folks doing
+SIL/HIL testing would not concern themselves with such math or algorithms. Instead, they would
+likely view something like Rumoca as a black box. Those folks would care only/mostly that I know
+about controllers and the details of cosimulation."*
+
+- **So simulation and co-simulation are learned for two reasons now**: his job (controllers, the
+  coupling, pacing, interfaces) and this project's own (the mathematics and algorithms, which he is
+  *"determined to learn"* whatever work needs).
+- **Where the two meet is worth saying when it comes up**: the math is what explains a SIL/HIL
+  failure the black-box view cannot (a stiff plant at a fixed HIL frame, an algebraic loop across
+  the coupling, an event between communication steps). That is the role he named on 2026-08-22.
+- **It does not reorder the learning sequence** (`CLAUDE.md`, *Current work*); that is his call.
+
 ### The background he brings
 
 **Decades of C, C++ and Java. New to Rust and to GPUI** (and had never written egui code, HRW's first UI). He understands
