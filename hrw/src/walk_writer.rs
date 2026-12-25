@@ -15,7 +15,8 @@
 //!   ([`crate::bridge::WALKS_DIR`]; a model walk's, `<Model>-model-<key>/`; `<project>` is the
 //!   model's project's short name, or `plain`), committed: `walk.json`; `source.mo`, the
 //!   model's text it was written for; `job.json`, what it is about (model, kind, key, stop
-//!   time); and `done.json`, that it passed the review and the check;
+//!   time); `done.json`, that it passed the review and the check; and `usage.json`, the
+//!   tokens and Claude Code's cost estimate of each pass ([`USAGE_FILE`]);
 //! - **the job folder**, `.hrw-bridge/walks/written/<Model>-<key>/`, gitignored: the same
 //!   files while the walk is written, and `report.json` (the report's data, run included:
 //!   the one source the walk is written from and checked against), `walk.draft.json` (the
@@ -359,7 +360,7 @@ impl Job {
             std::fs::remove_dir_all(&to).map_err(|e| format!("clear {}: {e}", to.display()))?;
         }
         std::fs::create_dir_all(&to).map_err(|e| format!("create {}: {e}", to.display()))?;
-        for name in ["walk.json", "source.mo", "done.json"] {
+        for name in ["walk.json", "source.mo", "done.json", USAGE_FILE] {
             let from = self.dir.join(name);
             if from.is_file() {
                 std::fs::copy(&from, to.join(name)).map_err(|e| format!("publish {name}: {e}"))?;
@@ -860,6 +861,9 @@ impl Pass {
                     .current_dir(hrw)
                     .arg("-p")
                     .arg(self.prompt(job, checker))
+                    // JSON, so the pass's token usage and cost are recorded (`record_usage`).
+                    .arg("--output-format")
+                    .arg("json")
                     .arg("--permission-mode")
                     .arg("dontAsk")
                     .arg("--add-dir")
@@ -984,6 +988,8 @@ fn run_pass(pass: Pass, job: &Job, writer: &Writer, checker: &Path) -> Result<()
             Err(e) => return Err(format!("the {} pass: {e}", pass.name())),
         }
     };
+    // Recorded whether or not the pass succeeded: a failed pass was paid for too.
+    record_usage(pass, &job.dir, &log_file);
     if !status.success() {
         return Err(format!(
             "the {} pass failed ({status}); its log: {}",
@@ -998,6 +1004,96 @@ fn run_pass(pass: Pass, job: &Job, writer: &Writer, checker: &Path) -> Result<()
             log_file.display()
         )
     })
+}
+
+/// The file in a walk's folder that records what writing it used, pass by pass.
+pub const USAGE_FILE: &str = "usage.json";
+
+/// **Record what a pass used** (Doug, 2026-12-25: a walk takes minutes, so what does it
+/// cost?). Claude Code's `--output-format json` ends a headless run with one JSON object: the
+/// reply (`result`), the tokens (`usage`), its own cost estimate at list price
+/// (`total_cost_usd`), turns and time. The reply goes back into `<pass>.log`, as plain text,
+/// and the rest into the folder's [`USAGE_FILE`] under the pass's name, beside any other
+/// pass's. A log that is not that object (a stand-in writer, a crash) is left as it is.
+fn record_usage(pass: Pass, dir: &Path, log_file: &Path) {
+    let Ok(text) = std::fs::read_to_string(log_file) else {
+        return;
+    };
+    let Ok(run) = serde_json::from_str::<serde_json::Value>(text.trim()) else {
+        return;
+    };
+    if run["type"] != "result" {
+        return;
+    }
+    if let Some(reply) = run["result"].as_str() {
+        let _ = std::fs::write(log_file, format!("{reply}\n"));
+    }
+    let usage = &run["usage"];
+    let model = run["modelUsage"]
+        .as_object()
+        .map(|models| models.keys().cloned().collect::<Vec<_>>().join(", "));
+    let entry = serde_json::json!({
+        "input_tokens": usage["input_tokens"],
+        "cache_creation_input_tokens": usage["cache_creation_input_tokens"],
+        "cache_read_input_tokens": usage["cache_read_input_tokens"],
+        "output_tokens": usage["output_tokens"],
+        "total_cost_usd": run["total_cost_usd"],
+        "num_turns": run["num_turns"],
+        "duration_ms": run["duration_ms"],
+        "model": model,
+    });
+    let file = dir.join(USAGE_FILE);
+    let mut all: serde_json::Value = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .filter(serde_json::Value::is_object)
+        .unwrap_or_else(|| serde_json::json!({}));
+    all[pass.name()] = entry;
+    let _ = std::fs::write(
+        &file,
+        serde_json::to_string_pretty(&all).unwrap_or_default(),
+    );
+}
+
+/// **What writing the walk in `dir` used**, in one sentence for the status line: tokens in
+/// (how many of them cheaper cached reads) and out, over its passes, and Claude Code's cost
+/// estimate at list price, which is not what a subscription is charged. `None` when nothing
+/// was recorded (a walk written before 2026-12-25, or by a stand-in).
+pub fn usage_summary(dir: &Path) -> Option<String> {
+    let all: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join(USAGE_FILE)).ok()?).ok()?;
+    let passes = all.as_object().filter(|p| !p.is_empty())?;
+    let sum = |key: &str| -> u64 { passes.values().filter_map(|p| p[key].as_u64()).sum() };
+    let cached = sum("cache_read_input_tokens");
+    let input = sum("input_tokens") + sum("cache_creation_input_tokens") + cached;
+    let output = sum("output_tokens");
+    let cost: f64 = passes
+        .values()
+        .filter_map(|p| p["total_cost_usd"].as_f64())
+        .sum();
+    let minutes = sum("duration_ms") as f64 / 60_000.0;
+    Some(format!(
+        "Writing it used {} tokens in ({} of them cached reads) and {} out, over {} \
+         pass{} and {minutes:.1} minutes; Claude Code estimates ${cost:.2} at list price.",
+        thousands(input),
+        thousands(cached),
+        thousands(output),
+        passes.len(),
+        if passes.len() == 1 { "" } else { "es" },
+    ))
+}
+
+/// `1234567` as `1,234,567`.
+fn thousands(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1633,5 +1729,72 @@ mod tests {
             "no committed walks were found under {}",
             root.display()
         );
+    }
+
+    /// **A pass's usage is recorded, and the walk says what it used** (2026-12-25). The
+    /// JSON here is the shape Claude Code's `--output-format json` printed that day, cut to
+    /// the fields read. The reply goes back into the log as text; both passes land in one
+    /// file; the summary adds them up. A log that is not that JSON (a stand-in writer) is
+    /// left alone and records nothing, so no summary claims a cost nobody measured.
+    #[test]
+    fn a_passs_tokens_and_cost_are_recorded_and_summed() {
+        let dir = std::env::temp_dir().join(format!("hrw-usage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let run = |result: &str, input: u64, cached: u64, out: u64, cost: f64| {
+            serde_json::json!({
+                "type": "result", "subtype": "success", "result": result,
+                "num_turns": 9, "duration_ms": 120_000, "total_cost_usd": cost,
+                "usage": {
+                    "input_tokens": input, "cache_creation_input_tokens": 1_000,
+                    "cache_read_input_tokens": cached, "output_tokens": out,
+                },
+                "modelUsage": { "claude-opus-5-6": {} },
+            })
+            .to_string()
+        };
+        let write_log = dir.join("write.log");
+        std::fs::write(
+            &write_log,
+            run("The walk is written.", 10, 200_000, 9_000, 1.25),
+        )
+        .unwrap();
+        record_usage(Pass::Write, &dir, &write_log);
+        let review_log = dir.join("review.log");
+        std::fs::write(
+            &review_log,
+            run("Two sentences hedged.", 5, 100_000, 3_000, 0.5),
+        )
+        .unwrap();
+        record_usage(Pass::Review, &dir, &review_log);
+
+        assert_eq!(
+            std::fs::read_to_string(&write_log).unwrap(),
+            "The walk is written.\n",
+            "the log keeps the reply, as text"
+        );
+        let usage: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join(USAGE_FILE)).unwrap()).unwrap();
+        assert_eq!(usage["write"]["output_tokens"], 9_000);
+        assert_eq!(usage["review"]["model"], "claude-opus-5-6");
+        let summary = usage_summary(&dir).expect("a recorded walk says what it used");
+        assert_eq!(
+            summary,
+            "Writing it used 302,015 tokens in (300,000 of them cached reads) and 12,000 out, \
+             over 2 passes and 4.0 minutes; Claude Code estimates $1.75 at list price."
+        );
+
+        // A stand-in's log is not Claude Code's JSON: nothing recorded, nothing claimed.
+        let quiet = dir.join("quiet");
+        std::fs::create_dir_all(&quiet).unwrap();
+        let stand_log = quiet.join("write.log");
+        std::fs::write(&stand_log, "wrote walk.json\n").unwrap();
+        record_usage(Pass::Write, &quiet, &stand_log);
+        assert_eq!(
+            std::fs::read_to_string(&stand_log).unwrap(),
+            "wrote walk.json\n"
+        );
+        assert_eq!(usage_summary(&quiet), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

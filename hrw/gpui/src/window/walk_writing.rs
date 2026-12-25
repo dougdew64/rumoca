@@ -27,6 +27,15 @@ const REPLACES: &str = " It replaces the walk written before once it has passed;
 pub const WRITTEN_NOTE: &str = "Walk written by Claude and reread by a second pass. Its \
      numbers, source lines and links are checked against this run; its sentences are not proven.";
 
+/// What the status line says when the walk in `file` opens: [`WRITTEN_NOTE`], and what
+/// writing it used, when that was recorded (`walk_writer::usage_summary`).
+fn written_note(file: &std::path::Path) -> String {
+    match file.parent().and_then(walk_writer::usage_summary) {
+        Some(used) => format!("{WRITTEN_NOTE} {used}"),
+        None => WRITTEN_NOTE.to_owned(),
+    }
+}
+
 impl HrwWindow {
     /// The walk job for the model and run on screen: `None` without a finished compile and
     /// a successful run.
@@ -117,7 +126,8 @@ impl HrwWindow {
         if job.done() && !again {
             self.open_walk(job.walk_file(), cx);
             self.notice = Some(format!(
-                "The walk written earlier for this run. {WRITTEN_NOTE}"
+                "The walk written earlier for this run. {}",
+                written_note(&job.walk_file())
             ));
             return;
         }
@@ -216,7 +226,8 @@ impl HrwWindow {
         if job.done() && !again {
             self.open_walk(job.walk_file(), cx);
             self.notice = Some(format!(
-                "The walk written earlier for this text. {WRITTEN_NOTE}"
+                "The walk written earlier for this text. {}",
+                written_note(&job.walk_file())
             ));
             return;
         }
@@ -375,8 +386,9 @@ impl HrwWindow {
                         .compile_walk_job_on_screen(job.kind)
                         .is_some_and(|j| j.key == job.key);
                 if on_screen {
+                    let note = written_note(&file);
                     self.open_walk(file, cx);
-                    self.notice = Some(WRITTEN_NOTE.to_owned());
+                    self.notice = Some(note);
                 } else {
                     self.notice = Some(format!(
                         "The walk for {name} is ready: open {name}, and choose it in the \
@@ -421,5 +433,38 @@ impl HrwWindow {
         if std::mem::take(&mut self.write_walk_after_run) {
             self.write_walk(cx);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// **An opened walk says what writing it used, when that was recorded** (2026-12-25),
+    /// and says nothing about cost when it was not.
+    #[test]
+    fn an_opened_walk_says_what_writing_it_used() {
+        let dir = std::env::temp_dir().join(format!("hrw-gpui-usage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let walk = dir.join("walk.json");
+        assert_eq!(
+            written_note(&walk),
+            WRITTEN_NOTE,
+            "nothing recorded, nothing said"
+        );
+        let usage = serde_json::json!({ "write": {
+            "input_tokens": 10, "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 1_000, "output_tokens": 50,
+            "total_cost_usd": 0.25, "duration_ms": 60_000,
+        }});
+        std::fs::write(dir.join(walk_writer::USAGE_FILE), usage.to_string()).unwrap();
+        let note = written_note(&walk);
+        assert!(note.starts_with(WRITTEN_NOTE), "{note}");
+        assert!(
+            note.contains("1,010 tokens in") && note.contains("$0.25"),
+            "{note}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
