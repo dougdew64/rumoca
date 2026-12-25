@@ -3268,6 +3268,46 @@ stand without the tutor, which needs an account; and accuracy at scale, every cl
 its source (HCF's "verify, never recite", the walk checker). **Timing:** outside Doug's sequence
 and beside the VVUQ destination; recorded, not started. #104 is the step that serves both.
 
+## 106. Co-simulating a Chernobyl model with a controller in C++ — RAISED 2026-12-25 by Doug
+
+*"I am trying to understand how HRW could be used to co-simulate a Chernobyl model with a
+controller which we would implement in C++."* Software-in-the-loop: the plant in Modelica, run by
+Rumoca; the controller as real C++ code; a master that steps them together. This is a VVUQ practice
+in its own right (testing real controller code against a plant model), close to Doug's dSPACE
+S-function work, so C++ is the point here and the "compare with Rust" rule (which governs
+analogies) does not apply.
+
+**The precedent is Doug's robot-risk-lab** (`~/dev/robot-risk-lab`, `src/cosim.ts`,
+`src/controllers/ExampleTwoLayer/`, `docs/real-controllers.html`): a C controller exporting FMI
+3.0's co-simulation functions by name and signature (not a packaged FMU), a JSON model
+description in the shape of `modelDescription.xml`, and a TypeScript master that, every 10 ms,
+sets the controller's inputs from the plant, reads its command, applies it with `set_input`, steps
+the plant and calls `fmi3DoStep`. It compiles to WebAssembly only because it runs in a browser,
+against Rumoca 0.10.4.
+
+**Natively it is simpler.** Rumoca 0.11.1 has a native stepping session,
+`rumoca_sim::SimulationSession` (`set_input`, `step`, `advance_to`, `get`, `time`), so the master
+is Rust and the C++ exposes `extern "C"` FMI-named functions, linked with the `cc` crate or loaded
+from an FMU's shared library. No scratch buffer, no single static instance.
+
+**Where it lives: a run HRW observes, not a feature of the window.** A co-simulated run is a
+different run from the one preparation HRW's tabs show, so under *every tab observes the run that
+simulates* the master is shared Rust (likely on HCF's side, whose subject the controller is), and
+HRW learns to observe that run, with a test proving it does. **Unchecked:** whether
+`SimulationSession` integrates the same preparation HRW's tabs show, and whether 0.11.1 still
+accepts inputs only at the top level (0.10.4 did; robot-risk-lab added a top-level input per
+command).
+
+**What the controller would be, and the cost.** The RBMK's own discrete control: the automatic
+power regulators and the AZ-5 scram logic. Sampling makes timing part of the physics
+(robot-risk-lab measured about 2% on impact speed at 10 ms), and in Night the scram's timing is the
+story. The cost is sourcing: INSAG-7 describes what the regulators did, probably not their
+algorithms, and under HCF's rules every part of the controller needs a source or a label saying it
+is assumed.
+
+**Timing:** learning simulation (the sequence's step 3) or later. Doug is learning Parse; recorded,
+not started.
+
 ---
 
 # Delivered and closed
