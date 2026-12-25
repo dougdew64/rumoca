@@ -1,6 +1,48 @@
 {
   "title": "Night: six cores, one solver, and the 530 MW check",
   "question": "Night is checked against the record by when each copy's power passes 530 MW. How does Rumoca find those instants, and why does a crossing in one copy restart the integration of all six?",
+  "prerequisites": [
+    {
+      "concept": "Reading a Modelica model: classes, components, equations",
+      "why": "The stops quote Night.mo's declarations, such as the Boolean that marks 530 MW.",
+      "read": "modelica-by-example-equations"
+    },
+    {
+      "concept": "Differential-algebraic equations",
+      "why": "Stop 1: the model is one system of equations in all six copies' states together, integrated as one.",
+      "read": "wikipedia-dae"
+    },
+    {
+      "concept": "Backward differentiation formulas (BDF) and stiff equations",
+      "why": "Stop 4 reads the solver's step size and BDF order at a crossing, and why it must restart there.",
+      "read": "wikipedia-bdf"
+    },
+    {
+      "concept": "BDF methods, interactively",
+      "why": "The same method as stop 4, stepped by hand.",
+      "read": "heath-bdf"
+    },
+    {
+      "concept": "Time events and state events",
+      "why": "Stop 2's rod curves switch at known times; stops 3 to 5 are crossings the solver must find.",
+      "read": "modelica-by-example-events"
+    },
+    {
+      "concept": "State events: finding a zero crossing",
+      "why": "Stops 3 and 4 are state events: the solver locates the instant a relation changes and restarts.",
+      "read": "modelica-by-example-state-events"
+    },
+    {
+      "concept": "Events in the Modelica language",
+      "why": "Stop 3 cites the standard's rule that a relation on continuous variables makes an event.",
+      "read": "modelica-spec-8"
+    },
+    {
+      "concept": "Delayed neutrons, reactivity and prompt criticality",
+      "why": "Stop 5's prompt-critical crossings are reactivity passing the delayed-neutron fraction.",
+      "read": "wikipedia-prompt-criticality"
+    }
+  ],
   "stops": [
     {
       "stage": "simulation",

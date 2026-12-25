@@ -54,5 +54,93 @@
     "part": "Basic Equations",
     "url": "https://mbe.modelica.university/behavior/equations/",
     "verified": "2026-12-24"
+  },
+  {
+    "id": "modelica-spec-5",
+    "title": "Modelica Language Specification (version 3.8-dev)",
+    "author": "Modelica Association",
+    "part": "Chapter 5, Scoping, Name Lookup, and Flattening (5.6, Flattening Process)",
+    "url": "https://specification.modelica.org/master/scoping-name-lookup-and-flattening.html",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "modelica-spec-8",
+    "title": "Modelica Language Specification (version 3.8-dev)",
+    "author": "Modelica Association",
+    "part": "Chapter 8, Equations (8.5, Events and Synchronization)",
+    "url": "https://specification.modelica.org/master/equations.html",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "modelica-by-example-events",
+    "title": "Modelica by Example",
+    "author": "Michael M. Tiller",
+    "part": "Events (Discrete Behavior)",
+    "url": "https://mbe.modelica.university/behavior/discrete/events/",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "modelica-by-example-state-events",
+    "title": "Modelica by Example",
+    "author": "Michael M. Tiller",
+    "part": "State Event Handling (Discrete Behavior)",
+    "url": "https://mbe.modelica.university/behavior/discrete/decay/",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "pauls-notes-linear-equations",
+    "title": "Paul's Online Notes: Differential Equations",
+    "author": "Paul Dawkins",
+    "part": "Linear Equations (First Order DE's)",
+    "url": "https://tutorial.math.lamar.edu/Classes/DE/Linear.aspx",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "feedback-systems-pid",
+    "title": "Feedback Systems: An Introduction for Scientists and Engineers",
+    "author": "Karl J. Åström and Richard M. Murray",
+    "part": "Chapter 10, PID Control (first edition, the authors' companion site)",
+    "url": "https://www.cds.caltech.edu/~murray/amwiki/PID_Control.html",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "heath-bdf",
+    "title": "Interactive Educational Modules in Scientific Computing",
+    "author": "Evan VanderZee and Michael Heath",
+    "part": "BDF Methods",
+    "url": "https://heath.cs.illinois.edu/iem/ode/bdf/",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "wikipedia-bdf",
+    "title": "Wikipedia",
+    "author": "Wikipedia contributors",
+    "part": "Backward differentiation formula",
+    "url": "https://en.wikipedia.org/wiki/Backward_differentiation_formula",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "wikipedia-dae",
+    "title": "Wikipedia",
+    "author": "Wikipedia contributors",
+    "part": "Differential-algebraic system of equations",
+    "url": "https://en.wikipedia.org/wiki/Differential-algebraic_system_of_equations",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "wikipedia-prompt-criticality",
+    "title": "Wikipedia",
+    "author": "Wikipedia contributors",
+    "part": "Prompt criticality",
+    "url": "https://en.wikipedia.org/wiki/Prompt_criticality",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "wikipedia-void-coefficient",
+    "title": "Wikipedia",
+    "author": "Wikipedia contributors",
+    "part": "Void coefficient",
+    "url": "https://en.wikipedia.org/wiki/Void_coefficient",
+    "verified": "2026-12-24"
   }
 ]

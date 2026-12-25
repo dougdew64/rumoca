@@ -1,6 +1,47 @@
 {
   "title": "Night: six copies of one core, for the last fifty seconds",
   "question": "Night.mo is an account of Chernobyl Unit 4 from 01:23:00 to 01:23:50, driven only by recorded or published inputs. What is it built from, what does each part's equation say, where does each number come from, and what does it leave out?",
+  "prerequisites": [
+    {
+      "concept": "Reading a Modelica model: classes, components, equations",
+      "why": "Every stop quotes Night.mo or Rbmk.mo, and the walk assumes their declarations and equations can be read.",
+      "read": "modelica-by-example-equations"
+    },
+    {
+      "concept": "Flattening: a hierarchy of components into one list of equations",
+      "why": "The stops show each part's equations as Flatten made them, with every name qualified by the component it belongs to.",
+      "read": "modelica-spec-5"
+    },
+    {
+      "concept": "First-order linear differential equations and their time constant",
+      "why": "Stop 5 reads the fuel's energy balance as a first-order lag and works out its time constant.",
+      "read": "pauls-notes-linear-equations"
+    },
+    {
+      "concept": "Delayed neutrons, reactivity and prompt criticality",
+      "why": "Stop 4's chain-reaction equation turns on reactivity against the delayed-neutron fraction beta, and the night turns on passing it.",
+      "read": "wikipedia-prompt-criticality"
+    },
+    {
+      "concept": "The point-kinetics equations, with delayed-neutron precursor groups",
+      "why": "Stop 4's Rbmk.Neutrons is a point-kinetics model: one power and six precursor groups for the whole core."
+    },
+    {
+      "concept": "The void coefficient and positive feedback",
+      "why": "Stop 6 is the loop the account turns on: power, heat, steam voids, reactivity, power.",
+      "read": "wikipedia-void-coefficient"
+    },
+    {
+      "concept": "Proportional-integral (PI) control",
+      "why": "Stop 8 shows that Hold, the stand-in that keeps the power on its recorded course, is a PI controller.",
+      "read": "feedback-systems-pid"
+    },
+    {
+      "concept": "Events from relations in Modelica",
+      "why": "Stops 7 and 9 meet conditions on time and on continuous variables, which make events.",
+      "read": "modelica-spec-8"
+    }
+  ],
   "stops": [
     {
       "stage": "flatten",

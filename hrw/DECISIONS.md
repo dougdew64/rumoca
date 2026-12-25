@@ -8244,3 +8244,20 @@ file in `.hrw-bridge/`, and the prompt hook prints it.
   plot's zoom and the log's count alone do not write.
 - **Not closable**: the screen itself (Wayland) and what Doug reads. Open editors and errors were
   already reachable through Claude's VS Code tools, on demand.
+
+## 2026-12-24 — A walk opens with "Before you start"
+
+Doug, after finishing the Parse walk and finding he needed parsing's fundamentals first: decide a
+walk's prerequisites before its stops, and link a reading for each. And: *"There is no harm in
+assuming that I know nothing … If you add something to a walk's 'Before you start' section which
+I already know, then I will just skip that item."* Then: the same for model and run walks.
+
+- **Every walk lists `prerequisites`**, each `{concept, why, read}`; `read` must be an id on HRW's
+  list of verified readings (`src/prerequisites.json`), or absent, which draws *no reading on HRW's
+  list yet*. A writer cannot invent a chapter or a URL; each entry was fetched and checked the day
+  it joined. Drawn once in Rust (`prerequisites::to_html`, `to_markdown`) for both surfaces.
+- **Step 0 of the guide's method**, for every kind of walk.
+- **Night's three walks have them.** Not found, and so marked: a reading for parol and LL(k)
+  grammars (its book has no such page), and for the point-kinetics equations (the DOE reactor
+  theory handbook's official PDF is gone, and the DOE training site's copies fail TLS).
+  Scholarpedia's DAE and BDF articles were not usable either (expired certificate).
