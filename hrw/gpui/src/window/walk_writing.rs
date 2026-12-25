@@ -1,5 +1,6 @@
-//! **Writing walks**, from the walk chooser's *Write a model walk* and *Write a walk for the
-//! run*: Claude writes a walk through the model, or through the model and run on screen, in
+//! **Writing walks**, from the buttons beside what each walk is about (`walk.rs`, `walk_bar`):
+//! *Write a model walk* above the source, *Write a walk for the run* on the Simulation tab, and
+//! *Write a walk of Parse* on its Summary. Claude writes a walk through the model, or through the model and run on screen, in
 //! the background, and the window opens it when it is ready (Doug, 2026-12-18; model walks
 //! 2026-12-23). The writing is `hrw::walk_writer`'s; this file only starts it, remembers
 //! what is being written, and opens the result.
@@ -7,7 +8,7 @@
 //! **One deliberate click per walk, never automatic.** A walk is keyed to the model's text
 //! (and a run's walk to the run's settings too), and while a model is being edited every
 //! run would start a write the next edit makes stale. So a walk is written only when asked
-//! for. Once one is written, the chooser's entry writes it again, and the new walk replaces
+//! for. Once one is written, its *Write it again* button writes it again, and the new walk replaces
 //! it only after it has passed (`Job::staged`); asked for otherwise (after a run), the one
 //! already written opens.
 

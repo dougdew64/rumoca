@@ -250,92 +250,103 @@ impl HrwWindow {
             .collect()
     }
 
-    /// **The two walks that can be written**, at the foot of the chooser's list: the one
-    /// place they are asked for (Doug, 2026-12-23). The run's stop time is in its label, so
-    /// the run a walk will be about is seen before minutes are spent on it.
-    fn walk_actions(&self, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
-        let compiled = self.session.compiled.is_some() && !self.session.compiling;
+    /// **A walk's two buttons, beside what the walk is about** (Doug, 2026-12-25: the same in
+    /// every view, and only walks in the chooser). The first writes the walk, or opens it once
+    /// it is written; the second, shown once it is written, writes it again, and the new walk
+    /// replaces the old only after it has passed. While Claude writes it, the first says so and
+    /// cannot be pressed. `act` is what a press does: `again` is false for the first button and
+    /// true for the second. Used by the stage Summary (a stage walk), the Source tab (the model
+    /// walk) and the Simulation tab (the run's walk).
+    pub(super) fn walk_bar(
+        &self,
+        bar: WalkBar,
+        act: impl Fn(&mut HrwWindow, bool, &mut Context<HrwWindow>) + Clone + 'static,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let first_words = if bar.writing {
+            bar.writing_words
+        } else if bar.written {
+            bar.open_words
+        } else {
+            bar.write_words
+        };
+        let first_act = act.clone();
+        let first = button(bar.id, first_words, !bar.writing)
+            .tooltip(tip(bar.about))
+            .when(!bar.writing, |b| {
+                b.on_click(cx.listener(move |this, _, _, cx| first_act(this, false, cx)))
+            });
+        let again = (bar.written && !bar.writing).then(|| {
+            button(bar.again_id, "Write it again", true)
+                .tooltip(tip(
+                    "Write the walk again; the new one replaces it once it has passed",
+                ))
+                .on_click(cx.listener(move |this, _, _, cx| act(this, true, cx)))
+        });
+        div()
+            .debug_selector(move || format!("{}-bar", bar.id))
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .child(first)
+            .children(again)
+    }
+
+    /// **The model walk's buttons**, above the source: a model walk is about what the
+    /// model says, so it is asked for where the model is read.
+    pub(super) fn model_walk_bar(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let bar = WalkBar {
+            id: "model-walk",
+            again_id: "model-walk-again",
+            write_words: "Write a model walk".to_owned(),
+            open_words: "Open the model walk".to_owned(),
+            writing_words: "Claude is writing a model walk\u{2026}".to_owned(),
+            about: "Claude writes a walk through the model itself: what it is for, its parts, \
+                    its equations, its parameters and their sources, its assumptions. It needs \
+                    no run, takes a few minutes in the background, and opens when ready.",
+            writing: self.writing_model_walk(),
+            written: self.model_walk_written(),
+        };
+        self.walk_bar(
+            bar,
+            |this: &mut HrwWindow, again, cx: &mut Context<HrwWindow>| {
+                if again {
+                    this.write_model_walk_again(cx);
+                } else {
+                    this.write_model_walk(cx);
+                }
+            },
+            cx,
+        )
+    }
+
+    /// **The run's walk buttons**, on the Simulation tab. The stop time is in the words, so
+    /// the run a walk will be about is seen before minutes are spent on it; with no run made
+    /// with the settings shown, the model runs first.
+    pub(super) fn run_walk_bar(&self, cx: &mut Context<Self>) -> gpui::Div {
         let t_end = self.session.t_end;
-        // Once a walk is written, its entry writes it again (Doug, 2026-12-23).
-        let model_again = self.model_walk_written();
-        let run_again = self.run_walk_written();
-        let model_words = match (self.writing_model_walk(), model_again) {
-            (true, _) => "Writing a model walk\u{2026}".to_owned(),
-            (false, false) => "Write a model walk".to_owned(),
-            (false, true) => "Write the model walk again".to_owned(),
+        let bar = WalkBar {
+            id: "run-walk",
+            again_id: "run-walk-again",
+            write_words: format!("Write a walk for the run to t = {t_end} s"),
+            open_words: format!("Open the walk for the run to t = {t_end} s"),
+            writing_words: "Claude is writing a walk for the run\u{2026}".to_owned(),
+            about: "Claude writes a walk through the run: its curves, events and solver. It \
+                    takes a few minutes in the background and opens when ready.",
+            writing: self.writing_walk(),
+            written: self.run_walk_written(),
         };
-        let run_words = match (self.writing_walk(), run_again) {
-            (true, _) => "Writing a walk\u{2026}".to_owned(),
-            (false, false) => format!("Write a walk for the run to t = {t_end} s"),
-            (false, true) => format!("Write the walk for the run to t = {t_end} s again"),
-        };
-        const AGAIN: &str = "Claude revises the walk, for a model or a Rumoca that changed; \
-                             the new version replaces the old once it has passed. Until then \
-                             the old one stays.";
-        let model_about = if model_again {
-            AGAIN
-        } else {
-            "Claude writes a walk through the model itself: what it is for, its parts, its \
-             equations, its parameters and their sources, its assumptions. It needs no run."
-        };
-        let run_about = if run_again {
-            AGAIN
-        } else {
-            "Claude writes a walk through the run: its curves, events and solver."
-        };
-        // What each entry does when clicked: a plain function, chosen here (like a C++
-        // function pointer), so the click needs no second decision.
-        type Act = fn(&mut HrwWindow, &mut Context<HrwWindow>);
-        let model_act: Act = if model_again {
-            Self::write_model_walk_again
-        } else {
-            Self::write_model_walk
-        };
-        let run_act: Act = if run_again {
-            Self::write_walk_again
-        } else {
-            Self::write_walk
-        };
-        // Each entry: its name in tests, its words, its tooltip, whether it can be clicked
-        // (not while that walk is being written), and what it does.
-        let entries = [
-            (
-                "model",
-                model_words,
-                model_about,
-                compiled && !self.writing_model_walk(),
-                model_act,
-            ),
-            (
-                "run",
-                run_words,
-                run_about,
-                compiled && !self.writing_walk(),
-                run_act,
-            ),
-        ];
-        let mut rows = Vec::new();
-        for (which, words, about, enabled, act) in entries {
-            let row = div()
-                .id(which)
-                .debug_selector(move || format!("walk-action:{which}"))
-                .tooltip(tip(about))
-                .px_3()
-                .py_0p5()
-                .whitespace_nowrap()
-                .when(!enabled, |d| d.text_color(rgb(theme::WEAK)))
-                .when(enabled, |d| {
-                    d.cursor_pointer()
-                        .hover(|d| d.bg(rgb(theme::SELECTED)))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.walk_choices = None;
-                            act(this, cx);
-                        }))
-                })
-                .child(words);
-            rows.push(row.into_any_element());
-        }
-        rows
+        self.walk_bar(
+            bar,
+            |this: &mut HrwWindow, again, cx: &mut Context<HrwWindow>| {
+                if again {
+                    this.write_walk_again(cx);
+                } else {
+                    this.write_walk(cx);
+                }
+            },
+            cx,
+        )
     }
 
     /// **The list under the chooser**: each walk by its kind and title, the open one marked,
@@ -384,9 +395,7 @@ impl HrwWindow {
                         .py_1(),
                 )
             })
-            .children(rows)
-            .child(div().my_1().h(px(1.0)).bg(rgb(theme::LINE)))
-            .children(self.walk_actions(cx));
+            .children(rows);
         Some(gpui::deferred(gpui::anchored().snap_to_window().child(list)).into_any_element())
     }
 
@@ -789,8 +798,8 @@ impl HrwWindow {
     }
 
     /// **With a model and no walk open, the panel is only its chooser row** (Doug,
-    /// 2026-12-23): the walks written for the model, and the two that can be written, are
-    /// one click away, and nothing else takes room from the source.
+    /// 2026-12-23): the walks written for the model are one click away, and nothing else
+    /// takes room from the source. Walks are written from what they are about (`walk_bar`).
     fn no_walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         if self.session.compiled.is_none() {
             // The column is there before a model is: say what it is for.
@@ -818,8 +827,8 @@ impl HrwWindow {
     }
 
     /// **The chooser row** (Doug, 2026-12-23): *Walk*, set like *Find variable*, then the
-    /// open walk's name, which a click opens a list beneath: the model's walks, and the
-    /// two that can be written. Then ✕, when a walk is open (`closable`), which closes it
+    /// open walk's name, which a click opens a list beneath of the model's walks: only walks,
+    /// since 2026-12-25 (Doug), when writing them moved beside what each is about. Then ✕, when a walk is open (`closable`), which closes it
     /// and deletes nothing. A long title is cut short rather than pushing ✕ onto a line of
     /// its own.
     fn walk_chooser_row(&self, named: String, closable: bool, cx: &mut Context<Self>) -> gpui::Div {
@@ -1064,4 +1073,20 @@ impl HrwWindow {
                 .into_any_element(),
         )
     }
+}
+
+/// What a walk's buttons say and do not yet know ([`HrwWindow::walk_bar`]).
+pub(super) struct WalkBar {
+    /// The first button's test name (`button:<id>`); its row is `<id>-bar`.
+    pub id: &'static str,
+    /// The second button's, *Write it again*.
+    pub again_id: &'static str,
+    /// The first button before the walk is written, once it is, and while it is written.
+    pub write_words: String,
+    pub open_words: String,
+    pub writing_words: String,
+    /// The first button's tooltip.
+    pub about: &'static str,
+    pub writing: bool,
+    pub written: bool,
 }

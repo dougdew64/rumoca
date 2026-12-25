@@ -414,7 +414,8 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > `compile_report::check_walk`, in a panel above the source; `WALK=<file>` makes `shot`
 > draw each stop. **Since 2026-12-18 Doug gets walks with one click**: the walk
 > panel's chooser (since 2026-12-23 the one place for walks: it lists the model's walks
-> and opens its model walk by itself) has *Write a walk for the run*, which starts a headless Claude that follows [`docs/walk-writing.md`](docs/walk-writing.md),
+> and opens its model walk by itself; since 2026-12-25 it only chooses, and each walk is written
+> from a button beside what it is about, as Parse's is). *Write a walk for the run* starts a headless Claude that follows [`docs/walk-writing.md`](docs/walk-writing.md),
 > a second pass reviews it, and the window opens it (`src/walk_writer.rs`); Export carries
 > the open walk to the report at the stop on screen. **Since 2026-12-22 the writer reads the
 > model's project** (`~/dev/hcf` for `Night`) to choose what to show, and a stop may carry a

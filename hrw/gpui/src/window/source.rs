@@ -231,6 +231,17 @@ impl HrwWindow {
                     .children(self.model_chooser(cx))
                     .children(found)
             }))
+            // The model walk is asked for where the model is read (2026-12-25).
+            .children(
+                (self.left_tab == LeftTab::Source && self.session.asked.is_some()).then(|| {
+                    self.model_walk_bar(cx)
+                        .flex_none()
+                        .px_3()
+                        .py_1()
+                        .border_b_1()
+                        .border_color(rgb(theme::LINE))
+                }),
+            )
             .child(
                 div()
                     .debug_selector(|| "source-body".into())

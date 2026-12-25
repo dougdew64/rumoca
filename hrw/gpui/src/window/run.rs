@@ -142,6 +142,9 @@ impl HrwWindow {
                 None,
                 cx,
             )))
+            // The run's walk is asked for beside the run's settings (2026-12-25), which
+            // decide the run it will be about.
+            .child(self.run_walk_bar(cx).flex_none())
     }
 }
 

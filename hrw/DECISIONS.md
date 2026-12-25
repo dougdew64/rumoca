@@ -8292,3 +8292,14 @@ let's do as Rumoca does"*, with a chooser in the window for when inference fails
 - **The window:** beside the file's name, a *Model* chooser lists the file's models when it has
   more than one, the inferred one marked, and says *Choose a model* when Rumoca cannot infer. The
   choice is kept while the same file is compiled again, not across a restart.
+
+## 2026-12-25 — Walks are written from what they are about; the chooser only chooses
+
+Doug found the window inconsistent: a stage's Summary had its walk's buttons, while the model
+walk and the run's walk were written from the walk chooser. His ruling: buttons in the Source
+and Simulation views that work as the stage's do, and *"the walk chooser should only enable
+choosing of walks."* One helper now draws every walk's buttons (`walk_bar` in
+`gpui/src/window/walk.rs`): *Write …* until the walk is written, then *Open …* and *Write it
+again*, and *Claude is writing …* while it is written. The model walk's are above the source;
+the run's are beside the stop time and tolerance, which decide the run it will be about (a row
+of its own pushed the plot browser down, which a window test caught).

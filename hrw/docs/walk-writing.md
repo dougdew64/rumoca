@@ -2,8 +2,8 @@
 
 **Purpose:** how Claude writes a walk-through of one model's compile and run, unasked, and how a
 second pass reviews it.
-**Status:** live. Followed by the headless Claude that HRW's window starts (the walk chooser's
-*Write a walk for the run* or *Write a model walk*, and a stage's *Write a walk of …*,
+**Status:** live. Followed by the headless Claude that HRW's window starts (*Write a model walk* above
+the source, *Write a walk for the run* on the Simulation tab, a stage's *Write a walk of …*,
 `src/walk_writer.rs`), and by any session writing a walk by hand.
 **Read when:** writing or reviewing a walk.
 

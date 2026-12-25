@@ -291,7 +291,9 @@ Reload** recompiles.
 **Walks** (`gpui/src/window/walk.rs`, `src/walk_writer.rs`, `src/walk_marks.rs`,
 `compile_report::check_walk`) are stops Claude writes through a compile and run, each checked
 before it is shown. They are HRW's data: the walk panel's chooser lists the walks written for
-the model and writes new ones (a headless Claude following `docs/walk-writing.md`, in a job
+the model, and buttons beside what each walk is about write new ones (*Write a model walk* above
+the source, *Write a walk for the run* beside the run's settings, *Write a walk of Parse* on its
+Summary; a headless Claude following `docs/walk-writing.md`, in a job
 folder under `.hrw-bridge/walks/written/`), and a model's newest model walk opens by itself.
 `docs/walk-writing.md` is the method; `DECISIONS.md` (2026-12-17 to 12-23) the history.
 

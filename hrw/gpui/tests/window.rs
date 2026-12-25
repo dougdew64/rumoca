@@ -4367,10 +4367,8 @@ fn the_stop_time_starts_at_the_models_declared_one() {
         "t-end-from",
         "where the stop time came from",
     );
-    show_walk_column(&view, cx);
-    click(cx, "walk-chooser");
-    inside(cx, "walk-list", "walk-action:run", "the walk to write");
-    click(cx, "walk-chooser");
+    click(cx, "tab:Simulation");
+    bounds(cx, "button:run-walk");
 
     // The reader's choice stands through a reload of the same model.
     let track = bounds(cx, "slider:t-end");
@@ -4906,8 +4904,8 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     };
 
     show_walk_column(&view, cx);
-    click(cx, "walk-chooser");
-    click(cx, "walk-action:run");
+    click(cx, "tab:Simulation");
+    click(cx, "button:run-walk");
     assert!(
         view.read_with(cx, |w, _| w.session.run == Run::Going),
         "the run first"
@@ -4985,8 +4983,8 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     // Its job folder removed, it is written again, and this writer's walk does not check.
     std::fs::remove_dir_all(jobs.join("walks")).unwrap();
     view.update(cx, |w, cx| w.close_walk(cx));
-    click(cx, "walk-chooser");
-    click(cx, "walk-action:run");
+    click(cx, "tab:Simulation");
+    click(cx, "button:run-walk");
     until(cx, "the refusal", |cx| {
         notice(cx).contains("was not written")
     });
@@ -5062,12 +5060,15 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         view.read_with(cx, |w, _| w.walk_choice_labels().is_empty()),
         "none yet"
     );
-    inside(cx, "walk-list", "walk-action:model", "the walk to write");
+    // The chooser only chooses (Doug, 2026-12-25): writing is beside the source.
+    assert!(
+        find(cx, "walk-action:model").is_none(),
+        "no write entry in the chooser"
+    );
     // A second click on the chooser closes its list, rather than closing and reopening it.
     click(cx, "walk-chooser");
     assert!(find(cx, "walk-list").is_none(), "the list closes");
-    click(cx, "walk-chooser");
-    click(cx, "walk-action:model");
+    click(cx, "button:model-walk");
     assert!(
         view.read_with(cx, |w, _| w.session.run != Run::Going),
         "a model walk needs no run"
@@ -5165,8 +5166,7 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
     };
     rewrite("A walk that does not resolve", "nothing_here");
-    click(cx, "walk-chooser");
-    click(cx, "walk-action:model");
+    click(cx, "button:model-walk-again");
     until(cx, "the failed rewrite", |cx| {
         notice(cx).contains("was not written")
     });
@@ -5180,8 +5180,7 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     let model_walk = view.read_with(cx, |w, _| w.walks_written_for_test()[0].clone());
     click(cx, "walk-chooser");
     rewrite("The ball, again", "e");
-    click(cx, "walk-chooser");
-    click(cx, "walk-action:model");
+    click(cx, "button:model-walk-again");
     until(cx, "the new model walk", |cx| {
         view.read_with(cx, |w, _| w.walk_title() == Some("The ball, again"))
     });

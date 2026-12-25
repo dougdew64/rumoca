@@ -400,41 +400,25 @@ impl HrwWindow {
     fn stage_walk_bar(&self, kind: StageKind, cx: &mut Context<Self>) -> gpui::Div {
         use hrw::walk_writer::WalkKind;
         let walk = WalkKind::Stage(kind);
-        let writing = self.writing_compile_walk(walk);
-        let written = self.compile_walk_written(walk);
-        let first = if writing {
-            format!("Claude is writing a walk of {}\u{2026}", kind.name())
-        } else if written {
-            format!("Open the walk of {}", kind.name())
-        } else {
-            format!("Write a walk of {}", kind.name())
+        let bar = super::walk::WalkBar {
+            id: "stage-walk",
+            again_id: "stage-walk-again",
+            write_words: format!("Write a walk of {}", kind.name()),
+            open_words: format!("Open the walk of {}", kind.name()),
+            writing_words: format!("Claude is writing a walk of {}\u{2026}", kind.name()),
+            about: "A walk that teaches how this stage works, on this model: each stop a place \
+                    in this window, with links to the Rumoca code that made it. Claude writes it \
+                    in the background in a few minutes; ask questions about it in the chat.",
+            writing: self.writing_compile_walk(walk),
+            written: self.compile_walk_written(walk),
         };
-        let open = button("stage-walk", first, !writing)
-            .tooltip(tip(
-                "A walk that teaches how this stage works, on this model: each stop a place \
-                 in this window, with links to the Rumoca code that made it. Claude writes it \
-                 in the background in a few minutes; ask questions about it in the chat.",
-            ))
-            .when(!writing, |b| {
-                b.on_click(cx.listener(move |this, _, _, cx| {
-                    this.write_stage_walk(kind, false, cx);
-                }))
-            });
-        let again = (written && !writing).then(|| {
-            button("stage-walk-again", "Write it again", true)
-                .tooltip(tip(
-                    "Write the walk again; the new one replaces it once it has passed",
-                ))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.write_stage_walk(kind, true, cx);
-                }))
-        });
-        div()
-            .debug_selector(|| "stage-walk-bar".into())
-            .flex()
-            .gap_2()
-            .child(open)
-            .children(again)
+        self.walk_bar(
+            bar,
+            move |this: &mut HrwWindow, again, cx: &mut Context<HrwWindow>| {
+                this.write_stage_walk(kind, again, cx);
+            },
+            cx,
+        )
     }
 
     /// The note Parse's Summary is drawn with, once it has been shown (for tests).
