@@ -319,6 +319,27 @@ did that, and is worth keeping:
 One improvement noted the same day and not yet made: the breakpoint stop could say that a file
 kept from an earlier compile never reaches the parser, so its breakpoint does not fire for it.
 
+### What the first *Before you start* taught
+
+Night's Model walk listed *Modelica by Example* among its readings (2026-12-24). The next day
+Doug began typing its examples into `hrw/practice/modelica-by-example/` and simulating them in
+HRW: *"Although the opportunity had been there for a long time, I've just now begun learning
+Modelica by authoring models here in VS Code and then opening those in HRW. All of this is
+happening because you listed the Modelica by Example site in the "Before you start" list."*
+
+**So a reading he can practise from is worth more than one he can only read.** What did it:
+
+- **The reading was named at the moment it was needed**, by a walk he was about to take, not on
+  a list of things worth reading someday. The opportunity had existed for months.
+- **The reading has examples to type and run, and HRW runs them.** The book supplies the order
+  and the model; HRW shows what Rumoca does with what he typed; the conversation answers what
+  neither does. Prefer such a reading when the list offers a choice.
+- **It changed how Doug sees textbooks**, which much of this project was a reaction against:
+  *"this HRW experience has made following along in a textbook seem better"*
+  (`working-with-doug.md`, *How he learns*). So a walk sending him to a textbook is not a
+  retreat from HRW's purpose: the textbook gives the sequence, and HRW and the conversation make
+  following it active.
+
 ### Parse
 
 - **The stage's tree is the opened file's `StoredDefinition`.** A stop's `path` starts at it:

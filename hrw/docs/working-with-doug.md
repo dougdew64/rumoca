@@ -205,6 +205,17 @@ robotics and VVUQ goals (charter §1), and any reading he does on his own — he
 intending to read about union-find in a textbook. The ceiling is *"nothing more from this
 project"*, and he will say when that changes.
 
+**A TEXTBOOK FOLLOWED ALONG WITH HRW BEATS A TEXTBOOK ALONE** *(Doug, 2026-12-25)*. Much of
+HRW was motivated by his hostility to textbooks. Then a walk's *Before you start* sent him to
+*Modelica by Example*, and he began typing its examples and running them in HRW: *"I'm learning
+by following along in a textbook. This entire HRW effort has been motivated by a kind of hostility
+toward textbooks which I've voiced from time to time. Yet, I'm enthusiastic right now about
+following along in the MBE textbook. So, this HRW experience has made following along in a
+textbook seem better."* So **do not treat a textbook as the thing HRW replaces**: send him to
+one when it carries the subject in a good order, ideally one with examples he can run, and let
+HRW and the conversation make following it active. The walk-side lesson is in
+[`walk-writing.md`](walk-writing.md), *What the first Before you start taught*.
+
 **Claude cannot tell whether prose lands.** Facts are checkable — links, citations, control
 characters. Whether an explanation *teaches* is Doug's judgement, which is why the README
 value case is joint work (`../DECISIONS.md`, 2026-08-01).
