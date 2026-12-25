@@ -3305,6 +3305,8 @@ story. The cost is sourcing: INSAG-7 describes what the regulators did, probably
 algorithms, and under HCF's rules every part of the controller needs a source or a label saying it
 is assumed.
 
+**Scope: settled by charter v1.29** (2026-12-25), which puts co-simulation with Rumoca as a
+participant in scope, SIL now and HIL once there is hardware, with controller code in C or C++.
 **Timing:** learning simulation (the sequence's step 3) or later. Doug is learning Parse; recorded,
 not started.
 
