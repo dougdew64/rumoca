@@ -278,6 +278,26 @@ impl DiffsolBdfIntegrator {
     }
 }
 
+/// Take one accepted step and return the order it was taken at, which is the order of
+/// the continuous extension Diffsol keeps for it.
+///
+/// Diffsol's `Bdf::step` keeps the accepted step's extension and only then chooses the
+/// order of the *next* step, so `order()` read after `step()` names the next step's order
+/// whenever the order changes. Within `step()` nothing else changes the order (rejected
+/// trials retry at a smaller step, not another order), so the order read before it is the
+/// accepted step's.
+fn step_at_its_order<'a, Eqn, S>(
+    method: &mut S,
+) -> Result<(OdeSolverStopReason<Eqn::T>, usize), DiffsolError>
+where
+    Eqn: diffsol::OdeEquations + 'a,
+    S: OdeSolverMethod<'a, Eqn>,
+{
+    let order = method.order();
+    let stop = method.step()?;
+    Ok((stop, order))
+}
+
 impl MeIntegratorBackend for DiffsolBdfIntegrator {
     fn initialize(
         &mut self,
@@ -301,8 +321,7 @@ impl MeIntegratorBackend for DiffsolBdfIntegrator {
             method
                 .set_stop_time(latest)
                 .map_err(|error| numerical(MeNumericalFailure::AdvanceExhausted, error))?;
-            let stop = method
-                .step()
+            let (stop, extension_order) = step_at_its_order(method)
                 .map_err(|error| numerical(MeNumericalFailure::AdvanceExhausted, error))?;
             if matches!(stop, OdeSolverStopReason::RootFound(..)) {
                 return Err(MeIntegrationError::numerical(
@@ -320,7 +339,7 @@ impl MeIntegratorBackend for DiffsolBdfIntegrator {
                     "Diffsol accepted a non-finite endpoint",
                 ));
             }
-            let order = u32::try_from(method.order()).map_err(|_| {
+            let order = u32::try_from(extension_order).map_err(|_| {
                 MeIntegrationError::numerical(
                     METHOD,
                     MeNumericalFailure::AdvanceExhausted,

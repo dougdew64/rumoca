@@ -347,3 +347,65 @@ fn the_sparsity_probe_marks_exactly_the_proven_rows() {
     assert_eq!(probed, expected);
     assert_eq!(probed.len(), 3 * n - 2);
 }
+
+/// The degree of a polynomial sampled at evenly spaced points: the highest difference
+/// order whose largest entry stands above roundoff.
+fn sampled_degree(samples: &[f64]) -> usize {
+    let mut row = samples.to_vec();
+    let mut degree = 0;
+    for m in 1..samples.len() {
+        row = row.windows(2).map(|w| w[1] - w[0]).collect();
+        if row.iter().fold(0.0_f64, |a, b| a.max(b.abs())) > 1e-11 {
+            degree = m;
+        }
+    }
+    degree
+}
+
+#[test]
+fn the_declared_order_is_the_kept_extensions_order() {
+    // Diffsol's interpolant over an accepted step is a polynomial in t whose degree is its
+    // order, so sampling it at evenly spaced times and taking finite differences measures
+    // the order of the extension Diffsol keeps. Before this test, `advance` declared
+    // `order()` read after `step()`, which on every step that changed the order named the
+    // next step's order (18 of 18 such steps in this run).
+    let problem = OdeBuilder::<FaerMat<f64>>::new()
+        .t0(0.0)
+        .h0(1e-4)
+        .rtol(1e-6)
+        .atol([1e-9])
+        .rhs_implicit(
+            |_x, _p, t, out| out[0] = 10.0 * (10.0 * t).cos(),
+            |_x, _p, _t, _seed, out| out[0] = 0.0,
+        )
+        .init(|_p, _t, out| out[0] = 0.0, 1)
+        .build()
+        .unwrap();
+    let mut method = problem.bdf::<FaerLU<f64>>().unwrap();
+    let mut order_changes = 0;
+    while method.state().t < 2.0 {
+        let t0 = method.state().t;
+        let (_, declared) = super::step_at_its_order(&mut method).unwrap();
+        let t1 = method.state().t;
+        let h = t1 - t0;
+        let samples: Vec<f64> = (0..8)
+            .rev()
+            .map(|j| {
+                method
+                    .interpolate(t1 - h * f64::from(j))
+                    .unwrap()
+                    .as_slice()[0]
+            })
+            .collect();
+        assert_eq!(
+            sampled_degree(&samples),
+            declared,
+            "at t = {t1}: the declared order is not the extension's"
+        );
+        if method.order() != declared {
+            order_changes += 1;
+        }
+    }
+    // Not vacuous: the run must include steps where the next order differs.
+    assert!(order_changes > 0, "the run never changed order");
+}
