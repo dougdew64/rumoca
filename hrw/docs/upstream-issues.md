@@ -2818,6 +2818,22 @@ Measured through HRW, which simulates with `rumoca_sim::SimOptions::default()` â
 whether the diffsol session behaves the same is not known. Only the condition shapes in the
 table were probed.
 
+## S1. **Rumoca** â€” the diffsol BDF integrator declares the *next* step's order as the order of the extension covering the step just taken
+
+**Found 2026-12-25, baseline `v0.11.1` (branch `hrw-rebase-0.11.1`), diffsol pinned at CogniPilot/diffsol `80ffcb5`. Reproduced.** Found by a walk's writer noticing HRW's order plot, then traced and measured by Claude.
+
+**Where.** `crates/rumoca-solver-diffsol/src/me_integrator.rs`, `DiffsolBdfIntegrator::advance`: the step's order is read with `method.order()` *after* `method.step()` and passed to `MeStepCandidate::new`, whose documentation calls it *"the declared local order of the native continuous extension covering the step"*.
+
+**Why that is the wrong order.** diffsol's `Bdf::step` (`diffsol/src/ode_solver/bdf.rs`) saves the accepted step's extension (`retain_accepted_extension`, line 1593) and *then* chooses the next step's order (`self.state.order = new_order`, from line 1606: *"a change in order is only done after running at order k for k + 1 steps"*). `interpolate` uses the saved extension (`current_extension`). So on a step where the order changes, the extension keeps the order the step was taken at, and `order()` returns the next step's.
+
+**Reproduction** (diffsol alone, Rumoca's read sequence; the probe is in HRW's working tree, not committed: `crates/rumoca-solver-diffsol/tests/order_probe.rs`). Integrate `y' = 10 cos(10 t)` to t = 2 with BDF (rtol 1e-6, atol 1e-9). For each step, record `order()` before and after `step()`, and measure the kept extension's degree by sampling `interpolate` at eight evenly spaced times and taking finite differences. Result: 290 steps, 18 changed the order; on all 18 the extension's degree was the order before the step, never the `order()` read after; on the 272 others, degree and order agreed.
+
+**Expected vs actual.** On the step from t = 0.000800 (taken at order 2, next order 3) Rumoca declares 3; the extension covering it has order 2. On a step where the order falls, it declares one too low.
+
+**Consequences, not traced.** The declared order is used, not only reported: `fmi_me/ode_driver.rs` rejects a step whose declared order exceeds the plugin's bound, and `runtime/trajectory_objective.rs` limits and admits steps by it (`extension_order_limit`, `admit_extension_order`). Observers (`MeStepRecord::order`) and anything plotting it (HRW's order plot) draw each change one step early.
+
+**Suggested fix, unverified.** Record the extension's order rather than the next step's: read `method.order()` *before* `step()` (diffsol changes the order only at the end of an accepted step, so that is the order the step was taken at, and the order of the extension it keeps), or have diffsol expose the saved extension's order. The probe could become the regression test.
+
 ## Adding to this file
 
 One entry per bug, and only for bugs **reproduced**, not suspected. Include the
