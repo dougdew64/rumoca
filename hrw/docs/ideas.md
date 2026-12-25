@@ -3268,6 +3268,29 @@ stand without the tutor, which needs an account; and accuracy at scale, every cl
 its source (HCF's "verify, never recite", the walk checker). **Timing:** outside Doug's sequence
 and beside the VVUQ destination; recorded, not started. #104 is the step that serves both.
 
+**The two levels, seen in HRW itself** *(Doug, 2026-12-25)*. *Calculus in Context* holds that a
+differential equation is both a language for saying what a system does and a mechanism for
+calculating what was said. Reading *Modelica by Example* beside the `FirstOrder` run walk made
+that concrete: *"The MBE book is mostly about using differential equations as a language. The
+'Before you start' list is entirely about the mechanism for calculating solutions. All of this
+demonstrates the tremendous potential for creating a much better 'Calculus in Context' book, a
+much better MBE book and much better differential equations books in general, all by building
+upon Rumoca."*
+
+- **Books usually pick one level.** MBE teaches the language and leaves the solver a black box;
+  numerical-methods books teach the mechanism on equations nobody cares about. *Calculus in
+  Context* tried to hold both, on paper, where nothing runs.
+- **Rumoca holds both on the same equation.** The reader writes `der(x) = 1 - x`, runs it, and
+  steps into how BDF chose each step: the language level in the model and its walk, the mechanism
+  level in the run walk's readings, Rumoca's stages and the solver's code.
+- **And the mechanism is real code, open to read and to fix.** The same day, a run walk's writer
+  noticed HRW's order plot was one step early, which traced to a Rumoca defect, reproduced and
+  fixed (`upstream-issues.md` S1). No textbook's account of a solver can be stepped through,
+  questioned, and corrected.
+- **So the idea widens** from one calculus book to a family: a better *Calculus in Context*, a
+  better *Modelica by Example*, and differential-equations books generally, each built on Rumoca,
+  with the conversation as the tutor.
+
 ## 106. Co-simulating a Chernobyl model with a controller in C++ — RAISED 2026-12-25 by Doug
 
 *"I am trying to understand how HRW could be used to co-simulate a Chernobyl model with a
