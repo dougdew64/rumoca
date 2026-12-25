@@ -476,7 +476,10 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > typing its examples into `hrw/practice/modelica-by-example/` (his, committed),
 > opened in HRW; a file with several models gets a *Model* chooser, and HRW infers the
 > model as `rumoca` does (`DECISIONS.md`, 2026-12-25). Charter v1.29–v1.31 put co-simulation in
-> scope (`ideas.md` #106), not yet due.
+> scope (`ideas.md` #106), not yet due. **Rumoca fix `1af2d3f03`** (`upstream-issues.md` S1: the
+> BDF order declared for a step was the next step's) is Doug's first pull request to come; the
+> `FirstOrder` run walk's stop 5 still says the order plot is one step early, true before the fix
+> and false after it; it changes only when Doug asks.
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
 >
