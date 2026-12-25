@@ -135,6 +135,11 @@ pub struct Session {
     compile_request: u64,
     /// The number of the request of the run now going.
     run_request: u64,
+    /// **Which of a file's models the reader chose** (2026-12-25), and for which file. A
+    /// file may declare several; without a choice the worker compiles the one Rumoca
+    /// infers. Kept while the same file is compiled again, so an edit and a save do not
+    /// put the reader back on the inferred model.
+    pub chosen_model: Option<(PathBuf, String)>,
 }
 
 impl Session {
@@ -184,6 +189,7 @@ impl Session {
             sent: 0,
             compile_request: 0,
             run_request: 0,
+            chosen_model: None,
         }
     }
 
@@ -232,11 +238,33 @@ impl Session {
         self.compile_request = match &asked {
             Asked::File(path) => {
                 self.read_source(path);
-                self.send(ToWorker::Compile(path.clone()))
+                match self.model_chosen_for(path) {
+                    Some(model) => self.send(ToWorker::CompileFileAs {
+                        path: path.clone(),
+                        model,
+                    }),
+                    None => self.send(ToWorker::Compile(path.clone())),
+                }
             }
             Asked::Library(name) => self.send(ToWorker::CompileLibraryModel(name.clone())),
         };
         self.asked = Some(asked);
+    }
+
+    /// The model the reader chose in this file, if the choice was made for it.
+    fn model_chosen_for(&self, path: &Path) -> Option<String> {
+        let (file, model) = self.chosen_model.as_ref()?;
+        (file == path).then(|| model.clone())
+    }
+
+    /// The file's models to choose among, from the compile on screen: shown only when
+    /// there is a choice to make, that is when the file declares more than one.
+    pub fn model_choice(&self) -> Option<&hrw::compiled::ModelCandidates> {
+        self.compiled
+            .as_ref()?
+            .model_choice
+            .as_ref()
+            .filter(|choice| choice.candidates.len() > 1)
     }
 
     fn read_source(&mut self, path: &Path) {

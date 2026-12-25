@@ -228,6 +228,7 @@ impl HrwWindow {
                     .border_b_1()
                     .border_color(rgb(theme::LINE))
                     .child(weak(name).flex_none())
+                    .children(self.model_chooser(cx))
                     .children(found)
             }))
             .child(
@@ -239,6 +240,97 @@ impl HrwWindow {
                     .overflow_hidden()
                     .child(body),
             )
+    }
+
+    /// **The model chooser** (2026-12-25), beside the file's name when the file declares
+    /// more than one model: *Model*, then the model compiled, which a click opens a list
+    /// beneath of the file's models, as Rumoca lists them. When Rumoca cannot infer which
+    /// model the file means, nothing is compiled and the button says *Choose a model*.
+    fn model_chooser(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let choice = self.session.model_choice()?;
+        let named = self.model_chooser_label()?;
+        let button = div()
+            .id("model-chooser")
+            .debug_selector(|| "model-chooser".into())
+            .relative()
+            .flex()
+            .gap_1()
+            .px_2()
+            .rounded_md()
+            .border_1()
+            .border_color(rgb(theme::LINE))
+            .cursor_pointer()
+            .hover(|d| d.bg(rgb(theme::SELECTED)))
+            .font_weight(FontWeight::BOLD)
+            .child(named)
+            .child("\u{25be}")
+            .child(super::menus::record_bounds(self.model_chooser_at.clone()))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.model_choices_open = !this.model_choices_open;
+                cx.notify();
+            }));
+        let list = self.model_choices_open.then(|| {
+            let mut rows: Vec<gpui::AnyElement> = Vec::new();
+            for (i, model) in choice.candidates.iter().enumerate() {
+                let chosen = model.clone();
+                // The one Rumoca infers is marked, so the reader sees what it would pick.
+                let label = if choice.inferred.as_deref() == Some(model.as_str()) {
+                    format!("{model} (inferred)")
+                } else {
+                    model.clone()
+                };
+                let row = div()
+                    .id(("model-choice", i))
+                    .debug_selector(move || format!("model-choice:{i}"))
+                    .px_3()
+                    .py_0p5()
+                    .whitespace_nowrap()
+                    .cursor_pointer()
+                    .hover(|d| d.bg(rgb(theme::SELECTED)))
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.choose_model(chosen.clone(), cx)),
+                    )
+                    .child(label);
+                rows.push(row.into_any_element());
+            }
+            let list = menu_box("model-list")
+                .mt_1()
+                .text_size(theme::size(14.0))
+                // A press outside closes the list, unless it is on the chooser, whose
+                // click then closes it.
+                .on_mouse_down_out(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                    if !this.model_chooser_at.get().contains(&event.position) {
+                        this.model_choices_open = false;
+                        cx.notify();
+                    }
+                }))
+                .children(rows);
+            gpui::deferred(gpui::anchored().snap_to_window().child(list))
+        });
+        Some(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap_2()
+                .child("Model")
+                .child(div().child(button).children(list))
+                .into_any_element(),
+        )
+    }
+
+    /// What the model chooser's button says: the model compiled, or *Choose a model* when
+    /// Rumoca could not infer one. `None` when the file offers no choice.
+    pub fn model_chooser_label(&self) -> Option<String> {
+        self.session.model_choice()?;
+        let compiled = self.session.compiled.as_ref().and_then(|c| c.model.clone());
+        Some(compiled.unwrap_or_else(|| "Choose a model".to_owned()))
+    }
+
+    /// The model chooser's entries while its list is open, for tests.
+    pub fn model_choice_labels(&self) -> Option<Vec<String>> {
+        let choice = self.session.model_choice()?;
+        self.model_choices_open.then(|| choice.candidates.clone())
     }
 
     fn source_row(&self, i: usize, cx: &mut Context<Self>) -> gpui::AnyElement {

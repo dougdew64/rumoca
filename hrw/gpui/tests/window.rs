@@ -745,6 +745,88 @@ fn a_model_opened_again_waits_for_its_own_compile() {
     });
 }
 
+/// **A file with several models offers them, and compiles the one chosen** (2026-12-25).
+/// Rumoca cannot infer which of `Practice.mo`'s two models is meant (neither is named
+/// after the file), so nothing compiles and the chooser asks; choosing `Second` compiles
+/// it, and the choice is kept for the file. A file with one model shows no chooser.
+#[test]
+fn a_file_with_several_models_lets_the_reader_choose() {
+    let folder = std::env::temp_dir().join(format!("hrw-gpui-models-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("Practice.mo");
+    std::fs::write(
+        &file,
+        "model First\n  Real x(start = 1, fixed = true);\nequation\n  der(x) = -x;\nend First;\n\
+         model Second\n  Real z(start = 3, fixed = true);\nequation\n  der(z) = -z;\nend Second;\n",
+    )
+    .unwrap();
+    let compile_as = |model: Option<&'static str>| {
+        let file = file.clone();
+        deep(move || hrw::worker::compile_specimen_as(&file, model, Vec::new()))
+            .expect("no library to load")
+    };
+
+    let mut app = app(10);
+    let (view, cx) = window(&mut app);
+    // One model: nothing to choose.
+    open(&view, "BouncingBall", cx);
+    assert!(find(cx, "model-chooser").is_none(), "one model, no chooser");
+
+    let answer = compile_as(None);
+    view.update(cx, |w, cx| w.open(Asked::File(file.clone()), cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert_eq!(
+            w.session.compiled.as_ref().unwrap().model,
+            None,
+            "ambiguous"
+        );
+    });
+    inside(
+        cx,
+        "source-name",
+        "model-chooser",
+        "the chooser sits beside the file's name",
+    );
+    assert_eq!(
+        view.read_with(cx, |w, _| w.model_chooser_label())
+            .as_deref(),
+        Some("Choose a model"),
+        "the chooser asks"
+    );
+    click(cx, "model-chooser");
+    let labels = view.read_with(cx, |w, _| w.model_choice_labels());
+    assert_eq!(labels, Some(vec!["First".to_owned(), "Second".to_owned()]));
+
+    click(cx, "model-choice:1");
+    view.read_with(cx, |w, _| {
+        assert_eq!(
+            w.session.chosen_model,
+            Some((file.clone(), "Second".to_owned()))
+        );
+        assert!(w.session.compiling, "the chosen model is compiled");
+        assert_eq!(w.model_choice_labels(), None, "the list closed");
+    });
+    let answer = compile_as(Some("Second"));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert_eq!(
+            w.session.compiled.as_ref().unwrap().model.as_deref(),
+            Some("Second")
+        );
+    });
+    assert_eq!(
+        view.read_with(cx, |w, _| w.model_chooser_label())
+            .as_deref(),
+        Some("Second"),
+        "the chooser names the model compiled"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
 // ---- The tree ----
 
 /// The tree on screen.

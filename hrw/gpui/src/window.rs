@@ -236,6 +236,12 @@ pub struct HrwWindow {
     /// Where the walk chooser's button was drawn, so a press on it, which toggles the
     /// list, is not also taken as a press outside the list that closes it.
     walk_chooser_at: menus::DrawnAt,
+    /// Whether the model chooser's list is open (`source.rs`): a file's models, when it
+    /// declares more than one.
+    model_choices_open: bool,
+    /// Where the model chooser's button was drawn, for the same reason as
+    /// `walk_chooser_at`.
+    model_chooser_at: menus::DrawnAt,
     /// Where the open menu's title (File, View, Help) was drawn, so a press on it, whose
     /// click closes the menu, is not also taken as a press outside it.
     menu_title_at: menus::DrawnAt,
@@ -417,6 +423,8 @@ impl HrwWindow {
             walking: None,
             walk_choices: None,
             walk_chooser_at: Default::default(),
+            model_choices_open: false,
+            model_chooser_at: Default::default(),
             menu_title_at: Default::default(),
             model_walk_due: false,
             walks_writing: Vec::new(),
@@ -460,6 +468,23 @@ impl HrwWindow {
     /// Open a model and compile it, or compile the one on screen again.
     pub fn open(&mut self, asked: Asked, cx: &mut Context<Self>) {
         let same_model = self.session.asked.as_ref() == Some(&asked);
+        self.open_as(asked, same_model, cx);
+    }
+
+    /// **Compile another of the file's models** (2026-12-25), chosen from the model
+    /// chooser. The file is the same, but the model is not, so nothing of the last one's
+    /// place (tab, trees, followed name) is kept.
+    pub fn choose_model(&mut self, model: String, cx: &mut Context<Self>) {
+        // Only a file has models to choose among; a library model is named in full.
+        let Some(Asked::File(path)) = self.session.asked.clone() else {
+            return;
+        };
+        self.model_choices_open = false;
+        self.session.chosen_model = Some((path.clone(), model));
+        self.open_as(Asked::File(path), false, cx);
+    }
+
+    fn open_as(&mut self, asked: Asked, same_model: bool, cx: &mut Context<Self>) {
         self.walk_meets_model(same_model);
         hrw::diagnostics::record_action("specimen", asked.id().display().to_string());
         // File → Open recent lists it from now on, however it was opened. Kept in memory
@@ -485,6 +510,7 @@ impl HrwWindow {
         // Read for the model as it was: its text may have changed, or another opened
         // (sweep, 2026-12-23: the walk list and a name's menu outlived their model).
         self.walk_choices = None;
+        self.model_choices_open = false;
         self.identifier_menu = None;
         if !same_model {
             // A new model's own stop time may apply; the reader's choice was for the last.
