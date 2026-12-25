@@ -1,0 +1,58 @@
+[
+  {
+    "id": "crafting-interpreters-4",
+    "title": "Crafting Interpreters",
+    "author": "Robert Nystrom",
+    "part": "Chapter 4, Scanning",
+    "url": "https://craftinginterpreters.com/scanning.html",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "crafting-interpreters-5",
+    "title": "Crafting Interpreters",
+    "author": "Robert Nystrom",
+    "part": "Chapter 5, Representing Code",
+    "url": "https://craftinginterpreters.com/representing-code.html",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "crafting-interpreters-6",
+    "title": "Crafting Interpreters",
+    "author": "Robert Nystrom",
+    "part": "Chapter 6, Parsing Expressions",
+    "url": "https://craftinginterpreters.com/parsing-expressions.html",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "rust-book-5",
+    "title": "The Rust Programming Language",
+    "author": "Steve Klabnik, Carol Nichols and the Rust community",
+    "part": "Chapter 5, Using Structs to Structure Related Data",
+    "url": "https://doc.rust-lang.org/book/ch05-00-structs.html",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "rust-book-6",
+    "title": "The Rust Programming Language",
+    "author": "Steve Klabnik, Carol Nichols and the Rust community",
+    "part": "Chapter 6, Enums and Pattern Matching",
+    "url": "https://doc.rust-lang.org/book/ch06-00-enums.html",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "modelica-spec-appendix-a",
+    "title": "Modelica Language Specification (version 3.8-dev)",
+    "author": "Modelica Association",
+    "part": "Appendix A, Modelica Concrete Syntax",
+    "url": "https://specification.modelica.org/master/modelica-concrete-syntax.html",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "modelica-by-example-equations",
+    "title": "Modelica by Example",
+    "author": "Michael M. Tiller",
+    "part": "Basic Equations",
+    "url": "https://mbe.modelica.university/behavior/equations/",
+    "verified": "2026-12-24"
+  }
+]

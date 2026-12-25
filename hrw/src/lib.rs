@@ -136,6 +136,7 @@ pub mod playback;
 pub mod plot_labels;
 pub mod pointing;
 pub mod pre_lowering_anim;
+pub mod prerequisites;
 pub mod project;
 pub mod promote;
 pub mod reduction_anim;

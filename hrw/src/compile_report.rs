@@ -1331,12 +1331,34 @@ pub struct Walk {
     /// Moments in the modelled system, marked on every plot stop. See [`Moment`].
     #[serde(default)]
     pub moments: Vec<Moment>,
+    /// **What the walk builds on, and where to read it first** (Doug, 2026-12-24):
+    /// drawn as *Before you start* with the question, each reading from HRW's verified
+    /// list ([`crate::prerequisites`]), which the check holds it to.
+    #[serde(default)]
+    pub prerequisites: Vec<crate::prerequisites::Prerequisite>,
     /// **What the page must say above the walk**: set by the window when it exports a walk
     /// it warns about (written for an earlier text of the model, or about another run),
     /// so a shared page does not present it as current (sweep, 2026-12-23). Never read
     /// from a walk file: a walk cannot vouch for or against itself.
     #[serde(skip)]
     pub warning: Option<String>,
+}
+
+impl Walk {
+    /// **What the window shows before the first stop**: the question, then *Before you
+    /// start* ([`crate::prerequisites`]), as one Markdown note. The page draws the same two
+    /// from `question_html` and `before_html`. A prerequisite that does not resolve is
+    /// left out here; the check has refused such a walk before it is drawn.
+    pub fn opening_markdown(&self) -> Option<String> {
+        let before = crate::prerequisites::resolve(&self.prerequisites)
+            .ok()
+            .and_then(|list| crate::prerequisites::to_markdown(&list));
+        match (self.question.clone(), before) {
+            (Some(question), Some(before)) => Some(format!("{question}\n\n{before}")),
+            (question, None) => question,
+            (None, before) => before,
+        }
+    }
 }
 
 /// **A moment in the modelled system, marked on the plots** (Doug, 2026-12-23: *"not
@@ -1898,6 +1920,10 @@ fn walk_json(data: &serde_json::Value, walk: &Walk) -> Result<serde_json::Value,
     Ok(serde_json::json!({
         "title": walk.title,
         "question_html": walk.question.as_deref().map(prose_html),
+        // Checked with the stops above, so it resolves here.
+        "before_html": crate::prerequisites::resolve(&walk.prerequisites)
+            .ok()
+            .and_then(|list| crate::prerequisites::to_html(&list)),
         "no_story": NO_STORY,
         "checked_note": WALK_CHECKED_NOTE,
         "warning": walk.warning,
@@ -1934,6 +1960,10 @@ pub fn check_walk(
     let mut stops = Vec::new();
     if walk.stops.is_empty() {
         problems.push("the walk has no stops".to_owned());
+    }
+    // Its prerequisites cite only verified readings (`prerequisites::resolve`).
+    if let Err(more) = crate::prerequisites::resolve(&walk.prerequisites) {
+        problems.extend(more);
     }
     // What the prose's marks are resolved against (`walk_marks`): the run, and the
     // source's lines.
@@ -2425,6 +2455,9 @@ button.more { margin: 0.2rem 0 0.2rem 2rem; }
 .walk .walk-why { margin-top: 0.5rem; }
 .walk .walk-prose .walk-where { margin-bottom: 1rem; }
 .walk .walk-story { margin-bottom: 1rem; }
+.walk .walk-before { margin-top: 0.75rem; }
+.walk .walk-before ul { margin: 0.25rem 0 0 1.2rem; padding: 0; }
+.walk .walk-before li { margin-bottom: 0.35rem; }
 /* Headings bright and text muted (Doug, 2026-12-23), as in the window. */
 /* A heading outranks a bold lead-in in the text: larger, in capitals, a rule beneath. */
 .walk .walk-layer { font-size: 0.8em; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; margin-bottom: 0.4rem; padding-bottom: 0.15rem; border-bottom: 1px solid var(--vscode-panel-border, #8886); }
@@ -3444,7 +3477,7 @@ const JS: &str = r#"
         walkView.warning.textContent = walk.warning ? '\u26a0 ' + walk.warning : '';
         walkAt = -1;
         walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
-        walkView.prose.innerHTML = walk.question_html || '';
+        walkView.prose.innerHTML = (walk.question_html || '') + (walk.before_html || '');
         window.hrwReportPosition();
         // The plots mark this walk's moments, not the last one's.
         const box = root.querySelector('.sim');
@@ -3557,7 +3590,7 @@ const JS: &str = r#"
     }
     // Before the first stop: the question, and how to begin.
     walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
-    walkView.prose.innerHTML = walk.question_html || '';
+    walkView.prose.innerHTML = (walk.question_html || '') + (walk.before_html || '');
     // Each step tells the extension where the page now is (`hrwReportPosition`).
     walkView.next.addEventListener('click', () => { showStop(walkAt + 1); window.hrwReportPosition(); });
     walkView.prev.addEventListener('click', () => { showStop(walkAt < 0 ? -1 : walkAt - 1); window.hrwReportPosition(); });
@@ -6117,6 +6150,62 @@ pub(crate) mod tests {
         assert_eq!(out["stop1"]["where"], "Flatten: equations > 0 > text");
         assert_eq!(out["stop2"]["stop"], 2);
         assert_eq!(out["stop2"]["where"], "Flatten: variables > x");
+    }
+
+    /// **The page opens a walk with what to read first** (Doug, 2026-12-24): under the
+    /// question, *Before you start*, each reading a link from HRW's verified list; it goes
+    /// when the first stop is shown. And a walk citing a reading not on the list is refused
+    /// by name. Must-fire: a lost block leaves the question alone, and this reads the page.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn the_page_opens_a_walk_with_what_to_read_first() {
+        let mut data = follow_fixture();
+        let mut walk = walk_of(serde_json::json!([
+            { "stage": "flatten", "path": ["variables", "x"], "text": "Its declaration." },
+        ]));
+        walk.prerequisites = serde_json::from_value(serde_json::json!([
+            { "concept": "Scanning", "why": "The walk shows tokens.", "read": "crafting-interpreters-4" },
+        ]))
+        .unwrap();
+        attach_walk(&mut data, &walk).unwrap();
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const out = {};
+          const panel = document.querySelector('.walk');
+          const before = panel.querySelector('.walk-before');
+          out.heading = before ? before.querySelector('.walk-layer').textContent : null;
+          out.link = before ? before.querySelector('a').getAttribute('href') : null;
+          out.item = before ? before.querySelector('li').textContent : null;
+          panel.querySelector('button[title="Next stop"]').click(); await wait(20);
+          out.after = !!panel.querySelector('.walk-before');
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["heading"], crate::prerequisites::HEADING);
+        assert_eq!(
+            out["link"],
+            "https://craftinginterpreters.com/scanning.html"
+        );
+        assert_eq!(
+            out["item"],
+            "Scanning: The walk shows tokens. Read: Crafting Interpreters, Chapter 4, Scanning (Robert Nystrom)."
+        );
+        assert_eq!(out["after"], false, "the first stop replaces it");
+
+        walk.prerequisites[0].read = Some("dragon-book-ch4".to_owned());
+        let refused = attach_walk(&mut follow_fixture(), &walk).unwrap_err();
+        assert!(
+            refused.contains("`dragon-book-ch4` is not on HRW's list"),
+            "{refused}"
+        );
     }
 
     /// A page exported from the window mid-walk opens at the stop the window showed, its

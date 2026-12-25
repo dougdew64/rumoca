@@ -5185,3 +5185,42 @@ fn legend_names_select_and_the_session_names_the_curves_and_the_walk_stop() {
     );
     assert_eq!(shown(cx), serde_json::json!(["v"]), "the stop's curves");
 }
+
+/// **A walk opens with what to read first** (Doug, 2026-12-24): before stop 1, the
+/// question and then *Before you start*, each prerequisite with its verified reading as a
+/// link, and one with no reading on the list saying so. Must-fire: a walk whose block was
+/// lost would open on its question alone, and this reads the note itself.
+#[test]
+fn a_walk_opens_with_what_to_read_first() {
+    let mut app = app(41);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    let file = walk_file(
+        "before",
+        serde_json::json!({
+            "title": "Before you start",
+            "question": "Where does the height come from?",
+            "prerequisites": [
+                { "concept": "Scanning", "why": "The walk shows tokens.", "read": "crafting-interpreters-4" },
+                { "concept": "Parol", "why": "The parser is generated." },
+            ],
+            "stops": [
+                { "stage": "flatten", "path": ["variables", "h"], "text": "The height." },
+            ],
+        }),
+    );
+    view.update(cx, |w, cx| w.open_walk(file, cx));
+    cx.run_until_parked();
+    let note = view
+        .read_with(cx, |w, _| w.walk_prose_note())
+        .expect("the question is drawn as a note");
+    let text = format!("{:?}", note.read_with(cx, |n, _| n.blocks().to_vec()));
+    assert!(text.contains("Where does the height come from?"), "{text}");
+    assert!(text.contains(hrw::prerequisites::HEADING), "{text}");
+    assert!(
+        text.contains("https://craftinginterpreters.com/scanning.html"),
+        "the reading is a link: {text}"
+    );
+    assert!(text.contains(hrw::prerequisites::NO_READING), "{text}");
+}

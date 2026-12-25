@@ -510,6 +510,11 @@ impl HrwWindow {
         self.walking.as_ref().map(|w| (&w.state, w.at))
     }
 
+    /// The note drawn for the question or the stop's prose, for tests.
+    pub fn walk_prose_note(&self) -> Option<Entity<Note>> {
+        self.walking.as_ref().and_then(|w| w.prose.clone())
+    }
+
     /// The open walk's title, for tests.
     pub fn walk_title(&self) -> Option<&str> {
         self.walking.as_ref().map(|w| w.walk.title.as_str())
@@ -728,7 +733,8 @@ impl HrwWindow {
         };
         let (prose, why) = match stop {
             Some(stop) => (Some(stop.prose.clone()), stop.why.clone()),
-            None => (walking.walk.question.clone(), None),
+            // Before the first stop: the question, then what to read first.
+            None => (walking.walk.opening_markdown(), None),
         };
         let story = stop.and_then(|stop| stop.story.clone());
         // Each section selects in an area of its own (`WALK_AREAS`), so a drag in one

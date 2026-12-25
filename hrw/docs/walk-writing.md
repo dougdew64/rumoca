@@ -142,6 +142,13 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
   process_component_clause]]` offers a **breakpoint** at that function: one click arms it, and
   it stops there when the code next runs under the debugger (*Debug HRW (GPUI window)*, then a
   compile). Only a Rust function in the repository; the check refuses anything else.
+- `prerequisites` (every walk lists them; *The method*, step 0) are what the walk builds on,
+  drawn as *Before you start* under the question: each `{ "concept": "…", "why": "…",
+  "read": "<id>" }`. **`read` is an id from HRW's list of verified readings,
+  `src/prerequisites.json`, and nothing else**: an id not on it refuses the walk. Leave `read`
+  out where the list has nothing for the concept; the walk then says *no reading on HRW's list
+  yet*, which tells Claude to find one, verify it, and add it. Never put a book, chapter or URL
+  in the walk yourself.
 - **No `t_end`.** The walk is about the run in `report.json`.
 - `text` is what to look at; `why` is the mathematics behind it, shown beneath, open.
 - `story` (optional) is what the system is doing, from the model's project, shown above `text`
@@ -153,6 +160,14 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 
 ## The method
 
+0. **Decide the prerequisites first** (Doug, 2026-12-24): the concepts the walk will build on
+   and not teach, each with its reading from `src/prerequisites.json`. **Assume Doug knows
+   nothing**: *"If you add something to a walk's 'Before you start' section which I already
+   know, then I will just skip that item."* So list everything the walk assumes, the
+   mathematics, the compiler concepts, Modelica and Rust alike, with no guess at what he
+   already knows. This fixes the walk's floor: what is below it is linked, not explained,
+   and what is above it is the walk's, or is left to his questions. Say in each `why` which
+   stops need it.
 1. **Read the model's project, if it has one, then the run's summary, then the source.** The
    project says which variables and moments the model is for; choose among those first. Then
    find what is *interesting to the mathematics*:

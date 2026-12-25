@@ -1580,7 +1580,8 @@ mod tests {
     /// **Every committed walk is whole and reads** (Doug, 2026-12-23: walks are HRW's data,
     /// kept in `hrw/walks/`). Each walk folder, at `<project>/<Model>/<walk>/`, has its walk
     /// (which parses as a walk), the text it was written for, `done.json`, and a `job.json`
-    /// naming the model it sits under and no machine's paths. Read only: it opens the repository's
+    /// naming the model it sits under and no machine's paths, and its prerequisites cite only
+    /// verified readings (`prerequisites::resolve`). Read only: it opens the repository's
     /// walks and writes nothing. Checking each walk against a compile is the window's, when
     /// it opens one.
     #[test]
@@ -1603,7 +1604,13 @@ mod tests {
                     for name in ["walk.json", "source.mo", "done.json", "job.json"] {
                         assert!(dir.join(name).is_file(), "{at}: no {name}");
                     }
-                    read_walk(&dir.join("walk.json")).unwrap_or_else(|e| panic!("{at}: {e}"));
+                    let read =
+                        read_walk(&dir.join("walk.json")).unwrap_or_else(|e| panic!("{at}: {e}"));
+                    // Its prerequisites cite only verified readings: checkable with no
+                    // compile, so checked here rather than left to the window.
+                    if let Err(problems) = crate::prerequisites::resolve(&read.prerequisites) {
+                        panic!("{at}: {problems:?}");
+                    }
                     let job: serde_json::Value = serde_json::from_str(
                         &std::fs::read_to_string(dir.join("job.json")).unwrap(),
                     )

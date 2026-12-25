@@ -1,6 +1,47 @@
 {
   "title": "Parse: how Night.mo's text became a tree",
   "question": "A compiler cannot reason about a string of characters. How does Rumoca turn the text of Night.mo into a tree of classes, components and equations, and what does that tree still not know?",
+  "prerequisites": [
+    {
+      "concept": "Reading a Modelica model: classes, components, equations",
+      "why": "Every stop shows a piece of Night.mo, and the walk assumes its declarations and equations can be read.",
+      "read": "modelica-by-example-equations"
+    },
+    {
+      "concept": "Scanning: characters into tokens",
+      "why": "Stop 4 shows a line of Night.mo cut into tokens, the scanner's work.",
+      "read": "crafting-interpreters-4"
+    },
+    {
+      "concept": "Grammars, derivations and syntax trees",
+      "why": "Stops 5 to 7 show a grammar rule's derivation and the syntax tree it built.",
+      "read": "crafting-interpreters-5"
+    },
+    {
+      "concept": "Top-down (recursive-descent) parsing, precedence and syntax errors",
+      "why": "Stop 5's derivation is a top-down parser at work, stop 7 is how a parser builds precedence into a tree, and stop 8 is what it does with an error. Rumoca's parser is generated rather than written by hand, but it works on this principle.",
+      "read": "crafting-interpreters-6"
+    },
+    {
+      "concept": "Rust structs",
+      "why": "The tree is made of Rust structs (StoredDefinition and the nodes under it), and the breakpoints at stops 3 and 6 stop in Rust code that builds them.",
+      "read": "rust-book-5"
+    },
+    {
+      "concept": "Rust enums and match",
+      "why": "A node's kinds are Rust enums, Rust's Option and Result are enums too, and the code the breakpoints stop in chooses among them with match.",
+      "read": "rust-book-6"
+    },
+    {
+      "concept": "Modelica's grammar, as the standard writes it",
+      "why": "For reference: the standard's own grammar, to compare with the rules of modelica.par that stop 5 names.",
+      "read": "modelica-spec-appendix-a"
+    },
+    {
+      "concept": "Parser generators and LL(k) grammars (parol)",
+      "why": "Rumoca does not write its parser by hand: parol generates it from modelica.par, and the grammar needs at most three tokens of lookahead."
+    }
+  ],
   "stops": [
     {
       "stage": "parse",
