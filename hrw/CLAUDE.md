@@ -473,8 +473,8 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > Doug's breakpoints and the report tab's place. His Parse Q&A, which will be the first walk
 > improved from the conversation, comes after his reading. Next, his call; then #102.
 > **2026-12-25:** he is reading *Modelica by Example* (the Model walk's *Before you start*) and
-> typing its examples into `hrw/practice/modelica-by-example/` (his, gitignored, this machine
-> only), opened in HRW; a file with several models gets a *Model* chooser, and HRW infers the
+> typing its examples into `hrw/practice/modelica-by-example/` (his, committed),
+> opened in HRW; a file with several models gets a *Model* chooser, and HRW infers the
 > model as `rumoca` does (`DECISIONS.md`, 2026-12-25). Charter v1.29–v1.31 put co-simulation in
 > scope (`ideas.md` #106), not yet due.
 >
