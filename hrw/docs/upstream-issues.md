@@ -2820,7 +2820,7 @@ table were probed.
 
 ## S1. **Rumoca** — the diffsol BDF integrator declares the *next* step's order as the order of the extension covering the step just taken
 
-**Found 2026-12-25, baseline `v0.11.1` (branch `hrw-rebase-0.11.1`), diffsol pinned at CogniPilot/diffsol `80ffcb5`. Reproduced.** Found by a walk's writer noticing HRW's order plot, then traced and measured by Claude.
+**Found 2026-12-25, baseline `v0.11.1` (branch `hrw-rebase-0.11.1`), diffsol pinned at CogniPilot/diffsol `80ffcb5`. Reproduced. Fixed on the `hrw` branch in `1af2d3f03` (`step_at_its_order`, with the regression test `the_declared_order_is_the_kept_extensions_order`); the pull request is Doug's to open.** Found by a walk's writer noticing HRW's order plot, then traced and measured by Claude.
 
 **Where.** `crates/rumoca-solver-diffsol/src/me_integrator.rs`, `DiffsolBdfIntegrator::advance`: the step's order is read with `method.order()` *after* `method.step()` and passed to `MeStepCandidate::new`, whose documentation calls it *"the declared local order of the native continuous extension covering the step"*.
 

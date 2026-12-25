@@ -3323,6 +3323,38 @@ there is hardware, with controller code in C or C++.
 **Timing:** learning simulation (the sequence's step 3) or later. Doug is learning Parse; recorded,
 not started.
 
+## 107. A walk of a defect and its fix, attached to a pull request — RAISED 2026-12-25 by Doug
+
+When Rumoca's BDF order defect was reproduced (`upstream-issues.md` S1) and fixed (`1af2d3f03`),
+Claude listed what Doug would need to understand before opening the pull request: what a BDF
+method's order is, what a continuous extension is, the order of events inside diffsol's
+`step()`, and the finite-difference test. Doug: *"You essentially offered to provide a walk, and
+even listed the 'Before you start' items."* And it was what he had in mind when he asked about
+standalone exports (#104): *"I had envisioned attaching a standalone export to a PR."*
+
+**The idea: a walk about a code change**, beside the walks about a model, a run and a stage. Its
+stops would be:
+- the scenario that shows the bug in HRW (for S1, the order plot on a run's Simulation tab);
+- the code path, linked by `hrw://src` with breakpoints where it is in this repository, quoted
+  where it is not (diffsol's `step()` lives in Cargo's cache);
+- the reproduction, and the fix;
+- the regression test, and what it measures.
+
+Its *Before you start* cites HRW's verified readings where they exist (for S1, Heath's *BDF
+Methods* and Wikipedia's *Backward differentiation formula* are on the list) and explains the
+rest in the walk (continuous extensions, the finite-difference degree test).
+
+**Attached to the pull request as a standalone export**, so a maintainer sees the bug and the fix
+on a real run instead of reading about them. That is where it meets #104: a report that works
+for someone without HRW.
+
+**What it needs, none of it built:**
+- a walk kind keyed to a change (a commit or a diff), not to a model's text;
+- an export that works without HRW installed (#104's open question);
+- the run before and after the fix, side by side, or two runs of the same model on two builds.
+
+**S1 is the worked example.** Timing: Doug's call, at his first pull request.
+
 ---
 
 # Delivered and closed
