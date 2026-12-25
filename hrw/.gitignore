@@ -5,5 +5,7 @@
 !/vendor/katex/
 # Claude bridge scratch: the transient focus file the app writes on "Ask Claude about this".
 /.hrw-bridge
+# Doug's own models typed in from Modelica by Example: kept out of this public repository.
+/practice/modelica-by-example/
 # Workspace member: the root Cargo.lock is authoritative; ignore any local one.
 /Cargo.lock
