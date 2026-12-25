@@ -464,7 +464,13 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > (walk, source, stages; `settings::Layout`), **HRW never parses to colour** (the source is
 > coloured from the compile's tree, so a parser breakpoint stops only in the compile's parse),
 > and `rumoca-phase-parse` at **opt-level 0** in debug builds so its functions can be stepped.
-> Charter v1.28, Decision 24: compute once, every surface only draws. Next, his call; then #102.
+> Charter v1.28, Decision 24: compute once, every surface only draws. **Later that day**: Doug
+> finished the Parse walk (*"explained just enough for me to begin asking questions"*;
+> `docs/walk-writing.md`, *What the first stage walk taught*); **every walk now opens with
+> *Before you start***, prerequisites cited only from `src/prerequisites.json` (verified
+> readings), the walk teaching only what no reading can; and the hook prints the debugger stop,
+> Doug's breakpoints and the report tab's place. His Parse Q&A, which will be the first walk
+> improved from the conversation, comes after his reading. Next, his call; then #102.
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
 >
