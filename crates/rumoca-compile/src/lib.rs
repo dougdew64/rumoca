@@ -54,6 +54,7 @@ mod instrumentation;
 #[cfg(test)]
 mod instrumentation_tests;
 mod merge;
+mod model_inference;
 pub mod observe;
 mod package_layout;
 pub mod parallelism;
@@ -107,6 +108,7 @@ pub mod parsing {
         collect_class_type_counts, collect_model_declarations, collect_model_names,
         merge_stored_definitions, qualify_stored_definition_class_name,
     };
+    pub use crate::model_inference::{ModelCandidates, infer_model_candidates};
     pub use crate::package_layout::collect_compile_unit_source_files;
     pub use crate::parse::{
         LenientParseResult, ParseError, ParseFailure, ParseResult, ParseSuccess,

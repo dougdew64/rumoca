@@ -13,6 +13,7 @@ use walkdir::WalkDir;
 use crate::cli::ModelOptions;
 use crate::{Compiler, CompilerError};
 use rumoca_compile::compile::{Session, SessionConfig};
+use rumoca_compile::parsing::{ModelCandidates, infer_model_candidates};
 
 /// Report a missing or non-file model path identically for every command,
 /// before either the `--model`-present (compiler E003) or inferred (read in
@@ -137,22 +138,12 @@ pub(crate) fn infer_model_name_from_source(source: &str, model_file: &str) -> Re
         .map(|doc| doc.best_effort().clone())
         .ok_or_else(|| anyhow::anyhow!("failed to load document '{}'", model_file))?;
 
-    let top_level_names = definition
-        .classes
-        .iter()
-        .filter_map(|(name, class)| {
-            let class_kind = class.class_type.as_str();
-            if class_kind == "model" || class_kind == "block" || class_kind == "class" {
-                Some(name.clone())
-            } else {
-                None
-            }
-        })
-        .collect::<Vec<_>>();
-
-    let mut candidates = rumoca_compile::parsing::collect_model_names(&definition);
-    candidates.sort();
-    candidates.dedup();
+    // The rules live in `rumoca_compile` so every tool that opens a file infers
+    // the same model the CLI does.
+    let ModelCandidates {
+        candidates,
+        inferred,
+    } = infer_model_candidates(&definition, model_file);
     if candidates.is_empty() {
         if parse_error.is_some()
             && let Some((diagnostics, source_map)) =
@@ -170,19 +161,7 @@ pub(crate) fn infer_model_name_from_source(source: &str, model_file: &str) -> Re
         );
     }
 
-    if top_level_names.len() == 1
-        && let Some(model) = choose_single_candidate_by_suffix(&candidates, &top_level_names[0])
-    {
-        return Ok(model);
-    }
-
-    if candidates.len() == 1 {
-        return Ok(candidates[0].clone());
-    }
-
-    if let Some(file_stem) = model_file_stem(model_file)
-        && let Some(model) = choose_single_candidate_by_suffix(&candidates, file_stem)
-    {
+    if let Some(model) = inferred {
         return Ok(model);
     }
 
@@ -209,12 +188,6 @@ pub(crate) fn infer_model_name_from_source(source: &str, model_file: &str) -> Re
         preview,
         if candidates.len() > 15 { ", ..." } else { "" }
     );
-}
-
-fn model_file_stem(model_file: &str) -> Option<&str> {
-    let stem = Path::new(model_file).file_stem()?;
-    let stem = stem.to_str()?;
-    (!stem.is_empty()).then_some(stem)
 }
 
 pub(crate) fn normalize_target_paths(paths: &[PathBuf]) -> Vec<PathBuf> {
@@ -291,33 +264,4 @@ pub(crate) fn collect_modelica_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     out.sort();
     out.dedup();
     out
-}
-
-fn choose_single_candidate_by_suffix(candidates: &[String], suffix: &str) -> Option<String> {
-    let mut matches = candidates
-        .iter()
-        .filter(|candidate| last_segment(candidate) == suffix || candidate.as_str() == suffix)
-        .collect::<Vec<_>>();
-    if matches.len() == 1 {
-        return Some(matches[0].clone());
-    }
-    if matches.is_empty() {
-        return None;
-    }
-
-    matches.sort_by_key(|candidate| candidate.matches('.').count());
-    let min_depth = matches[0].matches('.').count();
-    let min_matches = matches
-        .into_iter()
-        .filter(|candidate| candidate.matches('.').count() == min_depth)
-        .collect::<Vec<_>>();
-    if min_matches.len() == 1 {
-        Some(min_matches[0].clone())
-    } else {
-        None
-    }
-}
-
-fn last_segment(qualified_name: &str) -> &str {
-    rumoca_core::top_level_last_segment(qualified_name)
 }
