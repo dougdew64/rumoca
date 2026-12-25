@@ -8272,3 +8272,23 @@ I already know, then I will just skip that item."* Then: the same for model and 
   edition (2001), in print; chapter 7, *The Time Dependent Reactor*, section 7.2, *Reactor
   Kinetics*, from his copy, is now the point-kinetics reading. Its link is Open Library's record of
   that ISBN; the entry says it is a print book checked against his copy, not a page fetched.
+
+## 2026-12-25 — A file's model is Rumoca's inference or the reader's choice
+
+Doug asked why HRW compiled only a file's first class, since Modelica allows many per file. It
+was HRW's own shortcut (`ast.classes.keys().next()`, commented *"the file declares one"*), false
+for HCF's files: only `Day` could be run from `Day.mo`, never `DayWhatIf`. His ruling: *"As usual,
+let's do as Rumoca does"*, with a chooser in the window for when inference fails.
+
+- **Rumoca:** the inference `rumoca` applies without `--model` (one top-level model, one candidate,
+  or the one named after the file) moved from the CLI into
+  `rumoca_compile::parsing::infer_model_candidates`, public, and the CLI calls it. Its four CLI
+  tests pass unchanged. The Python binding keeps its own copy (`infer_model_name_from_session`);
+  the upstream pull request should point it at the same function.
+- **HRW:** a file compile infers the model by that function, from the compile's own parse, or
+  compiles the model the reader chose (`ToWorker::CompileFileAs`). When neither names one, nothing
+  after Parse runs and the stages say why (`no_model_note`). The reply carries the candidates
+  (`model_choice`); `hrw --report --file` takes `--model`.
+- **The window:** beside the file's name, a *Model* chooser lists the file's models when it has
+  more than one, the inferred one marked, and says *Choose a model* when Rumoca cannot infer. The
+  choice is kept while the same file is compiled again, not across a restart.

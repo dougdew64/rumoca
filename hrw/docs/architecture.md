@@ -235,13 +235,13 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**87 modules, 90,600 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**87 modules, 90,823 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
-| `worker/tests.rs` | 11,380 |
-| `worker.rs` | 7,687 |
-| `compile_report.rs` | 7,066 |
+| `worker/tests.rs` | 11,474 |
+| `worker.rs` | 7,783 |
+| `compile_report.rs` | 7,090 |
 | `bridge.rs` | 5,340 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
@@ -290,7 +290,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `finding.rs` | 524 |
 | `source_view.rs` | 522 |
 | `pre_lowering_anim.rs` | 518 |
-| `compiled.rs` | 492 |
+| `compiled.rs` | 501 |
 | `instance_tree.rs` | 480 |
 | `stage_view.rs` | 470 |
 | `index_reduction_view.rs` | 468 |
@@ -326,5 +326,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 15 |
-| **total** | **90,600** |
+| **total** | **90,823** |
 <!-- END GENERATED module-sizes -->

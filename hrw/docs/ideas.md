@@ -890,9 +890,9 @@ imported and simulated with no library setup. Scratch specimens under
 **A MULTI-CLASS FILE NEEDS THE MODEL NAMED, and the failure is silent** *(2026-09-19)*.
 `Import[…, "MO"]` returns **the LAST class in the file**, so a 5-class file whose model sits
 first simulated `Gnd` — a ground with two variables — and reported it as a
-`SystemModelSimulationData` with no complaint until a variable lookup failed. **HRW takes the
-FIRST class** (`ast.classes.keys().next()`), so the two conventions are opposite and no
-ordering satisfies both. Name it instead, which works after the import registers the classes:
+`SystemModelSimulationData` with no complaint until a variable lookup failed. **HRW took the
+FIRST class** (`ast.classes.keys().next()`) until 2026-12-25, when it took Rumoca's inference and
+a model chooser instead (`rumoca_compile::parsing::infer_model_candidates`). Name it instead, which works after the import registers the classes:
 
 ```wl
 Import["c:/…/ConnRc.mo", "MO"];          (* registers every class in the file *)

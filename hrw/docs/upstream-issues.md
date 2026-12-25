@@ -1823,6 +1823,8 @@ above was written the same morning saying "promote it" and was **not executable 
 which is the unexercised-claim failure this project retracted a checker argument over eight days
 earlier)*:
 
+- *(Superseded 2026-12-25: HRW now infers the model as `rumoca` does, and offers a chooser;
+  the account below is the 2026-09-19 state.)*
 - **HRW compiles `ast.classes.keys().next()` — the FIRST class in the file.** `worker.rs` says so
   outright, with the comment *"For a specimen … the file declares one."* `ConnRc.mo` declared six
   with `connector Pin` first, so HRW compiled **`Pin`** and every stage after Resolve reported

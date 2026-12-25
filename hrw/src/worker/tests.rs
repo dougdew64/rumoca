@@ -584,7 +584,7 @@ fn bench_actuator_simulates_stiff_spinup() {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
         let path = Path::new(crate::manifest_path!("specimens", "BenchActuator.mo"));
         w.simulate(
-            CompileTarget::File(path),
+            CompileTarget::File(path, None),
             "BenchActuator",
             0.5,
             // No override: this test is about the trajectory, not the tolerance source.
@@ -663,7 +663,7 @@ fn bouncing_ball_velocity_plots_as_discontinuous() {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
         let path = Path::new(crate::manifest_path!("specimens", "BouncingBall.mo"));
         w.simulate(
-            CompileTarget::File(path),
+            CompileTarget::File(path, None),
             "BouncingBall",
             3.0,
             None,
@@ -712,7 +712,7 @@ fn worker_simulate_runs_bouncing_ball() {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
         let path = Path::new(crate::manifest_path!("specimens", "BouncingBall.mo"));
         w.simulate(
-            CompileTarget::File(path),
+            CompileTarget::File(path, None),
             "BouncingBall",
             3.0,
             None,
@@ -1120,7 +1120,7 @@ fn a_root_written_in_a_neighbour_is_named_from_that_file() {
     };
     let run = w
         .simulate(
-            CompileTarget::File(&top),
+            CompileTarget::File(&top, None),
             "Top",
             1.0,
             None,
@@ -1154,7 +1154,7 @@ fn a_root_written_in_a_neighbour_is_named_from_that_file() {
     // runtime) and lowers the same roots, so they are still named.
     let again = w
         .simulate(
-            CompileTarget::File(&top),
+            CompileTarget::File(&top, None),
             "Top",
             1.5,
             None,
@@ -1171,7 +1171,7 @@ fn a_root_written_in_a_neighbour_is_named_from_that_file() {
     .unwrap();
     let edited = w
         .simulate(
-            CompileTarget::File(&top),
+            CompileTarget::File(&top, None),
             "Top",
             1.0,
             None,
@@ -2323,8 +2323,8 @@ fn a_scratch_specimen_compiles_end_to_end() {
 ///
 /// Deliberately picks a model nested deep inside a **multi-class** file:
 /// `CriticalDamping` sits at lines 1498-1620 of `Blocks/Continuous.mo`. The
-/// specimen path takes "the first class in the file" as the model, which
-/// would silently compile something else entirely here — so this is the case
+/// specimen path infers the model from the file (until 2026-12-25 it took the
+/// first class), which would not compile the model asked for here — so this is the case
 /// that proves the by-name path is not the file path in disguise.
 #[test]
 #[cfg_attr(
@@ -4754,7 +4754,7 @@ fn all_healthy_specimens_simulate() {
                 env!("CARGO_MANIFEST_DIR")
             ));
             w.simulate(
-                CompileTarget::File(&path),
+                CompileTarget::File(&path, None),
                 name,
                 1.0,
                 None,
@@ -7332,7 +7332,7 @@ fn simulation_emits_log_entries() {
             env!("CARGO_MANIFEST_DIR")
         ));
         w.simulate(
-            CompileTarget::File(&path),
+            CompileTarget::File(&path, None),
             "SingleInertia",
             1.0,
             None,
@@ -7494,7 +7494,7 @@ fn simulate_nonexistent_file_reports_error() {
     let mut w = WorkerState::new();
     let path = PathBuf::from("/tmp/hrw_test_sim_nonexistent.mo");
     let result = w.simulate(
-        CompileTarget::File(&path),
+        CompileTarget::File(&path, None),
         "Model",
         1.0,
         None,
@@ -7517,7 +7517,7 @@ fn simulate_invalid_syntax_reports_error() {
     std::fs::write(&bad_file, "not valid modelica {").expect("write temp file");
     let mut w = WorkerState::new();
     let result = w.simulate(
-        CompileTarget::File(&bad_file),
+        CompileTarget::File(&bad_file, None),
         "Model",
         1.0,
         None,
@@ -8165,6 +8165,7 @@ fn expects_a_response(msg: &ToWorker) -> bool {
     match msg {
         ToWorker::SetLibraries(_)
         | ToWorker::Compile(_)
+        | ToWorker::CompileFileAs { .. }
         | ToWorker::CompileLibraryModel(_)
         | ToWorker::OpenDef(_)
         | ToWorker::Simulate { .. } => true,
@@ -8227,6 +8228,13 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
         ("SetLibraries", ToWorker::SetLibraries(Vec::new())),
         ("Compile", ToWorker::Compile(missing.clone())),
         (
+            "CompileFileAs",
+            ToWorker::CompileFileAs {
+                path: missing.clone(),
+                model: "NoSuchModel".to_owned(),
+            },
+        ),
+        (
             "CompileLibraryModel",
             ToWorker::CompileLibraryModel("No.Such.Model".to_owned()),
         ),
@@ -8252,7 +8260,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
             .iter()
             .filter(|(_, m)| expects_a_response(m))
             .count(),
-        5,
+        6,
         "a ToWorker variant that owes a response is not being sent by this test",
     );
 
@@ -8290,7 +8298,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
                 (name, &got),
                 ("SetLibraries", FromWorker::Libraries(_))
                     | (
-                        "Compile" | "CompileLibraryModel",
+                        "Compile" | "CompileFileAs" | "CompileLibraryModel",
                         FromWorker::Compiled { .. }
                     )
                     | ("OpenDef", FromWorker::DefTree { .. })
@@ -10731,7 +10739,7 @@ fn the_run_integrates_the_preparation_the_tabs_show() {
     ));
     let sim = w
         .simulate(
-            CompileTarget::File(&path),
+            CompileTarget::File(&path, None),
             "HarmonicOscillator",
             1.0,
             None,
@@ -11376,5 +11384,91 @@ fn a_terminate_in_the_model_is_carried_from_the_run() {
         whole.termination.is_none(),
         "a run that never terminates says nothing"
     );
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// **A file's model is the one Rumoca would compile, not its first class** (2026-12-25).
+///
+/// Until then HRW took a file's first class, on the belief that a file declares one.
+/// HCF's files declare several, so only the first could ever be run. Now the worker
+/// applies Rumoca's own inference (`rumoca_compile::parsing::infer_model_candidates`,
+/// the rules `rumoca` uses without `--model`), the reader may choose another of the
+/// file's models, and when neither names one the stages that never ran say why, in
+/// the words that let the window offer the choice. Each case below would have been
+/// wrong before: `Main.mo` compiled `Helper`, and `Practice.mo` compiled `First`.
+#[test]
+fn a_files_model_is_rumocas_inference_or_the_readers_choice() {
+    let folder = std::env::temp_dir().join(format!("hrw-model-choice-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("main")).unwrap();
+    std::fs::create_dir_all(folder.join("practice")).unwrap();
+    let helper_first = folder.join("main").join("Main.mo");
+    std::fs::write(
+        &helper_first,
+        "model Helper\n  Real y(start = 1, fixed = true);\nequation\n  der(y) = -y;\nend Helper;\n\
+         model Main\n  Real x(start = 2, fixed = true);\nequation\n  der(x) = -x;\nend Main;\n",
+    )
+    .unwrap();
+    let ambiguous = folder.join("practice").join("Practice.mo");
+    std::fs::write(
+        &ambiguous,
+        "model First\n  Real x(start = 1, fixed = true);\nequation\n  der(x) = -x;\nend First;\n\
+         model Second\n  Real z(start = 3, fixed = true);\nequation\n  der(z) = -z;\nend Second;\n",
+    )
+    .unwrap();
+
+    let mut w = WorkerState::new();
+    let compile = |w: &mut WorkerState, path: &Path, chosen: Option<&str>| {
+        let FromWorker::Compiled {
+            model,
+            model_choice,
+            stages,
+            ..
+        } = w.compile_target(CompileTarget::File(path, chosen), &|_: FromWorker| {})
+        else {
+            panic!("expected Compiled");
+        };
+        (
+            model,
+            model_choice.expect("a file's compile lists its models"),
+            stages,
+        )
+    };
+
+    // The file stem names the model, as `rumoca` infers it.
+    let (model, choice, stages) = compile(&mut w, &helper_first, None);
+    assert_eq!(model.as_deref(), Some("Main"));
+    assert_eq!(choice.candidates, ["Helper", "Main"]);
+    assert_eq!(choice.inferred.as_deref(), Some("Main"));
+    assert!(!stages.instantiate.says_not_reached(), "Main compiles");
+
+    // The reader may choose the other model.
+    let (model, _, stages) = compile(&mut w, &helper_first, Some("Helper"));
+    assert_eq!(model.as_deref(), Some("Helper"));
+    assert!(!stages.instantiate.says_not_reached(), "Helper compiles");
+
+    // Ambiguous: nothing compiles, and the stages say the reader must choose.
+    let (model, choice, stages) = compile(&mut w, &ambiguous, None);
+    assert_eq!(model, None);
+    assert_eq!(choice.inferred, None);
+    assert_eq!(choice.candidates, ["First", "Second"]);
+    let note = stages.instantiate.note.as_deref().unwrap_or("");
+    assert!(stages.instantiate.says_not_reached(), "{note}");
+    assert!(
+        note.contains("cannot infer") && note.contains("First, Second"),
+        "the note names the choice: {note}"
+    );
+
+    // A choice settles it.
+    let (model, _, stages) = compile(&mut w, &ambiguous, Some("Second"));
+    assert_eq!(model.as_deref(), Some("Second"));
+    assert!(!stages.instantiate.says_not_reached(), "Second compiles");
+
+    // A name the file does not declare (a stale choice) compiles nothing, and says so.
+    let (model, _, stages) = compile(&mut w, &ambiguous, Some("Third"));
+    assert_eq!(model, None);
+    let note = stages.resolve.note.as_deref().unwrap_or("");
+    assert!(note.contains("no model named Third"), "{note}");
+
     let _ = std::fs::remove_dir_all(&folder);
 }

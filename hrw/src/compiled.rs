@@ -17,6 +17,10 @@ use crate::source_mentions::SourceReferences;
 use crate::tree_facts::{TreeOptions, TreeSource};
 use crate::worker::{FromWorker, StageBundle, StageKind, StructuralFrames};
 
+/// A file's models and the one Rumoca infers (`rumoca_compile`'s inference, the rules
+/// `rumoca` uses without `--model`), for the window's model chooser.
+pub use rumoca_compile::parsing::ModelCandidates;
+
 /// See the module doc.
 pub struct Compiled {
     /// What was asked for: a file, or a library model's qualified name.
@@ -49,6 +53,9 @@ pub struct Compiled {
     pub project: crate::project::Membership,
     /// What Parse did on this compile (`crate::parse_view`), for its Summary.
     pub parse_facts: Option<crate::parse_view::ParseFacts>,
+    /// The file's models and the one Rumoca infers, from this compile's parse: what
+    /// the window's model chooser offers. `None` for a library model.
+    pub model_choice: Option<ModelCandidates>,
 }
 
 impl Compiled {
@@ -74,6 +81,7 @@ impl Compiled {
             identifier_index,
             experiment_stop_time,
             parse_facts,
+            model_choice,
         } = message
         else {
             return Err(Box::new(message));
@@ -119,6 +127,7 @@ impl Compiled {
             pre_lowering: pre_lowering_sites,
             experiment_stop_time,
             parse_facts,
+            model_choice,
         })
     }
 

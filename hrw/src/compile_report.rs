@@ -75,6 +75,9 @@ pub enum Target {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportArgs {
     pub target: Target,
+    /// Which of the file's models to compile (`--model`, as `rumoca` takes it). `None`
+    /// lets Rumoca's inference choose; only a `--file` target takes one.
+    pub model: Option<String>,
     /// Where to write the page. Defaults to `.hrw-bridge/reports/<model>.html`, or
     /// `<model>.<walk>.html` with a walk, so an answer never overwrites the plain report.
     pub out: Option<PathBuf>,
@@ -85,7 +88,7 @@ pub struct ReportArgs {
     pub open: bool,
 }
 
-const USAGE: &str = "usage: hrw --report (--file <Model.mo> | --msl <Qualified.Name>) \
+const USAGE: &str = "usage: hrw --report (--file <Model.mo> [--model <Name>] | --msl <Qualified.Name>) \
      [--walk <walk.json>] [--out <page.html>] [--open]";
 
 /// Parse the arguments after the program name.
@@ -113,8 +116,13 @@ pub fn parse_args(args: &[String]) -> Result<Option<ReportArgs>, String> {
         (Some(_), Some(_)) => return Err(format!("give --file or --msl, not both\n{USAGE}")),
         (None, None) => return Err(format!("--report needs --file or --msl\n{USAGE}")),
     };
+    let model = value("--model")?;
+    if model.is_some() && !matches!(target, Target::File(_)) {
+        return Err(format!("--model names a class of a --file\n{USAGE}"));
+    }
     Ok(Some(ReportArgs {
         target,
+        model,
         out: value("--out")?.map(PathBuf::from),
         walk: value("--walk")?.map(PathBuf::from),
         open: args.iter().any(|a| a == "--open"),
@@ -193,7 +201,7 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         // `compile_specimen` is the app worker's compile minus the thread, as
         // `examples/gen_trace` uses it.
         Target::File(file) => (
-            crate::worker::compile_specimen(file, crate::msl_roots())?,
+            crate::worker::compile_specimen_as(file, args.model.as_deref(), crate::msl_roots())?,
             file.display().to_string(),
         ),
         Target::Msl(name) => {
@@ -3865,10 +3873,23 @@ pub(crate) mod tests {
             parse_args(&args(&["--report", "--file", "Rover.mo"])),
             Ok(Some(ReportArgs {
                 target: Target::File("Rover.mo".into()),
+                model: None,
                 out: None,
                 walk: None,
                 open: false,
             }))
+        );
+        assert_eq!(
+            parse_args(&args(&[
+                "--report",
+                "--file",
+                "Day.mo",
+                "--model",
+                "DayWhatIf"
+            ]))
+            .map(|parsed| parsed.and_then(|p| p.model)),
+            Ok(Some("DayWhatIf".to_owned())),
+            "--model names which of the file's classes to compile"
         );
         assert_eq!(
             parse_args(&args(&[
@@ -3880,6 +3901,7 @@ pub(crate) mod tests {
             ])),
             Ok(Some(ReportArgs {
                 target: Target::Msl("Modelica.Blocks.Examples.PID_Controller".into()),
+                model: None,
                 out: Some("p.html".into()),
                 walk: None,
                 open: false,
@@ -3890,6 +3912,7 @@ pub(crate) mod tests {
             &["--report", "--file"],
             &["--report", "--file", "--out", "p.html"],
             &["--report", "--file", "A.mo", "--msl", "B"],
+            &["--report", "--msl", "B", "--model", "M"],
         ] {
             assert!(
                 parse_args(&args(bad)).is_err(),
@@ -4063,6 +4086,7 @@ pub(crate) mod tests {
         let out = std::env::temp_dir().join(format!("hrw-report-{}.html", std::process::id()));
         let written = write_report(&ReportArgs {
             target: Target::File(specimen),
+            model: None,
             out: Some(out.clone()),
             walk: None,
             open: false,

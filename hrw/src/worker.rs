@@ -99,6 +99,14 @@ pub enum ToWorker {
     SetLibraries(Vec<PathBuf>),
     /// Run parse → resolve on a specimen file.
     Compile(PathBuf),
+    /// Compile a file, naming which of its classes is the model.
+    ///
+    /// A file may declare several classes, so [`Self::Compile`] infers the model by
+    /// Rumoca's own rules (`rumoca_compile::parsing::infer_model_candidates`, the
+    /// rules `rumoca --model` falls back to). This is for when the reader chose one:
+    /// `model` must be one of the file's candidates, as the reply's `model_choice`
+    /// lists them.
+    CompileFileAs { path: PathBuf, model: String },
     /// Compile a model **already present in a loaded library**, by qualified name
     /// — `Modelica.Electrical.Analog.Examples.CauerLowPassSC`.
     ///
@@ -475,8 +483,10 @@ pub fn event_segments(roles: Option<&[MeTraceRole]>, n: usize) -> Vec<std::ops::
 /// is the defect the fidelity work found twice on 2026-07-31.
 #[derive(Clone, Copy)]
 enum CompileTarget<'a> {
-    /// A specimen file on disk.
-    File(&'a Path),
+    /// A specimen file on disk, and which of its classes the reader chose as the
+    /// model. `None` lets Rumoca's inference choose, as `rumoca` does without
+    /// `--model`.
+    File(&'a Path, Option<&'a str>),
     /// A model already present in a loaded library, named in full.
     ///
     /// *(The `#[allow(dead_code)]` here was removed 2026-08-04: this variant now has
@@ -490,7 +500,7 @@ impl CompileTarget<'_> {
     /// name as a path. The window matches replies (and log lines) to its model by it.
     fn id(&self) -> PathBuf {
         match self {
-            CompileTarget::File(p) => p.to_path_buf(),
+            CompileTarget::File(p, _) => p.to_path_buf(),
             CompileTarget::Library(n) => PathBuf::from(n),
         }
     }
@@ -1572,6 +1582,10 @@ pub enum FromWorker {
         /// What Parse did, read from the session as it ran (`crate::parse_view`):
         /// Parse's Summary. `None` where no compile ran.
         parse_facts: Option<crate::parse_view::ParseFacts>,
+        /// A file's models, and the one Rumoca infers (`infer_model_candidates`),
+        /// from this compile's own parse: what the window's model chooser offers.
+        /// `None` for a library model, which is named in full, and where parse failed.
+        model_choice: Option<rumoca_compile::parsing::ModelCandidates>,
     },
     /// A class opened by navigation: its qualified name and (on success) its
     /// resolved IR plus the DefIds it references, so navigation can continue.
@@ -1611,6 +1625,7 @@ fn panic_reply(msg: &ToWorker) -> PanicReply {
     match msg {
         ToWorker::SetLibraries(_) => PanicReply::Libraries,
         ToWorker::Compile(p) => PanicReply::Compiled(p.clone()),
+        ToWorker::CompileFileAs { path, .. } => PanicReply::Compiled(path.clone()),
         ToWorker::CompileLibraryModel(name) => PanicReply::Compiled(PathBuf::from(name)),
         ToWorker::OpenDef(name) => PanicReply::DefTree(name.clone()),
         ToWorker::Simulate { path, .. } => PanicReply::Simulated(path.clone()),
@@ -1673,6 +1688,7 @@ fn panicked_compile(path: PathBuf, note: &str) -> FromWorker {
         library_source: None,
         experiment_stop_time: None,
         parse_facts: None,
+        model_choice: None,
     }
 }
 
@@ -2323,6 +2339,9 @@ impl WorkerState {
                 Some(FromWorker::Libraries(self.load_libraries(roots)))
             }
             ToWorker::Compile(path) => Some(self.compile(&path, emit)),
+            ToWorker::CompileFileAs { path, model } => {
+                Some(self.compile_target(CompileTarget::File(&path, Some(&model)), emit))
+            }
             ToWorker::LiveDebugConnections {
                 path,
                 model,
@@ -2352,7 +2371,7 @@ impl WorkerState {
                 let target = if is_library {
                     CompileTarget::Library(&name)
                 } else {
-                    CompileTarget::File(&path)
+                    CompileTarget::File(&path, None)
                 };
                 let result = self.simulate(target, &model, t_end, tolerance, emit);
                 Some(FromWorker::Simulated { path, result })
@@ -2439,7 +2458,7 @@ impl WorkerState {
             qualified: given_qualified,
             ..
         } = match target {
-            CompileTarget::File(p) => std::fs::read_to_string(p)
+            CompileTarget::File(p, _) => std::fs::read_to_string(p)
                 .map(|source| Located {
                     uri: p.to_string_lossy().to_string(),
                     source,
@@ -3186,9 +3205,9 @@ impl WorkerState {
     }
 
     /// Compile a **specimen file** — read it from disk, register it with the
-    /// session, and take its first class as the model.
+    /// session, and let Rumoca's inference choose which of its classes is the model.
     fn compile(&mut self, path: &Path, emit: &impl Fn(FromWorker)) -> FromWorker {
-        self.compile_target(CompileTarget::File(path), emit)
+        self.compile_target(CompileTarget::File(path, None), emit)
     }
 
     /// Run a real compile with a **live** connection sink installed, so a debugger
@@ -3273,8 +3292,8 @@ impl WorkerState {
     ///
     /// Two reasons, and the second is the one that bites. A library file may
     /// declare **many** classes — `Blocks/Continuous.mo` holds
-    /// `CriticalDamping` at lines 1498-1620 among others — so "the first class
-    /// in the file" is the wrong model. And registering a source-root file as a
+    /// `CriticalDamping` at lines 1498-1620 among others — so the model a file
+    /// compile infers (there, none: the file is ambiguous) is not the one asked for. And registering a source-root file as a
     /// workspace document would have the session hold it twice.
     ///
     /// So the document is **located, not added**: `ClassDef::location.file_name`
@@ -3388,7 +3407,7 @@ impl WorkerState {
         log(
             LogLevel::Info,
             match target {
-                CompileTarget::File(p) => format!(
+                CompileTarget::File(p, _) => format!(
                     "compiling {}",
                     p.file_name().and_then(|n| n.to_str()).unwrap_or("?"),
                 ),
@@ -3399,7 +3418,7 @@ impl WorkerState {
         // Where the source comes from, and what to name the model, are the ONLY
         // things the two targets disagree about. Everything downstream is shared.
         let located = match target {
-            CompileTarget::File(path) => std::fs::read_to_string(path)
+            CompileTarget::File(path, _) => std::fs::read_to_string(path)
                 .map(|source| Located {
                     uri: path.to_string_lossy().to_string(),
                     source,
@@ -3422,7 +3441,7 @@ impl WorkerState {
                 drop(output_capture.take());
                 return FromWorker::Compiled {
                     path: PathBuf::from(match target {
-                        CompileTarget::File(p) => p.to_string_lossy().to_string(),
+                        CompileTarget::File(p, _) => p.to_string_lossy().to_string(),
                         CompileTarget::Library(n) => n.to_owned(),
                     }),
                     model: None,
@@ -3446,6 +3465,7 @@ impl WorkerState {
                     library_source: None,
                     experiment_stop_time: None,
                     parse_facts: None,
+                    model_choice: None,
                 };
             }
         };
@@ -3559,16 +3579,30 @@ impl WorkerState {
             },
             None => Err(format!("the session holds no document for {uri}")),
         };
+        // The class the reader chose, when they chose one (`ToWorker::CompileFileAs`).
+        let chosen = match target {
+            CompileTarget::File(_, chosen) => chosen,
+            CompileTarget::Library(_) => None,
+        };
+        // The file's models and the one Rumoca infers, for a specimen; the window's
+        // model chooser lists them.
+        let mut model_choice = None;
         let (parse, model) = match session_parse {
             Ok(ast) => {
-                // For a specimen, `ast.classes.keys().next()` is the model: the
-                // file declares one. For a **library** model the name was given,
-                // and taking the file's first class would be wrong — a library
-                // file commonly declares many, and the requested one is rarely
-                // the first.
+                // For a **library** model the name was given. For a specimen the
+                // model is the one the reader chose or, failing that, the one
+                // Rumoca's own inference picks (`infer_model_candidates`, the rules
+                // `rumoca` applies without `--model`). Until 2026-12-25 this took
+                // the file's first class, on the belief that a file declares one;
+                // HCF's files declare several, and only the first could be run.
                 let model = match &given_qualified {
                     Some(q) => q.rsplit('.').next().map(str::to_owned),
-                    None => ast.classes.keys().next().cloned(),
+                    None => {
+                        let found = rumoca_compile::parsing::infer_model_candidates(ast, &uri);
+                        let model = chosen_model(&found, chosen);
+                        model_choice = Some(found);
+                        model
+                    }
                 };
                 (Stage::from_ser(ast), model)
             }
@@ -3601,6 +3635,9 @@ impl WorkerState {
                 )
             }
         };
+        // Why there is no model, said by every stage that therefore never ran.
+        let no_model =
+            |verb: &str| no_model_note(model_choice.as_ref(), model.is_some(), chosen, verb);
         // After each Rumoca API call, drain any `tracing` events that were
         // buffered by our `TracingForwarder` subscriber.
         drain_traces(&log);
@@ -3669,7 +3706,7 @@ impl WorkerState {
         // two said nothing at all. Third instance of the same defect found the same
         // day, after `dae_absent_stage`'s `None` arm and Flatten's adopted DAE error.
         // Starting from the honest note means a stage can only *improve* on it.
-        let unreached = Stage::info(not_reached_note("parse produced no model to compile"));
+        let unreached = Stage::info(not_reached_note(&no_model("compile")));
         let mut instantiate = unreached.clone();
         let mut typecheck = unreached;
         let mut connection_frames = Vec::new();
@@ -3678,7 +3715,7 @@ impl WorkerState {
         let resolve = match &model {
             // `info`, not `err`: parse is where the pipeline stopped, and it already
             // says so. See `no_result_note` for why the outcome class is a claim.
-            None => Stage::info(not_reached_note("parse produced no model to resolve")),
+            None => Stage::info(not_reached_note(&no_model("resolve"))),
             Some(simple_name) => {
                 // A library model was named in full by the caller. Qualifying its
                 // simple name against the library file's URI would re-derive it,
@@ -3935,7 +3972,7 @@ impl WorkerState {
                 // every other skipped stage uses, and routing through it also brings
                 // them under `a_stage_that_says_it_never_ran_shows_no_ir`, which
                 // matches on "not reached" and could not see them before.
-                let e = not_reached_note("parse produced no model to compile");
+                let e = not_reached_note(&no_model("compile"));
                 (
                     Stage::info(e.clone()),
                     Stage::info(e.clone()),
@@ -4587,6 +4624,7 @@ impl WorkerState {
             library_source,
             experiment_stop_time,
             parse_facts: Some(parse_facts),
+            model_choice,
             flat: compiled_flat,
             dae: compiled_dae,
         }
@@ -4604,9 +4642,19 @@ impl WorkerState {
 /// streaming messages (progress, logs) since there's no UI to display them.
 /// The `_` means "ignore this parameter" in Rust.
 pub fn compile_specimen(specimen: &Path, libraries: Vec<PathBuf>) -> Result<FromWorker, String> {
+    compile_specimen_as(specimen, None, libraries)
+}
+
+/// [`compile_specimen`], naming which of the file's models to compile; `None` lets
+/// Rumoca's inference choose, as `rumoca` does without `--model`.
+pub fn compile_specimen_as(
+    specimen: &Path,
+    model: Option<&str>,
+    libraries: Vec<PathBuf>,
+) -> Result<FromWorker, String> {
     let mut state = WorkerState::new();
     state.load_libraries(libraries)?;
-    Ok(state.compile(specimen, &|_: FromWorker| {}))
+    Ok(state.compile_target(CompileTarget::File(specimen, model), &|_: FromWorker| {}))
 }
 
 /// Where the tolerance a run used actually came from.
@@ -4686,7 +4734,7 @@ pub fn simulate_specimen(
     // `None`: the headless path never overrides, so a specimen's own annotation (or the solver
     // default) decides, exactly as it did before HRW gained a control for it.
     state.simulate(
-        CompileTarget::File(specimen),
+        CompileTarget::File(specimen, None),
         model,
         t_end,
         None,
@@ -4765,6 +4813,54 @@ fn not_reached_stage(result: Option<&PhaseResult>) -> Option<Stage> {
 /// facts. What must not differ is the words that say *it did not run*.
 fn not_reached_note(because: &str) -> String {
     format!("{NOT_REACHED_PREFIX}{because})")
+}
+
+/// Which of a file's models to compile: the one the reader chose, if the file has
+/// it, or else the one Rumoca infers. `None` when neither gives one, and then
+/// [`no_model_note`] says why.
+///
+/// A chosen name the file does not declare gives `None` rather than being passed
+/// on: the window offers only the file's candidates, so a name outside them is
+/// stale (the file was edited and the class renamed), and compiling it would only
+/// fail later with a less useful error.
+fn chosen_model(
+    found: &rumoca_compile::parsing::ModelCandidates,
+    chosen: Option<&str>,
+) -> Option<String> {
+    match chosen {
+        Some(name) => found
+            .candidates
+            .iter()
+            .find(|c| c.as_str() == name)
+            .cloned(),
+        None => found.inferred.clone(),
+    }
+}
+
+/// Why a compile has no model to `verb` ("compile", "resolve"), for the stages that
+/// therefore never ran. `choice` is `None` when parse failed or the model was a
+/// library model's, which are the cases the old wording described; it is also the
+/// wording when a model was found, where the note is only a starting value that a
+/// stage which runs replaces.
+fn no_model_note(
+    choice: Option<&rumoca_compile::parsing::ModelCandidates>,
+    model_found: bool,
+    chosen: Option<&str>,
+    verb: &str,
+) -> String {
+    let Some(choice) = choice.filter(|_| !model_found) else {
+        return format!("parse produced no model to {verb}");
+    };
+    let list = choice.candidates.join(", ");
+    match chosen {
+        _ if choice.candidates.is_empty() => {
+            format!("the file declares no model, block or class to {verb}")
+        }
+        Some(name) => format!("the file declares no model named {name}; its models are {list}"),
+        None => {
+            format!("Rumoca cannot infer which of the file's models to {verb} ({list}); choose one")
+        }
+    }
 }
 
 /// The words that mean *it did not run*, shared by the writer above and
