@@ -142,5 +142,29 @@
     "part": "Void coefficient",
     "url": "https://en.wikipedia.org/wiki/Void_coefficient",
     "verified": "2026-12-24"
+  },
+  {
+    "id": "doe-hdbk-1019-1-delayed-neutrons",
+    "title": "DOE Fundamentals Handbook: Nuclear Physics and Reactor Theory, Volume 1 (DOE-HDBK-1019/1-93)",
+    "author": "U.S. Department of Energy",
+    "part": "Module 2, Reactor Theory (Neutron Characteristics): Prompt and Delayed Neutrons, p. 29, with the six precursor groups in Table 3, p. 30 (OSTI has the catalog record only, no copy online)",
+    "url": "https://www.osti.gov/biblio/6550337",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "doe-hdbk-1019-2-reactivity",
+    "title": "DOE Fundamentals Handbook: Nuclear Physics and Reactor Theory, Volume 2 (DOE-HDBK-1019/2-93)",
+    "author": "U.S. Department of Energy",
+    "part": "Module 3, Reactor Theory (Nuclear Parameters): Reactivity, p. 17, and Reactivity Coefficients, p. 23 (the void coefficient, p. 27)",
+    "url": "https://www.osti.gov/servlets/purl/10144945",
+    "verified": "2026-12-24"
+  },
+  {
+    "id": "doe-hdbk-1019-2-kinetics",
+    "title": "DOE Fundamentals Handbook: Nuclear Physics and Reactor Theory, Volume 2 (DOE-HDBK-1019/2-93)",
+    "author": "U.S. Department of Energy",
+    "part": "Module 4, Reactor Theory (Reactor Operations): Reactor Kinetics, p. 10 (the reactor period, the effective delayed neutron fraction, prompt criticality)",
+    "url": "https://www.osti.gov/servlets/purl/10144945",
+    "verified": "2026-12-24"
   }
 ]

@@ -23,6 +23,16 @@
       "read": "wikipedia-prompt-criticality"
     },
     {
+      "concept": "Delayed neutrons and their six precursor groups",
+      "why": "Stop 4's vector c is the six precursor groups, each decaying at its own rate, and lam * c is the delayed neutrons they release.",
+      "read": "doe-hdbk-1019-1-delayed-neutrons"
+    },
+    {
+      "concept": "Reactivity, the reactor period and prompt criticality, as operators are taught them",
+      "why": "Stop 4's term (rho - beta) / Lambda * n is why the power's period collapses once reactivity passes beta.",
+      "read": "doe-hdbk-1019-2-kinetics"
+    },
+    {
       "concept": "The point-kinetics equations, with delayed-neutron precursor groups",
       "why": "Stop 4's Rbmk.Neutrons is a point-kinetics model: one power and six precursor groups for the whole core."
     },
@@ -30,6 +40,11 @@
       "concept": "The void coefficient and positive feedback",
       "why": "Stop 6 is the loop the account turns on: power, heat, steam voids, reactivity, power.",
       "read": "wikipedia-void-coefficient"
+    },
+    {
+      "concept": "Reactivity coefficients, the void coefficient among them",
+      "why": "Stop 6's c_void is a reactivity coefficient: reactivity per unit of steam void.",
+      "read": "doe-hdbk-1019-2-reactivity"
     },
     {
       "concept": "Proportional-integral (PI) control",

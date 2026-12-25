@@ -8261,3 +8261,10 @@ I already know, then I will just skip that item."* Then: the same for model and 
   grammars (its book has no such page), and for the point-kinetics equations (the DOE reactor
   theory handbook's official PDF is gone, and the DOE training site's copies fail TLS).
   Scholarpedia's DAE and BDF articles were not usable either (expired certificate).
+- **Later the same day: the DOE handbook.** Doug downloaded DOE-HDBK-1019/1-93 and 1019/2-93 into
+  HCF's reference library (`~/dev/hcf/sources/doe_reactor_theory_v1.pdf`, `_v2.pdf`; not in git,
+  as nothing in that folder is). Three readings cite their modules and pages from the handbooks'
+  own tables of contents. Their links are OSTI's: Volume 2's full text (checked to be Volume 2),
+  and Volume 1's catalog record, since OSTI holds no copy of it. The point-kinetics equations
+  themselves still have no reading: the handbook teaches the precursor groups, the period and
+  prompt criticality, not the equations.

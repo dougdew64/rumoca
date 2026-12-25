@@ -41,6 +41,11 @@
       "concept": "Delayed neutrons, reactivity and prompt criticality",
       "why": "Stop 5's prompt-critical crossings are reactivity passing the delayed-neutron fraction.",
       "read": "wikipedia-prompt-criticality"
+    },
+    {
+      "concept": "Reactivity, the reactor period and prompt criticality, as operators are taught them",
+      "why": "Stop 5's prompt-critical crossings are where the reactor period becomes very short.",
+      "read": "doe-hdbk-1019-2-kinetics"
     }
   ],
   "stops": [
