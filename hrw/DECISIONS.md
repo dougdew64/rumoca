@@ -8268,3 +8268,7 @@ I already know, then I will just skip that item."* Then: the same for model and 
   and Volume 1's catalog record, since OSTI holds no copy of it. The point-kinetics equations
   themselves still have no reading: the handbook teaches the precursor groups, the period and
   prompt criticality, not the equations.
+- **And Lamarsh.** Doug has Lamarsh and Baratta, *Introduction to Nuclear Engineering*, third
+  edition (2001), in print; chapter 7, *The Time Dependent Reactor*, section 7.2, *Reactor
+  Kinetics*, from his copy, is now the point-kinetics reading. Its link is Open Library's record of
+  that ISBN; the entry says it is a print book checked against his copy, not a page fetched.

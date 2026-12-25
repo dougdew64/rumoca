@@ -34,7 +34,8 @@
     },
     {
       "concept": "The point-kinetics equations, with delayed-neutron precursor groups",
-      "why": "Stop 4's Rbmk.Neutrons is a point-kinetics model: one power and six precursor groups for the whole core."
+      "why": "Stop 4's Rbmk.Neutrons is a point-kinetics model: one power and six precursor groups for the whole core.",
+      "read": "lamarsh-7-2"
     },
     {
       "concept": "The void coefficient and positive feedback",

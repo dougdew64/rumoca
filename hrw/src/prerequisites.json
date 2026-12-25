@@ -166,5 +166,13 @@
     "part": "Module 4, Reactor Theory (Reactor Operations): Reactor Kinetics, p. 10 (the reactor period, the effective delayed neutron fraction, prompt criticality)",
     "url": "https://www.osti.gov/servlets/purl/10144945",
     "verified": "2026-12-24"
+  },
+  {
+    "id": "lamarsh-7-2",
+    "title": "Introduction to Nuclear Engineering (third edition, 2001)",
+    "author": "John R. Lamarsh and Anthony J. Baratta",
+    "part": "Chapter 7, The Time Dependent Reactor: section 7.2, Reactor Kinetics (a print book; its sections checked against Doug's copy)",
+    "url": "https://openlibrary.org/books/OL3940419M/Introduction_to_nuclear_engineering",
+    "verified": "2026-12-24"
   }
 ]
