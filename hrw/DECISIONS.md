@@ -8303,3 +8303,21 @@ choosing of walks."* One helper now draws every walk's buttons (`walk_bar` in
 again*, and *Claude is writing …* while it is written. The model walk's are above the source;
 the run's are beside the stop time and tolerance, which decide the run it will be about (a row
 of its own pushed the plot browser down, which a window test caught).
+
+## 2026-12-26 — A scenario opens with the scheduled run's preparation
+
+Step 1 of `docs/cosimulation-plan.md`. A batch run and `rumoca sim -c`'s scheduled run share
+the compile (stages 1–6) but not the preparation (stages 7–12): one Rumoca call takes the run's
+options, and the scheduled run's carry the scenario's initial inputs. So `ToWorker::CompileScenario`
+(`WorkerState::compile_scenario`) resolves the scenario and prepares the run through Rumoca's own
+functions, the ones the CLI now calls (`scheduled_sim::scenario::ResolvedScenario`,
+`scheduled_sim::prepare`; crates commits `ed5f3c9ee`, `b52566091`), and `compile_target` takes
+that preparation as one new argument, `None` for every other caller: with it, stages 7–12 observe
+the run's own model and options, and the runtime is not kept for the batch Run. Proven, not
+assumed: the tank's batch preparation fails at stage 12 while its scenario's succeeds, and HRW's
+DAE equals the run's (serialized, minus the source map); both tests were broken on purpose and
+failed. Refused before compiling, with the reason on every stage and none `Failed`: a scenario
+Rumoca runs as a batch simulation, and a solver other than `auto`. `hrw --report --scenario`
+draws the same; its Simulation tab says the co-simulation is not run yet rather than showing a
+batch run Rumoca never makes for a scenario. HRW now builds rumoca-sim with the seven scheduled
+features.

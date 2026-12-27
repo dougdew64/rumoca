@@ -1,6 +1,7 @@
 //! **The compilation report: one model's compile, written as a single HTML page.**
 //!
-//! `hrw --report --file <Model.mo>` (or `--msl <Qualified.Name>`) compiles the model
+//! `hrw --report --file <Model.mo>` (or `--msl <Qualified.Name>`, or `--scenario
+//! <rumoca-scenario.toml>` for a model as a scheduled scenario runs it) compiles the model
 //! on the same path the app's worker runs ([`crate::worker::compile_specimen`],
 //! [`crate::worker::WorkerState::compile_model_by_name`]) and writes what every
 //! compilation stage produced into one self-contained page, laid out as live HRW's
@@ -69,6 +70,10 @@ pub enum Target {
     File(PathBuf),
     /// A fully qualified class name in the libraries, such as an MSL example.
     Msl(String),
+    /// A scenario (`rumoca-scenario.toml`), opened as `rumoca sim -c` runs it: the model
+    /// it names, with stages 7–12 from the scheduled run's preparation
+    /// (`worker::compile_scenario`).
+    Scenario(PathBuf),
 }
 
 /// A parsed `--report` command line.
@@ -88,8 +93,8 @@ pub struct ReportArgs {
     pub open: bool,
 }
 
-const USAGE: &str = "usage: hrw --report (--file <Model.mo> [--model <Name>] | --msl <Qualified.Name>) \
-     [--walk <walk.json>] [--out <page.html>] [--open]";
+const USAGE: &str = "usage: hrw --report (--file <Model.mo> [--model <Name>] | --msl <Qualified.Name> \
+     | --scenario <rumoca-scenario.toml>) [--walk <walk.json>] [--out <page.html>] [--open]";
 
 /// Parse the arguments after the program name.
 ///
@@ -110,11 +115,16 @@ pub fn parse_args(args: &[String]) -> Result<Option<ReportArgs>, String> {
                 .ok_or_else(|| format!("{flag} needs a value\n{USAGE}")),
         }
     };
-    let target = match (value("--file")?, value("--msl")?) {
-        (Some(file), None) => Target::File(PathBuf::from(file)),
-        (None, Some(name)) => Target::Msl(name),
-        (Some(_), Some(_)) => return Err(format!("give --file or --msl, not both\n{USAGE}")),
-        (None, None) => return Err(format!("--report needs --file or --msl\n{USAGE}")),
+    let target = match (value("--file")?, value("--msl")?, value("--scenario")?) {
+        (Some(file), None, None) => Target::File(PathBuf::from(file)),
+        (None, Some(name), None) => Target::Msl(name),
+        (None, None, Some(scenario)) => Target::Scenario(PathBuf::from(scenario)),
+        (None, None, None) => {
+            return Err(format!(
+                "--report needs --file, --msl or --scenario\n{USAGE}"
+            ));
+        }
+        _ => return Err(format!("give one of --file, --msl and --scenario\n{USAGE}")),
     };
     let model = value("--model")?;
     if model.is_some() && !matches!(target, Target::File(_)) {
@@ -211,6 +221,15 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
                 state.compile_model_by_name(name, &|_: FromWorker| {}),
                 name.clone(),
             )
+        }
+        // The reply names the scenario's model file, which is what the source panel shows.
+        Target::Scenario(scenario) => {
+            let result = crate::worker::compile_scenario(scenario, crate::msl_roots())?;
+            let source = match &result {
+                FromWorker::Compiled { path, .. } => path.display().to_string(),
+                _ => scenario.display().to_string(),
+            };
+            (result, source)
         }
     };
     let compiled = crate::compiled::Compiled::from_message(result)
@@ -601,6 +620,13 @@ pub fn source_file_name(source: &str) -> &str {
 pub const NOT_SIMULATED_NO_LOWERING: &str =
     "Not simulated: the compile did not reach solve lowering, so there is nothing to integrate.";
 
+/// What a scenario's Simulation tab says: its run is a scheduled co-simulation, which
+/// HRW does not run yet, and a batch run of its model would show a run Rumoca never
+/// makes for it.
+pub const SCENARIO_RUN_NOT_SHOWN: &str = "This model was opened from a scenario, which \
+     rumoca sim -c runs as a scheduled co-simulation. HRW does not run co-simulations yet \
+     (docs/cosimulation-plan.md, step 3), and a batch run would not be the scenario's run.";
+
 /// **Simulate what a report compiled**, headlessly, to `t_end` (the default, or a walk's) with the
 /// model's own tolerance. Called on the compile's thread right after the compile, so the run
 /// integrates the preparation the stage tabs show (the retained runtime,
@@ -617,6 +643,14 @@ fn simulate_for_report(
             crate::worker::simulate_specimen(file, model, t_end, crate::msl_roots())
         }
         Target::Msl(name) => crate::worker::simulate_library_model(name, t_end, crate::msl_roots()),
+        // A batch run here would be a run Rumoca never makes for a scenario, and no
+        // stop time was asked for, so none is reported.
+        Target::Scenario(_) => {
+            return Some(crate::simulation_view::ReportSimulation {
+                result: Err(SCENARIO_RUN_NOT_SHOWN.to_owned()),
+                settings: None,
+            });
+        }
     };
     Some(crate::simulation_view::ReportSimulation {
         result,
@@ -3907,12 +3941,20 @@ pub(crate) mod tests {
                 open: false,
             }))
         );
+        assert_eq!(
+            parse_args(&args(&["--report", "--scenario", "rumoca-scenario.toml"]))
+                .map(|parsed| parsed.map(|p| p.target)),
+            Ok(Some(Target::Scenario("rumoca-scenario.toml".into()))),
+            "a scenario is a target of its own; the model comes from it"
+        );
         for bad in [
             &["--report"][..],
             &["--report", "--file"],
             &["--report", "--file", "--out", "p.html"],
             &["--report", "--file", "A.mo", "--msl", "B"],
             &["--report", "--msl", "B", "--model", "M"],
+            &["--report", "--file", "A.mo", "--scenario", "s.toml"],
+            &["--report", "--scenario", "s.toml", "--model", "M"],
         ] {
             assert!(
                 parse_args(&args(bad)).is_err(),

@@ -162,7 +162,15 @@ fn packages(file: &Path) -> BTreeMap<Package, Vec<String>> {
 /// The packages GPUI needs newer than Rumoca pins them, or that only a newer one brings
 /// in. None computes anything: bit flags, async plumbing, system calls, time zones, the
 /// search for a C compiler, and bindings for a browser neither program runs in.
-const PLUMBING: [&str; 18] = [
+///
+/// **The second group arrived on 2026-12-26**, when HRW began building rumoca-sim's
+/// scheduled simulation (`docs/cosimulation-plan.md`): its transports (Zenoh, the
+/// WebSocket) bring an async runtime and URL handling, and GPUI needs newer ones than
+/// Rumoca pins (`tokio ^1.53.3` through `zbus`, `futures ^0.3.34`, the `icu` 2.4 crates
+/// through `url`'s `idna`), so `cargo update --precise` to Rumoca's versions fails. The
+/// async runtime, sockets, URL parsing, a UUID hash, a `cfg` helper and Windows time-zone
+/// bindings carry packets and names, never a number the compiler or solver computes.
+const PLUMBING: [&str; 28] = [
     "bitflags",
     "find-msvc-tools",
     "futures-channel",
@@ -181,6 +189,17 @@ const PLUMBING: [&str; 18] = [
     "wasm-bindgen-macro-support",
     "wasm-bindgen-shared",
     "web-sys",
+    // The scheduled simulation's transports (2026-12-26).
+    "cfg_aliases",
+    "futures",
+    "futures-executor",
+    "iana-time-zone",
+    "idna",
+    "sha1_smol",
+    "socket2",
+    "tokio",
+    "url",
+    "windows-link",
 ];
 
 /// Everything that compiling and simulating is built from here has the version Rumoca

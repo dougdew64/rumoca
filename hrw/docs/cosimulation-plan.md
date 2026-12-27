@@ -4,6 +4,10 @@
 a C++ controller, and plot it live; the findings that shaped the design, the Rumoca and HRW
 changes in order, and what is still open.
 **Status:** plan, agreed with Doug 2026-12-26. Steps 1–5 are live; step 6 (Chernobyl) is later.
+**Doug's rulings for this effort (2026-12-26):** build straight through steps 2–5 until the tank
+co-simulation runs in HRW, controller work included (*"do not wait for me to write controller
+code"*); **do not wait for discussion or agreement with James** (upstreaming comes later, as pull
+requests); and **commit and push as the work goes**, without asking, for this effort only.
 **Read when:** working on any of steps 1–5, on `hrw/practice/cosim/`, or on `ideas.md` #106.
 
 ## The goal, in Doug's words and order
@@ -99,8 +103,17 @@ Each was checked in the code or by a run on 2026-12-26.
 (the CLI's `run_configured_simulation` now calls it) and `scheduled_sim::prepare`, returning
 `ScheduledPreparation { compiled, options }` (`run` is now `prepare` followed by the loop). Tests:
 three on resolution, and `prepare_carries_the_scenarios_initial_inputs_into_the_session`, which
-also shows batch options refused for the same model. **H1 needs HRW to enable rumoca-sim's seven
-scheduled features**, since `scheduled_sim` exists only with all of them.
+also shows batch options refused for the same model. `b52566091` added the tolerances and
+`ResolvedScenario::into_scheduled_args`, so neither the CLI nor HRW assembles the run's arguments.
+
+**H1 and H2 are done** (2026-12-26; `DECISIONS.md`, *A scenario opens with the scheduled run's
+preparation*): `ToWorker::CompileScenario`, `worker::compile_scenario`, `hrw --report --scenario`,
+and HRW building rumoca-sim with the seven scheduled features. Tests in `worker/tests.rs`:
+`a_scenario_opens_with_the_scheduled_runs_preparation`,
+`a_scenarios_model_compiles_to_the_same_dae_as_its_file`,
+`a_scenario_hrw_cannot_observe_is_refused_with_the_reason`. A scenario that does not require the
+scheduled loop is refused (open its model with File → Open…) rather than opened as a batch run
+with the scenario's options, as H1 first said; the window's menu item is H3. **Step 1 is done.**
 
 **Rumoca (crates-only commit, no Claude co-author, clippy with the seven scheduled features):**
 
@@ -128,7 +141,7 @@ scheduled features**, since `scheduled_sim` exists only with all of them.
 
 ## Step 2 — embedding Rumoca's scheduled loop
 
-**Rumoca, to be agreed with James before building, because it shapes his crate:**
+**Rumoca** (built without waiting for James, by Doug's ruling; offered upstream afterwards):
 
 - **R3. An embedding API for the loop:** a stop handle, a pacing override (finding 2), and the
   terminal features made optional — the signal handler, raw mode, stderr status, and the viewer's
@@ -163,8 +176,8 @@ Doug writes his own example (the heated mass) after learning from these; trying 
 
 ## Open questions
 
-- **Where R1 and R2 belong** is James's call; `rumoca-sim` is the proposal. If he prefers another
-  shape, H1 follows it.
+- **Where R1 and R2 belong**: built in `rumoca-sim`. If James prefers another shape when they are
+  offered upstream, H1 follows it.
 - **Who launches the controller** in HRW's co-simulation: Doug in a terminal, as today, or HRW
   through the scenario's `[external_interface]`.
 - **Whether HRW shows Rumoca's browser viewer** alongside its own plot, or turns it off (R3).

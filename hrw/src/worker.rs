@@ -107,6 +107,10 @@ pub enum ToWorker {
     /// `model` must be one of the file's candidates, as the reply's `model_choice`
     /// lists them.
     CompileFileAs { path: PathBuf, model: String },
+    /// Open a **scenario** (`rumoca-scenario.toml`) as `rumoca sim -c` runs it: the
+    /// model it names, compiled, with stages 7–12 observing the scheduled run's own
+    /// preparation (`WorkerState::compile_scenario`, `docs/cosimulation-plan.md`).
+    CompileScenario(PathBuf),
     /// Compile a model **already present in a loaded library**, by qualified name
     /// — `Modelica.Electrical.Analog.Examples.CauerLowPassSC`.
     ///
@@ -1626,6 +1630,7 @@ fn panic_reply(msg: &ToWorker) -> PanicReply {
         ToWorker::SetLibraries(_) => PanicReply::Libraries,
         ToWorker::Compile(p) => PanicReply::Compiled(p.clone()),
         ToWorker::CompileFileAs { path, .. } => PanicReply::Compiled(path.clone()),
+        ToWorker::CompileScenario(scenario) => PanicReply::Compiled(scenario.clone()),
         ToWorker::CompileLibraryModel(name) => PanicReply::Compiled(PathBuf::from(name)),
         ToWorker::OpenDef(name) => PanicReply::DefTree(name.clone()),
         ToWorker::Simulate { path, .. } => PanicReply::Simulated(path.clone()),
@@ -1665,6 +1670,18 @@ fn guard<R>(f: impl FnOnce() -> R) -> Result<R, String> {
 /// default panic hook and `OutputCapture`, which is where an unattributable fact
 /// belongs — `CLAUDE.md`'s *"a log line describes what happened"*.
 fn panicked_compile(path: PathBuf, note: &str) -> FromWorker {
+    every_stage_notes(path, note)
+}
+
+/// The compile response for a scenario HRW did not open, and why
+/// ([`WorkerState::compile_scenario`]). No phase ran, so no stage is `Failed`: each
+/// carries the reason as information, for the same reason [`panicked_compile`]'s do.
+fn refused_scenario(path: PathBuf, why: &str) -> FromWorker {
+    every_stage_notes(path, &format!("Scenario not opened: {why}"))
+}
+
+/// A compile response in which no stage has a result, each saying `note`.
+fn every_stage_notes(path: PathBuf, note: &str) -> FromWorker {
     let mut stages = StageBundle::default();
     for kind in StageKind::COMPILATION {
         *stages.get_mut(*kind) = Stage::info(note.to_owned());
@@ -2340,8 +2357,9 @@ impl WorkerState {
             }
             ToWorker::Compile(path) => Some(self.compile(&path, emit)),
             ToWorker::CompileFileAs { path, model } => {
-                Some(self.compile_target(CompileTarget::File(&path, Some(&model)), emit))
+                Some(self.compile_target(CompileTarget::File(&path, Some(&model)), None, emit))
             }
+            ToWorker::CompileScenario(scenario) => Some(self.compile_scenario(&scenario, emit)),
             ToWorker::LiveDebugConnections {
                 path,
                 model,
@@ -3207,7 +3225,59 @@ impl WorkerState {
     /// Compile a **specimen file** — read it from disk, register it with the
     /// session, and let Rumoca's inference choose which of its classes is the model.
     fn compile(&mut self, path: &Path, emit: &impl Fn(FromWorker)) -> FromWorker {
-        self.compile_target(CompileTarget::File(path, None), emit)
+        self.compile_target(CompileTarget::File(path, None), None, emit)
+    }
+
+    /// Open a **scenario** (`rumoca-scenario.toml`) as `rumoca sim -c` runs it.
+    ///
+    /// The scenario is resolved and the scheduled run prepared by Rumoca's own
+    /// functions, the ones the CLI calls (`scheduled_sim::scenario::ResolvedScenario`,
+    /// `scheduled_sim::prepare`), and the model file the scenario names is then
+    /// compiled with stages 7–12 observing that preparation ([`Self::compile_target`],
+    /// *A scenario's compile*). Refused, with the reason, before anything is
+    /// compiled:
+    ///
+    /// - a scenario Rumoca runs as a **batch** simulation
+    ///   (`requires_scheduled_loop()` is false), whose model is opened with
+    ///   File → Open… instead;
+    /// - a solver other than `auto`, because `prepare_runtime_observed` observes
+    ///   only that preparation (`docs/cosimulation-plan.md`, finding 5).
+    fn compile_scenario(&mut self, scenario: &Path, emit: &impl Fn(FromWorker)) -> FromWorker {
+        use rumoca_sim::scheduled_sim::scenario::{
+            ResolvedScenario, ScenarioOverrides, ViewerScene,
+        };
+        let refuse = |why: String| refused_scenario(scenario.to_path_buf(), &why);
+        let resolved = match ResolvedScenario::load(scenario, &ScenarioOverrides::default()) {
+            Ok(resolved) => resolved,
+            Err(error) => return refuse(format!("{error:#}")),
+        };
+        if !resolved.config.requires_scheduled_loop() {
+            return refuse(
+                "rumoca sim -c runs this scenario as a batch simulation: it configures no \
+                 coupling, I/O, signals, locals or trace. Open its model with File → Open…"
+                    .to_owned(),
+            );
+        }
+        if resolved.solver_mode != rumoca_sim::SimSolverMode::Auto {
+            return refuse(format!(
+                "the scenario's solver is `{}`; HRW observes only the `auto` preparation \
+                 (rumoca_sim::prepare_runtime_observed refuses others)",
+                resolved.solver_label
+            ));
+        }
+        let args = resolved.into_scheduled_args(ViewerScene::default(), false);
+        let prepared = match rumoca_sim::scheduled_sim::prepare(&args) {
+            Ok(prepared) => prepared,
+            Err(error) => return refuse(format!("Rumoca could not prepare the run: {error}")),
+        };
+        let Some(model_path) = args.model_path.as_deref() else {
+            return refuse("the resolved scenario names no model file".to_owned());
+        };
+        self.compile_target(
+            CompileTarget::File(model_path, Some(&args.model_name)),
+            Some(&prepared),
+            emit,
+        )
     }
 
     /// Run a real compile with a **live** connection sink installed, so a debugger
@@ -3303,7 +3373,7 @@ impl WorkerState {
         qualified: &str,
         emit: &impl Fn(FromWorker),
     ) -> FromWorker {
-        self.compile_target(CompileTarget::Library(qualified), emit)
+        self.compile_target(CompileTarget::Library(qualified), None, emit)
     }
 
     /// Run the full compilation pipeline on a specimen, extracting the user
@@ -3341,9 +3411,21 @@ impl WorkerState {
     /// stages computed so far (the rest are `Stage::default()` — neutral). This
     /// lets the UI colour tabs green/red as each stage lands, giving real-time
     /// progress feedback during a multi-second compile.
+    ///
+    /// # A scenario's compile
+    ///
+    /// `scenario` is `Some` when the model was opened from a scenario
+    /// ([`Self::compile_scenario`]): Rumoca's own preparation of the scheduled run,
+    /// from `rumoca_sim::scheduled_sim::prepare`. Stages 1–6 are HRW's compile of the
+    /// same file as ever; stages 7–12 then observe **that run's** model with **that
+    /// run's** options, because preparation depends on the options and the scheduled
+    /// run's differ from a batch run's (`docs/cosimulation-plan.md`, finding 1). That
+    /// HRW's DAE equals the run's is proven by a test, not assumed. The runtime is not
+    /// kept for Run, which integrates a batch run.
     fn compile_target(
         &mut self,
         target: CompileTarget<'_>,
+        scenario: Option<&rumoca_sim::scheduled_sim::ScheduledPreparation>,
         emit: &impl Fn(FromWorker),
     ) -> FromWorker {
         use std::time::Instant;
@@ -4423,8 +4505,14 @@ impl WorkerState {
                     Some(PhaseResult::Success(cr)) => {
                         log(LogLevel::StageStart, "Rumoca solve lowering".to_owned());
                         let t = Instant::now();
-                        let opts = preparation_options(cr, None);
-                        let real = preparation::observe(&cr.dae, &opts);
+                        // A scenario's stages observe the scheduled run's own model
+                        // and options; a model's, the batch run's.
+                        let real = match scenario {
+                            Some(prepared) => {
+                                preparation::observe(&prepared.compiled.dae, &prepared.options)
+                            }
+                            None => preparation::observe(&cr.dae, &preparation_options(cr, None)),
+                        };
                         drain_traces(&log);
                         // **Rumoca prints its preparation warnings to stderr** — 0.11.0's
                         // ES017, a `StateSelect.prefer` the run does not honour, is one —
@@ -4534,7 +4622,9 @@ impl WorkerState {
                     solve_lowering
                 );
                 // **Keep the runtime for Run**, keyed by exactly what produced it.
-                if let Some(real) = real {
+                // Not a scenario's: it was prepared with the scheduled run's options,
+                // and Run integrates a batch run, whose key would match it.
+                if let Some(real) = real.filter(|_| scenario.is_none()) {
                     let retained = real.runtime.ok().map(|runtime| RetainedRuntime {
                         key: retained_key(&qualified, &uri, &source),
                         runtime,
@@ -4654,7 +4744,19 @@ pub fn compile_specimen_as(
 ) -> Result<FromWorker, String> {
     let mut state = WorkerState::new();
     state.load_libraries(libraries)?;
-    Ok(state.compile_target(CompileTarget::File(specimen, model), &|_: FromWorker| {}))
+    Ok(state.compile_target(
+        CompileTarget::File(specimen, model),
+        None,
+        &|_: FromWorker| {},
+    ))
+}
+
+/// Open a scenario (`rumoca-scenario.toml`) as `rumoca sim -c` runs it, with no UI:
+/// [`WorkerState::compile_scenario`]. The model comes from the scenario.
+pub fn compile_scenario(scenario: &Path, libraries: Vec<PathBuf>) -> Result<FromWorker, String> {
+    let mut state = WorkerState::new();
+    state.load_libraries(libraries)?;
+    Ok(state.compile_scenario(scenario, &|_: FromWorker| {}))
 }
 
 /// Where the tolerance a run used actually came from.

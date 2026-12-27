@@ -8166,6 +8166,7 @@ fn expects_a_response(msg: &ToWorker) -> bool {
         ToWorker::SetLibraries(_)
         | ToWorker::Compile(_)
         | ToWorker::CompileFileAs { .. }
+        | ToWorker::CompileScenario(_)
         | ToWorker::CompileLibraryModel(_)
         | ToWorker::OpenDef(_)
         | ToWorker::Simulate { .. } => true,
@@ -8235,6 +8236,10 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
             },
         ),
         (
+            "CompileScenario",
+            ToWorker::CompileScenario(missing.with_file_name("no-such-scenario.toml")),
+        ),
+        (
             "CompileLibraryModel",
             ToWorker::CompileLibraryModel("No.Such.Model".to_owned()),
         ),
@@ -8260,7 +8265,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
             .iter()
             .filter(|(_, m)| expects_a_response(m))
             .count(),
-        6,
+        7,
         "a ToWorker variant that owes a response is not being sent by this test",
     );
 
@@ -8298,7 +8303,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
                 (name, &got),
                 ("SetLibraries", FromWorker::Libraries(_))
                     | (
-                        "Compile" | "CompileFileAs" | "CompileLibraryModel",
+                        "Compile" | "CompileFileAs" | "CompileScenario" | "CompileLibraryModel",
                         FromWorker::Compiled { .. }
                     )
                     | ("OpenDef", FromWorker::DefTree { .. })
@@ -10908,6 +10913,13 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "a live session: the same call, on the same DAE",
         ),
         (
+            "src/worker.rs",
+            "rumoca_sim::scheduled_sim::prepare(",
+            "a scenario's compile: the scheduled run's own model and options, from the \
+             function `scheduled_sim::run` calls before its loop; stages 7-12 then observe \
+             them through prepare_runtime_observed (`compile_scenario`)",
+        ),
+        (
             "src/fidelity.rs",
             "rumoca_sim::prepare_runtime_observed(",
             "F2's oracle: the same call, on the same DAE",
@@ -11424,7 +11436,7 @@ fn a_files_model_is_rumocas_inference_or_the_readers_choice() {
             model_choice,
             stages,
             ..
-        } = w.compile_target(CompileTarget::File(path, chosen), &|_: FromWorker| {})
+        } = w.compile_target(CompileTarget::File(path, chosen), None, &|_: FromWorker| {})
         else {
             panic!("expected Compiled");
         };
@@ -11471,4 +11483,209 @@ fn a_files_model_is_rumocas_inference_or_the_readers_choice() {
     assert!(note.contains("no model named Third"), "{note}");
 
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// The tank-level plant of `practice/cosim/tank-level`, copied so these tests do not
+/// change when Doug edits the practice files.
+const TANK_MODEL: &str = "model TankLevel
+  parameter Real A = 2.0;
+  parameter Real k = 0.4;
+  input Real q_in;
+  Real h(start = 0.5, fixed = true);
+  Real q_out;
+equation
+  q_out = k * sqrt(max(h, 0));
+  A * der(h) = q_in - q_out;
+end TankLevel;
+";
+
+/// The tank-level scenario's coupling: lockstep over UDP and FlatBuffers, the command
+/// routed through a local whose default supplies `q_in` before any packet arrives.
+/// (Preparation does not read the schema, so `build/tank.bfbs` need not exist.)
+const TANK_SCENARIO: &str = r#"
+[rumoca]
+version = "1"
+
+[model]
+file = "TankLevel.mo"
+name = "TankLevel"
+
+[sim]
+dt = 0.1
+mode = "lockstep"
+
+[transport.udp]
+listen = "127.0.0.1:4244"
+send = "127.0.0.1:4242"
+
+[schema]
+bfbs = ["build/tank.bfbs"]
+
+[receive]
+root_type = "tank.Command"
+
+[receive.route]
+"inflow" = { to = "local:inflow" }
+
+[locals.inflow]
+type = "float"
+default = 0.0
+
+[signals.model_inputs]
+q_in = "local:inflow"
+
+[send]
+root_type = "tank.Sensor"
+
+[send.route]
+"level" = { key = "level" }
+
+[signals.send]
+level = "model:h"
+
+[input]
+mode = "keyboard"
+"#;
+
+/// A folder holding the tank's model and a scenario, removed when dropped.
+struct ScenarioFolder(PathBuf);
+
+impl ScenarioFolder {
+    fn new(name: &str, scenario: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("hrw-scenario-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("scenario folder");
+        std::fs::write(dir.join("TankLevel.mo"), TANK_MODEL).expect("model");
+        std::fs::write(dir.join("rumoca-scenario.toml"), scenario).expect("scenario");
+        Self(dir)
+    }
+
+    fn model(&self) -> PathBuf {
+        self.0.join("TankLevel.mo")
+    }
+
+    fn scenario(&self) -> PathBuf {
+        self.0.join("rumoca-scenario.toml")
+    }
+}
+
+impl Drop for ScenarioFolder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// **A scenario's stages 7–12 are the scheduled run's preparation, not the batch
+/// run's** (`docs/cosimulation-plan.md`, step 1, H2 (a)).
+///
+/// The tank's input has no value until the controller's first packet, so its batch
+/// preparation fails at Solve lowering, as `rumoca sim TankLevel.mo` does. Opened from
+/// its scenario, the preparation uses the options `scheduled_sim::prepare` builds for
+/// `rumoca sim -c`, which route `q_in = 0` in first, and succeeds. The batch half is
+/// what keeps the scenario half from passing vacuously.
+#[test]
+fn a_scenario_opens_with_the_scheduled_runs_preparation() {
+    let folder = ScenarioFolder::new("preparation", TANK_SCENARIO);
+
+    let FromWorker::Compiled { stages, .. } =
+        compile_specimen(&folder.model(), Vec::new()).expect("no libraries")
+    else {
+        panic!("a compile");
+    };
+    assert_eq!(
+        stages.solve_lowering.outcome,
+        Outcome::Failed,
+        "the batch preparation has no value for q_in: {:?}",
+        stages.solve_lowering.note
+    );
+
+    let FromWorker::Compiled { path, stages, .. } =
+        compile_scenario(&folder.scenario(), Vec::new()).expect("no libraries")
+    else {
+        panic!("a compile");
+    };
+    assert_eq!(
+        path,
+        folder.model(),
+        "the reply names the scenario's model file"
+    );
+    for kind in StageKind::COMPILATION {
+        assert_ne!(
+            stages.get(*kind).outcome,
+            Outcome::Failed,
+            "{kind:?}: {:?}",
+            stages.get(*kind).note
+        );
+    }
+    assert_eq!(stages.solve_lowering.outcome, Outcome::Ok);
+}
+
+/// **A scenario's model compiles to the same DAE in HRW as in the scheduled run**
+/// (`docs/cosimulation-plan.md`, step 1, H2 (b)), so stages 1–6, which HRW compiles
+/// in its own session, are the run's too.
+///
+/// The scheduled run compiles in a fresh session (`scheduled_sim::prepare`); HRW
+/// compiles in the session that holds its libraries and the file's compile unit. The
+/// DAEs are compared whole, as serialized, except the source map, which records every
+/// file a session has loaded rather than anything about the model.
+#[test]
+fn a_scenarios_model_compiles_to_the_same_dae_as_its_file() {
+    use rumoca_sim::scheduled_sim::scenario::{ResolvedScenario, ScenarioOverrides, ViewerScene};
+
+    let folder = ScenarioFolder::new("dae", TANK_SCENARIO);
+    let FromWorker::Compiled {
+        dae: Some(hrw_dae), ..
+    } = compile_specimen_as(&folder.model(), Some("TankLevel"), Vec::new()).expect("no libraries")
+    else {
+        panic!("HRW compiles the tank to a DAE");
+    };
+    let args = ResolvedScenario::load(&folder.scenario(), &ScenarioOverrides::default())
+        .expect("the scenario resolves")
+        .into_scheduled_args(ViewerScene::default(), false);
+    let run = rumoca_sim::scheduled_sim::prepare(&args).expect("the run prepares");
+
+    let without_source_map = |dae: &rumoca_ir_dae::Dae| {
+        let mut value = serde_json::to_value(dae).expect("a DAE serializes");
+        value
+            .as_object_mut()
+            .expect("a DAE serializes to an object")
+            .remove("source_map");
+        value
+    };
+    let hrw = without_source_map(&hrw_dae);
+    assert!(
+        hrw.to_string().contains("q_out"),
+        "non-vacuity: the serialized DAE holds the model"
+    );
+    assert_eq!(hrw, without_source_map(&run.compiled.dae));
+}
+
+/// A scenario HRW cannot observe is refused before anything compiles, with the
+/// reason on every stage and no stage `Failed`: one Rumoca runs as a batch
+/// simulation, and one whose solver is not `auto`.
+#[test]
+fn a_scenario_hrw_cannot_observe_is_refused_with_the_reason() {
+    let batch = ScenarioFolder::new(
+        "batch",
+        "[rumoca]\nversion = \"1\"\n\n[model]\nfile = \"TankLevel.mo\"\nname = \"TankLevel\"\n\n[sim]\ndt = 0.1\n",
+    );
+    let bdf = ScenarioFolder::new(
+        "bdf",
+        &TANK_SCENARIO.replace(
+            "mode = \"lockstep\"",
+            "mode = \"lockstep\"\nsolver = \"bdf\"",
+        ),
+    );
+    for (folder, expected) in [(&batch, "batch simulation"), (&bdf, "`auto`")] {
+        let FromWorker::Compiled { stages, .. } =
+            compile_scenario(&folder.scenario(), Vec::new()).expect("no libraries")
+        else {
+            panic!("a reply");
+        };
+        for kind in StageKind::COMPILATION {
+            let stage = stages.get(*kind);
+            assert_ne!(stage.outcome, Outcome::Failed, "{kind:?}");
+            let note = stage.note.as_deref().unwrap_or("");
+            assert!(note.contains(expected), "{kind:?}: {note}");
+        }
+    }
 }

@@ -108,7 +108,19 @@ rumoca-ir-dae = { path = "../crates/rumoca-ir-dae" }  # the DAE type and its vie
 rumoca-phase-solve = { path = "../crates/rumoca-phase-solve" }  # its preparation trace, and the lowered model's type
 rumoca-ir-solve = { path = "../crates/rumoca-ir-solve" }  # the lowered SolveProblem's typed initialization plan
 rumoca-solver = { path = "../crates/rumoca-solver" }  # the integrator's accepted-step records (MeStepRecord)
-rumoca-sim = { path = "../crates/rumoca-sim" }  # prepare_runtime_observed + simulate_prepared_runtime_with_optional_step_records
+# prepare_runtime_observed + simulate_prepared_runtime_with_optional_step_records, and the
+# scheduled simulation a scenario runs (`scheduled_sim::scenario`, `scheduled_sim::prepare`;
+# `docs/cosimulation-plan.md`). `scheduled_sim` exists only with all seven of these features,
+# the set Rumoca's own CI builds it with.
+rumoca-sim = { path = "../crates/rumoca-sim", features = [
+    "scheduled-sim",
+    "scenario-config",
+    "input-keyboard",
+    "transport-udp",
+    "transport-zenoh",
+    "viewer-web",
+    "process-control",
+] }
 # **The guide's Markdown parser** (`src/guide.rs`; approved by Doug 2026-12-03,
 # `docs/ideas.md` #94). Chapters are written in Markdown and rendered to VS Code pages,
 # so code links can be checked and math typeset. Already in `Cargo.lock` at this

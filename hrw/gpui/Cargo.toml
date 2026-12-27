@@ -67,6 +67,12 @@ debug = false
 [profile.dev.package.hrw]
 opt-level = 0
 debug = "line-tables-only"
+[profile.dev.package.rumoca-codec]
+opt-level = 1
+debug = "full"
+[profile.dev.package.rumoca-codec-flatbuffers]
+opt-level = 1
+debug = "full"
 [profile.dev.package.rumoca-compile]
 opt-level = 2
 debug = "full"
@@ -92,6 +98,12 @@ debug = "full"
 opt-level = 1
 debug = "full"
 [profile.dev.package.rumoca-exec-wasm]
+opt-level = 1
+debug = "full"
+[profile.dev.package.rumoca-input]
+opt-level = 1
+debug = "full"
+[profile.dev.package.rumoca-input-keyboard]
 opt-level = 1
 debug = "full"
 [profile.dev.package.rumoca-ir-ast]
@@ -145,6 +157,9 @@ debug = "full"
 [profile.dev.package.rumoca-sim]
 opt-level = 1
 debug = "full"
+[profile.dev.package.rumoca-signal-frame]
+opt-level = 1
+debug = "full"
 [profile.dev.package.rumoca-solver]
 opt-level = 1
 debug = "full"
@@ -164,6 +179,15 @@ debug = "full"
 opt-level = 1
 debug = "full"
 [profile.dev.package.rumoca-tool-lsp]
+opt-level = 1
+debug = "full"
+[profile.dev.package.rumoca-transport-udp]
+opt-level = 1
+debug = "full"
+[profile.dev.package.rumoca-transport-websocket]
+opt-level = 1
+debug = "full"
+[profile.dev.package.rumoca-transport-zenoh]
 opt-level = 1
 debug = "full"
 
