@@ -322,7 +322,7 @@ kept from an earlier compile never reaches the parser, so its breakpoint does no
 ### What the first *Before you start* taught
 
 Night's Model walk listed *Modelica by Example* among its readings (2026-12-24). The next day
-Doug began typing its examples into `hrw/practice/modelica-by-example/` and simulating them in
+Doug began typing its examples into `hrw/examples/modelica-by-example/` and simulating them in
 HRW: *"Although the opportunity had been there for a long time, I've just now begun learning
 Modelica by authoring models here in VS Code and then opening those in HRW. All of this is
 happening because you listed the Modelica by Example site in the "Before you start" list."*

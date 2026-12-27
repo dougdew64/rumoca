@@ -8,7 +8,7 @@ changes in order, and what is still open.
 co-simulation runs in HRW, controller work included (*"do not wait for me to write controller
 code"*); **do not wait for discussion or agreement with James** (upstreaming comes later, as pull
 requests); and **commit and push as the work goes**, without asking, for this effort only.
-**Read when:** working on any of steps 1–5, on `hrw/practice/cosim/`, or on `ideas.md` #106.
+**Read when:** working on any of steps 1–5, on `hrw/examples/cosim/`, or on `ideas.md` #106.
 
 ## The goal, in Doug's words and order
 
@@ -26,7 +26,7 @@ control rods."* Steps 1–5 are what he needs to begin writing C++ controller co
 | 5 | The controller takes operator input | [Steps 4 and 5](#steps-4-and-5--the-controller) |
 | 6 | The Chernobyl plant with HCF's controller | later; `ideas.md` #106 |
 
-The worked example everything is built and tested on is `hrw/practice/cosim/tank-level`
+The worked example everything is built and tested on is `hrw/examples/cosim/tank-level`
 (`TankLevel.mo`, `tank.fbs`, `rumoca-scenario.toml`, a C++20 PI controller), which runs today
 from the command line. Its skills are the ones [`controller-testing.md`](controller-testing.md)
 lists.
@@ -200,11 +200,11 @@ controller's timer is the controller's setting (step 4), so HRW does not present
 Tests: `cosim::tests::the_tank_co_simulation_runs_in_lockstep_with_a_controller` (real UDP, the test
 as controller, the tank's compiled schema committed as `tests/fixtures/tank.bfbs`), and the
 window's `a_scenario_is_co_simulated_with_a_growing_plot`. Checked by hand: HRW hosting the
-practice scenario with the real C++ controller paced at 20 ms (40 passes, stopped cleanly).
+tank's scenario (`hrw/examples/cosim/tank-level`) with the real C++ controller paced at 20 ms (40 passes, stopped cleanly).
 
 ## Steps 4 and 5 — the controller
 
-In `hrw/practice/cosim/tank-level/controller`, C++20, independent of steps 1–3 and usable from the
+In `hrw/examples/cosim/tank-level/controller`, C++20, independent of steps 1–3 and usable from the
 command line today.
 
 - **C1. Pace the loop with a 10 Hz timer:** `clock_nanosleep` with `TIMER_ABSTIME` so lateness does

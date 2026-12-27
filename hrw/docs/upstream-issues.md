@@ -2838,7 +2838,7 @@ table were probed.
 
 ## S2. **Rumoca** — in packet-paced lockstep, neither `q` nor Ctrl+C stops `rumoca sim` while it waits for a packet
 
-**Found 2026-12-26 by Doug, running `hrw/practice/cosim/tank-level` (a C++ controller coupled over UDP), baseline `v0.11.1`. Reproduced. Fixed on the `hrw` branch in `cd7c66271` (`FrameCtx::idle_without_packet`, with the regression test `lockstep_without_a_packet_still_quits_and_does_not_advance`); the pull request is Doug's to open.**
+**Found 2026-12-26 by Doug, running `hrw/examples/cosim/tank-level` (a C++ controller coupled over UDP), baseline `v0.11.1`. Reproduced. Fixed on the `hrw` branch in `cd7c66271` (`FrameCtx::idle_without_packet`, with the regression test `lockstep_without_a_packet_still_quits_and_does_not_advance`); the pull request is Doug's to open.**
 
 **Reproduction.** Run a scenario with `[sim] mode = "lockstep"` (no `[lockstep]` table, so packet-paced), FlatBuffers over `[transport.udp]`, and `[input] mode = "keyboard"` with `q` bound to the `quit` signal. Start an external interface, let it send a few commands, and stop it. Press `q`, then Ctrl+C, in Rumoca's terminal. Neither stops the run; only a SIGINT from another terminal (`pkill -INT -f "rumoca sim"`) does. The same holds before the first packet.
 

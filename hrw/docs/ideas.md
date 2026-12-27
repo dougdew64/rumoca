@@ -3332,7 +3332,7 @@ run's own preparation. **Unchecked:** whether route 1 does; and whether 0.11.1 s
 inputs only at the top level (0.10.4 did; robot-risk-lab added a top-level input per command;
 the tank's `q_in` is top-level, so it did not test this).
 
-**Route 2 run, 2026-12-26: `hrw/practice/cosim/tank-level`.** A tank plant (`TankLevel.mo`) under
+**Route 2 run, 2026-12-26: `hrw/examples/cosim/tank-level`.** A tank plant (`TankLevel.mo`) under
 `rumoca sim -c`, packet-paced lockstep, coupled over UDP and FlatBuffers to a C++20 PI controller
 in its own process; 600 steps, the two sides' logs agree row for row, and the steady states match
 the physics. What running it taught that reading had not:

@@ -5307,7 +5307,7 @@ fn a_walk_opens_with_what_to_read_first() {
 }
 
 /// The tank-level plant and a scenario that couples it in lockstep, as
-/// `practice/cosim/tank-level` does, in a fresh folder.
+/// `examples/cosim/tank-level` does, in a fresh folder.
 fn tank_scenario(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("hrw-gpui-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);

@@ -18,7 +18,7 @@ how Rumoca works. Doug's earlier co-simulation work, and what Rumoca emits today
 
 **The second route, since 2026-12-26, is the one in use:** Rumoca's own lockstep coupling,
 `rumoca sim -c <rumoca-scenario.toml>`, with the C++ controller as its own process speaking UDP and
-FlatBuffers. Its worked example is `hrw/practice/cosim/tank-level`, and HRW runs it in its window
+FlatBuffers. Its worked example is `hrw/examples/cosim/tank-level`, and HRW runs it in its window
 (*File → Open scenario…*; [`cosimulation-plan.md`](cosimulation-plan.md)).
 
 ## The skills

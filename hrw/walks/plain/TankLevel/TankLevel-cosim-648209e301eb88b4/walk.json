@@ -35,7 +35,7 @@
       "story": {
         "text": "The controller holds the water level at a setpoint by commanding the pump. Its schedule asks for 0.5 m at first, 1 m from t = 5 s, and 0.7 m from t = 35 s. This run ended at t = {{end:.0}} s, so it contains the step up and not the step down.\n\nThe pump can deliver from 0 to 1 m³/s. The controller's first command is pump off, because it has not measured anything yet.",
         "from": [
-          "practice/cosim/tank-level/controller/main.cpp: scheduled_setpoint, kGains, main"
+          "examples/cosim/tank-level/controller/main.cpp: scheduled_setpoint, kGains, main"
         ]
       },
       "text": "**The whole run.** Two programs made it. Rumoca integrated the tank, and a separate C++ process computed the pump flow `q_in`. They exchanged one message each way per **pass**, and a pass is 0.1 s of plant time.\n\nThe level h starts at 0.5 m and first falls, to {{min(h):.4}} m at t = {{tmin(h):.1}} s. From there it rises slowly, then steeply once the setpoint steps up, and it ends at {{at(h, end):.4}} m. By then `q_in` is {{at(q_in, end):.4}} m³/s.\n\nThe curves have one sample per pass, taken as the pass ended. The lines between samples are only drawn. In the model, `q_in` did not slope from one sample to the next: it was constant during each pass, and when it changed, it jumped between passes.\n\n**Before the next stop:** look at the BDF order plot under the curves. It keeps dropping back to 1. How often?",
@@ -47,8 +47,8 @@
       "story": {
         "text": "The controller's command is 2 times the error plus an integral, which grows by 0.4 times the error times the elapsed plant time. The error is the setpoint minus the level in the sensor message that has just arrived.",
         "from": [
-          "practice/cosim/tank-level/controller/pi_controller.hpp: update",
-          "practice/cosim/tank-level/controller/main.cpp: kGains, main"
+          "examples/cosim/tank-level/controller/pi_controller.hpp: update",
+          "examples/cosim/tank-level/controller/main.cpp: kGains, main"
         ]
       },
       "text": "**One pass, close up: the second, from t = 0.1 to 0.2 s.** In lockstep, Rumoca does four things in this order:\n\n1. It waits for a command. The one received was {{at(q_in, 0.25):.6}}.\n2. It sets `q_in` to that value.\n3. It advances the model by 0.1 s.\n4. It sends the level at the end of the pass, {{at(h, 0.25):.6}} m.\n\nThe command answers the message sent at the end of the pass *before*, when the level was {{at(h, 0.15):.6}} m. You can check it. The integral was still 0, so the law gives (2 + 0.4 × 0.1) × (0.5 − {{at(h, 0.15):.6}}) = {{2.04 * (0.5 - at(h, 0.15)):.6}}.\n\nNow the solver plots. At t = 0.1 s the order was back at {{at(solver.order, 0.1001):.0}} and the step was {{at(solver.h, 0.1001)}} s. Just before, the order had been {{at(solver.order, 0.09):.0}} and the step {{at(solver.h, 0.09)}} s. The same thing happened at t = 0.2 s.\n\n**Before the next stop:** the solver starts again at both boundaries. Is it the end of the pass that causes this, or the new command?",
@@ -60,8 +60,8 @@
       "story": {
         "text": "At t = 5 s the setpoint steps from 0.5 m to 1 m. The controller's formula now asks for more than the pump can give, so the command is held at the pump's limit, 1 m³/s. While it is held there, the controller stops accumulating its integral, so that it does not overshoot later (anti-windup).",
         "from": [
-          "practice/cosim/tank-level/controller/main.cpp: scheduled_setpoint, kGains",
-          "practice/cosim/tank-level/controller/pi_controller.hpp: update"
+          "examples/cosim/tank-level/controller/main.cpp: scheduled_setpoint, kGains",
+          "examples/cosim/tank-level/controller/pi_controller.hpp: update"
         ]
       },
       "text": "**Four commands that did not disturb the solver.** From t = 5 s, five passes in a row received the same command, {{max(q_in):.0}} m³/s. The first of the five was a change, from {{at(q_in, 5.05):.4}}. The other four repeated it.\n\nFollow the order plot across those passes. At t = 5 s the solver restarts at order {{at(solver.order, 5.00005):.0}} and climbs. At t = 5.1, 5.2, 5.3 and 5.4 s nothing happens to it. It keeps order {{at(solver.order, 5.35):.0}}, the highest in the run, and its step grows to {{max(solver.h, from 5.1, to 5.5):.3}} s, the longest in the run.\n\nAt t = 5.5 s the command drops to {{at(q_in, 5.65):.4}}, and the solver is back at order {{at(solver.order, 5.50005):.0}} with a step of {{at(solver.h, 5.50005)}} s.\n\nSo it is the new command, not the end of the pass. These four are the only boundaries between passes in this run where integration did not restart.\n\n**One thing to know when reading the plot:** `q_in` is sampled at the end of a pass, so the value drawn at t = 5.1 s is the one the model had from t = 5 s.",

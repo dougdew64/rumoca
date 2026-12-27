@@ -229,7 +229,7 @@ HRW and the conversation make following it active. The walk-side lesson is in
 I need to continue having this conversation anchor my entire learning effort. I have begun to
 develop an instinct for integrating everything with this conversation."* It is charter Decision
 20 seen from his side. **So when a learning activity starts, bring it into this workspace**,
-where Claude can read it: his practice models went into `hrw/practice/` for that reason, after
+where Claude can read it: his practice models went into `hrw/practice/` (now `hrw/examples/`) for that reason, after
 Claude had advised a folder outside the repository. Default to inside; say only what it costs.
 
 **Claude cannot tell whether prose lands.** Facts are checkable — links, citations, control

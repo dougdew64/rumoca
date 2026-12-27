@@ -11506,8 +11506,8 @@ fn a_files_model_is_rumocas_inference_or_the_readers_choice() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
-/// The tank-level plant of `practice/cosim/tank-level`, copied so these tests do not
-/// change when Doug edits the practice files.
+/// The tank-level plant of `examples/cosim/tank-level`, copied so these tests do not
+/// change when Doug edits the example's files.
 const TANK_MODEL: &str = "model TankLevel
   parameter Real A = 2.0;
   parameter Real k = 0.4;
