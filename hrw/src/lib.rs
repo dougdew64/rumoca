@@ -107,6 +107,7 @@ pub mod expr_format;
 pub mod fidelity;
 pub mod field_help;
 pub mod field_help_harvest;
+pub mod figure;
 pub mod finding;
 pub mod flatten_view;
 /// Which pre-commit gate a change needs. Used by `tools/gate.rs`, and here

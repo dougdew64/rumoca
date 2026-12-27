@@ -245,6 +245,10 @@ name = "promote_run"
 path = "tools/promote_run.rs"
 
 [[example]]
+name = "prepare_walk"
+path = "tools/prepare_walk.rs"
+
+[[example]]
 name = "revise_walk"
 path = "tools/revise_walk.rs"
 

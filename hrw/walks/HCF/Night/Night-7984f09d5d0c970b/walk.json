@@ -1,52 +1,16 @@
 {
-  "title": "Night: six cores, one solver, and the 530 MW check",
-  "question": "Night is checked against the record by when each copy's power passes 530 MW. How does Rumoca find those instants, and why does a crossing in one copy restart the integration of all six?",
+  "title": "Night from inside the solver: a calm of forty seconds, 28 stops, and what turned the power around",
+  "question": "For forty seconds the six powers barely leave the floor of the plot, and then five of the six cores run away. What did Rumoca's solver do with each of those seconds? What stopped it 28 times? And what, in the model's own sum of reactivity, turned the power around?",
   "prerequisites": [
-    {
-      "concept": "Reading a Modelica model: classes, components, equations",
-      "why": "The stops quote Night.mo's declarations, such as the Boolean that marks 530 MW.",
-      "read": "modelica-by-example-equations"
-    },
-    {
-      "concept": "Differential-algebraic equations",
-      "why": "Stop 1: the model is one system of equations in all six copies' states together, integrated as one.",
-      "read": "wikipedia-dae"
-    },
-    {
-      "concept": "Backward differentiation formulas (BDF) and stiff equations",
-      "why": "Stop 4 reads the solver's step size and BDF order at a crossing, and why it must restart there.",
-      "read": "wikipedia-bdf"
-    },
-    {
-      "concept": "BDF methods, interactively",
-      "why": "The same method as stop 4, stepped by hand.",
-      "read": "heath-bdf"
-    },
-    {
-      "concept": "Time events and state events",
-      "why": "Stop 2's rod curves switch at known times; stops 3 to 5 are crossings the solver must find.",
-      "read": "modelica-by-example-events"
-    },
-    {
-      "concept": "State events: finding a zero crossing",
-      "why": "Stops 3 and 4 are state events: the solver locates the instant a relation changes and restarts.",
-      "read": "modelica-by-example-state-events"
-    },
-    {
-      "concept": "Events in the Modelica language",
-      "why": "Stop 3 cites the standard's rule that a relation on continuous variables makes an event.",
-      "read": "modelica-spec-8"
-    },
-    {
-      "concept": "Delayed neutrons, reactivity and prompt criticality",
-      "why": "Stop 5's prompt-critical crossings are reactivity passing the delayed-neutron fraction.",
-      "read": "wikipedia-prompt-criticality"
-    },
-    {
-      "concept": "Reactivity, the reactor period and prompt criticality, as operators are taught them",
-      "why": "Stop 5's prompt-critical crossings are where the reactor period becomes very short.",
-      "read": "doe-hdbk-1019-2-kinetics"
-    }
+    { "concept": "Reading a Modelica model: classes, components, equations", "why": "Stops 2 to 7 quote Night.mo's equations and declarations, such as the Boolean that marks 530 MW.", "read": "modelica-by-example-equations" },
+    { "concept": "Differential-algebraic equations", "why": "Stop 1: all six copies' states form one system, integrated as one.", "read": "wikipedia-dae" },
+    { "concept": "Backward differentiation formulas (BDF) and stiff equations", "why": "Stops 1, 2 and 4: what the order counts, and why a restart begins at order 1.", "read": "wikipedia-bdf" },
+    { "concept": "BDF methods, interactively", "why": "The formulas behind stop 4's dots, stepped by hand.", "read": "heath-bdf" },
+    { "concept": "Time events and state events", "why": "Stop 2 lands on an event it knew about; stop 4 must find one.", "read": "modelica-by-example-events" },
+    { "concept": "State events: finding a zero crossing", "why": "Stops 3, 4 and 6 are relations the solver watches as it goes.", "read": "modelica-by-example-state-events" },
+    { "concept": "Events in the Modelica language", "why": "Stop 3 rests on the standard's rule that a relation on continuous variables makes an event.", "read": "modelica-spec-8" },
+    { "concept": "Reactivity and its coefficients", "why": "Stop 5 adds up four reactivities, two of them from coefficients: steam's and the fuel's.", "read": "doe-hdbk-1019-2-reactivity" },
+    { "concept": "Reactivity, the reactor period and prompt criticality, as operators are taught them", "why": "Stop 5 turns on the moment reactivity passes the delayed-neutron fraction, beta.", "read": "doe-hdbk-1019-2-kinetics" }
   ],
   "stops": [
     {
@@ -56,8 +20,18 @@
         "text": "The run is the last fifty seconds of Chernobyl Unit 4, from 01:23:00, so t = 40 is 01:23:40. At 01:23:04 the turbine's stop valves closed and four of the eight pumps began to coast down, so the flow through the core fell. At 01:23:40 the EPS-5 button was pressed and the rods began to move in. Two things are disputed in the sources: how much reactivity the rods added in their first seconds, and whether the power rose before the button. So the model carries six copies of one core, one per combination. The peaks, 70 to 110 times rated power, come from a model that cannot fail and are not estimates.",
         "from": ["hcf/models/Night.mo, header (INSAG-7 Annex I, Table I-I)", "hcf/models/README.txt, Night.mo", "hcf/chapters/ep2-ch12-sources.md, rows 2, 3, 16 (INSAG-7 Annex I, Table I-I, pp. 54-55)"]
       },
-      "text": "**The whole run.** Six copies of the same core, integrated together. For forty seconds nothing is visible on this axis: the flat copies stay at {{at(soviet.P_MW, 39):.0}} MW, and the rising ones have reached only {{at(soviet_rise.P_MW, 39):.0}} MW. Then, within eight seconds of the button, five of the six peak at between {{max(doe_rise.P_MW):.0}} and {{max(soviet_rise.P_MW):.0}} MW.\n\nRumoca entered Event Mode {{event_count}} times. Every one before t = {{event(6):.4}} s was a time event: an instant written in the model as a time. The rest, except two at t = {{event(12):.4}} s and t = {{event(21):.4}} s, are state events: instants the solver had to find.\n\nThe solver's diagnostics below show the same split. Before the button its step grew as large as {{max(solver.h, to event(4))}} s. After the button it fell as low as {{min(solver.h, from event(4))}} s, and most of the run's steps lie in its last ten seconds.\n\n**Before the next stop:** the first state event is at t = {{event(6):.4}} s. What were the time events after the button for?",
-      "why": "The model is one system of equations in all six copies' states together: six point-kinetics cores, each with its power, six delayed-neutron precursor groups, a fuel temperature, a void fraction and the stand-in's reactivity. Rumoca integrates them as one system with a variable-step, variable-order BDF method.\n\nThere is one integrator, so there is one step size and one order for every state, whichever copy needs them. That is what the rest of this walk follows."
+      "text": "**The run, twice.** The plot beside this shows it as a clock would: a flat line, then spikes. Play the film to see it as the solver lived it.\n\nThe six copies share one integrator, which chooses its own steps. Before the button it took {{count(solver.h, to event(4))}} steps, the longest {{max(solver.h, to event(4)):.1}} s. After the button it took {{count(solver.h, from event(4))}}, some as short as {{min(solver.h, from event(4))}} s: ten seconds of clock got more than six times the steps of the first forty.",
+      "figure": {
+        "kind": "solver",
+        "show": ["soviet.P_MW", "doe.P_MW", "grs.P_MW", "soviet_rise.P_MW", "doe_rise.P_MW", "grs_rise.P_MW"],
+        "level": { "at": "530", "label": "530 MW" },
+        "captions": [
+          { "at": "start", "text": "Above, the six powers against the clock. Below, every step the solver took, coloured by its order. Each slanted line joins one second above to the step that reached it below." },
+          { "at": "14", "text": "When almost nothing changes, one step can cover {{max(solver.h):.1}} s. The first forty seconds, most of the picture above, will take {{count(solver.h, to event(4))}} of the run's {{count(solver.h)}} steps, a narrow band below." },
+          { "at": "end", "text": "Ten seconds of clock, fanned out into {{count(solver.h, from event(4))}} steps. Every purple line is an event, and under each one the steps drop to order 1, in red, and shrink, often more than a hundredfold. The rest of the walk is about why." }
+        ]
+      },
+      "why": "By my reading, two things make the steps short in this run. One is a curve that bends quickly: the solver keeps its estimated error within a tolerance, and a spike needs more points than a flat line. The other is an event, which makes the solver begin again.\n\nThe order is how many earlier values each new one is built from. A higher order follows a smooth curve more closely, so it can afford a longer step, but it needs a smooth past to stand on. Watch the colours: the solver climbs from red towards blue, and each event sends it back to red.\n\n**Before the next stop:** the event at the button and the one after it are at t = {{event(4):.0}} and t = {{event(5):.2}} s, round numbers. How could the solver know they were coming?"
     },
     {
       "stage": "simulation",
@@ -66,8 +40,9 @@
         "text": "This is the disputed input: the emergency rods' reactivity after the button, in units of beta. The soviet curve is the Soviet curve as the US Department of Energy team read it, a ramp of 1.5 thousandths per second for 3 s from 40.25 s. The doe curve is the DOE team's own figure, about 0.5 millik in all. The grs curve is read by eye from GRS-121's figure for that night. The soviet and doe inputs are published only for their first 3 s; after that the model holds each at its final value, an assumption that favours a runaway. How falling rods could add reactivity at all: below each rod's absorber hung a graphite displacer, and as the rod began to fall the displacer pushed water out of the bottom of its channel. INSAG calls this addition the positive scram effect.",
         "from": ["hcf/models/Night.mo, header (DOE/NE-0076, PDF page 40; GRS-121, Fig. 7-4)", "hcf/chapters/ep2-ch12-the-last-minute.txt, the displacers", "hcf/chapters/ep2-ch12-sources.md, row 21 (INSAG-7, 2.2, p. 4)"]
       },
-      "text": "**The rods, and where the time events sit.** The soviet and doe curves are ramps: they start at t = {{event(5):.4}} s and stop rising at t = {{event(12):.4}} s, and both corners are time events. The grs curve has six corners in this window. The first, at the button, falls on the time event at t = {{event(4):.4}} s; none of the other five is an event.\n\nThe ramps are written as `if` expressions on `time` in [[src: reactivity.rho = if scram == 1 then]]. The GRS curve is computed inside the function [[src: function grsScram]], and its corners are comparisons in that function's algorithm.\n\nOne more time event, at t = {{event(21):.4}} s, is used by no copy: it is the corner of the `scram == 4` branch, a curve none of the six uses. It falls on the record's 01:23:46, when the coasting pumps were disconnected, but the model has no pump disconnection: the solid and the dashed line meet there by coincidence.\n\n**Before the next stop:** the rods are an input. What in the model is an output that the solver must find?",
-      "why": "A relation such as `time < t_button + 0.25` depends only on time and parameters, so its switching instant is known before integration starts. Rumoca lists such instants as scheduled time events, and the solver ends a step exactly there, as the diagnostics show at t = {{event(5):.4}} s.\n\nThe corners inside `grsScram` produced no event. By my reading of the Modelica Specification, relations in a function body do not generate events; the 63 scheduled times in the last stop agree, since none falls on a GRS corner after the button. The solver integrates across those corners as across any kink, which is its own business: the diagnostics show the step shrinking near t = 40.55 s, where the GRS curve has a corner, but they cannot say whether the corner is why."
+      "text": "**An event on the timetable.** The soviet and doe ramps begin at t = {{event(5):.2}} s and stop rising at t = {{event(12):.2}} s, and Rumoca knew both times before it took a step. They are written as `if` expressions on `time`, in [[src: reactivity.rho = if scram == 1 then]].\n\nThe film shows what knowing buys. The step before the corner is shortened a little so that it ends exactly there, and nothing is wasted. But the solver still starts again at order 1.",
+      "figure": { "kind": "event", "event": 5, "show": "soviet.rho_rods_dollars" },
+      "why": "A relation such as `time < t_button + 0.25` depends only on time and parameters, so its switching instant can be worked out before integration starts. It is a **time event**.\n\nThe restart is needed here, because the slope of the input jumps at the corner. A formula of order 4 assumes that its four past values and the new one lie on one smooth curve, and the past values know nothing of the new slope.\n\nThe grs curve has corners too, six of them in this window, but only its first, at the button, falls on an event. All six are comparisons inside [[src: function grsScram]]. By my reading of the Modelica Specification, relations in a function's body make no events, so the solver meets the other five unannounced and must rely on its error control.\n\n**Before the next stop:** the two ramps are written in `time`, so their corners can be scheduled. When the power passes 530 MW is a result. Who tells the solver?"
     },
     {
       "stage": "simulation",
@@ -76,34 +51,78 @@
         "text": "The record: at 01:23:43, three seconds after the button, the recordings show the signals for an excessive rate of power rise and for excessive power. The power had passed 530 MW. That is the check each copy is held to. The project reads it this way: if the power was flat before the button, the DOE value is ruled out and the record falls between the Soviet and GRS curves; if it was rising, the GRS curve and the DOE value both fit. Only the GRS curve is close under both.",
         "from": ["hcf/chapters/ep2-ch12-sources.md, row 26 (INSAG-7 Annex I, Table I-I, p. 55)", "hcf/models/README.txt, Night.mo, \"What this says\""]
       },
-      "text": "**Each copy's 530 MW crossing.** `above_530MW` is declared as [[src: Boolean above_530MW = P_MW > 530]], and no equation in the model reads it. Yet each time it switches, Rumoca stops the integration.\n\nThe crossings, the model's calculation: soviet_rise at t = {{first(soviet_rise.P_MW > 530):.2}} s, soviet at {{first(soviet.P_MW > 530):.2}} s, grs_rise at {{first(grs_rise.P_MW > 530):.2}} s, doe_rise at {{first(doe_rise.P_MW > 530):.2}} s, and grs at {{first(grs.P_MW > 530):.2}} s. The doe copy never crosses: its power peaks at {{max(doe.P_MW):.0}} MW.\n\nCompare them with the solid line at 01:23:43. No dashed line stands on it: the model does not schedule the record's instant, it computes its own, and the distance between them is the check.\n\nRumoca's record of each of these events names the root that crossed, and its text, `P_MW > 530`.",
-      "why": "A relation between continuous variables, here `P_MW > 530`, makes an event when its truth value changes during integration (Modelica Specification 8.5, *Events and Synchronization*). Whether anything reads the Boolean does not matter; wrapping the relation in `noEvent()` is how a modeller says it should not make one.\n\nThe solver cannot watch a Boolean, which has no derivative. It watches a root function, here something like P_MW − 530, whose sign changes where the relation switches. Unlike a time event, that instant is not known in advance."
+      "text": "**The model against the record.** Each copy declares [[src: Boolean above_530MW = P_MW > 530]]. The figure measures each copy's crossing from the recorded time.\n\nThe two that come closest are doe_rise, at t = {{first(doe_rise.P_MW > 530):.2}} s, and grs_rise, at {{first(grs_rise.P_MW > 530):.2}} s: different rods, and nearly the same crossing. The doe copy never gets there.",
+      "figure": {
+        "kind": "crossings",
+        "of": ["soviet.P_MW", "doe.P_MW", "grs.P_MW", "soviet_rise.P_MW", "doe_rise.P_MW", "grs_rise.P_MW"],
+        "above": "530",
+        "record": { "at": "43", "label": "the record, 01:23:43" },
+        "symbol": "MW"
+      },
+      "why": "No equation in the model reads `above_530MW`, yet Rumoca stops the integration each time it switches. A relation between continuous variables makes an event when its truth changes during integration (Modelica Specification 8.5, *Events and Synchronization*), whether or not anything uses the answer. Writing it inside `noEvent()` is how a modeller says it should not.\n\nThat is why these times are pinned down far more finely than the steps they fell in, which for soviet_rise was {{at(solver.h, event(6) - 0.001):.3}} s long. They were not read off the nearest sample: each was searched for.\n\n**Before the next stop:** soviet_rise crosses first, at t = {{event(6):.4}} s. The solver had no warning. What does it do when it finds out?"
     },
     {
       "stage": "simulation",
-      "plot": { "show": ["soviet_rise.P_MW"], "from": "event(6) - 0.05", "to": "event(6) + 0.05" },
+      "plot": { "show": ["soviet_rise.P_MW"], "from": "event(6) - 0.2", "to": "event(6) + 0.2" },
       "story": {
         "text": "soviet_rise is the copy with the Soviet rod curve whose power rose before the button, slowly from 01:23:31, as INSAG-1 (1986) and GRS-S-40 (1987) describe. The model has it rise steadily from 200 MW at 01:23:31 to 336 MW at 01:23:40. NUREG-1250 lists the power as increasing from 01:23:31.",
         "from": ["hcf/models/Night.mo, header (INSAG-1; GRS-S-40, p. 27; NUREG-1250 Table 4.1, p. 4-18)"]
       },
-      "text": "**One crossing, close up.** soviet_rise passes 530 MW at t = {{event(6):.6}} s, the first state event of the run. The step that covered this instant was {{at(solver.h, event(6) - 0.001)}} s long at BDF order {{at(solver.order, event(6) - 0.001)}}, and it reached past the crossing. The solver found the sign change inside it, located the crossing, and kept the solution only up to it. That is what the Summary means by a restart: a step began inside a step already taken.\n\nThen it began again at order {{at(solver.order, event(6))}} with a step of {{at(solver.h, event(6))}} s, and doubled the step every two or three steps from there.\n\nCompare the time event at t = {{event(5):.4}} s. There the step before it was cut short to land on the instant: {{at(solver.h, event(5) - 0.001)}} s, after steps of {{at(solver.h, event(5) - 0.04)}} s. No step was thrown away, and the Summary counts no restart there; the order still fell to {{at(solver.order, event(5))}}.\n\nThis restart belongs to soviet_rise, but the step size and order are the whole system's. The other five copies, whose powers did nothing special at this instant, restarted at order 1 with it.\n\n**Before the next stop:** soviet_rise's crossing is one of {{event_count}} events. Which others does each copy contribute?",
-      "why": "A BDF method of order k builds the next value from the last k values, assuming the solution is smooth across them. At an event the model may change: here a Boolean switches, and in general an equation may change branch. So after an event the solver discards its history and starts again as at t = 0, at order 1 (backward Euler), which needs only the current point, with a small first step.\n\nAll six copies share one state vector, so they share that history, and they lose it together. My reasoning, not something this run shows: had each copy been simulated on its own, it would restart only at its own events, and the five calm copies here would have kept their large high-order steps."
+      "text": "**An event nobody scheduled.** Compare this film with the last one. Here the solver takes its usual step of {{at(solver.h, event(6) - 0.001)}} s and goes straight past the crossing. Only then does Rumoca look back along the step, find that `soviet_rise.P_MW > 530` has changed, and search for the instant.\n\nThe crossing turns out to be near the step's beginning, so almost the whole step is thrown away. Then the solver begins again with a step of {{at(solver.h, event(6))}} s, {{at(solver.h, event(6) - 0.001) / at(solver.h, event(6)):.0}} times shorter.",
+      "figure": { "kind": "event", "event": 6 },
+      "why": "The code does what the film shows, in three places. [[hrw://src/crates/rumoca-solver/src/fmi_me/root.rs#refine_earliest | refine_earliest]] narrows a bracket around the crossing, sampling the step already taken rather than integrating again. [[hrw://src/crates/rumoca-solver/src/fmi_me/session.rs#apply_located_root | apply_located_root]] moves to the crossing and discards the rest of the step. And once the event is settled, [[hrw://src/crates/rumoca-solver/src/fmi_me/session.rs#refresh_after_event | refresh_after_event]] restarts the solver, which Rumoca does by building [[hrw://src/crates/rumoca-solver-diffsol/src/me_integrator.rs#rebuild | a new one]] from the values and slopes at that point.\n\n**Why throw a good history away?** Nothing reads `above_530MW`, so here, by my reasoning, the old values were still good. But Rumoca does not ask. Its reason is a comment in `refresh_after_event`: *every event may change discrete values the derivatives read, so no plugin history may span the boundary.* A formula built from four values assumes one smooth curve through them all, and at an event nobody has promised that.\n\n**Read the climb back as a staircase.** Two steps of each size at order 1, three at order 2, four at order 3. That pattern is the solver's rule: unless a step fails or is cut to end on a scheduled time, at order k it takes k + 1 equal steps before it may change its order or its step, and then the step at most doubles (diffsol's `bdf.rs` and `config.rs`).\n\nThis event belongs to soviet_rise. But there is one step size and one order for the whole system, so the other five copies, whose powers did nothing special here, were sent back to order 1 with it.\n\n**Before the next stop:** the power is now rising fast. In the model it does not rise for ever. What stops it?"
     },
     {
       "stage": "simulation",
-      "plot": { "show": ["soviet.rho_dollars", "grs.rho_dollars", "soviet_rise.rho_dollars", "doe_rise.rho_dollars", "grs_rise.rho_dollars"], "from": "41", "to": "48" },
+      "plot": { "show": ["soviet.rho_dollars", "soviet.rho_rods_dollars"], "from": "39.5", "to": "47" },
       "story": {
-        "text": "Past one beta of added reactivity, the prompt neutrons alone keep the chain reaction going, and a rod cannot stop the rise. When the reactor passed one beta the sources differ: the DOE team wrote that the excursion was already prompt critical at 01:23:43; in one Soviet working group calculation the reactivity reaches one beta about seven seconds after the button. The recordings do not show the moment.",
-        "from": ["hcf/chapters/ep2-ch12-the-last-minute.txt, Prompt criticality", "hcf/chapters/ep2-ch12-sources.md, Added 2026-12-20 (GRS-121, 1.4, pp. 24-25; DOE/NE-0076, Appendix C, p. C-4; INSAG-7, Annex II, Fig. II-11, p. 124)"]
+        "text": "When the power rises, the fuel gets hotter, and hotter fuel takes reactivity away. In this reactor steam adds it. At low power the new steam adds more than the hotter fuel takes away, so a small rise grows. In the project's own model of this shutdown, five seconds after the button the fuel has cancelled about a third of the reactivity added when it starts from full power, and almost none when it starts from two hundred megawatts, so the reactivity goes on building, past one beta. Past one beta the prompt neutrons alone keep the chain reaction going. The recordings do not show the moment, and the sources differ on when it came. This copy's average fuel reaches the energy at which INSAG-7 says fuel begins to disintegrate at t = {{event(19):.1}} s, and the DOE's estimate of failure at {{event(27):.1}} s, after the film ends. After that its numbers are not an account of anything.",
+        "from": ["hcf/chapters/ep1-ch07-low-power.txt, the third way (INSAG-7, Annex II, Table II-I, p. 105, for the coefficients' signs; INSAG-1, pp. 3 and 23, for low power)", "hcf/chapters/ep2-ch13-why-the-shutdown.txt, the series' own model", "hcf/chapters/ep2-ch12-the-last-minute.txt, Prompt criticality", "hcf/models/Night.mo, header"]
       },
-      "text": "**The other relations: prompt criticality, and the fuel.** Each copy also declares [[src: Boolean prompt_critical = rho >= beta]], and each crossing of `rho_dollars` through 1 is another state event. In the model's calculation, soviet_rise passes one beta at t = {{first(soviet_rise.rho_dollars >= 1):.2}} s and soviet at {{first(soviet.rho_dollars >= 1):.2}} s, and the doe copy, which never passes it, peaks at {{max(doe.rho_dollars):.2}}.\n\nEvery copy that passes one beta comes back below it between one and two seconds later: soviet at t = {{first(soviet.rho_dollars < 1, after first(soviet.rho_dollars >= 1)):.2}} s. That is a second event per copy, so prompt criticality alone makes twice as many events as the copies that reach it.\n\nThe fuel adds two more relations per copy, inside `Rbmk.Fuel`: the onset of disintegration and the DOE failure estimate. Their crossings begin at t = {{event(17):.4}} s and include the run's final event, at t = {{event(28):.4}} s.",
-      "why": "Each of these is a relation between continuous variables, so each is a root function the solver watches at every step, and each sign change, up or down, is an event and a restart. The relation does not care which way it switches: `rho >= beta` becoming false is located the same way as becoming true.\n\nWhy rho falls back below beta is the model's physics, the fuel heating and the steam, and this walk does not explain it."
+      "text": "**What turned the power around.** The model adds up four reactivities in one line, [[src: kin.reactivity.rho = rods.reactivity.rho + hold.reactivity.rho]], and the film adds them up the same way for the soviet copy. Each bar starts where the last one ended. The bottom bar is what is left, and it is the only one of them the power's equation reads.\n\nWatch the bottom bar, not the big ones. By the end steam has added {{at(soviet.rho_void, 47) / param(soviet.beta):.1}} beta and hot fuel has taken away {{0 - at(soviet.rho_fuel, 47) / param(soviet.beta):.1}}, and what is left is {{at(soviet.rho_dollars, 47):.2}}.",
+      "figure": {
+        "kind": "balance",
+        "terms": [
+          { "var": "soviet.rho_rods", "label": "rods", "colour": "red" },
+          { "var": "soviet.rho_hold", "label": "stand-in", "colour": "grey" },
+          { "var": "soviet.rho_void", "label": "steam", "colour": "blue" },
+          { "var": "soviet.rho_fuel", "label": "hot fuel", "colour": "orange" }
+        ],
+        "total": "soviet.rho",
+        "unit": "param(soviet.beta)",
+        "symbol": "β",
+        "level": { "at": "1", "label": "1 β" },
+        "beside": "soviet.P_MW",
+        "from": "39.5",
+        "to": "47",
+        "captions": [
+          { "at": "39.5", "text": "Before the button. The falling flow has already made a little steam, and the model's stand-in for the regulator takes almost the same amount away. Almost nothing is left over, and the power holds at {{at(soviet.P_MW, 39.5):.0}} MW." },
+          { "at": "41", "text": "The rods come in and add reactivity. The power climbs, the heat makes steam, and the steam's bar begins to grow behind the rods'." },
+          { "at": "first(soviet.rho_dollars >= 1)", "text": "What is left passes 1 β. The rods have added {{at(soviet.rho_rods_dollars, first(soviet.rho_dollars >= 1)):.2}}, so it is the steam that carries the sum over the line. The fuel has taken back only {{0 - at(soviet.rho_fuel, first(soviet.rho_dollars >= 1)) / param(soviet.beta):.2}}." },
+          { "at": "tmax(soviet.rho_dollars)", "text": "The most left over at any sample: {{max(soviet.rho_dollars):.2}} β, at {{at(soviet.P_MW, tmax(soviet.rho_dollars)):.0}} MW. From here the fuel's bar grows faster than the steam's, so what is left shrinks." },
+          { "at": "event(16)", "text": "What is left falls back through 1 β, and this is the largest power of any of this copy's samples: {{max(soviet.P_MW):.0}} MW. Reactivity is still strongly positive. It is only no longer enough for the prompt neutrons alone." },
+          { "at": "45.4", "text": "Now two large bars nearly cancel. Steam goes on adding, the fuel goes on taking away, and what is left, with the rods' share, is small beside either." }
+        ]
+      },
+      "why": "Why should the power turn almost exactly where the bottom bar falls through 1 β? Read the equation for it, in `Rbmk.Neutrons`: `der(n) = (reactivity.rho - beta) / Lambda * n + lam * c`. The first term is the prompt neutrons' part, and its sign is the sign of rho − beta. Above 1 β it makes n grow in proportion to itself, divided by a Lambda of under a thousandth of a second. Below 1 β it pulls n down.\n\nRumoca was watching that very relation, [[src: Boolean prompt_critical = rho >= beta]]. So the event it located at t = {{event(16):.4}} s, when `rho >= beta` turned false, falls on the same sample as this copy's greatest power, at t = {{tmax(soviet.P_MW):.4}} s. The delayed term, `lam * c`, is always positive, so by my reasoning the true top comes a moment after that sample rather than on it.\n\n**The timing decides the height.** The fuel's bar follows the heat stored so far, so it is late; by my reasoning, the longer that delay, the higher the power gets.\n\n**Before the next stop:** that was one relation of one copy. How many of the 28 stops did each copy cause, and who else paid for them?"
     },
     {
-      "stage": "events",
-      "path": ["roots", 3],
-      "text": "**Where the events come from.** DAE construction recorded 24 relations, four per copy: fuel breaking, fuel failed, prompt critical and above 530 MW. This one, `soviet.P_MW > 530`, is root 3; the others are the same four for each copy in turn. Solve lowering compiled each into a [[hrw://stage/SolveLowering/node/events.root_conditions | root condition program]], 24 in all, which the solver evaluates as it integrates.\n\nThe time events were collected the same way, into [[hrw://stage/SolveLowering/node/events.scheduled_time_events | 63 scheduled times]]. Reading that list against the source, each copy carries 40.25 and 43.25 twice, once from the soviet ramp and once from the doe ramp, and 40 and 46 from the `scram == 4` branch, whatever its own `scram` is. The flat copies even carry 31, the start of a rise they do not have, because the condition is `rising and time > t_rise` with `rising` false.\n\nSo the branches of the `if`s on `scram` and `rising` reached the event list, used or not. [[hrw://stage/Simplify | Simplify]]'s `fold_evaluable_parameters` rewrote none of the 204 equations, and the branches stayed.",
-      "why": "Why Rumoca kept branches whose parameter selects another: my reasoning, not read from Rumoca's source. `scram` and `rising` are ordinary parameters, which Modelica allows to change after compilation, so a compiler may not assume their values and must keep every branch, with its events. A parameter declared with `annotation(Evaluate = true)`, or a constant, could be folded, and then, I expect, its unused branches and their time events would go.\n\nFor this run the cost is small: the unused times coincide with used ones, except t = 46, which adds one time event and one fall to order 1 for every copy. The state events cost more, and they are the model's own: four relations per copy, each crossing in either direction, each restarting all six."
+      "stage": "simulation",
+      "plot": { "show": ["soviet.rho_dollars", "doe.rho_dollars", "grs.rho_dollars", "soviet_rise.rho_dollars", "doe_rise.rho_dollars", "grs_rise.rho_dollars"], "from": "40", "to": "50" },
+      "story": {
+        "text": "When the reactor passed one beta the sources differ: the DOE team wrote that the excursion was already prompt critical at 01:23:43; in one Soviet working group calculation the reactivity reaches one beta about seven seconds after the button. The recordings do not show the moment.",
+        "from": ["hcf/chapters/ep2-ch12-the-last-minute.txt, Prompt criticality", "hcf/chapters/ep2-ch12-sources.md, Added 2026-12-20 (DOE/NE-0076, Appendix C, p. C-4; INSAG-7, Annex II, Fig. II-11, p. 124)"]
+      },
+      "text": "**Whose event, and who paid.** Each dot in a copy's row is one of its relations changing; the dots in the clock's row are scheduled times. Follow any line down: it leaves one row and lands on the single order that all six copies share, which drops to 1.\n\nThe doe copy's row is empty. Its power never passes 530 MW, its reactivity gets no higher than {{max(doe.rho_dollars):.2}} beta, and its fuel reaches neither threshold, so it raised no state event at all. It was restarted with the others every time.",
+      "figure": { "kind": "lanes", "from": "40", "to": "50" },
+      "why": "Each copy that runs away crosses `rho >= beta` twice, up and then down, and both count: Rumoca looks for a change, not a direction. Add the crossing of 530 MW and up to two relations on the fuel's stored energy, and a runaway costs three to five restarts.\n\nMy reasoning, not something this run shows: six separate simulations would each have restarted only at their own events, and the doe copy, with only its scheduled ones, would have kept longer steps through these ten seconds. What the single system buys is that one compile and one run give six answers on the same clock.\n\n**Before the next stop:** Rumoca watched 24 relations at once. What does it actually have in its hands when it watches one?"
+    },
+    {
+      "stage": "solve_lowering",
+      "path": ["events", "root_conditions", "programs", 3],
+      "text": "**What watching means.** This is `soviet.P_MW > 530` after the last stage of the compile: four instructions. Load the power, load the constant 530, subtract one from the other, store the result. To find the event, Rumoca does not ask whether the relation is true. It evaluates this number along each step and looks for a change of sign, between above zero and not above it.\n\n[[hrw://stage/Events/node/roots[3] | The relation itself]] was recorded when the DAE was built, one of 24, four for each copy: fuel breaking, fuel failed, prompt critical and above 530 MW. Beside them are [[hrw://stage/SolveLowering/node/events.scheduled_time_events | 63 scheduled times]], the timetable of stop 2.",
+      "diagram": { "kind": "tree", "path": ["events", "root_conditions", "programs", 3], "depth": 3 },
+      "why": "A Boolean has nothing to search on: it is false, then true. A difference passes through zero, so the search in stop 4 can use its size on each side to guess where.\n\nThe timetable is longer than the run needed. Each copy carries both ramps' corners, 40.25 and 43.25, and even the 46 s of a `scram == 4` curve that no copy uses, and that is why the solver stopped at t = {{event(21):.0}} s for nothing. (It falls on the record's 01:23:46, when the coasting pumps were disconnected, but by coincidence: the model has no pump disconnection.) [[hrw://stage/Simplify | Simplify]]'s `fold_evaluable_parameters` rewrote none of the 204 equations. That pass folds only parameters that are `final` or marked `Evaluate=true`, and `scram` is neither. My reasoning for why: an ordinary parameter may be changed after compiling, so every branch and its events must be kept.\n\nThat closes the circle. A line written in the model, `P_MW > 530`, became four instructions; a change in the sign of their result cost the solver its history. Over all 24 relations that happened {{event_count - 7:.0}} times, beside 7 stops on the timetable. Play the first film again: every purple line in it is one of those two kinds."
     }
   ],
   "moments": [

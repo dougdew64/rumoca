@@ -138,6 +138,8 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
   `{ "kind": "derivation", "line": 101, "rule": "component_clause" }`, the grammar rules the
   parser applied to the first `component_clause` on that line, down to its tokens. Both take
   `file` for another file of the compile unit.
+- `figure` (optional) draws a **figure or a film from the run** under the stop's text
+  (*Figures and films*, below).
 - `[[hrw://breakpoint/src/crates/rumoca-phase-parse/src/elements.rs#process_component_clause |
   process_component_clause]]` offers a **breakpoint** at that function: one click arms it, and
   it stops there when the code next runs under the debugger (*Debug HRW (GPUI window)*, then a
@@ -198,6 +200,38 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
    next stop.
 6. **Check it**, with the command you were given, until it passes.
 7. **Reread every sentence against the data**, as the review pass below does, before you finish.
+
+## Figures and films
+
+Doug, 2026-12-27, asked for a run walk whose graphics explain as the Parse walk's do. A stop of
+any walk with a run may carry a `figure` (`src/figure.rs`; each kind's fields are
+`FigureSpec`'s). **As with a diagram, the walk names variables and an event; HRW draws, from the
+run's samples, steps and events.** A figure that cannot be drawn truly refuses the walk.
+
+| `kind` | what it shows | fields |
+|---|---|---|
+| `solver` | a film of the run as the solver lived it: curves against the clock, joined to every step below, coloured by order | `show` (above zero: the scale is logarithmic), `level`, `captions` |
+| `event` | a film of one event close up: the steps to it, what was kept, the restart, the climb back | `event` (from 1), `show` for a time event |
+| `balance` | a film of a sum and its parts, each bar starting where the last ended | `terms` (`var`, `label`, `colour`), `total`, `unit`, `symbol`, `level`, `beside`, `from`, `to`, `captions` |
+| `lanes` | whose relation caused each event, over the one order all share | `from`, `to` |
+| `crossings` | when each variable first passed a value, against a recorded time | `of`, `above`, `record`, `symbol` |
+
+`walks/HCF/Night/Night-7984f09d5d0c970b/` uses all five. What it taught:
+
+- **One figure, one idea, and the text says what to look at.** Name the part to watch (*"watch
+  the bottom bar, not the big ones"*). A film nobody was told how to read is decoration.
+- **Prefer the figure that shows a cause.** The plots beside the walk already show what happened;
+  a figure earns its place by showing why: a sum's parts, a step thrown away.
+- **Captions carry the story of a film**: `{ "at": "<expression>", "text": "…" }`, shown from that
+  moment, with the film held while they are read. Number marks work in them; links do not. Three
+  to six, each on a moment where something turns (`tmax(…)`, `first(…)`, `event(N)`). An `event`
+  film writes its own.
+- **Pair two figures of one kind to teach a difference**: a scheduled event, then one that had to
+  be found.
+- **Do not repeat in prose what the figure's own words say**, and check every general phrase
+  (*"a hundredfold"*, *"every"*) against all the events, not the one you looked at.
+- **Look at it** before you finish: `WALK=<walk.json> FILM=6 cargo run --example shot -- …` from
+  `hrw/gpui` draws each stop and six frames of each film.
 
 ## What the data does not show
 
@@ -453,8 +487,10 @@ Most questions are not for the walk at all, and a walk is not a record of everyt
 
 1. **Find the walk's job folder**: `.hrw-bridge/walks/written/<walk>/`, named as the walk's
    folder in `hrw/walks/` is (the hook's `walk open:` line gives the walk's file). It holds the
-   `report.json` the walk is checked against. A walk whose job folder is not on this machine is
-   written again first (*Write it again* in the window), then revised.
+   `report.json` the walk is checked against. When it is not on this machine, or is older than
+   the Rumoca it describes, make it afresh: `cargo run -p hrw --example prepare_walk --
+   <Model.mo>` for a run's walk (it puts the published walk back beside the new report), or
+   *Write it again* in the window.
 2. **Edit `walk.json` there**, under every rule above. Fold in what he asked for, from the
    answers **as they stand after the exchange**: his corrections, the settled result. An answer
    becomes the walk's prose, not a quotation of the chat: places that resolve, marks read from

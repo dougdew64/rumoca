@@ -10,6 +10,7 @@
 //! larger text. `all` in place of the tabs draws every
 //! sub-tab the model has. `WALK=<walk.json>` draws a walk-through's question and each of
 //! its stops (`walk-0.png`, `walk-1.png`, …), running the model first if the walk reads a run.
+//! `FILM=6` beside it also draws six frames of each stop's film (`walk-1-frame-88.png`).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -123,6 +124,27 @@ fn pictures() {
             });
             cx.run_until_parked();
             save(&mut cx, window, folder, &format!("walk-{}", i + 1));
+            // `FILM=<n>` also draws n frames of the stop's film, spread from first to last.
+            let count = std::env::var("FILM")
+                .ok()
+                .and_then(|n| n.parse::<usize>().ok());
+            let film = window
+                .update(&mut cx, |w, _, _| w.walk_film())
+                .expect("the window is open");
+            if let (Some(count), Some(film)) = (count, film) {
+                let last = cx.update(|cx| film.read(cx).cursor());
+                for k in 0..count.min(last + 1) {
+                    let at = last * k / count.saturating_sub(1).max(1);
+                    cx.update(|cx| film.update(cx, |film, cx| film.seek(at, cx)));
+                    cx.run_until_parked();
+                    save(
+                        &mut cx,
+                        window,
+                        folder,
+                        &format!("walk-{}-frame-{at}", i + 1),
+                    );
+                }
+            }
         }
     }
 

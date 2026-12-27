@@ -3313,6 +3313,71 @@ fn walk_stops(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> Vec<Check
     })
 }
 
+/// **A stop's film plays in the window**: it stands on its last frame, starts again from the
+/// first when played, goes on by itself to the end and stops there; a drag on its slider
+/// moves it; and the next stop drops it. Must-fire: before ▶ there is no film, and each
+/// check finds the film at another frame.
+#[test]
+fn a_walks_film_plays_and_scrubs() {
+    let mut app = app(43);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 2000.0);
+    open(&view, "BouncingBall", cx);
+    let file = walk_file(
+        "film",
+        serde_json::json!({
+            "title": "A bounce, close up",
+            "stops": [
+                { "stage": "simulation", "plot": { "show": ["h"] }, "text": "One event.",
+                  "figure": { "kind": "event", "event": 1 } },
+                { "stage": "dae", "text": "No figure here." }
+            ]
+        }),
+    );
+    view.update(cx, |w, cx| w.open_walk(file.clone(), cx));
+    cx.run_until_parked();
+    let path = test_model("BouncingBall");
+    let run_file = path.clone();
+    let result = deep(move || {
+        compiled_then_simulated(&run_file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
+    });
+    view.update(cx, |w, cx| {
+        w.hear_last(FromWorker::Simulated { path, result }, cx)
+    });
+    cx.run_until_parked();
+    show_walk_column(&view, cx);
+    assert!(
+        find(cx, "walk-figure").is_none(),
+        "no stop is on screen yet"
+    );
+    click(cx, "button:walk-next");
+    find(cx, "walk-figure").expect("the stop's film");
+    let film = view
+        .read_with(cx, |w, _| w.walk_film())
+        .expect("the stop has a film");
+    let at = |cx: &mut VisualTestContext| film.read_with(cx, |f, _| f.cursor());
+    let last = at(cx);
+    assert!(last > 10, "a film, not a picture: {last}");
+    click(cx, "button:film-play");
+    assert_eq!(at(cx), 0, "from the end it starts again");
+    // Far longer than the film: every frame's own wait passes.
+    for _ in 0..=last {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(30));
+        cx.run_until_parked();
+    }
+    assert_eq!(at(cx), last, "it played to the end");
+    assert!(!film.read_with(cx, |f, _| f.is_playing()), "and stopped");
+    let track = bounds(cx, "slider:film-scrub");
+    cx.simulate_click(track.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    let middle = at(cx);
+    assert!(middle > 0 && middle < last, "{middle} of {last}");
+    click(cx, "button:walk-next");
+    assert!(find(cx, "walk-figure").is_none(), "this stop has no figure");
+    let _ = std::fs::remove_file(file);
+}
+
 /// **A walk-through in the window** (Doug, 2026-12-17: the report's narration, in GPUI).
 /// A walk that reads the run starts one; once it ends the walk is checked against it; ▶
 /// opens a plot stop with only its curves over its window, then a stop in a stage's tree;

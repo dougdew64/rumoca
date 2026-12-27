@@ -22,6 +22,7 @@ use crate::theme;
 
 mod camera;
 pub mod diagram;
+pub mod film;
 pub mod flatten;
 pub mod instance;
 pub mod matrix;

@@ -1534,6 +1534,10 @@ pub struct WalkStop {
     /// see [`DiagramSpec`].
     #[serde(default)]
     pub diagram: Option<DiagramSpec>,
+    /// **A figure or a film drawn from the run** under the stop's prose (2026-12-27), on
+    /// any stop of a walk that has a run: see [`crate::figure::FigureSpec`].
+    #[serde(default)]
+    pub figure: Option<crate::figure::FigureSpec>,
     /// The Simulation tab's plots, set up for this stop: which curves, over which times.
     /// Only on a `simulation` stop with no `path`. See [`PlotStop`].
     #[serde(default)]
@@ -1829,6 +1833,8 @@ pub struct CheckedStop {
     pub file: Option<String>,
     /// The diagram drawn under the prose.
     pub diagram: Option<crate::diagram::Diagram>,
+    /// The figure drawn from the run, under the prose.
+    pub figure: Option<crate::figure::Figure>,
     /// A plot stop's curves and window.
     pub plot: Option<CheckedPlot>,
     /// The prose, in the form asked for.
@@ -1962,6 +1968,7 @@ fn walk_json(data: &serde_json::Value, walk: &Walk) -> Result<serde_json::Value,
                 "file": stop.file,
                 "diagram_svg": stop.diagram.as_ref().map(crate::diagram::Diagram::to_svg),
                 "diagram_caption": stop.diagram.as_ref().map(|d| d.caption.clone()),
+                "figure": stop.figure.as_ref().map(crate::figure::Figure::to_json),
                 "plot": stop.plot.map(|p| serde_json::json!({
                     "show": p.show, "from": p.from, "to": p.to,
                 })),
@@ -2065,8 +2072,23 @@ pub fn check_walk(
             from: story.from.clone(),
         })
     };
+    let events_stage = stage_in(data, "events").map(|s| &s["value"]);
     for (i, stop) in walk.stops.iter().enumerate() {
         let path: Vec<String> = stop.path.iter().map(path_step).collect();
+        // A figure is drawn now, like a diagram, so a walk whose figure cannot be drawn from
+        // this run is refused.
+        let figure = match (&stop.figure, run.as_ref()) {
+            (Some(spec), Some(run)) => {
+                match crate::figure::draw(spec, run, simulation, events_stage) {
+                    Ok(figure) => Some(figure),
+                    Err(problem) => {
+                        problems.push(format!("stop {}: its figure: {problem}", i + 1));
+                        None
+                    }
+                }
+            }
+            _ => None,
+        };
         if stop.stage == "simulation" {
             // The Simulation tab is not one of the compile's stages: a stop there is a
             // plot stop, checked against the run.
@@ -2082,6 +2104,7 @@ pub fn check_walk(
                         tree: None,
                         file: None,
                         diagram: None,
+                        figure,
                         plot: Some(plot),
                         prose: prose_text,
                         why,
@@ -2144,6 +2167,7 @@ pub fn check_walk(
                 tree: None,
                 file: Some(file.clone()),
                 diagram,
+                figure,
                 plot: None,
                 prose: prose_text,
                 why,
@@ -2188,6 +2212,7 @@ pub fn check_walk(
             tree: stop.tree.clone(),
             file: None,
             diagram,
+            figure,
             plot: None,
             prose: prose_text,
             why,
@@ -2388,6 +2413,15 @@ a[href]:hover, a.fv-link:hover, a.iv-go:hover {
 /* A walk's diagram (`diagram::Diagram::to_svg`): boxes and lines in the editor's colours. */
 .walk-diagram { margin: 0.5rem 0; overflow-x: auto; }
 .walk-diagram figcaption { font-size: 0.85em; opacity: 0.7; margin-top: 0.2rem; }
+/* A walk's figure or film (`figure::Figure::to_json`). The words keep their height, so the
+   picture does not jump as they change. */
+.walk-figure { margin: 0.75rem 0; max-width: 760px; }
+.walk-figure-heading { font-weight: 600; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.walk-figure-words { min-height: 4.2em; line-height: 1.4; margin: 0.2rem 0; }
+.walk-figure-picture svg.film { display: block; width: 100%; height: auto; font-family: var(--vscode-font-family, sans-serif); }
+.walk-figure-controls { display: flex; gap: 0.6rem; align-items: center; margin-top: 0.3rem; }
+.walk-figure-controls input { flex: 1; }
+.walk-figure figcaption { font-size: 0.85em; opacity: 0.7; margin-top: 0.3rem; }
 svg.diagram line { stroke: currentColor; stroke-opacity: 0.45; stroke-width: 1.2; }
 svg.diagram rect { fill: var(--vscode-editor-background, #1e1e1e); stroke: currentColor; stroke-opacity: 0.5; }
 svg.diagram g.leaf rect { stroke-opacity: 0.3; }
@@ -3564,6 +3598,65 @@ const JS: &str = r#"
     }
     bars.insertBefore(walkPanel, followBar);
 
+    // **A figure or a film drawn from the run** (`figure::Figure::to_json`). Rust drew every
+    // frame, as SVG; this shows one at a time, and uncovers each layer up to the frame's
+    // edge by the width of the nested <svg> that holds it, which clips what is inside.
+    let filmTimer = null;
+    function stopFilm() { clearTimeout(filmTimer); filmTimer = null; }
+    function walkFigure(fig) {
+      const box = el('figure', 'walk-figure');
+      const heading = el('div', 'walk-figure-heading');
+      const words = el('div', 'walk-figure-words');
+      const picture = el('div', 'walk-figure-picture');
+      const layers = fig.layers.map((svg) =>
+        `<svg class="film-layer" x="0" y="0" width="${fig.width}" height="${fig.height}">${svg}</svg>`).join('');
+      picture.innerHTML = `<svg class="film" viewBox="0 0 ${fig.width} ${fig.height}" role="img">`
+        + fig.base + layers + '<g class="film-frame"></g></svg>';
+      const layerEls = [...picture.querySelectorAll('.film-layer')];
+      const frameEl = picture.querySelector('.film-frame');
+      const last = fig.frames.length - 1;
+      let at = last;
+      const range = document.createElement('input');
+      const play = el('button', null, '\u25b6 Play');
+      function show(i) {
+        at = i;
+        const f = fig.frames[i];
+        heading.textContent = f.heading;
+        words.textContent = f.words;
+        layerEls.forEach((l, k) => l.setAttribute('width', f.edges[k]));
+        frameEl.innerHTML = f.svg;
+        range.value = i;
+      }
+      function pause() { stopFilm(); play.textContent = '\u25b6 Play'; }
+      function next() {
+        filmTimer = setTimeout(() => {
+          if (at >= last) { pause(); return; }
+          show(at + 1);
+          next();
+        }, fig.frames[at].ms);
+      }
+      box.append(heading);
+      if (last > 0) {
+        box.append(words, picture);
+        const controls = el('div', 'walk-figure-controls');
+        range.type = 'range'; range.min = 0; range.max = last; range.step = 1;
+        range.addEventListener('input', () => { pause(); show(+range.value); });
+        play.addEventListener('click', () => {
+          if (filmTimer !== null) { pause(); return; }
+          if (at >= last) show(0);
+          play.textContent = '\u23f8 Pause';
+          next();
+        });
+        controls.append(play, range);
+        box.append(controls);
+      } else {
+        box.append(picture);
+      }
+      box.append(el('figcaption', null, fig.note));
+      show(last);
+      return box;
+    }
+
     function showStop(i) {
       walkAt = (i + walk.stops.length) % walk.stops.length;
       const stop = walk.stops[walkAt];
@@ -3589,6 +3682,8 @@ const JS: &str = r#"
         figure.append(el('figcaption', null, stop.diagram_caption || ''));
         walkView.prose.append(figure);
       }
+      stopFilm();
+      if (stop.figure) walkView.prose.append(walkFigure(stop.figure));
       // The engineering layer first, in its own band with its sources, then Rumoca's
       // account under its own heading: problem before mechanism (Doug, 2026-12-22).
       // Both headings on every stop: a stop with no story says so (`NO_STORY`).
@@ -4562,6 +4657,62 @@ pub(crate) mod tests {
             follow["mentions"]["parse"].is_null(),
             "the default bundle's Parse has no value either"
         );
+    }
+
+    /// **A film plays on the page**, in real Chromium, from a real run: it stands on its last
+    /// frame with every layer uncovered, starts again from the first when played, moves on by
+    /// itself, and stops when paused. Must-fire: a page that drew no figure has none of these
+    /// parts, and one that did not play stays at frame 0.
+    #[test]
+    #[cfg_attr(
+        not(target_os = "linux"),
+        ignore = "needs headless Chromium, installed on the Linux machine"
+    )]
+    fn a_walks_film_plays_on_the_page() {
+        let mut data = crate::figure::tests::pair_page("page");
+        let walk: Walk = serde_json::from_value(serde_json::json!({
+            "title": "t",
+            "stops": [{ "stage": "simulation", "plot": { "show": ["slow.x"] }, "text": "x",
+                        "figure": { "kind": "solver", "show": ["slow.x"] } }],
+        }))
+        .unwrap();
+        attach_walk(&mut data, &walk).unwrap();
+        let frames = data["walk"]["stops"][0]["figure"]["frames"]
+            .as_array()
+            .map_or(0, Vec::len);
+        assert!(frames > 10, "{frames}");
+        let page = render_html(&data);
+        let driver = r#"<script>
+        (async function () {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.querySelector('.walk-head button[title="Next stop"]').click(); await wait(20);
+          const fig = document.querySelector('.walk-figure');
+          const range = fig.querySelector('input'), play = fig.querySelector('button');
+          const width = () => fig.querySelector('.film-layer').getAttribute('width');
+          const out = { last: +range.value, open: width() };
+          play.click();
+          out.first = +range.value; out.shut = width();
+          await wait(400);
+          out.later = +range.value;
+          play.click();
+          const paused = +range.value;
+          await wait(200);
+          out.held = +range.value === paused;
+          document.getElementById('test-result').textContent = JSON.stringify(out);
+        })();
+        </script>"#;
+        let result = drive_page(&page, "", driver);
+        let out: serde_json::Value = serde_json::from_str(&result)
+            .unwrap_or_else(|e| panic!("driver result {result:?}: {e}"));
+        assert_eq!(out["last"], frames - 1);
+        assert_eq!(out["open"], "548");
+        assert_eq!(out["first"], 0);
+        assert_ne!(
+            out["shut"], out["open"],
+            "the first frame covers the curves"
+        );
+        assert!(out["later"].as_u64().unwrap() > 0, "it did not play: {out}");
+        assert_eq!(out["held"], true, "{out}");
     }
 
     /// **A Modelica name that is also a JavaScript built-in finds only its own entries.**

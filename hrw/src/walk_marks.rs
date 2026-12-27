@@ -17,6 +17,9 @@
 //!     `, from EXPR` and `, to EXPR` to look only between two times.
 //!   - `at(VAR, EXPR)` — the value at the last sample at or before that time (after an
 //!     event at that very time, the value after it).
+//!   - `count(VAR)`, with the same `, from EXPR` and `, to EXPR` — how many samples it has
+//!     from the first time up to, and not including, the second. `count(solver.h, …)` is
+//!     how many steps the solver began there (2026-12-27).
 //!   - `start`, `end` — the run's first and last sample times; and plain numbers.
 //!   - `solver.h` and `solver.order` — the solver's step size and BDF order, read as
 //!     variables sampled at each step's start, so `at(solver.order, t)` is the order of
@@ -393,7 +396,7 @@ impl Reader<'_> {
                         .copied()
                         .ok_or_else(|| format!("event({n}): the run has {count} events"))
                 }
-                "first" | "max" | "min" | "tmax" | "tmin" | "at" => self.call(&name),
+                "first" | "max" | "min" | "tmax" | "tmin" | "at" | "count" => self.call(&name),
                 "param" => {
                     self.expect(&Token::Open, "`(` after `param`")?;
                     let variable = self.name("a parameter")?;
@@ -401,8 +404,8 @@ impl Reader<'_> {
                     self.run.parameter(&variable)
                 }
                 other => Err(format!(
-                    "`{other}` is not a function: first, max, min, tmax, tmin, at, event, \
-                     event_count, param, start, end"
+                    "`{other}` is not a function: first, max, min, tmax, tmin, at, count, \
+                     event, event_count, param, start, end"
                 )),
             },
             _ => Err("expected a number or a function".to_owned()),
@@ -461,6 +464,12 @@ impl Reader<'_> {
                     .checked_sub(1)
                     .ok_or_else(|| format!("t = {t} is before the run"))?;
                 values[i].ok_or_else(|| format!("`{variable}` is not finite at t = {t}"))
+            }
+            "count" => {
+                let options = self.options()?;
+                let from = options.from.unwrap_or(f64::NEG_INFINITY);
+                let to = options.to.unwrap_or(f64::INFINITY);
+                Ok(times.iter().filter(|t| **t >= from && **t < to).count() as f64)
             }
             _ => {
                 let options = self.options()?;
@@ -740,6 +749,18 @@ pub fn render_markdown(
         markdown = markdown.replace(&format!("{OPEN}{i}{CLOSE}"), &link);
     }
     Ok(markdown)
+}
+
+/// **A figure's caption** (`crate::figure`): plain words whose only marks are numbers. A
+/// link is refused, since a film's words change as it plays and nothing in them can be
+/// clicked.
+pub fn numbers(text: &str, run: &Run) -> Result<String, Vec<String>> {
+    if text.contains("[[") {
+        return Err(vec![
+            "a figure's caption has no links: put them in the stop's text".to_owned(),
+        ]);
+    }
+    resolve(text, Some(run), None, None).map(|(plain, _)| plain)
 }
 
 /// The marks of `text` resolved: numbers written in, and each link swapped for a
@@ -1082,6 +1103,14 @@ mod tests {
         assert_eq!(e("tmin(solver.h)"), 2.5);
         assert_eq!(e("first(solver.order <= 1, after 0.5)"), 2.5);
         assert_eq!(e("event(1) + event_count"), 4.0);
+        // Steps are counted by when they begin, and two spans that meet share none.
+        let (all, first, rest) = (
+            e("count(solver.h)"),
+            e("count(solver.h, to 2)"),
+            e("count(solver.h, from 2)"),
+        );
+        assert!(first > 0.0 && rest > 0.0, "{first} and {rest}");
+        assert_eq!(first + rest, all);
         for (expression, says) in [
             ("event(3)", "has 2 events"),
             ("event(0)", "counted from 1"),

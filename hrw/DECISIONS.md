@@ -8449,3 +8449,23 @@ word itself.
   from a release build, deterministically, at `ee6089e2d` and today alike (GearWithBrake: 23 in
   debug); the outcome is the same. The traces follow the documented debug procedure. Cause not
   investigated: it is reproduced but not yet shown to be a defect, so it is not an upstream issue.
+
+## 2026-12-27 — Figures and films in a run's walk, drawn from the run
+
+Doug, after moving to Claude Opus 5.6: the Parse walk's graphics helped, the run walk had none,
+and HCF's chapters open with films, so *"please regenerate the already-existing simulation walk
+for the Night.mo model … include helpful graphics and text which supports those graphics."*
+
+- **New drawing code rather than artwork in the walk**, because the diagrams' rule is what makes a
+  picture trustworthy here: the walk names, HRW draws from Rumoca's data (`src/figure.rs`). Five
+  kinds, three of them films. Each is general: none knows about Night.
+- **Frames are computed once, in shared Rust**, and both surfaces only show them (Decision 24): the
+  report swaps SVG (`Figure::to_json`), the window paints (`gpui/src/views/film.rs`).
+- **A figure refuses rather than misleads**: a balance whose terms do not make its total, a root
+  whose name in the Events stage is not the run's, a caption after the film's end.
+- **A film stands on its last frame** until played, so a stop reads as a whole picture too.
+- **The walk was refreshed against a new report**: the old one predated `1af2d3f03`, so its BDF
+  orders were each one step early. With them right, all 28 events restart at order 1.
+- **Found on the way**: in the soviet copy the run's greatest power is on the same sample as the
+  event where `rho >= beta` turns false, which the point-kinetics equation explains.
+- `prepare_walk` makes a run walk's job folder without the window, and walk marks gain `count`.

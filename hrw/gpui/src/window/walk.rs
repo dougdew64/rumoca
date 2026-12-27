@@ -17,6 +17,7 @@
 use super::*;
 use crate::markdown::{LinkClicked, Note};
 use crate::plots::Marker;
+use crate::views::film::Film;
 use hrw::compile_report::{
     CheckedMoment, CheckedStop, ProseForm, Walk, check_moments, check_walk, read_walk,
 };
@@ -62,6 +63,8 @@ pub(super) struct Walking {
     /// The stop's story, what the modelled system is doing (`hrw::compile_report::Story`),
     /// drawn, with the sources it names.
     story: Option<(Entity<Note>, String)>,
+    /// The stop's figure or film (`hrw::figure`), with the frame it is at.
+    film: Option<Entity<Film>>,
     /// Where the prose is scrolled to. Each new stop starts at its top.
     scroll: gpui::ScrollHandle,
     /// What the walk must say about itself: written for an earlier version of the
@@ -100,6 +103,7 @@ impl Walking {
         !self.walk.moments.is_empty()
             || self.walk.stops.iter().any(|stop| {
                 stop.stage == "simulation"
+                    || stop.figure.is_some()
                     || marks(&stop.text)
                     || stop.why.as_deref().is_some_and(marks)
                     || stop.story.as_ref().is_some_and(|s| marks(&s.text))
@@ -153,6 +157,7 @@ impl HrwWindow {
             prose: None,
             why: None,
             story: None,
+            film: None,
             scroll: gpui::ScrollHandle::new(),
             warning: None,
             ran: false,
@@ -251,6 +256,11 @@ impl HrwWindow {
             .flatten()
             .map(|w| format!("{}: {}", w.kind.label(), w.title))
             .collect()
+    }
+
+    /// The film of the stop on screen, for tests and `examples/shot.rs`.
+    pub fn walk_film(&self) -> Option<Entity<Film>> {
+        self.walking.as_ref()?.film.clone()
     }
 
     /// The files of the chooser's entries while it is open, for tests.
@@ -856,7 +866,12 @@ impl HrwWindow {
             }
             None => None,
         };
+        // A new stop's film starts afresh; the last stop's, and its playing, is dropped.
+        let film = stop
+            .and_then(|stop| stop.figure.clone())
+            .map(|figure| cx.new(|_| Film::new(figure)));
         if let Some(walking) = &mut self.walking {
+            walking.film = film;
             walking.prose = prose;
             walking.why = why;
             walking.story = story;
@@ -1105,6 +1120,7 @@ impl HrwWindow {
                 stop.and_then(|stop| stop.diagram.as_ref())
                     .map(crate::views::diagram::draw),
             )
+            .children(walking.film.clone())
             .children(why);
         Some(
             div()
