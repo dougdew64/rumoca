@@ -5108,7 +5108,7 @@ const NOT_REACHED_PREFIX: &str = "not reached (";
 /// reported rather than read from a third field — a stored size could disagree
 /// with the interval it describes, and `MeStepRecord::step_size` exists so that
 /// the subtraction happens once.
-fn solver_steps_from_integrator(
+pub(crate) fn solver_steps_from_integrator(
     records: Option<&[rumoca_solver::fmi_me::step_observation::MeStepRecord]>,
 ) -> Vec<crate::plot_labels::StepRow> {
     records

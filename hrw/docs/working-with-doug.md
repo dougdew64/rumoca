@@ -110,6 +110,23 @@ about controllers and the details of cosimulation."*
   the coupling, an event between communication steps). That is the role he named on 2026-08-22.
 - **It does not reorder the learning sequence** (`CLAUDE.md`, *Current work*); that is his call.
 
+### HRW BECOMES THE CENTRE OF HIS STUDY — 2026-12-27
+
+After running the tank co-simulation in HRW, Doug said that once co-simulation is finished, **HRW
+becomes the focus of most of his educational effort**, and laid out how the strands feed each other:
+
+- **Calculus and differential equations**, reviewed to complete the MBE1 run walk's *Before you
+  start*; it also serves his Purdue classes.
+- **Reading *Modelica by Example* and writing models**, for the same walk; it teaches modelling and
+  how Rumoca works.
+- **C++ and Linux study aimed at writing controllers**, ultimately for embedded Linux, co-simulated
+  against Rumoca plants in HRW; it prepares him for the new job and serves Purdue too.
+- **Rumoca itself** carries Rust, GPUI, and the math and algorithms that started the project.
+
+His words: *"I will enjoy a tremendously integrated educational experience for many years, with you
+as a teaching assistant."* **So a walk's *Before you start* drives real study, not a formality**,
+and a co-simulation feature is measured by whether he can write and study his own controllers with it.
+
 ### The background he brings
 
 **Decades of C, C++ and Java. New to Rust and to GPUI** (and had never written egui code, HRW's first UI). He understands

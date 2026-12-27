@@ -23,10 +23,12 @@ use rumoca_sim::scheduled_sim::executor::LoopHost;
 /// Rumoca's crate.
 pub use rumoca_sim::scheduled_sim::executor::PassRecord;
 use rumoca_sim::scheduled_sim::scenario::{ResolvedScenario, ScenarioOverrides, ViewerScene};
+/// One accepted solver step, as a pass records it (`PassRecord::steps`).
+pub use rumoca_solver::fmi_me::step_observation::MeStepRecord;
 use serde_json::{Value, json};
 
 use crate::simulation_view::{ReportSimulation, RunFacts};
-use crate::worker::SimData;
+use crate::worker::{SimData, SimEvent};
 
 /// What the Simulation view says before the first pass: the loop waits for the
 /// controller's first packet in lockstep, so this is where a run sits until one starts.
@@ -153,18 +155,25 @@ pub fn sim_data(passes: &[PassRecord]) -> SimData {
             column.push(value);
         }
     }
+    // The integrator's accepted steps and events, which each pass carries for the
+    // time it covered, joined into the run's: the same diagnostics a batch run shows.
+    let steps: Vec<_> = passes.iter().flat_map(|pass| pass.steps.clone()).collect();
+    let events = passes
+        .iter()
+        .flat_map(|pass| pass.events.iter().map(SimEvent::from))
+        .collect();
     SimData {
         times: passes.iter().map(|pass| pass.time).collect(),
         n_states: 0,
         is_state: Vec::new(),
         state_coordinate: Vec::new(),
         has_discontinuities: false,
-        solver_steps: Vec::new(),
+        solver_steps: crate::worker::solver_steps_from_integrator(Some(&steps)),
         t_end: passes.last().map_or(0.0, |pass| pass.time),
         tolerance: None,
         termination: None,
         trace_roles: None,
-        events: None,
+        events: Some(events),
         unit_sources: Vec::new(),
         names,
         data,
@@ -251,6 +260,39 @@ mod tests {
         assert_eq!(data.data[1].len(), 3);
         assert_eq!(data.t_end, 0.3);
         assert!(sim_data(&[]).times.is_empty(), "no passes, no samples");
+    }
+
+    /// The steps each pass carries become the run's solver diagnostics, in order and
+    /// across passes, so the view's step-size and order plots draw a co-simulation.
+    #[test]
+    fn the_passes_steps_become_the_runs_solver_diagnostics() {
+        use rumoca_solver::fmi_me::step_observation::MeStepRecord;
+        let step = |start_time, accepted_time, order| MeStepRecord {
+            start_time,
+            accepted_time,
+            order,
+        };
+        let mut first = pass(1, 0.1, 0.49);
+        first.steps = vec![step(0.0, 0.04, 1), step(0.04, 0.12, 2)];
+        // The solver stepped past the second pass's end: it has no step of its own.
+        let second = pass(2, 0.2, 0.48);
+        let mut third = pass(3, 0.3, 0.47);
+        third.steps = vec![step(0.12, 0.32, 2)];
+
+        let data = sim_data(&[first, second, third]);
+        let ends: Vec<f64> = data.solver_steps.iter().map(|row| row.t).collect();
+        assert_eq!(ends, [0.04, 0.12, 0.32]);
+        assert_eq!(data.solver_steps[1].order, 2);
+        assert!((data.solver_steps[2].h - 0.2).abs() < 1e-12);
+        let mut with_steps = pass(1, 0.1, 0.49);
+        with_steps.steps = vec![step(0.0, 0.1, 1)];
+        let json = simulation_json(&[with_steps], None);
+        assert_eq!(json["diagnostics"]["steps"][0]["order"], 1);
+        let json = simulation_json(&[pass(1, 0.1, 0.49)], None);
+        assert!(
+            json["diagnostics"].is_null(),
+            "no steps, no diagnostics plot"
+        );
     }
 
     const TANK: &str = "model TankLevel
@@ -392,6 +434,14 @@ mode = "keyboard"
         assert!(data.names.iter().any(|name| name == "h"));
         for pair in data.times.windows(2).take(29) {
             assert!(((pair[1] - pair[0]) - 0.1).abs() < 1e-9, "{pair:?}");
+        }
+        // The solver's own steps came through the real run, one chain across passes.
+        assert!(
+            !data.solver_steps.is_empty(),
+            "the passes carried solver steps"
+        );
+        for pair in data.solver_steps.windows(2) {
+            assert_eq!(pair[1].start, pair[0].t, "{pair:?}");
         }
     }
 

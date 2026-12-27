@@ -488,7 +488,9 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > runs in HRW** (File → Open scenario…, *Start co-simulation*, a live plot; the controller paced
 > by `TANK_PERIOD_MS` and driven by keys). Rumoca changes to offer upstream: `ed5f3c9ee`,
 > `b52566091` (scenario resolution, `prepare`), `8fd4d881c`, `4b82e8abe` (`run_hosted`,
-> `LoopHost`, `PassRecord`). Not yet: the solver's steps inside each pass, and a walk or report
+> `LoopHost`, `PassRecord`). **2026-12-27: each pass carries the solver's accepted steps**
+> (Rumoca change to offer upstream: `SimulationSession::observe_steps`, `PassRecord::steps`), drawn
+> in the step-size and order plots. Not yet: a walk or report
 > of a co-simulation run. Before S1's pull request, its test needs an allow-list entry
 > (`upstream-issues.md` S1, *Before the pull request*).
 >

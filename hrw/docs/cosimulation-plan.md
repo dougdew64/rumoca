@@ -157,8 +157,14 @@ executor::LoopHost)`: a stop flag, a pacing override, and `terminal` and `viewer
 is `run_hosted` with `LoopHost::command_line()`. `Devices::without_terminal` reads no keys from the
 host's terminal. R4 is an observer rather than a thread-local scope (a host passes a closure):
 `PassRecord` carries what was received (by route), the inputs set, what was sent, and every model
-variable at the end of the pass. **Not yet in it: the solver's own steps inside each `dt`**; the
-session does not report them today, so that needs instrumenting the session, a later piece. The
+variable at the end of the pass. **Since 2026-12-27 it also carries the solver's own steps inside
+each `dt`** (`PassRecord::steps`, `PassRecord::events`): `SimulationSession::observe_steps` lends the
+live session the observer the batch runs already use (`rumoca_solver::fmi_me::step_observation`),
+and the loop drains it once per pass. What it shows on the plant of the tests: BDF starting at
+order 1 and climbing to 5, and steps that run past a pass's end, the value at the pass's time then
+interpolated, so a pass can end with no step of its own. HRW joins the steps into the Simulation
+tab's step-size and order plots (`cosim::sim_data`), which grow with the run. Test:
+`each_pass_carries_the_integrators_accepted_steps`. The
 scenario's schema and trace paths now resolve against its folder, like its model file. Tests in
 `scheduled_sim`: `an_embedded_run_is_observed_each_pass_and_stops_on_request`,
 `a_waiting_lockstep_run_stops_when_its_host_says_so`,

@@ -450,6 +450,12 @@ impl Plots {
         let following_the_run = self.x == self.full_x;
         self.times = newer.times;
         self.curves = newer.curves;
+        // The solver's steps and the run's events grow with it too: the step-size and
+        // order plots, their hover labels, and the note shown while there are none.
+        self.steps = newer.steps;
+        self.axis_names = newer.axis_names;
+        self.no_diagnostics = newer.no_diagnostics;
+        self.events = newer.events;
         self.full_x = newer.full_x;
         if following_the_run {
             self.x = self.full_x;
@@ -823,6 +829,11 @@ impl Plots {
     /// The whole run's time span.
     pub fn full_span(&self) -> Span {
         self.full_x
+    }
+
+    /// How many solver steps the step-size and order plots draw.
+    pub fn solver_step_count(&self) -> usize {
+        self.steps.len()
     }
 
     /// What is on screen, for tests: the shown curves' names, the time span, and the

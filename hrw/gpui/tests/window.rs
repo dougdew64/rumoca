@@ -5390,6 +5390,8 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         "before a pass, it says what it waits for",
     );
 
+    // Each pass carries one solver step covering it, so the step-size and order plots
+    // grow with the run.
     let pass = |n: u64| PassRecord {
         pass: n,
         time: 0.1 * n as f64,
@@ -5397,6 +5399,11 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
             ("h".to_owned(), 0.5 - 0.001 * n as f64),
             ("q_in".to_owned(), 0.0),
         ],
+        steps: vec![hrw::cosim::MeStepRecord {
+            start_time: 0.1 * (n - 1) as f64,
+            accepted_time: 0.1 * n as f64,
+            order: 1,
+        }],
         ..PassRecord::default()
     };
     view.update(cx, |w, cx| {
@@ -5413,6 +5420,7 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         .read_with(cx, |w, _| w.plots())
         .expect("the first passes make the plot");
     assert_eq!(plots.read_with(cx, |p, _| p.full_span()).1, 1.0);
+    assert_eq!(plots.read_with(cx, |p, _| p.solver_step_count()), 10);
 
     view.update(cx, |w, cx| {
         w.hear_last(
@@ -5427,6 +5435,11 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
     let grown = view.read_with(cx, |w, _| w.plots()).expect("still plotted");
     assert_eq!(grown.entity_id(), plots.entity_id(), "grown, not replaced");
     assert_eq!(grown.read_with(cx, |p, _| p.full_span()).1, 2.0);
+    assert_eq!(
+        grown.read_with(cx, |p, _| p.solver_step_count()),
+        20,
+        "the solver's steps grow with the run"
+    );
     inside(cx, "right", "cosim-passes", "how far the run has got");
 
     click(cx, "button:cosim-stop");

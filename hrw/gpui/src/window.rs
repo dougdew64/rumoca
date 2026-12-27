@@ -916,22 +916,14 @@ impl HrwWindow {
         .detach();
     }
 
-    /// File → Open scenario…: choose a `rumoca-scenario.toml`.
+    /// File → Open scenario…: choose a `rumoca-scenario.toml`. The dialog shows only
+    /// `.toml` files (`scenario_chooser` says why it is not GPUI's own).
     fn choose_scenario(&mut self, cx: &mut Context<Self>) {
-        let chosen = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: Some("Open a scenario (rumoca-scenario.toml)".into()),
-        });
+        let chosen = crate::scenario_chooser::choose(cx);
         cx.spawn(async move |this, cx| {
-            let Ok(answer) = chosen.await else { return };
+            let answer = chosen.await;
             let _ = this.update(cx, |this, cx| match answer {
-                Ok(Some(paths)) => {
-                    if let Some(path) = paths.into_iter().next() {
-                        this.open_scenario(path, cx);
-                    }
-                }
+                Ok(Some(path)) => this.open_scenario(path, cx),
                 Ok(None) => {}
                 Err(problem) => {
                     this.notice = Some(format!("No file chooser: {problem}"));

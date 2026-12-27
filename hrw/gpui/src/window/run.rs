@@ -108,7 +108,7 @@ impl HrwWindow {
             .px_3()
             .py_2()
             .child(
-                together().child("pacing").child(
+                together().child("Pacing").child(
                     self.dropdown(
                         Menu::Pacing,
                         button("pacing", format!("{} \u{25be}", pacing.label()), !running)

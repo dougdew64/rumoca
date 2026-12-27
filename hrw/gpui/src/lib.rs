@@ -27,6 +27,7 @@
 pub mod frame;
 pub mod markdown;
 pub mod plots;
+pub mod scenario_chooser;
 pub mod selection;
 pub mod session;
 pub mod settings;
