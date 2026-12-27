@@ -112,20 +112,12 @@ about controllers and the details of cosimulation."*
 
 ### HRW BECOMES THE CENTRE OF HIS STUDY — 2026-12-27
 
-After running the tank co-simulation in HRW, Doug said that once co-simulation is finished, **HRW
-becomes the focus of most of his educational effort**, and laid out how the strands feed each other:
-
-- **Calculus and differential equations**, reviewed to complete the MBE1 run walk's *Before you
-  start*; it also serves his Purdue classes.
-- **Reading *Modelica by Example* and writing models**, for the same walk; it teaches modelling and
-  how Rumoca works.
-- **C++ and Linux study aimed at writing controllers**, ultimately for embedded Linux, co-simulated
-  against Rumoca plants in HRW; it prepares him for the new job and serves Purdue too.
-- **Rumoca itself** carries Rust, GPUI, and the math and algorithms that started the project.
-
-His words: *"I will enjoy a tremendously integrated educational experience for many years, with you
-as a teaching assistant."* **So a walk's *Before you start* drives real study, not a formality**,
-and a co-simulation feature is measured by whether he can write and study his own controllers with it.
+After running the tank co-simulation in HRW, Doug said that **HRW becomes the focus of most of his
+educational effort**. The strands that meet there, and HRW as his controller lab bench, are in the
+charter (§1, *An integrated learning environment*, v1.32), with the lesson that made it so
+(Decision 25). What it means for working with him: **a walk's *Before you start* drives real study,
+not a formality**, and a co-simulation feature is measured by whether he can write and study his own
+controllers with it.
 
 ### The background he brings
 

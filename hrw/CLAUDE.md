@@ -31,6 +31,8 @@ ATOP RUMOCA'S FACTS, AND STAGE VIEWS THAT SHOW EACH STAGE'S TRANSFORMATION.** Ru
 substituted (instrument Rumoca when one is missing); the explanation built on them is the point of
 HRW and should be ambitious. A stage view relates the stage's output to its input, and links back,
 never forward. Read the two decisions before designing a view; they narrowed Decisions 19 and 8.
+**SINCE v1.32 (2026-12-27), DECISION 25: THE QUESTIONS COME FROM OUTSIDE HRW; HRW SHOWS WHAT RUMOCA
+DOES WITH THEM.** Judge a proposed feature by which way it moves HRW; read the decision first.
 
 **[`docs/working-with-doug.md`](docs/working-with-doug.md) — read it too.** Who Doug is and
 how he learns, which nothing else in this repository carries. The short form:
