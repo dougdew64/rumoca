@@ -40,6 +40,14 @@ public:
         return u;
     }
 
+    // Bumpless transfer: when the operator hands control back from manual, set the
+    // integral so that the controller's next output equals the command the operator left
+    // the pump at. Without this, the output jumps to whatever the stale integral gives.
+    void take_over_from(double manual_command, double setpoint, double measurement) {
+        const double u = std::clamp(manual_command, gains_.u_min, gains_.u_max);
+        integral_ = u - gains_.kp * (setpoint - measurement);
+    }
+
     double integral() const { return integral_; }
 
 private:

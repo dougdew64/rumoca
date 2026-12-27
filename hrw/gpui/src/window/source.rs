@@ -228,6 +228,16 @@ impl HrwWindow {
                     .border_b_1()
                     .border_color(rgb(theme::LINE))
                     .child(weak(name).flex_none())
+                    // A model opened from a scenario says so: its run is the scenario's.
+                    .children(self.session.scenario.as_ref().map(|scenario| {
+                        let file = scenario
+                            .file_name()
+                            .map(|f| f.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        weak(format!("from {file}"))
+                            .flex_none()
+                            .debug_selector(|| "source-scenario".into())
+                    }))
                     .children(self.model_chooser(cx))
                     .children(found)
             }))

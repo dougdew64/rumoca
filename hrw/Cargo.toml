@@ -139,6 +139,9 @@ tracing-subscriber = { workspace = true }
 # `examples/instantiate_walk.rs` calls resolve directly, as Rumoca's phase tests do,
 # so a debugger can stop inside Instantiate with no compile cache in the way.
 rumoca-phase-resolve = { path = "../crates/rumoca-phase-resolve" }
+# `cosim`'s test plays the controller over UDP, packing and unpacking with Rumoca's own
+# FlatBuffers codec and the tank's compiled schema (`tests/fixtures/tank.bfbs`).
+rumoca-codec = { path = "../crates/rumoca-codec" }
 # **HRW inherits no workspace lints, and that was invisible until 2026-08-05.**
 #
 # `[workspace.lints]` denies seven things, and the Rumoca crates are held to all of

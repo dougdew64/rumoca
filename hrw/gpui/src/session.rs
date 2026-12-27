@@ -140,6 +140,28 @@ pub struct Session {
     /// infers. Kept while the same file is compiled again, so an edit and a save do not
     /// put the reader back on the inferred model.
     pub chosen_model: Option<(PathBuf, String)>,
+    /// **The scenario the model on screen was opened from** (File → Open scenario…,
+    /// `docs/cosimulation-plan.md`), or `None` for a model opened by itself. A scenario's
+    /// run is a co-simulation, so its Simulation tab starts one instead of a batch run.
+    pub scenario: Option<PathBuf>,
+    /// The pacing the next co-simulation runs with: one of Rumoca's own
+    /// (`hrw::cosim::PACINGS`).
+    pub pacing: hrw::cosim::SimPacingMode,
+    /// The co-simulation started from this window, while it runs and after it ends.
+    cosim: Option<CoSim>,
+    /// A co-simulation's passes or its end arrived since the window last looked: the
+    /// plots are grown or made from [`Self::run`]. The window clears it.
+    pub cosim_updated: bool,
+}
+
+/// A co-simulation the window started: what stops it, and what it has sent so far.
+struct CoSim {
+    /// The number of the request that started it; its passes and its end carry it.
+    request: u64,
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    passes: Vec<hrw::cosim::PassRecord>,
+    /// How it ended, once it has.
+    ended: Option<Result<u64, String>>,
 }
 
 impl Session {
@@ -190,6 +212,10 @@ impl Session {
             compile_request: 0,
             run_request: 0,
             chosen_model: None,
+            scenario: None,
+            pacing: hrw::cosim::SimPacingMode::Lockstep,
+            cosim: None,
+            cosim_updated: false,
         }
     }
 
@@ -226,15 +252,8 @@ impl Session {
     /// Open a model and compile it. What was on screen for the last one is dropped at
     /// once: a new model must never be shown beside another's results.
     pub fn open(&mut self, asked: Asked) {
-        self.compiling = true;
-        self.log.clear();
-        self.stages.clear();
-        self.compiled = None;
-        self.page = None;
-        self.run = Run::None;
-        self.ran = None;
-        self.source = None;
-        self.source_text = None;
+        self.clear_for_open();
+        self.scenario = None;
         self.compile_request = match &asked {
             Asked::File(path) => {
                 self.read_source(path);
@@ -249,6 +268,99 @@ impl Session {
             Asked::Library(name) => self.send(ToWorker::CompileLibraryModel(name.clone())),
         };
         self.asked = Some(asked);
+    }
+
+    /// **Open a scenario** (`rumoca-scenario.toml`) and compile the model it names, with
+    /// stages 7–12 from the scheduled run's preparation (`ToWorker::CompileScenario`).
+    /// The model's source shows at once; a scenario HRW cannot open says why on every
+    /// stage when the worker answers.
+    pub fn open_scenario(&mut self, scenario: PathBuf) {
+        self.clear_for_open();
+        let model = hrw::cosim::model_file(&scenario);
+        match &model {
+            Ok(path) => self.read_source(path),
+            Err(problem) => self.source = Some(Err(problem.clone())),
+        }
+        self.compile_request = self.send(ToWorker::CompileScenario(scenario.clone()));
+        // The worker's answer names the model file, or the scenario when it names none.
+        self.asked = Some(Asked::File(model.unwrap_or_else(|_| scenario.clone())));
+        self.scenario = Some(scenario);
+    }
+
+    /// What every open drops: the last model's compile, log and run, and a
+    /// co-simulation still going, which is stopped.
+    fn clear_for_open(&mut self) {
+        self.stop_cosimulation();
+        self.cosim = None;
+        self.cosim_updated = false;
+        self.compiling = true;
+        self.log.clear();
+        self.stages.clear();
+        self.compiled = None;
+        self.page = None;
+        self.run = Run::None;
+        self.ran = None;
+        self.source = None;
+        self.source_text = None;
+    }
+
+    /// Whether *Start co-simulation* may start one: a scenario compiled through Solve
+    /// lowering, and none going.
+    pub fn can_cosimulate(&self) -> bool {
+        self.scenario.is_some()
+            && !self.compiling
+            && !self.cosim_running()
+            && self
+                .compiled
+                .as_ref()
+                .is_some_and(|c| c.stages.solve_lowering.value.is_some())
+    }
+
+    /// Whether a co-simulation started here is still going.
+    pub fn cosim_running(&self) -> bool {
+        self.cosim.as_ref().is_some_and(|c| c.ended.is_none())
+    }
+
+    /// Start the scenario's co-simulation with the pacing chosen. It runs on a thread of
+    /// the worker's own until [`Self::stop_cosimulation`], and its passes arrive as
+    /// answers numbered as this request.
+    pub fn cosimulate(&mut self) {
+        if !self.can_cosimulate() {
+            return;
+        }
+        let Some(scenario) = self.scenario.clone() else {
+            return;
+        };
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let request = self.send(ToWorker::CoSimulate {
+            scenario,
+            pacing: Some(self.pacing),
+            stop: Arc::clone(&stop),
+        });
+        self.cosim = Some(CoSim {
+            request,
+            stop,
+            passes: Vec::new(),
+            ended: None,
+        });
+        self.ran = None;
+        self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(&[], None)));
+        self.cosim_updated = true;
+    }
+
+    /// Ask the co-simulation going to stop. It ends within the transport's receive
+    /// timeout, and its end arrives as an answer.
+    pub fn stop_cosimulation(&mut self) {
+        if let Some(cosim) = &self.cosim
+            && cosim.ended.is_none()
+        {
+            cosim.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// How many passes the co-simulation on screen has made.
+    pub fn cosim_passes(&self) -> usize {
+        self.cosim.as_ref().map_or(0, |c| c.passes.len())
     }
 
     /// The model the reader chose in this file, if the choice was made for it.
@@ -294,7 +406,10 @@ impl Session {
 
     /// Whether ▶ may start a run: compiled, lowered, and nothing going.
     pub fn can_simulate(&self) -> bool {
-        !self.compiling
+        // A scenario's run is a co-simulation (`can_cosimulate`); a batch run of its
+        // model would be a run Rumoca never makes for it.
+        self.scenario.is_none()
+            && !self.compiling
             && self.run != Run::Going
             && self
                 .compiled
@@ -456,6 +571,28 @@ impl Session {
                     compiled,
                     source: self.source_text.clone(),
                 });
+            }
+            // A co-simulation's passes and its end, matched by the request that started
+            // it: one from before the model was opened again is not this one.
+            FromWorker::CoSimPasses { passes, .. } => {
+                if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == request) {
+                    cosim.passes.extend(passes);
+                    self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
+                        &cosim.passes,
+                        cosim.ended.as_ref(),
+                    )));
+                    self.cosim_updated = true;
+                }
+            }
+            FromWorker::CoSimEnded { result, .. } => {
+                if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == request) {
+                    cosim.ended = Some(result);
+                    self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
+                        &cosim.passes,
+                        cosim.ended.as_ref(),
+                    )));
+                    self.cosim_updated = true;
+                }
             }
             // About a model no longer on screen, or a run no longer waited for. A class's
             // IR (`DefTree`) is taken by the window before it reaches here.

@@ -19,17 +19,37 @@
 // Sensor rather than from a clock of its own. (Rumoca's "realtime" mode is the other choice:
 // the plant keeps wall-clock pace and a slow controller simply misses steps.)
 //
+// Settings, from the environment, so a terminal or a launcher can set them:
+//
+//   TANK_PERIOD_MS   0 (default): answer each sensor packet at once, so a lockstep run goes
+//                    as fast as the two processes can exchange packets (60 s in ~40 ms).
+//                    100: hold each cycle to a 100 ms period with a periodic timer
+//                    (periodic_timer.hpp), the way an embedded 10 Hz task runs. In lockstep
+//                    the plant then advances in real time, paced by the controller.
+//   TANK_DURATION    seconds of plant time to run (default 60); 0 runs until q is pressed.
+//
+// When run in a terminal, the operator's keys act while the loop keeps its period
+// (operator_console.hpp): + and - move the setpoint by 0.1 m, a returns to the schedule,
+// m switches the pump between automatic and manual, u and d raise and lower the manual
+// pump command, q quits. Ctrl-C still works.
+//
 // Output: controller.csv, one row per sensor packet, in the folder it is run from.
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 
 #include "flatbuffers/flatbuffers.h"
+#include "operator_console.hpp"
+#include "periodic_timer.hpp"
 #include "pi_controller.hpp"
 #include "tank_generated.h"  // written by flatc from ../tank.fbs, into the build folder
 #include "udp_socket.hpp"
@@ -42,11 +62,9 @@ constexpr const char* kHost = "127.0.0.1";
 constexpr std::uint16_t kListenPort = 4242;  // Rumoca's `send`
 constexpr std::uint16_t kPlantPort = 4244;   // Rumoca's `listen`
 
-// How long the run lasts, in plant time.
-constexpr double kDuration = 60.0;  // s
-
-// The setpoint the controller tracks: a step up at 5 s and a step down at 35 s.
-double setpoint_at(double t) {
+// The setpoint the controller tracks unless the operator sets one: a step up at 5 s and
+// a step down at 35 s.
+double scheduled_setpoint(double t) {
     if (t < 5.0) return 0.5;
     if (t < 35.0) return 1.0;
     return 0.7;
@@ -56,6 +74,65 @@ double setpoint_at(double t) {
 // time constant of about A / (k / (2*sqrt(h))) = 2 / 0.2 = 10 s; these gains bring it to
 // a new setpoint in a few seconds without much overshoot. The pump delivers 0 to 1 m3/s.
 constexpr PiController::Gains kGains{.kp = 2.0, .ki = 0.4, .u_min = 0.0, .u_max = 1.0};
+
+// A number from the environment, or the default when it is unset or not a number.
+double setting(const char* name, double fallback) {
+    const char* text = std::getenv(name);
+    if (text == nullptr) return fallback;
+    try {
+        return std::stod(text);
+    } catch (const std::exception&) {
+        std::cerr << name << "=" << text << " is not a number; using " << fallback << "\n";
+        return fallback;
+    }
+}
+
+// What the operator has set, changed only by keys.
+struct Operator {
+    std::optional<double> setpoint;  // nullopt: follow the schedule
+    bool manual = false;             // true: the pump runs at `manual_command`
+    double manual_command = 0.0;     // m3/s
+    bool quit = false;
+};
+
+// Apply one key to the operator's settings. `setpoint_now` and `level_now` are what the
+// loop is using, so a change starts from where things are. Returns a line to print, or an
+// empty string for a key that does nothing.
+std::string apply_key(char key, Operator& op, PiController& controller, double setpoint_now,
+                      double level_now, double inflow_now) {
+    switch (key) {
+        case '+':
+        case '=':
+            op.setpoint = std::clamp(setpoint_now + 0.1, 0.0, 2.0);
+            return "setpoint " + std::to_string(*op.setpoint) + " m (operator)";
+        case '-':
+            op.setpoint = std::clamp(setpoint_now - 0.1, 0.0, 2.0);
+            return "setpoint " + std::to_string(*op.setpoint) + " m (operator)";
+        case 'a':
+            op.setpoint.reset();
+            return "setpoint follows the schedule";
+        case 'm':
+            op.manual = !op.manual;
+            if (op.manual) {
+                op.manual_command = inflow_now;  // start manual where the pump is
+                return "pump manual at " + std::to_string(op.manual_command) + " m3/s (u, d)";
+            }
+            // Back to automatic without a jump in the pump command.
+            controller.take_over_from(op.manual_command, setpoint_now, level_now);
+            return "pump automatic";
+        case 'u':
+        case 'd':
+            if (!op.manual) return "u and d move the pump in manual (press m)";
+            op.manual_command =
+                std::clamp(op.manual_command + (key == 'u' ? 0.05 : -0.05), 0.0, 1.0);
+            return "pump " + std::to_string(op.manual_command) + " m3/s (manual)";
+        case 'q':
+            op.quit = true;
+            return "quitting";
+        default:
+            return "";
+    }
+}
 
 // Build a Command packet. ForceDefaults matters: FlatBuffers normally leaves out a field
 // whose value equals its default (0 for inflow), which makes the packet shorter, and Rumoca
@@ -83,11 +160,27 @@ const tank::Sensor* read_sensor(std::span<const std::uint8_t> datagram) {
 }  // namespace
 
 int main() try {
+    const double period_ms = setting("TANK_PERIOD_MS", 0.0);
+    const double duration = setting("TANK_DURATION", 60.0);
+
     UdpSocket socket(kHost, kListenPort, kHost, kPlantPort);
     PiController controller(kGains);
+    OperatorConsole console;
+    Operator op;
+    std::optional<PeriodicTimer> timer;
+    if (period_ms > 0.0) {
+        timer.emplace(std::chrono::microseconds(static_cast<long>(period_ms * 1000.0)));
+    }
 
     std::ofstream csv("controller.csv");
-    csv << "time,step,setpoint,level,inflow\n";
+    csv << "time,step,setpoint,level,inflow,mode,late_us\n";
+
+    if (console.active()) {
+        std::cout << "Keys: + - setpoint, a schedule, m manual/auto, u d manual pump, q quit\n";
+    }
+    if (timer) {
+        std::cout << "Pacing each cycle to " << period_ms << " ms.\n";
+    }
 
     // Received datagrams land here. alignas(8): FlatBuffers reads fields in place, so the
     // buffer must be aligned at least as strictly as the widest field.
@@ -102,6 +195,8 @@ int main() try {
     double previous_time = 0.0;
     long previous_step = -1;
     bool heard_from_plant = false;
+    std::int64_t late_us = 0;
+    std::int64_t worst_late_us = 0;
 
     while (true) {
         const auto received = socket.receive(buffer, std::chrono::milliseconds(1000));
@@ -112,7 +207,8 @@ int main() try {
             // the plant has answered, a resend could make it take an extra step, so a timeout
             // then is an error.
             if (!heard_from_plant) {
-                std::cout << "Waiting for Rumoca (start it with rumoca sim -c rumoca-scenario.toml)...\n";
+                std::cout << "Waiting for Rumoca (start it with rumoca sim -c rumoca-scenario.toml, "
+                             "or Start co-simulation in HRW)...\n";
                 socket.send({command.data(), command.size()});
                 continue;
             }
@@ -136,19 +232,44 @@ int main() try {
 
         const double t = sensor->time();
         const double level = sensor->level();
-        const double setpoint = setpoint_at(t);
-        // `inflow` here is still the command that was applied over the step that just ended.
-        csv << t << ',' << step << ',' << setpoint << ',' << level << ',' << inflow << '\n';
+        double setpoint = op.setpoint.value_or(scheduled_setpoint(t));
 
-        if (t >= kDuration) {
-            std::cout << "Done at t = " << t << " s; wrote controller.csv. "
-                      << "Press q in Rumoca's terminal to stop the plant.\n";
+        // The operator's keys, all that arrived since the last cycle.
+        while (const auto key = console.key()) {
+            const std::string said = apply_key(*key, op, controller, setpoint, level, inflow);
+            if (!said.empty()) {
+                std::cout << "t = " << t << " s: " << said << "\n";
+            }
+        }
+        setpoint = op.setpoint.value_or(scheduled_setpoint(t));
+
+        // `inflow` here is still the command that was applied over the step that just ended.
+        csv << t << ',' << step << ',' << setpoint << ',' << level << ',' << inflow << ','
+            << (op.manual ? "manual" : "auto") << ',' << late_us << '\n';
+
+        if (op.quit || (duration > 0.0 && t >= duration)) {
+            std::cout << "Done at t = " << t << " s; wrote controller.csv.";
+            if (timer) {
+                std::cout << " Latest wake-up: " << worst_late_us << " us late at worst.";
+            }
+            std::cout << "\nStop the plant: q in Rumoca's terminal, or Stop in HRW.\n";
             return 0;
         }
 
         const double dt = t - previous_time;  // plant time since the last packet: Rumoca's dt
-        inflow = static_cast<float>(controller.update(setpoint, level, dt));
+        if (op.manual) {
+            inflow = static_cast<float>(op.manual_command);
+        } else {
+            inflow = static_cast<float>(controller.update(setpoint, level, dt));
+        }
         command = pack_command(inflow);
+
+        // Paced: hold the command until this cycle's deadline, so in lockstep the plant
+        // advances one step per period.
+        if (timer) {
+            late_us = timer->wait();
+            worst_late_us = std::max(worst_late_us, late_us);
+        }
         socket.send({command.data(), command.size()});
 
         previous_time = t;

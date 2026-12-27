@@ -20,8 +20,19 @@
 #   4. When the controller has finished, press q in terminal 1. Rumoca writes
 #      rumoca_trace.csv (the plant's side of the same run) as it exits.
 #
-# Paths below are relative to the folder you run rumoca from, which is why both
-# terminals run from this folder.
+# Or in HRW, in place of terminal 1: File → Open scenario… and choose this file, then on
+# the Simulation tab choose a pacing and press Start co-simulation, and start the
+# controller (step 3). HRW runs Rumoca's own loop and plots the plant as it goes; Stop
+# ends the run.
+#
+# The controller's settings (controller/main.cpp says more):
+#   TANK_PERIOD_MS=100 ./build/tank_controller   paces each cycle to 100 ms, so a
+#                                                lockstep run goes in real time (10 Hz)
+#   TANK_DURATION=0 ./build/tank_controller      runs until q; in a terminal, the keys
+#                                                + - a m u d q act as an operator's panel
+#
+# Relative paths below (the model, the schema, the trace log) are relative to this
+# file's folder.
 
 [rumoca]
 version = "1"

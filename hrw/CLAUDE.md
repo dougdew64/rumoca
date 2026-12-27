@@ -484,8 +484,12 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > [`docs/cosimulation-plan.md`](docs/cosimulation-plan.md), steps 1–5.** The command-line worked
 > example `practice/cosim/tank-level` (Rumoca plant, C++ PI controller over UDP in lockstep) runs;
 > Rumoca fix `cd7c66271` (`upstream-issues.md` S2, quit keys ignored while lockstep waits) is
-> Doug's second pull request to come. Step 1's Rumoca half (R1, R2) is done in `ed5f3c9ee`;
-> next H1 and H2. Before S1's pull request, its test needs an allow-list entry
+> Doug's second pull request to come. **Steps 1–5 are done (2026-12-26): the tank co-simulation
+> runs in HRW** (File → Open scenario…, *Start co-simulation*, a live plot; the controller paced
+> by `TANK_PERIOD_MS` and driven by keys). Rumoca changes to offer upstream: `ed5f3c9ee`,
+> `b52566091` (scenario resolution, `prepare`), `8fd4d881c`, `4b82e8abe` (`run_hosted`,
+> `LoopHost`, `PassRecord`). Not yet: the solver's steps inside each pass, and a walk or report
+> of a co-simulation run. Before S1's pull request, its test needs an allow-list entry
 > (`upstream-issues.md` S1, *Before the pull request*).
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)

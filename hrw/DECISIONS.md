@@ -8321,3 +8321,23 @@ Rumoca runs as a batch simulation, and a solver other than `auto`. `hrw --report
 draws the same; its Simulation tab says the co-simulation is not run yet rather than showing a
 batch run Rumoca never makes for a scenario. HRW now builds rumoca-sim with the seven scheduled
 features.
+
+## 2026-12-26 — The window runs a scenario's co-simulation
+
+Steps 2–5 of `docs/cosimulation-plan.md`, built straight through by Doug's ruling (no waiting
+for James; commit and push as it goes). **HRW runs Rumoca's own loop, never one of its own**:
+`scheduled_sim::run_hosted` with an `executor::LoopHost` (stop flag, pacing override, terminal
+and viewer off) and an observer of each pass (`PassRecord`), crates commits `8fd4d881c` and
+`4b82e8abe`. `hrw::cosim` holds everything the window draws from (Decision 24): the run, the
+batching, the passes as a `SimData`, the view's data, and the scenario refusals that
+`compile_scenario` now shares. A co-simulation runs until stopped, so the worker gives it a
+thread of its own (`spawn_cosimulation`) and keeps answering compiles; a panic there ends the run
+with the panic as its error, because an unanswered run would show as running forever. **Choices
+the plan had not settled**: the pacing chooser offers Rumoca's three modes by Rumoca's names, and
+the controller's timer stays the controller's setting rather than appearing as an HRW option it
+does not control; the plot grows in place (`Plots::grow`) so a batch every 50 ms does not reset
+the reader's curves and zoom; the source row says *from <scenario>*; the tank's compiled schema is
+a committed test fixture (`tests/fixtures/tank.bfbs`, 460 bytes) so the UDP test needs no `flatc`.
+The C++ controller gained a periodic timer (`TANK_PERIOD_MS`) and an operator console with
+bumpless transfer back from manual. Must-fire checks: the pass-input recording and the plot's
+growing were each broken on purpose and their tests failed.

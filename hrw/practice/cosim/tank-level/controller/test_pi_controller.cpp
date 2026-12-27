@@ -69,6 +69,18 @@ void integral_accumulates_below_saturation() {
     CHECK(pi.integral() > 0.0);
 }
 
+// Bumpless transfer: right after taking over from manual, the output (before any new
+// integration) equals the command the operator left, not a jump.
+void taking_over_from_manual_starts_where_the_operator_left_off() {
+    PiController pi(kGains);
+    for (int i = 0; i < 50; ++i) {
+        pi.update(1.0, 0.95, 0.1);  // wind up some integral first
+    }
+    pi.take_over_from(0.3, 1.0, 0.9);
+    // With dt = 0 nothing integrates, so the output is kp*e + integral alone.
+    CHECK(std::abs(pi.update(1.0, 0.9, 0.0) - 0.3) < 1e-12);
+}
+
 }  // namespace
 
 int main() {
@@ -77,6 +89,7 @@ int main() {
     output_stays_within_limits();
     integral_freezes_while_saturated();
     integral_accumulates_below_saturation();
+    taking_over_from_manual_starts_where_the_operator_left_off();
     if (failures > 0) {
         std::cerr << "PiController: " << failures << " check(s) failed\n";
         return 1;

@@ -63,7 +63,7 @@ use serde_json::Value;
 use crate::frame;
 use crate::plots::Plots;
 use crate::selection::{Area, Selection};
-use crate::session::{Asked, PageJob, Run, Session};
+use crate::session::{self, Asked, PageJob, Run, Session};
 use crate::settings::Settings;
 use crate::text_field::{self, FieldEvent, TextField};
 use crate::theme;
@@ -164,6 +164,8 @@ enum Menu {
     View,
     Help,
     Tolerance,
+    /// A co-simulation's pacing, on a scenario's Simulation tab.
+    Pacing,
 }
 
 pub struct HrwWindow {
@@ -592,6 +594,10 @@ impl HrwWindow {
                 })
             });
         }
+        if self.session.cosim_updated {
+            self.session.cosim_updated = false;
+            self.show_cosimulation(cx);
+        }
         if was_running && self.session.run != Run::Going {
             let ran = self.session.ran.clone();
             let unwritten = self.write_run(ran.as_ref().and_then(|ran| ran.result.as_ref().ok()));
@@ -910,19 +916,92 @@ impl HrwWindow {
         .detach();
     }
 
+    /// File → Open scenario…: choose a `rumoca-scenario.toml`.
+    fn choose_scenario(&mut self, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Open a scenario (rumoca-scenario.toml)".into()),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(answer) = chosen.await else { return };
+            let _ = this.update(cx, |this, cx| match answer {
+                Ok(Some(paths)) => {
+                    if let Some(path) = paths.into_iter().next() {
+                        this.open_scenario(path, cx);
+                    }
+                }
+                Ok(None) => {}
+                Err(problem) => {
+                    this.notice = Some(format!("No file chooser: {problem}"));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// **Open a scenario** and compile the model it names, as `rumoca sim -c` would run
+    /// it (`docs/cosimulation-plan.md`): its Simulation tab then starts a co-simulation.
+    pub fn open_scenario(&mut self, scenario: PathBuf, cx: &mut Context<Self>) {
+        let scenario = session::tidy_path(&scenario);
+        let same_model = self.session.scenario.as_ref() == Some(&scenario);
+        self.walk_meets_model(same_model);
+        hrw::diagnostics::record_action("scenario", scenario.display().to_string());
+        self.session.open_scenario(scenario);
+        self.forget_model(same_model, cx);
+        self.check_walk(cx);
+        cx.notify();
+    }
+
     /// Whether there is a model to compile again, and no compile going.
     fn can_reload(&self) -> bool {
         self.session.asked.is_some() && !self.session.compiling
     }
 
-    /// Compile the model on screen again, from its file as it is now.
+    /// Compile the model on screen again, from its file as it is now: from its scenario
+    /// again when it was opened from one.
     fn reload(&mut self, cx: &mut Context<Self>) {
         if !self.can_reload() {
             return;
         }
-        if let Some(asked) = self.session.asked.clone() {
+        if let Some(scenario) = self.session.scenario.clone() {
+            self.open_scenario(scenario, cx);
+        } else if let Some(asked) = self.session.asked.clone() {
             self.open(asked, cx);
         }
+    }
+
+    /// Start the scenario's co-simulation, and show the Simulation tab, where it is drawn.
+    pub fn cosimulate(&mut self, cx: &mut Context<Self>) {
+        if self.session.can_cosimulate() {
+            self.session.cosimulate();
+            self.plots = None;
+            self.select(Tab::Stage(StageKind::Simulation), cx);
+        }
+    }
+
+    /// The co-simulation's passes or its end arrived: grow the plots it is drawn in, or
+    /// make them once it has its first pass. Their curves, browser and zoom are kept as
+    /// passes arrive (`Plots::grow`).
+    fn show_cosimulation(&mut self, cx: &mut Context<Self>) {
+        let Run::Done(run) = &self.session.run else {
+            return;
+        };
+        let run = run.clone();
+        if let Some(plots) = &self.plots
+            && plots.update(cx, |plots, cx| plots.grow(&run, cx))
+        {
+            return;
+        }
+        self.plots = Plots::new(&run).map(|plots| {
+            cx.new(|cx| {
+                let mut plots = plots;
+                plots.attach_filter(cx);
+                plots
+            })
+        });
     }
 
     // ---- The divider ----

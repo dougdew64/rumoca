@@ -10,7 +10,12 @@ impl HrwWindow {
                 .child(weak("simulating\u{2026}").debug_selector(|| "simulating".into()))
                 .into_any_element(),
             Run::None => page_of()
-                .child(weak(if self.session.can_simulate() {
+                .child(weak(if self.session.can_cosimulate() {
+                    "Choose a pacing and press Start co-simulation, then start the controller."
+                } else if self.session.scenario.is_some() {
+                    "A scenario can be co-simulated once its model has compiled through Solve \
+                     lowering."
+                } else if self.session.can_simulate() {
                     "Press \u{25b6} to run the model."
                 } else {
                     "A model can be run once it has compiled through Solve lowering."
@@ -18,7 +23,15 @@ impl HrwWindow {
                 .into_any_element(),
             Run::Done(run) => {
                 let settings = run["settings"].as_str().map(str::to_owned);
-                if let Some(error) = run["error"].as_str() {
+                if let Some(waiting) = run["not_run"].as_str() {
+                    // A co-simulation with no pass yet, or stopped before one.
+                    page_of()
+                        .child(
+                            area.words(waiting.to_owned(), cx)
+                                .debug_selector(|| "run-not-yet".into()),
+                        )
+                        .into_any_element()
+                } else if let Some(error) = run["error"].as_str() {
                     page_of()
                         .children(settings.map(|s| area.words(s, cx)))
                         .child(
@@ -56,8 +69,87 @@ impl HrwWindow {
             .into_any_element()
     }
 
-    /// Stop time and tolerance. Changing them does not run anything; ▶ does.
-    fn run_controls(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// **A scenario's controls**: Rumoca's pacing, *Start co-simulation*, *Stop*, and how
+    /// far the run has got. A scenario has no stop time (the run goes until stopped) and
+    /// no tolerance of HRW's (the scenario's own applies).
+    fn cosim_controls(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let pacing = self.session.pacing;
+        let choices = hrw::cosim::PACINGS
+            .into_iter()
+            .map(|mode| {
+                let selector = format!("pacing:{}", mode.label());
+                div()
+                    .id(SharedString::from(selector.clone()))
+                    .debug_selector(move || selector)
+                    .px_3()
+                    .py_1()
+                    .cursor_pointer()
+                    .hover(|d| d.bg(rgb(theme::SELECTED)))
+                    .child(mode.label())
+                    .tooltip(tip(hrw::cosim::pacing_note(mode)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.session.pacing = mode;
+                        this.menu = None;
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            })
+            .collect();
+        let running = self.session.cosim_running();
+        let together = || div().flex().flex_none().items_center().gap_3();
+        div()
+            .debug_selector(|| "cosim-controls".into())
+            .flex_none()
+            .w_full()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_3()
+            .px_3()
+            .py_2()
+            .child(
+                together().child("pacing").child(
+                    self.dropdown(
+                        Menu::Pacing,
+                        button("pacing", format!("{} \u{25be}", pacing.label()), !running)
+                            .tooltip(tip(hrw::cosim::pacing_note(pacing))),
+                        choices,
+                        None,
+                        cx,
+                    ),
+                ),
+            )
+            .child(
+                button(
+                    "cosimulate",
+                    "Start co-simulation",
+                    self.session.can_cosimulate(),
+                )
+                .tooltip(tip(
+                    "Run the scenario as rumoca sim -c runs it, inside HRW. Start the \
+                     controller too: in lockstep the plant waits for its first command.",
+                ))
+                .on_click(cx.listener(|this, _, _, cx| this.cosimulate(cx))),
+            )
+            .child(
+                button("cosim-stop", "Stop", running).on_click(cx.listener(|this, _, _, cx| {
+                    this.session.stop_cosimulation();
+                    cx.notify();
+                })),
+            )
+            .children((self.session.cosim_passes() > 0 || running).then(|| {
+                weak(format!("{} passes", self.session.cosim_passes()))
+                    .debug_selector(|| "cosim-passes".into())
+            }))
+            .into_any_element()
+    }
+
+    /// Stop time and tolerance. Changing them does not run anything; ▶ does. A scenario
+    /// has [`Self::cosim_controls`] instead.
+    fn run_controls(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        if self.session.scenario.is_some() {
+            return self.cosim_controls(cx);
+        }
         let tolerance = self
             .session
             .tolerance
@@ -145,6 +237,7 @@ impl HrwWindow {
             // The run's walk is asked for beside the run's settings (2026-12-25), which
             // decide the run it will be about.
             .child(self.run_walk_bar(cx).flex_none())
+            .into_any_element()
     }
 }
 

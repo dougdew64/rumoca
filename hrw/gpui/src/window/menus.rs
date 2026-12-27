@@ -215,6 +215,16 @@ impl HrwWindow {
                 |this, _, cx| this.show_dialog(Some(FloatingWindow::OpenLibrary), cx),
                 cx,
             ),
+            // A scenario names its model, and its run is a co-simulation
+            // (`docs/cosimulation-plan.md`).
+            Self::entry(
+                "open-scenario",
+                "Open scenario\u{2026}",
+                None,
+                true,
+                |this, _, cx| this.choose_scenario(cx),
+                cx,
+            ),
         ];
         file.push(self.recent_item(cx));
         file.push(Self::entry(

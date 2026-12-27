@@ -5305,3 +5305,145 @@ fn a_walk_opens_with_what_to_read_first() {
     );
     assert!(text.contains(hrw::prerequisites::NO_READING), "{text}");
 }
+
+/// The tank-level plant and a scenario that couples it in lockstep, as
+/// `practice/cosim/tank-level` does, in a fresh folder.
+fn tank_scenario(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("hrw-gpui-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join("TankLevel.mo"),
+        "model TankLevel\n  parameter Real A = 2.0;\n  parameter Real k = 0.4;\n  input Real q_in;\n  \
+         Real h(start = 0.5, fixed = true);\n  Real q_out;\nequation\n  q_out = k * sqrt(max(h, 0));\n  \
+         A * der(h) = q_in - q_out;\nend TankLevel;\n",
+    )
+    .unwrap();
+    let scenario = folder.join("rumoca-scenario.toml");
+    std::fs::write(
+        &scenario,
+        "[rumoca]\nversion = \"1\"\n[model]\nfile = \"TankLevel.mo\"\nname = \"TankLevel\"\n\
+         [sim]\ndt = 0.1\nmode = \"lockstep\"\n[locals.inflow]\ntype = \"float\"\ndefault = 0.0\n\
+         [signals.model_inputs]\nq_in = \"local:inflow\"\n[input]\nmode = \"keyboard\"\n",
+    )
+    .unwrap();
+    scenario
+}
+
+/// **A scenario opens with a co-simulation's controls, and its plot grows as passes
+/// arrive** (`docs/cosimulation-plan.md`, step 3). The Simulation tab offers Rumoca's
+/// pacings and *Start co-simulation* instead of a stop time and ▶; starting one asks the
+/// worker for it; each batch of passes extends the plot without replacing it, so what
+/// the reader chose in it stays; Stop and the run's end leave the passes on screen. (The
+/// passes here are the worker's messages as a test supplies them; the loop itself, over
+/// UDP with a controller, is `hrw::cosim`'s test.)
+#[test]
+fn a_scenario_is_co_simulated_with_a_growing_plot() {
+    use hrw::cosim::{PassRecord, SimPacingMode};
+    let scenario = tank_scenario("cosim");
+    let answer = {
+        let scenario = scenario.clone();
+        deep(move || hrw::worker::compile_scenario(&scenario, Vec::new())).expect("no library")
+    };
+    let mut app = app(11);
+    let (view, cx) = window(&mut app);
+    view.update(cx, |w, cx| w.open_scenario(scenario.clone(), cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
+    cx.run_until_parked();
+    view.update(cx, |w, cx| {
+        w.show(Tab::Stage(StageKind::Simulation), None, cx)
+    });
+    cx.run_until_parked();
+
+    inside(
+        cx,
+        "right",
+        "cosim-controls",
+        "a scenario's run is a co-simulation",
+    );
+    inside(
+        cx,
+        "source-name",
+        "source-scenario",
+        "the source says which scenario the model came from",
+    );
+    assert!(
+        find(cx, "t-end").is_none(),
+        "a co-simulation has no stop time"
+    );
+    view.read_with(cx, |w, _| {
+        assert!(!w.session.can_simulate(), "no batch run of a scenario");
+        assert!(w.session.can_cosimulate());
+    });
+
+    click(cx, "button:pacing");
+    click(cx, "pacing:as_fast_as_possible");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.session.pacing, SimPacingMode::AsFastAsPossible)
+    });
+    click(cx, "button:cosimulate");
+    view.read_with(cx, |w, _| assert!(w.session.cosim_running()));
+    inside(
+        cx,
+        "right",
+        "run-not-yet",
+        "before a pass, it says what it waits for",
+    );
+
+    let pass = |n: u64| PassRecord {
+        pass: n,
+        time: 0.1 * n as f64,
+        values: vec![
+            ("h".to_owned(), 0.5 - 0.001 * n as f64),
+            ("q_in".to_owned(), 0.0),
+        ],
+        ..PassRecord::default()
+    };
+    view.update(cx, |w, cx| {
+        w.hear_last(
+            FromWorker::CoSimPasses {
+                scenario: scenario.clone(),
+                passes: (1..=10).map(pass).collect(),
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    let plots = view
+        .read_with(cx, |w, _| w.plots())
+        .expect("the first passes make the plot");
+    assert_eq!(plots.read_with(cx, |p, _| p.full_span()).1, 1.0);
+
+    view.update(cx, |w, cx| {
+        w.hear_last(
+            FromWorker::CoSimPasses {
+                scenario: scenario.clone(),
+                passes: (11..=20).map(pass).collect(),
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    let grown = view.read_with(cx, |w, _| w.plots()).expect("still plotted");
+    assert_eq!(grown.entity_id(), plots.entity_id(), "grown, not replaced");
+    assert_eq!(grown.read_with(cx, |p, _| p.full_span()).1, 2.0);
+    inside(cx, "right", "cosim-passes", "how far the run has got");
+
+    click(cx, "button:cosim-stop");
+    view.update(cx, |w, cx| {
+        w.hear_last(
+            FromWorker::CoSimEnded {
+                scenario: scenario.clone(),
+                result: Ok(20),
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert!(!w.session.cosim_running());
+        assert!(w.session.can_cosimulate(), "it can be run again");
+        assert_eq!(w.session.cosim_passes(), 20, "the passes stay on screen");
+    });
+    let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
+}

@@ -430,6 +430,34 @@ impl Plots {
         })
     }
 
+    /// **A run still going has more samples**: a co-simulation's passes arrive in
+    /// batches (`hrw::cosim`). Take the newer run's samples, keeping what the reader chose
+    /// (the curves shown, the browser, its filter, a zoom), and follow the run's growing
+    /// end unless the reader zoomed in. `false` when the newer run's variables differ,
+    /// so the caller makes new plots instead.
+    pub fn grow(&mut self, simulation: &Value, cx: &mut Context<Self>) -> bool {
+        let Some(newer) = Plots::new(simulation) else {
+            return false;
+        };
+        let same_variables = newer.curves[0].len() == self.curves[0].len()
+            && newer.curves[0]
+                .iter()
+                .zip(&self.curves[0])
+                .all(|(new, old)| new.name == old.name);
+        if !same_variables {
+            return false;
+        }
+        let following_the_run = self.x == self.full_x;
+        self.times = newer.times;
+        self.curves = newer.curves;
+        self.full_x = newer.full_x;
+        if following_the_run {
+            self.x = self.full_x;
+        }
+        cx.notify();
+        true
+    }
+
     /// Draw the followed variables' curves in gold, over the rest: one, or every instance of
     /// a declaration. Each is shown even if it was hidden.
     pub fn follow(&mut self, names: Vec<String>, cx: &mut Context<Self>) {

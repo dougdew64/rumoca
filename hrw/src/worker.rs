@@ -183,6 +183,19 @@ pub enum ToWorker {
             crate::live_trace::LiveTrace<rumoca_phase_flatten::connections::trace::ConnectionFrame>,
         done: std::sync::Arc<std::sync::atomic::AtomicBool>,
     },
+    /// **Run a scenario's co-simulation** (`crate::cosim::run`): Rumoca's scheduled loop
+    /// with HRW as its host, until `stop` is set. `pacing` overrides the scenario's.
+    ///
+    /// Answered by [`FromWorker::CoSimEnded`] when the run ends, with batches of passes
+    /// streamed before it as [`FromWorker::CoSimPasses`]. **The worker does not wait for
+    /// it**: the app's worker runs it on a thread of its own (`Worker::spawn_waking`),
+    /// so compiles and runs keep being answered while a co-simulation goes on. Headless
+    /// callers of `WorkerState::handle` run it to the end.
+    CoSimulate {
+        scenario: PathBuf,
+        pacing: Option<rumoca_sim::SimPacingMode>,
+        stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    },
 }
 
 /// Simulation output for plotting — one time axis and, per output variable,
@@ -1602,6 +1615,16 @@ pub enum FromWorker {
         path: PathBuf,
         result: Result<SimData, String>,
     },
+    /// Passes of a co-simulation still going ([`ToWorker::CoSimulate`]), in order.
+    CoSimPasses {
+        scenario: PathBuf,
+        passes: Vec<rumoca_sim::scheduled_sim::executor::PassRecord>,
+    },
+    /// A co-simulation ended: how many passes it made, or why it could not run.
+    CoSimEnded {
+        scenario: PathBuf,
+        result: Result<u64, String>,
+    },
 }
 
 /// What a request must be answered with if handling it panics.
@@ -1618,6 +1641,7 @@ enum PanicReply {
     Libraries,
     DefTree(String),
     Simulated(PathBuf),
+    CoSimEnded(PathBuf),
     /// Fire-and-forget. The flag, when present, still has to be signalled: a
     /// `LiveDebugConnections` that panics without setting `done` leaves the live
     /// `Playback` waiting for a session that already ended.
@@ -1636,6 +1660,7 @@ fn panic_reply(msg: &ToWorker) -> PanicReply {
         ToWorker::Simulate { path, .. } => PanicReply::Simulated(path.clone()),
         ToWorker::SetTracing(_) => PanicReply::Silent(None),
         ToWorker::LiveDebugConnections { done, .. } => PanicReply::Silent(Some(Arc::clone(done))),
+        ToWorker::CoSimulate { scenario, .. } => PanicReply::CoSimEnded(scenario.clone()),
     }
 }
 
@@ -1714,7 +1739,7 @@ impl PanicReply {
     fn model(&self) -> Option<PathBuf> {
         match self {
             Self::Compiled(path) | Self::Simulated(path) => Some(path.clone()),
-            Self::Libraries | Self::DefTree(_) | Self::Silent(_) => None,
+            Self::CoSimEnded(_) | Self::Libraries | Self::DefTree(_) | Self::Silent(_) => None,
         }
     }
 }
@@ -1732,11 +1757,68 @@ fn panic_response(reply: PanicReply, note: &str) -> Option<FromWorker> {
             path,
             result: Err(note.to_owned()),
         }),
+        PanicReply::CoSimEnded(scenario) => Some(FromWorker::CoSimEnded {
+            scenario,
+            result: Err(note.to_owned()),
+        }),
         PanicReply::Silent(done) => {
             if let Some(flag) = done {
                 flag.store(true, std::sync::atomic::Ordering::SeqCst);
             }
             None
+        }
+    }
+}
+
+/// Run a co-simulation on a thread of its own ([`ToWorker::CoSimulate`]), sending its
+/// passes and its end to the window numbered as the request that started it.
+///
+/// A panic in the run ends it with the panic as its error, as the worker's own guard
+/// turns a panicking request into its answer: an unanswered co-simulation would leave
+/// the window showing it running forever.
+fn spawn_cosimulation(
+    request: u64,
+    scenario: PathBuf,
+    pacing: Option<rumoca_sim::SimPacingMode>,
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    tx: mpsc::Sender<Answer>,
+    wake: Arc<std::sync::Mutex<impl Fn() + Send + 'static>>,
+) {
+    // Kept back, so a thread that cannot start still answers the request.
+    let (tx_failed, wake_failed, scenario_failed) =
+        (tx.clone(), Arc::clone(&wake), scenario.clone());
+    let spawned = thread::Builder::new()
+        .name("rumoca-cosimulation".to_owned())
+        .spawn(move || {
+            let send = |message: FromWorker| {
+                let _ = tx.send(Answer { request, message });
+                if let Ok(wake) = wake.lock() {
+                    wake();
+                }
+            };
+            let result = guard(|| {
+                crate::cosim::run(&scenario, pacing, stop, |passes| {
+                    send(FromWorker::CoSimPasses {
+                        scenario: scenario.clone(),
+                        passes,
+                    });
+                })
+            })
+            .unwrap_or_else(|note| Err(format!("the co-simulation panicked: {note}")));
+            send(FromWorker::CoSimEnded { scenario, result });
+        });
+    if let Err(error) = spawned {
+        let _ = tx_failed.send(Answer {
+            request,
+            message: FromWorker::CoSimEnded {
+                scenario: scenario_failed,
+                result: Err(format!(
+                    "could not start the co-simulation's thread: {error}"
+                )),
+            },
+        });
+        if let Ok(wake) = wake_failed.lock() {
+            wake();
         }
     }
 }
@@ -1793,6 +1875,18 @@ impl Worker {
             .name("rumoca-worker".to_owned())
             .spawn(move || {
                 let mut state = WorkerState::new();
+                // Shared with co-simulation threads, which wake the window too. A
+                // `Mutex` because `wake` need only be `Send`, and sharing it across
+                // threads asks for `Sync`.
+                let wake = Arc::new(std::sync::Mutex::new(wake));
+                let wake_ui = {
+                    let wake = Arc::clone(&wake);
+                    move || {
+                        if let Ok(wake) = wake.lock() {
+                            wake();
+                        }
+                    }
+                };
                 // The number of the request being handled: 1 for the first message
                 // received, and so on. See [`Answer::request`].
                 let mut request = 0u64;
@@ -1801,6 +1895,27 @@ impl Worker {
                 // one message at a time, fully serial — no concurrent compilations.
                 while let Ok(msg) = rx_req.recv() {
                     request += 1;
+                    // **A co-simulation runs until the window stops it**, so it gets a
+                    // thread of its own rather than this one, which would answer
+                    // nothing else meanwhile. It compiles in a session of its own
+                    // (`scheduled_sim::prepare`), so it shares no state with this
+                    // thread's compiles.
+                    if let ToWorker::CoSimulate {
+                        scenario,
+                        pacing,
+                        stop,
+                    } = msg
+                    {
+                        spawn_cosimulation(
+                            request,
+                            scenario,
+                            pacing,
+                            stop,
+                            tx_res.clone(),
+                            Arc::clone(&wake),
+                        );
+                        continue;
+                    }
                     // `emit` is a closure the compile/simulate methods call to
                     // stream partial results (log entries, stage progress) back
                     // to the UI mid-task. Each emit also wakes the UI so it
@@ -1816,7 +1931,7 @@ impl Worker {
                             request,
                             message: m,
                         });
-                        wake();
+                        wake_ui();
                     };
                     // **A panicking phase must not take the worker with it — 2026-08-25.**
                     //
@@ -1877,7 +1992,7 @@ impl Worker {
                         if tx_res.send(answer).is_err() {
                             break; // UI is gone (channel dropped), shut down
                         }
-                        wake();
+                        wake_ui();
                     }
                 }
             })
@@ -2360,6 +2475,21 @@ impl WorkerState {
                 Some(self.compile_target(CompileTarget::File(&path, Some(&model)), None, emit))
             }
             ToWorker::CompileScenario(scenario) => Some(self.compile_scenario(&scenario, emit)),
+            // Headless: run to the end here. The app's worker never gets here; it gives
+            // a co-simulation a thread of its own (`spawn_cosimulation`).
+            ToWorker::CoSimulate {
+                scenario,
+                pacing,
+                stop,
+            } => {
+                let result = crate::cosim::run(&scenario, pacing, stop, |passes| {
+                    emit(FromWorker::CoSimPasses {
+                        scenario: scenario.clone(),
+                        passes,
+                    });
+                });
+                Some(FromWorker::CoSimEnded { scenario, result })
+            }
             ToWorker::LiveDebugConnections {
                 path,
                 model,
@@ -3243,29 +3373,12 @@ impl WorkerState {
     /// - a solver other than `auto`, because `prepare_runtime_observed` observes
     ///   only that preparation (`docs/cosimulation-plan.md`, finding 5).
     fn compile_scenario(&mut self, scenario: &Path, emit: &impl Fn(FromWorker)) -> FromWorker {
-        use rumoca_sim::scheduled_sim::scenario::{
-            ResolvedScenario, ScenarioOverrides, ViewerScene,
-        };
         let refuse = |why: String| refused_scenario(scenario.to_path_buf(), &why);
-        let resolved = match ResolvedScenario::load(scenario, &ScenarioOverrides::default()) {
-            Ok(resolved) => resolved,
-            Err(error) => return refuse(format!("{error:#}")),
+        // The refusals live with the co-simulation that runs the same scenario.
+        let args = match crate::cosim::scheduled_args(scenario) {
+            Ok(args) => args,
+            Err(why) => return refuse(why),
         };
-        if !resolved.config.requires_scheduled_loop() {
-            return refuse(
-                "rumoca sim -c runs this scenario as a batch simulation: it configures no \
-                 coupling, I/O, signals, locals or trace. Open its model with File → Open…"
-                    .to_owned(),
-            );
-        }
-        if resolved.solver_mode != rumoca_sim::SimSolverMode::Auto {
-            return refuse(format!(
-                "the scenario's solver is `{}`; HRW observes only the `auto` preparation \
-                 (rumoca_sim::prepare_runtime_observed refuses others)",
-                resolved.solver_label
-            ));
-        }
-        let args = resolved.into_scheduled_args(ViewerScene::default(), false);
         let prepared = match rumoca_sim::scheduled_sim::prepare(&args) {
             Ok(prepared) => prepared,
             Err(error) => return refuse(format!("Rumoca could not prepare the run: {error}")),

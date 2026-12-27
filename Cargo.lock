@@ -2176,6 +2176,7 @@ dependencies = [
  "anyhow",
  "libc",
  "pulldown-cmark",
+ "rumoca-codec",
  "rumoca-compile",
  "rumoca-core",
  "rumoca-ir-ast",

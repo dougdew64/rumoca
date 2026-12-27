@@ -8169,7 +8169,8 @@ fn expects_a_response(msg: &ToWorker) -> bool {
         | ToWorker::CompileScenario(_)
         | ToWorker::CompileLibraryModel(_)
         | ToWorker::OpenDef(_)
-        | ToWorker::Simulate { .. } => true,
+        | ToWorker::Simulate { .. }
+        | ToWorker::CoSimulate { .. } => true,
         ToWorker::SetTracing(_) | ToWorker::LiveDebugConnections { .. } => false,
     }
 }
@@ -8184,8 +8185,11 @@ fn is_terminal(msg: &FromWorker) -> bool {
         FromWorker::Libraries(_)
         | FromWorker::Compiled { .. }
         | FromWorker::DefTree { .. }
-        | FromWorker::Simulated { .. } => true,
-        FromWorker::Log(_) | FromWorker::CompileProgress { .. } => false,
+        | FromWorker::Simulated { .. }
+        | FromWorker::CoSimEnded { .. } => true,
+        FromWorker::Log(_)
+        | FromWorker::CompileProgress { .. }
+        | FromWorker::CoSimPasses { .. } => false,
     }
 }
 
@@ -8255,6 +8259,15 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
             },
         ),
         ("SetTracing", ToWorker::SetTracing(false)),
+        // Answered from a thread of its own; a missing scenario ends it at once.
+        (
+            "CoSimulate",
+            ToWorker::CoSimulate {
+                scenario: missing.with_file_name("no-such-scenario.toml"),
+                pacing: None,
+                stop: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            },
+        ),
     ];
 
     // Non-vacuity: every answering variant is actually driven below. If a new one
@@ -8265,7 +8278,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
             .iter()
             .filter(|(_, m)| expects_a_response(m))
             .count(),
-        7,
+        8,
         "a ToWorker variant that owes a response is not being sent by this test",
     );
 
@@ -8308,6 +8321,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
                     )
                     | ("OpenDef", FromWorker::DefTree { .. })
                     | ("Simulate", FromWorker::Simulated { .. })
+                    | ("CoSimulate", FromWorker::CoSimEnded { .. })
             );
             assert!(
                 right_kind,
@@ -10911,6 +10925,13 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
             "src/live_trace.rs",
             "rumoca_sim::prepare_runtime_observed(",
             "a live session: the same call, on the same DAE",
+        ),
+        (
+            "src/cosim.rs",
+            "rumoca_sim::scheduled_sim::run_hosted(",
+            "a scenario's co-simulation: the very loop rumoca sim -c runs, with HRW as host; \
+             the Simulation tab draws its passes. It prepares through `prepare`, the call the \
+             scenario's stages 7-12 observe",
         ),
         (
             "src/worker.rs",

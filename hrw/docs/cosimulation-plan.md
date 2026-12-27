@@ -85,7 +85,9 @@ Each was checked in the code or by a run on 2026-12-26.
   run it shows (for example *TankLevel, from rumoca-scenario.toml*).
 - **Three pacings:** lockstep as fast as possible, lockstep paced by the controller's timer, and
   realtime. The first and third are Rumoca's `[sim] mode`; the second is lockstep plus a
-  controller setting (finding 7).
+  controller setting (finding 7). *As built, HRW's chooser offers Rumoca's own three modes by
+  their names, and the controller's timer is set on the controller (`TANK_PERIOD_MS`); step 3's
+  note says why.*
 - **HRW embeds Rumoca's scheduled loop; it does not run `rumoca sim` as a child process.** Reasons:
   breakpoints in the running loop (charter Decision 6's reason for linking Rumoca), one build of
   Rumoca and one compile (a child runs whatever binary is on disk, stale twice on 2026-12-26), any
@@ -150,6 +152,18 @@ with the scenario's options, as H1 first said; the window's menu item is H3. **S
   scopes: the packet received and the inputs it set, the `advance_to(t + dt)` call and the solver
   steps taken inside it, and the packet sent. Observation-only; a candidate pull request.
 
+**Step 2 is done** (`8fd4d881c`, `4b82e8abe`, 2026-12-26). R3 is `scheduled_sim::run_hosted(args,
+executor::LoopHost)`: a stop flag, a pacing override, and `terminal` and `viewer` switches; `run`
+is `run_hosted` with `LoopHost::command_line()`. `Devices::without_terminal` reads no keys from the
+host's terminal. R4 is an observer rather than a thread-local scope (a host passes a closure):
+`PassRecord` carries what was received (by route), the inputs set, what was sent, and every model
+variable at the end of the pass. **Not yet in it: the solver's own steps inside each `dt`**; the
+session does not report them today, so that needs instrumenting the session, a later piece. The
+scenario's schema and trace paths now resolve against its folder, like its model file. Tests in
+`scheduled_sim`: `an_embedded_run_is_observed_each_pass_and_stops_on_request`,
+`a_waiting_lockstep_run_stops_when_its_host_says_so`,
+`schema_and_trace_paths_resolve_against_the_scenario`.
+
 ## Step 3 — HRW's co-simulation view
 
 - **H3.** **File → Open scenario…** in the menu; *Start co-simulation* and a pacing choice on the
@@ -158,6 +172,22 @@ with the scenario's options, as H1 first said; the window's menu item is H3. **S
   window's.
 - **Later surfaces:** the report of a co-simulation run, and a walk of it (the walk writer reads
   the passes). Neither comes first.
+
+**Step 3 is done** (2026-12-26; `DECISIONS.md`, *The window runs a scenario's co-simulation*).
+`hrw::cosim` runs the scenario through `run_hosted` with HRW as host (`cosim::run`), batches the
+passes for the window, and turns them into a `SimData` (`cosim::sim_data`) and the Simulation
+view's data (`cosim::simulation_json`); `compile_scenario` takes its refusals from there.
+`ToWorker::CoSimulate` runs on a thread of its own (`spawn_cosimulation`), streaming
+`FromWorker::CoSimPasses` and ending with `FromWorker::CoSimEnded`. The window: **File → Open
+scenario…**, and on a scenario's Simulation tab a pacing dropdown, *Start co-simulation*, *Stop*
+and a pass count in place of the stop time, tolerance and ▶; the plot grows as passes arrive
+(`Plots::grow`) without losing the reader's curves or zoom. **The pacing chooser offers Rumoca's
+three modes by Rumoca's names** (`lockstep`, `realtime`, `as_fast_as_possible`); pacing by the
+controller's timer is the controller's setting (step 4), so HRW does not present it as its own.
+Tests: `cosim::tests::the_tank_co_simulation_runs_in_lockstep_with_a_controller` (real UDP, the test
+as controller, the tank's compiled schema committed as `tests/fixtures/tank.bfbs`), and the
+window's `a_scenario_is_co_simulated_with_a_growing_plot`. Checked by hand: HRW hosting the
+practice scenario with the real C++ controller paced at 20 ms (40 passes, stopped cleanly).
 
 ## Steps 4 and 5 — the controller
 
@@ -173,6 +203,13 @@ command line today.
 
 Doug writes his own example (the heated mass) after learning from these; trying C++23 there, with
 `std::expected` in place of exceptions, was suggested on 2026-12-26.
+
+**Steps 4 and 5 are done** (2026-12-26). C1: `TANK_PERIOD_MS` and `periodic_timer.hpp`; a run
+paced at 100 ms took 2.91 s of wall time for 3 s of plant time, waking 78 µs late at the median
+and 221 µs at worst on this desktop kernel, logged per row (`late_us`). C2:
+`operator_console.hpp` and keys `+ - a m u d q`, with `TANK_DURATION=0` to run until `q`; the
+switch back from manual is bumpless (`PiController::take_over_from`, unit-tested; the pump
+command moved 0.4785 to 0.4791 at the handover in a typed run).
 
 ## Open questions
 

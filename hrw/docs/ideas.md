@@ -3361,10 +3361,10 @@ is assumed.
 as a participant in scope, through FMI or Rumoca's own lockstep coupling, SIL now and HIL once
 there is hardware, with controller code in C or C++.
 **Timing:** learning simulation (the sequence's step 3) or later. Doug is learning Parse. The
-coupling has been run (the tank example, above). **HRW's side is planned in
-[`cosimulation-plan.md`](cosimulation-plan.md)** (2026-12-26): *Open scenario…*, an embedded
-scheduled loop, pacing and a live plot, then the controller's timer and operator input; Chernobyl
-after.
+coupling has been run (the tank example, above). **HRW's side is built** (2026-12-26,
+[`cosimulation-plan.md`](cosimulation-plan.md), steps 1–5): *Open scenario…*, Rumoca's scheduled
+loop embedded with HRW as host, Rumoca's pacings and a live plot, and the C++ controller's timer
+and operator input. Chernobyl (step 6) after.
 
 ## 107. A walk of a defect and its fix, attached to a pull request — RAISED 2026-12-25 by Doug
 
