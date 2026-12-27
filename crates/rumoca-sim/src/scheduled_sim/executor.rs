@@ -420,7 +420,7 @@ struct FbTransport {
 }
 
 /// Immutable per-frame context: FB transport (if any), mapper, and channels.
-struct FrameCtx<'a> {
+struct FrameCtx<'a, 'o> {
     cfg: &'a SimulationConfig,
     fb: Option<&'a FbTransport>,
     mapper: &'a SignalMapper,
@@ -434,6 +434,11 @@ struct FrameCtx<'a> {
     mode: SimPacingMode,
     steps_per_packet: usize,
     lockstep_schedule: Option<LockstepSchedule>,
+    /// Print the once-a-second status line ([`LoopHost::terminal`]).
+    status: bool,
+    /// The host's observer ([`LoopHost::observer`]). A `RefCell` because the context
+    /// is otherwise read-only and the observer is called mutably once per pass.
+    observer: std::cell::RefCell<Option<&'a mut PassObserver<'o>>>,
 }
 
 /// Mutable per-frame state that carries across iterations.
@@ -447,6 +452,12 @@ struct FrameState {
     lockstep_schedule_initialized: bool,
     next_lockstep_send_time: f64,
     next_lockstep_control_time: f64,
+    /// What the current pass received, set and sent, for [`PassRecord`]; cleared
+    /// when the pass is observed.
+    pass_received: Vec<(String, f64)>,
+    pass_inputs: Vec<(String, f64)>,
+    pass_sent: Vec<(String, f64)>,
+    passes: u64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -466,11 +477,77 @@ impl LockstepSchedule {
     }
 }
 
-pub struct SimLoopArgs<'a> {
+pub struct SimLoopArgs<'a, 'h> {
     pub cfg: &'a SimulationConfig,
     pub http_port: u16,
     pub ws_port: u16,
     pub debug: bool,
+    /// Who is running the loop, and what it wants from it.
+    pub host: LoopHost<'h>,
+}
+
+/// A host's observer of each pass ([`LoopHost::observer`]).
+pub type PassObserver<'o> = dyn FnMut(&PassRecord) + 'o;
+
+/// One pass of the scheduled loop, as a host observes it: what came in, what was set
+/// on the model, what went out, and the model's state at the end of the pass.
+///
+/// A pass is one advance and one payload: in packet-paced lockstep, one received
+/// command, `steps_per_packet` steps and one sent packet; in the multirate scheduler,
+/// one send.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PassRecord {
+    /// Passes so far, counting this one.
+    pub pass: u64,
+    /// Model time at the end of the pass.
+    pub time: f64,
+    /// The values decoded from the packets received for this pass, by route
+    /// (`[receive.route]`: `model:` or `local:` keys); empty when none arrived.
+    pub received: Vec<(String, f64)>,
+    /// The inputs set on the model before it advanced (`[signals.model_inputs]`).
+    pub inputs: Vec<(String, f64)>,
+    /// The values packed into the packet sent at the end of the pass
+    /// (`[signals.send]`); empty without FlatBuffers coupling.
+    pub sent: Vec<(String, f64)>,
+    /// Every model variable the session exposes, at the end of the pass.
+    pub values: Vec<(String, f64)>,
+}
+
+/// How a host runs the scheduled loop.
+///
+/// The command line runs it as a terminal program ([`LoopHost::command_line`]): a
+/// Ctrl-C handler, raw-mode keyboard input, a status line, and the browser viewer.
+/// A host that embeds the loop, such as an IDE or an observatory window, turns those
+/// off, stops the loop with [`LoopHost::stop`], and watches each pass.
+pub struct LoopHost<'a> {
+    /// Set to stop the loop. Checked at the start of every pass and while waiting for
+    /// a packet, so a stop takes effect within the transport's receive timeout.
+    pub stop: Arc<AtomicBool>,
+    /// The pacing to run with, in place of the scenario's. Preparation does not read
+    /// the pacing, so a host may choose it when the run starts.
+    pub pacing: Option<SimPacingMode>,
+    /// Terminal features: the SIGINT/SIGTERM handler, raw-mode keyboard input read
+    /// from the terminal, and the once-a-second status line.
+    pub terminal: bool,
+    /// The browser viewer: its WebSocket server here, and its HTTP server in
+    /// [`super::run_hosted`].
+    pub viewer: bool,
+    /// Called after every pass.
+    pub observer: Option<&'a mut PassObserver<'a>>,
+}
+
+impl LoopHost<'_> {
+    /// The loop as `rumoca sim -c` runs it: every terminal feature and the viewer on.
+    #[must_use]
+    pub fn command_line() -> Self {
+        Self {
+            stop: Arc::new(AtomicBool::new(false)),
+            pacing: None,
+            terminal: true,
+            viewer: true,
+            observer: None,
+        }
+    }
 }
 
 struct SessionFrameSnapshot {
@@ -541,7 +618,7 @@ fn log_pacing_status(
     }
 }
 
-pub(crate) fn run_sim_loop<S>(session: &mut S, args: SimLoopArgs<'_>) -> Result<()>
+pub(crate) fn run_sim_loop<S>(session: &mut S, args: SimLoopArgs<'_, '_>) -> Result<()>
 where
     S: SimulationSessionApi,
 {
@@ -550,17 +627,27 @@ where
         http_port,
         ws_port,
         debug,
+        host,
     } = args;
+    let LoopHost {
+        stop: quit,
+        pacing,
+        terminal,
+        viewer,
+        observer,
+    } = host;
 
     // ── Signal handler FIRST, before any other thread or child spawns. ───
     // signal_hook masks the target signals on threads spawned after it, so
     // installing it ahead of the input engine / WS thread / external child
     // ensures SIGINT/SIGTERM funnel to our dedicated signal thread — not a
-    // gilrs worker, not zephyr's pgrp.
+    // gilrs worker, not zephyr's pgrp. A host that embeds the loop owns its
+    // process's signals, and stops the loop through `quit` instead.
     let external_interface: Arc<Mutex<Option<ExternalInterfaceProcess>>> =
         Arc::new(Mutex::new(None));
-    let quit = Arc::new(AtomicBool::new(false));
-    spawn_sigint_handler(Arc::clone(&external_interface), Arc::clone(&quit));
+    if terminal {
+        spawn_sigint_handler(Arc::clone(&external_interface), Arc::clone(&quit));
+    }
 
     let fb = setup_fb_transport(cfg)?;
 
@@ -575,8 +662,13 @@ where
         .context("Config missing [signals] section")?;
     let mut engine =
         InputEngine::new(input_cfg, &cfg.locals, &cfg.derive).context("Build input engine")?;
-    let mut input_runtime =
-        Devices::new(input_cfg.mode.as_str()).context("Initialize input devices")?;
+    // Without a terminal, keys still arrive from the viewer, but none is read
+    // from the process's own terminal, which belongs to the host.
+    let mut input_runtime = if terminal {
+        Devices::new(input_cfg.mode.as_str()).context("Initialize input devices")?
+    } else {
+        Devices::without_terminal()
+    };
     engine.set_mode(input_runtime.mode());
     let mapper = SignalMapper::new(signals_cfg, &cfg.locals).context("Compile signal mapper")?;
 
@@ -584,26 +676,15 @@ where
     start_external_interface_into(cfg, &external_interface)?;
     let (state_tx, state_rx) = mpsc::channel::<String>();
     let (viewer_input_tx, viewer_input_rx) = mpsc::channel::<String>();
-    let mode = cfg.effective_pacing_mode();
+    let mode = pacing.unwrap_or_else(|| cfg.effective_pacing_mode());
     let realtime = Arc::new(AtomicBool::new(matches!(mode, SimPacingMode::Realtime)));
-    let realtime_ws = Arc::clone(&realtime);
-    let quit_ws = Arc::clone(&quit);
-    let (ws_ready_tx, ws_ready_rx) = mpsc::channel();
-    thread::spawn(move || {
-        run_broadcast_server(
-            ws_port,
-            state_rx,
-            Some(viewer_input_tx),
-            Some(ws_ready_tx),
-            realtime_ws,
-            quit_ws,
-        )
-    });
-    let ws_ready = ws_ready_rx
-        .recv()
-        .context("WebSocket server exited before reporting readiness")?;
-    if let Err(error) = ws_ready {
-        anyhow::bail!(error);
+    if viewer {
+        start_viewer_socket(ws_port, state_rx, viewer_input_tx, &realtime, &quit)?;
+    } else {
+        // Nothing receives `state_rx` or sends on `viewer_input_tx`: dropped here,
+        // each frame's viewer state is discarded and the viewer-input drain finds
+        // the channel empty.
+        drop((state_rx, viewer_input_tx));
     }
 
     let steps_per_packet = cfg.sim.steps_per_packet;
@@ -612,12 +693,7 @@ where
         .as_ref()
         .map(|lockstep| LockstepSchedule::from_config(lockstep, cfg.sim.dt));
     log_pacing_status(mode, lockstep_schedule, steps_per_packet, cfg.sim.dt);
-    status_line("");
-    status_line("Ready. Simulation running.");
-    status_line(&format!(
-        "  Open http://localhost:{http_port} in a browser."
-    ));
-    notify_editor_viewer_ready(http_port);
+    announce_ready(viewer.then_some(http_port));
 
     // ── Loop ──────────────────────────────────────────────────────────────
     let ctx = FrameCtx {
@@ -634,6 +710,8 @@ where
         mode,
         steps_per_packet,
         lockstep_schedule,
+        status: terminal,
+        observer: std::cell::RefCell::new(observer),
     };
     let trace = open_trace_logger(cfg)?;
     let mut state = FrameState {
@@ -646,6 +724,10 @@ where
         lockstep_schedule_initialized: false,
         next_lockstep_send_time: 0.0,
         next_lockstep_control_time: 0.0,
+        pass_received: Vec::new(),
+        pass_inputs: Vec::new(),
+        pass_sent: Vec::new(),
+        passes: 0,
     };
     while let FrameControl::Continue =
         ctx.run_one_frame(&mut state, session, &mut engine, &mut input_runtime)?
@@ -658,6 +740,49 @@ where
         && let Some(proc) = ap.as_mut()
     {
         proc.stop();
+    }
+    Ok(())
+}
+
+/// Say the loop is starting, and where the viewer is when it is served.
+fn announce_ready(viewer_port: Option<u16>) {
+    status_line("");
+    status_line("Ready. Simulation running.");
+    if let Some(http_port) = viewer_port {
+        status_line(&format!(
+            "  Open http://localhost:{http_port} in a browser."
+        ));
+        notify_editor_viewer_ready(http_port);
+    }
+}
+
+/// Start the viewer's WebSocket server on its own thread and wait until it is
+/// listening: it streams each frame's viewer state and returns the viewer's keys.
+fn start_viewer_socket(
+    ws_port: u16,
+    state_rx: mpsc::Receiver<String>,
+    viewer_input_tx: mpsc::Sender<String>,
+    realtime: &Arc<AtomicBool>,
+    quit: &Arc<AtomicBool>,
+) -> Result<()> {
+    let realtime_ws = Arc::clone(realtime);
+    let quit_ws = Arc::clone(quit);
+    let (ws_ready_tx, ws_ready_rx) = mpsc::channel();
+    thread::spawn(move || {
+        run_broadcast_server(
+            ws_port,
+            state_rx,
+            Some(viewer_input_tx),
+            Some(ws_ready_tx),
+            realtime_ws,
+            quit_ws,
+        )
+    });
+    let ws_ready = ws_ready_rx
+        .recv()
+        .context("WebSocket server exited before reporting readiness")?;
+    if let Err(error) = ws_ready {
+        anyhow::bail!(error);
     }
     Ok(())
 }
@@ -753,7 +878,7 @@ fn setup_fb_transport(cfg: &SimulationConfig) -> Result<Option<FbTransport>> {
     }))
 }
 
-impl FrameCtx<'_> {
+impl FrameCtx<'_, '_> {
     fn run_one_frame(
         &self,
         state: &mut FrameState,
@@ -833,6 +958,7 @@ impl FrameCtx<'_> {
         }
 
         self.emit_payloads(state, session, engine, input_runtime)?;
+        self.observe_pass(state, session);
 
         self.emit_status(state, session);
 
@@ -886,6 +1012,7 @@ impl FrameCtx<'_> {
                 advance_session_with_max_dt(session, advance_dt, schedule.max_advance_dt)?;
             }
             self.emit_payloads(state, session, engine, input_runtime)?;
+            self.observe_pass(state, session);
             // In this scheduled path `frame_num` counts *sends* (one per emitted
             // payload), whereas the packet-paced path counts internal solver
             // steps. The viewer only needs a monotonic frame counter, so the
@@ -910,7 +1037,7 @@ impl FrameCtx<'_> {
     /// Apply configured local/runtime signal routes into model inputs before advancing.
     fn apply_model_inputs(
         &self,
-        state: &FrameState,
+        state: &mut FrameState,
         session: &mut impl SimulationSessionApi,
         engine: &mut InputEngine,
         input_runtime: &Devices,
@@ -934,7 +1061,38 @@ impl FrameCtx<'_> {
             .collect();
         session
             .set_inputs(&batch)
-            .context("set session input batch")
+            .context("set session input batch")?;
+        state.pass_inputs = inputs;
+        Ok(())
+    }
+
+    /// Hand the pass just completed to the host's observer, then clear what it
+    /// received, set and sent, ready for the next pass.
+    fn observe_pass(&self, state: &mut FrameState, session: &impl SimulationSessionApi) {
+        state.passes += 1;
+        let received = std::mem::take(&mut state.pass_received);
+        let inputs = std::mem::take(&mut state.pass_inputs);
+        let sent = std::mem::take(&mut state.pass_sent);
+        let mut observer = self.observer.borrow_mut();
+        let Some(observe) = observer.as_mut() else {
+            return;
+        };
+        let values = session
+            .variable_names()
+            .into_iter()
+            .filter_map(|name| {
+                let value = session.get(&name).ok().flatten()?;
+                Some((name, value))
+            })
+            .collect();
+        observe(&PassRecord {
+            pass: state.passes,
+            time: session.time(),
+            received,
+            inputs,
+            sent,
+            values,
+        });
     }
 
     /// Build payloads + send FB + push viewer JSON.
@@ -971,6 +1129,10 @@ impl FrameCtx<'_> {
             (send_frame, json)
         };
         if let (Some(fb), Some(frame)) = (self.fb, send_frame) {
+            state.pass_sent = frame
+                .iter()
+                .map(|(name, value)| (name.to_owned(), value))
+                .collect();
             let bytes = fb.pack.pack(&frame);
             if let Some(udp) = &fb.udp {
                 udp.send(&bytes);
@@ -1022,6 +1184,9 @@ impl FrameCtx<'_> {
     }
 
     fn emit_status(&self, state: &FrameState, session: &impl SimulationSessionApi) {
+        if !self.status {
+            return;
+        }
         // Status line (~1 Hz). In lockstep the period is approximate because
         // frame rate depends on external input pacing.
         let status_period = (1.0_f64 / self.dt).max(1.0) as u64;
@@ -1052,7 +1217,7 @@ impl FrameCtx<'_> {
                 return Ok(false);
             };
             state.pkt_count += 1;
-            apply_fb_datagram(fb, &datagram, session, engine)?;
+            apply_fb_datagram(fb, &datagram, session, engine, &mut state.pass_received)?;
             return Ok(true);
         }
         let Some(udp) = &fb.udp else {
@@ -1066,7 +1231,7 @@ impl FrameCtx<'_> {
         if let (Some(zenoh), Some(message)) = (&fb.zenoh, &fb.receive_publish) {
             zenoh.publish(message, datagram)?;
         }
-        apply_fb_datagram(fb, datagram, session, engine)?;
+        apply_fb_datagram(fb, datagram, session, engine, &mut state.pass_received)?;
         Ok(true)
     }
 
@@ -1154,7 +1319,7 @@ impl FrameCtx<'_> {
                 error = Some(err);
                 return;
             }
-            error = apply_fb_datagram(fb, datagram, session, engine).err();
+            error = apply_fb_datagram(fb, datagram, session, engine, &mut state.pass_received).err();
         });
         if let Some(error) = error {
             return Err(error);
@@ -1181,7 +1346,7 @@ fn drain_zenoh_subscribe(
         if datagram.len() != expected || error.is_some() {
             return;
         }
-        error = apply_fb_datagram(fb, datagram, session, engine).err();
+        error = apply_fb_datagram(fb, datagram, session, engine, &mut state.pass_received).err();
     });
     if let Some(error) = error {
         return Err(error);
@@ -1273,11 +1438,13 @@ fn apply_fb_datagram(
     datagram: &[u8],
     session: &mut impl SimulationSessionApi,
     engine: &mut InputEngine,
+    received: &mut Vec<(String, f64)>,
 ) -> Result<()> {
     if datagram.len() != fb.recv_expected {
         return Ok(());
     }
     let values = fb.unpack.unpack(datagram);
+    received.extend(values.iter().map(|(name, value)| (name.to_owned(), value)));
     apply_received(&values, session, engine)
 }
 
@@ -1579,6 +1746,8 @@ signal = "quit"
                 mode: SimPacingMode::Lockstep,
                 steps_per_packet: 1,
                 lockstep_schedule: None,
+                status: false,
+                observer: std::cell::RefCell::new(None),
             };
             let control = ctx
                 .idle_without_packet(session, &mut self.engine, |engine| {

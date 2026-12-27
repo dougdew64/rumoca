@@ -215,6 +215,20 @@ pub fn run(args: ScheduledSimArgs) -> std::result::Result<(), ScheduledSimError>
     }
 
     eprintln!("  Compiling model...");
+    run_hosted(args, executor::LoopHost::command_line())
+}
+
+/// Prepare the run and drive its loop for `host` ([`executor::LoopHost`]), until the
+/// host stops it or a quit arrives.
+///
+/// [`run`] is this with every terminal feature and the viewer on. A host that embeds
+/// the scheduled simulation turns them off, keeps the stop flag, and observes each
+/// pass; it then runs the same preparation ([`prepare`]) and the same loop as the
+/// command line.
+pub fn run_hosted(
+    args: ScheduledSimArgs,
+    host: executor::LoopHost<'_>,
+) -> std::result::Result<(), ScheduledSimError> {
     let ScheduledPreparation { compiled, options } = prepare(&args)?;
     let mut session = SimulationSession::new_with_diagnostics(compiled.dae.as_ref(), options)
         .map_err(|error| {
@@ -226,31 +240,33 @@ pub fn run(args: ScheduledSimArgs) -> std::result::Result<(), ScheduledSimError>
         })?;
     eprintln!("  Inputs: {:?}", session.input_names());
 
-    let http_port = args.http_port;
-    let ws_port = args.ws_port;
-    let scene_script = args.scene_script.clone();
-    let scene_asset_dir = args.scene_asset_dir.clone();
-    let debug = args.debug;
-    let viewer_config = args
-        .config
-        .viewer
-        .as_ref()
-        .map(serde_json::to_value)
-        .transpose()
-        .context("Serialize viewer config")?
-        .unwrap_or_else(|| serde_json::json!({}));
-    thread::spawn(move || {
-        if let Err(e) = crate::web::start_viewer_server(
-            http_port,
-            ws_port,
-            scene_script.as_deref(),
-            scene_asset_dir.as_deref(),
-            &viewer_config,
-            debug,
-        ) {
-            eprintln!("HTTP server error: {e}");
-        }
-    });
+    if host.viewer {
+        let http_port = args.http_port;
+        let ws_port = args.ws_port;
+        let scene_script = args.scene_script.clone();
+        let scene_asset_dir = args.scene_asset_dir.clone();
+        let debug = args.debug;
+        let viewer_config = args
+            .config
+            .viewer
+            .as_ref()
+            .map(serde_json::to_value)
+            .transpose()
+            .context("Serialize viewer config")?
+            .unwrap_or_else(|| serde_json::json!({}));
+        thread::spawn(move || {
+            if let Err(e) = crate::web::start_viewer_server(
+                http_port,
+                ws_port,
+                scene_script.as_deref(),
+                scene_asset_dir.as_deref(),
+                &viewer_config,
+                debug,
+            ) {
+                eprintln!("HTTP server error: {e}");
+            }
+        });
+    }
 
     // Run main sim loop (blocks)
     Ok(executor::run_sim_loop(
@@ -260,6 +276,7 @@ pub fn run(args: ScheduledSimArgs) -> std::result::Result<(), ScheduledSimError>
             http_port: args.http_port,
             ws_port: args.ws_port,
             debug: args.debug,
+            host,
         },
     )?)
 }
@@ -358,5 +375,86 @@ u = "local:command"
             SimulationSession::new_with_diagnostics(compiled.dae.as_ref(), batch).is_err(),
             "without the scenario's initial input, the session must be refused"
         );
+    }
+
+    /// A host with no terminal and no viewer, as an embedding window runs the loop.
+    fn embedded<'a>(
+        stop: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+        pacing: Option<crate::SimPacingMode>,
+        observer: Option<&'a mut executor::PassObserver<'a>>,
+    ) -> executor::LoopHost<'a> {
+        executor::LoopHost {
+            stop: std::sync::Arc::clone(stop),
+            pacing,
+            terminal: false,
+            viewer: false,
+            observer,
+        }
+    }
+
+    /// **An embedded run is observed pass by pass and stops when its host says so.**
+    ///
+    /// The scenario's lockstep is overridden to run as fast as possible (no controller
+    /// here), the observer stops the run after 20 passes, and each record carries the
+    /// time, the input the scenario routed in, and the model's variables.
+    #[test]
+    fn an_embedded_run_is_observed_each_pass_and_stops_on_request() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let mut seen: Vec<executor::PassRecord> = Vec::new();
+        let stop_after = std::sync::Arc::clone(&stop);
+        let mut observe = |pass: &executor::PassRecord| {
+            seen.push(pass.clone());
+            if seen.len() == 20 {
+                stop_after.store(true, Ordering::Relaxed);
+            }
+        };
+        run_hosted(
+            args(),
+            embedded(
+                &stop,
+                Some(crate::SimPacingMode::AsFastAsPossible),
+                Some(&mut observe),
+            ),
+        )
+        .expect("the run ends when stopped");
+
+        assert_eq!(seen.len(), 20, "the stop takes effect before another pass");
+        let last = seen.last().expect("passes");
+        assert_eq!(last.pass, 20);
+        assert!((last.time - 2.0).abs() < 1e-9, "20 passes of dt = 0.1: {}", last.time);
+        assert_eq!(last.inputs, [("u".to_string(), 0.25)]);
+        assert!(last.received.is_empty() && last.sent.is_empty(), "no coupling");
+        let x = last
+            .values
+            .iter()
+            .find(|(name, _)| name == "x")
+            .map(|(_, value)| *value)
+            .expect("the record carries the state");
+        assert!(
+            x < 1.0 && x > 0.25,
+            "x falls from 1 toward the input 0.25: {x}"
+        );
+    }
+
+    /// **A host can stop a lockstep run that is waiting for a packet that never
+    /// comes**, and the plant does not advance meanwhile.
+    #[test]
+    fn a_waiting_lockstep_run_stops_when_its_host_says_so() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let stopper = std::sync::Arc::clone(&stop);
+        let run = std::thread::spawn(move || {
+            let mut passes = 0_u64;
+            let mut observe = |_: &executor::PassRecord| passes += 1;
+            run_hosted(args(), embedded(&stop, None, Some(&mut observe))).map(|()| passes)
+        });
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        stopper.store(true, Ordering::Relaxed);
+        let passes = run
+            .join()
+            .expect("the run's thread")
+            .expect("the run ends when stopped");
+        assert_eq!(passes, 0, "lockstep without packets never advances");
     }
 }

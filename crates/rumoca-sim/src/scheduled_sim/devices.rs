@@ -19,6 +19,9 @@ pub struct Devices {
     #[cfg(all(feature = "input-gamepad", not(target_env = "musl")))]
     gamepad: Option<GamepadDevice>,
     keyboard_raw_mode: bool,
+    /// Read key events from this process's terminal. `false` for a host that embeds
+    /// the loop ([`Devices::without_terminal`]), whose terminal is not the loop's.
+    reads_terminal: bool,
 }
 
 impl Devices {
@@ -44,6 +47,7 @@ impl Devices {
             mode: InputMode::Gamepad,
             gamepad: Some(gamepad),
             keyboard_raw_mode: false,
+            reads_terminal: true,
         })
     }
 
@@ -61,6 +65,7 @@ impl Devices {
                     mode: InputMode::Gamepad,
                     gamepad: Some(gamepad),
                     keyboard_raw_mode: false,
+                    reads_terminal: true,
                 })
             }
             _ => {
@@ -88,7 +93,21 @@ impl Devices {
             #[cfg(all(feature = "input-gamepad", not(target_env = "musl")))]
             gamepad: None,
             keyboard_raw_mode,
+            reads_terminal: true,
         })
+    }
+
+    /// Keyboard input for a host that embeds the loop: keys arrive only from the
+    /// viewer, the terminal is left in its own mode, and nothing is read from it.
+    #[must_use]
+    pub fn without_terminal() -> Self {
+        Self {
+            mode: InputMode::Keyboard,
+            #[cfg(all(feature = "input-gamepad", not(target_env = "musl")))]
+            gamepad: None,
+            keyboard_raw_mode: false,
+            reads_terminal: false,
+        }
     }
 
     pub fn mode(&self) -> InputMode {
@@ -136,7 +155,11 @@ impl Devices {
                 }
             }
             InputMode::Keyboard => {
-                let mut events = rumoca_input_keyboard::drain_events();
+                let mut events = if self.reads_terminal {
+                    rumoca_input_keyboard::drain_events()
+                } else {
+                    Vec::new()
+                };
                 events.extend(extra_keyboard_events);
                 engine.poll_keyboard_events(&events, dt);
             }

@@ -349,6 +349,10 @@ scheduled_executor_items! {
             Self::get(self, name)
         }
 
+        fn variable_names(&self) -> Vec<String> {
+            Self::variable_names(self).to_vec()
+        }
+
         fn values_for(&self, names: &[String]) -> Result<Option<IndexMap<String, f64>>, Self::Error> {
             match &self.inner {
                 #[cfg(feature = "solver-diffsol")]

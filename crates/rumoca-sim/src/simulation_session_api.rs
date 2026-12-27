@@ -18,4 +18,9 @@ pub(crate) trait SimulationSessionApi {
     fn max_schedule_advance_dt(&self) -> Option<f64> {
         Some(0.002)
     }
+
+    /// Every variable the session exposes by name, for a host observing each pass.
+    fn variable_names(&self) -> Vec<String> {
+        Vec::new()
+    }
 }

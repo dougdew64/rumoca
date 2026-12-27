@@ -66,12 +66,28 @@ pub struct ViewerScene {
 impl ResolvedScenario {
     /// Load the scenario at `config_path` and resolve it, applying `overrides`.
     pub fn load(config_path: &Path, overrides: &ScenarioOverrides) -> Result<Self> {
-        let config = SimulationConfig::load(config_path)
+        let mut config = SimulationConfig::load(config_path)
             .with_context(|| format!("Load simulation config: {}", config_path.display()))?;
         let config_dir = match config_path.parent() {
             Some(parent) => parent.to_path_buf(),
             None => PathBuf::from("."),
         };
+        // The schema files and the trace log, like the model file and the scene,
+        // belong to the scenario, so a relative path in it is relative to its
+        // folder. (They were read relative to the process's working directory,
+        // which is the scenario's folder only when the run starts there.)
+        if let Some(schema) = config.schema.as_mut() {
+            for bfbs in &mut schema.bfbs {
+                *bfbs = resolve_relative(&config_dir, bfbs)
+                    .to_string_lossy()
+                    .into_owned();
+            }
+        }
+        if let Some(debug_log) = config.debug_log.as_mut() {
+            debug_log.path = resolve_relative(&config_dir, &debug_log.path)
+                .to_string_lossy()
+                .into_owned();
+        }
 
         let model_path_str = overrides
             .model_file
@@ -272,6 +288,61 @@ rtol = 1e-5
         let args = resolved.into_scheduled_args(ViewerScene::default(), false);
         assert_eq!(args.atol, Some(1e-8));
         assert_eq!(args.model_path, Some(dir.0.join("Plant.mo")));
+    }
+
+    /// The schema files and the trace log are the scenario's, like its model file, so
+    /// a relative path resolves against the scenario's folder rather than the working
+    /// directory of whatever process runs it; an absolute one is kept.
+    #[test]
+    fn schema_and_trace_paths_resolve_against_the_scenario() {
+        let dir = ScenarioDir::new(
+            "paths",
+            r#"
+[rumoca]
+version = "1"
+
+[model]
+file = "Plant.mo"
+name = "Plant"
+
+[sim]
+
+[schema]
+bfbs = ["build/plant.bfbs", "/opt/shared/common.bfbs"]
+
+[send]
+root_type = "plant.Sensor"
+route = {}
+
+[receive]
+root_type = "plant.Command"
+route = {}
+
+[debug_log]
+ring_size = 1
+trigger_signal = "unused"
+capture = []
+"#,
+            MODEL,
+        );
+
+        let resolved =
+            ResolvedScenario::load(&dir.scenario(), &ScenarioOverrides::default()).unwrap();
+
+        let schema = resolved.config.schema.as_ref().expect("[schema]");
+        assert_eq!(
+            schema.bfbs,
+            [
+                dir.0.join("build/plant.bfbs").to_string_lossy().into_owned(),
+                "/opt/shared/common.bfbs".to_owned(),
+            ]
+        );
+        let trace = resolved.config.debug_log.as_ref().expect("[debug_log]");
+        assert_eq!(
+            trace.path,
+            dir.0.join("rumoca_trace.csv").to_string_lossy(),
+            "the default trace file lands beside the scenario"
+        );
     }
 
     #[test]
