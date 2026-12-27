@@ -3327,11 +3327,28 @@ built around it.
 **Where it lives: a run HRW observes, not a feature of the window.** A co-simulated run is a
 different run from the one preparation HRW's tabs show, so under *every tab observes the run that
 simulates* HRW learns to observe that run, with a test proving it does; on route 1 the master is
-shared Rust (likely on HCF's side, whose subject the controller is). **Unchecked:** route 2 has
-been read, not run, and no committed example in this repository couples to an external process;
-whether either route integrates the same preparation HRW's tabs show; and whether 0.11.1 still
-accepts inputs only at the top level (0.10.4 did; robot-risk-lab added a top-level input per
-command).
+shared Rust (likely on HCF's side, whose subject the controller is). **Unchecked:** whether
+either route integrates the same preparation HRW's tabs show; and whether 0.11.1 still accepts
+inputs only at the top level (0.10.4 did; robot-risk-lab added a top-level input per command;
+the tank's `q_in` is top-level, so it did not test this).
+
+**Route 2 run, 2026-12-26: `hrw/practice/cosim/tank-level`.** A tank plant (`TankLevel.mo`) under
+`rumoca sim -c`, packet-paced lockstep, coupled over UDP and FlatBuffers to a C++20 PI controller
+in its own process; 600 steps, the two sides' logs agree row for row, and the steady states match
+the physics. What running it taught that reading had not:
+
+- **A coupled input needs a value before the first packet.** Rumoca builds the session and solves
+  the initial equations before any packet arrives, and refuses an input with neither a checked
+  default nor a runtime value (`start` does not count). The command is routed into a scenario
+  local with a default, and `[signals.model_inputs]` copies it into the input before every step.
+- **The codec is a fixed-layout subset of FlatBuffers.** Rumoca lays each message out once and
+  drops a received packet of any other size, then still steps the plant on the old input. The
+  controller must force default-valued fields into its packets; the schema uses 4-byte fields
+  (that doubles would make the two sides' sizes disagree is reasoned, not tested).
+- **The controller speaks first**, since Rumoca waits for a command before its first step, and
+  takes its time from the sensor packets, since lockstep has no clock.
+- **A Rumoca bug: quit keys were ignored while lockstep waited** (`upstream-issues.md` S2, fixed
+  in `cd7c66271`).
 
 **What the controller would be, and the cost.** The RBMK's own discrete control: the automatic
 power regulators and the AZ-5 scram logic. Sampling makes timing part of the physics
@@ -3343,8 +3360,9 @@ is assumed.
 **Scope: settled by charter v1.29 and v1.30** (2026-12-25), which put co-simulation with Rumoca
 as a participant in scope, through FMI or Rumoca's own lockstep coupling, SIL now and HIL once
 there is hardware, with controller code in C or C++.
-**Timing:** learning simulation (the sequence's step 3) or later. Doug is learning Parse; recorded,
-not started.
+**Timing:** learning simulation (the sequence's step 3) or later. Doug is learning Parse. The
+coupling has been run (the tank example, above); HRW's side, observing a co-simulated run, is not
+started.
 
 ## 107. A walk of a defect and its fix, attached to a pull request — RAISED 2026-12-25 by Doug
 
