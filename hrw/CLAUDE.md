@@ -565,8 +565,9 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > [`docs/reading-budgets.txt`](docs/reading-budgets.txt) and nowhere else.**
 >
 > **THE TWO MODES DOUG WORKS IN — learning sessions when he can focus, low-supervision work
-> when he cannot — and the decision boundary that comes with them are in
-> [`docs/working-with-doug.md`](docs/working-with-doug.md), under *Standing rules*.**
+> when he cannot — and the decision boundary that came with them were in
+> `docs/working-with-doug.md`'s *Standing rules*, which the 2026-12-23 cleanup removed
+> (`ee6089e2d`; `git show ee6089e2d^:hrw/docs/working-with-doug.md` has it).**
 >
 > ### ⟶ THE LABS ARE RETIRED (Doug, 2026-12-23), AND TWO THINGS FROM THEM STILL BIND
 >

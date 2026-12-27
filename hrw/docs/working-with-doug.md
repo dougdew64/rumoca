@@ -225,6 +225,26 @@ one when it carries the subject in a good order, ideally one with examples he ca
 HRW and the conversation make following it active. The walk-side lesson is in
 [`walk-writing.md`](walk-writing.md), *What the first Before you start taught*.
 
+**AND *BEFORE YOU START* IS HOW HE READS TEXTBOOKS JUST IN TIME** *(Doug, 2026-12-27)*. *"Those
+"Before you start" walk sections are hugely important. Honestly, those sections enable you to
+guide my just-in-time use of textbooks. … I've been trying to figure out how we can use HRW to
+improve upon textbooks. Using the "Before you start" sections to enable just-in-time textbook
+reading is a big improvement as I will now have a context for any textbook reading and will only
+read what I need at that time."* This is the improvement on a textbook he had been looking for:
+the book keeps its order and its depth, and a walk on a model or controller he is running decides
+**which part of it he reads, and when**. So treat *Before you start* as the walk's most important
+section, not its preamble:
+
+- **Its value is the precision of its readings.** A chapter-sized citation sends him back to the
+  book's order; a verified section, from `src/prerequisites.json`, is what makes the reading
+  just-in-time. **Growing that roster as he acquires books is how this capability grows**, and
+  each verified entry serves every later walk.
+- **Each reading says what in this run needs it** (the `why`, `walk-writing.md`), so he can tell
+  what he may skip.
+- **His questions in the chat after reading are the feedback** on whether a walk asked for too
+  much or too little; nothing records them, since nothing tracks what he has read (`CLAUDE.md`, *The labs are
+  retired*).
+
 **And it anchors everything in this conversation** *(Doug, the same day)*: *"as much as possible,
 I need to continue having this conversation anchor my entire learning effort. I have begun to
 develop an instinct for integrating everything with this conversation."* It is charter Decision
