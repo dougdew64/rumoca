@@ -2834,6 +2834,18 @@ table were probed.
 
 **Suggested fix, unverified.** Record the extension's order rather than the next step's: read `method.order()` *before* `step()` (diffsol changes the order only at the end of an accepted step, so that is the order the step was taken at, and the order of the extension it keeps), or have diffsol expose the saved extension's order. The probe could become the regression test.
 
+## S2. **Rumoca** — in packet-paced lockstep, neither `q` nor Ctrl+C stops `rumoca sim` while it waits for a packet
+
+**Found 2026-12-26 by Doug, running `hrw/practice/cosim/tank-level` (a C++ controller coupled over UDP), baseline `v0.11.1`. Reproduced. Fixed on the `hrw` branch in `cd7c66271` (`FrameCtx::idle_without_packet`, with the regression test `lockstep_without_a_packet_still_quits_and_does_not_advance`); the pull request is Doug's to open.**
+
+**Reproduction.** Run a scenario with `[sim] mode = "lockstep"` (no `[lockstep]` table, so packet-paced), FlatBuffers over `[transport.udp]`, and `[input] mode = "keyboard"` with `q` bound to the `quit` signal. Start an external interface, let it send a few commands, and stop it. Press `q`, then Ctrl+C, in Rumoca's terminal. Neither stops the run; only a SIGINT from another terminal (`pkill -INT -f "rumoca sim"`) does. The same holds before the first packet.
+
+**Why.** Keyboard mode puts the terminal in raw mode, so Ctrl+C arrives as a keystroke, which `rumoca-input`'s engine turns into `quit` (`engine/mod.rs`, `process_keyboard`), as `q` is through its binding. Both are processed only when the devices are polled, and `run_one_frame`'s packet-paced lockstep arm returned `FrameControl::Continue` when no packet arrived, before the poll. A real SIGINT works because the signal thread sets the `quit` flag that is checked at the top of every frame. The scheduled `[lockstep]` path polls before it waits and is not affected.
+
+**The fix.** A packetless frame polls the devices with `dt = 0`, so nothing integrates and the plant does not advance, then handles signals. Verified three ways: the unit test (which fails with the old behaviour restored), `rumoca-sim`'s 550 library tests, and an end-to-end run in a pseudo-terminal where both `q` and Ctrl+C now stop Rumoca after the controller has finished, with its trace still flushed.
+
+**Not changed, noted.** In the same arm, a browser-viewer key press counts as a packet (`viewer_packet`), so it advances the plant one step even when FlatBuffers coupling is configured. That may be intended for standalone lockstep; not investigated.
+
 ## Adding to this file
 
 One entry per bug, and only for bugs **reproduced**, not suspected. Include the
