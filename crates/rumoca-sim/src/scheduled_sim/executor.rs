@@ -19,7 +19,9 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::simulation_session_api::StepLog;
 use crate::{SimPacingMode, SimulationSessionApi};
+use rumoca_solver::fmi_me::step_observation::{MeEventRecord, MeStepRecord};
 use anyhow::{Context, Result};
 use rumoca_codec::{PackCodec, UnpackCodec};
 use rumoca_input::{
@@ -439,6 +441,9 @@ struct FrameCtx<'a, 'o> {
     /// The host's observer ([`LoopHost::observer`]). A `RefCell` because the context
     /// is otherwise read-only and the observer is called mutably once per pass.
     observer: std::cell::RefCell<Option<&'a mut PassObserver<'o>>>,
+    /// The session's accepted steps and events, recorded only while a host observes
+    /// each pass, and drained into each [`PassRecord`].
+    steps: Option<StepLog>,
 }
 
 /// Mutable per-frame state that carries across iterations.
@@ -511,6 +516,13 @@ pub struct PassRecord {
     pub sent: Vec<(String, f64)>,
     /// Every model variable the session exposes, at the end of the pass.
     pub values: Vec<(String, f64)>,
+    /// The integrator's accepted steps during the pass, in the order it took them
+    /// (`rumoca_solver::fmi_me::step_observation`). Rejected attempts are not
+    /// reported; empty for a model with no continuous states.
+    pub steps: Vec<MeStepRecord>,
+    /// The events the session entered Event Mode for during the pass. An input
+    /// event, entered when the loop writes an input, is not reported.
+    pub events: Vec<MeEventRecord>,
 }
 
 /// How a host runs the scheduled loop.
@@ -693,6 +705,8 @@ where
         .as_ref()
         .map(|lockstep| LockstepSchedule::from_config(lockstep, cfg.sim.dt));
     log_pacing_status(mode, lockstep_schedule, steps_per_packet, cfg.sim.dt);
+    // The steps are recorded only for a host that observes each pass.
+    let steps = observer.is_some().then(|| session.record_steps()).flatten();
     announce_ready(viewer.then_some(http_port));
 
     // ── Loop ──────────────────────────────────────────────────────────────
@@ -712,6 +726,7 @@ where
         lockstep_schedule,
         status: terminal,
         observer: std::cell::RefCell::new(observer),
+        steps,
     };
     let trace = open_trace_logger(cfg)?;
     let mut state = FrameState {
@@ -1073,6 +1088,7 @@ impl FrameCtx<'_, '_> {
         let received = std::mem::take(&mut state.pass_received);
         let inputs = std::mem::take(&mut state.pass_inputs);
         let sent = std::mem::take(&mut state.pass_sent);
+        let (steps, events) = self.steps.as_ref().map(StepLog::take).unwrap_or_default();
         let mut observer = self.observer.borrow_mut();
         let Some(observe) = observer.as_mut() else {
             return;
@@ -1092,6 +1108,8 @@ impl FrameCtx<'_, '_> {
             inputs,
             sent,
             values,
+            steps,
+            events,
         });
     }
 
@@ -1750,6 +1768,7 @@ signal = "quit"
                 lockstep_schedule: None,
                 status: false,
                 observer: std::cell::RefCell::new(None),
+                steps: None,
             };
             let control = ctx
                 .idle_without_packet(session, &mut self.engine, |engine| {

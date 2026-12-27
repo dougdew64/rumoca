@@ -377,6 +377,15 @@ impl SimulationSession {
     pub fn variable_names(&self) -> &[String] {
         self.inner.variable_names()
     }
+
+    /// Lend the session an observer of its accepted steps, returning the one it
+    /// replaces.
+    pub fn observe_steps(
+        &mut self,
+        observer: Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>,
+    ) -> Option<Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>> {
+        self.inner.observe_steps(observer)
+    }
 }
 
 /// The plugins this session hosts: rk45 for `rk-like` (and `auto` routed

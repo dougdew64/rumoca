@@ -170,6 +170,15 @@ impl BackendSimulationSession {
     pub(crate) fn variable_names(&self) -> &[String] {
         &self.variable_names
     }
+
+    /// Lend the session an observer of its accepted steps, as the batch runs do
+    /// (`simulate_artifact_step_observed`), returning the one it replaces.
+    pub(crate) fn observe_steps(
+        &mut self,
+        observer: Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>,
+    ) -> Option<Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>> {
+        self.session.observe_steps(observer)
+    }
 }
 
 #[cfg(feature = "solver-rk45")]

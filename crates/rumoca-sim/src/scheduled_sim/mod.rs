@@ -437,6 +437,62 @@ u = "local:command"
         );
     }
 
+    /// **Each pass carries the integrator's accepted steps during it**, so a host sees
+    /// how the solver covered each `dt`, not only where it ended.
+    #[test]
+    fn each_pass_carries_the_integrators_accepted_steps() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let mut seen: Vec<executor::PassRecord> = Vec::new();
+        let stop_after = std::sync::Arc::clone(&stop);
+        let mut observe = |pass: &executor::PassRecord| {
+            seen.push(pass.clone());
+            if seen.len() == 20 {
+                stop_after.store(true, Ordering::Relaxed);
+            }
+        };
+        run_hosted(
+            args(),
+            embedded(
+                &stop,
+                Some(crate::SimPacingMode::AsFastAsPossible),
+                Some(&mut observe),
+            ),
+        )
+        .expect("the run ends when stopped");
+
+        assert_eq!(seen.len(), 20);
+        let steps: Vec<_> = seen.iter().flat_map(|pass| pass.steps.iter()).collect();
+        assert!(!steps.is_empty(), "the passes carry no steps at all");
+        assert_eq!(steps[0].start_time, 0.0, "the first step starts at t_start");
+        for pair in steps.windows(2) {
+            assert_eq!(
+                pair[1].start_time, pair[0].accepted_time,
+                "each step starts where the last was accepted, across passes too"
+            );
+        }
+        // The integrator may step past a pass's end and interpolate back to it, so a
+        // pass can end with no step of its own; but never short of its end.
+        let mut reached = 0.0_f64;
+        for pass in &seen {
+            if let Some(last) = pass.steps.last() {
+                reached = last.accepted_time;
+            }
+            assert!(
+                reached >= pass.time - 1e-12,
+                "pass {} ends at {} with the solver only at {reached}",
+                pass.pass,
+                pass.time
+            );
+        }
+        assert_eq!(steps[0].order, 1, "a multistep method starts at order 1");
+        assert!(
+            steps.iter().any(|step| step.order > 1),
+            "and raises it as the solution settles"
+        );
+        assert!(seen.iter().all(|pass| pass.events.is_empty()), "no events here");
+    }
+
     /// **A host can stop a lockstep run that is waiting for a packet that never
     /// comes**, and the plant does not advance meanwhile.
     #[test]

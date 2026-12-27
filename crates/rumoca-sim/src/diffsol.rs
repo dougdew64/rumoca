@@ -418,6 +418,13 @@ impl SimulationSession {
         self.inner.variable_names()
     }
 
+    pub(crate) fn observe_steps(
+        &mut self,
+        observer: Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>,
+    ) -> Option<Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>> {
+        self.inner.observe_steps(observer)
+    }
+
     scheduled_executor_items! {
         pub(crate) fn max_schedule_advance_dt(&self) -> Option<f64> {
             None

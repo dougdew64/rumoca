@@ -319,6 +319,26 @@ impl SimulationSession {
             SimulationSessionInner::RkLike(session) => session.variable_names(),
         }
     }
+
+    /// **Lend the session an observer of the integrator's accepted steps and the
+    /// events it enters Event Mode for** (`rumoca_solver::fmi_me::step_observation`),
+    /// returning the observer it replaces.
+    ///
+    /// The batch runs observe their sessions the same way; this is that seam on a
+    /// live session, which a host advances a little at a time. Observation cannot
+    /// change the solve: the observer is handed facts the session already holds and
+    /// returns nothing.
+    pub fn observe_steps(
+        &mut self,
+        observer: Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>,
+    ) -> Option<Box<dyn rumoca_solver::fmi_me::step_observation::MeStepObserver>> {
+        match &mut self.inner {
+            #[cfg(feature = "solver-diffsol")]
+            SimulationSessionInner::Diffsol(session) => session.observe_steps(observer),
+            #[cfg(feature = "solver-rk45")]
+            SimulationSessionInner::RkLike(session) => session.observe_steps(observer),
+        }
+    }
 }
 
 scheduled_executor_items! {
@@ -351,6 +371,14 @@ scheduled_executor_items! {
 
         fn variable_names(&self) -> Vec<String> {
             Self::variable_names(self).to_vec()
+        }
+
+        fn record_steps(&mut self) -> Option<crate::simulation_session_api::StepLog> {
+            let log = crate::simulation_session_api::StepLog::default();
+            // Replacing an observer would silence whoever installed it; nothing
+            // installs one on a scheduled run's session before the loop does.
+            let _ = self.observe_steps(Box::new(log.clone()));
+            Some(log)
         }
 
         fn values_for(&self, names: &[String]) -> Result<Option<IndexMap<String, f64>>, Self::Error> {
