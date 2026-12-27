@@ -484,7 +484,9 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > [`docs/cosimulation-plan.md`](docs/cosimulation-plan.md), steps 1–5.** The command-line worked
 > example `practice/cosim/tank-level` (Rumoca plant, C++ PI controller over UDP in lockstep) runs;
 > Rumoca fix `cd7c66271` (`upstream-issues.md` S2, quit keys ignored while lockstep waits) is
-> Doug's second pull request to come. Next: step 1 (R1, R2, H1, H2 in the plan).
+> Doug's second pull request to come. Step 1's Rumoca half (R1, R2) is done in `ed5f3c9ee`;
+> next H1 and H2. Before S1's pull request, its test needs an allow-list entry
+> (`upstream-issues.md` S1, *Before the pull request*).
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
 >

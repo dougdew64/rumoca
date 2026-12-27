@@ -2834,6 +2834,8 @@ table were probed.
 
 **Suggested fix, unverified.** Record the extension's order rather than the next step's: read `method.order()` *before* `step()` (diffsol changes the order only at the end of an accepted step, so that is the order the step was taken at, and the order of the extension it keeps), or have diffsol expose the saved extension's order. The probe could become the regression test.
 
+**Before the pull request (found 2026-12-26): the regression test trips one of Rumoca's architecture guards.** `crates/rumoca/tests/architecture_hardening_test/ad_only_jacobians.rs` (`no_source_differences_a_residual`) fails on `me_integrator/tests.rs:368`, because the comment says the test takes *finite differences*; the guard bans the phrase outside its `VERIFICATION_BATTERIES` allow-list, since Rumoca's Jacobians come from algorithmic differentiation alone. The test differences samples of an interpolant to measure its polynomial degree, not to form a Jacobian, so the honest fix is an allow-list entry with that reason, not rewording the comment past a lexical check. Upstream CI runs this test.
+
 ## S2. **Rumoca** — in packet-paced lockstep, neither `q` nor Ctrl+C stops `rumoca sim` while it waits for a packet
 
 **Found 2026-12-26 by Doug, running `hrw/practice/cosim/tank-level` (a C++ controller coupled over UDP), baseline `v0.11.1`. Reproduced. Fixed on the `hrw` branch in `cd7c66271` (`FrameCtx::idle_without_packet`, with the regression test `lockstep_without_a_packet_still_quits_and_does_not_advance`); the pull request is Doug's to open.**

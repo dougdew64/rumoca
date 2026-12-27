@@ -95,6 +95,13 @@ Each was checked in the code or by a run on 2026-12-26.
 
 ## Step 1 — the same preparation, by construction
 
+**R1 and R2 are done** (`ed5f3c9ee`, 2026-12-26): `scheduled_sim::scenario::ResolvedScenario::load`
+(the CLI's `run_configured_simulation` now calls it) and `scheduled_sim::prepare`, returning
+`ScheduledPreparation { compiled, options }` (`run` is now `prepare` followed by the loop). Tests:
+three on resolution, and `prepare_carries_the_scenarios_initial_inputs_into_the_session`, which
+also shows batch options refused for the same model. **H1 needs HRW to enable rumoca-sim's seven
+scheduled features**, since `scheduled_sim` exists only with all of them.
+
 **Rumoca (crates-only commit, no Claude co-author, clippy with the seven scheduled features):**
 
 - **R1. Move scenario resolution into `rumoca-sim`.** A public function, beside
