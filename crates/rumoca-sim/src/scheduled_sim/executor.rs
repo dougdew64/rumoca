@@ -1266,7 +1266,9 @@ impl FrameCtx<'_, '_> {
             return Ok(FrameControl::Break);
         }
         if self.quit.load(Ordering::Relaxed) {
-            eprintln!("\n[sim] quit requested by viewer");
+            // The flag is set by the viewer, a signal, or the host's stop
+            // (`LoopHost::stop`), so the message does not guess which.
+            eprintln!("\n[sim] stop requested");
             return Ok(FrameControl::Break);
         }
         if let Some(reset_cfg) = self.cfg.reset.as_ref()
