@@ -3,8 +3,8 @@
 **Purpose:** how Claude writes a walk-through of one model's compile and run, unasked, and how a
 second pass reviews it.
 **Status:** live. Followed by the headless Claude that HRW's window starts (*Write a model walk* above
-the source, *Write a walk for the run* on the Simulation tab, a stage's *Write a walk of …*,
-`src/walk_writer.rs`), and by any session writing a walk by hand.
+the source, *Write a walk for the run* on the Simulation tab, *Write a walk for the
+co-simulation* on a scenario's, a stage's *Write a walk of …*, `src/walk_writer.rs`), and by any session writing a walk by hand.
 **Read when:** writing or reviewing a walk.
 
 ## What a walk is for
@@ -371,6 +371,57 @@ happening because you listed the Modelica by Example site in the "Before you sta
 - **What happened on this compile is in the Summary**: which files were parsed and which kept
   (`stats`, *Parsed*), and that nothing was expanded or failed. Say what the table says, in
   the past tense, and teach why it could be so.
+
+## Co-simulation walks
+
+A **co-simulation walk** (2026-12-27) is a tour of **one co-simulation run**: a Rumoca plant and
+a controller in its own process, exchanging packets once per pass (`docs/cosimulation-plan.md`).
+It teaches what happened **between the two**: what the controller sent, what Rumoca set on the
+model, how the solver covered each pass, and what went back. `job.json` says
+`"kind": "cosimulation"`, and names the `scenario` the run was made from.
+
+**The run cannot be made again to the same result**, since the controller and its operator
+decide it, so the walk keeps it (`run.json` beside the walk) and is always checked against it.
+Never write `t_end`.
+
+What the job folder adds:
+
+- `.cosimulation` in `report.json`: the scenario's file name and `scenario_text` (the TOML:
+  its `[sim] dt`, its routes, which model inputs the controller drives), the `pacing` the run
+  used, how it `ended`, and `passes[]`, each `{pass, time, received, inputs, sent, steps,
+  events}`: what the packets received decoded to, by route; the inputs set on the model before
+  it advanced; what the sensor packet carried; the solver's accepted steps during the pass
+  (`start_time`, `accepted_time`, `order`); and any event it entered Event Mode for. These are
+  Rumoca's own records (`PassRecord`), field for field.
+- `.simulation` is the run as the window draws it: **one sample per pass**, at the time the pass
+  ended, and `.simulation.diagnostics.steps[]` the solver's steps, all passes joined. A curve
+  is sampled at the passes, never between them; say so where a reader might take it for more.
+- **The scenario's folder** (`job.json`'s `scenario`) holds the model and **the controller's
+  source**. Read the controller to say what it does (its law, its gains, its period), and quote
+  or cite the file for each claim about it: like a story, it is never from memory. The
+  controller is not Rumoca, so what it does belongs in `story`-like sentences with the file
+  named, and what Rumoca did in `text`.
+
+What to look for, beyond a run's walk:
+
+- **The order of a pass**, as Rumoca's loop runs it in lockstep: wait for the controller's
+  command, set the inputs, advance one `dt`, send the sensor. Read it in
+  `crates/rumoca-sim/src/scheduled_sim/executor.rs` and link what you cite. A command therefore
+  answers the sensor of the pass before; the `received` and `sent` columns show it.
+- **What the solver does inside a pass.** Steps may run past a pass's end, the value at the
+  pass's time then interpolated, so a pass can end with no step of its own; the steps show it.
+- **What an input change does to the solver.** `set_inputs` restarts the integrator's history
+  when an input changes (`crates/rumoca-solver/src/fmi_me/session/inputs.rs`, its doc comment).
+  Look in the steps for what that does to the order and the step size after each change, and
+  say only what the data shows.
+- **Between two passes the input is held**: the model sees the value set at the pass's start
+  for the whole `dt`. Show it on `q_in` (or whichever input the scenario drives) against the
+  plant's response.
+
+Stops, top-down: the whole run and what the controller was asked to do; one pass close up
+(its `received`, `inputs`, `sent`, and steps, with `from`/`to` a pass's start and end as
+numbers or marks); the solver's response to the controller's changes; then where in Rumoca's
+loop and session that behaviour comes from.
 
 ## The review pass
 

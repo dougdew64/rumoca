@@ -72,6 +72,12 @@ pub(super) struct Walking {
     /// Its moments in the system, checked against the run with the stops: empty until
     /// the walk is ready.
     moments: Vec<CheckedMoment>,
+    /// **For a co-simulation walk, the run it kept** (`hrw::walk_writer::RECORDING`), read
+    /// when it opened, or why it could not be: the walk is checked against that run and no
+    /// other, so it is put on the Simulation tab once its scenario is open.
+    recording: Option<Result<hrw::cosim::Recording, String>>,
+    /// The kept run is the one on screen.
+    recording_shown: bool,
 }
 
 /// Where a walk's check stands.
@@ -136,6 +142,8 @@ impl HrwWindow {
             }
         }
         let label = hrw::walk_writer::walk_kind(&file).map(|kind| kind.label());
+        let recording = hrw::walk_writer::written_recording(&file)
+            .map(|read| read.and_then(|value| hrw::cosim::read_recording(&value)));
         self.walking = Some(Walking {
             file,
             walk,
@@ -149,6 +157,8 @@ impl HrwWindow {
             warning: None,
             ran: false,
             moments: Vec::new(),
+            recording,
+            recording_shown: false,
         });
         self.check_walk(cx);
     }
@@ -165,6 +175,8 @@ impl HrwWindow {
         self.model_walk_due = !same_model && self.walking.is_none();
         if let Some(walking) = &mut self.walking {
             walking.ran = false;
+            // Opening clears the run on screen, so a kept run goes back again.
+            walking.recording_shown = false;
         }
     }
 
@@ -344,6 +356,32 @@ impl HrwWindow {
                 } else {
                     this.write_walk(cx);
                 }
+            },
+            cx,
+        )
+    }
+
+    /// **The co-simulation's walk buttons**, beside its controls (2026-12-27). A walk is
+    /// about a run that has ended: pressed while one runs, it says to stop it first. The
+    /// walk keeps the run it is about.
+    pub(super) fn cosim_walk_bar(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let bar = WalkBar {
+            id: "cosim-walk",
+            again_id: "cosim-walk-again",
+            write_words: "Write a walk for the co-simulation".to_owned(),
+            open_words: "Open the walk for the co-simulation".to_owned(),
+            writing_words: "Claude is writing a walk for the co-simulation\u{2026}".to_owned(),
+            about: "Claude writes a walk through the co-simulation on screen, once it has \
+                    stopped: what the controller sent, what the plant did, and how the solver \
+                    covered each pass. The walk keeps the run, since no two co-simulations need be alike. \
+                    It takes a few minutes in the background and opens when ready.",
+            writing: self.writing_cosim_walk(),
+            written: self.cosim_walk_written(),
+        };
+        self.walk_bar(
+            bar,
+            |this: &mut HrwWindow, again, cx: &mut Context<HrwWindow>| {
+                this.write_cosim_walk(again, cx);
             },
             cx,
         )
@@ -529,13 +567,44 @@ impl HrwWindow {
         self.walking.as_ref().map(|w| w.walk.title.as_str())
     }
 
+    /// **Put a co-simulation walk's kept run on the Simulation tab**, once: when the walk
+    /// has one, a scenario is compiled, and the run is not on screen yet. `Some` with why
+    /// it cannot be: the recording does not read, or a co-simulation is running.
+    fn show_walks_recording(&mut self, cx: &mut Context<Self>) -> Option<String> {
+        let walking = self.walking.as_ref()?;
+        let recording = walking.recording.clone()?;
+        if walking.recording_shown || self.session.scenario.is_none() || self.session.compiling {
+            return None;
+        }
+        let shown = recording.and_then(|run| {
+            self.session
+                .show_recorded_cosim(run.pacing, run.passes, run.ended)
+        });
+        match shown {
+            Ok(()) => {
+                if let Some(walking) = &mut self.walking {
+                    walking.recording_shown = true;
+                }
+                self.session.cosim_updated = false;
+                self.show_cosimulation(cx);
+                None
+            }
+            Err(problem) => Some(problem),
+        }
+    }
+
     /// **Check the walk against what is on screen now**, and start the run it needs if
     /// there is none. Called when a walk opens, when a compile's page arrives, and when a
     /// run ends. The stop on screen stays, shown again from the new check.
     pub(super) fn check_walk(&mut self, cx: &mut Context<Self>) {
+        // A co-simulation walk is checked against the run it kept and no other (2026-12-27):
+        // once its scenario is compiled, that run goes on the Simulation tab. It never starts
+        // a run of its own.
+        let recording_problem = self.show_walks_recording(cx);
         let Some(walking) = &self.walking else {
             return;
         };
+        let cosim_walk = walking.recording.is_some();
         let needs_run = walking.reads_the_run();
         let ran = walking.ran;
         let simulation = match &self.session.run {
@@ -574,9 +643,17 @@ impl HrwWindow {
             } else {
                 "Waiting for the compile\u{2026}".to_owned()
             })
+        } else if let Some(problem) = recording_problem {
+            WalkState::Refused(problem)
+        } else if cosim_walk && !self.walking.as_ref().is_some_and(|w| w.recording_shown) {
+            WalkState::Waiting(
+                "This walk is about a co-simulation run it kept: open the scenario the run was \
+                 made from (File \u{2192} Open scenario\u{2026}) to see it."
+                    .to_owned(),
+            )
         } else if needs_run && self.session.run == Run::Going {
             WalkState::Waiting("Waiting for the run\u{2026}".to_owned())
-        } else if needs_run && !suits && !ran && self.session.can_simulate() {
+        } else if needs_run && !suits && !ran && !cosim_walk && self.session.can_simulate() {
             // The walk reads the run, so it starts one, once. A run the reader starts
             // later, with other settings, is checked as it is: the numbers are its own.
             if let Some(walking) = &mut self.walking {

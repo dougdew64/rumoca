@@ -19,16 +19,13 @@ use std::time::{Duration, Instant};
 pub use rumoca_sim::SimPacingMode;
 use rumoca_sim::scheduled_sim::ScheduledSimArgs;
 use rumoca_sim::scheduled_sim::executor::LoopHost;
-/// One pass of the loop, as Rumoca records it; re-exported so the window need not name
-/// Rumoca's crate.
-pub use rumoca_sim::scheduled_sim::executor::PassRecord;
+use rumoca_sim::scheduled_sim::executor::PassRecord;
 use rumoca_sim::scheduled_sim::scenario::{ResolvedScenario, ScenarioOverrides, ViewerScene};
-/// One accepted solver step, as a pass records it (`PassRecord::steps`).
-pub use rumoca_solver::fmi_me::step_observation::MeStepRecord;
 use serde_json::{Value, json};
 
+pub use crate::plot_labels::StepRow;
 use crate::simulation_view::{ReportSimulation, RunFacts};
-use crate::worker::{SimData, SimEvent};
+use crate::worker::{MeEventCause, SimData, SimEvent};
 
 /// What the Simulation view says before the first pass: the loop waits for the
 /// controller's first packet in lockstep, so this is where a run sits until one starts.
@@ -98,6 +95,49 @@ pub fn model_file(scenario: &Path) -> Result<PathBuf, String> {
         .ok_or_else(|| "the resolved scenario names no model file".to_owned())
 }
 
+/// **One pass of the loop, as HRW keeps it**: Rumoca's [`PassRecord`], field for field,
+/// with its steps as the rows the solver plots draw ([`StepRow`]) and its events as
+/// [`SimEvent`]s.
+///
+/// HRW's own type because a co-simulation cannot be run again to the same result (the
+/// controller and its operator decide it), so a walk of one keeps the run it describes
+/// ([`recording_json`]) and must be able to read it back; Rumoca's event record cannot be
+/// made outside Rumoca (`#[non_exhaustive]`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Pass {
+    /// Passes so far, counting this one (`PassRecord::pass`).
+    pub pass: u64,
+    /// Model time at the end of the pass.
+    pub time: f64,
+    /// What the packets received for this pass decoded to, by route.
+    pub received: Vec<(String, f64)>,
+    /// The inputs set on the model before it advanced.
+    pub inputs: Vec<(String, f64)>,
+    /// What the packet sent at the end of the pass carried.
+    pub sent: Vec<(String, f64)>,
+    /// Every model variable at the end of the pass.
+    pub values: Vec<(String, f64)>,
+    /// The integrator's accepted steps during the pass (`PassRecord::steps`).
+    pub steps: Vec<StepRow>,
+    /// The events the session entered Event Mode for during the pass.
+    pub events: Vec<SimEvent>,
+}
+
+impl From<&PassRecord> for Pass {
+    fn from(record: &PassRecord) -> Self {
+        Self {
+            pass: record.pass,
+            time: record.time,
+            received: record.received.clone(),
+            inputs: record.inputs.clone(),
+            sent: record.sent.clone(),
+            values: record.values.clone(),
+            steps: crate::worker::solver_steps_from_integrator(Some(&record.steps)),
+            events: record.events.iter().map(SimEvent::from).collect(),
+        }
+    }
+}
+
 /// Run the scenario's co-simulation until `stop` is set, handing the passes to
 /// `deliver` in batches as they happen. Returns how many passes the run made.
 ///
@@ -108,15 +148,15 @@ pub fn run(
     scenario: &Path,
     pacing: Option<SimPacingMode>,
     stop: Arc<AtomicBool>,
-    mut deliver: impl FnMut(Vec<PassRecord>),
+    mut deliver: impl FnMut(Vec<Pass>),
 ) -> Result<u64, String> {
     let args = scheduled_args(scenario)?;
-    let mut batch: Vec<PassRecord> = Vec::new();
+    let mut batch: Vec<Pass> = Vec::new();
     let mut last_batch = Instant::now();
     let mut passes = 0_u64;
     let mut observe = |pass: &PassRecord| {
         passes = pass.pass;
-        batch.push(pass.clone());
+        batch.push(Pass::from(pass));
         if batch.len() >= BATCH_PASSES || last_batch.elapsed() >= BATCH_INTERVAL {
             deliver(std::mem::take(&mut batch));
             last_batch = Instant::now();
@@ -139,7 +179,7 @@ pub fn run(
 /// The passes as a run's trajectories: one sample per pass, at the time the pass
 /// ended, for every variable the session exposed. A variable missing from a pass (none
 /// should be) is a gap, not a zero.
-pub fn sim_data(passes: &[PassRecord]) -> SimData {
+pub fn sim_data(passes: &[Pass]) -> SimData {
     let names: Vec<String> = passes
         .first()
         .map(|pass| pass.values.iter().map(|(name, _)| name.clone()).collect())
@@ -157,18 +197,15 @@ pub fn sim_data(passes: &[PassRecord]) -> SimData {
     }
     // The integrator's accepted steps and events, which each pass carries for the
     // time it covered, joined into the run's: the same diagnostics a batch run shows.
-    let steps: Vec<_> = passes.iter().flat_map(|pass| pass.steps.clone()).collect();
-    let events = passes
-        .iter()
-        .flat_map(|pass| pass.events.iter().map(SimEvent::from))
-        .collect();
+    let steps: Vec<StepRow> = passes.iter().flat_map(|pass| pass.steps.clone()).collect();
+    let events = passes.iter().flat_map(|pass| pass.events.clone()).collect();
     SimData {
         times: passes.iter().map(|pass| pass.time).collect(),
         n_states: 0,
         is_state: Vec::new(),
         state_coordinate: Vec::new(),
         has_discontinuities: false,
-        solver_steps: crate::worker::solver_steps_from_integrator(Some(&steps)),
+        solver_steps: steps,
         t_end: passes.last().map_or(0.0, |pass| pass.time),
         tolerance: None,
         termination: None,
@@ -184,7 +221,7 @@ pub fn sim_data(passes: &[PassRecord]) -> SimData {
 /// it as it draws a batch run: its passes as samples ([`sim_data`]), with a first line
 /// saying how far it has got and whether it is still going. `ended` is `None` while it
 /// runs.
-pub fn simulation_json(passes: &[PassRecord], ended: Option<&Result<u64, String>>) -> Value {
+pub fn simulation_json(passes: &[Pass], ended: Option<&Result<u64, String>>) -> Value {
     if passes.is_empty() {
         return match ended {
             Some(Err(why)) => json!({ "simulated": false, "error": why }),
@@ -211,7 +248,241 @@ pub fn simulation_json(passes: &[PassRecord], ended: Option<&Result<u64, String>
         "Co-simulation, {state}: {} passes, to t = {reached:.3} s.",
         passes.len()
     ));
+    // The Summary's first sentence is a batch run's: a stop time, and how many variables
+    // are states. A co-simulation has no stop time (it runs until stopped), and its passes
+    // do not say which variables are states, so it gets its own.
+    if let Some(first) = value["summary"].get_mut(0) {
+        *first = Value::String(first_summary_line(passes, reached));
+    }
     value
+}
+
+/// The first sentence of a co-simulation's Summary ([`simulation_json`]).
+fn first_summary_line(passes: &[Pass], reached: f64) -> String {
+    let variables = passes.first().map_or(0, |pass| pass.values.len());
+    format!(
+        "The co-simulation made {} passes, to t = {reached}: one sample of each of its {variables} \
+         variables per pass, taken as the pass ended. The passes do not record which variables \
+         are states.",
+        passes.len()
+    )
+}
+
+/// **A co-simulation run, kept**: what a co-simulation walk is about (`run.json` in its
+/// folder, `walk_writer::RECORDING`). A co-simulation cannot be run again to the same
+/// result, so the walk keeps the run it was written from, and opening the walk puts that
+/// run back on the Simulation tab ([`read_recording`]).
+///
+/// Its fields are Rumoca's names: each pass's `received`, `inputs`, `sent` and `values`
+/// (`PassRecord`), each step's `start_time`, `accepted_time` and `order` (`MeStepRecord`),
+/// and each event's `time`, `cause`, `crossed_roots` and `crossed_deadlines`
+/// (`MeEventRecord`), its cause by Rumoca's variant name.
+pub fn recording_json(
+    scenario: &str,
+    pacing: SimPacingMode,
+    passes: &[Pass],
+    ended: &Result<u64, String>,
+) -> Value {
+    let recorded: Vec<RecordedPass> = passes.iter().map(RecordedPass::from).collect();
+    json!({
+        "format": RECORDING_FORMAT,
+        "scenario": scenario,
+        "pacing": pacing.label(),
+        "ended": match ended {
+            Ok(passes) => json!({ "passes": passes }),
+            Err(why) => json!({ "error": why }),
+        },
+        "passes": recorded,
+    })
+}
+
+/// What a recording's `format` says: the shape [`recording_json`] writes.
+pub const RECORDING_FORMAT: &str = "hrw-cosimulation-run/1";
+
+/// **A co-simulation run read back from its recording** ([`read_recording`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Recording {
+    /// The pacing it ran with.
+    pub pacing: SimPacingMode,
+    pub passes: Vec<Pass>,
+    /// How it ended: the passes it made, or why it stopped.
+    pub ended: Result<u64, String>,
+}
+
+/// **The run a recording kept** ([`recording_json`]): `Err` for a file that is not a
+/// recording of this format, so a walk is never opened on a run it misread.
+pub fn read_recording(recording: &Value) -> Result<Recording, String> {
+    if recording["format"] != RECORDING_FORMAT {
+        return Err(format!(
+            "not a co-simulation run of the format {RECORDING_FORMAT}: {}",
+            recording["format"]
+        ));
+    }
+    let recorded: Vec<RecordedPass> = serde_json::from_value(recording["passes"].clone())
+        .map_err(|e| format!("the recorded passes: {e}"))?;
+    let passes = recorded
+        .into_iter()
+        .map(Pass::try_from)
+        .collect::<Result<Vec<_>, _>>()?;
+    let pacing = PACINGS
+        .into_iter()
+        .find(|mode| recording["pacing"] == mode.label())
+        .ok_or_else(|| format!("a pacing Rumoca does not have: {}", recording["pacing"]))?;
+    let ended = match (&recording["ended"]["passes"], &recording["ended"]["error"]) {
+        (Value::Number(n), _) => Ok(n.as_u64().unwrap_or_default()),
+        (_, Value::String(why)) => Err(why.clone()),
+        _ => return Err("the recording does not say how the run ended".to_owned()),
+    };
+    Ok(Recording {
+        pacing,
+        passes,
+        ended,
+    })
+}
+
+/// **What each pass exchanged, for a walk's writer**: the passes as [`recording_json`]
+/// keeps them, without each pass's every variable (`values`), which the run's series
+/// already carry as `.simulation.series`.
+pub fn exchange_json(passes: &[Pass]) -> Value {
+    let recorded: Vec<RecordedPass> = passes
+        .iter()
+        .map(|pass| {
+            let mut recorded = RecordedPass::from(pass);
+            recorded.values.clear();
+            recorded
+        })
+        .collect();
+    serde_json::to_value(recorded).unwrap_or_default()
+}
+
+/// One pass as a recording keeps it ([`recording_json`]).
+#[derive(serde::Serialize, serde::Deserialize)]
+struct RecordedPass {
+    pass: u64,
+    time: f64,
+    received: Vec<(String, f64)>,
+    inputs: Vec<(String, f64)>,
+    sent: Vec<(String, f64)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    values: Vec<(String, f64)>,
+    steps: Vec<RecordedStep>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    events: Vec<RecordedEvent>,
+}
+
+/// One accepted step, by `MeStepRecord`'s field names.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct RecordedStep {
+    start_time: f64,
+    accepted_time: f64,
+    order: usize,
+}
+
+/// One event, by `MeEventRecord`'s field names; its cause by Rumoca's variant name.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct RecordedEvent {
+    time: f64,
+    cause: String,
+    crossed_roots: Vec<usize>,
+    crossed_deadlines: Vec<usize>,
+}
+
+impl From<&Pass> for RecordedPass {
+    fn from(pass: &Pass) -> Self {
+        Self {
+            pass: pass.pass,
+            time: pass.time,
+            received: pass.received.clone(),
+            inputs: pass.inputs.clone(),
+            sent: pass.sent.clone(),
+            values: pass.values.clone(),
+            steps: pass
+                .steps
+                .iter()
+                .map(|step| RecordedStep {
+                    start_time: step.start,
+                    accepted_time: step.t,
+                    order: step.order,
+                })
+                .collect(),
+            events: pass
+                .events
+                .iter()
+                .map(|event| RecordedEvent {
+                    time: event.time,
+                    cause: cause_name(event.cause).to_owned(),
+                    crossed_roots: event.crossed_roots.clone(),
+                    crossed_deadlines: event.crossed_deadlines.clone(),
+                })
+                .collect(),
+        }
+    }
+}
+
+impl TryFrom<RecordedPass> for Pass {
+    type Error = String;
+
+    fn try_from(recorded: RecordedPass) -> Result<Self, String> {
+        let mut events = Vec::new();
+        for event in recorded.events {
+            let Some(cause) = cause_from_name(&event.cause) else {
+                return Err(format!(
+                    "an event cause Rumoca does not have: {}",
+                    event.cause
+                ));
+            };
+            events.push(SimEvent {
+                time: event.time,
+                cause,
+                crossed_roots: event.crossed_roots,
+                crossed_deadlines: event.crossed_deadlines,
+            });
+        }
+        Ok(Self {
+            pass: recorded.pass,
+            time: recorded.time,
+            received: recorded.received,
+            inputs: recorded.inputs,
+            sent: recorded.sent,
+            values: recorded.values,
+            // The step's size is derived from its two ends, as `MeStepRecord::step_size`
+            // derives it.
+            steps: recorded
+                .steps
+                .into_iter()
+                .map(|step| StepRow {
+                    start: step.start_time,
+                    t: step.accepted_time,
+                    h: step.accepted_time - step.start_time,
+                    order: step.order,
+                })
+                .collect(),
+            events,
+        })
+    }
+}
+
+/// Rumoca's name for an event's cause (`MeEventCause`'s variant). A match, so a cause
+/// Rumoca adds fails to compile here rather than being saved under a wrong name.
+fn cause_name(cause: MeEventCause) -> &'static str {
+    match cause {
+        MeEventCause::InputEvent => "InputEvent",
+        MeEventCause::StateEvent => "StateEvent",
+        MeEventCause::TimeEvent => "TimeEvent",
+        MeEventCause::BasisChange => "BasisChange",
+    }
+}
+
+/// The cause [`cause_name`] names.
+fn cause_from_name(name: &str) -> Option<MeEventCause> {
+    [
+        MeEventCause::InputEvent,
+        MeEventCause::StateEvent,
+        MeEventCause::TimeEvent,
+        MeEventCause::BasisChange,
+    ]
+    .into_iter()
+    .find(|cause| cause_name(*cause) == name)
 }
 
 #[cfg(test)]
@@ -234,6 +505,16 @@ mod tests {
             "Co-simulation, running: 2 passes, to t = 0.200 s."
         );
         assert_eq!(running["times"], json!([0.1, 0.2]));
+        // Its Summary claims no stop time and no count of states it was not told.
+        let first = running["summary"][0].as_str().unwrap_or_default();
+        assert!(
+            first.starts_with("The co-simulation made 2 passes"),
+            "{first}"
+        );
+        assert!(
+            !first.contains("stop time") && !first.contains("0 of them"),
+            "{first}"
+        );
         let stopped = simulation_json(&passes, Some(&Ok(2)));
         assert!(stopped["settings"].as_str().unwrap().contains("stopped"));
 
@@ -241,13 +522,17 @@ mod tests {
         assert_eq!(refused["error"], "no plant");
     }
 
-    fn pass(n: u64, time: f64, h: f64) -> PassRecord {
+    fn record(n: u64, time: f64, h: f64) -> PassRecord {
         PassRecord {
             pass: n,
             time,
             values: vec![("h".to_owned(), h), ("q_in".to_owned(), 0.1 * n as f64)],
             ..PassRecord::default()
         }
+    }
+
+    fn pass(n: u64, time: f64, h: f64) -> Pass {
+        Pass::from(&record(n, time, h))
     }
 
     /// Each pass is one sample, at the time it ended, for every variable it carried.
@@ -272,21 +557,22 @@ mod tests {
             accepted_time,
             order,
         };
-        let mut first = pass(1, 0.1, 0.49);
+        let mut first = record(1, 0.1, 0.49);
         first.steps = vec![step(0.0, 0.04, 1), step(0.04, 0.12, 2)];
         // The solver stepped past the second pass's end: it has no step of its own.
-        let second = pass(2, 0.2, 0.48);
-        let mut third = pass(3, 0.3, 0.47);
+        let second = record(2, 0.2, 0.48);
+        let mut third = record(3, 0.3, 0.47);
         third.steps = vec![step(0.12, 0.32, 2)];
 
-        let data = sim_data(&[first, second, third]);
+        let passes: Vec<Pass> = [first, second, third].iter().map(Pass::from).collect();
+        let data = sim_data(&passes);
         let ends: Vec<f64> = data.solver_steps.iter().map(|row| row.t).collect();
         assert_eq!(ends, [0.04, 0.12, 0.32]);
         assert_eq!(data.solver_steps[1].order, 2);
         assert!((data.solver_steps[2].h - 0.2).abs() < 1e-12);
-        let mut with_steps = pass(1, 0.1, 0.49);
+        let mut with_steps = record(1, 0.1, 0.49);
         with_steps.steps = vec![step(0.0, 0.1, 1)];
-        let json = simulation_json(&[with_steps], None);
+        let json = simulation_json(&[Pass::from(&with_steps)], None);
         assert_eq!(json["diagnostics"]["steps"][0]["order"], 1);
         let json = simulation_json(&[pass(1, 0.1, 0.49)], None);
         assert!(
@@ -405,7 +691,7 @@ mode = "keyboard"
             levels
         });
 
-        let mut passes: Vec<PassRecord> = Vec::new();
+        let mut passes: Vec<Pass> = Vec::new();
         let ran = run(&scenario, None, stop, |batch| passes.extend(batch));
         let levels = controller.join().expect("the controller");
         let _ = std::fs::remove_dir_all(&dir);
@@ -443,6 +729,57 @@ mode = "keyboard"
         for pair in data.solver_steps.windows(2) {
             assert_eq!(pair[1].start, pair[0].t, "{pair:?}");
         }
+    }
+
+    /// **A recording reads back as the run it kept**: every field of every pass, its steps
+    /// and its events, and how the run ended. A file of another format is refused.
+    #[test]
+    fn a_recorded_run_reads_back_as_it_was() {
+        let mut first = pass(1, 0.1, 0.49);
+        first.received = vec![("local:inflow".to_owned(), 0.3)];
+        first.inputs = vec![("q_in".to_owned(), 0.3)];
+        first.sent = vec![("level".to_owned(), 0.49)];
+        first.steps = vec![StepRow {
+            start: 0.0,
+            t: 0.125,
+            h: 0.125,
+            order: 1,
+        }];
+        first.events = vec![SimEvent {
+            time: 0.05,
+            cause: MeEventCause::StateEvent,
+            crossed_roots: vec![0],
+            crossed_deadlines: Vec::new(),
+        }];
+        let passes = vec![first, pass(2, 0.2, 0.48)];
+        let recording = recording_json(
+            "rumoca-scenario.toml",
+            SimPacingMode::Lockstep,
+            &passes,
+            &Ok(2),
+        );
+        assert_eq!(recording["pacing"], "lockstep");
+        assert_eq!(recording["passes"][0]["steps"][0]["accepted_time"], 0.125);
+        assert_eq!(recording["passes"][0]["events"][0]["cause"], "StateEvent");
+
+        // Through text, as the walk's folder keeps it.
+        let text = recording.to_string();
+        let read: Value = serde_json::from_str(&text).expect("json");
+        let back = read_recording(&read).expect("reads back");
+        assert_eq!(back.passes, passes);
+        assert_eq!(back.ended, Ok(2));
+        assert_eq!(back.pacing, SimPacingMode::Lockstep);
+
+        let stopped_with_error =
+            recording_json("s.toml", SimPacingMode::Realtime, &[], &Err("no".into()));
+        let back = read_recording(&stopped_with_error).expect("reads");
+        assert_eq!(back.ended, Err("no".to_owned()));
+        assert_eq!(back.pacing, SimPacingMode::Realtime);
+        assert!(read_recording(&json!({ "format": "other" })).is_err());
+        assert!(
+            exchange_json(&passes)[0].get("values").is_none(),
+            "the series carry them"
+        );
     }
 
     /// A scenario HRW cannot observe is refused with the reason, before anything runs.

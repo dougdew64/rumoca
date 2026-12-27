@@ -490,8 +490,9 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > `b52566091` (scenario resolution, `prepare`), `8fd4d881c`, `4b82e8abe` (`run_hosted`,
 > `LoopHost`, `PassRecord`). **2026-12-27: each pass carries the solver's accepted steps**
 > (Rumoca change to offer upstream: `SimulationSession::observe_steps`, `PassRecord::steps`), drawn
-> in the step-size and order plots. Not yet: a walk or report
-> of a co-simulation run. Before S1's pull request, its test needs an allow-list entry
+> in the step-size and order plots; **and a co-simulation walk** (*Write a walk for the
+> co-simulation*; it keeps its run, `run.json`, and puts it back when opened; guide section
+> *Co-simulation walks*). Not yet: a report of a co-simulation run. Before S1's pull request, its test needs an allow-list entry
 > (`upstream-issues.md` S1, *Before the pull request*).
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)

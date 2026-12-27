@@ -58,6 +58,15 @@ pub struct Compiled {
     pub model_choice: Option<ModelCandidates>,
 }
 
+/// **A co-simulation run, as a walk of it needs it** (`Compiled::cosim_walk_job_data`): the
+/// scenario it was made from, the pacing it ran with, its passes, and how it ended.
+pub struct CoSimRun<'a> {
+    pub scenario: &'a std::path::Path,
+    pub pacing: crate::cosim::SimPacingMode,
+    pub passes: &'a [crate::cosim::Pass],
+    pub ended: &'a Result<u64, String>,
+}
+
 impl Compiled {
     /// Combine a `FromWorker::Compiled` message's records; any other message is given
     /// back unchanged.
@@ -297,6 +306,48 @@ impl Compiled {
         simulation: &ReportSimulation,
     ) -> serde_json::Value {
         self.page_data(self.page_source(source_text), Some(simulation))
+    }
+
+    /// The job for a co-simulation walk of this compile (`walk_writer::WalkKind::CoSimulation`):
+    /// about the run `recording` keeps (`cosim::recording_json`), made from `scenario`.
+    pub fn cosim_walk_job(
+        &self,
+        bridge: &std::path::Path,
+        source_text: Option<&str>,
+        recording: &serde_json::Value,
+        scenario: &std::path::Path,
+    ) -> crate::walk_writer::Job {
+        let source_text = self.page_source(source_text);
+        crate::walk_writer::Job::cosimulation(bridge, &self.name(), source_text, recording)
+            .of_file(&self.path)
+            .of_unit(self.unit_key())
+            .of_scenario(scenario)
+    }
+
+    /// **What a co-simulation walk is written from**: the page data, with the co-simulation
+    /// as its `simulation` (`cosim::simulation_json`, as the window draws it) and a
+    /// `cosimulation` section: the scenario's file name and text, the pacing, how the run
+    /// ended, and what each pass received, set and sent, with its solver steps
+    /// (`cosim::exchange_json`).
+    pub fn cosim_walk_job_data(
+        &self,
+        source_text: Option<&str>,
+        run: &CoSimRun<'_>,
+    ) -> serde_json::Value {
+        let mut data = self.page_data(self.page_source(source_text), None);
+        data["simulation"] = crate::cosim::simulation_json(run.passes, Some(run.ended));
+        let scenario_text = std::fs::read_to_string(run.scenario).ok();
+        data["cosimulation"] = serde_json::json!({
+            "scenario": run.scenario.file_name().map(|n| n.to_string_lossy()),
+            "scenario_text": scenario_text,
+            "pacing": run.pacing.label(),
+            "ended": match run.ended {
+                Ok(passes) => serde_json::json!({ "passes": passes }),
+                Err(why) => serde_json::json!({ "error": why }),
+            },
+            "passes": crate::cosim::exchange_json(run.passes),
+        });
+        data
     }
 
     /// Everything this compile has to show (`compile_report::page_data`), with

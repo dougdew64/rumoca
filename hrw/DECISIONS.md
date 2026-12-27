@@ -8341,3 +8341,33 @@ a committed test fixture (`tests/fixtures/tank.bfbs`, 460 bytes) so the UDP test
 The C++ controller gained a periodic timer (`TANK_PERIOD_MS`) and an operator console with
 bumpless transfer back from manual. Must-fire checks: the pass-input recording and the plot's
 growing were each broken on purpose and their tests failed.
+
+## 2026-12-27 — A co-simulation's solver steps, and a walk that keeps its run
+
+Doug's order after testing the tank in lockstep: the scenario filter, *Pacing* capitalised, then
+the solver's steps inside each pass and a walk of a co-simulation run.
+
+- **The steps come from Rumoca's existing observer, now lent to a live session**
+  (`SimulationSession::observe_steps`, crates commit `c6d0918dd`): the scheduled loop records a
+  pass's accepted steps and events into `PassRecord::steps` and `::events`, only when a host
+  observes passes. On the tank driven by the C++ controller this shows each command restarting
+  the integrator's history (`set_inputs`), so every pass begins again at BDF order 1 with small
+  steps; with a constant input the order climbs to 5 and steps run past a pass's end.
+- **The file chooser filters through the desktop's portal**, because GPUI 0.3's
+  `PathPromptOptions` has no filter (`gpui/src/scenario_chooser.rs`); elsewhere it falls back to
+  GPUI's chooser, unfiltered. The filter is `*.toml`: nothing in a file name marks a scenario.
+- **A co-simulation walk keeps the run it is about** (`run.json`, `walk_writer::RECORDING`),
+  because a co-simulation cannot be run again to the same result, and opening the walk puts that
+  run back on the Simulation tab; it is refused while a co-simulation runs, rather than checked
+  against a run its sentences do not describe. Its key is the model, its text and the run. HRW
+  keeps passes as its own `cosim::Pass`, since Rumoca's event record cannot be made outside Rumoca
+  and a walk must read its run back. The writer gets the run's exchange (`.cosimulation` in
+  `report.json`) and may read the scenario's folder for the controller's source; the guide's
+  *Co-simulation walks* says what to look for.
+- **A false sentence found on the way**: the Summary's first line, a batch run's, called a
+  co-simulation's last pass its "stop time" and said "0 of them states", which the passes do not
+  record; a co-simulation now has its own first line.
+
+Must-fire: the per-pass steps (dropped on purpose, the test failed), and the walk's run put back
+(skipped on purpose: the walk then read the other run's 0.799 under its own sentences, and the
+test failed).

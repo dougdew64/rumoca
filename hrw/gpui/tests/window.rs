@@ -5339,7 +5339,7 @@ fn tank_scenario(name: &str) -> PathBuf {
 /// UDP with a controller, is `hrw::cosim`'s test.)
 #[test]
 fn a_scenario_is_co_simulated_with_a_growing_plot() {
-    use hrw::cosim::{PassRecord, SimPacingMode};
+    use hrw::cosim::{Pass, SimPacingMode, StepRow};
     let scenario = tank_scenario("cosim");
     let answer = {
         let scenario = scenario.clone();
@@ -5392,19 +5392,20 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
 
     // Each pass carries one solver step covering it, so the step-size and order plots
     // grow with the run.
-    let pass = |n: u64| PassRecord {
+    let pass = |n: u64| Pass {
         pass: n,
         time: 0.1 * n as f64,
         values: vec![
             ("h".to_owned(), 0.5 - 0.001 * n as f64),
             ("q_in".to_owned(), 0.0),
         ],
-        steps: vec![hrw::cosim::MeStepRecord {
-            start_time: 0.1 * (n - 1) as f64,
-            accepted_time: 0.1 * n as f64,
+        steps: vec![StepRow {
+            start: 0.1 * (n - 1) as f64,
+            t: 0.1 * n as f64,
+            h: 0.1,
             order: 1,
         }],
-        ..PassRecord::default()
+        ..Pass::default()
     };
     view.update(cx, |w, cx| {
         w.hear_last(
@@ -5458,5 +5459,193 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         assert!(w.session.can_cosimulate(), "it can be run again");
         assert_eq!(w.session.cosim_passes(), 20, "the passes stay on screen");
     });
+    let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
+}
+
+/// Run a co-simulation in the window `view` to its end: `passes` arrive, then the end.
+fn co_simulate(
+    view: &Entity<HrwWindow>,
+    scenario: &Path,
+    passes: Vec<hrw::cosim::Pass>,
+    cx: &mut VisualTestContext,
+) {
+    let made = passes.len() as u64;
+    click(cx, "button:cosimulate");
+    view.update(cx, |w, cx| {
+        let scenario = scenario.to_path_buf();
+        w.hear_last(FromWorker::CoSimPasses { scenario, passes }, cx);
+    });
+    view.update(cx, |w, cx| {
+        let scenario = scenario.to_path_buf();
+        w.hear_last(
+            FromWorker::CoSimEnded {
+                scenario,
+                result: Ok(made),
+            },
+            cx,
+        );
+    });
+    cx.run_until_parked();
+}
+
+/// **A co-simulation walk is written about the run that ended, and keeps it**
+/// (2026-12-27). With a stand-in for Claude, *Write a walk for the co-simulation* writes a
+/// walk whose numbers are read from that run, the solver's order among them; the walk's
+/// folder keeps the run (`run.json`). After another co-simulation, opening the walk puts
+/// its own run back on the Simulation tab and checks against that. Must-fire: a walk whose
+/// kept run is missing is refused, and so is opening one while a co-simulation runs.
+#[cfg(unix)]
+#[test]
+fn a_co_simulation_walk_is_written_and_keeps_its_run() {
+    use hrw::cosim::{Pass, StepRow};
+    use hrw::walk_writer::Writer;
+    use std::os::unix::fs::PermissionsExt;
+    let scenario = tank_scenario("cosim-walk");
+    let answer = {
+        let scenario = scenario.clone();
+        deep(move || hrw::worker::compile_scenario(&scenario, Vec::new())).expect("no library")
+    };
+    let mut app = app(12);
+    app.executor().allow_parking();
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    view.update(cx, |w, cx| w.open_scenario(scenario.clone(), cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
+    cx.run_until_parked();
+
+    let scratch = std::env::temp_dir().join(format!("hrw-gpui-cosim-walk-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    std::fs::create_dir_all(&scratch).unwrap();
+    let walk = serde_json::json!({
+        "title": "The tank, pass by pass",
+        "stops": [
+            { "stage": "simulation", "plot": { "show": ["h"], "from": "start", "to": "end" },
+              "text": "h is {{at(h, start)}} after the first pass; the solver's order at 0.55 s \
+                       is {{at(solver.order, 0.55)}}." },
+        ],
+    });
+    std::fs::write(scratch.join("walk.json"), walk.to_string()).unwrap();
+    let stand = scratch.join("writer.sh");
+    std::fs::write(
+        &stand,
+        format!(
+            "#!/bin/sh\ncp \"{}/walk.json\" \"$2/walk.json\"\n",
+            scratch.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&stand, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let jobs = scratch.join("bridge");
+    view.update(cx, |w, _| {
+        w.use_walk_writer(Writer::Stand(stand.clone()), jobs.clone())
+    });
+    let notice = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
+    };
+
+    // Each pass one step of order 1 at first, then 2: what the walk's mark reads.
+    let run = |level: f64| -> Vec<Pass> {
+        (1..=10_u64)
+            .map(|n| Pass {
+                pass: n,
+                time: 0.1 * n as f64,
+                values: vec![
+                    ("h".to_owned(), level - 0.001 * n as f64),
+                    ("q_in".to_owned(), 0.0),
+                ],
+                steps: vec![StepRow {
+                    start: 0.1 * (n - 1) as f64,
+                    t: 0.1 * n as f64,
+                    h: 0.1,
+                    order: if n <= 5 { 1 } else { 2 },
+                }],
+                ..Pass::default()
+            })
+            .collect()
+    };
+    click(cx, "tab:Simulation");
+    co_simulate(&view, &scenario, run(0.5), cx);
+    show_walk_column(&view, cx);
+    click(cx, "button:cosim-walk");
+    assert!(notice(cx).contains("in the background"), "{}", notice(cx));
+    until(cx, "the walk", |cx| {
+        view.read_with(cx, |w, _| {
+            matches!(w.walk_state(), Some((WalkState::Ready(_), _)))
+        })
+    });
+    assert!(notice(cx).contains("not proven"), "{}", notice(cx));
+    let prose = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| match w.walk_state() {
+            Some((WalkState::Ready(stops), _)) => stops[0].prose.clone(),
+            other => panic!("not ready: {other:?}"),
+        })
+    };
+    assert!(
+        prose(cx).contains("0.499"),
+        "read from the run: {}",
+        prose(cx)
+    );
+    assert!(prose(cx).contains("order at 0.55 s is 2"), "{}", prose(cx));
+
+    // The walk's folder keeps the run.
+    let store = jobs.join("walks-store").join("plain").join("TankLevel");
+    let folder = std::fs::read_dir(&store)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.to_string_lossy().contains("-cosim-"))
+        .expect("the walk's folder");
+    assert!(folder.join("run.json").is_file(), "the run is kept");
+    let walk_file = folder.join("walk.json");
+
+    // Another co-simulation, with other levels; opening the walk puts its own run back.
+    view.update(cx, |w, cx| w.close_walk(cx));
+    co_simulate(&view, &scenario, run(0.8), cx);
+    view.update(cx, |w, cx| w.open_walk(walk_file.clone(), cx));
+    cx.run_until_parked();
+    assert!(
+        matches!(
+            view.read_with(cx, |w, _| w.walk_state().map(|(s, _)| s.clone())),
+            Some(WalkState::Ready(_))
+        ),
+        "checked against its own run"
+    );
+    assert!(prose(cx).contains("0.499"), "{}", prose(cx));
+    view.read_with(cx, |w, _| {
+        let shown = w.session.finished_cosim().expect("the kept run on screen");
+        assert_eq!(shown.passes[0].values[0].1, 0.499);
+    });
+
+    // Must-fire: opened while a co-simulation runs, it is refused rather than checked
+    // against that run; and with its kept run gone, it is refused.
+    view.update(cx, |w, cx| w.close_walk(cx));
+    click(cx, "button:cosimulate");
+    view.update(cx, |w, cx| w.open_walk(walk_file.clone(), cx));
+    cx.run_until_parked();
+    let state = view.read_with(cx, |w, _| w.walk_state().map(|(s, _)| s.clone()));
+    assert!(
+        matches!(&state, Some(WalkState::Refused(why)) if why.contains("stop it")),
+        "{state:?}"
+    );
+    click(cx, "button:cosim-stop");
+    view.update(cx, |w, cx| {
+        w.hear_last(
+            FromWorker::CoSimEnded {
+                scenario: scenario.clone(),
+                result: Ok(0),
+            },
+            cx,
+        )
+    });
+    view.update(cx, |w, cx| w.close_walk(cx));
+    std::fs::remove_file(folder.join("run.json")).unwrap();
+    view.update(cx, |w, cx| w.open_walk(walk_file.clone(), cx));
+    cx.run_until_parked();
+    let state = view.read_with(cx, |w, _| w.walk_state().map(|(s, _)| s.clone()));
+    assert!(
+        matches!(&state, Some(WalkState::Refused(why)) if why.contains("run.json")),
+        "{state:?}"
+    );
+    let _ = std::fs::remove_dir_all(&scratch);
     let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
 }

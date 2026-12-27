@@ -1618,7 +1618,7 @@ pub enum FromWorker {
     /// Passes of a co-simulation still going ([`ToWorker::CoSimulate`]), in order.
     CoSimPasses {
         scenario: PathBuf,
-        passes: Vec<rumoca_sim::scheduled_sim::executor::PassRecord>,
+        passes: Vec<crate::cosim::Pass>,
     },
     /// A co-simulation ended: how many passes it made, or why it could not run.
     CoSimEnded {

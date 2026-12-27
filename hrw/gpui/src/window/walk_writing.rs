@@ -172,7 +172,141 @@ impl HrwWindow {
         ));
         let saved = source.clone();
         let data = move || compiled.walk_job_data(source.as_deref(), &ran);
-        self.start_writing(job, again, name, data, saved, t_end, writer, checker, cx);
+        self.start_writing(
+            job, again, name, data, saved, t_end, None, writer, checker, cx,
+        );
+    }
+
+    /// **The co-simulation walk's job for the finished co-simulation on screen**, and the
+    /// run it keeps (`hrw::cosim::recording_json`): `None` without a finished compile, or
+    /// while the co-simulation runs or before it has made a pass.
+    fn cosim_walk_job_on_screen(&self) -> Option<(Job, Value)> {
+        let compiled = self
+            .session
+            .compiled
+            .as_ref()
+            .filter(|_| !self.session.compiling)?;
+        let finished = self.session.finished_cosim()?;
+        let recording = finished.recording();
+        let job = compiled.cosim_walk_job(
+            &self.bridge_folder(),
+            self.session.source_text(),
+            &recording,
+            finished.scenario,
+        );
+        Some((job, recording))
+    }
+
+    /// Whether a walk of the co-simulation on screen is being written now.
+    pub fn writing_cosim_walk(&self) -> bool {
+        self.cosim_walk_job_on_screen()
+            .is_some_and(|(job, _)| self.walks_writing.contains(&job.key))
+    }
+
+    /// Whether a walk is written for the co-simulation on screen.
+    pub(super) fn cosim_walk_written(&self) -> bool {
+        self.cosim_walk_job_on_screen()
+            .is_some_and(|(job, _)| job.done())
+    }
+
+    /// **Write a walk of the co-simulation on screen** (2026-12-27), once it has ended, or
+    /// open the one written for it before. The walk keeps the run (`Job::keep_recording`),
+    /// since a co-simulation cannot be run again to the same result.
+    pub fn write_cosim_walk(&mut self, again: bool, cx: &mut Context<Self>) {
+        cx.notify();
+        let Some(compiled) = self
+            .session
+            .compiled
+            .clone()
+            .filter(|c| !self.session.compiling && c.model.is_some())
+        else {
+            self.notice = Some(
+                "Nothing to walk through: open a scenario and let it finish compiling".to_owned(),
+            );
+            return;
+        };
+        let name = compiled.name();
+        let Some((job, recording)) = self.cosim_walk_job_on_screen() else {
+            self.notice = Some(if self.session.cosim_running() {
+                "Stop the co-simulation first: a walk is about a run that has ended".to_owned()
+            } else {
+                format!("No walk: {name} has no co-simulation with passes to walk through")
+            });
+            return;
+        };
+        if job.done() && !again {
+            self.open_walk(job.walk_file(), cx);
+            self.notice = Some(format!(
+                "The walk written earlier for this co-simulation. {}",
+                written_note(&job.walk_file())
+            ));
+            return;
+        }
+        if self.walks_writing.contains(&job.key) {
+            self.notice = Some(format!(
+                "A walk for {name}\u{2019}s co-simulation is being written; it opens here when \
+                 ready"
+            ));
+            return;
+        }
+        let found = match self.walk_writer.clone() {
+            Some((writer, _)) => Ok(writer),
+            None => walk_writer::find_writer(),
+        };
+        let (writer, checker) = match (found, std::env::current_exe()) {
+            (Ok(writer), Ok(exe)) => (writer, exe),
+            (Err(problem), _) => {
+                self.notice = Some(problem);
+                return;
+            }
+            (_, Err(problem)) => {
+                self.notice = Some(format!(
+                    "No walk: this program cannot find itself: {problem}"
+                ));
+                return;
+            }
+        };
+        let Some(finished) = self.session.finished_cosim() else {
+            return;
+        };
+        let scenario = finished.scenario.to_path_buf();
+        let pacing = finished.pacing;
+        let passes = finished.passes.to_vec();
+        let ended = finished.ended.clone();
+        let t_end = passes.last().map_or(0.0, |pass| pass.time);
+        hrw::diagnostics::record_action("write-cosim-walk", name.clone());
+        self.notice = Some(format!(
+            "Claude is writing a walk about {name}\u{2019}s co-simulation, {} passes to t = \
+             {t_end:.3} s, in the background. It takes a few minutes and opens here when \
+             ready.{}",
+            passes.len(),
+            if again { REPLACES } else { "" }
+        ));
+        let source = compiled
+            .page_source(self.session.source_text())
+            .map(str::to_owned);
+        let saved = source.clone();
+        let data = move || {
+            let run = hrw::compiled::CoSimRun {
+                scenario: &scenario,
+                pacing,
+                passes: &passes,
+                ended: &ended,
+            };
+            compiled.cosim_walk_job_data(source.as_deref(), &run)
+        };
+        self.start_writing(
+            job,
+            again,
+            name,
+            data,
+            saved,
+            t_end,
+            Some(recording),
+            writer,
+            checker,
+            cx,
+        );
     }
 
     /// **Write a model walk of the model on screen** (2026-12-23), or open the one written
@@ -270,7 +404,9 @@ impl HrwWindow {
             .map(str::to_owned);
         let saved = source.clone();
         let data = move || compiled.model_walk_data(source.as_deref());
-        self.start_writing(job, again, name, data, saved, 0.0, writer, checker, cx);
+        self.start_writing(
+            job, again, name, data, saved, 0.0, None, writer, checker, cx,
+        );
     }
 
     /// The job of a walk about the compile on screen, of `kind`: `None` without a finished
@@ -286,7 +422,7 @@ impl HrwWindow {
         match kind {
             WalkKind::Model => Some(compiled.model_walk_job(&bridge, text)),
             WalkKind::Stage(stage) => Some(compiled.stage_walk_job(&bridge, text, stage)),
-            WalkKind::Simulation => None,
+            WalkKind::Simulation | WalkKind::CoSimulation => None,
         }
     }
 
@@ -321,6 +457,7 @@ impl HrwWindow {
         data: impl FnOnce() -> Value + Send + 'static,
         source: Option<String>,
         t_end: f64,
+        recording: Option<Value>,
         writer: walk_writer::Writer,
         checker: PathBuf,
         cx: &mut Context<Self>,
@@ -340,6 +477,10 @@ impl HrwWindow {
             // the old walk and its questions to a rewrite (which revises it), write and
             // publish, and put a rewrite in place (which uses up the questions it answered).
             let mut written = into.prepare(&data, source.as_deref(), t_end);
+            // A co-simulation walk keeps the run it is about.
+            if let (Some(recording), Ok(())) = (&recording, &written) {
+                written = into.keep_recording(recording);
+            }
             if again && written.is_ok() {
                 written = thread_job.carry_forward(&into);
             }
@@ -382,6 +523,9 @@ impl HrwWindow {
         match written {
             Ok(file) => {
                 let on_screen = self.walk_job_on_screen().is_some_and(|j| j.key == job.key)
+                    || self
+                        .cosim_walk_job_on_screen()
+                        .is_some_and(|(j, _)| j.key == job.key)
                     || self
                         .compile_walk_job_on_screen(job.kind)
                         .is_some_and(|j| j.key == job.key);

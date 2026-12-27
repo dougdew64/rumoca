@@ -177,7 +177,10 @@ scenario's schema and trace paths now resolve against its folder, like its model
   shared Rust, drawn by the window, Decision 24). The run happens on the worker thread, never the
   window's.
 - **Later surfaces:** the report of a co-simulation run, and a walk of it (the walk writer reads
-  the passes). Neither comes first.
+  the passes). Neither comes first. **The walk is built (2026-12-27; `DECISIONS.md`, *A
+  co-simulation's solver steps, and a walk that keeps its run*)**: *Write a walk for the
+  co-simulation* beside the controls, once a run has stopped; the walk keeps its run
+  (`run.json`) and puts it back when opened. A report of a co-simulation run is not built.
 
 **Step 3 is done** (2026-12-26; `DECISIONS.md`, *The window runs a scenario's co-simulation*).
 `hrw::cosim` runs the scenario through `run_hosted` with HRW as host (`cosim::run`), batches the

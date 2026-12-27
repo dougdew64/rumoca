@@ -154,12 +154,35 @@ pub struct Session {
     pub cosim_updated: bool,
 }
 
+/// **A finished co-simulation on screen** ([`Session::finished_cosim`]), borrowed.
+pub struct FinishedCoSim<'a> {
+    pub scenario: &'a std::path::Path,
+    pub pacing: hrw::cosim::SimPacingMode,
+    pub passes: &'a [hrw::cosim::Pass],
+    pub ended: &'a Result<u64, String>,
+}
+
+impl FinishedCoSim<'_> {
+    /// What a walk of it keeps (`hrw::cosim::recording_json`), the scenario by file name.
+    pub fn recording(&self) -> serde_json::Value {
+        let name = self
+            .scenario
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        hrw::cosim::recording_json(&name, self.pacing, self.passes, self.ended)
+    }
+}
+
 /// A co-simulation the window started: what stops it, and what it has sent so far.
 struct CoSim {
-    /// The number of the request that started it; its passes and its end carry it.
-    request: u64,
+    /// The number of the request that started it; its passes and its end carry it. A
+    /// run put back from a walk's recording has none ([`Session::show_recorded_cosim`]).
+    request: Option<u64>,
+    /// The pacing it ran with, which the chooser may since have changed.
+    pacing: hrw::cosim::SimPacingMode,
     stop: Arc<std::sync::atomic::AtomicBool>,
-    passes: Vec<hrw::cosim::PassRecord>,
+    passes: Vec<hrw::cosim::Pass>,
     /// How it ended, once it has.
     ended: Option<Result<u64, String>>,
 }
@@ -338,7 +361,8 @@ impl Session {
             stop: Arc::clone(&stop),
         });
         self.cosim = Some(CoSim {
-            request,
+            request: Some(request),
+            pacing: self.pacing,
             stop,
             passes: Vec::new(),
             ended: None,
@@ -361,6 +385,48 @@ impl Session {
     /// How many passes the co-simulation on screen has made.
     pub fn cosim_passes(&self) -> usize {
         self.cosim.as_ref().map_or(0, |c| c.passes.len())
+    }
+
+    /// **The co-simulation on screen, once it has ended with passes**: what a walk of it
+    /// keeps (`hrw::cosim::recording_json`). `None` while it runs, and before it has made
+    /// a pass.
+    pub fn finished_cosim(&self) -> Option<FinishedCoSim<'_>> {
+        let cosim = self.cosim.as_ref()?;
+        let ended = cosim.ended.as_ref()?;
+        let scenario = self.scenario.as_deref()?;
+        (!cosim.passes.is_empty()).then_some(FinishedCoSim {
+            scenario,
+            pacing: cosim.pacing,
+            passes: &cosim.passes,
+            ended,
+        })
+    }
+
+    /// **Put a recorded co-simulation on screen**: the run a co-simulation walk kept
+    /// (`hrw::walk_writer::RECORDING`), shown as the run it was, ended. Refused while a
+    /// co-simulation is going, which it would replace.
+    pub fn show_recorded_cosim(
+        &mut self,
+        pacing: hrw::cosim::SimPacingMode,
+        passes: Vec<hrw::cosim::Pass>,
+        ended: Result<u64, String>,
+    ) -> Result<(), String> {
+        if self.cosim_running() {
+            return Err(
+                "A co-simulation is running: stop it to see the run this walk is about".to_owned(),
+            );
+        }
+        self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(&passes, Some(&ended))));
+        self.ran = None;
+        self.cosim = Some(CoSim {
+            request: None,
+            pacing,
+            stop: Arc::new(std::sync::atomic::AtomicBool::new(true)),
+            passes,
+            ended: Some(ended),
+        });
+        self.cosim_updated = true;
+        Ok(())
     }
 
     /// The model the reader chose in this file, if the choice was made for it.
@@ -575,7 +641,7 @@ impl Session {
             // A co-simulation's passes and its end, matched by the request that started
             // it: one from before the model was opened again is not this one.
             FromWorker::CoSimPasses { passes, .. } => {
-                if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == request) {
+                if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == Some(request)) {
                     cosim.passes.extend(passes);
                     self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
                         &cosim.passes,
@@ -585,7 +651,7 @@ impl Session {
                 }
             }
             FromWorker::CoSimEnded { result, .. } => {
-                if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == request) {
+                if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == Some(request)) {
                     cosim.ended = Some(result);
                     self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
                         &cosim.passes,

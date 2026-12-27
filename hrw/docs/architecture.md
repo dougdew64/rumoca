@@ -237,7 +237,7 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**88 modules, 91,939 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**88 modules, 92,494 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -248,7 +248,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
 | `context_hook.rs` | 2,126 |
-| `walk_writer.rs` | 1,800 |
+| `walk_writer.rs` | 1,967 |
 | `equation_sheet.rs` | 1,799 |
 | `diagnostics.rs` | 1,559 |
 | `stage_summaries.rs` | 1,546 |
@@ -273,6 +273,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `diagram.rs` | 826 |
 | `tarjan_anim.rs` | 814 |
 | `identifier_index.rs` | 809 |
+| `cosim.rs` | 793 |
 | `spyplot.rs` | 786 |
 | `reduction_anim.rs` | 768 |
 | `pantelides_ladder.rs` | 740 |
@@ -286,18 +287,17 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `modelica_lex.rs` | 595 |
 | `project.rs` | 568 |
 | `promote.rs` | 558 |
+| `compiled.rs` | 552 |
 | `report_plot.rs` | 536 |
 | `simplify_view.rs` | 536 |
 | `source_tokens.rs` | 525 |
 | `finding.rs` | 524 |
 | `source_view.rs` | 522 |
 | `pre_lowering_anim.rs` | 518 |
-| `compiled.rs` | 501 |
 | `instance_tree.rs` | 480 |
 | `stage_view.rs` | 470 |
 | `index_reduction_view.rs` | 468 |
 | `variable_browser.rs` | 468 |
-| `cosim.rs` | 456 |
 | `sweep_watchdog.rs` | 430 |
 | `live_debug.rs` | 395 |
 | `report_replay.rs` | 393 |
@@ -329,5 +329,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **91,939** |
+| **total** | **92,494** |
 <!-- END GENERATED module-sizes -->

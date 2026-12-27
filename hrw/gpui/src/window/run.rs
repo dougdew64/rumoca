@@ -141,6 +141,8 @@ impl HrwWindow {
                 weak(format!("{} passes", self.session.cosim_passes()))
                     .debug_selector(|| "cosim-passes".into())
             }))
+            // The co-simulation's walk is asked for beside the run it will be about.
+            .child(self.cosim_walk_bar(cx).flex_none())
             .into_any_element()
     }
 

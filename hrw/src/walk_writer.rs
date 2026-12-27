@@ -53,6 +53,10 @@ use crate::compile_report::{ProseForm, check_walk, read_walk};
 /// The folder under `.hrw-bridge/walks/` that written walks' job folders live in.
 pub const WRITTEN: &str = "written";
 
+/// **The run a co-simulation walk is about**, kept in its folders
+/// (`cosim::recording_json`; [`Job::keep_recording`], [`written_recording`]).
+pub const RECORDING: &str = "run.json";
+
 /// The walk a rewrite revises, copied into the rewrite's job folder ([`Job::carry_forward`]).
 pub const PREVIOUS: &str = "walk.previous.json";
 
@@ -143,6 +147,10 @@ pub enum WalkKind {
     /// Rumoca code that produced it (`hrw://src`). Started from the stage's Summary, whose
     /// narrative is its outline. Needs no run. Parse's first.
     Stage(crate::worker::StageKind),
+    /// **What happened in one co-simulation run** (2026-12-27): the plant, the controller's
+    /// commands, and the solver between them, pass by pass. The run cannot be made again
+    /// to the same result, so the walk keeps it ([`RECORDING`]).
+    CoSimulation,
 }
 
 impl WalkKind {
@@ -152,6 +160,7 @@ impl WalkKind {
             WalkKind::Simulation => "simulation".to_owned(),
             WalkKind::Model => "model".to_owned(),
             WalkKind::Stage(stage) => format!("stage:{}", stage.notebook_key()),
+            WalkKind::CoSimulation => "cosimulation".to_owned(),
         }
     }
 
@@ -161,6 +170,7 @@ impl WalkKind {
     pub fn label(self) -> &'static str {
         match self {
             WalkKind::Simulation => "Run",
+            WalkKind::CoSimulation => "Co-simulation",
             WalkKind::Model => "Model",
             WalkKind::Stage(stage) => stage.name(),
         }
@@ -168,12 +178,15 @@ impl WalkKind {
 
     /// Whether a walk of this kind is about the compile alone, and so needs no run.
     pub fn about_the_compile(self) -> bool {
-        !matches!(self, WalkKind::Simulation)
+        !matches!(self, WalkKind::Simulation | WalkKind::CoSimulation)
     }
 
     fn from_word(word: &str) -> Self {
         if word == "model" {
             return WalkKind::Model;
+        }
+        if word == "cosimulation" {
+            return WalkKind::CoSimulation;
         }
         let stage = word.strip_prefix("stage:").and_then(|key| {
             crate::worker::StageKind::ALL
@@ -192,6 +205,7 @@ impl WalkKind {
             WalkKind::Model => 0,
             WalkKind::Stage(_) => 1,
             WalkKind::Simulation => 2,
+            WalkKind::CoSimulation => 3,
         }
     }
 }
@@ -212,6 +226,9 @@ pub struct Job {
     /// The fingerprint of the compile unit's other files ([`unit_key`]), when the compile
     /// recorded them: saved in `job.json`, so [`fit`] can tell an edit to a neighbour.
     pub unit_key: Option<String>,
+    /// For a co-simulation walk, the scenario the run was made from: the writer may read
+    /// its folder, where the controller's source is.
+    pub scenario: Option<PathBuf>,
 }
 
 impl Job {
@@ -236,6 +253,7 @@ impl Job {
             kind: WalkKind::Simulation,
             store_root: walks_store(bridge),
             unit_key: None,
+            scenario: None,
         }
     }
 
@@ -255,6 +273,7 @@ impl Job {
             kind: WalkKind::Model,
             store_root: walks_store(bridge),
             unit_key: None,
+            scenario: None,
         }
     }
 
@@ -285,7 +304,53 @@ impl Job {
             kind: WalkKind::Stage(stage),
             store_root: walks_store(bridge),
             unit_key: None,
+            scenario: None,
         }
+    }
+
+    /// **The job for a co-simulation walk** (2026-12-27): keyed by the model's name and
+    /// text and the run it keeps (`recording`, `cosim::recording_json`), since no two
+    /// co-simulation runs need be alike, in `written/<Model>-cosim-<key>/`.
+    pub fn cosimulation(
+        bridge: &Path,
+        model: &str,
+        source_text: Option<&str>,
+        recording: &serde_json::Value,
+    ) -> Self {
+        let key = fnv(&[
+            format!("{model}\u{0}cosimulation").as_bytes(),
+            source_text.unwrap_or_default().as_bytes(),
+            fingerprint(&recording.to_string()).as_bytes(),
+        ]);
+        let dir = bridge
+            .join("walks")
+            .join(WRITTEN)
+            .join(format!("{model}-cosim-{key}"));
+        Self {
+            model: model.to_owned(),
+            key,
+            dir,
+            model_file: None,
+            kind: WalkKind::CoSimulation,
+            store_root: walks_store(bridge),
+            unit_key: None,
+            scenario: None,
+        }
+    }
+
+    /// The same job, about a run of the scenario in `file`.
+    pub fn of_scenario(mut self, file: &Path) -> Self {
+        self.scenario = Some(file.to_path_buf());
+        self
+    }
+
+    /// **Keep the run a co-simulation walk is about** in the job folder, as [`RECORDING`]:
+    /// published with the walk, and put back on the Simulation tab when it opens. Call it
+    /// after [`Job::prepare`], which empties the folder.
+    pub fn keep_recording(&self, recording: &serde_json::Value) -> Result<(), String> {
+        let file = self.dir.join(RECORDING);
+        std::fs::write(&file, recording.to_string())
+            .map_err(|e| format!("write {}: {e}", file.display()))
     }
 
     /// The same job, for the model in `file`.
@@ -336,6 +401,7 @@ impl Job {
                 format!("{}-{}-{}", self.model, stage.notebook_key(), self.key)
             }
             WalkKind::Simulation => format!("{}-{}", self.model, self.key),
+            WalkKind::CoSimulation => format!("{}-cosim-{}", self.model, self.key),
         };
         self.store_root.join(project).join(&self.model).join(name)
     }
@@ -360,7 +426,7 @@ impl Job {
             std::fs::remove_dir_all(&to).map_err(|e| format!("clear {}: {e}", to.display()))?;
         }
         std::fs::create_dir_all(&to).map_err(|e| format!("create {}: {e}", to.display()))?;
-        for name in ["walk.json", "source.mo", "done.json", USAGE_FILE] {
+        for name in ["walk.json", "source.mo", "done.json", USAGE_FILE, RECORDING] {
             let from = self.dir.join(name);
             if from.is_file() {
                 std::fs::copy(&from, to.join(name)).map_err(|e| format!("publish {name}: {e}"))?;
@@ -471,6 +537,7 @@ impl Job {
             "model_file": self.model_file,
             "project": self.project(),
             "unit_key": self.unit_key,
+            "scenario": self.scenario,
         });
         write(
             "job.json",
@@ -676,6 +743,22 @@ pub fn written_run_t_end(walk_file: &Path) -> Option<f64> {
     serde_json::from_str::<serde_json::Value>(&job).ok()?["t_end"].as_f64()
 }
 
+/// **The run a co-simulation walk kept** ([`RECORDING`]), read from beside its file:
+/// `None` for any other walk, and `Err` for a recording that does not read.
+pub fn written_recording(walk_file: &Path) -> Option<Result<serde_json::Value, String>> {
+    if walk_kind(walk_file)? != WalkKind::CoSimulation {
+        return None;
+    }
+    let file = walk_file.parent()?.join(RECORDING);
+    Some(
+        std::fs::read_to_string(&file)
+            .map_err(|e| format!("read {}: {e}", file.display()))
+            .and_then(|text| {
+                serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))
+            }),
+    )
+}
+
 /// What the window says above a run's walk opened on a run with another stop time: its
 /// numbers are read from the run on screen, its sentences describe the other.
 pub fn other_run_warning(written_for: f64, on_screen: f64) -> String {
@@ -815,6 +898,21 @@ impl Pass {
                 stage = stage.name(),
                 key = stage.notebook_key(),
             ),
+            (Pass::Write, WalkKind::CoSimulation) => format!(
+                "Write a co-simulation walk for the run in the job folder {dir}, following \
+                 {guide} (read it first, all of it, and its section *Co-simulation walks* \
+                 most closely).{scenario}{project}{previous} Write the walk to \
+                 {dir}/walk.json and run `{check}` until it passes. Change no other file. \
+                 End with one line saying what the walk is about.",
+                scenario = match &job.scenario {
+                    Some(file) => format!(
+                        " The run was made from the scenario {}; you may read its folder, \
+                         where the controller's source is.",
+                        file.display()
+                    ),
+                    None => String::new(),
+                },
+            ),
             (Pass::Write, WalkKind::Simulation) => format!(
                 "Write a walk-through for the run in the job folder {dir}, following {guide} \
                  (read it first, all of it).{project}{previous} Write the walk to \
@@ -874,6 +972,12 @@ impl Pass {
                     && !project.starts_with(repo)
                 {
                     command.arg(project);
+                }
+                // A co-simulation's scenario folder, where the controller's source is.
+                if let Some(folder) = job.scenario.as_deref().and_then(Path::parent)
+                    && !folder.starts_with(repo)
+                {
+                    command.arg(folder);
                 }
                 command
                     .arg("--strict-mcp-config")
@@ -951,6 +1055,7 @@ impl Job {
             kind: WalkKind::from_word(job["kind"].as_str().unwrap_or_default()),
             store_root: walks_store(bridge),
             unit_key: job["unit_key"].as_str().map(str::to_owned),
+            scenario: job["scenario"].as_str().map(PathBuf::from),
         })
     }
 }
@@ -1114,6 +1219,67 @@ mod tests {
             key("ab", Some("c"), 1.0, None),
             key("a", Some("bc"), 1.0, None)
         );
+    }
+
+    /// **A co-simulation walk is keyed by the run it keeps, and keeps it** (2026-12-27):
+    /// two runs of one model get two walks; the run is published with the walk, read back
+    /// from beside it, and the chooser lists the walk as *Co-simulation*. No other kind of
+    /// walk reads a kept run.
+    #[test]
+    fn a_co_simulation_walk_keeps_the_run_it_is_about() {
+        let bridge = std::env::temp_dir().join(format!("hrw-walk-cosim-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&bridge);
+        let text = Some("model Tank end Tank;");
+        let run = |level: f64| serde_json::json!({ "format": "x", "passes": [{ "h": level }] });
+        let job = Job::cosimulation(&bridge, "Tank", text, &run(0.5))
+            .of_scenario(Path::new("/plants/tank/rumoca-scenario.toml"));
+        assert_ne!(
+            job.key,
+            Job::cosimulation(&bridge, "Tank", text, &run(0.8)).key,
+            "another run, another walk"
+        );
+        assert_ne!(job.key, Job::new(&bridge, "Tank", text, 0.0, None).key);
+        assert!(
+            job.store_dir()
+                .ends_with(format!("Tank/Tank-cosim-{}", job.key))
+        );
+
+        job.prepare(&serde_json::json!({}), text, 1.0).unwrap();
+        job.keep_recording(&run(0.5)).unwrap();
+        let prepared: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(job.dir.join("job.json")).unwrap())
+                .unwrap();
+        assert_eq!(prepared["kind"], "cosimulation");
+        assert_eq!(prepared["scenario"], "/plants/tank/rumoca-scenario.toml");
+        std::fs::write(job.work_walk(), r#"{"title": "T", "stops": []}"#).unwrap();
+        std::fs::write(job.dir.join("done.json"), "{}").unwrap();
+        let file = job.publish().unwrap();
+
+        let kept = written_recording(&file)
+            .expect("a co-simulation walk")
+            .unwrap();
+        assert_eq!(kept, run(0.5));
+        assert_eq!(walk_kind(&file), Some(WalkKind::CoSimulation));
+        assert_eq!(
+            written_run_t_end(&file),
+            None,
+            "it names no stop time to run to"
+        );
+        let listed = written_walks(&bridge, "Tank", text, None);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].kind.label(), "Co-simulation");
+        assert_eq!(
+            Job::from_dir(&bridge, &job.dir).unwrap().scenario,
+            job.scenario
+        );
+
+        // A run's walk keeps no run.
+        let other = Job::new(&bridge, "Tank", text, 1.0, None);
+        other.prepare(&serde_json::json!({}), text, 1.0).unwrap();
+        std::fs::write(other.work_walk(), r#"{"title": "R", "stops": []}"#).unwrap();
+        let other_file = other.publish().unwrap();
+        assert!(written_recording(&other_file).is_none());
+        let _ = std::fs::remove_dir_all(&bridge);
     }
 
     /// **A written walk knows its model and the text it was written from**, so the window
@@ -1496,6 +1662,7 @@ mod tests {
             kind: WalkKind::Simulation,
             store_root: walks_store(Path::new(crate::bridge::BRIDGE_DIR)),
             unit_key: None,
+            scenario: None,
         };
         let checker = Path::new(env!("CARGO_MANIFEST_DIR")).join("gpui/target/debug/hrw-gpui");
         let writer = find_writer().expect("a writer");
