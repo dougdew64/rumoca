@@ -8417,3 +8417,35 @@ every finding checked before it was fixed, and the open items re-read.
   rows in `docs/README.md`, Decision 6's present-tense *"during the move"*, and the tank walk's
   sentence that Rumoca's pass record does not report input events, which this sweep made false.
 
+
+## 2026-12-27 — Three folders renamed, and "specimen" renamed by meaning
+
+Doug: *"We have an "examples" directory, a "practice" directory and a "specimens" directory …
+It's an unusual name for a project like this."* Four commits: the headless tools moved from
+`examples/` to `tools/` (still Cargo examples, listed in `Cargo.toml`), `practice/` became
+`examples/`, `specimens/` became `test-models/` with the notebook and scratch folder, and then the
+word itself.
+
+- **"Specimen" meant three things, so it was renamed by meaning, not replaced.** The curated
+  corpus is **test models**; the file a compile was given is the **opened file** in prose and
+  `compile_file`, `simulate_file`, `register_file`, `Focus::File` in code (HRW already said
+  `Asked::File`); the model loaded by name or on screen is the **model**; Claude's throwaway ones
+  are **scratch models** (`.hrw-bridge/scratch-models/`). A blanket "test model" would have
+  written a new falsehood: `compile_specimen` compiled `Night.mo` as readily as `RcCircuit.mo`.
+- **Published keys changed with their readers**: focus `kind`/`file` (was `"specimen"`), the
+  breakpoint request's `model` (the extension, rebuilt), the screenshot result's `model`,
+  `session.json`'s `opened` and `left_tab`, the trace manifests' `file`/`file_fnv1a`.
+- **Kept as they were**: the charter's word (*specimen systems*, §4.1, §4.3; amended only by
+  Doug), this file, the run log, quotations of Doug and of old messages, names of things since
+  deleted (`docs/specimen-ladder.md`, `App::specimen_tree_options`, "Specimen mode"), and the
+  test models' own `.mo` comments, whose bytes the committed traces record (changing them would
+  mean regenerating 25 traces for wording alone).
+- **The traces had to be regenerated, and the first commit should have done it.** Rumoca's source
+  id is a hash of the file's workspace-relative path, so moving `specimens/` changed every
+  `source` id the traces record; rewriting the path strings (commit `4959e78ca`) left the hashes
+  stale, and its gate did not run the notebook check. Regenerated here; only ids moved.
+- **Found while regenerating: a release build records fewer failed state-selection attempts.**
+  `Drivetrain`'s Structural trace lists 15 `DirectCandidate` attempts from a debug build and 12
+  from a release build, deterministically, at `ee6089e2d` and today alike (GearWithBrake: 23 in
+  debug); the outcome is the same. The traces follow the documented debug procedure. Cause not
+  investigated: it is reproduced but not yet shown to be a defect, so it is not an upstream issue.

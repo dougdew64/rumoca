@@ -1,6 +1,6 @@
 //! End-to-end verification of the dependency-loading path, mirroring the
 //! worker: load the staged reference MSL 4.1.0 as source roots, then resolve a
-//! specimen that references MSL. The proof the `Modelica.*` references resolved is
+//! test model that references MSL. The proof the `Modelica.*` references resolved is
 //! that **no diagnostic reports anything unresolved** — an unloaded library would
 //! yield "unresolved type reference" errors.
 //!
@@ -40,11 +40,11 @@ fn session_with_msl() -> Session {
     session
 }
 
-/// The arc-1 specimen in MSL form (a System-Modeler-export shape) must resolve.
+/// The arc-1 test model in MSL form (a System-Modeler-export shape) must resolve.
 #[test]
-fn rotational_inertia_specimen_resolves_against_msl() {
+fn rotational_inertia_test_model_resolves_against_msl() {
     let path = hrw::manifest_path!("test-models", "RotationalInertia.mo");
-    let source = std::fs::read_to_string(path).expect("read specimen");
+    let source = std::fs::read_to_string(path).expect("read test model");
 
     let mut session = session_with_msl();
     let uri = path.to_string();
@@ -68,20 +68,20 @@ fn rotational_inertia_specimen_resolves_against_msl() {
         .strict_compile_resolved()
         .unwrap_or_else(|e| panic!("the library could not be resolved at all:\n{e:#}"));
 
-    // **Scoped to the packages this specimen uses, since v0.10.4 — the library-wide
+    // **Scoped to the packages this test model uses, since v0.10.4 — the library-wide
     // form was measuring the wrong unit.**
     //
     // It asserted *zero* "unresolved" diagnostics anywhere in the resolved library.
-    // v0.10.4 surfaces three the specimen cannot possibly cause —
+    // v0.10.4 surfaces three the test model cannot possibly cause —
     // `Medium.density_pTX`, `Medium.p_default`, `Medium.T_default` — which are
     // `Modelica.Media`/`Fluid` members of an un-redeclared `replaceable package
     // Medium`, with nothing to bind to until a medium is supplied.
     // `RotationalInertia.mo` contains the string `Medium` zero times.
     //
-    // So the old assertion failed on a library the specimen resolved against
+    // So the old assertion failed on a library the test model resolved against
     // perfectly. The discriminating property this test's header always claimed —
     // *"an unresolved reference means the MSL did not load"* — is about the
-    // specimen's own references, and those live in exactly two packages.
+    // test model's own references, and those live in exactly two packages.
     //
     // **Not scoped by file**, because `Label` carries only a `Span` and a span needs
     // the right source map to name a file; `docs/tech-debt.md` records four sites that
@@ -95,7 +95,7 @@ fn rotational_inertia_specimen_resolves_against_msl() {
         .collect();
     assert!(
         unresolved.is_empty(),
-        "an unresolved reference in a package this specimen uses means the MSL did not \
+        "an unresolved reference in a package this test model uses means the MSL did not \
          load, which is what this test exists to catch:\n  {}",
         unresolved.join("\n  "),
     );
@@ -122,9 +122,9 @@ fn rotational_inertia_specimen_resolves_against_msl() {
 /// Negative control: with NO libraries loaded, the same MSL references must
 /// fail to resolve — proving the source roots are what makes resolution work.
 #[test]
-fn same_specimen_fails_without_libraries() {
+fn same_test_model_fails_without_libraries() {
     let path = hrw::manifest_path!("test-models", "RotationalInertia.mo");
-    let source = std::fs::read_to_string(path).expect("read specimen");
+    let source = std::fs::read_to_string(path).expect("read test model");
 
     let mut session = Session::new(SessionConfig::default());
     let uri = path.to_string();

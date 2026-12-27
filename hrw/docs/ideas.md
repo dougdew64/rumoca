@@ -37,7 +37,7 @@ arc depends on them, and settled decisions live in [`DECISIONS.md`](../DECISIONS
 current work in [`CLAUDE.md`](../CLAUDE.md). Promote an item here into an arc /
 decision when it's picked up.
 
-## 5. Four-bar linkage specimen + un-park the planar mechanics library (Arc 4 deferred)
+## 5. Four-bar linkage test model + un-park the planar mechanics library (Arc 4 deferred)
 
 > ### ⟶ THIS IS THE SAME ITEM AS `#83`, AND IT IS NOW ROBOTICS-CRITICAL — 2026-08-22
 >
@@ -48,7 +48,7 @@ decision when it's picked up.
 > **And it stopped being a pedagogical nicety.** Doug begins a robotics master's at Purdue the Monday
 > after 2026-08-22, and is learning Rumoca in support of it
 > ([`working-with-doug.md`](working-with-doug.md)). **A closed kinematic loop is a holonomic
-> constraint, which is a high-index DAE** — so the four-bar is not one specimen among many, it is
+> constraint, which is a high-index DAE** — so the four-bar is not one test model among many, it is
 > the representative of the class his degree is about, with `CartesianPendulum` as its minimal case.
 >
 > **✅ THE SYSTEM MODELER ADJUDICATION IS DONE — 2026-08-22, and it answers BOTH items.** This entry
@@ -62,7 +62,7 @@ decision when it's picked up.
 > whether that was a reasonable thing to ask for**, and the four-bar is therefore parked on a known
 > gap rather than on an open question.
 
-Captured 2026-07-20 (Doug + finding). The charter's Arc-4 specimen is a four-bar / parallelogram
+Captured 2026-07-20 (Doug + finding). The charter's Arc-4 test model is a four-bar / parallelogram
 linkage (nonlinear loop-closure → index-3). It is **deferred**: Rumoca's Rust-path index reduction at
 pin 8cdc7419 does not reduce nonlinear holonomic constraints (`x²+y²=L²`) — verified on the barest
 Cartesian pendulum, not a library bug (see DECISIONS.md). The hand-built planar mechanics library
@@ -262,7 +262,7 @@ simulation, using the actual Rumoca codebase as the teaching material.
   textbook exercises — they are algorithms running on real Modelica models, with
   observable inputs and outputs in HRW's views. A guided exploration ties
   coursework to working code: "here is the concept, here is the Rumoca function
-  that implements it, here is the specimen that exercises it, here is what HRW
+  that implements it, here is the test model that exercises it, here is what HRW
   shows you."
 - **Initial focus (Fall 2026): linear algebra.** Candidate explorations:
   - The incidence matrix as a bipartite adjacency matrix — structural rank,
@@ -277,7 +277,7 @@ simulation, using the actual Rumoca codebase as the teaching material.
   - Initialization as a (possibly overdetermined) linear/nonlinear system at t=0
 - **Later topics:** differential equations (ODE/DAE theory, BDF methods, stability,
   stiffness), numerical methods (step-size control, error estimation, event
-  detection), and control theory (transfer functions, state-space, the specimens
+  detection), and control theory (transfer functions, state-space, the test models
   as control-system models).
 - **Shape (to figure out):** the right delivery format — could be structured
   `docs/explorations/` walkthroughs, could be interactive sessions using HRW's
@@ -370,13 +370,13 @@ the near-term curriculum should not treat solve lowering as the finish line. Rec
 ### ⚠ EVERYTHING ABOVE IS READ FROM SOURCE, NOT RUN — verify before building on it
 
 **Claude has not executed any of the four inspectors**, has not checked whether they work on this
-repository's specimens, and has not seen the JSON shape `--format json` emits. The claims above come
+repository's test models, and has not seen the JSON shape `--format json` emits. The claims above come
 from reading `cli.rs`, `jacobian.rs` and their doc comments.
 
 **That is a lead, not a fact** (`docs/provenance.md`), and it is exactly the footing this project
 has twice had to lift things off. **Before any of it becomes a lab or a pane: run it, compare
 against a real compile, and find out where it disagrees with what is written here.** The specific
-claims most worth distrusting are that the inspectors accept our specimens at all, and that the
+claims most worth distrusting are that the inspectors accept our test models at all, and that the
 names in `JacobianReport` match the names HRW's other panes use — the second is an *identity* claim,
 and this repository does not settle those by reading.
 
@@ -390,7 +390,7 @@ this item already names, and it is the one a reader must have before any of it c
 - **A system can have full structural rank and still be numerically singular**, because the nonzeros
   happen to cancel.
 
-**The specimen pair for it already exists and is named below**: `ProportionalLoop` against
+**The test model pair for it already exists and is named below**: `ProportionalLoop` against
 `NonlinearLoop` — same incidence, different conditioning. **Same picture, different content** is a
 teachable step from what he already knows, which is what makes it fit the bar rather than requiring
 new machinery.
@@ -416,7 +416,7 @@ and report its conditioning.
 - **Rumoca entry point:** `build_solver_sparsity_triplets` (public) gives the
   Jacobian sparsity in solver-column order. The actual numerical Jacobian comes
   from diffsol during simulation — may require instrumentation.
-- **Specimens:** ProportionalLoop (well-conditioned linear loop) vs NonlinearLoop
+- **Test models:** ProportionalLoop (well-conditioned linear loop) vs NonlinearLoop
   (same structure, different conditioning) — same incidence, different Jacobian.
 
 ## 18. BDF step-size and order control visualization
@@ -530,12 +530,12 @@ is about readiness, not value.
 
 **How we will know when to revisit — measure it, do not estimate it.** What is
 known today is narrow: `worker_simulate_runs_bouncing_ball` and
-`single_inertia_simulates_to_a_correct_trajectory` pass, so simple specimens
+`single_inertia_simulates_to_a_correct_trajectory` pass, so simple test models
 work. That is entirely compatible with failing on stiff, high-index or
 event-heavy models, which is where Doug's judgement comes from. #43 makes the
 question answerable rather than arguable: **System Modeler simulates the same
-specimen and the trajectories get diffed.** A standing differential test over the
-specimen corpus would turn "so far as I can tell" into a number, and tell us the
+test model and the trajectories get diffed.** A standing differential test over the
+test-model corpus would turn "so far as I can tell" into a number, and tell us the
 month this becomes worth building. Cheap, and it is the same machinery #4 needs.
 
 Captured 2026-07-22 (from pass-two-plan Arc 7). Two solver-internal data streams
@@ -566,13 +566,13 @@ per-frame `Path::exists()`, and per-frame `layout_no_wrap` — all fixed). A
 small, egui's 16ms frame budget has headroom, and compilation/simulation run on
 the worker thread.
 
-- **When to revisit:** (a) specimens grow large enough that the tree inspector or
+- **When to revisit:** (a) test models grow large enough that the tree inspector or
   custom views lag visibly (likely trigger: MSL-heavy models with deep IR trees),
   (b) instrumentation hooks add measurable overhead to compilation (noticeable
   when comparing instrumented vs upstream Rumoca), or (c) simulation plotting
   with many variables or long time series causes frame drops.
 - **What it would look like:** an occasional pass with
-  `cargo flamegraph` or `perf` on a representative specimen, looking for hot
+  `cargo flamegraph` or `perf` on a representative test model, looking for hot
   spots in the UI thread. Focus areas: tree rendering (deep/wide JSON), canvas
   painting (large matrices), and channel throughput (many `CompileProgress`
   messages per compile).
@@ -636,7 +636,7 @@ chosen identifier.
 **Delivered 2026-07-24** as the HRW Debugger Bridge extension (`hrw/vscode-extension/`).
 After capturing an IR field in HRW, type `debug` in Claude chat → a conditional
 breakpoint appears in the **already-running** debug session without restart.
-Breakpoints accumulate per specimen. See idea #25 and `docs/debug-set-sites.md`.
+Breakpoints accumulate per model. See idea #25 and `docs/debug-set-sites.md`.
 
 ### Technical approach
 
@@ -680,7 +680,7 @@ right-click on a Modelica identifier.
 - **TypeScript:** the extension is TypeScript, a different language from the rest
   of HRW/Rumoca. Doug would need basic TypeScript familiarity to maintain it.
 - **Sequencing:** the curriculum design should come first — it will clarify which
-  identifiers, which specimens, and which phases are most important to trace/debug,
+  identifiers, which test models, and which phases are most important to trace/debug,
   informing the priority of which capabilities to build first.
 
 ### Related ideas
@@ -771,7 +771,7 @@ moved in-workspace at all. **For simulation, Rumoca already ships four solver-IR
 allocation, and it matches Doug's own prediction for a reason.
 
 **3. PARAMETER EDITING HAS A CONSTRAINT ALREADY ON THE BOOKS, worth knowing before it is designed.**
-Specimens carry `experiment` annotations, and **charter §4.3 makes those part of the System Modeler
+Test models carry `experiment` annotations, and **charter §4.3 makes those part of the System Modeler
 differential-test contract** — identical solver tolerances and initial conditions, or the comparison
 means nothing. **So interactive parameter editing must not write back into those annotations.** The
 right shape already has a precedent: `#48` ruled that `t_end` changes **at the call site**, never in
@@ -790,7 +790,7 @@ simulation-related features can deliver their full value.
   BDF step-size/order study (#18). The infrastructure is in place (instrumentation
   committed, diagnostics plot built) but the underlying solver results may not be
   trustworthy.
-- **Interim discipline:** simulate specimens in Wolfram System Modeler as the
+- **Interim discipline:** simulate test models in Wolfram System Modeler as the
   ground-truth reference. Use System Modeler results for learning and trajectory
   comparison. Rumoca's simulation tab remains useful for studying Rumoca's solver
   *behavior* (what it does, even when wrong), but System Modeler is the
@@ -804,7 +804,7 @@ simulation-related features can deliver their full value.
 ## 38. Syntax highlighting for canvas-painted axis labels
 
 Captured 2026-07-27 (Doug). HRW now renders Modelica text under one rule —
-foreground carries syntax, background carries relationship — in the specimen
+foreground carries syntax, background carries relationship — in the model
 source view, the equation sheet, and both columns of the Flatten source map
 (`source_view::ModelicaText`). Two places still render Modelica as flat,
 uncoloured text and so break that rule:
@@ -856,7 +856,7 @@ GPUI window first.
 >
 > **Where the value actually is:** Doug's education — an independent implementation that can
 > adjudicate, which is exactly why *oracle first* exists as a rule; it corrects Claude's bias
-> toward blaming its own specimen. And **upstream**, where
+> toward blaming its own test model. And **upstream**, where
 > [`upstream-strategy.md`](upstream-strategy.md) calls differential testing against a commercial
 > Modelica implementation *the rarest thing Doug brings*, and something a volunteer project
 > cannot cheaply do for itself.
@@ -880,7 +880,7 @@ sim["C.v"] /@ {0., 0.1, 1.}                     (* a function of time, sample it
 
 **It resolves the MSL.** `RcCircuit`, `RcStartProbe` and `CompliantDrive` — the last using
 `Rotational.Components.{Inertia, SpringDamper, IdealGear}` and `Electrical.Analog.*` — all
-imported and simulated with no library setup. Scratch specimens under
+imported and simulated with no library setup. Scratch models under
 `.hrw-bridge/scratch-models/` work, so a question can be answered on a model written minutes ago.
 
 **Useful queries beyond a trajectory:** `sim[{"VariableNames", "C.*"}]`,
@@ -907,11 +907,11 @@ against adjudicating the wrong model, which looks exactly like a successful orac
 friction and now has almost none — **so there is no longer an excuse for concluding anything
 from a Rumoca result alone.** On the day this was found it converted a
 reproduced-but-arguable initialization defect into an adjudicated one in about a minute
-([`upstream-issues.md`](upstream-issues.md)), and it validated a candidate specimen's
+([`upstream-issues.md`](upstream-issues.md)), and it validated a candidate test model's
 dynamics — `omega = 32.35 rad/s` against a hand-calculated 32.4 — which is the expensive
 half of authoring one.
 
-**The oracle-first rule exists to correct a specific bias**: Claude blaming his own specimen
+**The oracle-first rule exists to correct a specific bias**: Claude blaming his own test model
 rather than the compiler. Cheapness does not retire the bias, so run the oracle *before*
 theorising, not after a theory needs support.
 
@@ -936,7 +936,7 @@ installed:
   says otherwise — that can be *computed* rather than asserted. "Emitter correct,
   reasoner supplements", finally applicable to Claude's own mathematical claims.
 - **System Modeler is an independent implementation.** If Rumoca and System
-  Modeler disagree about a specimen, one of them is wrong and neither Doug nor
+  Modeler disagree about a test model, one of them is wrong and neither Doug nor
   Claude gets a vote. That is the strongest check in the whole setup.
 
 ### The division of labour
@@ -1002,7 +1002,7 @@ been deferred since Arcs 1-2 as a close-out chore nobody wanted (see #4). Under
 this framing it stops being a chore: *"is Rumoca right about this?"* is a
 **question**, and System Modeler is where the answer gets delivered. Chores get
 deferred; answers do not. The comparison is now mechanical — simulate the same
-specimen both ways and diff the state trajectories.
+test model both ways and diff the state trajectories.
 
 **It is where the linear algebra connects.** #17 wants Jacobian sparsity and
 conditioning, and the structural-vs-numerical rank distinction — a matrix can have
@@ -1032,13 +1032,13 @@ Set 2026-07-29 (Doug), after the failure-path audit produced two upstream bugs:
 > Likewise for using Wolfram desktop.
 
 **The reason that matters most is a bias, not a check.** Without an independent
-implementation, Claude's default when an authored specimen behaves unexpectedly is to
-**blame the specimen** — which reads as humility and *systematically destroys findings*,
-because every Rumoca bug then looks like a bad specimen. `IncompatibleConnect` failed at
-the wrong phase and the tempting move was "my specimen must be wrong, adjust it", which
+implementation, Claude's default when an authored test model behaves unexpectedly is to
+**blame the test model** — which reads as humility and *systematically destroys findings*,
+because every Rumoca bug then looks like a bad test model. `IncompatibleConnect` failed at
+the wrong phase and the tempting move was "my test model must be wrong, adjust it", which
 would have deleted upstream issue #2. **The oracle corrects Claude's error attribution.**
 
-1. **Before concluding anything from Rumoca's behaviour on an authored specimen**, ask
+1. **Before concluding anything from Rumoca's behaviour on an authored test model**, ask
    System Modeler whether it accepts the model (recipe above).
 2. **Read SM's message for *which kind* of error it is** — a second opinion on which phase
    *should* catch it. `UnderdeterminedShaft` was authored expecting a structural failure,
@@ -1049,8 +1049,8 @@ would have deleted upstream issue #2. **The oracle corrects Claude's error attri
    |---|---|---|
    | rejects | accepts | **Rumoca bug** — file it (`docs/upstream-issues.md`) |
    | accepts | rejects | **Rumoca bug**, other direction — a valid model refused |
-   | accepts | accepts | the specimen is valid Modelica and **tests nothing** |
-   | rejects | rejects | a **good failure specimen** — now compare the two diagnoses |
+   | accepts | accepts | the test model is valid Modelica and **tests nothing** |
+   | rejects | rejects | a **good failure test model** — now compare the two diagnoses |
 
 **Wolfram Desktop, same spirit — and one use not yet tried.** Beyond computing claims
 instead of asserting them: **derive the ground truth symbolically and check Rumoca against
@@ -1111,7 +1111,7 @@ Raised 2026-07-29 (Doug), after the rank-deficiency lab:
 
 ### Why this is a different question shape
 
-**Educational:** the specimen is known-good and authored to exhibit a phenomenon. The
+**Educational:** the test model is known-good and authored to exhibit a phenomenon. The
 question is *why does the compiler do this*, and the answer is explanatory. "`f_x[46]`
 is unmatched" is a satisfying answer.
 
@@ -1163,15 +1163,15 @@ robotics student modelling a mechanism will do it constantly.
   discarding its own structured error data is worse for every consumer, not just HRW
   (`project-engage-rumoca-community`).
 
-  Test specimen: **`UnbalancedShaft.mo`**, marked DO NOT FIX per #46's convention.
+  Test model: **`UnbalancedShaft.mo`**, marked DO NOT FIX per #46's convention.
 
-- **Resolve / typecheck / flatten — ✅ AUDITED 2026-07-29.** Three specimens authored to
+- **Resolve / typecheck / flatten — ✅ AUDITED 2026-07-29.** Three test models authored to
   break each path (`UndefinedRef`, `DimensionMismatch`, `IncompatibleConnect`, all marked
   DO NOT FIX). The audit found something far more serious than a missing span, plus the
   missing spans.
 
-  **1. A broken specimen poisoned the next compile — FIXED.** Name resolution runs over
-  the *whole session*, not the requested model, and a specimen that failed to resolve
+  **1. A broken test model poisoned the next compile — FIXED.** Name resolution runs over
+  the *whole session*, not the requested model, and a test model that failed to resolve
   leaves errors in the session's resolved-state cache. Reproduced with a fresh session
   and MSL loaded: `CapacitorLoop` clean, then `UndefinedRef`, then `CapacitorLoop`
   again — and the third compile reported `unresolved component reference: 'missingGain'`,
@@ -1185,7 +1185,7 @@ robotics student modelling a mechanism will do it constantly.
   `invalidate_resolved_state(CacheInvalidationCause::DocumentRemoval)`. Rebuilding the
   session does. Mitigation: rebuild when the previous compile failed to resolve — the
   only mechanism *measured* to work, and guarded so the MSL reparse is paid only when it
-  buys correctness. `a_broken_specimen_does_not_poison_the_next_compile` pins it with a
+  buys correctness. `a_broken_test_model_does_not_poison_the_next_compile` pins it with a
   fresh `WorkerState` so it cannot pass by accident of test ordering.
 
   **Upstream issue ([#1](upstream-issues.md)):** the root cause is inside Rumoca's resolved-state cache —
@@ -1218,20 +1218,20 @@ robotics student modelling a mechanism will do it constantly.
   `DimensionMismatch` likewise: **line 11**, `small = big;`, `ET002 array dimension
   mismatch: expected [2], found [3]`.
 
-  **4. A specimen landed on the wrong phase — recorded, not tweaked away.**
+  **4. A test model landed on the wrong phase — recorded, not tweaked away.**
   `IncompatibleConnect` was authored for the *flatten* path: `connect()` between
   connectors whose member sets differ (`PinA` has `v` and a flow `i`; `PinB` has only
   `v`), which MLS §9.3 makes a type-compatibility error. **Rumoca accepts it** and the
   model instead fails at *structural analysis* as singular.
 
-  Per #46 that is a finding rather than a specimen to keep adjusting. But it is also
+  Per #46 that is a finding rather than a test model to keep adjusting. But it is also
   exactly the case that cannot be adjudicated from inside HRW: either MLS permits this and
-  the specimen is wrong, or **Rumoca is missing a validation** and this is an upstream
+  the test model is wrong, or **Rumoca is missing a validation** and this is an upstream
   bug. **System Modeler is the arbiter** — see #45 step 4.
 
-  *(An earlier version of the specimen had the connectors at file scope, making three
+  *(An earlier version of the test model had the connectors at file scope, making three
   top-level classes, and the reachable-closure pipeline then returned **no result at
-  all** — exercising nothing. Nesting them fixed that; the note is in the specimen.)*
+  all** — exercising nothing. Nesting them fixed that; the note is in the test model.)*
 
 ### Audit policy (set 2026-07-29, after Doug asked which we were doing)
 
@@ -1274,7 +1274,7 @@ accepts is exactly a filable issue.
    `structural_error_to_json` now emits `unmatched_unknown_locations`: per unmatched
    unknown, its `line`, `column`, `excerpt`, and **`line_text`** — the source line,
    quotable straight back at Doug. `span_to_location` counts newlines and uses
-   `from_utf8_lossy`, so a specimen containing non-ASCII cannot panic (an em-dash in a
+   `from_utf8_lossy`, so a test model containing non-ASCII cannot panic (an em-dash in a
    description string crashed the lexer this way on 2026-07-27).
 
    **Verified on `CapacitorLoop`:** unmatched unknown `gnd.p.i` resolves to **line 9,
@@ -1282,7 +1282,7 @@ accepts is exactly a filable issue.
    capacitor straight across an ideal source leaves the ground branch current
    undetermined, and that is where the connect is written.
 
-   **The test specimen is `CapacitorLoop`**, chosen because it fails structurally *and
+   **The test model used is `CapacitorLoop`**, chosen because it fails structurally *and
    stays failed* after index reduction. `MotorWithBrake` and `Drivetrain` are also
    singular but get rescued, so neither is a diagnostic case — the distinction between
    "high-index" and "ill-posed" is exactly what a diagnosis has to make.
@@ -1311,9 +1311,9 @@ accepts is exactly a filable issue.
    | structural singular, DAE construction, resolve, typecheck, flatten | ✅ 2026-07-29 |
    | **parse, instantiate, index reduction, initialization, events, solve lowering, simulation** | **not yet** |
 
-   **Do this through #46, not separately.** #46 authors a failure specimen per phase,
+   **Do this through #46, not separately.** #46 authors a failure test model per phase,
    and a payload cannot be audited without a model that reaches that failure — so the
-   specimen is the prerequisite, and auditing the payload is what you do the moment it
+   test model is the prerequisite, and auditing the payload is what you do the moment it
    exists. Two tasks with one body of work.
 
    **Start at DAE construction's neighbours.** The 2026-07-29 audit found that a model
@@ -1321,7 +1321,7 @@ accepts is exactly a filable issue.
    catches it earlier and more specifically at DAE construction. Good compiler
    behaviour, and a warning that the most common authoring errors land on early paths
    rather than the dramatic late ones.
-2b. ✅ **Highlight the blamed source line** — **DONE 2026-07-29.** The specimen source
+2b. ✅ **Highlight the blamed source line** — **DONE 2026-07-29.** The test model source
    view tints a blamed line and colours its line number, with a hover saying why. Plus
    `hrw://source[/<line>]`, so a lab can *point* at the line instead of quoting it.
 
@@ -1383,7 +1383,7 @@ accepts is exactly a filable issue.
      structural singularity — a misleading diagnosis for what is a type error at the
      `connect()`.
 
-   So the specimen was right and Rumoca is wrong. **Note the validation already
+   So the test model was right and Rumoca is wrong. **Note the validation already
    exists** — `validate_type_compatibility` in
    `crates/rumoca-phase-flatten/src/connections/mod.rs:671`, reached when
    `strict_connection_validation` is on, which HRW sets. So this is not a missing check
@@ -1403,7 +1403,7 @@ upstream issues.
 
 ---
 
-## 46. A failure specimen + lab for every compiler phase
+## 46. A failure test model + lab for every compiler phase
 
 > ### ⟶ AND IT IS NOW LOAD-BEARING FOR DOUG'S STATED GOAL — 2026-08-22
 >
@@ -1415,7 +1415,7 @@ upstream issues.
 >
 > **What makes someone that person is not only knowing the mechanism — it is having seen enough
 > failures to recognise shapes. That is a different skill, and only one of the two is currently
-> being trained.** Every specimen here is authored to work, the 2026-08-04 sweep produced **0 of
+> being trained.** Every test model here is authored to work, the 2026-08-04 sweep produced **0 of
 > 2,614 rows carrying a failure message**, and the failure paths remain the least-exercised code in
 > HRW. **A curriculum built entirely on working models trains diagnosis of nothing.**
 >
@@ -1439,7 +1439,7 @@ upstream issues.
 >
 > ### ✅ The first one is done — `OverDeterminedShaft`, 2026-08-17
 >
-> **Found while converting `dae-construction.md`:** every unbalanced specimen in the corpus
+> **Found while converting `dae-construction.md`:** every unbalanced test model in the corpus
 > reported `balance = -1`, so the lab read the sign as informative while only the negative half
 > was testable.
 >
@@ -1454,7 +1454,7 @@ upstream issues.
 > whether the surplus agrees. A contradictory equation would blur *"one too many"* with *"these
 > disagree"*, which are different diagnoses needing different fixes.
 >
-> **What this establishes for the rest of #46:** a failure specimen can be nine lines and can
+> **What this establishes for the rest of #46:** a failure test model can be nine lines and can
 > retire a whole class of untestable prose. The remaining phases are worth the same treatment.
 >
 > Recorded in [`fidelity-plan.md`](fidelity-plan.md) ("F10's first corpus run") and in the run
@@ -1469,7 +1469,7 @@ Requested 2026-07-29 (Doug), after the `CapacitorLoop`/`RcCircuit` contrast lab:
 ### Why this works — the mechanism, stated exactly
 
 **A bug is a violated expectation.** A lab supplies Doug's expectation, which is why
-he catches *rendered* defects while being led (#42). **Authoring a specimen supplies
+he catches *rendered* defects while being led (#42). **Authoring a test model supplies
 Claude's expectation**, which is why Claude catches *logical* ones: writing a model
 means predicting where and how it should fail, and a prediction is falsifiable in a way
 that reading code is not.
@@ -1488,7 +1488,7 @@ catch, and this task attacks them.
 
 ### What to build
 
-A specimen per failure mode, each with a `purpose.md` and a lab that runs its
+A test model per failure mode, each with a `purpose.md` and a lab that runs its
 diagnosis. Known coverage as of 2026-07-29:
 
 | Phase | Failure to exhibit | Status |
@@ -1498,9 +1498,9 @@ diagnosis. Known coverage as of 2026-07-29:
 | Instantiate | conditional / inner-outer problem | to author, shape unclear |
 | Typecheck | dimension or unit mismatch | to author |
 | Flatten | incompatible connectors (`strict_connection_validation`) | to author |
-| DAE construction | unbalanced — a declared variable with no equation | **shape known** (see #45); no specimen yet |
+| DAE construction | unbalanced — a declared variable with no equation | **shape known** (see #45); no test model yet |
 | Structural | singular *and unrescuable* | ✅ `CapacitorLoop` |
-| Index reduction | still singular after the funnel | ✅ `CapacitorLoop` (same specimen, later stage) |
+| Index reduction | still singular after the funnel | ✅ `CapacitorLoop` (same test model, later stage) |
 | Initialization | over-determined initial conditions | ✅ `OverInitRc` |
 | Events | ? | **may be impossible to fail deliberately — finding either way** |
 | Solve lowering | ? | same |
@@ -1512,13 +1512,13 @@ independently, or its failures are always reported by a neighbour.
 
 ### Three things this task must get right
 
-1. **A specimen landing on the wrong phase is a finding, not a failed attempt.**
+1. **A test model landing on the wrong phase is a finding, not a failed attempt.**
    `UnderdeterminedShaft` was written to fail at structural analysis and failed at DAE
    construction instead — good compiler behaviour, and a fact about Rumoca that Claude
-   would have guessed wrong. **Record it; do not silently retry until the specimen
+   would have guessed wrong. **Record it; do not silently retry until the test model
    lands where predicted.** Silently retrying converts findings into wasted effort.
 
-2. **Failure specimens are corpus liabilities and need marking.** A deliberately broken
+2. **Failure test models are corpus liabilities and need marking.** A deliberately broken
    model in `test-models/` invites a future session to "fix" it, and breaks any
    "everything compiles" expectation. They belong in the **curated** set (they are
    durable and deliberate, not scratch — see #42's split), but each needs its
@@ -1529,14 +1529,14 @@ independently, or its failures are always reported by a neighbour.
 3. **#43's oracle is a prerequisite, not an extra — and it runs FIRST.** Deliberately
    writing invalid models raises the question every time: *is the model invalid for the
    reason intended, or is Rumoca simply rejecting something valid?* Claude cannot settle
-   that from inside HRW, and its default when it cannot is to blame its own specimen —
+   that from inside HRW, and its default when it cannot is to blame its own test model —
    destroying exactly the findings this task exists to produce. See #43's "oracle first,
    then Rumoca" for the practice and the four readings of a disagreement.
    Doug: *"in case you doubt your expectations, you have available to you SystemModeler
-   and Wolfram desktop to check your specimen."* Compile each specimen in System
+   and Wolfram desktop to check your specimen."* Compile each test model in System
    Modeler: a model **SM accepts and Rumoca rejects** is a Rumoca bug and a filable
    upstream issue (`project-engage-rumoca-community`); a model both reject is a good
-   failure specimen. Do this **before** writing the lab, or the lab may teach a
+   failure test model. Do this **before** writing the lab, or the lab may teach a
    Rumoca defect as though it were Modelica semantics.
 
 ### Expected yield
@@ -1607,7 +1607,7 @@ memory, and `docs/tech-debt.md`'s priority order.
 
 ---
 
-## 53. The corpus shift — MSL as the example source, and what it does to specimens, lookup and curriculum
+## 53. The corpus shift — MSL as the example source, and what it does to test models, lookup and curriculum
 
 Agreed with Doug 2026-07-31, once the survey existed and it became clear what it enables.
 **#51 predicted the corpus; this is what having it measured actually changes.**
@@ -1616,12 +1616,12 @@ The survey (`tools/survey_msl.rs`, `docs/reports/msl-survey.csv`) records outcom
 all **2,626** MSL models, of which **557 reach a solvable system**. That turns the corpus from
 "a pile of models we could compile" into **a catalogue searchable by the thing we care about**.
 
-### Do specimens still belong in the repo? Yes — with a narrowed role
+### Do test models still belong in the repo? Yes — with a narrowed role
 
 They are **no longer the breadth corpus**; MSL is. But four things MSL structurally cannot do:
 
 - **Carry an expectation.** #51's insight, and it survives: an MSL example *predicts nothing*,
-  so a pass teaches nothing. An authored specimen predicts where it will fail, and **the
+  so a pass teaches nothing. An authored test model predicts where it will fail, and **the
   surprise is the finding**. Breadth and insight are different products.
 - **Fail on purpose.** MSL is known-good and contains no model authored to fail at flatten
   with a connector mismatch. `IncompatibleConnect`, `UndefinedRef`, `DimensionMismatch` and
@@ -1629,12 +1629,12 @@ They are **no longer the breadth corpus**; MSL is. But four things MSL structura
 - **Be minimal.** `ProportionalLoop` has 3 equations. Learning tearing, a 3-equation loop is
   comprehensible; MSL's largest coupled block has **64 variables** and teaches nothing on
   first encounter. Pedagogical minimality is a property MSL does not offer at all.
-- **Stay still.** A specimen does not change when MSL is upgraded, which matters for a
+- **Stay still.** A test model does not change when MSL is upgraded, which matters for a
   reproducer attached to an upstream issue.
 
-**So the policy is a burden of proof, not a purge.** A *new* specimen must answer *"why can
+**So the policy is a burden of proof, not a purge.** A *new* test model must answer *"why can
 MSL not provide this?"*, and there are exactly three good answers: it must fail, it must be
-minimal, or it is a bug reproducer. Existing specimens stay.
+minimal, or it is a bug reproducer. Existing test models stay.
 
 ### Lookup: query the catalogue by IR shape
 
@@ -1652,7 +1652,7 @@ reduction does something" stops being a request Claude fulfils by *authoring* on
 a **query**. That is a large reduction in Claude's ability to bias the evidence by choosing
 convenient examples.
 
-### The specimen list and the example list are the same widget
+### The model list and the example list are the same widget
 
 #52 already noted Test mode is Specimen mode with a different list source. **Lookup makes that
 literal:** a "specimen" stops being *a file in the repo* and becomes *a row you can open*,
@@ -1736,7 +1736,7 @@ So the thing to build is **query surface**, not lesson storage:
   narration per rung.
 
 A *stored* curriculum is regenerable prose that nothing checks — the exact defect that
-retired 1,632 lines of specimen narrative and the end-to-end lab's prose
+retired 1,632 lines of test model narrative and the end-to-end lab's prose
 (`feedback-learning-over-polish`, [[store what cannot be regenerated]]). An **ad hoc** one
 cannot rot, because it does not persist. That is not a compromise; it is strictly better.
 
@@ -1778,8 +1778,8 @@ curriculum arriving *because* a question did.
    one a CS/performance curriculum needs.
 4. **No curriculum object.** The ladder is a sort order; the teaching is an utterance.
 
-**Relates to:** #51 (the corpus), #52 (Test mode), #46 (failure specimens),
-`docs/reports.md`, and the specimen rules in `CLAUDE.md` that this narrows.
+**Relates to:** #51 (the corpus), #52 (Test mode), #46 (failure test models),
+`docs/reports.md`, and the test model rules in `CLAUDE.md` that this narrows.
 
 ---
 
@@ -2244,12 +2244,12 @@ Nothing is pushed; everything requires going to look. Two files carry it.
   `stage_tab`, `viewing_log`). Live example read that evening: `ui_mode: Lab`,
   `model: SingleInertia`, `stage_tab: DAE`, last action `lab-link load/SingleInertia/Dae`.
 - **`.hrw-bridge/focus.json`** — the capture, written when Doug points at something and asks.
-  Specimen, stage, view, node path.
+  Model, stage, view, node path.
 
 ### The specific gap, and why it is not a matter of trying harder
 
 **Neither file records which lab is open, or which stop.** The lab is often inferable from
-the specimen and stage — and inferring it is exactly the mistake
+the model and stage — and inferring it is exactly the mistake
 [`identity-and-provenance.md`](identity-and-provenance.md) forbids, because the inference is
 **not sound**: `hrw://load/SingleInertia/Dae` occurs **three times** in `dae-construction.md`,
 at three different stops. A bare link URI cannot name a position.
@@ -2311,7 +2311,7 @@ putting questions in an app.
 ### 1. HRW already holds the answer key, and it cannot rot
 
 The matching animation's frames *are* the ground truth: "which cell next?" is literally the
-content of frame *n+1*. So a question is **self-authoring** (any specimen with a trace
+content of frame *n+1*. So a question is **self-authoring** (any test model with a trace
 generates them), **self-grading** (an exact index comparison, no heuristic and no answer key to
 maintain), and **incapable of going stale**, because the key is the algorithm rather than a
 transcription of it. That last point is the one paper cannot match — and it is the same
@@ -2470,7 +2470,7 @@ it is still Doug's call.
 
 ### What exists today, and it is thin
 
-A Simulation tab, `simulate_specimen`, `simulate_library_model` (2026-08-05), and the solver
+A Simulation tab, `simulate_file`, `simulate_library_model` (2026-08-05), and the solver
 crates. **What does not exist is any instrumentation of the solve** — no capture scopes inside
 BDF, no view of order selection, step rejection, Newton iterations or Jacobian reuse. The solver
 is where HRW is today what it was for matching *before* the capture scopes: a result with no
@@ -2499,7 +2499,7 @@ Rumoca's own IR, and a Rumoca bug faithfully rendered is a PASS. That works beca
 artifact is *checkable against its producer*.
 
 **A trajectory is not.** Nothing inside Rumoca can say whether a state history is right — only
-another implementation can. Charter **Decision 4** already built that rig (every specimen runs
+another implementation can. Charter **Decision 4** already built that rig (every test model runs
 through System Modeler and Rumoca, and disagreement is the most valuable event the setup can
 produce), and `docs/ideas.md` **#43** has kept the oracle as a *track* rather than a step
 precisely because stage one never needed it.
@@ -2696,7 +2696,7 @@ The state a Back must restore is more than `stage`:
 
 - `stage`, and **that stage's** sub-view (`viewport.flatten` / `structural` / `init` / `events`)
 - `viewing_log` — the Log button sits left of the tabs and is a peer of the stages
-- `ui_mode` and `specimen_detail` — because **other jumps change those too**: clicking a variable in
+- `ui_mode` and `left_tab` — because **other jumps change those too**: clicking a variable in
   the equation sheet switches to Specimen mode and the Source detail, and `HrwLink::ShowSource` does
   the same. Any history that ignores them will fail on the second-most-common jump.
 
@@ -2902,7 +2902,7 @@ the value and the mission is stable.
 
 ---
 
-## 87. Parameter sweep over ONE specimen — the instrument Stage A needs
+## 87. Parameter sweep over ONE test model — the instrument Stage A needs
 
 **Not built.** <!-- unbuilt: worker::sweep_parameters -->
 
@@ -2921,7 +2921,7 @@ one model**, which is the axis every UQ activity runs along.
 `initial_y`. If those can be mutated and `rumoca_sim::simulate_solve_model` re-run **without
 re-lowering**, a sweep costs one compile plus N integrations.
 
-**The measured numbers make this the whole ballgame.** `ideas.md` #48 found a specimen compile
+**The measured numbers make this the whole ballgame.** `ideas.md` #48 found a test model compile
 averages **~3.4 s** while integration is so cheap that cutting `t_end` saved **0.4 s** across the
 suite — *"integration is free; `simulate` averages less than `compile_target`"*. So:
 
@@ -3414,7 +3414,7 @@ each keeps one line saying what it was and where it landed; the reasoning is in 
 | # | What | Delivered | Where it landed |
 |---|---|---|---|
 | **#1** | Narratives for *simulation*, especially convergence-failure troubleshooting | 2026-07-21 | `gen_trace` runs simulation after compilation |
-| **#2** | Specimen *purpose hints* — in the file and in the app UI | 2026-07-20 | the `// purpose:` convention; `read_purpose`, shown under the filename |
+| **#2** | Test model *purpose hints* — in the file and in the app UI | 2026-07-20 | the `// purpose:` convention; `read_purpose`, shown under the filename |
 | **#3** | Directory naming / organization | 2026-07-20 | `docs/understanding/` → `docs/compiler-phases/` |
 | **#6** | Initialization stage: detect over/under-determined *user* initialization | 2026-07-20 | over-determination only; the rigorous form is **#7**, still open |
 | **#8** | Step-mode plotting for discontinuities | 2026-07-21 | `worker::discontinuity_segments`, gated on `SimData.has_discontinuities` |
@@ -3459,7 +3459,7 @@ each keeps one line saying what it was and where it landed; the reasoning is in 
 | **#77** | A live lab needs three panes | obsolete 2026-12-23 | lab mode and egui both gone |
 | **#79** | `LoopWithInertia` as the tearing lab's final act | obsolete 2026-12-23 | labs retired |
 | **#80** | The divider jumps when the window is maximised | obsolete 2026-12-23 | an egui defect |
-| **#81** | A pendulum specimen for index reduction | delivered | `test-models/CartesianPendulum.mo`; Rumoca reduces it since v0.10.4 |
+| **#81** | A pendulum test model for index reduction | delivered | `test-models/CartesianPendulum.mo`; Rumoca reduces it since v0.10.4 |
 | **#83** | Implement general Pantelides for Rumoca | 2026-11-04 | closed by upstream: v0.10.4 reduces the pendulum and the ladder is green (`pantelides_ladder.rs`) |
 | **#91** | Widen the capture suite | obsolete 2026-12-23 | `capture_suite.rs` went with egui; `gpui/examples/shot.rs` replaces it |
 | **#92** | Resolving "this" | 2026-11-07 | the Question Bar (`gpui/src/window/question.rs`, `question.json`); Doug removed "this" resolution — do not resume as design |
@@ -3467,7 +3467,7 @@ each keeps one line saying what it was and where it landed; the reasoning is in 
 | **#66** | A curriculum lab for every phase and algorithm | superseded 2026-12-23 | by walks: an algorithm is taught at its stage by a walk (#100), written when Doug reaches it |
 | **#94** | A living "How Rumoca Works" guide in VS Code | superseded 2026-12-23 | by walks (Doug's ruling): the guide's two chapters were never read and were deleted with `src/guide.rs`; walks do its job and are used |
 | **#41** | Claude's teaching database — infrastructure for answering Doug's questions | obsolete 2026-12-23 | stages A–C landed (`docs/provenance.md`, `doc_citations`); its subject, `docs/compiler-phases/`, and the question ledger were deleted |
-| **#89** | Three stations `connect-expansion` owes | obsolete 2026-12-23 | the labs were deleted; the specimen needs (a redundant or reversed `connect`) remain good walk material |
+| **#89** | Three stations `connect-expansion` owes | obsolete 2026-12-23 | the labs were deleted; the test model needs (a redundant or reversed `connect`) remain good walk material |
 | **#103** | A stage walk's stop arms a breakpoint at the code it describes | 2026-12-24 | `hrw://breakpoint/src/<file>#<symbol>` (`links::HrwLink::ArmBreakpointInCode`, `bridge::resolve_breakpoint`), checked in walk prose; armed by the window and by the report through the extension |
 
 **Not listed here, and deliberately:**

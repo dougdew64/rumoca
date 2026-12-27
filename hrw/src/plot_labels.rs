@@ -312,7 +312,7 @@ const MIN_PLOTTABLE_STEP: f64 = 1e-300;
 /// `6.52e-2` in a single run — a factor of **262,000** — and `BouncingBall`'s from `8.99e-6` to
 /// `3.00e-3`. On a linear axis the small steps are pinned to zero, and the small steps are the
 /// interesting ones: they are where the solver met something hard. On `BenchActuator` that is the
-/// fast electrical transient, which is the entire reason that specimen exists.
+/// fast electrical transient, which is the entire reason that test model exists.
 ///
 /// `egui_plot` 0.36, which drew the plots until 2026-12-11, has no log-scaled axis — only
 /// [`log_grid_spacer`] for the gridlines — so the transform happens here, the page data carries

@@ -16,16 +16,16 @@ fn extract_hrw_links(text: &str) -> Vec<String> {
     links
 }
 
-/// **Every link verb states whether it needs a specimen, and opening a document does not.**
+/// **Every link verb states whether it needs a model, and opening a document does not.**
 ///
-/// # This test is NOT what stops a new verb being forgotten — read `requires_specimen`
+/// # This test is NOT what stops a new verb being forgotten — read `requires_model`
 ///
 /// It used to claim it was, and the claim was false in the way that matters: a test over a
 /// **hand-written list of siblings cannot see a new sibling.** It listed three exempt verbs
 /// and one requiring one, passed for 26 days, and was green the day `OpenDoc` shipped
 /// defaulting to the wrong answer — the second time Doug reported *"the link does nothing"*
 /// from this one function. **The enforcement is now the exhaustive `match` in
-/// `requires_specimen`, which does not compile until a new variant is ruled on.**
+/// `requires_model`, which does not compile until a new variant is ruled on.**
 ///
 /// **So what this test is still for** is the part a compiler cannot check: that the
 /// rulings are the *right* ones. An exhaustive match forces an answer; it cannot tell a
@@ -33,7 +33,7 @@ fn extract_hrw_links(text: &str) -> Vec<String> {
 /// compiled perfectly. The cases below are the ones whose answer was got wrong in
 /// practice, plus a contrast so the whole thing cannot pass vacuously.
 #[test]
-fn link_verbs_declare_whether_they_need_a_specimen() {
+fn link_verbs_declare_whether_they_need_a_model() {
     // Navigation between FILES: no model is involved, so a reader with nothing loaded
     // must still be able to follow a citation. Both historical failures are in this
     // list — `OpenLab` (2026-08-05; the verb went with the labs, 2026-12-23) and
@@ -43,10 +43,10 @@ fn link_verbs_declare_whether_they_need_a_specimen() {
         HrwLink::OpenSource("crates/rumoca-core/src/lib.rs#VarName".to_owned()),
         HrwLink::OpenNotebook("structural-vs-numerical-rank.nb".to_owned()),
         HrwLink::ArmBreakpoint("augment-entry".to_owned()),
-        HrwLink::LoadSpecimen("RcCircuit".to_owned()),
+        HrwLink::LoadModel("RcCircuit".to_owned()),
     ] {
         assert!(
-            !link.requires_specimen(),
+            !link.requires_model(),
             "{} must be followable with nothing loaded",
             link.describe(),
         );
@@ -54,19 +54,19 @@ fn link_verbs_declare_whether_they_need_a_specimen() {
     // And the contrast, so this is not vacuously true: a verb that acts *on* a
     // loaded model genuinely does need one.
     assert!(
-        HrwLink::SwitchStage(StageKind::Structural, None).requires_specimen(),
-        "switching stages without a specimen would half-apply",
+        HrwLink::SwitchStage(StageKind::Structural, None).requires_model(),
+        "switching stages without a model would half-apply",
     );
     assert!(
-        HrwLink::Follow("resistor.R".to_owned()).requires_specimen(),
+        HrwLink::Follow("resistor.R".to_owned()).requires_model(),
         "following an identifier with no model has no referent",
     );
 }
 
 #[test]
-fn parse_hrw_link_load_specimen() {
+fn parse_hrw_link_load_model() {
     let link = parse_hrw_link("hrw://load/BouncingBall");
-    assert!(matches!(link, Some(HrwLink::LoadSpecimen(ref s)) if s == "BouncingBall"));
+    assert!(matches!(link, Some(HrwLink::LoadModel(ref s)) if s == "BouncingBall"));
 }
 
 /// **An unknown breakpoint anchor must NOT parse** (`docs/ideas.md` #73).
@@ -94,16 +94,16 @@ fn parse_hrw_link_breakpoint_validates_the_anchor_name() {
     assert_eq!(parse_hrw_link("hrw://breakpoint/"), None);
 }
 
-/// **Arming a breakpoint needs no specimen.**
+/// **Arming a breakpoint needs no model.**
 ///
 /// It targets Rumoca's source, and `matching-live.md` deliberately has the
 /// reader place breakpoints in a session before the model finishes
 /// compiling. Requiring one would refuse the link at exactly the moment the
 /// lab tells them to click it.
 #[test]
-fn arming_a_breakpoint_does_not_require_a_specimen() {
+fn arming_a_breakpoint_does_not_require_a_model() {
     assert!(
-        !HrwLink::ArmBreakpoint("decision".to_owned()).requires_specimen(),
+        !HrwLink::ArmBreakpoint("decision".to_owned()).requires_model(),
         "the anchor is in matching.rs, not in the model",
     );
 }
@@ -354,7 +354,7 @@ fn every_capture_noun_is_reachable_by_a_link() {
             parse_hrw_link("hrw://stage/Structural").is_some(),
         ),
         (
-            "Focus::Specimen",
+            "Focus::File",
             parse_hrw_link("hrw://load/CapacitorLoop").is_some(),
         ),
         // `Focus::Nothing` is the absence of a point; there is nothing to navigate
@@ -374,7 +374,7 @@ fn every_capture_noun_is_reachable_by_a_link() {
             parse_hrw_link("hrw://stage/Structural/MatchingAnim/frame/1").is_some(),
         ),
         (
-            "specimen source line",
+            "model source line",
             parse_hrw_link("hrw://source/9").is_some(),
         ),
     ]
@@ -413,7 +413,7 @@ fn every_stage_round_trips_between_capture_and_link() {
 /// A link's trail entry is the link, so the trail can be read against the lab.
 ///
 /// Doug asked whether Claude can see him click a lab link. It could not — the
-/// action trail showed the specimen load and nothing after, so a report of "several
+/// action trail showed the model load and nothing after, so a report of "several
 /// bugs in the node-pointing lab" had to be reconstructed by asking. Now every
 /// followed link is recorded, and recorded as its **canonical URL** rather than a
 /// `Debug` dump, so it lines up with the lab's own text at a glance.
@@ -568,7 +568,7 @@ fn a_node_link_reaches_every_stage_including_the_tree_only_ones() {
 
 /// The System Modeler verb parses, needs a name, and stands alone.
 ///
-/// It needs no specimen *loaded* — like the load verbs, it makes sense on its own,
+/// It needs no model *loaded* — like the load verbs, it makes sense on its own,
 /// which matters because the adjudicator case is often "open this in SM and see that
 /// it refuses", reached without running a lab first.
 #[test]
@@ -584,8 +584,8 @@ fn the_system_modeler_verb_stands_alone() {
         "a bare verb names nothing"
     );
     assert!(
-        !HrwLink::OpenInSystemModeler("X".to_owned()).requires_specimen(),
-        "opening a specimen in another tool does not need one loaded here",
+        !HrwLink::OpenInSystemModeler("X".to_owned()).requires_model(),
+        "opening a model in another tool does not need one loaded here",
     );
     // Round-trips into the action trail like every other verb.
     let link = parse_hrw_link("hrw://systemmodeler/CapacitorLoop").unwrap();
@@ -791,7 +791,7 @@ fn link_slugs_and_capture_names_are_the_same_vocabulary() {
     }
 }
 
-/// Every `hrw://` link in every specimen `purpose.md` parses.
+/// Every `hrw://` link in every test model `purpose.md` parses.
 ///
 /// **Counts the files it checked and asserts the count is right.** Until
 /// 2026-07-29 this looked for `narrative.md`, and when those were renamed to
@@ -811,7 +811,7 @@ fn purpose_note_hrw_links_are_valid() {
         let purpose = path.join("purpose.md");
         assert!(
             purpose.exists(),
-            "every specimen dir needs a purpose.md: {}",
+            "every test-model directory needs a purpose.md: {}",
             path.display()
         );
         notes.insert(
@@ -831,13 +831,13 @@ fn purpose_note_hrw_links_are_valid() {
         }
     }
     // Tied to the corpus rather than to a magic number. The literal `14` here
-    // failed the moment four diagnostic specimens were added (2026-07-29) — it was
+    // failed the moment four diagnostic test models were added (2026-07-29) — it was
     // guarding the right property with the wrong constant, so it reported a
     // *correct* corpus as broken. Every `test-models/*.mo` must have a note, and
-    // every note must belong to a specimen; both directions matter, because an
+    // every note must belong to a test model; both directions matter, because an
     // orphaned note is prose about a model that no longer exists.
-    let specimen_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test-models");
-    let specimens: std::collections::BTreeSet<String> = std::fs::read_dir(&specimen_dir)
+    let test_model_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test-models");
+    let test_models: std::collections::BTreeSet<String> = std::fs::read_dir(&test_model_dir)
         .unwrap()
         .flatten()
         .map(|e| e.path())
@@ -847,13 +847,13 @@ fn purpose_note_hrw_links_are_valid() {
 
     assert_eq!(
         notes,
-        specimens,
-        "every specimen needs a purpose note and every note needs a specimen; \
+        test_models,
+        "every test model needs a purpose note and every note needs a test model; \
              missing notes: {:?}; orphaned notes: {:?}",
-        specimens.difference(&notes).collect::<Vec<_>>(),
-        notes.difference(&specimens).collect::<Vec<_>>(),
+        test_models.difference(&notes).collect::<Vec<_>>(),
+        notes.difference(&test_models).collect::<Vec<_>>(),
     );
-    assert_eq!(checked, specimens.len());
+    assert_eq!(checked, test_models.len());
 }
 
 /// **A `Simulation/Summary` link is refused** rather than left pending, where it would

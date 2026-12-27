@@ -273,7 +273,7 @@ topology with hand-written connectors and no library. It flat-lined, which **rul
 and ruled connectors in**, in about ten minutes and after a week of reading the compiler had not.
 
 **Corollary, paid for three times in 2026-09:** a correlation across many models is not a
-mechanism. Eleven specimens fitting a pattern produced a confident causal claim that a twelfth
+mechanism. Eleven test models fitting a pattern produced a confident causal claim that a twelfth
 model refuted. **Design the twelfth model on purpose.**
 
 ## The second axis — by hand, or unattended at scale
@@ -331,7 +331,7 @@ perfect.
 
 **The only check that catches it is the one that sounds too obvious to write down: read the first
 sample back, and compare it against what the scenario asked for.** It is trivial, it is rarely
-done, and it is exactly what failed here — silently, across 13 of 18 traced specimens.
+done, and it is exactly what failed here — silently, across 13 of 18 traced test models.
 
 **So the first validity criterion is not a physical invariant. It is that the inputs came back.**
 
@@ -357,7 +357,7 @@ corpus scale the clean result arrives with impressive authority.
 | 1 | nothing, correctly — an independent derivation is not the tool's job | — |
 | 2 | the strongest surface: matching, BLT, index reduction, IC plan, `stage_outcomes` | — |
 | 3 | step size and order plotted from `solver_steps` | no Jacobian conditioning, no event-chatter view |
-| 4 | `hrw://systemmodeler` opens a specimen there | **no side-by-side trajectory comparison** |
+| 4 | `hrw://systemmodeler` opens a test model there | **no side-by-side trajectory comparison** |
 
 **The class-4 gap is the one that costs time.** Comparing Rumoca against System Modeler is
 currently done by hand — export, read numbers, compare in conversation. For the instrument that
@@ -373,9 +373,9 @@ re-proposal of the declined *compare* primitive.
   but a symptom rarely names its class, as the `t = 0` step-size case shows.
 - **How is class 1 ruled out cheaply?** It is the most common and has the weakest instrument,
   because "derive it independently" is real work.
-- **Where do Doug's own models enter?** Every worked example here is a specimen authored to
+- **Where do Doug's own models enter?** Every worked example here is a test model authored to
   provoke a known failure. The phase-two case is a model whose failure nobody designed.
-- **What does the corpus owe?** Eight `DO NOT FIX` failure specimens exist, and
+- **What does the corpus owe?** Eight `DO NOT FIX` failure test models exist, and
   [`ideas.md`](ideas.md) #46 wants one per phase. This taxonomy suggests a second axis: one per
   *class*, which is not the same cut.
 - **Does the scale axis need its own vocabulary?** V&V practice has frameworks for this —

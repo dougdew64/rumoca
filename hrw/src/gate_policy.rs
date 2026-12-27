@@ -46,7 +46,7 @@ pub fn needs_full_gate<'a>(changed: impl IntoIterator<Item = &'a str>) -> bool {
 /// violations while the observatory's log and UI carried fictions.
 ///
 /// `CLAUDE.md` already prescribes the notebook content check for any change to the
-/// compile or library-loading path: it compares every specimen's committed per-stage IR
+/// compile or library-loading path: it compares every test model's committed per-stage IR
 /// against a fresh compile, so drift is visible rather than merely possible. It costs
 /// about 109 s and, until 2026-08-24, **it was a rule to remember rather than a step
 /// that runs.**
@@ -298,7 +298,7 @@ mod tests {
         // Rust, always.
         assert!(!is_docs_only(["hrw/src/worker.rs"]));
         assert!(!is_docs_only(["hrw/tools/gate.rs"]));
-        // A specimen changes what the compiler produces and needs the corpus baseline.
+        // A test model changes what the compiler produces and needs the corpus baseline.
         assert!(!is_docs_only(["hrw/test-models/SingleInertia.mo"]));
         // A committed trace is a measurement, not prose.
         assert!(!is_docs_only([

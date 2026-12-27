@@ -199,7 +199,7 @@ impl MatchingAnimation {
     /// workaround for a debugger and platform HRW no longer runs on, and the
     /// exact mechanism that made every Debug press after the first silently
     /// fail to stop (`docs/ideas.md` #74). The anchor now clears only on the
-    /// three events that end its reason to exist: a failed spawn, a specimen
+    /// three events that end its reason to exist: a failed spawn, a model
     /// change, and app exit.
     /// **Takes the DAE, not just the matrix, since the v0.10.0 rebase.** It
     /// used to rebuild `eq_vars` from `mat.rows()` and re-run
@@ -1078,10 +1078,10 @@ mod tests {
         //
         // `SingleInertia` is MSL-free, so no library roots are loaded and this
         // stays out of the slow lane.
-        let specimen =
+        let test_model =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/SingleInertia.mo");
         let compiled =
-            crate::worker::compile_specimen(&specimen, Vec::new()).expect("SingleInertia compiles");
+            crate::worker::compile_file(&test_model, Vec::new()).expect("SingleInertia compiles");
         let crate::worker::FromWorker::Compiled {
             matching_frames, ..
         } = compiled

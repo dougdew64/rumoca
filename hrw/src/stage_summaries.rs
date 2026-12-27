@@ -1298,9 +1298,9 @@ mod tests {
         );
     }
 
-    /// Every specimen's real record of `kind`, with the record of the stage it was
+    /// Every test model's real record of `kind`, with the record of the stage it was
     /// handed, as the notebook traces hold them (regenerated from real compiles).
-    fn specimen_records(kind: StageKind) -> Vec<(String, Value, Option<Value>)> {
+    fn test_model_records(kind: StageKind) -> Vec<(String, Value, Option<Value>)> {
         let root =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/test-model-notebook");
         let read = |dir: &std::path::Path, kind: StageKind| {
@@ -1331,12 +1331,12 @@ mod tests {
         records
     }
 
-    /// **Every specimen's real Solve lowering record is fully attributed**: each y scalar
+    /// **Every test model's real Solve lowering record is fully attributed**: each y scalar
     /// and p slot the compile laid out falls under a role or named slot this summary
     /// knows, so no count in the sentence is a remainder HRW guessed at.
     #[test]
-    fn every_specimen_layout_is_fully_attributed() {
-        for (name, v, _) in specimen_records(StageKind::SolveLowering) {
+    fn every_test_model_layout_is_fully_attributed() {
+        for (name, v, _) in test_model_records(StageKind::SolveLowering) {
             let s = summarise(StageKind::SolveLowering, Some(&v), None)
                 .unwrap()
                 .join("\n");
@@ -1346,12 +1346,12 @@ mod tests {
         }
     }
 
-    /// **On every specimen's real records, Instantiate and Flatten state their aggregates**,
+    /// **On every test model's real records, Instantiate and Flatten state their aggregates**,
     /// Flatten's against the tree it was given (Typecheck's record).
     #[test]
-    fn every_specimen_instantiate_and_flatten_summary_reads_its_records() {
+    fn every_test_model_instantiate_and_flatten_summary_reads_its_records() {
         for kind in [StageKind::Instantiate, StageKind::Flatten] {
-            for (name, v, input) in specimen_records(kind) {
+            for (name, v, input) in test_model_records(kind) {
                 let Some(lines) = summarise(kind, Some(&v), input.as_ref()) else {
                     assert!(
                         v.get("error").is_some() || v.is_null(),
@@ -1374,12 +1374,12 @@ mod tests {
         }
     }
 
-    /// **On every specimen's real records, Resolve and Typecheck state a change against
+    /// **On every test model's real records, Resolve and Typecheck state a change against
     /// the tree they were handed**, and Parse a class or a refusal.
     #[test]
-    fn every_specimen_front_end_summary_reads_its_records() {
+    fn every_test_model_front_end_summary_reads_its_records() {
         for kind in [StageKind::Parse, StageKind::Resolve, StageKind::Typecheck] {
-            for (name, v, input) in specimen_records(kind) {
+            for (name, v, input) in test_model_records(kind) {
                 let s = summarise(kind, Some(&v), input.as_ref())
                     .unwrap_or_else(|| panic!("{name}: no {kind:?} summary"))
                     .join("\n");
@@ -1449,7 +1449,7 @@ mod tests {
     }
 
     /// A count of one with a plural noun ("1 variables"): the shape tonight's sweep
-    /// found on real specimens. Nouns these summaries use.
+    /// found on real test models. Nouns these summaries use.
     fn plural_after_one(s: &str) -> Option<String> {
         const NOUNS: &[&str] = &[
             "equations",
@@ -1479,23 +1479,23 @@ mod tests {
             .find_map(|w| (w[0] == "1" && NOUNS.contains(&w[1])).then(|| format!("1 {}", w[1])))
     }
 
-    /// **Every summary builder, on every specimen's real records** — Initialization and
+    /// **Every summary builder, on every test model's real records** — Initialization and
     /// Events here, and Simplify's, Structural's and Index reduction's views — reads its
     /// record without a plural error, and without the false sentences the 2026-12-04 sweep
     /// found: Structural calling a structured block "a single equation", Simplify giving
     /// the alias reason when no alias was merged, Index reduction comparing coordinates
     /// with declared state variables.
     #[test]
-    fn every_specimen_summary_reads_its_records_accurately() {
+    fn every_test_model_summary_reads_its_records_accurately() {
         let mut lines: Vec<(String, String)> = Vec::new();
         for kind in [StageKind::Initialization, StageKind::Events] {
-            for (name, v, input) in specimen_records(kind) {
+            for (name, v, input) in test_model_records(kind) {
                 if let Some(l) = summarise(kind, Some(&v), input.as_ref()) {
                     lines.push((format!("{name} {kind:?}"), l.join("\n")));
                 }
             }
         }
-        for (name, v, _) in specimen_records(StageKind::Simplify) {
+        for (name, v, _) in test_model_records(StageKind::Simplify) {
             if let Some(view) = crate::simplify_view::SimplifyView::build(&v) {
                 let s = view.summary().join("\n");
                 if s.contains("a merged variable stays") {
@@ -1507,7 +1507,7 @@ mod tests {
                 lines.push((format!("{name} Simplify"), s));
             }
         }
-        for (name, v, _) in specimen_records(StageKind::Structural) {
+        for (name, v, _) in test_model_records(StageKind::Structural) {
             if let Some(view) = crate::structural_view::StructuralView::build(&v, None) {
                 let s = view.summary().join("\n");
                 if view.block_kinds.iter().any(|k| k != "scalar") {
@@ -1516,7 +1516,7 @@ mod tests {
                 lines.push((format!("{name} Structural"), s));
             }
         }
-        for (name, v, _) in specimen_records(StageKind::IndexReduction) {
+        for (name, v, _) in test_model_records(StageKind::IndexReduction) {
             if let Some(view) = crate::index_reduction_view::IndexReductionView::build(&v) {
                 let s = view.summary().join("\n");
                 assert!(

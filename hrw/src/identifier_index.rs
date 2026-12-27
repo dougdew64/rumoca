@@ -2,7 +2,7 @@
 //! representations across all pipeline stages.
 //!
 //! Built in the worker thread from the typed `Dae` alongside the equation
-//! sheet. Each DAE variable that originates in the specimen source gets an
+//! sheet. Each DAE variable that originates in the opened file source gets an
 //! entry with its qualified flat name, source span, and classification.
 
 use std::collections::HashMap;
@@ -30,7 +30,7 @@ pub struct IndexedVariable {
     pub description: Option<String>,
 }
 
-/// Cross-stage identifier index for a compiled specimen.
+/// Cross-stage identifier index for a compiled opened file.
 #[derive(Debug, Clone, Default)]
 pub struct IdentifierIndex {
     /// All indexed variables, keyed by qualified flat name.
@@ -89,19 +89,19 @@ impl IdentifierIndex {
     /// orders are arbitrary to a reader, and `find_identifier_spans` is driven by lexer tokens
     /// rather than by this, so nothing downstream depends on it.
     pub fn build(dae: &dae::Dae, source_uri: &str, source_text: &str) -> Self {
-        let specimen_sid = SourceId::from_source_name(source_uri);
+        let file_sid = SourceId::from_source_name(source_uri);
         let mut idx = Self::default();
 
         dae.inspect(|view| {
             for (_id, var) in view.variables() {
-                idx.add_variable(role_label(var.role()), var, specimen_sid, source_text);
+                idx.add_variable(role_label(var.role()), var, file_sid, source_text);
             }
         });
 
         idx
     }
 
-    /// Index one variable, if it was declared in the specimen rather than a library.
+    /// Index one variable, if it was declared in the opened file rather than a library.
     ///
     /// Takes a [`dae::VariableView`] rather than the old `(&VarName, &dae::Variable)` pair: the
     /// view carries both, and a 0.10.0 DAE hands out nothing else.
@@ -109,13 +109,13 @@ impl IdentifierIndex {
         &mut self,
         kind: &'static str,
         var: dae::VariableView<'_>,
-        specimen_sid: SourceId,
+        file_sid: SourceId,
         source_text: &str,
     ) {
         // `declaration()` replaces the old `source_span` field and returns the same `Span`
         // through `DaeProvenance::span()`, so the byte offsets below are unchanged.
         let span = var.declaration().span();
-        if span.source != specimen_sid {
+        if span.source != file_sid {
             return;
         }
         let name = var.name().to_string();
@@ -663,7 +663,7 @@ mod tests {
         use rumoca_core::{SourceMap, Span, TypeId, VarName};
 
         // Source text: three declaration lines.
-        let source_uri = "test://specimen.mo";
+        let source_uri = "test://model.mo";
         let source_text = "Real h;\nReal v;\nparameter Real g = 9.81;\n";
         //                  ^0    ^6 ^8   ^14 ^16                   ^40
 
@@ -777,7 +777,7 @@ mod tests {
                 )
             })?;
             model.variables(|variables| {
-                // x from the specimen source — should be indexed.
+                // x from the opened file source — should be indexed.
                 variables.state(
                     VarName::new("x"),
                     real,
@@ -801,7 +801,7 @@ mod tests {
         assert_eq!(
             idx.variables.len(),
             1,
-            "only specimen-source variables should be indexed"
+            "only opened-file-source variables should be indexed"
         );
         assert!(idx.variables.contains_key("x"));
         assert!(!idx.variables.contains_key("y"));

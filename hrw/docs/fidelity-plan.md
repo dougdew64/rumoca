@@ -12,7 +12,7 @@ Written 2026-07-30, from Doug's concern:
 > understanding or decisions about the specimens which it compiles.
 
 He is right, and nothing in the 444 tests addresses it. They check HRW's **own** logic
-(link parsing, playback, layout) and that specimens **compile**. Neither asks whether what
+(link parsing, playback, layout) and that test models **compile**. Neither asks whether what
 HRW *shows* is what Rumoca *decided*.
 
 ## The goal, stated exactly
@@ -66,7 +66,7 @@ pane:
 3. **Absence is stated, never silent** — a pane with no content must say why.
 
 **Clause 3 is the one that needed the corpus.** A blank pane and a pane whose phase never ran
-look identical, and the reader cannot tell which they are seeing. Four specimens reach four
+look identical, and the reader cannot tell which they are seeing. Four test models reach four
 shapes of early stop; **2,626 models reach every way a compile can end**, which is precisely
 when a pane has nothing to show.
 
@@ -76,7 +76,7 @@ note — a pane that says nothing while claiming nothing went wrong. **The pane 
 is the one that looks fine.**
 
 **Both halves of the must-fire pair exist**: `f10_catches_each_way_a_pane_can_mislead` builds
-each rejected state, and `f10_is_quiet_on_specimens_that_behave` runs it against four real
+each rejected state, and `f10_is_quiet_on_test_models_that_behave` runs it against four real
 compiles — two of which fail — with a non-vacuity assertion that some stage really was empty.
 
 **What F10 still does not do**, and it is the honest limit: it checks that a pane *claims*
@@ -105,10 +105,10 @@ runner prints it, with an explicit note when it is zero, so the next run states 
 leaving it to be rediscovered.
 
 **Absence is a property of failing compiles, and this corpus has none.** The clause is exercised
-by HRW's own specimens — `no_stage_shows_content_hrw_invented` asserts a non-zero empty count
+by HRW's own test models — `no_stage_shows_content_hrw_invented` asserts a non-zero empty count
 across four, including `UnbalancedShaft` (stops at DAE construction) and `CapacitorLoop`
-(structurally singular). **Corpus scale buys F10 almost nothing; the failing specimens are what
-test it.** A future `#46` failure specimen per phase would change that.
+(structurally singular). **Corpus scale buys F10 almost nothing; the failing test models are what
+test it.** A future `#46` failure test model per phase would change that.
 
 ### ⟶ CLAUSE 3 HAS CORPUS COVERAGE AS OF RUMOCA v0.10.0 — and from the source predicted above
 
@@ -130,9 +130,9 @@ become an assertion of 2 — **pinned by name as well as by count**, because a c
 also be satisfied by two *complete* models silently failing to flatten, which would be a far
 larger finding than this one.
 
-**What it does NOT change:** the sentence above it still holds. The failing specimens remain what
+**What it does NOT change:** the sentence above it still holds. The failing test models remain what
 actually test F10, because two partial classes exercise clause 3 at exactly one point in the
-pipeline — the flatten boundary — while the specimens exercise it at DAE construction, structural
+pipeline — the flatten boundary — while the test models exercise it at DAE construction, structural
 analysis and now solve lowering.
 
 *One exclusion is load-bearing here.* The count ignores index reduction, initialization and events
@@ -225,7 +225,7 @@ re-runs tearing on every coupled block to produce its animation; `matching_anim`
 `tarjan_anim` re-run matching and Tarjan from the incidence JSON. **None of these has ever
 been compared against what Rumoca's own report says.**
 
-They agree on the 18 hand-picked specimens by assumption, not by test.
+They agree on the 18 hand-picked test models by assumption, not by test.
 
 ## The design idea: invariants, not expected answers
 
@@ -304,7 +304,7 @@ Same shape for `matching_anim` (final matching vs the report's `matching`) and
 
 **If this fails, an animation is teaching a decision the compiler did not make.**
 
-**Status 2026-07-31: all three halves built and passing** over ten specimens
+**Status 2026-07-31: all three halves built and passing** over ten test models
 (`worker::tests::F1_MODELS`). Compared per *tab*, against the DAE that tab animates —
 Structural shows the raw system and Index Reduction the reduced one, so a single
 comparison against "the report" tests nothing and fails on models that are singular
@@ -398,7 +398,7 @@ reported — not a paraphrase, and not less:
 
 - the counts in a structural singularity match `StructuralError::Singular`'s own fields
 - `unmatched_equations` / `unmatched_unknowns` match the error's lists, in order
-- a blamed source span resolves to a real line in the specimen, and to *that* variable
+- a blamed source span resolves to a real line in the test model, and to *that* variable
 - a diagnostic's `labels` survive into the JSON with their spans intact
 - the message is emitted **verbatim** somewhere, so nothing is lost to summarising
 
@@ -416,7 +416,7 @@ about, and the one the first draft omitted.
 |---|---|
 | F2-F7 | 10 models, 30 incidence-bearing reports, 100 stage IRs run, **0 violations** |
 | F8 | 16 models serialized; largest total 1.88 MB (`Drivetrain`), largest single stage 536 KB |
-| F9 | 6 failing specimens, 14 abnormal stages, 8 with structure, 6 source locations verified |
+| F9 | 6 failing test models, 14 abnormal stages, 8 with structure, 6 source locations verified |
 
 **F7 found the second real bug**, and a large one: JSON object keys containing `.`
 were written bare into node paths, so `parse_path` split them and landed on nothing.
@@ -476,7 +476,7 @@ from Rumoca:**
 - F7's — 6,169 broken node paths — was HRW's path grammar meeting real IR keys containing `.`.
 
 Both were **HRW-internal drift**, present for weeks, introduced by ordinary HRW work. Neither
-would have been caught by a trigger, because neither was suspected. So the ~90s the 16-specimen
+would have been caught by a trigger, because neither was suspected. So the ~90s the 16-test-model
 checks cost inside the pre-commit run is buying the failure mode that actually occurs.
 
 ### Triggers for the large suite
@@ -520,7 +520,7 @@ than 500 from one.
    perfectly usable"**. Anything counting outcomes on that boolean will miscount, and it
    already produced one false finding (see #51). A three-way `Stage::outcome()` comes
    before any harness reads it.
-2. ~~**F1 on the existing 18 specimens.**~~ **Done 2026-07-31**, on ten of them. If the re-derivations already disagree with the
+2. ~~**F1 on the existing 18 test models.**~~ **Done 2026-07-31**, on ten of them. If the re-derivations already disagree with the
    report on models we know, that is the bug of the day and the MSL work can wait.
 3. **The sample list**, checked in, with why each model was chosen.
 4. ~~**F2-F5 as invariants.**~~ **Done 2026-07-31** on the F1 corpus; the harness takes any list of model names, so pointing it at the sample is a one-line change. **F6-F7** remain.

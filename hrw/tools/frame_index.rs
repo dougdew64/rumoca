@@ -30,7 +30,7 @@
 //! by luck of the algorithm, exactly the reasoning the capture scopes were built
 //! to stop relying on.
 //!
-//! It now **compiles the specimen and reads `matching_frames` off the
+//! It now **compiles the test model and reads `matching_frames` off the
 //! result** — the identical values `App` hands to the animation. Two sources of
 //! frame numbering cannot drift apart when there is only one.
 //!
@@ -61,7 +61,7 @@ fn main() {
     // correct by construction — but it holds no frames, because frames are a record
     // of an *execution* and a trace file is a record of a *result*. That distinction
     // is the whole reason the capture scopes exist.
-    let specimen = PathBuf::from(format!(
+    let test_model = PathBuf::from(format!(
         "{}/test-models/{model}.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
@@ -69,11 +69,11 @@ fn main() {
         "{}/vendor/msl",
         env!("CARGO_MANIFEST_DIR")
     ))];
-    let compiled = match hrw::worker::compile_specimen(&specimen, libs) {
+    let compiled = match hrw::worker::compile_file(&test_model, libs) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{model}: compile failed: {e}");
-            eprintln!("(a specimen that does not compile has no matching to animate)");
+            eprintln!("(a test model that does not compile has no matching to animate)");
             std::process::exit(1);
         }
     };

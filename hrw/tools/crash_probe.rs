@@ -6,7 +6,7 @@
 //! cannot be checked from inside `cargo test`. This example panics for real.
 fn main() {
     hrw::diagnostics::init();
-    hrw::diagnostics::record_action("specimen", "MotorWithBrake.mo");
+    hrw::diagnostics::record_action("open", "MotorWithBrake.mo");
     hrw::diagnostics::record_action("follow", "follow overSpeed (in Resolve)");
     hrw::diagnostics::record_log(
         "Error",

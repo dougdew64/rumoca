@@ -49,7 +49,7 @@ fn pictures() {
         })
         .expect("a headless window");
 
-    let compiled = hrw::worker::compile_specimen(&file, hrw::msl_roots()).expect("the libraries");
+    let compiled = hrw::worker::compile_file(&file, hrw::msl_roots()).expect("the libraries");
     let name = match &compiled {
         FromWorker::Compiled { model, .. } => model.clone(),
         _ => None,
@@ -92,7 +92,7 @@ fn pictures() {
             })
             .expect("the window is open");
         if let Some(t_end) = t_end {
-            let result = hrw::worker::simulate_specimen(
+            let result = hrw::worker::simulate_file(
                 &file,
                 name.as_deref().expect("a model to run"),
                 t_end,
@@ -171,7 +171,7 @@ fn pictures() {
             Tab::Stage(*kind)
         };
         if tab == Tab::Stage(StageKind::Simulation) {
-            let result = hrw::worker::simulate_specimen(
+            let result = hrw::worker::simulate_file(
                 &file,
                 name.as_deref().expect("a model to run"),
                 hrw::worker::DEFAULT_SIM_T_END,

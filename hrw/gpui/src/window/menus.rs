@@ -240,7 +240,7 @@ impl HrwWindow {
             "Point at this model",
             None,
             self.session.compiled.is_some() && !self.session.compiling,
-            |this, _, cx| this.point_at(hrw::asking::PointKind::Specimen, None, cx),
+            |this, _, cx| this.point_at(hrw::asking::PointKind::File, None, cx),
             cx,
         ));
         file.push(Self::entry(

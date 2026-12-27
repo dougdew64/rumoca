@@ -30,21 +30,21 @@ pub(crate) use crate::msl_roots;
 /// multiple tests would try to use the `Session` concurrently (which isn't
 /// thread-safe). The mutex serializes access.
 ///
-/// **The session holds ONE specimen's compile unit at a time** (its folder, as
+/// **The session holds ONE test model's compile unit at a time** (its folder, as
 /// Rumoca's compiler loads it), not every file the suite has touched:
-/// `register_specimen` removes the previous unit before registering the next. This
-/// said "accumulates each specimen's document (distinct URIs)" until 2026-08-21,
+/// `register_file` removes the previous unit before registering the next. This
+/// said "accumulates each test model's document (distinct URIs)" until 2026-08-21,
 /// which stopped being true when that removal was added — checked now by
 /// `the_session_holds_only_the_current_compile_unit` rather than asserted.
 ///
 /// **What a compile still inherits from the session's history is its resolved
-/// state**, which is why compiling the same specimen at two points in one
-/// session can differ — see `compiling_a_specimen_twice_is_reproducible`.
+/// state**, which is why compiling the same test model at two points in one
+/// session can differ — see `compiling_a_test_model_twice_is_reproducible`.
 /// `pub(super)`, deliberately not `pub(crate)`: it hands out `WorkerState`,
 /// which is private to `worker`, so a wider visibility would leak a private
 /// type. `worker::tests` needs it directly for the tests that drive the
 /// worker rather than just read a compile; everything outside `worker` goes
-/// through [`compile_specimen_shared`], which returns only the result. The
+/// through [`compile_test_model_shared`], which returns only the result. The
 /// narrower door is the one worth opening.
 pub(super) fn shared_worker() -> &'static Mutex<WorkerState> {
     static WORKER: OnceLock<Mutex<WorkerState>> = OnceLock::new();
@@ -64,8 +64,8 @@ pub(super) fn shared_worker() -> &'static Mutex<WorkerState> {
 /// inconsistent state). `into_inner()` recovers from the poison by taking
 /// the inner value anyway — we accept the risk because our WorkerState is
 /// still usable after a panic (it's just a Session, not half-modified data).
-pub(crate) fn compile_specimen_shared(name: &str) -> FromWorker {
-    if let Some(hit) = specimen_cache()
+pub(crate) fn compile_test_model_shared(name: &str) -> FromWorker {
+    if let Some(hit) = test_model_cache()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(name)
@@ -76,26 +76,26 @@ pub(crate) fn compile_specimen_shared(name: &str) -> FromWorker {
     // mean holding two locks in a fixed order for tens of seconds; harmless
     // under `--test-threads=1` but a deadlock waiting for the day that
     // changes. A duplicate compile on a race is wasted work, never wrong.
-    let fresh = compile_specimen_uncached(name);
-    specimen_cache()
+    let fresh = compile_test_model_uncached(name);
+    test_model_cache()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(name.to_owned(), fresh.clone());
     fresh
 }
 
-/// The library-model sibling of [`compile_specimen_shared`].
+/// The library-model sibling of [`compile_test_model_shared`].
 ///
 /// **The same asymmetry that hid the simulate bug**, one layer down: the test
-/// helpers could reach a specimen by path and had no way to reach a corpus model
+/// helpers could reach a test model by path and had no way to reach a corpus model
 /// by name, so every test that wanted one had to build a `WorkerState` by hand —
 /// and most simply did not. Added 2026-08-05 when a test of F10's absence clause
-/// needed a **partial class**, a shape no specimen has and 350 corpus entries do.
+/// needed a **partial class**, a shape no test model has and 350 corpus entries do.
 ///
-/// Shares the specimen cache, keyed by qualified name; the two namespaces cannot
-/// collide because a specimen name never contains a dot.
+/// Shares the test model cache, keyed by qualified name; the two namespaces cannot
+/// collide because a test model name never contains a dot.
 pub(crate) fn compile_library_shared(qualified: &str) -> FromWorker {
-    if let Some(hit) = specimen_cache()
+    if let Some(hit) = test_model_cache()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get(qualified)
@@ -106,20 +106,20 @@ pub(crate) fn compile_library_shared(qualified: &str) -> FromWorker {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
         w.compile_model_by_name(qualified, &|_: FromWorker| {})
     };
-    specimen_cache()
+    test_model_cache()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(qualified.to_owned(), fresh.clone());
     fresh
 }
 
-/// One compile per specimen per test process. See [`compile_specimen_shared`].
-fn specimen_cache() -> &'static Mutex<std::collections::HashMap<String, FromWorker>> {
+/// One compile per test model per test process. See [`compile_test_model_shared`].
+fn test_model_cache() -> &'static Mutex<std::collections::HashMap<String, FromWorker>> {
     static CACHE: OnceLock<Mutex<std::collections::HashMap<String, FromWorker>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
 }
 
-/// Compile a specimen **without** consulting the memo — a genuinely fresh
+/// Compile a test model **without** consulting the memo — a genuinely fresh
 /// run through every phase.
 ///
 /// # When a test must use this
@@ -128,16 +128,16 @@ fn specimen_cache() -> &'static Mutex<std::collections::HashMap<String, FromWork
 /// result. Two kinds exist today:
 ///
 /// - **Cross-compile contamination.**
-///   `a_broken_specimen_does_not_poison_the_next_compile` exists because a
+///   `a_broken_test_model_does_not_poison_the_next_compile` exists because a
 ///   failed resolve once leaked into the *next* model's result. A memoised
 ///   answer would never touch the session and the test would pass
 ///   vacuously — proving nothing while looking green, which is worse than
 ///   deleting it.
-/// - **Reproducibility.** `compiling_a_specimen_twice_is_reproducible` is
+/// - **Reproducibility.** `compiling_a_test_model_twice_is_reproducible` is
 ///   the mitigation for what memoisation costs: the second test to ask for
 ///   `Drivetrain` no longer re-verifies that compiling it is deterministic,
 ///   so one test keeps doing exactly that.
-pub(crate) fn compile_specimen_uncached(name: &str) -> FromWorker {
+pub(crate) fn compile_test_model_uncached(name: &str) -> FromWorker {
     let path = PathBuf::from(format!(
         "{}/test-models/{name}.mo",
         env!("CARGO_MANIFEST_DIR")
@@ -146,11 +146,11 @@ pub(crate) fn compile_specimen_uncached(name: &str) -> FromWorker {
     w.compile(&path, &|_: FromWorker| {})
 }
 
-/// The **log stream** a healthy compile emits, captured once per specimen.
+/// The **log stream** a healthy compile emits, captured once per test model.
 ///
 /// # Why the result cache could not serve this
 ///
-/// [`compile_specimen_shared`] memoises `FromWorker::Compiled` — the *result*. The
+/// [`compile_test_model_shared`] memoises `FromWorker::Compiled` — the *result*. The
 /// log is not in it: entries are streamed through `emit` as the compile runs and are
 /// gone once it returns. So every test that inspects the log had to run its own
 /// compile, and on 2026-08-26 nine of them did, all on `SingleInertia`.
@@ -164,9 +164,9 @@ pub(crate) fn compile_specimen_uncached(name: &str) -> FromWorker {
 /// **What is lost is incidental redundancy.** Six independent compiles gave six
 /// chances to notice a log that varied run to run. Nothing *claimed* to check that —
 /// it happened by coincidence — so
-/// [`super::tests::two_compiles_of_one_specimen_log_the_same_structure`] now states it
+/// [`super::tests::two_compiles_of_one_test_model_log_the_same_structure`] now states it
 /// as an invariant instead. **An explicit check beats accidental repetition**, which
-/// is the same reasoning `compile_specimen_uncached` records for the result cache:
+/// is the same reasoning `compile_test_model_uncached` records for the result cache:
 /// memoising removed a coincidental guarantee, so one test was written to keep it.
 ///
 /// # What must NOT use this
@@ -176,7 +176,7 @@ pub(crate) fn compile_specimen_uncached(name: &str) -> FromWorker {
 /// `a_compile_with_tracing_on_leaves_nothing_behind` are about state carried between
 /// compiles, and `compile_emits_progress_messages` needs a fresh `WorkerState`. A
 /// cached stream would make all three pass while touching nothing.
-pub(crate) fn compile_specimen_logs_shared(name: &str) -> Vec<super::LogEntry> {
+pub(crate) fn compile_test_model_logs_shared(name: &str) -> Vec<super::LogEntry> {
     if let Some(hit) = log_cache()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -213,7 +213,7 @@ pub(crate) fn capture_compile_logs(name: &str) -> Vec<super::LogEntry> {
     logs.into_inner().unwrap_or_else(|e| e.into_inner())
 }
 
-/// One captured log per specimen per test process. See [`compile_specimen_logs_shared`].
+/// One captured log per test model per test process. See [`compile_test_model_logs_shared`].
 fn log_cache() -> &'static Mutex<std::collections::HashMap<String, Vec<super::LogEntry>>> {
     static CACHE: OnceLock<Mutex<std::collections::HashMap<String, Vec<super::LogEntry>>>> =
         OnceLock::new();

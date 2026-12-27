@@ -1,11 +1,11 @@
-# UnbalancedShaft — why this specimen exists
+# UnbalancedShaft — why this test model exists
 
-**Intent, not explanation.** *How* this specimen behaves is regenerated on demand from the
+**Intent, not explanation.** *How* this test model behaves is regenerated on demand from the
 stage files. Prose about mechanism was retired 2026-07-29 (`docs/ideas.md` #42): Claude
 reproduces it more accurately from the IR than from a stored copy nothing checks. What
 **cannot** be regenerated is why someone made this file — the code never says what it is *for*.
 
-**This specimen is deliberately broken. DO NOT FIX IT.** Repairing it deletes the test.
+**This test model is deliberately broken. DO NOT FIX IT.** Repairing it deletes the test.
 
 ## Authored to trigger
 

@@ -51,7 +51,7 @@ pub struct TreeOptions<'a> {
     /// offer is worse than no offer.
     pub known_variables: Option<&'a HashSet<String>>,
     /// Variable name -> the class that declares it, when that is not the
-    /// specimen. Lets "↪ Go to *Class*" work from a variable name, not only
+    /// model. Lets "↪ Go to *Class*" work from a variable name, not only
     /// from a DefId field.
     pub declaring_classes: Option<&'a HashMap<String, String>>,
     /// Variable name -> the source line that declares it.
@@ -252,9 +252,9 @@ pub(crate) fn def_annotation(
 }
 
 /// For each variable, the class that declares it — when that is not the
-/// specimen.
+/// model.
 ///
-/// A flattened name like `src.V` has no declaration in the specimen source:
+/// A flattened name like `src.V` has no declaration in the model source:
 /// `src` is a component of the model, and `V` is a parameter of *its* type,
 /// `Modelica.Electrical.Analog.Sources.ConstantVoltage`. Without this, "where
 /// did this come from?" had no answer for such names — most of a real model,
@@ -311,7 +311,7 @@ pub fn declaring_classes(
 /// **Since 0.11.1 DefIds are derived from the definition itself**, so the two trees
 /// should agree and this guard may now withhold correct labels (Drivetrain's Resistor
 /// is one id in both). Withholding is safe; lifting it waits on checking that every
-/// specimen's DefIds agree (`docs/tech-debt.md`, item 7).
+/// test model's DefIds agree (`docs/tech-debt.md`, item 7).
 pub fn def_index_for(
     stage: Option<StageKind>,
     def_index: &BTreeMap<u64, DefInfo>,
@@ -715,7 +715,7 @@ mod tests {
             nav_target("name", &json!("der(src.V)"), &index, &opts).as_deref(),
             Some("Modelica.Electrical.Analog.Sources.ConstantVoltage")
         );
-        // Specimen-declared variables have no declaring *class* — the source
+        // Model-declared variables have no declaring *class* — the source
         // view is where they are found, not the navigation stack.
         assert!(nav_target("name", &json!("h"), &index, &opts).is_none());
     }
@@ -985,7 +985,7 @@ mod tests {
     #[test]
     fn a_real_trees_rows_say_where_they_came_from() {
         let file = crate::manifest_path!("test-models", "BouncingBall.mo");
-        let message = crate::worker::compile_specimen(std::path::Path::new(file), Vec::new())
+        let message = crate::worker::compile_file(std::path::Path::new(file), Vec::new())
             .expect("no libraries to load");
         let Ok(compiled) = crate::compiled::Compiled::from_message(message) else {
             panic!("a compile");
@@ -1023,7 +1023,7 @@ mod tests {
             .iter()
             .find(|d| d.follow.as_deref() == Some("h"))
             .expect("the height can be followed");
-        let source = std::fs::read_to_string(file).expect("the specimen");
+        let source = std::fs::read_to_string(file).expect("the test model");
         let declared = source
             .lines()
             .nth(variable.line.expect("a line") as usize - 1);
@@ -1033,9 +1033,9 @@ mod tests {
         );
     }
 
-    /// `src.V` is not declared in the specimen — it is a parameter of `src`'s
+    /// `src.V` is not declared in the test model — it is a parameter of `src`'s
     /// type. Resolving the component gives the class that declares it, which
-    /// turns "not declared in this specimen" into a navigable answer.
+    /// turns "not declared in this model" into a navigable answer.
     #[test]
     fn declaring_classes_resolves_a_component_type() {
         use crate::equation_sheet::{ClassifiedVariable, EquationSheet};

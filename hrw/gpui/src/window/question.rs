@@ -40,7 +40,7 @@ impl Screen {
     pub(super) fn view(&self) -> bridge::View<'_> {
         bridge::View {
             stage_view: self.sub_view.as_deref(),
-            specimen_detail: self.left.map(LeftTab::name),
+            left_tab: self.left.map(LeftTab::name),
             viewing_log: self.log,
             animation: self.shown.as_ref().map(|shown| bridge::AnimationView {
                 which: shown.which,
@@ -101,7 +101,7 @@ impl HrwWindow {
             }
             PointKind::Stage => format!("stage \u{201c}{}\u{201d}", self.stage.name()),
             _ => format!(
-                "specimen \u{201c}{}\u{201d}",
+                "model \u{201c}{}\u{201d}",
                 self.session
                     .asked
                     .as_ref()
@@ -123,9 +123,9 @@ impl HrwWindow {
         }
         let area = Selection::area(cx);
         let origin = match area.as_ref() {
-            source::SOURCE_AREA => PointOrigin::SpecimenSource,
+            source::SOURCE_AREA => PointOrigin::ModelSource,
             log::LOG_AREA => PointOrigin::Log,
-            crate::markdown::NOTE_AREA => PointOrigin::SpecimenPurpose,
+            crate::markdown::NOTE_AREA => PointOrigin::ModelPurpose,
             // A walk's sections each select in their own area, and say which they are.
             other if walk::walk_section(other).is_some() => PointOrigin::Walk {
                 section: walk::walk_section(other).unwrap_or_default().to_owned(),
@@ -464,7 +464,7 @@ impl HrwWindow {
         let (no_stages, no_definitions) = (Default::default(), Default::default());
         let screen = self.screen(cx);
         let capture = Capture {
-            specimen: compiled.as_ref().map(|c| c.path.as_path()),
+            opened_file: compiled.as_ref().map(|c| c.path.as_path()),
             model: compiled.as_ref().and_then(|c| c.model.as_deref()),
             stages: compiled.as_ref().map_or(&no_stages, |c| &c.stages),
             def_index: compiled
@@ -557,11 +557,11 @@ impl HrwWindow {
         });
         json!({
             "window": "gpui",
-            "specimen": self.session.asked.as_ref().map(Asked::id),
+            "opened": self.session.asked.as_ref().map(Asked::id),
             "model": model,
             "left_panel_open": self.settings.layout.show_source,
             "walk_column_open": self.settings.layout.show_walk,
-            "specimen_detail": self.left_tab.name(),
+            "left_tab": self.left_tab.name(),
             "stage_tab": self.stage.name(),
             "sub_view": self.sub_view_slug(),
             "view_published": published,

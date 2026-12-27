@@ -31,9 +31,9 @@ replicated across a domain — the report emits *one* entry carrying the counts 
 `point_count = 8` is the domain size, `equations_per_point = 1` is how many scalar equations each
 point contributes, and `first_row`/`row_count` locate the family in the incidence.
 
-## Why this is a specimen rather than a note in a lab
+## Why this is a test model rather than a note in a lab
 
-**It is the only specimen that reaches the compacted shape**, and that gap had consequences.
+**It is the only test model that reaches the compacted shape**, and that gap had consequences.
 
 `fidelity::check_f4` asserts the BLT blocks *partition* the equations — every row in exactly one
 block. It resolves a block to rows through the equation labels, and a compacted family has no
@@ -43,7 +43,7 @@ across 20 MSL models, and — the worse half — unable to detect a real partiti
 containing a family.
 
 It survived two releases because **nothing in the curated corpus produced the shape.** Only the
-hours-long MSL sweep did, and that had not run since before the rebase. With this specimen in
+hours-long MSL sweep did, and that had not run since before the rebase. With this test model in
 `fidelity::MODELS`, the same regression now fails the pre-commit suite in seconds.
 
 ## What to look at

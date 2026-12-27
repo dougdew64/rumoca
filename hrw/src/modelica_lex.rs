@@ -1,6 +1,6 @@
 //! Lexical scanner for Modelica source text.
 //!
-//! Answers one question — *what is at this byte offset?* — for any specimen.
+//! Answers one question — *what is at this byte offset?* — for any model.
 //! Four features need that answer and none of them can get it today: syntax
 //! highlighting (`docs/ideas.md` #36), clickable identifiers, reverse identifier
 //! tracking (#37), and forward identifier debugging. See
@@ -29,7 +29,7 @@
 //!    `source[tok.start..tok.end]` is always a legal slice — a caller cannot
 //!    make this panic by handing it text with a non-ASCII character in it.
 //!
-//! Both are enforced by tests over every specimen in `test-models/`.
+//! Both are enforced by tests over every test model in `test-models/`.
 //!
 //! ## Whole file, not line by line
 //!
@@ -572,24 +572,24 @@ mod tests {
         );
     }
 
-    /// The real corpus: every specimen must tokenize without panicking, and the
+    /// The real corpus: every test model must tokenize without panicking, and the
     /// tokens must tile it exactly.
     #[test]
-    fn all_specimens_tokenize_and_tile_exactly() {
+    fn all_test_models_tokenize_and_tile_exactly() {
         let dir = std::path::Path::new(crate::manifest_path!("test-models"));
         let mut checked = 0;
-        for entry in std::fs::read_dir(dir).expect("specimens dir") {
+        for entry in std::fs::read_dir(dir).expect("test models dir") {
             let path = entry.expect("dir entry").path();
             if path.extension().and_then(|e| e.to_str()) != Some("mo") {
                 continue;
             }
-            let src = std::fs::read_to_string(&path).expect("read specimen");
+            let src = std::fs::read_to_string(&path).expect("read test model");
             assert_tiles(&src, &tokenize(&src));
             checked += 1;
         }
         assert!(
             checked >= 10,
-            "expected the specimen corpus, found {checked} files"
+            "expected the test-model corpus, found {checked} files"
         );
     }
 }

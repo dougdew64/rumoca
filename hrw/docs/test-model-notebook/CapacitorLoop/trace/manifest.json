@@ -1,8 +1,8 @@
 {
   "model": "CapacitorLoop",
-  "specimen": "test-models/CapacitorLoop.mo",
-  "specimen_fnv1a": "85d851eb99b13a47",
-  "rumoca_rev": "ee6089e2d",
+  "file": "test-models/CapacitorLoop.mo",
+  "file_fnv1a": "85d851eb99b13a47",
+  "rumoca_rev": "4959e78ca",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

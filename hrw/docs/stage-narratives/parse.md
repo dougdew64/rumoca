@@ -66,7 +66,7 @@ the session. So `{library_names}` is already parsed before any model is opened
 
 **2. File → Open.** HRW, not Rumoca, reads `{file}` into a string. It also reads the other files
 of its *compile unit*, Rumoca's rule for what is compiled together: `{compile_unit}`. `rumoca
-compile` loads the same set (`register_specimen`, `collect_compile_unit_source_files`). So Parse
+compile` loads the same set (`register_file`, `collect_compile_unit_source_files`). So Parse
 covers `{compile_unit_count}` files, not one.
 [if the model is inside a loaded library] `{model}` is a library model: its file was parsed with
 the library at step 1, so nothing is parsed now and this stage only reads that tree.
@@ -97,10 +97,10 @@ So Parse turns each file's text into a tree, file by file, and nothing more.
 
 | Slot | Source | In version 1? |
 |---|---|---|
-| `{model}`, `{file}` | the compile's specimen | yes |
+| `{model}`, `{file}` | the compile's opened file | yes |
 | `{libraries}`, `{library_documents}` | `load_libraries`' roots and return value | yes |
 | `{uses_libraries}` | which library classes Resolve bound | no: needs Resolve's data, and the paragraph is left out |
-| `{compile_unit}`, `{compile_unit_count}` | the files `register_specimen` handed to the session | yes |
+| `{compile_unit}`, `{compile_unit_count}` | the files `register_file` handed to the session | yes |
 | which files were kept, not parsed | `Session::revision()` around each `update_document` | yes (a sentence the template did not have) |
 | `{expanded_files}` | the text the session stored against the text it was given | yes |
 | `{top_classes}` | the Parse tree, `classes` | yes |

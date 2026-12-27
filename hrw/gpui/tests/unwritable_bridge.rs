@@ -61,7 +61,7 @@ fn app() -> TestAppContext {
     cx
 }
 
-fn specimen(model: &str) -> PathBuf {
+fn test_model(model: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../test-models/{model}.mo"))
 }
 
@@ -94,14 +94,14 @@ fn notice(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> String {
 #[test]
 fn every_write_to_the_bridge_that_fails_is_said() {
     let model = "BouncingBall";
-    let file = specimen(model);
+    let file = test_model(model);
     let compiled = {
         let file = file.clone();
-        deep(move || hrw::worker::compile_specimen(&file, Vec::new())).expect("a compile")
+        deep(move || hrw::worker::compile_file(&file, Vec::new())).expect("a compile")
     };
     let ran = {
         let file = file.clone();
-        deep(move || hrw::worker::simulate_specimen(&file, model, DEFAULT_SIM_T_END, Vec::new()))
+        deep(move || hrw::worker::simulate_file(&file, model, DEFAULT_SIM_T_END, Vec::new()))
     };
 
     let _unwritable = Unwritable::new();

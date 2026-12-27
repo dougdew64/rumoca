@@ -1,11 +1,11 @@
-# Specimens — the curated Modelica corpus
+# Test models — the curated Modelica corpus
 
-**Purpose:** what a specimen is, why each one exists, and the rules a new one must meet.
+**Purpose:** what a test model is, why each one exists, and the rules a new one must meet.
 **Status:** 👤 reference, written for a human — Doug, or a Rumoca maintainer reading the fork.
-**Read when:** adding a specimen, or wondering why HRW ships its own small models when the
+**Read when:** adding a test model, or wondering why HRW ships its own small models when the
 Modelica Standard Library is right there.
 
-This file says what each specimen is for. *(A study order, `docs/specimen-ladder.md`, was
+This file says what each test model is for. *(A study order, `docs/specimen-ladder.md`, was
 deleted on 2026-12-23; git history has it.)*
 
 ## What these are
@@ -22,11 +22,11 @@ thing and nothing else.
 
 ## The corpus
 
-**Every specimen carries a `// purpose:` line**, and HRW shows it under the filename in the
-specimen list. This table is generated from those lines — if it disagrees with a file, the
+**Every test model carries a `// purpose:` line**, and HRW shows it under the filename in the
+model list. This table is generated from those lines — if it disagrees with a file, the
 file wins.
 
-| Specimen | Purpose |
+| Test model | Purpose |
 |---|---|
 | `SingleInertia` | Minimal index-1 ODE — two states, all scalar BLT blocks (the baseline) |
 | `HarmonicOscillator` | Integrator **order** made visible — the exact solution is `cos(omega*t)`, so error can be measured rather than assumed |
@@ -36,8 +36,8 @@ file wins.
 | `StabilizedPendulum` | The same physics with the constraint differentiated **by the modeller** (Baumgarte, 1972) — reaches the solver already at index 1 |
 | `RotationalInertia` | Same physics via MSL connectors — connector expansion; still index-1 |
 | `Drivetrain` | Ideal gears → **high-index, structurally singular** DAE; needs index reduction |
-| `MotorWithBrake` | The end-to-end specimen — every phase: MSL connectors, index reduction (EMF coupling), events, stiff dynamics |
-| `GearWithBrake` | The other end-to-end specimen, same intent |
+| `MotorWithBrake` | The end-to-end test model — every phase: MSL connectors, index reduction (EMF coupling), events, stiff dynamics |
+| `GearWithBrake` | The other end-to-end test model, same intent |
 | `ProportionalLoop` | Idealized algebraic feedback → one coupled BLT block (tearing) |
 | `NonlinearLoop` | Same *structure*, but Newton to solve — **structure ≠ numerics** |
 | `TwoLoops` | Two algebraic loops in series → two coupled blocks, sequenced |
@@ -52,12 +52,12 @@ file wins.
 | `MeasuredOscillator` | Initialization determinacy — three states settled three ways: their own `fixed = true`, a value **transferred** from a measured alias, and not at all |
 | `ThresholdCounter` | Events — `edge` and `change` expand into `pre`. **System Modeler disagrees with Rumoca's run**: `upstream-issues.md` D3 |
 
-### The failure specimens — marked DO NOT FIX
+### The failure test models — marked DO NOT FIX
 
 Eight models are **deliberately broken**, one per compiler failure path, so the diagnosis HRW
 produces can be examined. Fixing one destroys what it is for; each says so in its own header.
 
-| Specimen | Fails at |
+| Test model | Fails at |
 |---|---|
 | `UnclosedModel` | parse — the only hard stop in the pipeline |
 | `UndefinedRef` | resolve |
@@ -68,11 +68,11 @@ produces can be examined. Fixing one destroys what it is for; each says so in it
 | `OverDeterminedShaft` | DAE construction — the over-determined half, 3 equations and 2 unknowns |
 | `TwiceDefined` | structural analysis |
 
-## Rules for a new specimen
+## Rules for a new test model
 
 1. **Portable Modelica only.** Authored in Wolfram System Modeler, but no Wolfram-flavoured
    extensions — *definition of done is that it compiles and runs equivalently in System
-   Modeler and in Rumoca*, because a specimen that only one tool accepts cannot adjudicate
+   Modeler and in Rumoca*, because a test model that only one tool accepts cannot adjudicate
    anything.
 2. **A `// purpose:` line**, one sentence, phenomenon-focused — the compiler feature it
    exercises. Keep it distinct from the Modelica `description` string, which stays a faithful
@@ -84,7 +84,7 @@ produces can be examined. Fixing one destroys what it is for; each says so in it
 5. **Prefer standards.** MSL components and portable Modelica over anything custom — what is
    learned here should transfer to any Modelica tool.
 
-## Scratch specimens are a different thing
+## Scratch models are a different thing
 
 Claude writes throwaway models mid-conversation — *"here is the smallest model that shows the
 thing you asked about"* — into **`../.hrw-bridge/scratch-models/`**, which is gitignored. HRW lists
@@ -101,5 +101,5 @@ error nobody catches.
 
 ## Further reading
 
-- 👤 [`../docs/CHARTER.md`](../docs/CHARTER.md) §4.3 — the specimen rules as adopted
-- 👤 [`../docs/test-model-notebook/`](../docs/test-model-notebook/) — per-specimen traces and purposes
+- 👤 [`../docs/CHARTER.md`](../docs/CHARTER.md) §4.3 — the test-model rules as adopted (the charter calls them *specimens*)
+- 👤 [`../docs/test-model-notebook/`](../docs/test-model-notebook/) — per-test-model traces and purposes

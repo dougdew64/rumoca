@@ -1,8 +1,8 @@
 {
   "model": "LoopWithInertia",
-  "specimen": "test-models/LoopWithInertia.mo",
-  "specimen_fnv1a": "b79116227c500c5a",
-  "rumoca_rev": "ee6089e2d",
+  "file": "test-models/LoopWithInertia.mo",
+  "file_fnv1a": "b79116227c500c5a",
+  "rumoca_rev": "4959e78ca",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

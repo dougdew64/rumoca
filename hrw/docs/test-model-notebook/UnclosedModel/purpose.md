@@ -7,7 +7,7 @@ Ten lines of valid Modelica with the final `end UnclosedModel;` removed.
 ## What it demonstrates
 
 **Parse is the earliest stop.** Everything downstream of a failed parse is unreachable, so this
-specimen shows a stage bundle at its emptiest: **all eleven compilation stages after Parse have
+test model shows a stage bundle at its emptiest: **all eleven compilation stages after Parse have
 nothing at all**, and each says so rather than rendering blank.
 
 That makes it the reference case for *"absence is stated, never filled"* — the rule that came
@@ -16,7 +16,7 @@ was invented.
 
 ## What it taught us, which was not what it was written for
 
-Written for `docs/ideas.md` #46 as the Parse entry in a failure specimen per phase. Building the
+Written for `docs/ideas.md` #46 as the Parse entry in a failure test model per phase. Building the
 set and running `cargo run -p hrw --example failure_map` produced a finding that reframed the
 whole idea:
 
@@ -29,7 +29,7 @@ flags. On the current build (the corpus outcome matrix, `the_corpus_outcome_matr
 `UndefinedRef` *fails* at Resolve, `DimensionMismatch`'s flagged Typecheck stops the compile (every
 later tab: *not reached (Typecheck failed earlier)*), and an unbalanced count fails DAE
 construction. What *is* flagged and carried on is a singularity index reduction repairs. Parse is
-simply the earliest stop, and this specimen is what makes it visible.
+simply the earliest stop, and this test model is what makes it visible.
 
 ## The distinction it anchors
 
@@ -41,11 +41,11 @@ simply the earliest stop, and this specimen is what makes it visible.
 
 **`Flagged` is not a lesser `Failed`.** Every model needing index reduction is flagged singular
 at Structural and then fixed — `Drivetrain`, `MotorWithBrake` and `BenchActuator` all are.
-Reading a flag as a failure would call four healthy specimens broken, which is exactly what the
+Reading a flag as a failure would call four healthy test models broken, which is exactly what the
 first version of `failure_map` did.
 
 ## Verified
 
-The corpus outcome matrix row is `X...........`: `UnclosedModel` is the only specimen reporting
+The corpus outcome matrix row is `X...........`: `UnclosedModel` is the only test model reporting
 `Failed` at Parse, it reports `Failed` there and nowhere else, and the eleven stages after it are
 not reached.

@@ -1,8 +1,8 @@
-# HRW Specimen Notebook
+# HRW Test-Model Notebook
 
-One directory per specimen — `docs/test-model-notebook/<Model>/` — recording how Rumoca
-compiles it, anchored to the specimen's actual IR. This is **HRW's own
-specimen-driven record**, written by Claude.
+One directory per test model — `docs/test-model-notebook/<Model>/` — recording how Rumoca
+compiles it, anchored to the test model's actual IR. This is **HRW's own
+test-model-driven record**, written by Claude.
 
 Each entry has two parts:
 
@@ -10,22 +10,22 @@ Each entry has two parts:
   pipeline stage (`parse … solve_lowering`) as JSON, a `simulation.json` with
   trajectory summaries (variable names, initial/final/min/max values, state vs
   algebraic, discontinuity flag), and a `manifest.json` stamping the Rumoca rev,
-  an FNV-1a hash of the specimen, and the simulation outcome. This is *ground
+  an FNV-1a hash of the test model, and the simulation outcome. This is *ground
   truth*, produced by the app's own worker path so it is byte-identical to what
-  the running observatory produces. Specimens that don't compile through solve
+  the running observatory produces. Test models that don't compile through solve
   lowering skip simulation; the manifest records the skip reason.
-- **`purpose.md`** — **why this specimen exists**, plus the questions it has
+- **`purpose.md`** — **why this test model exists**, plus the questions it has
   answered. Short by design.
 
   It replaced `narrative.md` on **2026-07-29**. That file told the story of the
-  specimen's trip through the pipeline, and it was retired for the reason recorded
+  test model's trip through the pipeline, and it was retired for the reason recorded
   in `docs/ideas.md` #42: **Claude regenerates that explanation on demand, so
   storing it buys nothing and costs staleness.** The failure was not theoretical —
   `end_to_end_tour.md` described a 7x7 incidence matrix on a tab that shows 48
   equations, and nothing caught it because nothing checks prose.
 
   **Narrowed again 2026-07-29**, after Doug asked what the Purpose tab was actually
-  for. The first conversion kept ~25 lines per specimen explaining the *mechanism* —
+  for. The first conversion kept ~25 lines per test model explaining the *mechanism* —
   which is the same regenerable prose the narratives were retired for, surviving in
   the file that replaced them. Evidence it was doing no work: when Doug asked why
   `CapacitorLoop`'s structural phase failed, Claude never opened its `purpose.md`
@@ -49,14 +49,14 @@ cargo run --example gen_trace -- <Model>     # (re)writes docs/test-model-notebo
 Then write `purpose.md` (start from [`_TEMPLATE.md`](_TEMPLATE.md)) — **intent only**:
 a few lines on the phenomenon it was authored to trigger, and no run-through, no
 mechanism, no numbers. Numbers live in `trace/`; mechanism is regenerated on demand.
-A question about a walk of the specimen goes in that walk's `questions.md`.
+A question about a walk of the test model goes in that walk's `questions.md`.
 
 On a Rumoca pin bump, regenerate every entry's trace. **There is no longer prose
 to re-read against the diff**, which is the point: the trace is generated and the
 purpose note makes no claims a pin bump can invalidate. See
 [`docs/updating-rumoca.md`](../updating-rumoca.md) step 5.
 
-HRW renders `purpose.md` itself — the **Purpose** tab of the specimen view — so it
+HRW renders `purpose.md` itself — the **Purpose** tab of the test model view — so it
 does not need to be opened separately in VS Code.
 
 ## Entries
@@ -79,16 +79,16 @@ Roughly in order of increasing structural interest:
   → **high index** (structurally singular), then **index-reduced** to a solvable
   system: the Structural vs Index-reduction tabs show before → after.
 - [`RcCircuit`](RcCircuit/purpose.md) — an RC circuit; the **Initialization / IC
-  planning** specimen: the t=0 solve plan + the ground-redundancy relaxation hint.
+  planning** test model: the t=0 solve plan + the ground-redundancy relaxation hint.
 - [`CapacitorLoop`](CapacitorLoop/purpose.md) — the **initialization blow-up**: a
   capacitor across an ideal source can't be consistently initialized; Structural +
   Index reduction both stay singular (contrast Drivetrain: reducible).
 - [`OverInitRc`](OverInitRc/purpose.md) — the **initialization-determinacy
   blow-up**: a clean RC with conflicting `initial equation`s → the Initialization
   tab flags an **over-determined** init (idea #6). Structurally fine; wrong at t=0.
-- [`BouncingBall`](BouncingBall/purpose.md) — the **hybrid** specimen: a
+- [`BouncingBall`](BouncingBall/purpose.md) — the **hybrid** test model: a
   `when h <= 0 then reinit(v, …)` bounce → the Events tab shows the condition
-  (`h <= 0`) + the discrete reinit. The first specimen with a non-empty Events tab.
-- [`BenchActuator`](BenchActuator/purpose.md) — the **stiff** specimen: a DC
+  (`h <= 0`) + the discrete reinit. The first test model with a non-empty Events tab.
+- [`BenchActuator`](BenchActuator/purpose.md) — the **stiff** test model: a DC
   motor spinning up an inertial load (fast winding L/R vs slow rotor J). The first
-  specimen you **run** — the Simulation tab plots the trajectories (BDF).
+  test model you **run** — the Simulation tab plots the trajectories (BDF).

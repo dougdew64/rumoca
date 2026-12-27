@@ -1,11 +1,11 @@
-//! Bridges the lexer to the specimen source view.
+//! Bridges the lexer to the model source view.
 //!
 //! Two problems sit between `modelica_lex::tokenize` and rendering:
 //!
 //! 1. **Tokens are absolute and may span lines; the view draws one line at a
 //!    time.** A block comment is a single token covering three lines, but line 2
 //!    has to be drawn on its own. [`SourceHighlight`] splits tokens at line
-//!    boundaries once per specimen, so rendering never re-tokenizes.
+//!    boundaries once per model, so rendering never re-tokenizes.
 //! 2. **Colour and clickability come from different sources and overlap.**
 //!    Token kinds come from the lexer; clickable identifier spans come from
 //!    `IdentifierIndex`, which knows which names reached the DAE. A line must be
@@ -27,7 +27,7 @@ pub struct LineToken {
 
 /// Per-line token classification for one source file.
 ///
-/// Built once when a specimen is loaded and cached — tokenizing every frame
+/// Built once when a model is loaded and cached — tokenizing every frame
 /// would be wasteful, and the source does not change while it is displayed.
 pub struct SourceHighlight {
     lines: Vec<Vec<LineToken>>,

@@ -2,7 +2,7 @@
 //!
 //! The scale counterpart to the test in `src/fidelity.rs`. Same check
 //! functions, two callers: that test is the fast pre-commit gate over the
-//! curated specimens, this is the run that produces the report
+//! curated test models, this is the run that produces the report
 //! (`docs/reports.md`). **A check that exists twice is a check that drifts**,
 //! which is the exact defect F1 and F7 both found on 2026-07-31.
 //!
@@ -89,7 +89,7 @@ fn corpus() -> Vec<SurveyRow> {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     // **No default into `docs/`.** This used to default to
-    // `docs/fidelity-report.csv`, which (a) is a retired name — the specimen
+    // `docs/fidelity-report.csv`, which (a) is a retired name — the test model
     // report is `test-model-fidelity-report.csv` and the corpus artifact is
     // `msl-fidelity-report.csv` — and (b) meant any bare invocation silently
     // overwrote a committed artifact. That happened on 2026-07-31 during a

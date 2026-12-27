@@ -25,11 +25,6 @@
         "content_bytes": 2505
       },
       {
-        "source_id": "3979184148414342824",
-        "file": "hrw/test-models/Drivetrain.mo",
-        "content_bytes": 2371
-      },
-      {
         "source_id": "4305807040487721276",
         "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Translational/Components/Mass.mo",
         "content_bytes": 1861
@@ -143,6 +138,11 @@
         "source_id": "18105855596140353728",
         "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Translational/Interfaces/PartialRigid.mo",
         "content_bytes": 828
+      },
+      {
+        "source_id": "18377004952486356158",
+        "file": "hrw/test-models/Drivetrain.mo",
+        "content_bytes": 2371
       },
       {
         "source_id": "18390250018824270476",
@@ -550,7 +550,7 @@
       {
         "origin": "source",
         "span": {
-          "source": "3979184148414342824",
+          "source": "18377004952486356158",
           "start": 831,
           "end": 833
         }
@@ -13807,7 +13807,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 831,
             "end": 833
           }
@@ -13883,7 +13883,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 886,
             "end": 889
           }
@@ -14157,7 +14157,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 942,
             "end": 946
           }
@@ -14189,7 +14189,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1006,
             "end": 1009
           }
@@ -14461,7 +14461,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1206,
             "end": 1210
           }
@@ -14581,7 +14581,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1279,
             "end": 1280
           }
@@ -14657,7 +14657,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1344,
             "end": 1348
           }
@@ -14935,7 +14935,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1572,
             "end": 1575
           }
@@ -14951,7 +14951,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1638,
             "end": 1639
           }
@@ -15153,7 +15153,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1711,
             "end": 1715
           }
@@ -15177,7 +15177,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1721,
             "end": 1723
           }
@@ -17773,7 +17773,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1825,
             "end": 1828
           }
@@ -17781,7 +17781,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1825,
             "end": 1828
           }
@@ -17791,7 +17791,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1825,
             "end": 1828
           }
@@ -17799,7 +17799,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1848,
             "end": 1849
           }
@@ -17807,7 +17807,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1848,
             "end": 1849
           }
@@ -17817,7 +17817,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1848,
             "end": 1849
           }
@@ -17825,7 +17825,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1869,
             "end": 1870
           }
@@ -17833,7 +17833,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1869,
             "end": 1870
           }
@@ -17843,7 +17843,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1869,
             "end": 1870
           }
@@ -17851,7 +17851,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -17859,7 +17859,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -17867,7 +17867,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -17875,7 +17875,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -17885,7 +17885,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -17893,7 +17893,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1965,
             "end": 1968
           }
@@ -17901,7 +17901,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1965,
             "end": 1968
           }
@@ -17911,7 +17911,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1965,
             "end": 1968
           }
@@ -17919,7 +17919,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2004,
             "end": 2009
           }
@@ -17927,7 +17927,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2004,
             "end": 2009
           }
@@ -17937,7 +17937,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2004,
             "end": 2009
           }
@@ -17945,7 +17945,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2046,
             "end": 2050
           }
@@ -17953,7 +17953,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2046,
             "end": 2050
           }
@@ -17963,7 +17963,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2046,
             "end": 2050
           }
@@ -17971,7 +17971,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2088,
             "end": 2093
           }
@@ -17979,7 +17979,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2088,
             "end": 2093
           }
@@ -17989,7 +17989,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2088,
             "end": 2093
           }
@@ -17997,7 +17997,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2153,
             "end": 2156
           }
@@ -18005,7 +18005,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2153,
             "end": 2156
           }
@@ -18015,7 +18015,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2153,
             "end": 2156
           }
@@ -18023,7 +18023,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2192,
             "end": 2196
           }
@@ -18031,7 +18031,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2192,
             "end": 2196
           }
@@ -18041,7 +18041,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2192,
             "end": 2196
           }
@@ -18049,7 +18049,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2234,
             "end": 2239
           }
@@ -18057,7 +18057,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2234,
             "end": 2239
           }
@@ -18067,7 +18067,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2234,
             "end": 2239
           }
@@ -18153,7 +18153,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1825,
             "end": 1828
           }
@@ -18161,7 +18161,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1825,
             "end": 1828
           }
@@ -18171,7 +18171,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1825,
             "end": 1828
           }
@@ -18179,7 +18179,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1848,
             "end": 1849
           }
@@ -18187,7 +18187,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1848,
             "end": 1849
           }
@@ -18197,7 +18197,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1848,
             "end": 1849
           }
@@ -18205,7 +18205,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1869,
             "end": 1870
           }
@@ -18213,7 +18213,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1869,
             "end": 1870
           }
@@ -18223,7 +18223,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1869,
             "end": 1870
           }
@@ -18231,7 +18231,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -18239,7 +18239,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -18249,7 +18249,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -18257,7 +18257,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -18265,7 +18265,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -18275,7 +18275,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1892,
             "end": 1895
           }
@@ -18283,7 +18283,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1965,
             "end": 1968
           }
@@ -18291,7 +18291,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1965,
             "end": 1968
           }
@@ -18301,7 +18301,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 1965,
             "end": 1968
           }
@@ -18309,7 +18309,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2004,
             "end": 2009
           }
@@ -18317,7 +18317,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2004,
             "end": 2009
           }
@@ -18327,7 +18327,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2004,
             "end": 2009
           }
@@ -18335,7 +18335,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2046,
             "end": 2050
           }
@@ -18343,7 +18343,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2046,
             "end": 2050
           }
@@ -18353,7 +18353,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2046,
             "end": 2050
           }
@@ -18361,7 +18361,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2088,
             "end": 2093
           }
@@ -18369,7 +18369,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2088,
             "end": 2093
           }
@@ -18379,7 +18379,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2088,
             "end": 2093
           }
@@ -18387,7 +18387,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2153,
             "end": 2156
           }
@@ -18395,7 +18395,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2153,
             "end": 2156
           }
@@ -18405,7 +18405,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2153,
             "end": 2156
           }
@@ -18413,7 +18413,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2192,
             "end": 2196
           }
@@ -18421,7 +18421,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2192,
             "end": 2196
           }
@@ -18431,7 +18431,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2192,
             "end": 2196
           }
@@ -18439,7 +18439,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2234,
             "end": 2239
           }
@@ -18447,7 +18447,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2234,
             "end": 2239
           }
@@ -18457,7 +18457,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "3979184148414342824",
+            "source": "18377004952486356158",
             "start": 2234,
             "end": 2239
           }
@@ -20270,7 +20270,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1825,
               "end": 1828
             }
@@ -20285,7 +20285,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1848,
               "end": 1849
             }
@@ -20300,7 +20300,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1869,
               "end": 1870
             }
@@ -20315,7 +20315,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1892,
               "end": 1895
             }
@@ -20330,7 +20330,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1965,
               "end": 1968
             }
@@ -20345,7 +20345,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2004,
               "end": 2009
             }
@@ -20360,7 +20360,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2046,
               "end": 2050
             }
@@ -20375,7 +20375,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2088,
               "end": 2093
             }
@@ -20390,7 +20390,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2153,
               "end": 2156
             }
@@ -20405,7 +20405,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2192,
               "end": 2196
             }
@@ -20420,7 +20420,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2234,
               "end": 2239
             }
@@ -20480,7 +20480,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1825,
               "end": 1828
             }
@@ -20495,7 +20495,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1848,
               "end": 1849
             }
@@ -20510,7 +20510,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1869,
               "end": 1870
             }
@@ -20525,7 +20525,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1892,
               "end": 1895
             }
@@ -20540,7 +20540,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1892,
               "end": 1895
             }
@@ -20555,7 +20555,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 1965,
               "end": 1968
             }
@@ -20570,7 +20570,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2004,
               "end": 2009
             }
@@ -20585,7 +20585,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2046,
               "end": 2050
             }
@@ -20600,7 +20600,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2088,
               "end": 2093
             }
@@ -20615,7 +20615,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2153,
               "end": 2156
             }
@@ -20630,7 +20630,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2192,
               "end": 2196
             }
@@ -20645,7 +20645,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "3979184148414342824",
+              "source": "18377004952486356158",
               "start": 2234,
               "end": 2239
             }

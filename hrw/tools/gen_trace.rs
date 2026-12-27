@@ -1,10 +1,10 @@
-//! Generate a specimen's durable **compilation + simulation trace** — the IR of
+//! Generate a test model's durable **compilation + simulation trace** — the IR of
 //! every pipeline stage (parse … solve_lowering) plus simulation trajectories,
 //! written under `docs/test-model-notebook/<Model>/trace/`, plus a `manifest.json`
-//! recording the Rumoca rev and a specimen content hash.
+//! recording the Rumoca rev and a test model content hash.
 //!
 //! The trace is the **ground truth** for every number anyone states about a
-//! specimen. Regenerate after editing the specimen or bumping the Rumoca pin
+//! test model. Regenerate after editing the test model or bumping the Rumoca pin
 //! (see `docs/updating-rumoca.md`) and review the diff to see what changed.
 //!
 //! It used to be the reference a hand-written `narrative.md` was checked
@@ -13,17 +13,17 @@
 //! re-verifying after a regeneration — which is the point of generating it.
 //!
 //! ```text
-//! cargo run --example gen_trace -- ProportionalLoop   # one specimen
-//! cargo run --example gen_trace -- --all              # all specimens
+//! cargo run --example gen_trace -- ProportionalLoop   # one test model
+//! cargo run --example gen_trace -- --all              # all test models
 //! ```
 //!
-//! Uses `hrw::worker::compile_specimen` and `simulate_specimen` — the exact paths
+//! Uses `hrw::worker::compile_file` and `simulate_file` — the exact paths
 //! the app's worker runs — so the trace is byte-identical to what the running
 //! observatory produces.
 
 use std::path::PathBuf;
 
-use hrw::worker::{FromWorker, Stage, StageKind, compile_specimen, simulate_specimen};
+use hrw::worker::{FromWorker, Stage, StageKind, compile_file, simulate_file};
 
 // **The stage roster is `StageKind::COMPILATION`, not a list kept here.**
 //
@@ -54,16 +54,16 @@ fn uppercase_drive_letter(path: &str) -> String {
 
 fn main() {
     let arg = std::env::args().nth(1).unwrap_or_else(|| {
-        eprintln!("usage: cargo run --example gen_trace -- <SpecimenName>");
+        eprintln!("usage: cargo run --example gen_trace -- <TestModelName>");
         eprintln!("       cargo run --example gen_trace -- --all");
         std::process::exit(2);
     });
 
     if arg == "--all" {
         let root = env!("CARGO_MANIFEST_DIR");
-        let specimens_dir = PathBuf::from(format!("{root}/test-models"));
-        let mut names: Vec<String> = std::fs::read_dir(&specimens_dir)
-            .expect("read specimens dir")
+        let test_models_dir = PathBuf::from(format!("{root}/test-models"));
+        let mut names: Vec<String> = std::fs::read_dir(&test_models_dir)
+            .expect("read test models dir")
             .filter_map(|e| {
                 let e = e.ok()?;
                 let name = e.file_name().to_string_lossy().to_string();
@@ -81,7 +81,7 @@ fn main() {
             }
         }
         if failed.is_empty() {
-            eprintln!("\nAll {total} specimens traced successfully.");
+            eprintln!("\nAll {total} test models traced successfully.");
         } else {
             eprintln!(
                 "\n{} of {total} failed: {}",
@@ -111,7 +111,7 @@ fn generate_trace(name: &str) -> Result<(), String> {
     // `typecheck.json` — thousands of times. And `CARGO_MANIFEST_DIR` is not stable in
     // its drive letter: the committed traces carry `C:\Users\…` from one run, and on
     // 2026-08-17 the same command in the same directory produced `c:\Users\…`, which
-    // made a newly added specimen's four AST stages differ from a fresh compile and
+    // made a newly added test model's four AST stages differ from a fresh compile and
     // failed the notebook currency gate.
     //
     // **This is canonicalisation, not editing what the compiler said.** `c:\` and `C:\`
@@ -121,16 +121,16 @@ fn generate_trace(name: &str) -> Result<(), String> {
     // path to be *repo-relative* would be different — that changes which file the
     // string names, and it is why that idea was rejected on 2026-08-16.
     let root = uppercase_drive_letter(root);
-    let specimen = PathBuf::from(format!("{root}/test-models/{name}.mo"));
-    let source = std::fs::read_to_string(&specimen)
-        .map_err(|e| format!("read {}: {e}", specimen.display()))?;
+    let test_model = PathBuf::from(format!("{root}/test-models/{name}.mo"));
+    let source = std::fs::read_to_string(&test_model)
+        .map_err(|e| format!("read {}: {e}", test_model.display()))?;
 
     let FromWorker::Compiled {
         model,
         stages,
         equation_sheet,
         ..
-    } = compile_specimen(&specimen, hrw::msl_roots()).map_err(|e| format!("compile: {e}"))?
+    } = compile_file(&test_model, hrw::msl_roots()).map_err(|e| format!("compile: {e}"))?
     else {
         return Err("expected a Compiled result".into());
     };
@@ -210,7 +210,7 @@ fn generate_trace(name: &str) -> Result<(), String> {
     // a `simulation.json` from an older run would read as this run's.
     remove_stale(&trace_dir.join("simulation.json"))?;
     let sim_result = if can_simulate {
-        match simulate_specimen(&specimen, &model, SIM_T_END, hrw::msl_roots()) {
+        match simulate_file(&test_model, &model, SIM_T_END, hrw::msl_roots()) {
             Ok(data) => {
                 // **The library's writer, shared with the live bridge since
                 // 2026-09-04.** A second copy here would make the committed baseline
@@ -254,8 +254,8 @@ fn generate_trace(name: &str) -> Result<(), String> {
 
     let manifest = serde_json::json!({
         "model": model,
-        "specimen": format!("test-models/{name}.mo"),
-        "specimen_fnv1a": format!("{:016x}", fnv1a(source.as_bytes())),
+        "file": format!("test-models/{name}.mo"),
+        "file_fnv1a": format!("{:016x}", fnv1a(source.as_bytes())),
         "rumoca_rev": option_env!("HRW_RUMOCA_REV").unwrap_or("unknown"),
         "rumoca_version": option_env!("HRW_RUMOCA_VERSION").unwrap_or("unknown"),
         "stages": manifest_stages,

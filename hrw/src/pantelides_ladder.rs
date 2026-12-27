@@ -148,13 +148,13 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    use crate::worker::{FromWorker, test_msl::compile_specimen_shared};
+    use crate::worker::{FromWorker, test_msl::compile_test_model_shared};
 
     const MODEL: &str = "CartesianPendulum";
 
     /// The index-reduction stage's JSON for the pendulum.
     fn reduction_stage() -> serde_json::Value {
-        let FromWorker::Compiled { stages, .. } = compile_specimen_shared(MODEL) else {
+        let FromWorker::Compiled { stages, .. } = compile_test_model_shared(MODEL) else {
             panic!("expected Compiled for {MODEL}");
         };
         stages
@@ -181,7 +181,7 @@ mod tests {
     /// Same shared compile as [`reduction_stage`], so this costs nothing extra and —
     /// more to the point — both rungs read **one** run of the compiler rather than two.
     fn lowering_stage() -> serde_json::Value {
-        let FromWorker::Compiled { stages, .. } = compile_specimen_shared(MODEL) else {
+        let FromWorker::Compiled { stages, .. } = compile_test_model_shared(MODEL) else {
             panic!("expected Compiled for {MODEL}");
         };
         stages
@@ -584,7 +584,7 @@ mod tests {
 
         let path =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("test-models/{MODEL}.mo"));
-        let sim = crate::worker::simulate_specimen(&path, MODEL, t_end, Vec::new())
+        let sim = crate::worker::simulate_file(&path, MODEL, t_end, Vec::new())
             .unwrap_or_else(|e| panic!("{MODEL} must simulate once #83 lands: {e}"));
 
         let at = |name: &str| -> Vec<f64> {

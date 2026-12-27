@@ -1,8 +1,8 @@
 {
   "model": "OverInitRc",
-  "specimen": "test-models/OverInitRc.mo",
-  "specimen_fnv1a": "08e4ea0deefc0375",
-  "rumoca_rev": "ee6089e2d",
+  "file": "test-models/OverInitRc.mo",
+  "file_fnv1a": "08e4ea0deefc0375",
+  "rumoca_rev": "4959e78ca",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

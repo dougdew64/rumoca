@@ -21,7 +21,7 @@
    ---------------------------------------------------------------
    `docs/ideas.md` #43 records that Claude can run the oracle recipe himself
    through the Wolfram MCP server. On 2026-11-06 that was tried over the 28
-   specimens as a single 14-model batch and it failed three times, costing 90
+   test models as a single 14-model batch and it failed three times, costing 90
    minutes: **each System Modeler run compiles C, so a model costs ~2 minutes**,
    a 28-model sweep is about an hour, and the MCP tool aborts a call after 30
    minutes of silence. The kernel kept working after each abort and every result

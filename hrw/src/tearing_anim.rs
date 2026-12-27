@@ -197,7 +197,7 @@ impl TearingAnimation {
     ///
     /// So the report is filtered to `kind == "coupled"` first, and the count is
     /// checked: a mismatch returns `None` rather than guessing an alignment.
-    /// `TwoLoops` (two coupled blocks) is the specimen that makes this testable
+    /// `TwoLoops` (two coupled blocks) is the test model that makes this testable
     /// rather than merely asserted.
     pub fn from_captured(
         report: &serde_json::Value,
@@ -709,7 +709,7 @@ mod tests {
 
     /// A missing name degrades to the index instead of panicking. A live
     /// session can render a frame before its block's names are certain, and an
-    /// out-of-range index must never take the app down (the specimen-view
+    /// out-of-range index must never take the app down (the test-model-view
     /// crash of 2026-07-27 is the cautionary tale).
     #[test]
     fn an_unknown_index_degrades_rather_than_panics() {
@@ -803,10 +803,10 @@ mod tests {
     /// `ProportionalLoop` is MSL-free, so no library roots are loaded.
     #[test]
     fn a_real_algebraic_loop_is_traced_end_to_end() {
-        let specimen = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        let test_model = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("test-models/ProportionalLoop.mo");
-        let Ok(compiled) = crate::worker::compile_specimen(&specimen, Vec::new()) else {
-            return; // specimen unavailable in this checkout
+        let Ok(compiled) = crate::worker::compile_file(&test_model, Vec::new()) else {
+            return; // test model unavailable in this checkout
         };
         let crate::worker::FromWorker::Compiled {
             stages,

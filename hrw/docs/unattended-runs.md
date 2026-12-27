@@ -37,10 +37,10 @@ something git does not hold.
 
 **THE ONE HOLE IN THAT MODEL, named the day it was stated: GITIGNORED STATE IS NOT PROTECTED.**
 `.hrw-bridge/` — `focus.json`, `view.json`, the walks with Doug's recorded questions, report
-items, scratch specimens and notebooks — is outside git, so commit-never-push does **not** make an
+items, scratch models and notebooks — is outside git, so commit-never-push does **not** make an
 overnight change to it reversible. The walks in particular hold Doug's questions, and deleting
 them would destroy something no `git reset` restores. **Treat `.hrw-bridge/` as read-only
-overnight**; tests use the sandboxed `.hrw-bridge/test-run/` (`test_support::ScratchSpecimen`).
+overnight**; tests use the sandboxed `.hrw-bridge/test-run/` (`test_support::ScratchModel`).
 
 ### What Claude will and will not do
 
@@ -203,7 +203,7 @@ Absolute, regardless of how safe it looks at 3 a.m.:
 - **`worker.rs`'s compile path.** Extract *around* it; never restructure it. `compile_target` is
   1,085 lines from line 2049 and is prohibited ground.
 - **How the MSL session is loaded, cached or shared.** **The ruling was made and is standing**, not
-  pending: Doug declined lever B — compiling MSL-free specimens in a bare session — on 2026-08-21,
+  pending: Doug declined lever B — compiling MSL-free test models in a bare session — on 2026-08-21,
   because the compiles are identical *except for DefId numbering*, and DefIds are observable in the
   pane and in every committed trace. So ~49 s of a ~290 s gate would have been bought by changing
   what HRW displays. Any **further** change in this class comes to him first; it is not an open

@@ -415,7 +415,7 @@ pub(crate) fn matrix_reports(
 /// Six such links existed across three labs and one run found one of them.
 ///
 /// `every_lab_sub_view_link_is_available_for_its_specimen` called **this** function
-/// against each specimen's manifest note until the labs went (2026-12-23).
+/// against each test model's manifest note until the labs went (2026-12-23).
 fn structural_view_available_from_stage(
     v: StructuralView,
     is_index_reduction: bool,

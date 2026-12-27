@@ -72,7 +72,7 @@ impl HrwWindow {
             image: None,
             region: bridge::ShotRegion::Window,
             showing: Some(&screen.view()),
-            specimen: compiled.and_then(|c| c.model.as_deref()),
+            model: compiled.and_then(|c| c.model.as_deref()),
             stage: self.stage.name(),
             notice: self.notice.as_deref(),
             error: Some(error),

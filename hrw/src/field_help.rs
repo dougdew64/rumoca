@@ -14,7 +14,7 @@
 //!
 //! 2. **Specific tier (the Claude bridge):** contextual, on-demand, slow. When
 //!    the user captures a node and asks in the chat, Claude reasons about *why*
-//!    this specific value appeared, using the specimen source, the staged IR,
+//!    this specific value appeared, using the model source, the staged IR,
 //!    and the Rumoca phase code as context. See `bridge.rs`.
 //!
 //! ## How field_help.json is generated
@@ -506,7 +506,7 @@ mod tests {
     ///
     /// **v0.10.4 did not merely delete that doc comment; it deleted the field.**
     /// `rumoca-ir-solve`'s `SolverNameIndexMaps` is gone, and measuring all 28
-    /// specimens' IR confirms the consequence: **`names` appears in 0 of 258 stage JSON
+    /// test models' IR confirms the consequence: **`names` appears in 0 of 258 stage JSON
     /// files.** No pane can show the field, so no pane can show a wrong tooltip for it.
     ///
     /// The original assertions could therefore never pass again, and keeping them would
@@ -781,7 +781,7 @@ mod tests {
     /// Every key the Initialization stage publishes is routed or deliberately bare, and
     /// both lists name only keys it publishes.
     ///
-    /// Read from the committed `MeasuredOscillator` trace — a curated specimen whose
+    /// Read from the committed `MeasuredOscillator` trace — a curated test model whose
     /// lowered plan has a row, so a row's keys are observable. A new key
     /// in the stage fails here until someone decides whether it has a Rumoca doc; a key
     /// the stage stops publishing fails here instead of leaving a dead route.

@@ -26,7 +26,7 @@ Claude writes `.hrw-bridge/breakpoint-request.json`:
 ```json
 {
   "version": 1,
-  "specimen": "ProportionalLoop",
+  "model": "ProportionalLoop",
   "breakpoints": [
     {
       "path": "/home/dougdew/dev/rumoca/crates/rumoca-phase-resolve/src/registration.rs",
@@ -38,8 +38,8 @@ Claude writes `.hrw-bridge/breakpoint-request.json`:
 ```
 
 The extension reads it, calls `vscode.debug.addBreakpoints()`, shows a status bar indicator,
-and deletes the file. Breakpoints **accumulate** across requests for the same specimen. When the
-`specimen` field changes, all previously armed breakpoints are cleared before adding the new ones.
+and deletes the file. Breakpoints **accumulate** across requests for the same model. When the
+`model` field changes, all previously armed breakpoints are cleared before adding the new ones.
 The status bar shows the total count; clicking it clears all armed breakpoints manually.
 
 To **remove** a breakpoint, set `"action": "remove"` — the extension matches by file path and line,
@@ -52,7 +52,7 @@ debugger hitting a breakpoint on an exiting thread.
 active set earlier in the same debug session** — by removal *or* by being disabled. So the removal
 made every Debug press after the first arm a breakpoint VS Code drew hollow and that never fired
 (`ideas.md` #74). HRW still sends `action: "remove"` when a session fails to spawn, when the
-specimen changes, and at app exit.
+model changes, and at app exit.
 
 **Ack handshake**: after processing any request (add or remove), the extension writes
 `.hrw-bridge/breakpoint-ack.json`. **It reports a verdict, not merely that the request was read**
@@ -83,7 +83,7 @@ from the current request triggers the spawn.
   that breakpoint hits many times. Continue until the surrounding component/class is the one captured
   (inspect the local names), or Claude adds a name/id condition when arming.
 - **Live arming:** breakpoints are set on the running debug session via the HRW Debugger Bridge
-  extension. No restart needed — arm a breakpoint, then select a new specimen to trigger it.
+  extension. No restart needed — arm a breakpoint, then select a new model to trigger it.
 
 ## Conditional arming (integer-identity) — break only for the captured item
 
@@ -108,7 +108,7 @@ focus and generate `--condition '<int expr>'`:
 **Worked example — the `ProportionalLoop` coupled block (size 3).** Its focus subtree gives
 `size: 3` and equations `f_x[2] / f_x[1] / f_x[0]` (the `f_x[N]` label *is* the global equation
 index, via `EquationRef`'s `Display`). Armed condition: `--condition 'n == 3'` at
-`tearing.rs` (`tear_algebraic_loop_with_observer`). For this specimen that's already unique (its only loop);
+`tearing.rs` (`tear_algebraic_loop_with_observer`). For this test model that's already unique (its only loop);
 in a system with other size-3 loops, escalate the site to `blt.rs` · `tear_scc` and condition on an
 equation index (e.g. the residual `f_x[0]` → index `0`). *(Corrected 2026-11-28: this named a
 `tear_loop` in `lib.rs`, which does not exist, and put the site on `tear_algebraic_loop`, a
@@ -158,7 +158,7 @@ current state. When the user continues (F5), the next frame is pushed and the UI
 ### How to use it
 
 1. **Launch HRW under the debugger** (F5).
-2. **Load a specimen** in HRW (File → Open…).
+2. **Load a model** in HRW (File → Open…).
 3. **Navigate to the Structural or Index Reduction tab**, then select the **Matching**,
    **BLT**, or **Reduction** animation sub-tab.
 4. **Click the "Debug" button** — this automatically arms a breakpoint on

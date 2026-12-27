@@ -53,7 +53,7 @@ fn main() {
     let of = file.clone();
     let compiled = std::thread::Builder::new()
         .stack_size(64 << 20)
-        .spawn(move || hrw::worker::compile_specimen(&of, Vec::new()))
+        .spawn(move || hrw::worker::compile_file(&of, Vec::new()))
         .expect("a thread")
         .join()
         .expect("the compile did not panic")

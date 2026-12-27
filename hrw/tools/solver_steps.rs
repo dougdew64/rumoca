@@ -1,4 +1,4 @@
-//! **Print the solver's own step records for one specimen** — the instrument
+//! **Print the solver's own step records for one model** — the instrument
 //! `docs/updating-rumoca.md` step 6b needs, and the headless twin of HRW's solver
 //! diagnostics plots.
 //!
@@ -73,7 +73,7 @@ fn main() {
     // added. Without this the only way to re-measure that table at a rebase is to drop
     // four files into `test-models/`, which would then need removing again before the
     // corpus baseline test could pass.
-    let (specimen, model) = if model.ends_with(".mo") {
+    let (mo_file, model) = if model.ends_with(".mo") {
         let path = PathBuf::from(&model);
         let stem = path
             .file_stem()
@@ -87,12 +87,12 @@ fn main() {
             .join(format!("{model}.mo"));
         (path, model)
     };
-    if !specimen.exists() {
-        eprintln!("no such specimen: {}", specimen.display());
+    if !mo_file.exists() {
+        eprintln!("no such model: {}", mo_file.display());
         std::process::exit(1);
     }
 
-    let sim = match hrw::worker::simulate_specimen(&specimen, &model, t_end, hrw::msl_roots()) {
+    let sim = match hrw::worker::simulate_file(&mo_file, &model, t_end, hrw::msl_roots()) {
         Ok(sim) => sim,
         Err(e) => {
             eprintln!("{model}: simulation failed: {e}");

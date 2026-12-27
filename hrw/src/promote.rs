@@ -54,7 +54,7 @@ pub fn parse_profile(text: &str) -> Vec<ProfileRow> {
 #[derive(Debug, PartialEq)]
 pub enum Verdict {
     Proceed,
-    /// Far too few rows to be a corpus run — most likely a specimen or partial run.
+    /// Far too few rows to be a corpus run — most likely a test model or partial run.
     TooFew {
         rows: usize,
     },
@@ -67,7 +67,7 @@ pub enum Verdict {
 
 /// **The two guards, and the reason each exists.**
 ///
-/// `TooFew` catches promoting a specimen-sized or half-finished run over the
+/// `TooFew` catches promoting a test-model-sized or half-finished run over the
 /// corpus artifact. `Shrinks` catches the likelier accident: promoting a partial
 /// **re-run** over a complete sweep — the retry pass on 2026-08-01 wrote to the
 /// same path and would have replaced 2,610 rows with 16 had it been promoted

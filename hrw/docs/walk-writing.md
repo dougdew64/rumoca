@@ -362,7 +362,7 @@ happening because you listed the Modelica by Example site in the "Before you sta
 - **How the libraries' trees were got is in the Summary** (`.parse_view.libraries` and the
   narrative's first paragraph): from Rumoca's on-disk cache, parsed, or reused from an earlier
   load in the same run of HRW. Say which, as the Summary does.
-- **The narrative's code links are the starting points**: `register_specimen`, `update_document`,
+- **The narrative's code links are the starting points**: `register_file`, `update_document`,
   `expanded_document_source`, `modelica.par`, `parse_to_syntax`, `StoredDefinition`, each
   resolved in `.parse_view.narrative`. Follow them into the code and link what you find there.
 - **Show the grammar at work on one declaration of this model**: the rule in `modelica.par` that

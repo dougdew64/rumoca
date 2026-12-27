@@ -73,8 +73,8 @@ pub enum PointKind {
     },
     /// A whole stage's IR.
     Stage,
-    /// The specimen as a whole.
-    Specimen,
+    /// The opened file as a whole.
+    File,
     /// **Selected text**, pointed at from a region's context menu.
     ///
     /// The first capture shape that is not part of a compile, which is why
@@ -98,7 +98,7 @@ pub enum PointKind {
 /// Everything a capture says besides the point: the compile, and the screen.
 pub struct Capture<'a> {
     /// What was opened: a file, or a library model's name.
-    pub specimen: Option<&'a Path>,
+    pub opened_file: Option<&'a Path>,
     pub model: Option<&'a str>,
     pub stages: &'a StageBundle,
     /// The Resolve stage's definitions; [`emit`] hands them only to a Resolve capture
@@ -173,7 +173,7 @@ pub fn emit(
                     };
                 }
                 (PointKind::Stage, _) => Focus::Stage,
-                _ => Focus::Specimen,
+                _ => Focus::File,
             }
         }
     };
@@ -186,7 +186,7 @@ pub fn emit(
     let ask = Ask {
         seq: point.map_or(seq, |p| p.seq),
         request: point.and_then(|p| p.request),
-        specimen: capture.specimen,
+        opened_file: capture.opened_file,
         model: class.map_or(capture.model, |c| Some(&c.name)),
         stage,
         libraries: capture.libraries,
@@ -249,7 +249,7 @@ pub fn point_json(p: &PointedAt) -> Value {
                 format!("node {} of class {}", bridge::describe_path(path), class.name)
             }
             PointKind::Stage => "stage".to_owned(),
-            PointKind::Specimen => "specimen".to_owned(),
+            PointKind::File => "file".to_owned(),
             // Named with its lab, because "lab passage" alone would
             // leave the hook reporting a quotation with no document.
             // **The origin says where, so the bar does not have to guess.**
@@ -279,7 +279,7 @@ pub fn point_json(p: &PointedAt) -> Value {
 /// [`Stage::note_is_error`] — which is `outcome != Ok`. Measured on `Drivetrain`'s
 /// real capture, the emitted file told Claude the pipeline **failed at Structural**,
 /// while that same object's `downstream_not_reached` was `[]` and the model
-/// simulates 501 samples. **Six corpus specimens are in that class.**
+/// simulates 501 samples. **Six corpus test models are in that class.**
 ///
 /// 1. **A flag was reported as a failure.** Fixed by splitting the return.
 /// 2. **The discriminator was the outcome label, which does not decide it.**
@@ -318,7 +318,7 @@ pub fn pipeline_context(
         let note = stage.note.as_deref().unwrap_or("");
         let error = stage.value.as_ref().and_then(|v| v.get("error"));
         // **The stages after this one that say they never ran** — their own note,
-        // not their emptiness. See `Stage::says_not_reached` for the two specimens
+        // not their emptiness. See `Stage::says_not_reached` for the two test models
         // that make those different facts.
         let not_reached: Vec<&'static str> = StageKind::COMPILATION
             .iter()
@@ -446,7 +446,7 @@ pub fn always_summary(
         }
         // Mid-compile, or a compile that yielded no model name: still name the stage.
         (None, Some(stage)) => parts.push(format!("{} tab", stage.name())),
-        // No specimen. A stage name here would be a claim that a phase ran.
+        // No model. A stage name here would be a claim that a phase ran.
         (Some(model), None) => parts.push(model.to_owned()),
         (None, None) => {}
     }
@@ -508,12 +508,12 @@ mod tests {
     #[test]
     #[cfg_attr(
         not(feature = "slow-tests"),
-        ignore = "compiles specimens; run with --features slow-tests"
+        ignore = "compiles test models; run with --features slow-tests"
     )]
     #[cfg(feature = "slow-tests")]
     fn the_emitted_capture_reports_a_flag_as_a_flag() {
         let crate::worker::FromWorker::Compiled { stages, .. } =
-            crate::worker::test_msl::compile_specimen_shared("Drivetrain")
+            crate::worker::test_msl::compile_test_model_shared("Drivetrain")
         else {
             panic!("expected Compiled for Drivetrain");
         };
@@ -522,7 +522,7 @@ mod tests {
         let ask = Ask {
             seq: 1,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("Drivetrain"),
             stage: Some(StageKind::Structural),
             libraries: Vec::new(),
@@ -532,7 +532,7 @@ mod tests {
             focus: Focus::Stage,
             view: bridge::View {
                 stage_view: None,
-                specimen_detail: None,
+                left_tab: None,
                 viewing_log: false,
                 animation: None,
             },
@@ -584,7 +584,7 @@ mod tests {
             seq: 7,
             target: "connect(src.p, R.p);".to_owned(),
             kind: PointKind::Selection {
-                origin: crate::pointing::PointOrigin::SpecimenSource,
+                origin: crate::pointing::PointOrigin::ModelSource,
             },
             stage: None,
             request: None,
@@ -600,7 +600,7 @@ mod tests {
     ///
     /// A window always has *some* stage selected (the egui window's `App::stage`, when
     /// this was written), so the obvious rendering prints
-    /// `Parse` on a fresh launch — naming a phase that has not run, about a specimen
+    /// `Parse` on a fresh launch — naming a phase that has not run, about a model
     /// that does not exist. **Making a pane unconditional is exactly when it starts
     /// inventing**, because it suddenly has frames to fill that it never had before.
     ///
@@ -613,7 +613,7 @@ mod tests {
         let nothing = always_summary(None, None, 0, 0);
         assert!(
             !nothing.contains("Parse"),
-            "no specimen is loaded, so naming a stage claims a phase ran: {nothing:?}",
+            "no model is loaded, so naming a stage claims a phase ran: {nothing:?}",
         );
         assert!(
             nothing.contains("0 stage IRs") && nothing.contains("0 DefIds"),
@@ -626,7 +626,7 @@ mod tests {
         // window now, so its position no longer says the stage came from the tab row.
         assert!(
             loaded.contains("RcCircuit \u{00b7} Parse tab"),
-            "a loaded specimen names its model and the tab's stage: {loaded:?}",
+            "a loaded file names its model and the tab's stage: {loaded:?}",
         );
 
         // Mid-compile: a stage is selected but no model name has arrived yet.

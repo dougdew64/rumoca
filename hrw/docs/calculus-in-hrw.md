@@ -27,5 +27,5 @@ again in the next HRW session, on a model whose numbers can be checked.
 ## How to use it
 
 For each topic in the review: learn it from the book, then find its row here and see it in HRW
-on a specimen (`test-models/README.md` says what each is for). A row with no HRW view yet is a
+on a test model (`test-models/README.md` says what each is for). A row with no HRW view yet is a
 question for Claude and possibly a feature request.

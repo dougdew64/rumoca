@@ -11,7 +11,7 @@ m * der(vy) = -lambda * y - m * g;
 x ^ 2 + y ^ 2 = L ^ 2;          // the constraint
 ```
 
-## Why this specimen exists
+## Why this test model exists
 
 **Every other constraint in the corpus is *linear*** — an alias, or one variable equal to another
 times a constant — which the reducer's lanes accept. `Drivetrain`'s reducer sorts its nine states
@@ -61,7 +61,7 @@ nothing. The Direct lane finds nothing in either proof group, correctly: a nonli
 two variables is not a direct definition of anything.
 
 So the **Index Reduction payload is a refusal, and the model simulates anyway.** That is not a
-contradiction and it is the most instructive thing this specimen now does.
+contradiction and it is the most instructive thing this test model now does.
 
 *The tab itself says so: its note reads* "reducer stayed singular; singular system recovered via
 formal derivatives — integrates 2 state coordinate(s)", *and the stage's outcome is `Ok`. Since
@@ -118,7 +118,7 @@ statement about one search, and reading it as the compiler's verdict is a mistak
 simulating correctly. If a pane and a trajectory disagree, the trajectory is the arbiter.
 
 **And it made the same mistake twice, which is the sharper lesson.** The banner was fixed on
-2026-11-04; the **stage outcome underneath it was not**, so for a day this specimen showed *Reduced
+2026-11-04; the **stage outcome underneath it was not**, so for a day this test model showed *Reduced
 by state selection* in green under a tab painted red. Doug found it by loading the model. One fact
 had two homes — the pane and the label — and fixing the home you are looking at feels like fixing
 the fact. Both now come from the one real run of solve lowering — the outcome from whether it
@@ -133,14 +133,14 @@ too.
 
 So the corpus now spans the full range:
 
-| specimen | constraint kind | what reduction does |
+| test model | constraint kind | what reduction does |
 |---|---|---|
 | `BouncingBall` | none | nothing, correctly — already index-1 |
 | `BenchActuator` | alias | 1 reduction round, 4 states → 3 |
 | `Drivetrain` | aliases at scale | 6 reduction rounds, 9 states → 3 |
 | **`CartesianPendulum`** | **nonlinear** | **the reducer refuses; state selection recovers it, 4 → 2** |
 
-**That last row is the one that makes the phase legible**, because it is the only specimen where
+**That last row is the one that makes the phase legible**, because it is the only test model where
 the two routes separate: every other row is rescued by the reducer, and this one is not rescued by
 it at all.
 
@@ -163,7 +163,7 @@ by the same kind of route and **starting on the same coordinates**: its chart st
 run (see above).
 
 *(Through v0.10.0 this paragraph ended "against Rumoca's four". That was the disagreement this
-specimen was authored to hold, and it is closed.)*
+test model was authored to hold, and it is closed.)*
 
 The oracle's `lambda` peaks at **29.4293** at the bottom of the swing, against a hand-computed rod
 tension *m*(*g* + *v*²/*L*) = **29.43** — so the comparison rests on a number that can be checked
@@ -174,8 +174,8 @@ establish are in [`../../upstream-issues.md`](../../upstream-issues.md).
 reducer *is* still narrower — it refuses this constraint — but the compiler is not, because state
 selection, called by the same preparation, reaches index 1 when the reducer does not.
 
-**Charter §4.3 now passes for this specimen, and that is a change of status worth recording.** It
+**Charter §4.3 now passes for this test model, and that is a change of status worth recording.** It
 was authored to hold a disagreement: it ran in one toolchain and not the other. Both run it now,
-both reduce to two states, and both put the rod tension at 29.43. **What the specimen is for has
+both reduce to two states, and both put the rod tension at 29.43. **What the test model is for has
 changed with it** — it is no longer evidence of a gap, it is the corpus's worked example of index
 reduction succeeding by a route the textbook does not take first.

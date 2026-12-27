@@ -4,7 +4,7 @@
 //!
 //! Rust binaries (`main.rs`) cannot be depended on by other targets. By putting
 //! all modules in a library crate (`lib.rs`), both the GUI binary (`main.rs`)
-//! *and* headless tools (`tools/gen_trace`, which writes a specimen's durable
+//! *and* headless tools (`tools/gen_trace`, which writes a test model's durable
 //! compilation trace log) can share one implementation of the compilation
 //! pipeline. The binary is a thin shell that launches eframe; all logic lives here.
 //!
@@ -13,7 +13,7 @@
 //! The observatory is organized around a few key roles:
 //!
 //! - **`app`** — the top-level `eframe::App` implementation: UI layout, tab bar,
-//!   specimen list, and the glue that wires everything together each frame.
+//!   model list, and the glue that wires everything together each frame.
 //! - **`worker`** — background-thread compilation and simulation; sends results
 //!   back to the UI over a channel so the GUI never blocks.
 //! - **`bridge`** — the "Claude bridge": writes a JSON focus file describing
@@ -184,7 +184,7 @@ pub const NODE_LABEL_ZOOM_THRESHOLD: f32 = 10.0;
 
 /// Truncate a label to at most `max` bytes, returning a sub-slice.
 /// Falls back to the full string if the boundary isn't char-aligned.
-/// The source roots needed to compile a specimen that uses the MSL.
+/// The source roots needed to compile a model that uses the MSL.
 ///
 /// **One root — the parent directory — and that is the v0.10.0 fix.** HRW
 /// handed over three (`Modelica 4.1.0`, `ModelicaServices 4.1.0`,
@@ -1136,7 +1136,7 @@ mod tests_equation_identity {
     ///
     /// The traces are what `gen_trace` wrote through the same `*_to_json` writers the
     /// running app uses, so this is a fast (no-compile) check over every stage of every
-    /// specimen — including the coupled blocks and tearing reports that `RcCircuit` does
+    /// test model — including the coupled blocks and tearing reports that `RcCircuit` does
     /// not have. The live-compile counterpart is
     /// `doc_citations::an_equation_id_names_the_same_equation_in_every_pane`.
     #[test]
@@ -1147,11 +1147,11 @@ mod tests_equation_identity {
         let mut labels_seen = 0usize;
         let mut findings: Vec<String> = Vec::new();
 
-        for specimen in std::fs::read_dir(&notebook)
+        for test_model in std::fs::read_dir(&notebook)
             .expect("the notebook exists")
             .flatten()
         {
-            let trace = specimen.path().join("trace");
+            let trace = test_model.path().join("trace");
             let Ok(stages) = std::fs::read_dir(&trace) else {
                 continue;
             };
@@ -1168,7 +1168,7 @@ mod tests_equation_identity {
                 labels_seen += text.matches("] (").count();
                 let rel = format!(
                     "{}/{}",
-                    specimen.file_name().to_string_lossy(),
+                    test_model.file_name().to_string_lossy(),
                     path.file_name().unwrap_or_default().to_string_lossy(),
                 );
                 for u in unidentified_equation_labels(&value) {

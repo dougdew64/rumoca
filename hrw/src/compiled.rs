@@ -461,10 +461,10 @@ mod tests {
     #[test]
     fn a_compile_becomes_the_page_it_shows() {
         let file = crate::manifest_path!("test-models", "BouncingBall.mo");
-        let message = crate::worker::compile_specimen(std::path::Path::new(file), Vec::new())
+        let message = crate::worker::compile_file(std::path::Path::new(file), Vec::new())
             .expect("no libraries to load");
         let compiled = Compiled::from_message(message)
-            .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));
+            .unwrap_or_else(|_| panic!("compile_file answers with a compile"));
         assert_eq!(compiled.name(), "BouncingBall");
         let page = compiled.page_data(Some("model text"), None);
         assert_eq!(page["source_panel"]["lines"][0], "model text");
@@ -483,10 +483,10 @@ mod tests {
     #[test]
     fn the_page_names_the_root_each_event_crossed() {
         let file = std::path::Path::new(crate::manifest_path!("test-models", "BouncingBall.mo"));
-        let message = crate::worker::compile_specimen(file, Vec::new()).expect("a compile");
+        let message = crate::worker::compile_file(file, Vec::new()).expect("a compile");
         let compiled = Compiled::from_message(message)
-            .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));
-        let run = crate::worker::simulate_specimen(file, "BouncingBall", 2.0, Vec::new());
+            .unwrap_or_else(|_| panic!("compile_file answers with a compile"));
+        let run = crate::worker::simulate_file(file, "BouncingBall", 2.0, Vec::new());
         let sim = crate::simulation_view::ReportSimulation {
             result: run,
             settings: None,
@@ -538,10 +538,10 @@ mod tests {
     #[test]
     fn the_worked_example_walk_checks_against_a_real_run() {
         let file = std::path::Path::new(crate::manifest_path!("test-models", "BouncingBall.mo"));
-        let message = crate::worker::compile_specimen(file, Vec::new()).expect("a compile");
+        let message = crate::worker::compile_file(file, Vec::new()).expect("a compile");
         let compiled = Compiled::from_message(message)
-            .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));
-        let run = crate::worker::simulate_specimen(file, "BouncingBall", 2.0, Vec::new());
+            .unwrap_or_else(|_| panic!("compile_file answers with a compile"));
+        let run = crate::worker::simulate_file(file, "BouncingBall", 2.0, Vec::new());
         let sim = crate::simulation_view::ReportSimulation {
             result: run,
             settings: None,
@@ -581,9 +581,9 @@ mod tests {
             let part = dir.join("Part.mo");
             std::fs::write(&top, top_text).unwrap();
             std::fs::write(&part, part_text).unwrap();
-            let message = crate::worker::compile_specimen(&top, Vec::new()).expect("a compile");
+            let message = crate::worker::compile_file(&top, Vec::new()).expect("a compile");
             let compiled = Compiled::from_message(message)
-                .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));
+                .unwrap_or_else(|_| panic!("compile_file answers with a compile"));
             let facts = compiled.parse_facts.as_ref().expect("Parse facts");
             assert!(
                 facts

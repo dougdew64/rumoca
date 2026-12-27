@@ -72,9 +72,9 @@ reproduction run on both tools, as [`upstream-issues.md`](../../upstream-issues.
 **Read the Events tab as right and the Simulation tab's counters as wrong.** The expansion is
 exactly the MLS definition; it is the value of `pre(above)` at the first instant that is off.
 
-## Why this is a specimen
+## Why this is a test model
 
-Until this one, only `BouncingBall` used `pre`, and no curated specimen used `edge` or `change`.
+Until this one, only `BouncingBall` used `pre`, and no curated test model used `edge` or `change`.
 The expansion the Events pane exists to show was covered only by a scratch model inside a test,
 and it took the first curated model using them, checked against System Modeler, to find that the
 initial instant was mishandled.

@@ -137,15 +137,15 @@ recognisable. **Do not file this.**
 
 ### What it actually was
 
-**HRW was not removing the previous specimen's document.** Until 2026-08-21 it registered
-each specimen and left it in the session, so by the third compile of the reproduction below
+**HRW was not removing the previous test model's document.** Until 2026-08-21 it registered
+each test model and left it in the session, so by the third compile of the reproduction below
 `UndefinedRef.mo` was **still there**. A `Session` resolves every document it holds, not
 only the one the caller asked about — so it found the unresolved reference, and reported it.
 **Rumoca was right.** The error did not survive a removal; the removal never happened.
 
 The real fix landed on 2026-08-21 for unrelated reasons, recorded as *"the session holds at
 most one specimen document"*. Nobody noticed it was a fix, because
-`a_broken_specimen_does_not_poison_the_next_compile` passed on both sides of it: before, via
+`a_broken_test_model_does_not_poison_the_next_compile` passed on both sides of it: before, via
 the workaround; after, because the defect was gone. **A mitigation and a fix produce
 identical green**, which is how the workaround outlived its reason for five days.
 
@@ -157,7 +157,7 @@ identical green**, which is how the workaround outlived its reason for five days
 | leaves it in (HRW before 2026-08-21) | **fails with the other file's error** |
 
 The four combinations are `resolved()` and `strict_compile_resolved()`, each with two tiny
-models in a bare session and with the whole MSL plus the specimens this issue named. **The
+models in a bare session and with the whole MSL plus the test models this issue named. **The
 sequence documented below does not reproduce today**, which is why it must not be filed:
 a maintainer following it would find nothing, and `upstream-strategy.md` stakes Doug's
 credibility on reports that are reproducible.
@@ -253,7 +253,7 @@ then a *different* healthy model — and reads a counter wrapped around the rebu
 **How often it fires is order-dependent and is NOT claimed here.** It triggers whenever a
 compile follows a resolve failure of a different file, so a consumer that interleaves broken
 and working models pays it repeatedly, and one that does not may never pay it at all. For a
-test suite carrying a handful of deliberately-broken specimens the total is single-digit
+test suite carrying a handful of deliberately-broken test models the total is single-digit
 seconds; for an IDE with a file open that does not resolve, it would be every compile.
 
 **A hypothesis this measurement killed — and then the hypothesis' PREMISE died too.** The
@@ -276,7 +276,7 @@ distinction is the point: the number that survived is the one that was measured 
 
 Rebuild the session when the previous compile failed to resolve. Guarded so the library
 reparse is only paid after an actual failure. See `WorkerState::last_resolve_failed` and
-the regression test `a_broken_specimen_does_not_poison_the_next_compile`.
+the regression test `a_broken_test_model_does_not_poison_the_next_compile`.
 
 ---
 
@@ -302,7 +302,7 @@ the regression test `a_broken_specimen_does_not_poison_the_next_compile`.
 **Severity:** medium. An invalid model is accepted, and the resulting failure is reported
 at the wrong phase with a misleading diagnosis.
 
-**Found:** 2026-07-29, authoring a specimen to exercise the flatten failure path.
+**Found:** 2026-07-29, authoring a test model to exercise the flatten failure path.
 **Adjudicated by System Modeler**, not argued from the spec.
 
 > **RE-CONFIRMED ON v0.10.4, 2026-11-04.** Still present, and the diagnosis is intact:
@@ -310,7 +310,7 @@ at the wrong phase with a misleading diagnosis.
 > `crates/rumoca-phase-flatten/src/connections/mod.rs:745`, and `IncompatibleConnect` still
 > passes flatten with no note and surfaces as `singular` at structural analysis.
 >
-> **The specimen carries its own transition test** — *"when Rumoca is fixed, it should start
+> **The test model carries its own transition test** — *"when Rumoca is fixed, it should start
 > failing at flatten, and that transition is the test"* — and the committed trace shows the
 > transition has not happened: `flatten  has_ir=true  note=null`.
 >
@@ -429,7 +429,7 @@ equation
 end ConnectSameNamesDifferentQuantity;
 ```
 
-**Both were written as scratch specimens, which are gitignored and do not survive a machine
+**Both were written as scratch models, which are gitignored and do not survive a machine
 change** — so the sources are inlined here. This file's own rule is that anything published must be
 reproducible, and a maintainer cannot run a model that exists only on one laptop.
 
@@ -573,13 +573,13 @@ first, then reduces. The tabs now read one observed run, which integrates 3 ever
 *The original entry, preserved:*
 
 **Found 2026-08-08** while writing `docs/fixture-labs/index-reduction.md` from generated
-notebook traces. **Reproduced on two specimens, same direction both times.**
+notebook traces. **Reproduced on two test models, same direction both times.**
 
 ### Reproduction
 
 `cargo run -p hrw --example gen_trace -- Drivetrain`, then read the trace:
 
-| specimen | `index_reduction` `n_states_after` | `solve_lowering` `state_scalar_count` |
+| test model | `index_reduction` `n_states_after` | `solve_lowering` `state_scalar_count` |
 |---|---|---|
 | `Drivetrain` | **3** | **9** |
 | `GearWithBrake` | **2** | **7** |
@@ -652,11 +652,11 @@ report. **Adjudicate before filing** — `docs/ideas.md` #43's System Modeler re
 >
 > **The rule this cost is already written here: a confident wrong diagnosis wastes a
 > maintainer's time and costs the credibility this project is building.** This one was written,
-> tabulated across seven specimens, and cited in three labs — and no fidelity check could have
+> tabulated across seven test models, and cited in three labs — and no fidelity check could have
 > caught it, because **every value was correct the whole time. The defect was in a label.**
 
 **Found 2026-08-16** while writing `docs/fixture-labs/events.md`, which needed to explain a
-number Doug can see on screen. Reproduced across five specimens.
+number Doug can see on screen. Reproduced across five test models.
 
 ### Reproduction
 
@@ -665,7 +665,7 @@ cargo run -p hrw --example gen_trace -- RcCircuit
 ```
 
 Then read `docs/test-model-notebook/RcCircuit/trace/events.json`. `RcCircuit` is a plain
-source–resistor–capacitor–ground circuit with **no `when` clause anywhere** in the specimen.
+source–resistor–capacitor–ground circuit with **no `when` clause anywhere** in the test model.
 
 ### Expected
 
@@ -687,7 +687,7 @@ being counted.
 
 ### The pattern, across the corpus
 
-| specimen | `zero_crossing_conditions` | `equations_f_c` | `relations` | MSL `Resistor`? |
+| test model | `zero_crossing_conditions` | `equations_f_c` | `relations` | MSL `Resistor`? |
 |---|---|---|---|---|
 | `RcCircuit` | **1** | 0 | 0 | yes |
 | `OverInitRc` | **1** | 0 | 0 | yes |
@@ -697,8 +697,8 @@ being counted.
 | `GearWithBrake` | 0 | 4 | 4 | no |
 | `BouncingBall` | 0 | 1 | 1 | no |
 
-**Every specimen containing `Modelica.Electrical.Analog.Basic.Resistor` reports exactly 1, and no
-specimen without one reports any.** `GearWithBrake` has four real condition equations and reports
+**Every test model containing `Modelica.Electrical.Analog.Basic.Resistor` reports exactly 1, and no
+test model without one reports any.** `GearWithBrake` has four real condition equations and reports
 **0**, so the field is not counting condition equations at all.
 
 ### Suspect mechanism — UNVERIFIED
@@ -714,7 +714,7 @@ assert((1 + alpha*(T_heatPort - T_ref)) >= Modelica.Constants.eps,
 *correct*, since an assert has to be monitored — but is not then emitted into `equations_f_c` or
 `relations`, so the count and the collections diverge.
 
-**Not verified.** The correlation is exact across seven specimens and the mechanism is a guess
+**Not verified.** The correlation is exact across seven test models and the mechanism is a guess
 from reading one MSL file. Before filing, confirm by compiling a one-line model whose only
 content is an `assert` with a relation, and by checking whether Rumoca's event partitioning runs
 assert conditions.
@@ -917,7 +917,7 @@ Pantelides.** The step names say so: `demote_exact_alias_component_states`,
 The pendulum matches none of them — all four states *have* derivative rows, and the constraint is
 nonlinear in two states at once, so no substitution removes it.
 
-**Every constraint in our 24-specimen corpus other than this one is an alias**, which is why this
+**Every constraint in our 24-test-model corpus other than this one is an alias**, which is why this
 went unnoticed: `Drivetrain` reduces 9 states to 3 with 6 differentiations and never needs the
 general algorithm.
 
@@ -955,7 +955,7 @@ file does.
 whose Provenance section currently says the round-trip has not been done. **`the-oracle.md` is the
 lab for this gesture** and its stop 3 is the worked example of asking the other implementation.
 
-**And it settles charter §4.3 for this specimen**, which requires *"compiles and runs equivalently
+**And it settles charter §4.3 for this test model**, which requires *"compiles and runs equivalently
 in both"* — a bar `CartesianPendulum` currently fails on the Rumoca side, deliberately.
 
 ### The adjudication — run 2026-08-22. OUTCOME 1: it simulates cleanly
@@ -1025,9 +1025,9 @@ succeed, it demotes exactly the two states the physics says are redundant.
   **not** show a mid-run state-set switch, even though the selection mechanism is dynamic. Whether
   switching is reported as an event was not determined.
 
-**Charter §4.3 failed for this specimen until v0.10.4**: it ran in one toolchain and not the other,
-which is the disagreement the specimen was authored to hold. **It passes now** — both toolchains
-run it, both reduce to two states, both put the rod tension at 29.43 — so the specimen's job has
+**Charter §4.3 failed for this test model until v0.10.4**: it ran in one toolchain and not the other,
+which is the disagreement the test model was authored to hold. **It passes now** — both toolchains
+run it, both reduce to two states, both put the rod tension at 29.43 — so the test model's job has
 changed from holding a disagreement to being the corpus's worked example of a succeeding reduction.
 
 ## PERFORMANCE QUESTIONS -- not defect claims
@@ -1061,7 +1061,7 @@ gate turned out to be 72 compiles and 10 MSL loads.
 resolved tree of a `DurableExternal` source root that did not change?
 
 **Why it matters here:** it is the single largest cost in HRW's test suite. A two-equation
-specimen that references nothing from the MSL costs **3.5 s** to compile in a session with the
+test model that references nothing from the MSL costs **3.5 s** to compile in a session with the
 MSL loaded, and **0.03 s** in a session with no libraries -- a factor of ~100, none of which is
 the model's own work.
 
@@ -1259,9 +1259,9 @@ one.
 1. **An independent adjudication** — System Modeler on the same source, per `docs/ideas.md`
    #43. Issue 2's strength is that an oracle rejected the model; this entry has no such
    backing yet.
-2. **A specimen that isolates it**, without issue 2's type mismatch on top — a model with one
+2. **A test model that isolates it**, without issue 2's type mismatch on top — a model with one
    unconnected root-scope flow variable and nothing else wrong. `IncompatibleConnect` cannot
-   be that specimen: it is marked DO NOT FIX because its value is the type-check transition.
+   be that test model: it is marked DO NOT FIX because its value is the type-check transition.
 
 ---
 
@@ -1476,7 +1476,7 @@ produced and the closed form predicts. The entry's original symptom was a flat 5
 Measured from the committed trace, 2026-11-04. `worker::tests::rc_circuit_charges_its_capacitor`
 is no longer ignored for this defect either — it carries only the compile-heavy gate.
 
-**Every specimen the entry correlated now initializes**: `RcCircuit`, `LoopWithInertia`,
+**Every test model the entry correlated now initializes**: `RcCircuit`, `LoopWithInertia`,
 `Drivetrain`, `GearWithBrake` and `StabilizedPendulum` all produce an initialization plan with no
 note. `OverInitRc` still fails to simulate, correctly — it is authored over-determined.
 
@@ -1484,9 +1484,9 @@ note. `OverInitRc` still fails to simulate, correctly — it is authored over-de
 
 *The original entry, preserved:*
 
-**Found 2026-09-04**, from Doug's report that no fixture specimen produces a simulation
+**Found 2026-09-04**, from Doug's report that no fixture test model produces a simulation
 plot worth looking at. **Reproduced on two purpose-built models and correlated across the
-whole 25-specimen corpus.** Not filed.
+whole 25-test-model corpus.** Not filed.
 
 > ## ⟶ DO NOT FILE — FIXED ON THE 0.10.0 BRANCH, MEASURED 2026-09-19
 >
@@ -1507,9 +1507,9 @@ whole 25-specimen corpus.** Not filed.
 > was `#[ignore]`d for this defect on 2026-09-04 and **now passes**, asserting `C.v(0) = 0`
 > and `C.v(2) → 5` against the closed form with `tau = RC = 0.1 s`.
 >
-> Its own doc predicted that when it passed, the frozen specimens would come back with it and
+> Its own doc predicted that when it passed, the frozen test models would come back with it and
 > the corpus should be re-measured rather than trusted from one assertion. Re-measured the
-> same day: **18 of 28 specimens simulate and 13 of the 14 with states have moving states**,
+> same day: **18 of 28 test models simulate and 13 of the 14 with states have moving states**,
 > against **13 of 18 frozen** on 0.9.20. The single frozen survivor is `CapacitorLoop`, where
 > a capacitor pinned across an ideal source correctly carries no current.
 >
@@ -1611,11 +1611,11 @@ was already pinned by something else.
 
 ### The corpus correlation
 
-Every state in all 25 specimens has `fixed = null`, so none of them supplies an initial
+Every state in all 25 test models has `fixed = null`, so none of them supplies an initial
 condition and all of them are exposed to whatever the default is. Sorting them by whether
 `der(x) = 0` admits a solution predicts the measured motion in **11 of 11** traced cases:
 
-| `der(x) = 0` solvable? | specimens | max state swing |
+| `der(x) = 0` solvable? | test models | max state swing |
 |---|---|---|
 | yes | `RcCircuit`, `CapacitorLoop`, `OverInitRc` | `0` |
 | yes | `Drivetrain`, `GearWithBrake` | `0` |
@@ -1630,7 +1630,7 @@ gear ratio exactly (`rotor.phi = 2400`, `shaft.phi = 2400/5 = 480`,
 stalled-motor current — which is what `L*der(i) = v` gives when `der(i)` is set to zero.
 `BenchActuator`'s `L.i = 12` is `V/R = 12/1.0`, the same arithmetic.
 
-**The specimens that move are the ones the steady state could not be found for.** That is
+**The test models that move are the ones the steady state could not be found for.** That is
 the correlation the mechanism below is inferred from.
 
 **BUT "COULD NOT BE FOUND" IS THE WRONG VERB, and `BouncingBall` shows why** *(corrected
@@ -1812,13 +1812,13 @@ the MSL brings.
 > `L.i(start = 0)`; Rumoca starts it at **12 A**, which is `src.V / R.R`. System Modeler starts it
 > at 0 and reaches 11.998 by t = 0.001 (`L/R = 1e-4 s`). Its mechanical states initialize
 > correctly, so the model was passed over as healthy — the defect is confined to the one state
-> whose fast transient is the reason the specimen exists.
+> whose fast transient is the reason the test model exists.
 
 **This is also the reproducer the entry should have led with**: no library setup, runs anywhere,
 and it is now the natural post-rebase regression fixture. Held at
 `.hrw-bridge/scratch-models/ConnRc.mo` (scratch, gitignored) — **promote it when the rebase lands.**
 
-**TWO CONSTRAINTS ON A MULTI-CLASS SPECIMEN, both found by trying it** *(2026-09-19; the note
+**TWO CONSTRAINTS ON A MULTI-CLASS TEST MODEL, both found by trying it** *(2026-09-19; the note
 above was written the same morning saying "promote it" and was **not executable as written**,
 which is the unexercised-claim failure this project retracted a checker argument over eight days
 earlier)*:
@@ -1869,7 +1869,7 @@ extends the slot model across `rumoca-ir-solve`, `rumoca-phase-solve` and `rumoc
 algebraic+output variables as unknowns (states are known)"*. Applying that to solve lowering
 means holding each state at its start value and dropping the one equation per state that
 determines a derivative. **Measured across the notebook, `algebraics ==
-continuous_equations - states` holds for 19 of 19 specimens**, so that system is square
+continuous_equations - states` holds for 19 of 19 test models**, so that system is square
 everywhere and no new slot kind is needed.
 
 Its limitation, stated rather than hidden: it makes a state's `start` always the initial
@@ -1907,7 +1907,7 @@ than as evidence of over-determination.
 
 ### Whether this also explains the two open entries above
 
-Plausibly, and unverified. `Drivetrain` and `GearWithBrake` are the two specimens in the
+Plausibly, and unverified. `Drivetrain` and `GearWithBrake` are the two test models in the
 state-count entry above, and both are frozen here. A third model, a DC motor driving a
 geared load through a compliant shaft, fails at `t = 0` with *"BDF step: ODE solver error:
 Step size is too small"* — a different message, same phase. If initialization is
@@ -2289,9 +2289,9 @@ the equation arrived through `inertia1` in the model being compiled.
 ### Why a consumer wants it, with two measured cases
 
 **1. Linking an equation to the declaration that caused it.** HRW's equation sheet shows a
-specimen beside its equations and links each equation to a source line. On `GearWithBrake`
+test model beside its equations and links each equation to a source line. On `GearWithBrake`
 (44 equations, assembled from MSL components) it can link **1**: the one equation the
-specimen writes itself. The other 43 are declared in the library, so their spans point
+test model writes itself. The other 43 are declared in the library, so their spans point
 there. With an instance path, each could be linked to the line declaring `inertia1` —
 by identity rather than by searching the source text for the string `inertia1`, which is
 what HRW used to do and has now deleted.
@@ -2674,7 +2674,7 @@ available verbatim.
 [`reports.md`](reports.md) holds that a mismatch is a finding only once fidelity is green for the
 model, *"because otherwise the mismatch may be the instrument lying rather than the compiler
 erring."* On 2026-11-06 `OverInitRc` was added to `fidelity::MODELS` for exactly this purpose and
-the specimen report now carries:
+the test model report now carries:
 
 ```text
 OverInitRc,Component,ok,,,0
@@ -2692,7 +2692,7 @@ be worth less than the reproduction.
 
 ### Honestly bounded
 
-**Three sibling specimens are NOT findings**, and were nearly reported as such. `DimensionMismatch`,
+**Three sibling test models are NOT findings**, and were nearly reported as such. `DimensionMismatch`,
 `TwiceDefined` and `IncompatibleConnect` are also refused by System Modeler, but Rumoca reports a
 problem for each — `Flagged` at Typecheck or Structural. In Rumoca's idiom a flag *is* a rejection;
 the pipeline merely continues. Only `OverInitRc` reports nothing at all, and only it is a mismatch.
@@ -2716,8 +2716,8 @@ STRUCTURAL ANALYSIS … the specimen that shows why counting is not enough"*, an
 
 **Project:** Rumoca, [CogniPilot/rumoca](https://github.com/CogniPilot/rumoca).
 **Baseline:** `0.10.4`, branch `hrw-rebase-0.10.4`. Reproduced 2026-11-08.
-**Adjudicated against System Modeler 15.0**, and admissible: the specimen that found it,
-`hrw/test-models/ThresholdCounter.mo`, is in `fidelity::MODELS` and its specimen-report row is
+**Adjudicated against System Modeler 15.0**, and admissible: the test model that found it,
+`hrw/test-models/ThresholdCounter.mo`, is in `fidelity::MODELS` and its test-model-report row is
 `ThresholdCounter,Component,ok,,,0`.
 
 ### Reproduction

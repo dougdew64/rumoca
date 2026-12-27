@@ -216,9 +216,9 @@ pub const CODE: &[(&str, &str, Option<&str>)] = &[
         Some("pub fn parse_source_root_with_cache("),
     ),
     (
-        "register_specimen",
+        "register_file",
         "hrw/src/worker.rs",
-        Some("fn register_specimen("),
+        Some("fn register_file("),
     ),
     (
         "collect_compile_unit_source_files",
@@ -428,7 +428,7 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 
 /// One statistic: a label, a hover saying where the number comes from, and one value
 /// per file. **Drawn as a column**: the table has a row per file, because a compile unit
-/// can hold dozens of files (HRW's specimens share one folder) and only a handful of
+/// can hold dozens of files (HRW's test models share one folder) and only a handful of
 /// statistics.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stat {
@@ -762,7 +762,7 @@ fn narrative(facts: &ParseFacts, opened: &FileFacts, model: &str) -> Vec<Vec<Spa
         p.push(text("HRW, not Rumoca, read "));
         p.push(file_link(opened));
         p.push(text(" into a string ("));
-        p.push(code("register_specimen"));
+        p.push(code("register_file"));
         p.push(text(")."));
         let others: Vec<&FileFacts> = facts.files.iter().filter(|f| !f.opened).collect();
         if others.is_empty() {

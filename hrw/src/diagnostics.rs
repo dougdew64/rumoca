@@ -27,7 +27,7 @@
 //! (`HrwWindow::snapshot`, in `hrw/gpui/src/window/question.rs`):
 //!
 //! - the assembled noun — what was pointed at, what was being followed;
-//! - the specimen, model, stage tab and detail view;
+//! - the opened file, model, stage tab and detail view;
 //! - which animation was on screen and at which frame;
 //! - the tail of the compilation log the log view already collects;
 //! - which build this was.
@@ -98,7 +98,7 @@
 //!
 //! A crash's cause is usually **the action before last**, not the state after.
 //! State alone is a still photograph; the ring buffer is a reproduction script:
-//! *selected MotorWithBrake, switched to Specimen source, clicked identifier
+//! *selected MotorWithBrake, switched to Model source, clicked identifier
 //! `overSpeed`* is something that can be replayed, and a final state is not.
 //!
 //! ## Design constraints worth knowing before editing
@@ -133,7 +133,7 @@ pub const DIAGNOSTICS_DIR: &str = crate::manifest_path!(".hrw-bridge", "diagnost
 /// a tab switch) and because the useful one is often not the last.
 const MAX_ACTIONS: usize = 200;
 
-/// How many log lines to retain. A full compile of a specimen against the MSL
+/// How many log lines to retain. A full compile of a model against the MSL
 /// produces a few hundred; this keeps roughly one compile's worth.
 const MAX_LOG: usize = 500;
 
@@ -302,7 +302,7 @@ pub fn record_action(kind: &str, detail: impl Into<String>) {
 /// like the state after it.
 ///
 /// That cost something real on 2026-07-30, the first time the trail was used in anger:
-/// Claude read `specimen: null, model: null, stage_tab: Resolve` after a specimen-load
+/// Claude read `specimen: null, model: null, stage_tab: Resolve` after a model-load
 /// link and flagged three phantom bugs. All three values were correct for the instant
 /// captured, two lines before `self.selected` was assigned. **A diagnostic that misleads
 /// its only consumer is worse than no diagnostic**, because it is trusted.
@@ -1328,7 +1328,7 @@ mod tests {
     #[test]
     fn writes_a_file_carrying_state_and_the_path_to_it() {
         init();
-        record_action("specimen", "MotorWithBrake.mo");
+        record_action("open", "MotorWithBrake.mo");
         record_action("stage-tab", "Resolve");
         record_action("follow", "follow overSpeed (in Resolve)");
         record_log(

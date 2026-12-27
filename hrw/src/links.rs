@@ -167,12 +167,12 @@ pub enum HrwLink {
     /// symbol defined in it, whose line the breakpoint goes on. Add-only, as
     /// [`Self::ArmBreakpoint`] is.
     ArmBreakpointInCode(String),
-    /// `hrw://load/<Specimen>` — load and compile a specimen by name.
-    LoadSpecimen(String),
+    /// `hrw://load/<Model>` — load and compile a model by name.
+    LoadModel(String),
     /// `hrw://stage/<Stage>[/<SubView>]` — switch to a stage tab, optionally to a
-    /// sub-view within it (specimen already loaded).
+    /// sub-view within it (model already loaded).
     SwitchStage(StageKind, Option<SubView>),
-    /// `hrw://load/<Specimen>/<Stage>[/<SubView>]` — load a specimen, then switch.
+    /// `hrw://load/<Model>/<Stage>[/<SubView>]` — load a model, then switch.
     LoadAndSwitch(String, StageKind, Option<SubView>),
     /// `hrw://source[/<line>]` — show the Modelica source, optionally scrolled to a
     /// 1-based line.
@@ -340,7 +340,7 @@ pub enum HrwLink {
     /// `generate_equality_equations` can be wired into the gate, while a claim about
     /// "graphs" never could.
     OpenSource(String),
-    /// `hrw://systemmodeler/<Specimen>` — open a specimen in Wolfram System Modeler.
+    /// `hrw://systemmodeler/<Model>` — open a model in Wolfram System Modeler.
     ///
     /// **The adjudicator verb.** System Modeler is an independent Modelica
     /// implementation, so "SM rejects this model that Rumoca accepts" is the strongest
@@ -377,7 +377,7 @@ pub enum HrwLink {
     /// A `hrw://settings` would have been shorter and would have left the other two
     /// windows exactly as unreachable — the shape this repository keeps paying for, an
     /// exhaustive-list-written-when-there-was-one-thing. [`FloatingWindow::ALL`] is the
-    /// roster, `requires_specimen` matches on the link exhaustively, and the
+    /// roster, `requires_model` matches on the link exhaustively, and the
     /// window's `every_dialog_opens_fits_and_closes` (`gpui/tests/window.rs`) opens each
     /// by its link, so a window that forgets to join fails by name.
     ///
@@ -395,7 +395,7 @@ pub enum HrwLink {
 /// and therefore invisible to the screenshot instrument.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FloatingWindow {
-    /// File ▸ Settings… — zoom, specimen directory, library source roots.
+    /// File ▸ Settings… — zoom, test-model directory, library source roots.
     Settings,
     /// Help ▸ Using HRW… — the short orientation text.
     UsingHrw,
@@ -448,14 +448,14 @@ impl FloatingWindow {
 }
 
 impl HrwLink {
-    /// Whether this link needs a specimen already loaded.
+    /// Whether this link needs a model already loaded.
     ///
     /// Doug clicked a lab's *fourth* stop first, without the first three, and nothing
-    /// happened. With no specimen the whole stage area returns early, so a stage link
+    /// happened. With no model the whole stage area returns early, so a stage link
     /// set state that nothing consumed — silently, which is the failure mode every other
     /// verb has been taught to avoid.
     ///
-    /// The ones that do **not** need a specimen are the ones that make sense on their
+    /// The ones that do **not** need a model are the ones that make sense on their
     /// own, and they are the list below rather than a count in this sentence. It said
     /// *"the three"* until 2026-08-23, by which time the list held **six** — the two
     /// load verbs and a notebook, plus System Modeler, opening a lab and arming a
@@ -466,8 +466,8 @@ impl HrwLink {
     /// # An exhaustive match, because both list shapes failed the same way twice
     ///
     /// This was a **deny-list** — `!matches!(self, …exemptions…)` — and its hazard is
-    /// that a *new* verb needs a specimen unless someone remembers to add it, so a form
-    /// needing none is refused by default with a notice about loading a specimen that has
+    /// that a *new* verb needs a model unless someone remembers to add it, so a form
+    /// needing none is refused by default with a notice about loading a model that has
     /// nothing to do with what was clicked. It has now produced that bug twice, and
     /// **Doug reported it both times, in nearly the same words:**
     ///
@@ -478,14 +478,14 @@ impl HrwLink {
     ///   loaded — this stop needs one."*
     ///
     /// **An allow-list is not the fix and was correctly refused** the first time: it fails
-    /// the other way, letting a verb that *does* need a specimen through to half-apply
+    /// the other way, letting a verb that *does* need a model through to half-apply
     /// itself, which is the worse direction. The error was treating those two as the only
     /// options. **An exhaustive match with no wildcard defaults neither way** — it refuses
     /// to compile until the new variant is ruled on, which is the only shape where
     /// forgetting is not a possible outcome.
     ///
     /// **What was there instead was a test that named a guarantee it did not deliver.**
-    /// `link_verbs_declare_whether_they_need_a_specimen` hand-lists four verbs, so it can
+    /// `link_verbs_declare_whether_they_need_a_model` hand-lists four verbs, so it can
     /// only ever check the ones someone already thought about; the sentence claiming it
     /// *"enforces rather than leaving to memory"* was false the day it was written, and it
     /// is why the second occurrence was not caught. **A test over a hand-written list of
@@ -494,10 +494,10 @@ impl HrwLink {
     ///
     /// **Do not add a `_ =>` arm.** It would restore the exact defect, silently, and
     /// nothing downstream would fail.
-    pub fn requires_specimen(&self) -> bool {
+    pub fn requires_model(&self) -> bool {
         match self {
             // Loading IS the act; requiring a load first would be circular.
-            Self::LoadSpecimen(_) | Self::LoadAndSwitch(..) => false,
+            Self::LoadModel(_) | Self::LoadAndSwitch(..) => false,
             // Opening a document — a doc, a notebook, a System Modeler model —
             // is navigation between FILES. No model need be loaded to read one, and
             // `OpenDoc` sitting in this group is the fix for 2026-08-31.
@@ -506,14 +506,14 @@ impl HrwLink {
             | Self::OpenSource(_)
             | Self::OpenInSystemModeler(_) => false,
             // Arming a breakpoint targets Rumoca's source, not the model — and a reader
-            // may well want the breakpoints in place *before* loading a specimen, which
+            // may well want the breakpoints in place *before* loading a model, which
             // is exactly what `matching-live.md` warns them not to do the other way
             // round.
             Self::ArmBreakpoint(_) | Self::ArmBreakpointInCode(_) => false,
             // A floating window is **chrome**: Settings, Using HRW and About say nothing
             // about a model and are reachable from the menu with nothing loaded. Making
-            // one need a specimen would reproduce 2026-08-31 exactly — a notice about
-            // loading a specimen in answer to a click that had nothing to do with one.
+            // one need a model would reproduce 2026-08-31 exactly — a notice about
+            // loading a model in answer to a click that had nothing to do with one.
             Self::OpenWindow(_) => false,
             // Everything below acts ON a loaded model: it selects a stage's view, aims at
             // one of its equations, seeks a frame of its captured run, points at a node of
@@ -543,7 +543,7 @@ impl HrwLink {
     /// is what makes "Doug clicked Station 3" legible at a glance.
     pub fn describe(&self) -> String {
         match self {
-            Self::LoadSpecimen(name) => format!("load/{name}"),
+            Self::LoadModel(name) => format!("load/{name}"),
             Self::SwitchStage(kind, None) => format!("stage/{}", kind.slug()),
             Self::SwitchStage(kind, Some(sub)) => {
                 format!("stage/{}/{}", kind.slug(), sub.slug())
@@ -637,20 +637,20 @@ pub fn parse_hrw_link(url: &str) -> Option<HrwLink> {
     // lab, since nothing on screen says why.
     let parts: Vec<&str> = path.splitn(5, '/').collect();
     match parts.as_slice() {
-        ["load", specimen, stage, view] => {
+        ["load", model_name, stage, view] => {
             let kind = StageKind::from_slug(stage)?;
             let sub = SubView::from_slug(kind, view)?;
             Some(HrwLink::LoadAndSwitch(
-                (*specimen).to_owned(),
+                (*model_name).to_owned(),
                 kind,
                 Some(sub),
             ))
         }
-        ["load", specimen, stage] => {
+        ["load", model_name, stage] => {
             let kind = StageKind::from_slug(stage)?;
-            Some(HrwLink::LoadAndSwitch((*specimen).to_owned(), kind, None))
+            Some(HrwLink::LoadAndSwitch((*model_name).to_owned(), kind, None))
         }
-        ["load", specimen] => Some(HrwLink::LoadSpecimen((*specimen).to_owned())),
+        ["load", model_name] => Some(HrwLink::LoadModel((*model_name).to_owned())),
         // **Validated here, not at dispatch.** An unknown anchor failing to
         // parse is what puts `fixture_lab_links_all_resolve` in front of it, so
         // a renamed anchor breaks the suite instead of a run.
@@ -762,7 +762,7 @@ pub fn parse_hrw_link(url: &str) -> Option<HrwLink> {
 
 /// Carry out a link that opens something outside HRW, or sets a breakpoint. `None` when
 /// `link` is not one; otherwise what to tell the reader, if anything. `find` gives a
-/// specimen's file.
+/// model's file.
 pub fn carry_outside(
     link: &HrwLink,
     find: impl FnOnce(&str) -> Option<std::path::PathBuf>,
@@ -804,7 +804,7 @@ pub fn carry_outside(
             Some(path) => open_with_os(&path)
                 .err()
                 .map(|e| format!("could not open {name} in System Modeler: {e}")),
-            None => Some(format!("specimen not found: {name}")),
+            None => Some(format!("model not found: {name}")),
         },
         HrwLink::ArmBreakpoint(name) => Some(match crate::matching_ledger::anchor_by_name(name) {
             Some((file, line, what)) => match bridge::arm_source_breakpoint(file, line) {
@@ -834,7 +834,7 @@ pub fn carry_outside(
 }
 
 /// What to say to a link that needs a model when none is open.
-pub const NEEDS_A_MODEL: &str = "no specimen loaded \u{2014} this link needs one. Load one \
+pub const NEEDS_A_MODEL: &str = "no model loaded \u{2014} this link needs one. Load one \
      first: File \u{2192} Open\u{2026} or File \u{2192} Open library model\u{2026}.";
 
 /// Why a `simulate` link's stop time is refused; `None` when it is not.
@@ -853,7 +853,7 @@ pub fn refuse_stop_time(t: f64) -> Option<String> {
 /// What to say to a `load` link that names nothing that can be opened.
 pub fn no_such_model(name: &str) -> String {
     format!(
-        "not found: {name} - no specimen by that name, and it is not a qualified model name \
+        "not found: {name} - no model by that name, and it is not a qualified model name \
          (those contain dots)"
     )
 }
@@ -861,7 +861,7 @@ pub fn no_such_model(name: &str) -> String {
 /// Every `hrw://` URL in the text, in document order, duplicates included.
 ///
 /// Split out of `extract_hrw_links` on 2026-09-03 so `node_link_check` (then
-/// `answer_check`) could track the current specimen across a document; since
+/// `answer_check`) could track the current model across a document; since
 /// `node_link_check` went with the labs (2026-12-23) only the link tests use it. The rejection rules are the interesting part and
 /// they are not obvious, so they live here once rather than in both callers.
 #[cfg(test)]

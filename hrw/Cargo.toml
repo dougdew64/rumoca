@@ -39,7 +39,7 @@ too_many_arguments = "allow"
 # Compile-heavy integration tests, gated so the inner loop stays fast.
 #
 # Measured 2026-07-29: 49 of 402 tests account for 180 of the suite's 183 seconds
-# — nearly all of them compiling a specimen against the MSL. The other 352 finish
+# — nearly all of them compiling a test model against the MSL. The other 352 finish
 # in 2.7s. Gating the 49 gives a 3-second check between edits and keeps the full
 # run for pre-commit.
 #
@@ -64,8 +64,8 @@ sandbox-bridge = []
 # The notebook content-currency check, on its own gate.
 #
 # It cannot join `slow-tests`, for two reasons measured 2026-08-15. It must give
-# every specimen a **fresh** `WorkerState` to be faithful to `gen_trace` (which
-# runs one process per specimen), so it reloads the MSL 21 times; and against the
+# every test model a **fresh** `WorkerState` to be faithful to `gen_trace` (which
+# runs one process per test model), so it reloads the MSL 21 times; and against the
 # shared worker it is **order-dependent** — `GearWithBrake` and
 # `MissingComponentClass` emit different JSON depending on what else the session
 # has already compiled, the open `tech-debt.md` item "a stage's emitted JSON

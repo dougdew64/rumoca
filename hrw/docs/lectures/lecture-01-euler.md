@@ -5,7 +5,7 @@ integration solves, the single move Euler made, and what Rumoca does with it.
 **Status:** lecture — a draft to be argued with. **Ask, and this file gets revised.**
 **Read in VS Code's markdown preview**, which renders the math ($\LaTeX$ via KaTeX, on by default
 as `markdown.math.enabled`). If the formulas below appear as literal `$` signs, that setting is off.
-**Specimen:** `SingleInertia`. **Measured against Rumoca 0.11.1 on 2026-12-23**, at
+**Test model:** `SingleInertia`. **Measured against Rumoca 0.11.1 on 2026-12-23**, at
 $t_{\text{end}} = 1$ (the corpus traces use 2). Previously 0.10.4 (2026-11-05) and 0.9.20
 (2026-09-24); what moved is marked in §4. **On 0.11.1 the solver starts with three order-1 steps
 where 0.10.4 took one**, so §4's numbers all moved; its argument survived in shape. 0.11.0 was not
@@ -120,7 +120,7 @@ with $J = 1$ and again with $J = 2.5$ gives the identity mass matrix both times 
 2026-09-25)**, so the $J$ went into the rate, not into $M$.
 
 **One division, on a model with two equations, and that is the whole of it here.** Which is exactly
-why this is the right first specimen: the compiler's job is visible and small enough to hold in
+why this is the right first test model: the compiler's job is visible and small enough to hold in
 your head. The later lectures are that same job getting harder — equations arriving through
 connectors instead of being written down, equations that must be solved *simultaneously* because
 none can be isolated alone, and equations where no amount of rearrangement yields a rate at all.
@@ -384,7 +384,7 @@ lecture 2's subject arriving in the readout.
 **It is an *implicit* method.** Rumoca runs BDF, which does **not** use the rate at the start of the
 step. That is why it can take large steps on models where §3's method cannot, and it is lecture 3's
 subject. For this wheel the distinction does not bite, which is part of why this is the right first
-specimen.
+test model.
 
 **The last step is cut to fit.** §3 stopped exactly at $t = 1$ because you chose $h$ to divide the
 interval. The solver does not get that choice — it takes the step its error control asks for, and
@@ -488,7 +488,7 @@ model is what it is for.)*
 of any kind, which is deliberate: it is the corpus baseline and carries nothing that is not the
 physics. Every run elsewhere in this lecture is therefore at the **solver's own default, $10^{-6}$**.
 
-The four rows below come from **four copies of the specimen**, each with one line added:
+The four rows below come from **four copies of the test model**, each with one line added:
 
 ```modelica
 annotation(experiment(StartTime = 0, StopTime = 1, Tolerance = 1e-9));
@@ -574,7 +574,7 @@ than from memory.
 - **Lecture 2 — order.** Halving $h$ for half the error is a bad deal. Runge (1895), Heun (1900) and
   Kutta (1901) bought a much better one. `SingleInertia` cannot show it — its solution is a
   polynomial that several methods get exactly — so `HarmonicOscillator`, whose solution is
-  $\cos \omega t$, is the specimen.
+  $\cos \omega t$, is the test model.
 - **Lecture 3 — stiffness.** There are systems where you cannot shrink $h$ for accuracy, because
   *stability* has already forced it far smaller. `StiffDecay`, and Curtiss & Hirschfelder's 1952
   paper that named it.
@@ -621,7 +621,7 @@ accumulate; the eventual home is probably not an appendix per lecture.)*
 
 ### A.1 The committed traces — no build, no run
 
-Every corpus specimen has its whole pipeline frozen on disk:
+Every corpus test model has its whole pipeline frozen on disk:
 
 ```
 docs/test-model-notebook/SingleInertia/trace/*.json
@@ -687,7 +687,7 @@ cargo run -p hrw --example stage_ir -- <out-dir> <your-model.mo> [more.mo ...]
 ```
 
 It writes `<out-dir>/<stem>.<Stage>.json` for every stage that produced IR, so an arbitrary model
-gets the same treatment a corpus specimen gets.
+gets the same treatment a corpus test model gets.
 
 For just the verdicts — what each phase said, without the IR:
 

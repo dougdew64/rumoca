@@ -11,7 +11,7 @@ HRW now lives **inside a fork of the Rumoca workspace** (`hrw/`), depending on t
 via **path deps** (see [`DECISIONS.md`](../DECISIONS.md) — the in-workspace move). So "updating
 Rumoca" is no longer a pin bump; it's **rebasing the `hrw` branch on a newer upstream** and fixing
 the fallout. The Rust compiler and the test suite do most of the work; a few generated artifacts
-(the field-help table and the per-specimen traces) need explicit regeneration.
+(the field-help table and the per-test-model traces) need explicit regeneration.
 
 ## 0. Choose the target first — `upstream/main` is not automatically it
 
@@ -187,7 +187,7 @@ and it is the real work of a large rebase.
 
 ## 3. Re-verify behavior
 - `cargo test`. The suite pins the behavior HRW assumes:
-  - `tests/msl_resolve.rs` — MSL loads and a specimen resolves against it (+ negative control).
+  - `tests/msl_resolve.rs` — MSL loads and a test model resolves against it (+ negative control).
   - `worker::tests::resolves_def_ids_against_msl` — component types resolve to their MSL classes.
   - `bridge::tests::*` — span-ascent, cross-stage diff.
 - Test failures flag **semantic** changes (behavior moved even though it still compiles).
@@ -213,7 +213,7 @@ and it is the real work of a large rebase.
 
 - This is **trigger 1** of the fidelity policy (`docs/fidelity-plan.md`), and it lives here
   rather than in anyone's memory on purpose.
-- The pre-commit suite already carries the small-scale checks over the 16 curated specimens.
+- The pre-commit suite already carries the small-scale checks over the 16 curated test models.
   The large suite adds the stratified MSL sample — IR shapes those 16 do not reach.
 - **What a failure means here is different from usual.** These checks compare HRW's output
   against Rumoca's *on the same input*, so a failure after a rebase says Rumoca's own answer
@@ -246,7 +246,7 @@ cargo test -p hrw --lib --features slow-tests -- --test-threads=1 --ignored
 
 **Then re-run the oracle**, which costs almost nothing now: System Modeler is reachable from the
 Wolfram MCP server (recipe in [`ideas.md`](ideas.md) #43), so "did this release make Rumoca agree
-with a reference implementation on our specimens?" is a script, not an afternoon. That comparison
+with a reference implementation on our test models?" is a script, not an afternoon. That comparison
 is the strongest single statement this project can make about a release.
 
 ## 3d. Read upstream's diff of the path that simulates — added 2026-11-27
@@ -333,10 +333,10 @@ fix the tab before closing the rebase**, and give the fix a test that reaches th
   (e.g. in `worker.rs` or `tree.rs`) may need a matching code change; new fields may be worth
   surfacing. Removed fields hint at API breakage step 2 should also have caught.
 
-## 5. Regenerate specimen traces
-- `cargo run -p hrw --example gen_trace -- --all` (3m45s) rewrites every specimen's stage IR under
-  `trace/` and its `trace/manifest.json`, which stamps the new Rumoca rev. A single specimen is
-  `-- <SpecimenName>`.
+## 5. Regenerate test-model traces
+- `cargo run -p hrw --example gen_trace -- --all` (3m45s) rewrites every test model's stage IR under
+  `trace/` and its `trace/manifest.json`, which stamps the new Rumoca rev. A single test model is
+  `-- <TestModelName>`.
 - **The verifier is a gate, not your eyes** — run it *before* regenerating, so it tells you what
   moved:
 
@@ -344,17 +344,17 @@ fix the tab before closing the rebase**, and give the fix a test that reaches th
   cargo test -p hrw --lib --features notebook-check -- --test-threads=1 the_committed_notebook
   ```
 
-  It costs ~109 s and needs its own feature because each specimen requires a **fresh**
+  It costs ~109 s and needs its own feature because each test model requires a **fresh**
   `WorkerState`; against the shared worker it is order-dependent and passes alone while failing in
   company. A committed trace is one sample of a function whose hidden argument is the session, and
-  `gen_trace` runs one process per specimen — so what is committed is the **virgin-session** value.
+  `gen_trace` runs one process per test model — so what is committed is the **virgin-session** value.
 - **"Nothing else depends on it" was FALSE, and it made this step look optional** *(corrected
   2026-09-04)*. Several source files read `docs/test-model-notebook/`. Two matter here:
   - `the_committed_notebook_matches_what_the_pipeline_produces_now` — a gate, and the only thing
     that catches trace *contents* drifting. The committed traces were stale for **25 days** before
     it existed.
   - `matching_ledger` and `pantelides_ladder` read trace data as reference values.
-- **Review the trace diff anyway** — it tells you what the rebase changed about each specimen (a
+- **Review the trace diff anyway** — it tells you what the rebase changed about each test model (a
   changed residual, a different tearing, a new or removed block), and after a large release that
   diff *is* the description of what you just adopted.
 - **There is no prose to re-read.** Until 2026-07-29 each entry carried a `narrative.md` whose claims
@@ -384,7 +384,7 @@ checks prose. *(Until 2026-12-23 this step checked the fixture labs, which were 
 day; the 0.11.1 check found false claims in two labs, the guide and a purpose page.)*
 
 - **Do it after step 5**, so the traces are the new release's. Check every number, quoted string,
-  named field and "fails at X" in: each specimen's `purpose.md`, the tracked walks in
+  named field and "fails at X" in: each test model's `purpose.md`, the tracked walks in
   `docs/walk-examples/` (their stop *text*, which nothing checks; the window test checks only that
   their stops open), and `upstream-issues.md` entries that quote a trace.
 - **Split the files among parallel read-only reviewers, then verify every finding against the trace
@@ -414,7 +414,7 @@ property is whether its **numbers are still true**, and that can only change whe
 string; every hit is a claim to re-take, and updating the header is how the next rebase knows what
 it is looking at.
 
-**A lecture leaning on a specimen whose behaviour changed must be re-read**, not only
+**A lecture leaning on a test model whose behaviour changed must be re-read**, not only
 re-measured: the 0.11.1 re-measure of lecture 1 found the solver's startup changed (three
 order-1 steps where 0.10.4 took one), which moved every number and kept the argument.
 
@@ -431,9 +431,9 @@ reference. The step number is kept so the others do not move.
 
 ## 8. Smoke-test the app
 - `cd hrw/gpui && cargo run -- ../test-models/<Model>.mo` (the window is its own workspace; see
-  the note on commands at the end); load a specimen; confirm each stage renders, and the bridge capture / field-help
+  the note on commands at the end); load a test model; confirm each stage renders, and the bridge capture / field-help
   tooltips / "Go to" navigation / debugger arming still work.
-- **Compare the tabs with each other, specimen by specimen. The rebase is not closed while two tabs
+- **Compare the tabs with each other, test model by test model. The rebase is not closed while two tabs
   disagree about the same fact** *(added 2026-11-27)*. Examples are a state count, whether a model
   was refused, or where a compile halted. A disagreement means at least one tab is showing
   something other than the real run. **Diagnose which one before changing either**, and never
@@ -485,29 +485,29 @@ cargo test -p hrw --lib --features notebook-check -- --test-threads=1 the_commit
 ```
 
 **Then the oracle**, which is the strongest single statement this project can make about a release:
-System Modeler over every specimen. **The count is whatever `hrw/test-models/*.mo` holds** — the
+System Modeler over every test model. **The count is whatever `hrw/test-models/*.mo` holds** — the
 `ls` below is the definition, so nothing here spells a number.
 
 ```bash
-ls hrw/test-models/*.mo > /tmp/specimens.txt
+ls hrw/test-models/*.mo > /tmp/test-models.txt
 "/c/Program Files/Wolfram Research/WolframScript/wolframscript" \
   -script hrw/scripts/oracle.wls \
-  -models /tmp/specimens.txt \
-  -out "$TEMP/oracle-specimens.csv" \
+  -models /tmp/test-models.txt \
+  -out "$TEMP/oracle-test-models.csv" \
   -kinds hrw/docs/reports/test-model-fidelity-report.csv \
   -timeout 90
 ```
 
-About **3–7 s per specimen**, so a couple of minutes for the set — this is the one part of step 10
+About **3–7 s per test model**, so a couple of minutes for the set — this is the one part of step 10
 that is not long.
 
 **Point `-out` at the committed report to top it up instead.** The resume reads the output back and
 skips any `name` already present, so pointing it at
-`hrw/docs/reports/test-model-oracle-report.csv` adjudicates **only the specimens added since the last
+`hrw/docs/reports/test-model-oracle-report.csv` adjudicates **only the test models added since the last
 sweep** and leaves the rest untouched. That is how `ArrayFamily` was adjudicated on 2026-11-06 for
 a few seconds of System Modeler time rather than a full re-run — and it is the step that keeps a
-**new specimen** from sitting in the corpus un-adjudicated, which `test-model-oracle-report.csv`
-cannot itself detect, since a missing row and a specimen that was never authored look identical.
+**new test model** from sitting in the corpus un-adjudicated, which `test-model-oracle-report.csv`
+cannot itself detect, since a missing row and a test model that was never authored look identical.
 
 **Use the script, NOT the Wolfram MCP server.** This step read *"through the Wolfram MCP server …
 (recipe in `ideas.md` #43)"* until 2026-11-06, and that recipe is right for **one** adjudication
@@ -517,17 +517,17 @@ calls and 90 minutes went that way. [`long-runs.md`](long-runs.md) has the full 
 the `-script` flag trap and the two silent traps the script handles for you.
 
 **Oracle-first still applies** — where Rumoca and the oracle disagree, that is not yet a Rumoca bug
-until the specimen itself has been cleared.
+until the test model itself has been cleared.
 
-**And `Flagged` is a rejection.** On 2026-11-06 three specimens were nearly filed as mismatches
+**And `Flagged` is a rejection.** On 2026-11-06 three test models were nearly filed as mismatches
 because Rumoca *flagged* them while System Modeler refused them. A flag means the problem was
 reported and the pipeline continued; it is not acceptance. Compare **"did the tool report a
-problem"**, not "did the tool stop" — one of the three was a specimen authored to provoke exactly
+problem"**, not "did the tool stop" — one of the three was a test model authored to provoke exactly
 the diagnosis Rumoca gave it.
 
 **A mismatch is not yet a finding.** [`reports.md`](reports.md) requires fidelity green for the
 model first, or the mismatch may be the instrument lying rather than the compiler erring — which
-means a specimen the oracle disagrees about needs a row in `test-model-fidelity-report.csv`, i.e. a
+means a test model the oracle disagrees about needs a row in `test-model-fidelity-report.csv`, i.e. a
 place in `fidelity::MODELS`.
 
 **Announce the cost before starting.** These are hours, not minutes, and

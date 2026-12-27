@@ -21,7 +21,7 @@
 //!
 //! Each model is a full uncached compile against the MSL — seconds. Running
 //! F2–F5 as four tests over the same corpus would compile every model four
-//! times, which is what made F1 take 148s over ten specimens.
+//! times, which is what made F1 take 148s over ten test models.
 //!
 //! So: **compile once, apply every invariant, drop the model.** Memoizing
 //! instead would hold every compiled model in memory at once, and the payload is
@@ -74,7 +74,7 @@
 //! second caller — `tools/fidelity_msl.rs` — and a check that exists twice is
 //! a check that drifts, which is the exact defect F1 and F7 both found. So the
 //! checks are ordinary module functions with **two** callers: the fast test over
-//! the curated specimens, and the scale runner.
+//! the curated test models, and the scale runner.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -321,7 +321,7 @@ pub fn unknown_checks<'a>(requested: impl IntoIterator<Item = &'a str>) -> Vec<S
     bad
 }
 
-/// The curated specimens that **System Modeler has never adjudicated**.
+/// The curated test models that **System Modeler has never adjudicated**.
 ///
 /// Returned rather than reported, following [`unknown_checks`]: the caller names all
 /// of them in one message, and a must-fire test can drive the predicate without
@@ -329,30 +329,30 @@ pub fn unknown_checks<'a>(requested: impl IntoIterator<Item = &'a str>) -> Vec<S
 ///
 /// # The problem this exists to make loud
 ///
-/// *Oracle-first* is a standing rule — validate an authored specimen against System
-/// Modeler **before** concluding anything from Rumoca, because otherwise a specimen
+/// *Oracle-first* is a standing rule — validate an authored test model against System
+/// Modeler **before** concluding anything from Rumoca, because otherwise a test model
 /// bug and a compiler bug are indistinguishable and the cheaper explanation (my
-/// specimen is wrong) is the one a session skips. Nothing enforced it.
+/// test model is wrong) is the one a session skips. Nothing enforced it.
 ///
 /// **And the absence is invisible in exactly the way this repository keeps being
-/// bitten by.** `test-model-oracle-report.csv` is a list of verdicts; a specimen with
-/// no verdict contributes no row, so **a missing adjudication and a specimen that was
+/// bitten by.** `test-model-oracle-report.csv` is a list of verdicts; a test model with
+/// no verdict contributes no row, so **a missing adjudication and a test model that was
 /// never authored look identical in the artifact.** There is no gap where the missing
 /// one should be.
 ///
 /// It happened on 2026-11-06: `ArrayFamily` was authored, wired into all four
-/// per-specimen systems, gated green and committed — and the oracle report still held
-/// 28 rows for 29 specimens. It was found by reading the directory listing against the
+/// per-test-model systems, gated green and committed — and the oracle report still held
+/// 28 rows for 29 test models. It was found by reading the directory listing against the
 /// file, which is the *"who caught it? a human"* trigger in `docs/tech-debt.md`.
 ///
 /// Topping the report up costs a few seconds, because `scripts/oracle.wls` resumes
 /// from its own output and skips every `name` already present — see
 /// `docs/updating-rumoca.md` step 10.
-pub fn specimens_without_oracle_verdict<'a>(
-    specimens: impl IntoIterator<Item = &'a str>,
+pub fn test_models_without_oracle_verdict<'a>(
+    test_models: impl IntoIterator<Item = &'a str>,
     adjudicated: &[String],
 ) -> Vec<String> {
-    let mut missing: Vec<String> = specimens
+    let mut missing: Vec<String> = test_models
         .into_iter()
         .filter(|s| !adjudicated.iter().any(|a| a == s))
         .map(str::to_owned)
@@ -550,7 +550,7 @@ pub fn check_model(
 /// nothing went wrong. **The pane that misleads most is the one that looks fine.**
 ///
 /// **Why the corpus and not a unit test.** `no_stage_shows_content_hrw_invented`
-/// already checks 1 and 2 on four specimens. Four specimens reach four shapes of
+/// already checks 1 and 2 on four test models. Four test models reach four shapes of
 /// failure; the corpus reaches 2,626, including every way a compile can stop early —
 /// which is precisely when a pane has nothing to show and must say so.
 pub fn check_f10(stages: &StageBundle) -> Vec<String> {
@@ -1377,7 +1377,7 @@ pub fn check_f6(
         // `role_label` rather than arriving here, so the arm fires only for an
         // index entry carrying a kind string `role_label` never produces.
         //
-        // Every DAE variable is counted, not just the specimen's — the index is
+        // Every DAE variable is counted, not just the opened file's — the index is
         // deliberately a subset (it filters on declaration source), and the
         // checks below ask only whether each indexed name is present under the
         // role it was filed as.
@@ -1513,7 +1513,7 @@ pub fn check_f9(stages: &StageBundle) -> Vec<String> {
 ///
 /// `describe_path` renders a node path into an `hrw://` link; `parse_path`
 /// reads it back. The two have only ever been exercised on hand-built values
-/// and short specimens, and they are what *every* question Doug asks depends
+/// and short test models, and they are what *every* question Doug asks depends
 /// on — a noun that does not round-trip points Claude at the wrong subtree
 /// while looking perfectly well-formed.
 ///
@@ -1560,9 +1560,9 @@ mod tests {
     use super::*;
 
     use crate::worker::FromWorker;
-    use crate::worker::test_msl::compile_specimen_shared;
+    use crate::worker::test_msl::compile_test_model_shared;
 
-    /// The specimens the invariants run over.
+    /// The test models the invariants run over.
     ///
     /// Deliberately the same list F1 uses, so a model added for one check is
     /// covered by all of them. This is the stand-in for the stratified MSL
@@ -1583,7 +1583,7 @@ mod tests {
         // mismatch is only a finding once fidelity is green for that model
         // (`docs/reports.md`). System Modeler refuses all three; Rumoca accepts
         // `OverInitRc` outright and flags the other two as `singular`. Without a
-        // row in the specimen report there is no way to tell a compiler defect
+        // row in the test model report there is no way to tell a compiler defect
         // from HRW misreporting one, so the mismatches were unattributable.
         //
         // All three reach `Dae` with IR — 23, 2 and 3 continuous equations — so
@@ -1594,14 +1594,14 @@ mod tests {
         "OverInitRc",
         "TwiceDefined",
         "IncompatibleConnect",
-        // **The only specimen that reaches a compacted family**, added 2026-11-06 with
+        // **The only test model that reaches a compacted family**, added 2026-11-06 with
         // F4's repair. A `for` equation over an 8-element array becomes one
         // `BlockReport::StructuredScalar` instead of eight scalar blocks, and F4 was
-        // blind to that shape for two releases *because no curated specimen produced
+        // blind to that shape for two releases *because no curated test model produced
         // it* — only the hours-long MSL sweep did. With this here, a regression in F4's
         // compacted path fails the pre-commit suite in seconds.
         "ArrayFamily",
-        // **Added 2026-11-08 with the specimens themselves.** `MeasuredOscillator` is the
+        // **Added 2026-11-08 with the test models themselves.** `MeasuredOscillator` is the
         // first curated model with initial-value pins, so it is the first that gives the
         // Initialization stage something for these checks to examine. `ThresholdCounter`
         // is here for the reason the three above are: System Modeler disagrees with
@@ -1621,13 +1621,13 @@ mod tests {
     /// methodology rests on — a certificate rather than a bug list
     /// (`docs/reports.md`).
     fn report_path() -> std::path::PathBuf {
-        // **Named for its scope, deliberately.** This is the specimen-scale pre-commit
+        // **Named for its scope, deliberately.** This is the test-model-scale pre-commit
         // gate, covering the subset named by `MODELS`. The MSL corpus artifact is
         // `docs/reports/msl-fidelity-report.csv`, written by `tools/promote_run.rs` —
         // two reports with the same name but different scopes would be confused exactly
         // once, expensively.
         //
-        // *(This said "the 10-specimen pre-commit gate" and named `promote-run.ps1`.
+        // *(This said "the 10-test-model pre-commit gate" and named `promote-run.ps1`.
         // `MODELS` has since grown and the script was replaced by the Rust example; a
         // count and a filename in a comment both rot, and neither fails anything.)*
         std::path::PathBuf::from(crate::manifest_path!(
@@ -1735,7 +1735,7 @@ mod tests {
                 equation_sheet,
                 identifier_index,
                 ..
-            } = compile_specimen_shared(name)
+            } = compile_test_model_shared(name)
             else {
                 panic!("{name}: expected Compiled");
             };
@@ -1761,7 +1761,7 @@ mod tests {
             }
 
             // F2's oracles, from the real preparation (see `RealRunOracles::of`).
-            // These specimens are small, so no size cap applies.
+            // These test models are small, so no size cap applies.
             let oracles = RealRunOracles::of(&dae);
             if stages.index_reduction.outcome == crate::worker::Outcome::Ok {
                 admitted += 1;
@@ -1858,7 +1858,7 @@ mod tests {
         );
         assert!(
             admitted >= MODELS.len() - 3,
-            "only {admitted} of {} specimens admitted a reduced system; the reduced \
+            "only {admitted} of {} test models admitted a reduced system; the reduced \
              subject is barely being exercised",
             MODELS.len(),
         );
@@ -1882,11 +1882,11 @@ mod tests {
         );
     }
 
-    /// Specimens authored to **fail**, and the corpus F8/F9 add to `MODELS`.
+    /// Test models authored to **fail**, and the corpus F8/F9 add to `MODELS`.
     ///
     /// F9 has no data without them, which is why the plan calls out failure
     /// coverage as its own gap (`docs/ideas.md` #46 tracks the phases still
-    /// missing a failing specimen).
+    /// missing a failing test model).
     const FAILING_MODELS: &[&str] = &[
         "UndefinedRef",
         "IncompatibleConnect",
@@ -1926,7 +1926,7 @@ mod tests {
         let mut oversize = Vec::new();
 
         for name in MODELS.iter().chain(FAILING_MODELS) {
-            let FromWorker::Compiled { stages, .. } = compile_specimen_shared(name) else {
+            let FromWorker::Compiled { stages, .. } = compile_test_model_shared(name) else {
                 panic!("{name}: expected Compiled");
             };
             let mut total = 0usize;
@@ -2165,7 +2165,7 @@ mod tests {
     }
 
     /// **`check_model` says what each check examined, in each check's own unit** — the
-    /// row's denominator, on every specimen.
+    /// row's denominator, on every test model.
     ///
     /// The units are checked against independent counts of the bundle (stage IRs for F7,
     /// abnormal stages for F9, all stages for F10, the views present for F6), not
@@ -2186,7 +2186,7 @@ mod tests {
                 equation_sheet,
                 identifier_index,
                 ..
-            } = compile_specimen_shared(name)
+            } = compile_test_model_shared(name)
             else {
                 panic!("{name}: expected Compiled");
             };
@@ -2310,7 +2310,7 @@ mod tests {
         }
         assert!(
             reduced_subjects >= 1,
-            "no specimen produced an IndexReduction subject"
+            "no test model produced an IndexReduction subject"
         );
         assert!(
             f4_skipped >= 1,
@@ -2318,7 +2318,7 @@ mod tests {
         );
         assert!(
             family_blocks >= 1,
-            "no specimen produced a compacted family, so the families tally was never \
+            "no test model produced a compacted family, so the families tally was never \
              exercised on a real compile"
         );
     }
@@ -2342,7 +2342,7 @@ mod tests {
     ///   note is then all there is. This is the `"ToDae"` regression guard.
     /// - **a stage with a value carries real structure**, not an empty husk
     /// - **an `error` payload carries its message**, not a paraphrase
-    /// - **every source location resolves** to a real line of the specimen, and
+    /// - **every source location resolves** to a real line of the test model, and
     ///   `line_text` is really that line
     ///
     /// # Two things the first draft got wrong, both worth keeping written down
@@ -2387,7 +2387,7 @@ mod tests {
                 env!("CARGO_MANIFEST_DIR"),
             ))
             .unwrap_or_else(|e| panic!("{name}: {e}"));
-            let FromWorker::Compiled { stages, .. } = compile_specimen_shared(name) else {
+            let FromWorker::Compiled { stages, .. } = compile_test_model_shared(name) else {
                 panic!("{name}: expected Compiled");
             };
 
@@ -2439,12 +2439,12 @@ mod tests {
                 // file it names** — not only inside `error`, since a determinacy
                 // verdict or a diagnostic label carries them too.
                 //
-                // # This check used to assume the specimen, and that is why it
+                // # This check used to assume the test model, and that is why it
                 // # certified the bug instead of catching it
                 //
                 // It read `source.lines()` and compared `line_text` against the
-                // *specimen's* line, for every location from every stage. Under the
-                // old resolver both numbers came out of the specimen, so they agreed
+                // *test model's* line, for every location from every stage. Under the
+                // old resolver both numbers came out of the test model, so they agreed
                 // — and this check reported "{n} source locations verified" over
                 // locations naming the wrong file entirely. `CapacitorLoop`'s
                 // `gnd.p.i` was certified as line 9 of `CapacitorLoop.mo` when it is
@@ -2543,7 +2543,7 @@ mod tests {
         }
 
         println!(
-            "fidelity F9: {} failing specimens, {abnormal_stages} abnormal stages, \
+            "fidelity F9: {} failing test models, {abnormal_stages} abnormal stages, \
              {with_payload} with a structured payload, {locations_checked} source \
              locations verified, {} violations",
             FAILING_MODELS.len(),
@@ -2608,7 +2608,7 @@ mod tests {
             locations_checked >= 4,
             "located: {located:?}; unlocated: {unlocated:?}\n\
              only {locations_checked} source locations in the failure payloads — either \
-             the specimens stopped failing the way they used to, or spans have been \
+             the test models stopped failing the way they used to, or spans have been \
              dropped again, which is the ideas #45 regression",
         );
     }
@@ -2653,7 +2653,7 @@ mod tests {
 
         for name in FAILING_MODELS {
             let crate::worker::FromWorker::Compiled { stages, .. } =
-                crate::worker::test_msl::compile_specimen_shared(name)
+                crate::worker::test_msl::compile_test_model_shared(name)
             else {
                 panic!("expected Compiled for {name}");
             };
@@ -2683,7 +2683,7 @@ mod tests {
 
         assert!(
             not_reached >= 3,
-            "only {not_reached} stage(s) across {} failing specimens said they never ran \
+            "only {not_reached} stage(s) across {} failing test models said they never ran \
              \u{2014} either every pipeline now completes, or this is reading nothing",
             FAILING_MODELS.len(),
         );
@@ -2887,7 +2887,7 @@ mod tests {
         );
     }
 
-    /// **Every curated specimen has a System Modeler verdict on the record.**
+    /// **Every curated test model has a System Modeler verdict on the record.**
     ///
     /// The enforcement half of *oracle-first*. `test-models/*.mo` is the corpus
     /// definition; `docs/reports/test-model-oracle-report.csv` is what the oracle has
@@ -2895,18 +2895,18 @@ mod tests {
     /// which is the only way anyone finds out, because the artifact cannot show a
     /// row that was never written.
     ///
-    /// See [`super::specimens_without_oracle_verdict`] for the 2026-11-06 instance
+    /// See [`super::test_models_without_oracle_verdict`] for the 2026-11-06 instance
     /// and why topping the report up is a few seconds of work.
     #[test]
-    fn every_specimen_has_an_oracle_verdict() {
+    fn every_test_model_has_an_oracle_verdict() {
         let dir = std::path::Path::new(crate::manifest_path!("test-models"));
-        let mut specimens: Vec<String> = std::fs::read_dir(dir)
-            .expect("the specimen directory is part of the checkout")
+        let mut test_models: Vec<String> = std::fs::read_dir(dir)
+            .expect("the test-model directory is part of the checkout")
             .filter_map(|e| e.ok().map(|e| e.path()))
             .filter(|p| p.extension().is_some_and(|x| x == "mo"))
             .filter_map(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
             .collect();
-        specimens.sort_unstable();
+        test_models.sort_unstable();
 
         let report = std::path::Path::new(crate::manifest_path!(
             "docs",
@@ -2922,57 +2922,57 @@ mod tests {
             .collect();
 
         // Not a vacuous pass: the report has to hold something, or an empty file
-        // would satisfy an empty specimen list and this test would guard nothing.
+        // would satisfy an empty model list and this test would guard nothing.
         assert!(
             !adjudicated.is_empty(),
             "the oracle report parsed to zero rows — the check below would pass on an \
              empty file, which is the vacuity this assertion exists to refuse",
         );
         assert!(
-            !specimens.is_empty(),
-            "no specimens found in {} — the comparison would be trivially satisfied",
+            !test_models.is_empty(),
+            "no test models found in {} — the comparison would be trivially satisfied",
             dir.display(),
         );
 
-        let missing = super::specimens_without_oracle_verdict(
-            specimens.iter().map(String::as_str),
+        let missing = super::test_models_without_oracle_verdict(
+            test_models.iter().map(String::as_str),
             &adjudicated,
         );
         assert!(
             missing.is_empty(),
-            "{} specimen(s) have never been adjudicated by System Modeler: {missing:?}\n\
+            "{} test model(s) have never been adjudicated by System Modeler: {missing:?}\n\
              Top the report up — the script resumes and runs only these:\n  \
-             ls hrw/test-models/*.mo > /tmp/specimens.txt && wolframscript -script \
-             hrw/scripts/oracle.wls -models /tmp/specimens.txt -out \
+             ls hrw/test-models/*.mo > /tmp/test-models.txt && wolframscript -script \
+             hrw/scripts/oracle.wls -models /tmp/test-models.txt -out \
              hrw/docs/reports/test-model-oracle-report.csv -kinds \
              hrw/docs/reports/test-model-fidelity-report.csv -timeout 90",
             missing.len(),
         );
     }
 
-    /// **The must-fire half: a specimen with no oracle row is named, not overlooked.**
+    /// **The must-fire half: a test model with no oracle row is named, not overlooked.**
     ///
     /// Drives the predicate directly, so it needs neither System Modeler nor a file —
-    /// the reason [`super::specimens_without_oracle_verdict`] returns the names
+    /// the reason [`super::test_models_without_oracle_verdict`] returns the names
     /// instead of asserting on them.
     #[test]
-    fn a_specimen_with_no_oracle_row_is_named_rather_than_overlooked() {
+    fn a_test_model_with_no_oracle_row_is_named_rather_than_overlooked() {
         let adjudicated = vec!["RcCircuit".to_owned(), "TwoLoops".to_owned()];
         assert_eq!(
-            super::specimens_without_oracle_verdict(
+            super::test_models_without_oracle_verdict(
                 ["ArrayFamily", "RcCircuit", "TwoLoops"],
                 &adjudicated,
             ),
             vec!["ArrayFamily".to_owned()],
-            "the real 2026-11-06 shape: one new specimen, every older one adjudicated",
+            "the real 2026-11-06 shape: one new test model, every older one adjudicated",
         );
         assert!(
-            super::specimens_without_oracle_verdict(["RcCircuit", "TwoLoops"], &adjudicated)
+            super::test_models_without_oracle_verdict(["RcCircuit", "TwoLoops"], &adjudicated)
                 .is_empty(),
             "a fully adjudicated corpus must be silent, or the guard cries wolf",
         );
         assert_eq!(
-            super::specimens_without_oracle_verdict(["B", "A", "B"], &[]),
+            super::test_models_without_oracle_verdict(["B", "A", "B"], &[]),
             vec!["A".to_owned(), "B".to_owned()],
             "sorted and de-duplicated, so the failure message is stable and reads once",
         );
@@ -2987,7 +2987,7 @@ mod tests {
     /// # Cross-pairing, and why it is the right lever rather than a trick
     ///
     /// Both checks ask the same question: *does this derived view describe the DAE beside
-    /// it?* Compiling two specimens and handing one's view to the other's DAE is a
+    /// it?* Compiling two test models and handing one's view to the other's DAE is a
     /// violation **constructed entirely out of real IR** — no synthetic block kinds, no
     /// invented field shapes, nothing the compiler would never emit.
     ///
@@ -2999,7 +2999,7 @@ mod tests {
     ///
     /// # The vacuity guard comes first
     ///
-    /// If the two specimens happened to have the same equation count, the F6 pairing
+    /// If the two test models happened to have the same equation count, the F6 pairing
     /// would be *valid* and the test would pass having proved nothing. The assertion on
     /// the counts is therefore load-bearing, not a sanity check — it is what stops this
     /// test from joining the checks it exists to falsify.
@@ -3016,7 +3016,7 @@ mod tests {
                 equation_sheet,
                 identifier_index,
                 ..
-            } = compile_specimen_shared(name)
+            } = compile_test_model_shared(name)
             else {
                 panic!("{name}: expected Compiled");
             };
@@ -3031,7 +3031,7 @@ mod tests {
         let n_b = dae_b.inspect(|v| v.continuous_equation_count());
         assert_ne!(
             n_a, n_b,
-            "the two specimens must differ in equation count or the cross-pairing below \
+            "the two test models must differ in equation count or the cross-pairing below \
              is a VALID pairing and proves nothing. Pick two that differ.",
         );
 
@@ -3303,14 +3303,14 @@ mod tests {
         );
     }
 
-    /// **F10 is clean on real specimens, including ones that fail.**
+    /// **F10 is clean on real test models, including ones that fail.**
     ///
     /// The other half of the must-fire pair: the test above proves F10 *can* fail,
     /// this one proves it does not fail on correct behaviour. Without it, wiring F10
     /// into the corpus run would risk 2,626 rows of noise from a check that is simply
     /// wrong about what a healthy compile looks like.
     ///
-    /// **The failing specimens carry this test.** `UnbalancedShaft` stops at DAE
+    /// **The failing test models carry this test.** `UnbalancedShaft` stops at DAE
     /// construction and `CapacitorLoop` is structurally singular, so between them
     /// most stages take the branch that has nothing to show — which is exactly where
     /// "absence is stated, never silent" is a real constraint rather than a
@@ -3320,7 +3320,7 @@ mod tests {
         not(feature = "slow-tests"),
         ignore = "compile-heavy; run with --features slow-tests"
     )]
-    fn f10_is_quiet_on_specimens_that_behave() {
+    fn f10_is_quiet_on_test_models_that_behave() {
         use crate::worker::FromWorker;
 
         let mut checked_empty = 0usize;
@@ -3330,7 +3330,7 @@ mod tests {
             "CapacitorLoop",
             "Drivetrain",
         ] {
-            let FromWorker::Compiled { stages, .. } = compile_specimen_shared(name) else {
+            let FromWorker::Compiled { stages, .. } = compile_test_model_shared(name) else {
                 panic!("{name}: expected a compiled result");
             };
             let violations = check_f10(&stages);
@@ -3343,11 +3343,11 @@ mod tests {
                 .filter(|k| stages.get(**k).value.is_none())
                 .count();
         }
-        // Non-vacuity: if every stage on every specimen were populated, the
+        // Non-vacuity: if every stage on every test model were populated, the
         // "absence is stated" clause would never have been exercised.
         assert!(
             checked_empty > 0,
-            "no stage across four specimens \u{2014} two of which fail \u{2014} was \
+            "no stage across four test models \u{2014} two of which fail \u{2014} was \
              empty, so F10's absence clause was never tested",
         );
     }

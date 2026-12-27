@@ -55,9 +55,9 @@ declares nothing at all.
 `v_filt` appears in neither list: the plan neither takes it as given nor solves for it. Here its
 guess stands: System Modeler and Rumoca both start `v_filt` at 0.
 
-## Why this is a specimen
+## Why this is a test model
 
-**Until this one, no curated specimen declared `fixed = true`.** Every specimen stated bare
+**Until this one, no curated test model declared `fixed = true`.** Every test model stated bare
 `start` values, so the Initialization pane was empty across the whole corpus and only a scratch
 model inside a test exercised it. That is the same shape of gap that let F4 go
 blind for two releases (see `ArrayFamily`): a pane the corpus never reaches is a pane nothing

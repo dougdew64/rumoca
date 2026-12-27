@@ -1,8 +1,8 @@
 {
   "model": "GearWithBrake",
-  "specimen": "test-models/GearWithBrake.mo",
-  "specimen_fnv1a": "c654f7f73d16270d",
-  "rumoca_rev": "ee6089e2d",
+  "file": "test-models/GearWithBrake.mo",
+  "file_fnv1a": "c654f7f73d16270d",
+  "rumoca_rev": "4959e78ca",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

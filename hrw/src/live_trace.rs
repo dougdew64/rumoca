@@ -452,12 +452,12 @@ mod tests {
     /// `SingleInertia` is MSL-free, so no library roots are loaded.
     #[test]
     fn a_live_session_runs_the_real_analysis_and_delivers_its_steps() {
-        let specimen =
+        let test_model =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/SingleInertia.mo");
         let Ok(crate::worker::FromWorker::Compiled { dae: Some(dae), .. }) =
-            crate::worker::compile_specimen(&specimen, Vec::new())
+            crate::worker::compile_file(&test_model, Vec::new())
         else {
-            return; // specimen unavailable in this checkout
+            return; // test model unavailable in this checkout
         };
 
         // No frame delay: the stepped delay exists to let the window paint between
@@ -524,7 +524,7 @@ mod tests {
             dae: Some(dae),
             matching_frames: recorded,
             ..
-        } = crate::worker::test_msl::compile_specimen_shared("Drivetrain")
+        } = crate::worker::test_msl::compile_test_model_shared("Drivetrain")
         else {
             panic!("Drivetrain must compile");
         };
@@ -591,7 +591,7 @@ mod tests {
             dae: Some(dae),
             stages,
             ..
-        } = crate::worker::test_msl::compile_specimen_shared("Drivetrain")
+        } = crate::worker::test_msl::compile_test_model_shared("Drivetrain")
         else {
             panic!("Drivetrain must compile");
         };

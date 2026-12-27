@@ -36,7 +36,7 @@
 //!
 //! The worker owns a persistent Rumoca `Session` — an incremental compilation
 //! workspace (the same type the LSP uses). Library dependencies (the MSL) are
-//! loaded once as **source roots**; thereafter each specimen edit re-resolves
+//! loaded once as **source roots**; thereafter each opened file edit re-resolves
 //! incrementally (~0.3s) rather than re-parsing thousands of library files.
 //!
 //! # JSON serialization strategy
@@ -97,7 +97,7 @@ use rumoca_compile::{Session, SessionConfig};
 pub enum ToWorker {
     /// Replace the library source roots (reloads them into a fresh session).
     SetLibraries(Vec<PathBuf>),
-    /// Run parse → resolve on a specimen file.
+    /// Run parse → resolve on an opened file.
     Compile(PathBuf),
     /// Compile a file, naming which of its classes is the model.
     ///
@@ -293,7 +293,7 @@ pub struct SimData {
     pub events: Option<Vec<SimEvent>>,
     /// **The compile unit's files as this run compiled them**: each file's URI and
     /// text, the model's own file first, then the other files of its compile unit
-    /// (`register_specimen`). Solve lowering's spans name a file by its URI's source id,
+    /// (`register_file`). Solve lowering's spans name a file by its URI's source id,
     /// so a root condition written in a neighbour, such as `h >= h_fail` in `Rbmk.mo`
     /// beside `Night.mo`, is named from here (`simulation_view::root_sources`). Until
     /// 2026-12-23 only the model's own file was searched, and those roots went unnamed.
@@ -500,7 +500,7 @@ pub fn event_segments(roles: Option<&[MeTraceRole]>, n: usize) -> Vec<std::ops::
 /// is the defect the fidelity work found twice on 2026-07-31.
 #[derive(Clone, Copy)]
 enum CompileTarget<'a> {
-    /// A specimen file on disk, and which of its classes the reader chose as the
+    /// An opened file on disk, and which of its classes the reader chose as the
     /// model. `None` lets Rumoca's inference choose, as `rumoca` does without
     /// `--model`.
     File(&'a Path, Option<&'a str>),
@@ -528,7 +528,7 @@ struct Located {
     uri: String,
     source: String,
     /// `Some` for a library model, whose name the caller supplied in full.
-    /// `None` for a specimen, whose model name comes from parsing it.
+    /// `None` for an opened file, whose model name comes from parsing it.
     qualified: Option<String>,
     /// 1-based line where the requested class is declared, for a library model.
     ///
@@ -984,7 +984,7 @@ impl StageKind {
         StageKind::SolveLowering,
     ];
 
-    /// The key this stage carries in the specimen notebook — the trace file's stem
+    /// The key this stage carries in the test-model notebook — the trace file's stem
     /// (`index_reduction.json`) and its entry in `manifest.json`'s `stages` map.
     ///
     /// **Derived from [`Self::slug`] rather than hand-listed, which is the whole point.**
@@ -996,7 +996,7 @@ impl StageKind {
     /// behind the enum.
     ///
     /// Returns an owned `String` because the transform is computed; the allocation is
-    /// paid once per stage per specimen, in a generator and a test.
+    /// paid once per stage per opened file, in a generator and a test.
     #[must_use]
     pub fn notebook_key(self) -> String {
         let slug = self.slug();
@@ -1080,7 +1080,7 @@ impl StageKind {
     }
 
     /// The file this stage's IR is written to, under `.hrw-bridge/stages/` and under a
-    /// specimen's `trace/`.
+    /// test model's `trace/`.
     ///
     /// **`Simulation` returned `None` until 2026-09-04, on the reasoning that it is "a
     /// plot rather than IR".** That distinction is real and was still the wrong line to
@@ -1463,8 +1463,8 @@ impl LogLevel {
 /// **`Clone` is derived for the test suite, and the cost is worth naming.**
 /// Every payload here is plain data — IR, frames, an equation sheet — so a clone
 /// is a deep copy and nothing more. The app never needs it: results move from
-/// the worker thread to the UI once. `test_msl::compile_specimen_shared` does,
-/// because it memoises one compile per specimen per process and hands out copies
+/// the worker thread to the UI once. `test_msl::compile_test_model_shared` does,
+/// because it memoises one compile per test model per process and hands out copies
 /// (`docs/ideas.md` #48). Compiling `Drivetrain` six times per run against the
 /// MSL is most of the suite's runtime.
 /// **`large_enum_variant` is allowed here deliberately, with the reason.**
@@ -1489,7 +1489,7 @@ pub enum FromWorker {
     /// after each compile chunk so the UI colours tabs as work lands; the compile
     /// is still running (`compiling` stays true) and a final `Compiled` follows.
     CompileProgress { path: PathBuf, stages: StageBundle },
-    /// Outcome of compiling a specimen through the pipeline stages.
+    /// Outcome of compiling an opened file through the pipeline stages.
     Compiled {
         path: PathBuf,
         /// Simple name of the model whose IR the stages show.
@@ -1584,7 +1584,7 @@ pub enum FromWorker {
         /// a variable in the Modelica source.
         resolved_references: Vec<rumoca_core::reference_trace::ResolvedReference>,
         /// The declaring file's source, for a **library model**. `None` for a
-        /// specimen, which the UI reads from its own path so live edits show.
+        /// opened file, which the UI reads from its own path so live edits show.
         ///
         /// **Sent because the source view is not optional for MSL models**
         /// (Doug, 2026-08-01). The pane used to refuse them, claiming a library
@@ -2036,7 +2036,7 @@ impl Worker {
     }
 }
 
-/// What one `Session::update_document` call did while a specimen was registered, for
+/// What one `Session::update_document` call did while an opened file was registered, for
 /// Parse's Summary (`crate::parse_view`).
 #[derive(Debug, Clone)]
 struct UnitParse {
@@ -2073,15 +2073,15 @@ struct UnitParse {
 pub struct WorkerState {
     /// The Rumoca incremental compilation session. Persists across compiles —
     /// library source roots (the MSL) are loaded once and reused for every
-    /// specimen. Each `compile()` call updates the specimen's document in the
+    /// opened file. Each `compile()` call updates the opened file's document in the
     /// session and re-resolves incrementally.
     session: Session,
-    /// URI of the specimen document added by the previous compile, so it can be dropped
+    /// URI of the opened file document added by the previous compile, so it can be dropped
     /// before the next one is registered.
     ///
-    /// **This is the whole fix for one broken specimen poisoning every later compile**,
+    /// **This is the whole fix for one broken opened file poisoning every later compile**,
     /// and it is one line. Name resolution runs over the *whole session*, not just the
-    /// requested model, so a specimen left behind with an unresolved reference makes a
+    /// requested model, so an opened file left behind with an unresolved reference makes a
     /// perfectly good model report that other file's error.
     ///
     /// Observed 2026-07-29 with the MSL loaded: `CapacitorLoop` clean, then
@@ -2099,20 +2099,20 @@ pub struct WorkerState {
     ///
     /// The removal below landed 2026-08-21 for unrelated reasons and silently fixed it.
     /// The rebuild ran for five more days clearing state nothing created, because
-    /// `a_broken_specimen_does_not_poison_the_next_compile` passed either way: **a
+    /// `a_broken_test_model_does_not_poison_the_next_compile` passed either way: **a
     /// mitigation and a fix produce identical green.** Withdrawn and removed 2026-08-26;
     /// `examples/repro_stale_resolve` was the evidence (deleted 2026-12-23; in git history).
-    last_specimen_uri: Option<String>,
-    /// The other files of that specimen's compile unit (`register_specimen`), dropped
+    last_file_uri: Option<String>,
+    /// The other files of that opened file's compile unit (`register_file`), dropped
     /// with it for the same reason.
     last_sibling_uris: Vec<String>,
-    /// Library roots currently loaded, so a specimen compile knows they're ready.
+    /// Library roots currently loaded, so an opened file compile knows they're ready.
     libraries: Vec<PathBuf>,
     /// How many library files those roots loaded (`load_libraries`), for Parse's Summary.
     library_documents: usize,
     /// How each root's trees were got, in the same order (`parsed_source_root`).
     library_loads: Vec<crate::parse_view::LibraryLoad>,
-    /// What each `update_document` call of the last `register_specimen` did, in the
+    /// What each `update_document` call of the last `register_file` did, in the
     /// order it made them: the file, whether it parsed, and how long it took.
     unit_parse: Vec<UnitParse>,
     /// The trace of the parse that made each document's tree, by URI, so a file the
@@ -2232,7 +2232,7 @@ type ParsedDocuments = Vec<(String, StoredDefinition)>;
 ///
 /// **Only the parse is shared. Every caller still gets its own `Session`.**
 /// `load_libraries` builds a fresh `Session` on every call and always did; a test
-/// that wants a virgin session still gets one, holding no specimen document and no
+/// that wants a virgin session still gets one, holding no opened file document and no
 /// resolved state. That distinction is load-bearing — the notebook traces are
 /// *defined* as the virgin-session value (`CLAUDE.md`, *Running things*), and this
 /// memo leaves that untouched because parsing the same bytes twice yields the same
@@ -2392,7 +2392,7 @@ fn make_log<'a>(
         // **A bracket must name something that exists — checked at every emit.**
         //
         // Placed here rather than only in a test because a test compiles *one*
-        // specimen: it would catch an invented bracket on `SingleInertia` and miss
+        // opened file: it would catch an invented bracket on `SingleInertia` and miss
         // one that only appears on a model that fails at flatten, or is singular, or
         // has no `connect()`. This fires on **every bracket of every compile**, and
         // Doug runs a dev build, so it fires in his session rather than in CI.
@@ -2438,7 +2438,7 @@ impl WorkerState {
     pub fn new() -> Self {
         WorkerState {
             session: Session::new(SessionConfig::default()),
-            last_specimen_uri: None,
+            last_file_uri: None,
             last_sibling_uris: Vec::new(),
             libraries: Vec::new(),
             library_documents: 0,
@@ -2562,7 +2562,7 @@ impl WorkerState {
     ///
     /// # Compile → (prepared runtime) → Integrate
     ///
-    /// 1. **Compile** — re-reads the specimen source and compiles it to a `Dae`.
+    /// 1. **Compile** — re-reads the opened file source and compiles it to a `Dae`.
     ///    This compile is not shown in any tab; it supplies the experiment
     ///    tolerance and the discontinuity flag.
     /// 2. **The prepared runtime** — the one the compile that built the stage tabs
@@ -2617,19 +2617,19 @@ impl WorkerState {
             CompileTarget::Library(name) => self.locate_library_model(name)?,
         };
 
-        // **Only a specimen is registered as a document**, mirroring the guard in
+        // **Only an opened file is registered as a document**, mirroring the guard in
         // `compile_target`: a library model's file already lives in a durable source
         // root, so adding it as a workspace document would have the session hold the
         // same file twice and removing it later would evict part of the library.
         //
-        // For a specimen the remove/re-add is load-bearing — without it
+        // For an opened file the remove/re-add is load-bearing — without it
         // `update_document` sees identical source text and short-circuits, returning
         // cached results, so armed breakpoints never fire and a source edit does not
         // take effect on re-simulate. It comes with its compile unit, as in
-        // `compile_target` (`register_specimen`).
-        let specimen = given_qualified.is_none();
-        if specimen {
-            self.register_specimen(Path::new(&uri), &uri, &source);
+        // `compile_target` (`register_file`).
+        let opened_file = given_qualified.is_none();
+        if opened_file {
+            self.register_file(Path::new(&uri), &uri, &source);
         }
         // Rumoca API: `qualify_model_name` turns a simple name like "BouncingBall"
         // into a fully-qualified name (for top-level models these are the same;
@@ -2657,7 +2657,7 @@ impl WorkerState {
         // The `remove_document`/`update_document` dance above defeats *document*
         // caching; it does not touch this one.
         //
-        // Deliberately paying recompile time on every specimen load. Doug, when
+        // Deliberately paying recompile time on every opened file load. Doug, when
         // choosing this: "This project is for learning, not for production
         // performance. Debuggability is of the highest priority."
         let report = self
@@ -2785,7 +2785,7 @@ impl WorkerState {
         // HRW was the only one that dropped it.
         //
         // **This changes no committed result.** `SimOptions::default()` is
-        // `rtol = atol = 1e-6`, and all fourteen specimens that declare a tolerance
+        // `rtol = atol = 1e-6`, and all fourteen test models that declare a tolerance
         // declare exactly `1e-6` — so the corpus matrix, the notebook traces and the
         // fidelity numbers are untouched. What changes is that an *authored* value
         // now takes effect, which is what a simulation lab station needs.
@@ -2968,7 +2968,7 @@ impl WorkerState {
                 .events
                 .map(|events| events.iter().map(SimEvent::from).collect()),
             unit_sources: if prepared_as_shown {
-                self.unit_sources(&uri, &source, specimen)
+                self.unit_sources(&uri, &source, opened_file)
             } else {
                 Vec::new()
             },
@@ -3036,7 +3036,7 @@ impl WorkerState {
     /// Called once at startup with the MSL paths. Creates a fresh `Session`
     /// (discarding any previously loaded state) and parses each library root
     /// directory into the session. The "durable external" kind means these
-    /// source sets persist across specimen compiles — the MSL is parsed once
+    /// source sets persist across opened file compiles — the MSL is parsed once
     /// and reused for every compile, which is why incremental re-resolution
     /// takes ~0.3s instead of re-parsing thousands of library files.
     ///
@@ -3069,8 +3069,8 @@ impl WorkerState {
             );
         }
         self.session = session;
-        // A fresh session holds no specimen document, so the tracker resets with it.
-        self.last_specimen_uri = None;
+        // A fresh session holds no opened file document, so the tracker resets with it.
+        self.last_file_uri = None;
         self.last_sibling_uris.clear();
         self.libraries = roots;
         self.library_documents = total;
@@ -3078,7 +3078,7 @@ impl WorkerState {
         Ok(total)
     }
 
-    /// Register a specimen **with its compile unit**, as Rumoca's own compiler does.
+    /// Register an opened file **with its compile unit**, as Rumoca's own compiler does.
     ///
     /// Rumoca compiles a model file together with the other `.mo` files of its folder,
     /// or with its whole package when the folder is one: that set is
@@ -3088,27 +3088,27 @@ impl WorkerState {
     /// model whose library sat beside it compiled under `rumoca` and failed in HRW:
     /// HCF's `Day.mo`, built from `Rbmk.mo` in the same folder, stopped at Resolve.
     ///
-    /// **The specimen is removed and re-added; its siblings are only updated.** The
-    /// re-add makes the session treat the specimen as new, so its phases run again
+    /// **The opened file is removed and re-added; its siblings are only updated.** The
+    /// re-add makes the session treat the opened file as new, so its phases run again
     /// (`compile_target` says why that matters). A sibling's unchanged text needs no
     /// re-run, and changed text still takes effect.
     ///
     /// **The previous unit's siblings are dropped** when they are not part of this
-    /// one, for the reason `last_specimen_uri` gives: a document left in the session
+    /// one, for the reason `last_file_uri` gives: a document left in the session
     /// is resolved with every later compile.
     ///
     /// **A file inside a loaded library takes no siblings.** Its folder belongs to the
     /// library, whose documents the session already holds; the compiler skips the
     /// unit for a file a source root serves (`loaded_source_root_document_uri`), and
     /// loading the MSL's package tree as loose documents would hold it twice.
-    fn register_specimen(&mut self, path: &Path, uri: &str, source: &str) {
+    fn register_file(&mut self, path: &Path, uri: &str, source: &str) {
         let siblings = self.compile_unit_siblings(path);
         for previous in std::mem::take(&mut self.last_sibling_uris) {
             if !siblings.contains(&previous) && previous != uri {
                 self.session.remove_document(&previous);
             }
         }
-        if let Some(prev) = self.last_specimen_uri.take()
+        if let Some(prev) = self.last_file_uri.take()
             && prev != uri
             && !siblings.contains(&prev)
         {
@@ -3126,7 +3126,7 @@ impl WorkerState {
         // The opened file goes first in Parse's Summary, as it is the one asked for.
         unit_parse.insert(0, self.update_and_observe(uri, source));
         self.unit_parse = unit_parse;
-        self.last_specimen_uri = Some(uri.to_owned());
+        self.last_file_uri = Some(uri.to_owned());
         self.last_sibling_uris = siblings;
     }
 
@@ -3164,11 +3164,11 @@ impl WorkerState {
 
     /// **What Parse did on this compile**, read from the session (`crate::parse_view`).
     ///
-    /// A specimen's files are the ones `register_specimen` just handed over, in its
+    /// An opened file's files are the ones `register_file` just handed over, in its
     /// order; a library model's is its declaring file, which was parsed with its
     /// library and is only read here. Each file's tree is the session's own.
-    fn parse_facts(&self, uri: &str, specimen: bool) -> crate::parse_view::ParseFacts {
-        let observed: Vec<UnitParse> = if specimen {
+    fn parse_facts(&self, uri: &str, opened_file: bool) -> crate::parse_view::ParseFacts {
+        let observed: Vec<UnitParse> = if opened_file {
             self.unit_parse.clone()
         } else {
             vec![UnitParse {
@@ -3189,7 +3189,7 @@ impl WorkerState {
                     crate::parse_view::FileFacts::from_tree(&seen.uri, doc.best_effort());
                 facts.opened = seen.uri == uri;
                 facts.parsed_now = seen.parsed;
-                facts.update_micros = specimen.then_some(seen.micros);
+                facts.update_micros = opened_file.then_some(seen.micros);
                 facts.expanded = seen.expanded;
                 facts.bytes = text.as_deref().map_or(0, str::len);
                 facts.lines = text.as_deref().map_or(0, |t| t.lines().count());
@@ -3214,7 +3214,7 @@ impl WorkerState {
                 .collect(),
             library_documents: self.library_documents,
             library_loads: self.library_loads.clone(),
-            library_model: !specimen,
+            library_model: !opened_file,
             files,
         }
     }
@@ -3244,11 +3244,11 @@ impl WorkerState {
     }
 
     /// The compile unit as the session holds it: the model's own file (`uri`, whose
-    /// `source` was just compiled), then, for a specimen, each other file registered
+    /// `source` was just compiled), then, for an opened file, each other file registered
     /// with it, with the text the session compiled (`Document::content`). A library
     /// model registers no neighbours, so it has none. A file the session does not hold
     /// is left out rather than read again from disk, where it may since have changed.
-    fn unit_sources(&self, uri: &str, source: &str, specimen: bool) -> Vec<(String, String)> {
+    fn unit_sources(&self, uri: &str, source: &str, opened_file: bool) -> Vec<(String, String)> {
         // Rumoca's spans are offsets into the session's text, which is the expanded one
         // when an expansion ran before parsing. A file whose session text is not its own
         // is left out: its lines would not be the ones the source panel numbers. Without
@@ -3261,7 +3261,7 @@ impl WorkerState {
             return Vec::new();
         }
         let mut files = vec![(uri.to_owned(), source.to_owned())];
-        let siblings = if specimen {
+        let siblings = if opened_file {
             self.last_sibling_uris.as_slice()
         } else {
             &[]
@@ -3352,7 +3352,7 @@ impl WorkerState {
         })
     }
 
-    /// Compile a **specimen file** — read it from disk, register it with the
+    /// Compile a **opened file** — read it from disk, register it with the
     /// session, and let Rumoca's inference choose which of its classes is the model.
     fn compile(&mut self, path: &Path, emit: &impl Fn(FromWorker)) -> FromWorker {
         self.compile_target(CompileTarget::File(path, None), None, emit)
@@ -3425,7 +3425,7 @@ impl WorkerState {
     /// # The scope is closed on every path
     ///
     /// A sink left installed keeps firing on later compiles — the reader would hit a
-    /// breakpoint during an ordinary specimen load with no session in flight. So
+    /// breakpoint during an ordinary opened file load with no session in flight. So
     /// `end_live` runs whether the compile succeeded, failed, or produced no model.
     fn live_debug_connections(
         &mut self,
@@ -3442,7 +3442,7 @@ impl WorkerState {
         // Same reason as `compile`: an unchanged document short-circuits and the
         // phase code never re-executes, so nothing would be emitted and nothing
         // would stop. The compile unit comes with it, as in `compile_target`.
-        self.register_specimen(path, &uri, &source);
+        self.register_file(path, &uri, &source);
         let qualified = self.session.qualify_model_name(&uri, model);
 
         // Gate the start, so the reader can arrive before the first frame does.
@@ -3489,7 +3489,7 @@ impl WorkerState {
         self.compile_target(CompileTarget::Library(qualified), None, emit)
     }
 
-    /// Run the full compilation pipeline on a specimen, extracting the user
+    /// Run the full compilation pipeline on an opened file, extracting the user
     /// model's IR at each stage and streaming progress to the UI.
     ///
     /// This is the most complex method in the worker — it orchestrates the
@@ -3617,9 +3617,9 @@ impl WorkerState {
                 .map(|source| Located {
                     uri: path.to_string_lossy().to_string(),
                     source,
-                    // Derived from the parse below: a specimen names its own model.
+                    // Derived from the parse below: an opened file names its own model.
                     qualified: None,
-                    // A specimen file opens at its own model; nothing to skip past.
+                    // An opened file opens at its own model; nothing to skip past.
                     decl_line: None,
                 })
                 .map_err(|e| format!("read error: {e}")),
@@ -3666,7 +3666,7 @@ impl WorkerState {
         };
         // **What this compile calls itself, back to the UI.**
         //
-        // For a specimen that is the file path. For a **library model it must be
+        // For an opened file that is the file path. For a **library model it must be
         // the qualified name**, not the document URI — the UI's three staleness
         // checks compare the result's `path` against `App::selected`, which holds
         // the qualified name because a library model has no file of its own (its
@@ -3694,7 +3694,7 @@ impl WorkerState {
         // Disk text and parsed text therefore agree by construction.
         //
         // Deliberately **not** fixed by giving `Located::source` the real text:
-        // that text is what a specimen is registered with below, so changing it
+        // that text is what an opened file is registered with below, so changing it
         // would change what the compile does. This capture is observation-only.
         let library_source = matches!(target, CompileTarget::Library(_)).then(|| LibrarySource {
             uri: uri.clone(),
@@ -3733,21 +3733,21 @@ impl WorkerState {
         // showed an AST Rumoca never compiled. The workspace `CLAUDE.md` rule is
         // that a tab reads the run that simulates, so it now reads that parse.
         //
-        // A specimen is (re)registered here, which is where the session parses it,
+        // An opened file is (re)registered here, which is where the session parses it,
         // so this bracket times the real parse. A library model's document was
         // parsed when its library loaded, so this bracket only reads it. The
         // **whole declaring file** is shown either way, matching the source view.
         log(LogLevel::StageStart, "Parse".to_owned());
         let t_stage = Instant::now();
-        // **Only a specimen is registered.** A library model's document is
+        // **Only an opened file is registered.** A library model's document is
         // already in a durable source root; adding it as a workspace document
         // would have the session hold the same file twice, and removing it later
         // would evict part of the library. (The history of the session rebuild
         // this replaced is under Resolve below.)
-        // A specimen comes with its compile unit, the files Rumoca's compiler loads
-        // beside it (`register_specimen`).
+        // An opened file comes with its compile unit, the files Rumoca's compiler loads
+        // beside it (`register_file`).
         if given_qualified.is_none() {
-            self.register_specimen(Path::new(&uri), &uri, &source);
+            self.register_file(Path::new(&uri), &uri, &source);
         }
         // What that registration did, file by file, for Parse's Summary.
         let parse_facts = self.parse_facts(&uri, given_qualified.is_none());
@@ -3779,12 +3779,12 @@ impl WorkerState {
             CompileTarget::File(_, chosen) => chosen,
             CompileTarget::Library(_) => None,
         };
-        // The file's models and the one Rumoca infers, for a specimen; the window's
+        // The file's models and the one Rumoca infers, for an opened file; the window's
         // model chooser lists them.
         let mut model_choice = None;
         let (parse, model) = match session_parse {
             Ok(ast) => {
-                // For a **library** model the name was given. For a specimen the
+                // For a **library** model the name was given. For an opened file the
                 // model is the one the reader chose or, failing that, the one
                 // Rumoca's own inference picks (`infer_model_candidates`, the rules
                 // `rumoca` applies without `--model`). Until 2026-12-25 this took
@@ -3812,7 +3812,7 @@ impl WorkerState {
                 // because a *display* stage could not parse its declaring file.
                 //
                 // The name was supplied by the caller, so a parse of the file has
-                // no bearing on it. Only a specimen, whose name comes from the
+                // no bearing on it. Only an opened file, whose name comes from the
                 // parse, genuinely loses it.
                 let model = given_qualified
                     .as_ref()
@@ -3856,7 +3856,7 @@ impl WorkerState {
         // =====================================================================
         // Stage 2: RESOLVE — name resolution against the MSL
         // =====================================================================
-        // Resolution merges the specimen's AST with the loaded MSL library,
+        // Resolution merges the opened file's AST with the loaded MSL library,
         // resolving all names (component types, extends clauses, etc.) to their
         // definitions in the class tree.
         //
@@ -3874,7 +3874,7 @@ impl WorkerState {
         // previous compile had failed to resolve, on the belief that a stale failure
         // survived `remove_document` — `upstream-issues.md` #1, now withdrawn.
         //
-        // **There was no stale failure.** HRW was not removing the previous specimen's
+        // **There was no stale failure.** HRW was not removing the previous opened file's
         // document at all, so the broken one was still in the session; a `Session`
         // resolves every document it holds, found the unresolved reference, and
         // reported it correctly. The fix is the removal immediately below, added
@@ -3882,16 +3882,16 @@ impl WorkerState {
         // 2026-12-23, in git history) showed both shapes: with the removal it was clean in
         // four configurations, without it the symptom appeared at once.
         //
-        // **Nothing noticed for five days**, because `a_broken_specimen_does_not_poison
+        // **Nothing noticed for five days**, because `a_broken_test_model_does_not_poison
         // _the_next_compile` passed on both sides of that change — via the workaround
         // before, and because the defect was gone after. A mitigation and a fix produce
         // identical green.
         //
-        // **Only a specimen is registered.** A library model's document is
+        // **Only an opened file is registered.** A library model's document is
         // already in a durable source root; adding it as a workspace document
         // would have the session hold the same file twice, and removing it later
         // would evict part of the library.
-        // (The specimen's document is registered before Parse, above: the Parse
+        // (The opened file's document is registered before Parse, above: the Parse
         // tab reads the session's own parse of it.)
         let mut def_index = BTreeMap::new();
         // **Seeded with the not-reached note rather than left blank — 2026-08-25.**
@@ -3959,7 +3959,7 @@ impl WorkerState {
                         // failure path, exactly as `tree()`'s `Err` used to.
                         // **The note lists this model's errors only.** It used to join
                         // every error in the session, so a one-line mistake in a
-                        // specimen arrived buried in ~75 MSL diagnostics about friction
+                        // opened file arrived buried in ~75 MSL diagnostics about friction
                         // state machines the reader never mentioned.
                         let error = anyhow::anyhow!(
                             "Resolve errors: {}",
@@ -4050,7 +4050,7 @@ impl WorkerState {
                         //
                         // **From the strict run, the resolve the compile makes**
                         // (2026-11-28). This was `compile_model_diagnostics`, a
-                        // `SemanticDiagnosticsMode::Standard` query; on the specimens the
+                        // `SemanticDiagnosticsMode::Standard` query; on the test models the
                         // two agree, which is why nothing showed it. When the strict
                         // resolve failed outright there are no structured diagnostics to
                         // show, only `note`, and the payload says so rather than asking
@@ -4405,7 +4405,7 @@ impl WorkerState {
                         let n = typed.typecheck_diagnostics.len();
                         let diag_json = diagnostics_to_json(
                             &typed.typecheck_diagnostics,
-                            SpanFile::specimen(&uri, &source),
+                            SpanFile::opened_file(&uri, &source),
                             // No map on this path; see `diagnostics_to_json`.
                             None,
                         );
@@ -4504,7 +4504,7 @@ impl WorkerState {
 
                 let flatten = run_stage!(
                     "Flatten",
-                    flatten_stage(result, SpanFile::specimen(&uri, &source)),
+                    flatten_stage(result, SpanFile::opened_file(&uri, &source)),
                     flatten,
                     flatten_traces
                 );
@@ -4589,7 +4589,7 @@ impl WorkerState {
                             s.rendered = crate::equation_text::for_dae(d);
                             s
                         }
-                        None => dae_absent_stage(result, SpanFile::specimen(&uri, &source)),
+                        None => dae_absent_stage(result, SpanFile::opened_file(&uri, &source)),
                     },
                     dae,
                     dae_traces
@@ -4834,7 +4834,7 @@ impl WorkerState {
     }
 }
 
-/// Compile a specimen through every pipeline stage with the given library roots,
+/// Compile an opened file through every pipeline stage with the given library roots,
 /// headlessly — the exact path the worker thread runs, minus the thread/channel.
 ///
 /// Used by `tools/gen_trace` (trace-log generation) and tests, so their output
@@ -4844,21 +4844,21 @@ impl WorkerState {
 /// The `&|_: FromWorker| {}` is a no-op closure — it receives and ignores all
 /// streaming messages (progress, logs) since there's no UI to display them.
 /// The `_` means "ignore this parameter" in Rust.
-pub fn compile_specimen(specimen: &Path, libraries: Vec<PathBuf>) -> Result<FromWorker, String> {
-    compile_specimen_as(specimen, None, libraries)
+pub fn compile_file(opened_file: &Path, libraries: Vec<PathBuf>) -> Result<FromWorker, String> {
+    compile_file_as(opened_file, None, libraries)
 }
 
-/// [`compile_specimen`], naming which of the file's models to compile; `None` lets
+/// [`compile_file`], naming which of the file's models to compile; `None` lets
 /// Rumoca's inference choose, as `rumoca` does without `--model`.
-pub fn compile_specimen_as(
-    specimen: &Path,
+pub fn compile_file_as(
+    opened_file: &Path,
     model: Option<&str>,
     libraries: Vec<PathBuf>,
 ) -> Result<FromWorker, String> {
     let mut state = WorkerState::new();
     state.load_libraries(libraries)?;
     Ok(state.compile_target(
-        CompileTarget::File(specimen, model),
+        CompileTarget::File(opened_file, model),
         None,
         &|_: FromWorker| {},
     ))
@@ -4934,22 +4934,22 @@ pub fn resolve_tolerance(
 /// slider starts here, and the report's headless run uses it.
 pub const DEFAULT_SIM_T_END: f64 = 2.0;
 
-/// Simulate a specimen headlessly, returning the trajectory data.
+/// Simulate an opened file headlessly, returning the trajectory data.
 /// Used by `tools/gen_trace` for writing simulation traces.
-/// Same as `compile_specimen` — creates a fresh WorkerState, loads libraries,
+/// Same as `compile_file` — creates a fresh WorkerState, loads libraries,
 /// and runs `simulate()` with a no-op emit closure.
-pub fn simulate_specimen(
-    specimen: &Path,
+pub fn simulate_file(
+    opened_file: &Path,
     model: &str,
     t_end: f64,
     libraries: Vec<PathBuf>,
 ) -> Result<SimData, String> {
     let mut state = WorkerState::new();
     state.load_libraries(libraries)?;
-    // `None`: the headless path never overrides, so a specimen's own annotation (or the solver
+    // `None`: the headless path never overrides, so an opened file's own annotation (or the solver
     // default) decides, exactly as it did before HRW gained a control for it.
     state.simulate(
-        CompileTarget::File(specimen, None),
+        CompileTarget::File(opened_file, None),
         model,
         t_end,
         None,
@@ -4959,7 +4959,7 @@ pub fn simulate_specimen(
 
 /// Simulate a model from a **loaded library** headlessly, by qualified name.
 ///
-/// The counterpart of [`compile_specimen`]/[`simulate_specimen`] for the corpus, and
+/// The counterpart of [`compile_file`]/[`simulate_file`] for the corpus, and
 /// the headless half of the fix for Doug's 2026-08-04 report that pressing Run on
 /// `Modelica.Blocks.Continuous.SecondOrder` produced *"read error: The system cannot
 /// find the file specified"*. It exists so the library path is **testable without a
@@ -4978,7 +4978,7 @@ pub fn simulate_library_model(
         CompileTarget::Library(qualified),
         &simple,
         t_end,
-        // As in `simulate_specimen`: headless runs never override.
+        // As in `simulate_file`: headless runs never override.
         None,
         &|_: FromWorker| {},
     )
@@ -5256,14 +5256,14 @@ fn unwrap_success(result: Option<&PhaseResult>) -> &CompilationResult {
 /// This comment used to say so already: *"the offsets are into that file, not the
 /// specimen, and `span_to_location` refuses rather than inventing a line."* **It did
 /// not refuse.** Its only guard was `end > bytes.len()`, so a library span whose byte
-/// range happened to fit inside the specimen resolved against the wrong file and
+/// range happened to fit inside the opened file resolved against the wrong file and
 /// reported a line with full confidence. The same mistake was *live* next door, in
 /// `unmatched_unknown_locations`; [`span_location`] records what it published.
 ///
 /// Byte offsets cannot say which file they are offsets *into*, so the only way to
 /// refuse is to be told, which is what [`SpanFile`] is for. This path is reached from
 /// `PhaseResult::Failed`, where there is no `Dae` and therefore no
-/// `Dae::source_map` — so it is told the **specimen** and refuses everything else.
+/// `Dae::source_map` — so it is told the **opened file** and refuses everything else.
 /// That is weaker than the IR sites, which resolve a library span in its own file,
 /// and it is the honest version of what this comment always said.
 ///
@@ -5276,7 +5276,7 @@ fn unwrap_success(result: Option<&PhaseResult>) -> &CompilationResult {
 /// `compile_model_diagnostics`, whose `ModelDiagnostics` carries the compile's
 /// `source_map` — and HRW read `.diagnostics` off it and dropped the map, so a library
 /// label there was `null` although its file was in hand. It now passes `Some(map)`, and
-/// a span whose id is not the specimen's is looked up in it through
+/// a span whose id is not the opened file's is looked up in it through
 /// [`SpanFile::from_map`], which is identity, never a guess. **The three
 /// `PhaseResult::Failed` callers pass `None`**: they hold no map, and the only one
 /// reachable is `resolved_cached()`, which clones the whole resolved tree, MSL
@@ -5287,14 +5287,14 @@ fn unwrap_success(result: Option<&PhaseResult>) -> &CompilationResult {
 /// check.
 fn diagnostics_to_json(
     diags: &[rumoca_core::Diagnostic],
-    specimen: SpanFile<'_>,
+    opened_file: SpanFile<'_>,
     map: Option<&rumoca_core::SourceMap>,
 ) -> serde_json::Value {
-    // The specimen first, then the compile's own map; never the specimen's text for a
+    // The opened file first, then the compile's own map; never the opened file's text for a
     // span that names another file.
     let locate = |span: &rumoca_core::Span| {
-        if span.source == specimen.id {
-            span_to_location(specimen, span)
+        if span.source == opened_file.id {
+            span_to_location(opened_file, span)
         } else {
             span_to_location(SpanFile::from_map(map?, span.source)?, span)
         }
@@ -5351,7 +5351,7 @@ fn diagnostics_to_json(
 /// this model's. The split is by [`diagnostic_source`], which is identity.
 ///
 /// **And a third bucket since 2026-12-22, `unit_errors`**: errors in the other files
-/// of the model's compile unit (`register_specimen`). Rumoca resolves the folder with
+/// of the model's compile unit (`register_file`). Rumoca resolves the folder with
 /// the model, so a broken neighbour's error arrives too; filing it under
 /// `library_errors` would say it came from a library, and `UndefinedRef` would have
 /// reported `MissingComponentClass`'s `NoSuchBlock` as an MSL complaint.
@@ -5392,7 +5392,7 @@ fn model_diagnostics_to_json(
     }
 
     serde_json::json!({
-        "errors": diagnostics_to_json(&errors, SpanFile::specimen(uri, source), map),
+        "errors": diagnostics_to_json(&errors, SpanFile::opened_file(uri, source), map),
         "unit_errors": {
             "note": "errors the compiler reported against the OTHER files of this model's \
                      compile unit (its folder, which Rumoca loads with it), deduplicated. \
@@ -5435,7 +5435,7 @@ fn dae_construction_error_to_json(
     error: &str,
     error_code: &Option<String>,
     diagnostics: &[rumoca_core::Diagnostic],
-    specimen: SpanFile<'_>,
+    opened_file: SpanFile<'_>,
 ) -> serde_json::Value {
     let mut json = serde_json::json!({
         "kind": "dae_construction",
@@ -5453,7 +5453,7 @@ fn dae_construction_error_to_json(
         // Shared helper so labels resolve to source lines here as well.
         obj.insert(
             "diagnostics".to_owned(),
-            diagnostics_to_json(diagnostics, specimen, None),
+            diagnostics_to_json(diagnostics, opened_file, None),
         );
     }
 
@@ -5540,7 +5540,7 @@ struct SpanFile<'a> {
 /// - **A committed trace has to mean the same thing on another machine**, and a
 ///   checker that reads the named file cannot find it under someone else's prefix.
 ///
-/// A path *outside* the workspace — a scratch specimen under the system temp
+/// A path *outside* the workspace — a scratch model under the system temp
 /// directory — keeps only its last two components. Those locate the file for a reader
 /// who already has it (Claude wrote it) while leaving the parent chain, which is where
 /// an account name sits, off the record.
@@ -5678,12 +5678,12 @@ fn replace_source_map_with_a_portable_index(
 }
 
 impl<'a> SpanFile<'a> {
-    /// The specimen, identified the way the session registers it.
+    /// The opened file, identified the way the session registers it.
     ///
     /// `source_id_for_name` is a pure function of the name — the same derivation
     /// `model_resolve_errors` uses to tell this model's diagnostics from the
     /// library's — so no map is needed and the id cannot go stale.
-    fn specimen(uri: &'a str, text: &'a str) -> Self {
+    fn opened_file(uri: &'a str, text: &'a str) -> Self {
         Self {
             id: rumoca_core::source_id_for_name(uri),
             name: uri,
@@ -5764,7 +5764,7 @@ fn span_to_location(file: SpanFile<'_>, span: &rumoca_core::Span) -> Option<serd
 /// resolves to `null` … `span_to_location` refuses rather than inventing a
 /// line"* — and that claim was **false**: the only guard is `end >
 /// bytes.len()`, so a span into an MSL file whose byte range happens to fit
-/// inside a short specimen resolves happily against the wrong file.
+/// inside a short opened file resolves happily against the wrong file.
 ///
 /// It was not hypothetical. Measured 2026-11-04, `Drivetrain`'s four unmatched
 /// unknowns were published as:
@@ -5817,8 +5817,8 @@ fn span_location(
 /// array aligned with `unmatched_unknowns` instead of silently shortening it.
 ///
 /// **Resolved through Rumoca's source map since 2026-11-04**, because an unmatched
-/// unknown is usually declared in the *library*, not the specimen — `emf.w` is a
-/// field of an MSL component — and slicing the specimen for its span produced a
+/// unknown is usually declared in the *library*, not the opened file — `emf.w` is a
+/// field of an MSL component — and slicing the opened file for its span produced a
 /// confident wrong line for every unknown of every MSL-backed model in the corpus.
 /// [`span_location`] records the measurement.
 fn unmatched_unknown_locations(
@@ -6568,11 +6568,11 @@ fn events_from_condition_algebra(view: rumoca_ir_dae::DaeView<'_>) -> serde_json
 /// rather than a walk that stopped looking.
 fn pre_lowering_from_construction(
     view: rumoca_ir_dae::DaeView<'_>,
-    // **The map, not the specimen text** (corrected 2026-11-04). A `pre`, `edge` or
+    // **The map, not the opened file text** (corrected 2026-11-04). A `pre`, `edge` or
     // `change` written inside an MSL component — a friction or brake model's mode
-    // bookkeeping — owns a span in *that* file, and slicing the specimen for it would
+    // bookkeeping — owns a span in *that* file, and slicing the opened file for it would
     // label the site with whatever bytes sit at those offsets in the model. No corpus
-    // specimen reaches that path today, so this was latent rather than live; the same
+    // opened file reaches that path today, so this was latent rather than live; the same
     // mistake was live next door in `unmatched_unknown_locations`. See
     // [`span_location`].
     source_map: &rumoca_core::SourceMap,
@@ -6737,7 +6737,7 @@ fn structural_to_json(rep: &rumoca_phase_structural::StructuralReport) -> serde_
 ///
 /// Takes the compile's **source map** so unmatched unknowns can be reported with the
 /// line that declares them (ideas #45) — *in the file that declares them*, which is
-/// usually an MSL component rather than the specimen. It took the specimen text until
+/// usually an MSL component rather than the opened file. It took the opened file text until
 /// 2026-11-04 and mislabelled every library-declared unknown; [`span_location`] holds
 /// the measurement. It no longer takes the incidence either: the only thing that used
 /// it was the rank-deficiency computation, which was *wrong* to use it — see the
@@ -6949,8 +6949,8 @@ fn tearing_to_json(t: &rumoca_phase_structural::TearingReport) -> serde_json::Va
 /// construction failed) and other earlier failures. It also handles
 /// `NeedsInner` (the model references inner declarations that weren't
 /// provided — a rare Modelica feature).
-/// `source` is the specimen text, so diagnostic labels become line numbers.
-fn flatten_stage(result: Option<&PhaseResult>, specimen: SpanFile<'_>) -> Stage {
+/// `source` is the opened file text, so diagnostic labels become line numbers.
+fn flatten_stage(result: Option<&PhaseResult>, opened_file: SpanFile<'_>) -> Stage {
     match result {
         Some(PhaseResult::Success(cr)) => match serde_json::to_value(&cr.flat) {
             Ok(v) => {
@@ -6978,7 +6978,7 @@ fn flatten_stage(result: Option<&PhaseResult>, specimen: SpanFile<'_>) -> Stage 
                     // Shared helper, so `labels` — the source location of each problem —
                     // survives. This block used to build its own diagnostic JSON and
                     // drop them.
-                    let diag_json = diagnostics_to_json(diagnostics, specimen, None);
+                    let diag_json = diagnostics_to_json(diagnostics, opened_file, None);
                     Stage::err_with_details(
                         serde_json::json!({
                             "kind": "flatten",
@@ -7060,7 +7060,7 @@ fn flatten_stage(result: Option<&PhaseResult>, specimen: SpanFile<'_>) -> Stage 
 ///
 /// Found by `docs/fixture-labs/dae-construction.md`, whose counterexample stop opens
 /// this exact tab on `UnbalancedShaft`.
-fn dae_absent_stage(result: Option<&PhaseResult>, specimen: SpanFile<'_>) -> Stage {
+fn dae_absent_stage(result: Option<&PhaseResult>, opened_file: SpanFile<'_>) -> Stage {
     match result {
         Some(PhaseResult::Failed {
             phase: FailedPhase::ToDae,
@@ -7074,7 +7074,7 @@ fn dae_absent_stage(result: Option<&PhaseResult>, specimen: SpanFile<'_>) -> Sta
                 format!("{error}  ({} diagnostic(s))", diagnostics.len())
             };
             Stage::err_with_details(
-                dae_construction_error_to_json(error, error_code, diagnostics, specimen),
+                dae_construction_error_to_json(error, error_code, diagnostics, opened_file),
                 msg,
             )
         }
@@ -7234,7 +7234,7 @@ fn build_def_index(
 /// Test-only helpers shared beyond this module's own tests.
 ///
 /// Lifted out of `mod tests` on 2026-07-31 so `crate::fidelity` can compile
-/// specimens through the same MSL-loaded worker. Keeping a second copy would
+/// test models through the same MSL-loaded worker. Keeping a second copy would
 /// have meant a second ~430MB MSL load in the same test process.
 ///
 /// **A module rather than three `#[cfg(test)]` attributes.** The attribute
@@ -7680,9 +7680,9 @@ fn uninstrumented_notice() -> String {
 ///
 /// # Why error-severity, and not "any diagnostic"
 ///
-/// Measured 2026-08-04 on two specimens, which is the only reason this is not a guess:
+/// Measured 2026-08-04 on two opened files, which is the only reason this is not a guess:
 ///
-/// | specimen | `tree()` | strict diagnostics | of which errors |
+/// | test model | `tree()` | strict diagnostics | of which errors |
 /// |---|---|---|---|
 /// | `SingleInertia` (good) | `Ok` | **33** | **0** |
 /// | `UndefinedRef` (broken) | `Err` | 34 | **1** |
@@ -7716,7 +7716,7 @@ fn uninstrumented_notice() -> String {
 /// Rumoca is right to reject that code is a question for upstream and is recorded as
 /// one; **it is not this function's business either way.**
 ///
-/// What it did to HRW was total: **every specimen's Resolve stage read `Failed`**,
+/// What it did to HRW was total: **every test model's Resolve stage read `Failed`**,
 /// including `TwoLoops`, which contains no `Modelica.` reference at all. Nine stages
 /// after it still read `Ok` with IR, so the pane asserted the pipeline stopped at a
 /// stage it demonstrably ran past — breaking the one-`Failed`-per-compile invariant
@@ -7733,7 +7733,7 @@ fn uninstrumented_notice() -> String {
 /// silently stop reporting resolve failures, which is exactly the hazard
 /// `Session::strict_compile_resolved`'s own doc comment warns about. So
 /// `a_broken_model_still_reports_its_own_resolve_error` requires a genuinely broken
-/// specimen to still fail, and the corpus matrix requires all 25 rows to be right.
+/// test model to still fail, and the corpus matrix requires all 25 rows to be right.
 fn resolve_diagnostics_indicate_failure(diags: &rumoca_core::Diagnostics, uri: &str) -> bool {
     !model_resolve_errors(diags, uri).is_empty()
 }
@@ -7748,7 +7748,7 @@ fn resolve_diagnostics_indicate_failure(diags: &rumoca_core::Diagnostics, uri: &
 ///
 /// `None` for a diagnostic with no labels at all. Those are counted as **not** this
 /// model's, because the alternative — treating an unplaceable error as local — is how
-/// the library's errors became every specimen's in the first place.
+/// the library's errors became every test model's in the first place.
 fn diagnostic_source(d: &rumoca_core::Diagnostic) -> Option<rumoca_core::SourceId> {
     d.labels
         .iter()

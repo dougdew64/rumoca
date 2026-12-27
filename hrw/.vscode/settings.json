@@ -4,7 +4,7 @@
   // not installed, VS Code will prompt to install it instead of using GDB.
   "rust-analyzer.debug.engine": "vadimcn.vscode-lldb",
 
-  // Open the docs/compiler-phases chapters AND the per-specimen notebook narratives
+  // Open the docs/compiler-phases chapters AND the per-test-model notebook narratives
   // in the rendered Markdown *preview* (the "Read: …" buttons in the app run
   // `code <path>`). Scoped by folder — the keys contain a `/`, so they match the
   // full workspace-relative path — so other .md files still open as editable

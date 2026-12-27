@@ -1,6 +1,6 @@
 package PlanarMechanics "Hand-built planar (2D) mechanics — portable Modelica subset, no MSL MultiBody"
   // PARKED (2026-07-20): this library is complete and parses, but its intended
-  // Arc-4 specimen — a four-bar linkage — is DEFERRED. A planar linkage's
+  // Arc-4 test model — a four-bar linkage — is DEFERRED. A planar linkage's
   // loop-closure is a NONLINEAR holonomic constraint (x²+y²=L²), and Rumoca's
   // Rust-path index reduction at pin 8cdc7419 does not reduce that class (verified
   // on the barest Cartesian pendulum; see DECISIONS.md). Arc 4 was reframed around
@@ -9,7 +9,7 @@ package PlanarMechanics "Hand-built planar (2D) mechanics — portable Modelica 
   // possible upstream contribution) or the four-bar is otherwise pursued.
   //
   // HRW's own small planar mechanics library (charter §4.1/§4.3): mechanical
-  // specimens are built from these primitives rather than from MSL MultiBody,
+  // test models are built from these primitives rather than from MSL MultiBody,
   // which is the most demanding package a young compiler can ingest. Planar (2D)
   // mechanics exhibits every archetype the 3D version does — including the
   // loop-closure constraint that makes a closed kinematic chain an index-3 DAE

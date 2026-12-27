@@ -39,7 +39,7 @@ pub struct FindState {
     pub hits: Vec<FindHit>,
     /// The source's matches alone, for the source pane to paint.
     pub source: Vec<SourceMention>,
-    /// Name resolution's records for the source on screen (the specimen's file, or a
+    /// Name resolution's records for the source on screen (the model's file, or a
     /// library model's declaring file), set from each compile: where a variable is
     /// found in the source ([`crate::source_mentions`]).
     pub references: SourceReferences,
@@ -288,7 +288,7 @@ impl Declaration {
             Self::Generated(base) => format!("\u{2014} generated: pre({base})"),
             Self::Line(line) => format!("\u{2014} declared at line {line}"),
             Self::Class(_) => "\u{2014} in".to_owned(),
-            Self::Nowhere => "\u{2014} not declared in this specimen".to_owned(),
+            Self::Nowhere => "\u{2014} not declared in this model".to_owned(),
         }
     }
 
@@ -306,7 +306,7 @@ impl Declaration {
                  Back to return here."
             )),
             Self::Nowhere => Some(
-                "Neither the specimen nor a component type declares this name, so a compiler \
+                "Neither the model nor a component type declares this name, so a compiler \
                  phase created it."
                     .to_owned(),
             ),

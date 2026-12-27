@@ -1,8 +1,8 @@
 {
   "model": "MotorWithBrake",
-  "specimen": "test-models/MotorWithBrake.mo",
-  "specimen_fnv1a": "7c40b0f593434da6",
-  "rumoca_rev": "ee6089e2d",
+  "file": "test-models/MotorWithBrake.mo",
+  "file_fnv1a": "7c40b0f593434da6",
+  "rumoca_rev": "4959e78ca",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

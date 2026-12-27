@@ -260,7 +260,7 @@ fn def_note(id: u64) -> String {
     format!(
         "{id}: the definition this body copies, as a DefId. Rumoca derives a DefId from \
          the definition itself, so Resolve should give it the same number (Rumoca's \
-         contract; HRW has not yet checked it on every specimen); source_scope names the \
+         contract; HRW has not yet checked it on every test model); source_scope names the \
          class."
     )
 }

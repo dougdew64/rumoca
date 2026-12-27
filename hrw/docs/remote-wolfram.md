@@ -13,7 +13,7 @@ never calls Wolfram. Two things do, and both are Claude's:
 - **The Wolfram MCP tools** in the conversation (`WolframLanguageEvaluator` and friends), which
   run `SystemModelSimulate`, evaluate Wolfram Language and read notebooks.
 - **`scripts/oracle.wls`**, run with `wolframscript` — the System Modeler verdict on each
-  specimen (`docs/reports/test-model-oracle-report.csv`). It needs `--` before its own flags.
+  test model (`docs/reports/test-model-oracle-report.csv`). It needs `--` before its own flags.
 
 So the question is only whether **Claude Code on the XPS** can reach a Wolfram kernel on the main
 machine.
@@ -66,7 +66,7 @@ machines** (Tailscale is the usual low-effort choice) rather than exposing SSH t
 ### Files: Wolfram sees only the main machine's disk
 
 Any path in a Wolfram call is a **main-machine path**. Before a System Modeler run, bring the main
-machine's clone up to date over SSH (`git pull` on the live branch, named in the root `CLAUDE.md`) so it holds the specimen
+machine's clone up to date over SSH (`git pull` on the live branch, named in the root `CLAUDE.md`) so it holds the test model
 being checked — or pass the model text in the call rather than a path.
 
 ## Open questions — decide before relying on it

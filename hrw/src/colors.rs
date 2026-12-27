@@ -89,7 +89,7 @@ pub const ANIM_FAIL: Colour = Colour::from_rgb(0xEF, 0x53, 0x50);
 /// Tracked-identifier highlight — opaque gold for text/strokes.
 pub const TRACKED_GOLD: Colour = Colour::from_rgb(0xFF, 0xD5, 0x4F);
 
-/// The Question Bar's **Always** row — specimen, stage, open lab, stage IRs, DefIds.
+/// The Question Bar's **Always** row — model, stage, open lab, stage IRs, DefIds.
 ///
 /// One of three colours, one per category of context (Doug, 2026-08-30: *"make the
 /// context bar contents easier to read by using different text colors for each of the
@@ -117,7 +117,7 @@ pub const CONTEXT_ALWAYS: Colour = Colour::from_rgb(0x8A, 0x9E, 0xA8);
 /// the bar says it in the colour the panes already say it in.
 pub const CONTEXT_POINT: Colour = Colour::from_rgb(0x42, 0xC5, 0xF5);
 
-// **`SCRATCH_SPECIMEN` was here**: the model list's colour for a scratch specimen,
+// **`SCRATCH_SPECIMEN` was here**: the model list's colour for a scratch model,
 // removed with the list on 2026-12-04 (the library window marks no scratch rows).
 
 /// Background wash on the row a `hrw://…/node/<path>` link pointed at.

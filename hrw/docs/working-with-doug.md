@@ -90,7 +90,7 @@ constraint manifold. **#83 is closed by upstream**; see `ideas.md`.
 the honest statement is that #5's stated reason has **weakened and gone unmeasured**, not that it
 is gone: nobody has put a closed kinematic chain through v0.10.4. **That measurement is now the
 cheapest thing standing between this project and the work Doug actually wants to do**, and it is a
-specimen, not a compiler feature — which is a very different size of task from the one this
+test model, not a compiler feature — which is a very different size of task from the one this
 paragraph was written about.
 
 ### HIS NEW JOB GIVES SIMULATION AN EMPLOYMENT REASON — 2026-12-25

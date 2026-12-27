@@ -1,8 +1,8 @@
 {
   "model": "IncompatibleConnect",
-  "specimen": "test-models/IncompatibleConnect.mo",
-  "specimen_fnv1a": "ac381adcd50e24f4",
-  "rumoca_rev": "ee6089e2d",
+  "file": "test-models/IncompatibleConnect.mo",
+  "file_fnv1a": "ac381adcd50e24f4",
+  "rumoca_rev": "4959e78ca",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

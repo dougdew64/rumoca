@@ -58,7 +58,7 @@ feature that breaks gets noticed, while a view that quietly misreports looks exa
 view that works.
 
 So HRW checks itself against the compiler it observes. Eight checks (F2–F7, F9 and F10) —
-**HRW must invent nothing and omit nothing** — run at two scales: the curated specimens on every
+**HRW must invent nothing and omit nothing** — run at two scales: the curated test models on every
 commit, and the full Modelica Standard Library before anything is published.
 
 - **2,774 MSL models checked, zero violations** (the 2026-12-23 sweep, on Rumoca 0.11.1,
@@ -131,7 +131,7 @@ hrw/
 ├── vendor/msl/        # Gitignored — staged MSL 4.1.0
 ├── vscode-extension/  # The HRW Debugger Bridge (out/ gitignored)
 ├── scripts/           # The System Modeler oracle, the Windows sweep driver, a debugger helper
-├── docs/              # Charter, architecture, procedures, backlog, lectures, specimen notebook
+├── docs/              # Charter, architecture, procedures, backlog, lectures, test-model notebook
 └── .hrw-bridge/       # Gitignored — runtime scratch: reports, the Claude bridge, debugger state
 ```
 

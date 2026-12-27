@@ -1,8 +1,8 @@
 {
   "model": "RotationalInertia",
-  "specimen": "test-models/RotationalInertia.mo",
-  "specimen_fnv1a": "9c66d89dd6c12dbd",
-  "rumoca_rev": "ee6089e2d",
+  "file": "test-models/RotationalInertia.mo",
+  "file_fnv1a": "9c66d89dd6c12dbd",
+  "rumoca_rev": "4959e78ca",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

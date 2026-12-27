@@ -27,7 +27,7 @@ analyses, after Simplify). `fold_constant_values` has carried `a = 1` into the s
 which becomes `0 = 1 - time` and mentions **no unknown at all**. So matching pairs `0 = a - 1`
 with `a` and gives up on the second at once.
 
-## Why it is a separate specimen from `CapacitorLoop`
+## Why it is a separate test model from `CapacitorLoop`
 
 Both are flagged singular at Structural, so the *flag* is identical. The **cause** is not, and
 neither, now, is what happens next:

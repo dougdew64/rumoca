@@ -314,7 +314,7 @@ pub(crate) mod fixture {
     /// Each model's page, compiled once for all the tests that ask for it.
     static PAGES: LazyLock<Mutex<HashMap<String, Value>>> = LazyLock::new(Mutex::default);
 
-    /// The page data of a specimen that needs no library, as the window builds it.
+    /// The page data of a model that needs no library, as the window builds it.
     pub(crate) fn page(model: &str) -> Value {
         let mut pages = PAGES.lock().unwrap_or_else(|e| e.into_inner());
         pages
@@ -325,7 +325,7 @@ pub(crate) mod fixture {
                 // Rumoca needs a deep stack, as HRW's worker gives it.
                 let answer = std::thread::Builder::new()
                     .stack_size(64 << 20)
-                    .spawn(move || hrw::worker::compile_specimen(&file, Vec::new()))
+                    .spawn(move || hrw::worker::compile_file(&file, Vec::new()))
                     .expect("a thread")
                     .join()
                     .expect("the compile did not panic")

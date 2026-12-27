@@ -5,7 +5,7 @@
     "registered_files": 2586,
     "files": [
       {
-        "source_id": "6225591493931505345",
+        "source_id": "2816373627648720831",
         "file": "hrw/test-models/TwiceDefined.mo",
         "content_bytes": 1030
       }
@@ -28,7 +28,7 @@
       {
         "origin": "source",
         "span": {
-          "source": "6225591493931505345",
+          "source": "2816373627648720831",
           "start": 962,
           "end": 968
         }
@@ -43,7 +43,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 962,
             "end": 968
           }
@@ -52,7 +52,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": "6225591493931505345",
+              "source": "2816373627648720831",
               "start": 962,
               "end": 968
             },
@@ -60,7 +60,7 @@
               {
                 "ident": "a",
                 "span": {
-                  "source": "6225591493931505345",
+                  "source": "2816373627648720831",
                   "start": 962,
                   "end": 968
                 },
@@ -103,7 +103,7 @@
         "declaration": {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 972,
             "end": 978
           }
@@ -112,7 +112,7 @@
           "component_ref": {
             "local": false,
             "span": {
-              "source": "6225591493931505345",
+              "source": "2816373627648720831",
               "start": 972,
               "end": 978
             },
@@ -120,7 +120,7 @@
               {
                 "ident": "b",
                 "span": {
-                  "source": "6225591493931505345",
+                  "source": "2816373627648720831",
                   "start": 972,
                   "end": 978
                 },
@@ -218,7 +218,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 962,
             "end": 968
           }
@@ -226,7 +226,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 972,
             "end": 978
           }
@@ -234,7 +234,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 991,
             "end": 992
           }
@@ -242,7 +242,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 995,
             "end": 998
           }
@@ -250,7 +250,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 991,
             "end": 992
           }
@@ -258,7 +258,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 1002,
             "end": 1003
           }
@@ -266,7 +266,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 1006,
             "end": 1010
           }
@@ -274,7 +274,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "6225591493931505345",
+            "source": "2816373627648720831",
             "start": 1002,
             "end": 1003
           }
@@ -290,7 +290,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": "6225591493931505345",
+              "source": "2816373627648720831",
               "start": 991,
               "end": 998
             }
@@ -303,7 +303,7 @@
           "provenance": {
             "origin": "source",
             "span": {
-              "source": "6225591493931505345",
+              "source": "2816373627648720831",
               "start": 1002,
               "end": 1010
             }

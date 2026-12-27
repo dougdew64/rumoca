@@ -1,24 +1,24 @@
-//! Shared helpers for tests that need a *real* compiled specimen.
+//! Shared helpers for tests that need a *real* compiled test model.
 //!
 //! Most HRW tests are better off with hand-built frames: they are fast, they
-//! pin exact wording, and they can construct situations no specimen produces.
+//! pin exact wording, and they can construct situations no test model produces.
 //! But a view that reconstructs compiler state from a DAE — tearing runs the
 //! BLT blocks, the IC-plan view reads the initialization plan — has a failure
 //! mode hand-built frames cannot catch: the *reconstruction* can be wired up
 //! wrongly (wrong index space, wrong matching direction) and every unit test
 //! still passes. One end-to-end test per such view closes that gap.
 //!
-//! These helpers deliberately return `Option`: a checkout without the specimen
-//! (or a specimen that stops compiling) should skip the test rather than fail
-//! it, since the thing under test is the view, not the specimen.
+//! These helpers deliberately return `Option`: a checkout without the test model
+//! (or a test model that stops compiling) should skip the test rather than fail
+//! it, since the thing under test is the view, not the test model.
 
 use std::path::PathBuf;
 
 use rumoca_compile::compile::PhaseResult;
 use rumoca_compile::{Session, SessionConfig};
 
-/// The specimen directory, resolved at compile time relative to this crate.
-fn specimen_dir() -> PathBuf {
+/// The test-model directory, resolved at compile time relative to this crate.
+fn test_model_dir() -> PathBuf {
     PathBuf::from(crate::manifest_path!("test-models"))
 }
 
@@ -36,7 +36,7 @@ fn specimen_dir() -> PathBuf {
 /// that. Every caller reads through `inspect`, which borrows, so sharing is
 /// what they wanted anyway.
 pub fn dae_for(model: &str) -> Option<std::sync::Arc<rumoca_ir_dae::Dae>> {
-    let path = specimen_dir().join(format!("{model}.mo"));
+    let path = test_model_dir().join(format!("{model}.mo"));
     let source = std::fs::read_to_string(&path).ok()?;
 
     let mut session = Session::new(SessionConfig::default());
@@ -55,11 +55,11 @@ pub fn dae_for(model: &str) -> Option<std::sync::Arc<rumoca_ir_dae::Dae>> {
 mod tests {
     /// The helper itself is load-bearing for other tests' meaning: if it
     /// silently returned `None` everywhere, those tests would pass by skipping.
-    /// This one asserts a known-good specimen really does compile.
+    /// This one asserts a known-good test model really does compile.
     #[test]
-    fn a_known_specimen_compiles_to_a_dae() {
+    fn a_known_test_model_compiles_to_a_dae() {
         let dae = super::dae_for("ProportionalLoop")
-            .expect("ProportionalLoop is a checked-in specimen and must compile");
+            .expect("ProportionalLoop is a checked-in test model and must compile");
         // `Dae`'s fields are private on 0.10.0; `inspect` is the way in.
         dae.inspect(|view| {
             assert!(
@@ -87,7 +87,7 @@ equation
 end ScratchProbe;
 ";
 
-/// A scratch specimen that exists for the duration of a test and **leaves
+/// A scratch model that exists for the duration of a test and **leaves
 /// `.hrw-bridge/scratch-models/` exactly as it was found, including on a panic.**
 ///
 /// # Why this exists rather than a write at the top and a remove at the bottom
@@ -107,40 +107,40 @@ end ScratchProbe;
 /// directory for the next run or for the app Doug has open.
 ///
 /// The shadow test is the sharp case: it writes `BouncingBall.mo`, and leaving that
-/// behind would shadow a curated specimen — the *"makes Claude guess"* failure that
+/// behind would shadow a curated test model — the *"makes Claude guess"* failure that
 /// test exists to prevent.
-pub(crate) struct ScratchSpecimen {
+pub(crate) struct ScratchModel {
     path: PathBuf,
     saved: Option<String>,
 }
 
-impl ScratchSpecimen {
+impl ScratchModel {
     /// The standard probe: [`SCRATCH_PROBE_NAME`] with [`SCRATCH_PROBE_SOURCE`].
     pub(crate) fn probe() -> Self {
         Self::with(SCRATCH_PROBE_NAME, SCRATCH_PROBE_SOURCE)
     }
 
-    /// A scratch specimen named `name`, holding `source`, for this scope.
+    /// A scratch model named `name`, holding `source`, for this scope.
     ///
     /// Panics rather than skipping if the directory or the file cannot be written:
     /// **a test that cannot establish its precondition has failed, not passed**, which
     /// is the whole defect this type was introduced to remove.
     pub(crate) fn with(name: &str, source: &str) -> Self {
-        let dir = PathBuf::from(crate::bridge::SCRATCH_SPECIMEN_DIR);
-        std::fs::create_dir_all(&dir).expect("scratch specimen dir must be creatable");
+        let dir = PathBuf::from(crate::bridge::SCRATCH_MODEL_DIR);
+        std::fs::create_dir_all(&dir).expect("scratch model dir must be creatable");
         let path = dir.join(name);
         let saved = std::fs::read_to_string(&path).ok();
-        std::fs::write(&path, source).expect("scratch specimen must be writable");
+        std::fs::write(&path, source).expect("scratch model must be writable");
         Self { path, saved }
     }
 
-    /// Where the specimen was written.
+    /// Where the scratch model was written.
     pub(crate) fn path(&self) -> &std::path::Path {
         &self.path
     }
 }
 
-impl Drop for ScratchSpecimen {
+impl Drop for ScratchModel {
     fn drop(&mut self) {
         match self.saved.take() {
             // Restore byte-for-byte: the file may be one Claude wrote to answer a
@@ -161,16 +161,16 @@ impl Drop for ScratchSpecimen {
 /// test that uses it green while poisoning the directory — the exact shape of the
 /// lab-file defects it was written to avoid.
 #[cfg(test)]
-mod tests_scratch_specimen {
-    use super::{SCRATCH_PROBE_NAME, ScratchSpecimen};
+mod tests_scratch_model {
+    use super::{SCRATCH_PROBE_NAME, ScratchModel};
 
     #[test]
     fn a_file_that_did_not_exist_is_removed_again() {
         let name = "GuardProbeAbsent.mo";
-        let path = std::path::Path::new(crate::bridge::SCRATCH_SPECIMEN_DIR).join(name);
+        let path = std::path::Path::new(crate::bridge::SCRATCH_MODEL_DIR).join(name);
         let _ = std::fs::remove_file(&path);
         {
-            let guard = ScratchSpecimen::with(name, "model G end G;\n");
+            let guard = ScratchModel::with(name, "model G end G;\n");
             assert!(guard.path().exists(), "the guard must create the file");
         }
         assert!(
@@ -182,12 +182,12 @@ mod tests_scratch_specimen {
     #[test]
     fn a_file_that_existed_is_restored_byte_for_byte() {
         let name = "GuardProbePresent.mo";
-        let path = std::path::Path::new(crate::bridge::SCRATCH_SPECIMEN_DIR).join(name);
+        let path = std::path::Path::new(crate::bridge::SCRATCH_MODEL_DIR).join(name);
         std::fs::create_dir_all(path.parent().expect("has a parent")).expect("dir");
         let original = "model G \"the one Doug was looking at\" end G;\n";
         std::fs::write(&path, original).expect("seed the pre-existing file");
         {
-            let _guard = ScratchSpecimen::with(name, "model G \"overwritten\" end G;\n");
+            let _guard = ScratchModel::with(name, "model G \"overwritten\" end G;\n");
             assert_ne!(
                 std::fs::read_to_string(&path).expect("readable"),
                 original,
@@ -206,8 +206,7 @@ mod tests_scratch_specimen {
     /// that is the property the "remove at the end of the test" form did not have.
     #[test]
     fn a_panic_inside_the_scope_still_restores() {
-        let path =
-            std::path::Path::new(crate::bridge::SCRATCH_SPECIMEN_DIR).join(SCRATCH_PROBE_NAME);
+        let path = std::path::Path::new(crate::bridge::SCRATCH_MODEL_DIR).join(SCRATCH_PROBE_NAME);
         let before = std::fs::read_to_string(&path).ok();
         // **Recorded from inside the scope**, because "unchanged before and after" is
         // also true of a guard that never wrote anything — a hole this test had until
@@ -215,7 +214,7 @@ mod tests_scratch_specimen {
         // genuinely existed while the guard was alive.
         let existed_inside = std::sync::atomic::AtomicBool::new(false);
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let guard = ScratchSpecimen::probe();
+            let guard = ScratchModel::probe();
             existed_inside.store(guard.path().exists(), std::sync::atomic::Ordering::SeqCst);
             panic!("a failing assertion, as far as Drop is concerned");
         }));

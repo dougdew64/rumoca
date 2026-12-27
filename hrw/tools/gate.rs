@@ -304,7 +304,7 @@ fn main() {
     // too. Running it first means a fidelity drift is reported in two minutes rather
     // than six, and a drift makes the gate's verdict uninteresting anyway.
     //
-    // It has its own feature because it must give each specimen a **fresh**
+    // It has its own feature because it must give each test model a **fresh**
     // `WorkerState`: against the shared worker it is order-dependent, passing alone and
     // failing in company.
     if hrw::gate_policy::touches_the_compile_path(refs.iter().copied()) {

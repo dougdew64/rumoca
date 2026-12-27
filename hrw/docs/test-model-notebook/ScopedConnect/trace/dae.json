@@ -5,11 +5,6 @@
     "registered_files": 2586,
     "files": [
       {
-        "source_id": "700559061037161156",
-        "file": "hrw/test-models/ScopedConnect.mo",
-        "content_bytes": 1923
-      },
-      {
         "source_id": "2609301896917617192",
         "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Ground.mo",
         "content_bytes": 1047
@@ -33,6 +28,11 @@
         "source_id": "10365743183662521993",
         "file": "hrw/vendor/msl/Modelica 4.1.0/Units.mo",
         "content_bytes": 96897
+      },
+      {
+        "source_id": "10937430109164942678",
+        "file": "hrw/test-models/ScopedConnect.mo",
+        "content_bytes": 1923
       },
       {
         "source_id": "15494091702287859124",
@@ -205,7 +205,7 @@
       {
         "origin": "source",
         "span": {
-          "source": "700559061037161156",
+          "source": "10937430109164942678",
           "start": 1588,
           "end": 1589
         }
@@ -5426,7 +5426,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1588,
             "end": 1589
           }
@@ -5542,7 +5542,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1395,
             "end": 1397
           }
@@ -5798,7 +5798,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1395,
             "end": 1397
           }
@@ -6778,7 +6778,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -6786,7 +6786,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -6794,75 +6794,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": {
-            "generated": "flow_balance_equation"
-          },
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1502,
-            "end": 1503
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1502,
-            "end": 1503
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1502,
-            "end": 1503
-          }
-        },
-        {
-          "origin": {
-            "generated": "flow_balance_equation"
-          },
-          "span": {
-            "source": "700559061037161156",
-            "start": 1502,
-            "end": 1503
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -6872,7 +6804,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -6880,7 +6812,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -6888,7 +6820,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -6896,101 +6828,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
-            "start": 1502,
-            "end": 1503
-          }
-        },
-        {
-          "origin": {
-            "generated": "flow_balance_equation"
-          },
-          "span": {
-            "source": "700559061037161156",
-            "start": 1502,
-            "end": 1503
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": {
-            "generated": "flow_balance_equation"
-          },
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": {
-            "generated": "flow_balance_equation"
-          },
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1502,
-            "end": 1503
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1502,
-            "end": 1503
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1502,
-            "end": 1503
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7000,7 +6838,7 @@
             "generated": "flow_balance_equation"
           },
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7008,7 +6846,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -7016,7 +6854,169 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": {
+            "generated": "flow_balance_equation"
+          },
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1502,
+            "end": 1503
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1502,
+            "end": 1503
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1502,
+            "end": 1503
+          }
+        },
+        {
+          "origin": {
+            "generated": "flow_balance_equation"
+          },
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1502,
+            "end": 1503
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": {
+            "generated": "flow_balance_equation"
+          },
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": {
+            "generated": "flow_balance_equation"
+          },
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1502,
+            "end": 1503
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1502,
+            "end": 1503
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1502,
+            "end": 1503
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1502,
+            "end": 1503
+          }
+        },
+        {
+          "origin": {
+            "generated": "flow_balance_equation"
+          },
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1502,
+            "end": 1503
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -7026,7 +7026,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -7034,7 +7034,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -7042,33 +7042,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": {
-            "generated": "connection_equation"
-          },
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -7078,7 +7052,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -7086,7 +7060,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -7094,33 +7068,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": {
-            "generated": "connection_equation"
-          },
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
-            "start": 1481,
-            "end": 1482
-          }
-        },
-        {
-          "origin": "source",
-          "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -7130,7 +7078,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1481,
             "end": 1482
           }
@@ -7138,7 +7086,59 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": {
+            "generated": "connection_equation"
+          },
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": {
+            "generated": "connection_equation"
+          },
+          "span": {
+            "source": "10937430109164942678",
+            "start": 1481,
+            "end": 1482
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7146,7 +7146,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7156,7 +7156,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7164,7 +7164,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7172,7 +7172,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7182,7 +7182,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7190,7 +7190,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7198,7 +7198,7 @@
         {
           "origin": "source",
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7208,7 +7208,7 @@
             "generated": "connection_equation"
           },
           "span": {
-            "source": "700559061037161156",
+            "source": "10937430109164942678",
             "start": 1502,
             "end": 1503
           }
@@ -7861,7 +7861,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1481,
               "end": 1482
             }
@@ -7876,7 +7876,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1502,
               "end": 1503
             }
@@ -7891,7 +7891,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1481,
               "end": 1482
             }
@@ -7906,7 +7906,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1502,
               "end": 1503
             }
@@ -7921,7 +7921,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1481,
               "end": 1482
             }
@@ -7936,7 +7936,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1481,
               "end": 1482
             }
@@ -7951,7 +7951,7 @@
               "generated": "flow_balance_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1502,
               "end": 1503
             }
@@ -7966,7 +7966,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1481,
               "end": 1482
             }
@@ -7981,7 +7981,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1481,
               "end": 1482
             }
@@ -7996,7 +7996,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1481,
               "end": 1482
             }
@@ -8011,7 +8011,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1481,
               "end": 1482
             }
@@ -8026,7 +8026,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1481,
               "end": 1482
             }
@@ -8041,7 +8041,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1502,
               "end": 1503
             }
@@ -8056,7 +8056,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1502,
               "end": 1503
             }
@@ -8071,7 +8071,7 @@
               "generated": "connection_equation"
             },
             "span": {
-              "source": "700559061037161156",
+              "source": "10937430109164942678",
               "start": 1502,
               "end": 1503
             }

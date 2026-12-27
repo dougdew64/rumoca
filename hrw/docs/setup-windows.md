@@ -66,7 +66,7 @@ git reset --hard
 
 ## 3. Stage the Modelica Standard Library (required — not in the clone)
 
-`hrw/vendor/` is gitignored, so **a fresh clone has no MSL and specimens will fail to
+`hrw/vendor/` is gitignored, so **a fresh clone has no MSL and test models will fail to
 compile.** HRW expects reference **MSL 4.1.0** at `hrw/vendor/msl/`, laid out exactly as the
 upstream release:
 
@@ -102,10 +102,10 @@ cargo test -p hrw --lib --features slow-tests -- --test-threads=1
 cargo clippy -p hrw --all-targets
 ```
 
-*(Counts and timings measured 2026-08-01, after `ideas.md` #48 memoised compiled specimens: the full run was 375s before it.)*
+*(Counts and timings measured 2026-08-01, after `ideas.md` #48 memoised compiled test models: the full run was 375s before it.)*
 
 **Two commands, because 59 tests hold nearly all the runtime.** Measured 2026-07-29: 49 of
-402 tests took 180 of the suite's 183 seconds, nearly all of them compiling a specimen against
+402 tests took 180 of the suite's 183 seconds, nearly all of them compiling a test model against
 the MSL. They are gated behind the `slow-tests` feature so the loop between edits stays fast;
 `cargo test` lists them as ignored *with a reason*, so **a skipped test never looks like a
 passing one**. Run the full command before every commit — the fast suite deliberately does not
@@ -113,7 +113,7 @@ cover compilation.
 
 Parallelism would not help: those tests all acquire a global `Mutex<WorkerState>` (Rumoca's
 `Session` is not thread-safe) and serialize whatever `--test-threads` says. The fix that would
-shorten the full run is memoizing compiled specimens (`ideas.md` #48).
+shorten the full run is memoizing compiled test models (`ideas.md` #48).
 
 **`cargo test` does not build the binary**, and that gap is not theoretical — on 2026-07-31 a
 misplaced `#[cfg(test)]` let two helpers compile into `--bin hrw` referencing test-only
@@ -409,7 +409,7 @@ It now also recognises any machine's root by shape (`names_a_workspace_root`).
 
 ## Using it
 
-1. Launch *Debug HRW (GPUI window)*, load a specimen, and open a stage tab with a replay
+1. Launch *Debug HRW (GPUI window)*, load a model, and open a stage tab with a replay
    (a ▶ view).
 2. Click the replay's **Debug**.
 3. Execution stops at the anchor with `frame_index = 18446744073709551615` (`usize::MAX`) —
@@ -429,7 +429,7 @@ through Rumoca's code; the GPUI entry has none, so F10/F11 step one thread.)*
 | Breakpoint lands in an unrelated crate during startup | The anchor has been folded onto another empty function — see precaution 1, below. Do not simplify `live_trace_breakpoint`. |
 | Locals show `<optimized out>` | The crate under study needs `opt-level = 0` in the workspace `Cargo.toml` |
 | Visuals freeze, HRW exits with code 101 | In the egui window this was GPU device loss, cured by `WGPU_BACKEND=gl`. Not yet seen with the GPUI window. |
-| Specimens fail to compile | MSL not staged (step 3) |
+| Test models fail to compile | MSL not staged (step 3) |
 | Tests fail intermittently, or hang | Missing `--test-threads=1` |
 | A feature behaves as it did *before* a change you know landed | **The running HRW is holding its executable, so the last build never relinked.** See below. |
 
@@ -666,7 +666,7 @@ they do, nothing is wrong with the debugger.
 
 **HRW now uses `compile_model_strict_reachable_uncached_with_recovery`** at both
 production call sites (`WorkerState::compile` and `simulate`), so the phases run
-on every specimen load and a breakpoint in any of them fires every time.
+on every model load and a breakpoint in any of them fires every time.
 
 Measured before switching, one session with the MSL already loaded — the case a
 reselect actually hits:

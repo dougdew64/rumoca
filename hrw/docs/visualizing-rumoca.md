@@ -112,7 +112,7 @@ steps are, how playback is driven, and what iterating on it taught.
 The first view built under charter Decisions 21 and 22: the DAE sheet says what DAE
 construction did with Flatten's equations, from `rumoca_phase_dae::trace`.
 
-- **Instrument the relation; never infer it from order.** In 23 of 25 specimens the DAE is
+- **Instrument the relation; never infer it from order.** In 23 of 25 test models the DAE is
   the binding equations followed by the flat equations in order, and an order-and-span
   mapping would have looked right. ArrayFamily (8 flat equations → one structured family)
   and ThresholdCounter (3 → 2) are exactly where it would have been wrong.

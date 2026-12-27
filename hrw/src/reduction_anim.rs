@@ -710,7 +710,7 @@ mod tests {
     )]
     fn the_stepper_reads_a_real_compile() {
         let crate::worker::FromWorker::Compiled { stages, .. } =
-            crate::worker::test_msl::compile_specimen_shared("Drivetrain")
+            crate::worker::test_msl::compile_test_model_shared("Drivetrain")
         else {
             panic!("expected Compiled");
         };

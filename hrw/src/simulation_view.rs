@@ -40,7 +40,7 @@ pub const SIM_T_END_RANGE: std::ops::RangeInclusive<f64> = 0.1..=300.0;
 ///
 /// **Spans the four rows of lecture 1 §4's table** — `1e-4`, `1e-6`, `1e-9`, `1e-12` — with the
 /// decades between them, so the exercise that lecture sets can be run from the pane rather than by
-/// editing copies of the specimen. Stops at `1e-3` because looser than that is not error control
+/// editing copies of the model. Stops at `1e-3` because looser than that is not error control
 /// in any useful sense, and at `1e-14` because `f64` runs out of room to tell steps apart.
 pub const SIM_TOLERANCE_DECADES: [i32; 12] = [-3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14];
 

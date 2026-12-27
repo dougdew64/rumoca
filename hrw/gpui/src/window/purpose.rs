@@ -1,4 +1,4 @@
-//! **The source column's other tab, Purpose**: why a specimen exists (a note in
+//! **The source column's other tab, Purpose**: why a model exists (a note in
 //! `docs/test-model-notebook/<Model>/purpose.md`), and, for a model in a project such as
 //! HCF, its place in that project (`hrw::project`, read from the project's manifest). It was the Model tab for a day
 //! (2026-12-23), holding the model's walks and the actions that write them, until the
@@ -80,7 +80,7 @@ impl HrwWindow {
         }
         self.purpose = model.map(|model| {
             // The project's section first (what the model is for, in its project's
-            // words), then the specimen's own note; either may be missing.
+            // words), then the model's own note; either may be missing.
             let project = compiled.as_ref().and_then(|c| c.project.markdown());
             let own = std::fs::read_to_string(purpose_file(&model)).ok();
             let text = match (project, own) {
@@ -105,12 +105,12 @@ impl HrwWindow {
     }
 
     /// The Markdown the Purpose tab draws for the model on screen, once the tab has been
-    /// looked at: the project's section and the specimen's note.
+    /// looked at: the project's section and the model's note.
     pub fn purpose_text(&self) -> Option<&str> {
         self.purpose.as_ref()?.text.as_deref()
     }
 
-    /// **The Purpose tab**: the specimen's purpose note, or where one would be.
+    /// **The Purpose tab**: the model's purpose note, or where one would be.
     pub(super) fn purpose_body(&self) -> gpui::AnyElement {
         let purpose = match &self.purpose {
             Some(Purpose {

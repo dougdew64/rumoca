@@ -62,7 +62,7 @@ fn show_walk_column(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-fn specimen(model: &str) -> PathBuf {
+fn test_model(model: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../test-models/{model}.mo"))
 }
 
@@ -78,14 +78,14 @@ fn deep<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
 
 /// The answer HRW's worker gives for a model that needs no library.
 fn compile(model: &str) -> FromWorker {
-    let file = specimen(model);
-    deep(move || hrw::worker::compile_specimen(&file, Vec::new())).expect("no library to load")
+    let file = test_model(model);
+    deep(move || hrw::worker::compile_file(&file, Vec::new())).expect("no library to load")
 }
 
 /// Open a model and hear its compile.
 fn open(view: &Entity<HrwWindow>, model: &str, cx: &mut VisualTestContext) {
     let answer = compile(model);
-    let file = specimen(model);
+    let file = test_model(model);
     view.update(cx, |w, cx| w.open(Asked::File(file), cx));
     view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
@@ -96,7 +96,7 @@ fn run(view: &Entity<HrwWindow>, model: &'static str, cx: &mut VisualTestContext
     click(cx, "button:run");
     assert!(view.read_with(cx, |w, _| w.session.run == Run::Going));
     inside(cx, "right", "simulating", "a run in progress is announced");
-    let file = specimen(model);
+    let file = test_model(model);
     let path = file.clone();
     let result = deep(move || compiled_then_simulated(&file, model, DEFAULT_SIM_T_END, Vec::new()));
     view.update(cx, |w, cx| {
@@ -115,8 +115,8 @@ fn compiled_then_simulated(
     t_end: f64,
     libraries: Vec<PathBuf>,
 ) -> Result<hrw::worker::SimData, String> {
-    let _ = hrw::worker::compile_specimen(file, libraries.clone());
-    hrw::worker::simulate_specimen(file, model, t_end, libraries)
+    let _ = hrw::worker::compile_file(file, libraries.clone());
+    hrw::worker::simulate_file(file, model, t_end, libraries)
 }
 
 /// Where a named element was drawn. The name lives as long as the program: GPUI wants a
@@ -641,7 +641,7 @@ fn the_end_of_a_compile_does_not_take_a_reader_off_the_log() {
     resize(cx, 1280.0, 800.0);
     let answer = compile("BouncingBall");
     view.update(cx, |w, cx| {
-        w.open(Asked::File(specimen("BouncingBall")), cx)
+        w.open(Asked::File(test_model("BouncingBall")), cx)
     });
     cx.run_until_parked();
     click(cx, "tab:Log");
@@ -658,7 +658,7 @@ fn every_log_entry_is_in_the_log() {
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 400.0);
     view.update(cx, |w, cx| {
-        w.open(Asked::File(specimen("BouncingBall")), cx);
+        w.open(Asked::File(test_model("BouncingBall")), cx);
         for i in 0..200 {
             let entry = LogEntry {
                 elapsed_secs: f64::from(i),
@@ -701,7 +701,7 @@ fn a_late_answer_for_the_last_model_is_dropped() {
     open(&view, "BouncingBall", cx);
     let late = compile("BouncingBall");
     view.update(cx, |w, cx| {
-        w.open(Asked::File(specimen("CartesianPendulum")), cx);
+        w.open(Asked::File(test_model("CartesianPendulum")), cx);
         assert!(w.session.stages.is_empty() && w.session.page.is_none());
         w.hear_last(late, cx);
     });
@@ -719,7 +719,7 @@ fn a_model_opened_again_waits_for_its_own_compile() {
     let mut app = app(10);
     let (view, cx) = window(&mut app);
     let answer = compile("BouncingBall");
-    let file = specimen("BouncingBall");
+    let file = test_model("BouncingBall");
     view.update(cx, |w, cx| {
         w.open(Asked::File(file.clone()), cx);
         let first = w.session.sent();
@@ -763,7 +763,7 @@ fn a_file_with_several_models_lets_the_reader_choose() {
     .unwrap();
     let compile_as = |model: Option<&'static str>| {
         let file = file.clone();
-        deep(move || hrw::worker::compile_specimen_as(&file, model, Vec::new()))
+        deep(move || hrw::worker::compile_file_as(&file, model, Vec::new()))
             .expect("no library to load")
     };
 
@@ -1040,7 +1040,7 @@ fn each_way_of_pointing_reaches_the_file() {
 
     click(cx, "menu:File");
     click(cx, "menu-item:point-at-model");
-    assert_eq!(bridge_file("focus.json")["kind"], "specimen");
+    assert_eq!(bridge_file("focus.json")["kind"], "file");
 
     let row = row_of(&tree, "storage", cx);
     let at = bounds(cx, &format!("tree-row:{row}")).center();
@@ -1323,13 +1323,13 @@ fn names_can_be_clicked_to_follow_them() {
 
 /// A model with connections between its parts, which the compiler needs the library for.
 fn compile_with_library(model: &str) -> FromWorker {
-    let file = specimen(model);
-    deep(move || hrw::worker::compile_specimen(&file, hrw::msl_roots())).expect("the library")
+    let file = test_model(model);
+    deep(move || hrw::worker::compile_file(&file, hrw::msl_roots())).expect("the library")
 }
 
 fn open_with_library(view: &Entity<HrwWindow>, model: &str, cx: &mut VisualTestContext) {
     let answer = compile_with_library(model);
-    view.update(cx, |w, cx| w.open(Asked::File(specimen(model)), cx));
+    view.update(cx, |w, cx| w.open(Asked::File(test_model(model)), cx));
     view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
 }
@@ -1859,7 +1859,7 @@ fn a_question_at_a_step_carries_the_step() {
 fn connections_run_live_on_the_compiler_thread() {
     let mut app = app(54);
     app.executor().allow_parking();
-    let file = specimen("RcCircuit");
+    let file = test_model("RcCircuit");
     let (view, cx) = app.add_window_view(|window, cx| HrwWindow::new(Some(file), window, cx));
     resize(cx, 1280.0, 900.0);
     assert!(
@@ -2026,13 +2026,13 @@ fn a_library_model_is_found_and_opened() {
 
 // ---- Links ----
 
-/// A scratch specimen with the name of one of HRW's own is not what a link opens, and the
+/// A scratch model with the name of one of HRW's own is not what a link opens, and the
 /// status line says so.
 #[test]
-fn a_link_says_when_two_specimens_have_its_name() {
+fn a_link_says_when_two_models_have_its_name() {
     let mut app = app(47);
     let (view, cx) = window(&mut app);
-    let folder = Path::new(hrw::bridge::SCRATCH_SPECIMEN_DIR);
+    let folder = Path::new(hrw::bridge::SCRATCH_MODEL_DIR);
     assert!(folder.components().any(|c| c.as_os_str() == "test-run"));
     std::fs::create_dir_all(folder).expect("a folder");
     let scratch = folder.join("RcCircuit.mo");
@@ -2051,7 +2051,7 @@ fn a_link_says_when_two_specimens_have_its_name() {
         let Some(Asked::File(file)) = asked else {
             panic!("{asked:?}");
         };
-        assert!(file.starts_with(hrw::models::SPECIMEN_DIR), "{file:?}");
+        assert!(file.starts_with(hrw::models::TEST_MODEL_DIR), "{file:?}");
     }
     assert_eq!(said[2].0, None, "only for the name there are two of");
 }
@@ -2069,7 +2069,7 @@ fn a_link_that_cannot_be_followed_says_why() {
     let mut app = app(64);
     let (view, cx) = window(&mut app);
     let notice = follow(&view, "hrw://stage/Dae", cx).expect("a notice");
-    assert!(notice.contains("no specimen loaded"), "{notice}");
+    assert!(notice.contains("no model loaded"), "{notice}");
     for link in [
         "hrw://nonsense",
         "http://example.org",
@@ -2085,7 +2085,7 @@ fn a_link_that_cannot_be_followed_says_why() {
         ("hrw://notebook/NoSuchNotebook", "no notebook"),
         ("hrw://doc/no/such.md", "no document"),
         ("hrw://src/no/such.rs", "cannot resolve"),
-        ("hrw://systemmodeler/NoSuchModel", "specimen not found"),
+        ("hrw://systemmodeler/NoSuchModel", "model not found"),
         ("hrw://load/NoSuchModel", "not found"),
     ] {
         let notice = follow(&view, link, cx).expect("a notice");
@@ -2224,7 +2224,7 @@ fn links_reach_places_in_the_model() {
 /// The note of the model on screen is drawn, its links lead where they say, and where there
 /// is none the panel says where one would be.
 #[test]
-fn a_specimens_purpose_is_beside_its_source() {
+fn a_test_models_purpose_is_beside_its_source() {
     let mut app = app(70);
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
@@ -2262,7 +2262,7 @@ fn a_project_model_shows_its_place_in_the_project() {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("models")).unwrap();
     for name in ["BouncingBall", "SingleInertia"] {
-        std::fs::copy(specimen(name), root.join(format!("models/{name}.mo"))).unwrap();
+        std::fs::copy(test_model(name), root.join(format!("models/{name}.mo"))).unwrap();
     }
     std::fs::write(
         root.join(hrw::project::MANIFEST),
@@ -2295,8 +2295,8 @@ chapters = ["ch01-the-ball"]
     resize(cx, 1280.0, 900.0);
     let hear = |view: &Entity<HrwWindow>, file: PathBuf, cx: &mut VisualTestContext| {
         let path = file.clone();
-        let answer = deep(move || hrw::worker::compile_specimen(&path, Vec::new()))
-            .expect("no library to load");
+        let answer =
+            deep(move || hrw::worker::compile_file(&path, Vec::new())).expect("no library to load");
         view.update(cx, |w, cx| w.open(Asked::File(file), cx));
         view.update(cx, |w, cx| w.hear_last(answer, cx));
         cx.run_until_parked();
@@ -2318,7 +2318,7 @@ chapters = ["ch01-the-ball"]
         text.contains("hrw-project.toml"),
         "it names where it came from: {text}"
     );
-    // The specimen's own note follows, since a model named BouncingBall has one.
+    // The test model's own note follows, since a model named BouncingBall has one.
     let own = std::fs::read_to_string(hrw::models::purpose_file("BouncingBall")).expect("a note");
     assert!(text.ends_with(&own), "{text}");
 
@@ -2334,7 +2334,7 @@ chapters = ["ch01-the-ball"]
 
 /// **Parse's Summary is a table of every file Parse covered, then the stage's account**
 /// (`hrw::parse_view`), drawn from the page's Markdown, with the source links in it.
-/// A specimen's compile unit is its folder, so the table holds a row for each specimen
+/// A test model's compile unit is its folder, so the table holds a row for each test model
 /// beside it, the opened one first.
 #[test]
 fn parse_summary_draws_the_table_and_the_account() {
@@ -2361,7 +2361,7 @@ fn parse_summary_draws_the_table_and_the_account() {
     let Some(Block::Table(rows)) = blocks.first() else {
         panic!("the Summary opens with the table: {blocks:?}");
     };
-    let specimens = std::fs::read_dir(specimen("BouncingBall").parent().unwrap())
+    let test_models = std::fs::read_dir(test_model("BouncingBall").parent().unwrap())
         .unwrap()
         .filter(|e| {
             e.as_ref()
@@ -2371,7 +2371,7 @@ fn parse_summary_draws_the_table_and_the_account() {
                 .is_some_and(|x| x == "mo")
         })
         .count();
-    assert_eq!(rows.len(), 1 + specimens, "a heading and a row per file");
+    assert_eq!(rows.len(), 1 + test_models, "a heading and a row per file");
     assert!(
         rows[1][0].text.starts_with("BouncingBall.mo"),
         "the opened file first"
@@ -2690,7 +2690,7 @@ fn a_report_is_exported_with_its_run() {
         assert!(w.notice().is_some_and(|n| n.contains("when the run ends")));
     });
     assert!(!page.exists());
-    let file = specimen("BouncingBall");
+    let file = test_model("BouncingBall");
     let path = file.clone();
     let result =
         deep(move || compiled_then_simulated(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new()));
@@ -2750,7 +2750,7 @@ fn text_is_selected_and_copied() {
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
     open(&view, "BouncingBall", cx);
-    let text = std::fs::read_to_string(specimen("BouncingBall")).expect("the source");
+    let text = std::fs::read_to_string(test_model("BouncingBall")).expect("the source");
     let lines: Vec<&str> = text.lines().collect();
     // From the start of line 2 to the end of line 4, dragged upwards.
     let number = |cx: &mut VisualTestContext, n: u32| bounds(cx, &format!("line-number:{n}"));
@@ -2912,7 +2912,7 @@ fn the_run_is_published_while_it_is_current() {
         let result = Err("stopped".to_owned());
         w.hear_last(
             FromWorker::Simulated {
-                path: specimen("BouncingBall"),
+                path: test_model("BouncingBall"),
                 result,
             },
             cx,
@@ -3051,7 +3051,7 @@ fn a_point_that_is_gone_is_dropped_out_loud() {
     // The file now holds another model.
     let mut answer = compile("NonlinearLoop");
     if let FromWorker::Compiled { path, .. } = &mut answer {
-        *path = specimen("BouncingBall");
+        *path = test_model("BouncingBall");
     }
     view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
@@ -3110,10 +3110,10 @@ fn the_chosen_file_is_opened() {
     assert_eq!(view.read_with(cx, |w, _| w.session.asked.clone()), None);
     cx.simulate_keystrokes("ctrl-o");
     cx.run_until_parked();
-    cx.simulate_path_prompt_response(|_| Some(vec![specimen("BouncingBall")]));
+    cx.simulate_path_prompt_response(|_| Some(vec![test_model("BouncingBall")]));
     cx.run_until_parked();
     let asked = view.read_with(cx, |w, _| w.session.asked.clone());
-    assert_eq!(asked, Some(Asked::File(specimen("BouncingBall"))));
+    assert_eq!(asked, Some(Asked::File(test_model("BouncingBall"))));
 }
 
 /// A question waits in its file until it is read: a click after it changes what is pointed
@@ -3211,7 +3211,7 @@ fn a_run_shows_its_plots() {
 /// stop short of the stop time are not read as missing data (Doug, 2026-12-17: a 300 s
 /// run scrolled to an empty plot). The record is Rumoca's; that it reaches `SimData` from
 /// a real run is `hrw`'s `a_terminate_in_the_model_is_carried_from_the_run`. Here it is
-/// set on a real BouncingBall run, because no curated specimen terminates.
+/// set on a real BouncingBall run, because no curated test model terminates.
 #[test]
 fn a_terminated_run_says_so_above_its_plots() {
     let mut app = app(11);
@@ -3219,7 +3219,7 @@ fn a_terminated_run_says_so_above_its_plots() {
     resize(cx, 1280.0, 900.0);
     open(&view, "BouncingBall", cx);
     click(cx, "button:run");
-    let file = specimen("BouncingBall");
+    let file = test_model("BouncingBall");
     let path = file.clone();
     let result =
         deep(move || compiled_then_simulated(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new()))
@@ -3287,7 +3287,7 @@ fn a_failed_run_says_why() {
     resize(cx, 1280.0, 900.0);
     open(&view, "BouncingBall", cx);
     click(cx, "button:run");
-    let path = specimen("BouncingBall");
+    let path = test_model("BouncingBall");
     view.update(cx, |w, cx| {
         let result = Err("the solver gave up".to_owned());
         w.hear_last(FromWorker::Simulated { path, result }, cx);
@@ -3354,7 +3354,7 @@ fn a_walk_steps_through_its_stops() {
         "the walk, with the source hidden",
     );
     cx.simulate_keystrokes("ctrl-b");
-    let path = specimen("BouncingBall");
+    let path = test_model("BouncingBall");
     let run_file = path.clone();
     let result = deep(move || {
         compiled_then_simulated(&run_file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
@@ -3550,7 +3550,7 @@ fn a_walk_opens_only_on_its_model_and_warns_when_the_model_changed() {
         .to_string(),
     )
     .unwrap();
-    let source = std::fs::read_to_string(specimen("BouncingBall")).unwrap();
+    let source = std::fs::read_to_string(test_model("BouncingBall")).unwrap();
     let record = |cx: &mut VisualTestContext, model: &str, text: &str| {
         std::fs::write(job.join("job.json"), format!(r#"{{"model": "{model}"}}"#)).unwrap();
         std::fs::write(job.join("source.mo"), text).unwrap();
@@ -3589,7 +3589,7 @@ fn a_walk_opens_only_on_its_model_and_warns_when_the_model_changed() {
 /// **A drag in one section of a walk selects in that section alone, and pointing at it
 /// names the section** (Doug, 2026-12-23: a drag in one section also lit lines in the
 /// others). The three sections shared one selection area, so line 1 of one was line 1 of
-/// all; and a walk's text was reported as coming from the specimen's purpose note.
+/// all; and a walk's text was reported as coming from the test model's purpose note.
 #[test]
 fn a_drag_in_one_walk_section_selects_in_no_other() {
     let mut app = app(109);
@@ -3710,7 +3710,7 @@ fn curves_are_chosen_from_a_browser_in_the_models_structure() {
     let path = file.clone();
     let answer = {
         let file = path.clone();
-        deep(move || hrw::worker::compile_specimen(&file, Vec::new())).expect("a compile")
+        deep(move || hrw::worker::compile_file(&file, Vec::new())).expect("a compile")
     };
     view.update(cx, |w, cx| w.open(Asked::File(path.clone()), cx));
     view.update(cx, |w, cx| w.hear_last(answer, cx));
@@ -3825,7 +3825,7 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
     .unwrap();
     let answer = {
         let file = file.clone();
-        deep(move || hrw::worker::compile_specimen(&file, Vec::new())).expect("a compile")
+        deep(move || hrw::worker::compile_file(&file, Vec::new())).expect("a compile")
     };
     view.update(cx, |w, cx| w.open(Asked::File(file.clone()), cx));
     view.update(cx, |w, cx| w.hear_last(answer, cx));
@@ -3964,7 +3964,7 @@ fn a_click_in_the_source_follows_every_instance() {
     .unwrap();
     let answer = {
         let file = file.clone();
-        deep(move || hrw::worker::compile_specimen(&file, Vec::new())).expect("a compile")
+        deep(move || hrw::worker::compile_file(&file, Vec::new())).expect("a compile")
     };
     view.update(cx, |w, cx| w.open(Asked::File(file.clone()), cx));
     view.update(cx, |w, cx| w.hear_last(answer, cx));
@@ -4148,8 +4148,8 @@ fn open_recent_lists_the_last_models_and_opens_one() {
     assert_eq!(
         recent,
         [
-            Asked::File(specimen("Drivetrain")),
-            Asked::File(specimen("BouncingBall"))
+            Asked::File(test_model("Drivetrain")),
+            Asked::File(test_model("BouncingBall"))
         ]
     );
     click(cx, "menu:File");
@@ -4163,12 +4163,16 @@ fn open_recent_lists_the_last_models_and_opens_one() {
     click(cx, "menu-item:recent-1");
     assert_eq!(
         view.read_with(cx, |w, _| w.session.asked.clone()),
-        Some(Asked::File(specimen("BouncingBall"))),
+        Some(Asked::File(test_model("BouncingBall"))),
         "the second entry opens the first model"
     );
     assert!(find(cx, "menu").is_none(), "and the menu closes");
     let top = view.read_with(cx, |w, _| w.settings().recent[0].clone());
-    assert_eq!(top, Asked::File(specimen("BouncingBall")), "now the latest");
+    assert_eq!(
+        top,
+        Asked::File(test_model("BouncingBall")),
+        "now the latest"
+    );
 }
 
 /// **A settings file that could not be read is left alone until the reader changes a
@@ -4500,7 +4504,7 @@ fn the_compiler_thread_answers_the_window() {
     let mut app = app(19);
     // The answers come from a thread GPUI's test clock does not control.
     app.executor().allow_parking();
-    let file = specimen("BouncingBall");
+    let file = test_model("BouncingBall");
     let (view, cx) = app.add_window_view(|window, cx| HrwWindow::new(Some(file), window, cx));
     resize(cx, 1280.0, 900.0);
     let wait = |cx: &mut VisualTestContext, what: &str, done: fn(&HrwWindow) -> bool| {
@@ -4589,7 +4593,7 @@ fn a_run_of_the_compile_before_is_dropped() {
     cx.run_until_parked();
     view.update(cx, |w, cx| {
         let answer = FromWorker::Simulated {
-            path: specimen("BouncingBall"),
+            path: test_model("BouncingBall"),
             result: Err("the run of the compile before".to_owned()),
         };
         w.hear_last(answer, cx);
@@ -4612,7 +4616,7 @@ fn a_late_page_does_not_take_a_links_goal() {
     resize(cx, 1280.0, 900.0);
     let first = compile("BouncingBall");
     view.update(cx, |w, cx| {
-        w.open(Asked::File(specimen("BouncingBall")), cx);
+        w.open(Asked::File(test_model("BouncingBall")), cx);
         // The page is now being built, away from the window's thread.
         w.hear_last(first, cx);
         assert!(w.follow_link("hrw://load/CartesianPendulum/Dae/Tree", cx));
@@ -4698,7 +4702,7 @@ fn a_name_the_edited_model_lacks_is_let_go_out_loud() {
     // The file now holds another model, which has no `h`.
     let mut answer = compile("NonlinearLoop");
     if let FromWorker::Compiled { path, .. } = &mut answer {
-        *path = specimen("BouncingBall");
+        *path = test_model("BouncingBall");
     }
     view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
@@ -4734,7 +4738,7 @@ fn a_stopped_compiler_thread_is_said() {
         assert!(!w.status().contains("stopped"), "nothing was sent yet");
     });
     view.update(cx, |w, cx| {
-        w.open(Asked::File(specimen("BouncingBall")), cx)
+        w.open(Asked::File(test_model("BouncingBall")), cx)
     });
     let status = view.read_with(cx, |w, _| w.status());
     assert!(status.contains("compiler thread has stopped"), "{status}");
@@ -4748,7 +4752,7 @@ fn a_library_model_opens_at_its_declaration() {
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
     let name = "Lib.BouncingBall";
-    let text = std::fs::read_to_string(specimen("BouncingBall")).expect("the specimen");
+    let text = std::fs::read_to_string(test_model("BouncingBall")).expect("the test model");
     let declared = 250u32;
     let package = format!("{}{text}", "\n".repeat(declared as usize - 1));
     let mut answer = compile("BouncingBall");
@@ -4816,7 +4820,7 @@ fn a_live_run_that_cannot_start_says_so() {
     };
     stages.structural.value = None;
     view.update(cx, |w, cx| {
-        w.open(Asked::File(specimen("NonlinearLoop")), cx);
+        w.open(Asked::File(test_model("NonlinearLoop")), cx);
         w.hear_last(answer, cx);
     });
     cx.run_until_parked();
@@ -4911,7 +4915,7 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
         "the run first"
     );
     assert!(notice(cx).contains("when it ends"), "{}", notice(cx));
-    let file = specimen("BouncingBall");
+    let file = test_model("BouncingBall");
     let path = file.clone();
     // The run reaches the stop time it was asked for, as a real one does.
     let t_end = view.read_with(cx, |w, _| w.session.t_end);
@@ -4965,7 +4969,7 @@ fn a_walk_is_written_for_the_run_and_opens_when_ready() {
     view.update(cx, |w, cx| {
         w.follow_link(&format!("hrw://simulate/{other}"), cx)
     });
-    let file = specimen("BouncingBall");
+    let file = test_model("BouncingBall");
     let path = file.clone();
     let result = deep(move || compiled_then_simulated(&file, "BouncingBall", other, Vec::new()));
     view.update(cx, |w, cx| {

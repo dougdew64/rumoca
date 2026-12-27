@@ -64,7 +64,7 @@ fn main() {
     match guard(incoming, existing, force) {
         Verdict::Proceed => {}
         Verdict::TooFew { rows } => die(&format!(
-            "only {rows} rows — that looks like a partial or specimen run. \
+            "only {rows} rows — that looks like a partial or test model run. \
              Use --force if you mean it."
         )),
         Verdict::Shrinks { existing, incoming } => die(&format!(

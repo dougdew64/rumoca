@@ -488,7 +488,7 @@ impl HrwWindow {
 
     fn open_as(&mut self, asked: Asked, same_model: bool, cx: &mut Context<Self>) {
         self.walk_meets_model(same_model);
-        hrw::diagnostics::record_action("specimen", asked.id().display().to_string());
+        hrw::diagnostics::record_action("open", asked.id().display().to_string());
         // File → Open recent lists it from now on, however it was opened. Kept in memory
         // only while the settings file could not be read (`settings_unreadable`).
         self.settings.remember(&asked);

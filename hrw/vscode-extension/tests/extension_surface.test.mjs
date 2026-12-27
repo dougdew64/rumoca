@@ -64,10 +64,10 @@ describe('breakpoint request schema', () => {
         assert.equal(request.breakpoints[0].condition, 'n == 3');
     });
 
-    it('supports specimen field for accumulation tracking', () => {
+    it('supports model field for accumulation tracking', () => {
         const request = {
             version: 1,
-            specimen: 'ProportionalLoop',
+            model: 'ProportionalLoop',
             breakpoints: [
                 {
                     path: '/some/file.rs',
@@ -76,7 +76,7 @@ describe('breakpoint request schema', () => {
                 },
             ],
         };
-        assert.equal(request.specimen, 'ProportionalLoop');
+        assert.equal(request.model, 'ProportionalLoop');
         assert.equal(request.breakpoints[0].condition, 'def_id.0 == 85');
     });
 

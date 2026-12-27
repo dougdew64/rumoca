@@ -2,7 +2,7 @@
 //!
 //! `hrw --report --file <Model.mo>` (or `--msl <Qualified.Name>`, or `--scenario
 //! <rumoca-scenario.toml>` for a model as a scheduled scenario runs it) compiles the model
-//! on the same path the app's worker runs ([`crate::worker::compile_specimen`],
+//! on the same path the app's worker runs ([`crate::worker::compile_file`],
 //! [`crate::worker::WorkerState::compile_model_by_name`]) and writes what every
 //! compilation stage produced into one self-contained page, laid out as live HRW's
 //! stage tabs and sub-view tabs (`DECISIONS.md`, 2026-12-04 night): each stage's
@@ -208,10 +208,10 @@ pub fn report_stop_time(walk: Option<f64>, declared: Option<f64>) -> (f64, Optio
 /// to load the libraries or to write the file is an `Err`.
 pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
     let (result, source) = match &args.target {
-        // `compile_specimen` is the app worker's compile minus the thread, as
+        // `compile_file` is the app worker's compile minus the thread, as
         // `tools/gen_trace` uses it.
         Target::File(file) => (
-            crate::worker::compile_specimen_as(file, args.model.as_deref(), crate::msl_roots())?,
+            crate::worker::compile_file_as(file, args.model.as_deref(), crate::msl_roots())?,
             file.display().to_string(),
         ),
         Target::Msl(name) => {
@@ -666,9 +666,7 @@ fn simulate_for_report(
 ) -> Option<crate::simulation_view::ReportSimulation> {
     stages.solve_lowering.value.as_ref()?;
     let result = match target {
-        Target::File(file) => {
-            crate::worker::simulate_specimen(file, model, t_end, crate::msl_roots())
-        }
+        Target::File(file) => crate::worker::simulate_file(file, model, t_end, crate::msl_roots()),
         Target::Msl(name) => crate::worker::simulate_library_model(name, t_end, crate::msl_roots()),
         // A batch run here would be a run Rumoca never makes for a scenario, so there is
         // none: the page says why (`mark_not_run`).
@@ -4046,7 +4044,7 @@ pub(crate) mod tests {
     )]
     fn a_failed_stage_carries_what_went_wrong() {
         let crate::worker::FromWorker::Compiled { stages, .. } =
-            crate::worker::test_msl::compile_specimen_shared("UndefinedRef")
+            crate::worker::test_msl::compile_test_model_shared("UndefinedRef")
         else {
             panic!("UndefinedRef: expected Compiled");
         };
@@ -4138,18 +4136,18 @@ pub(crate) mod tests {
         assert_eq!(parsed["stages"][0]["value"]["text"], "</script><b>x</b>");
     }
 
-    /// End to end on a curated specimen: the real compile, every stage present, and
+    /// End to end on a curated test model: the real compile, every stage present, and
     /// the page written where asked.
     #[test]
     #[cfg_attr(
         not(feature = "slow-tests"),
         ignore = "compile-heavy; run with --features slow-tests"
     )]
-    fn a_specimen_report_holds_the_real_compile() {
-        let specimen = PathBuf::from(crate::manifest_path!("test-models", "RcCircuit.mo"));
+    fn a_test_model_report_holds_the_real_compile() {
+        let test_model = PathBuf::from(crate::manifest_path!("test-models", "RcCircuit.mo"));
         let out = std::env::temp_dir().join(format!("hrw-report-{}.html", std::process::id()));
         let written = write_report(&ReportArgs {
-            target: Target::File(specimen),
+            target: Target::File(test_model),
             model: None,
             out: Some(out.clone()),
             walk: None,
@@ -5503,7 +5501,7 @@ pub(crate) mod tests {
             stages,
             matching_frames,
             ..
-        } = crate::worker::compile_specimen(
+        } = crate::worker::compile_file(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/Drivetrain.mo"),
             crate::msl_roots(),
         )
@@ -5610,7 +5608,7 @@ pub(crate) mod tests {
             matching_frames,
             tarjan_frames,
             ..
-        } = crate::worker::compile_specimen(
+        } = crate::worker::compile_file(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/RcCircuit.mo"),
             crate::msl_roots(),
         )
@@ -5709,7 +5707,7 @@ pub(crate) mod tests {
             stages,
             tearing_frames,
             ..
-        } = crate::worker::compile_specimen(
+        } = crate::worker::compile_file(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/TwoLoops.mo"),
             crate::msl_roots(),
         )
@@ -5783,7 +5781,7 @@ pub(crate) mod tests {
             connection_frames,
             pre_lowering_sites,
             ..
-        } = crate::worker::compile_specimen(
+        } = crate::worker::compile_file(
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/ThresholdCounter.mo"),
             crate::msl_roots(),
         )
@@ -7069,9 +7067,9 @@ pub(crate) mod tests {
     #[test]
     fn the_source_is_coloured_from_the_compiles_tree() {
         let file = PathBuf::from(crate::manifest_path!("test-models", "BouncingBall.mo"));
-        let text = std::fs::read_to_string(&file).expect("the specimen");
+        let text = std::fs::read_to_string(&file).expect("the test model");
         let compiled = crate::compiled::Compiled::from_message(
-            crate::worker::compile_specimen(&file, Vec::new()).expect("compiles"),
+            crate::worker::compile_file(&file, Vec::new()).expect("compiles"),
         )
         .ok()
         .expect("a compile");

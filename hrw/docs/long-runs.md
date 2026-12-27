@@ -62,7 +62,7 @@ cargo build -p hrw --release --example fidelity_msl
 > something when it found contention.
 >
 > **`cargo test -p hrw --lib --features slow-tests` is the specific hazard**, because 49 of
-> its tests compile specimens against the MSL. `cargo build` is the other — and rebuilding an
+> its tests compile test models against the MSL. `cargo build` is the other — and rebuilding an
 > example the run is executing fails outright with `LNK1104`, which at least announces itself.
 >
 > Added 2026-08-03. **Claude must not run the suite, a build, or a survey while a sweep is in
@@ -489,21 +489,21 @@ and a ceiling above what the machine has free can never fire.
 ## The oracle run — System Modeler's verdict, and Claude runs it himself
 
 ```bash
-ls hrw/test-models/*.mo > /tmp/specimens.txt
+ls hrw/test-models/*.mo > /tmp/test-models.txt
 "/c/Program Files/Wolfram Research/WolframScript/wolframscript" \
   -script hrw/scripts/oracle.wls \
-  -models /tmp/specimens.txt \
-  -out "$TEMP/oracle-specimens.csv" \
+  -models /tmp/test-models.txt \
+  -out "$TEMP/oracle-test-models.csv" \
   -kinds hrw/docs/reports/test-model-fidelity-report.csv \
   -timeout 90
 ```
 
-**~3–7 s per specimen**, so the whole set in a couple of minutes. Nothing about this run is long;
+**~3–7 s per test model**, so the whole set in a couple of minutes. Nothing about this run is long;
 it is here because it belongs beside the other two in the chain, not because it costs anything.
 
-*(This read "28 specimens in about 110 seconds" until 2026-11-06, when there were 29. A per-item
+*(This read "28 test models in about 110 seconds" until 2026-11-06, when there were 29. A per-item
 cost does not rot; a total computed from a corpus size does, and the corpus grows whenever a
-question needs a new specimen.)*
+question needs a new test model.)*
 
 ### `-script`, not `-file` or `-args`
 
@@ -561,8 +561,8 @@ dominated by the instrument's own bugs.
 
 | Stage | Corpus | For |
 |---|---|---|
-| A | 10 curated specimens (the `slow-tests` suite) | baseline |
-| B | ~20 MSL, spread | shapes the specimens lack |
+| A | 10 curated test models (the `slow-tests` suite) | baseline |
+| B | ~20 MSL, spread | shapes the test models lack |
 | C | ~53 stratified by IR shape | the extremes, where bugs live |
 | **D** | full corpus | the artifact |
 
@@ -595,7 +595,7 @@ forced — the likeliest accident is promoting a partial re-run over a complete 
 
 | File | Scope | Committed? |
 |---|---|---|
-| `docs/reports/test-model-fidelity-report.csv` | 10 curated specimens, written by the pre-commit **test** | yes, and it churns |
+| `docs/reports/test-model-fidelity-report.csv` | 10 curated test models, written by the pre-commit **test** | yes, and it churns |
 | `docs/reports/msl-fidelity-report.csv` | the **full MSL corpus** — the artifact | yes, deliberately |
 | `C:/Users/dougd/rumoca-runs/*` | in-progress and historical run output | no — durable working area |
 
@@ -723,7 +723,7 @@ The F1-F9 checks have **two callers**, and that is deliberate:
 
 | Caller | Corpus | Role |
 |---|---|---|
-| `fidelity::tests` | the 10 curated specimens | fast pre-commit gate |
+| `fidelity::tests` | the 10 curated test models | fast pre-commit gate |
 | `tools/fidelity_msl.rs` | any named subset of the MSL survey | the scale runs |
 
 The checks themselves are ordinary module functions in `src/fidelity.rs`, not test-only code.
@@ -783,7 +783,7 @@ is miserable. So the corpus grows in stages, each one's failures fixed before th
 
 | Stage | Corpus | What it is for |
 |---|---|---|
-| **A** | 10 curated specimens | the baseline; already green |
+| **A** | 10 curated test models | the baseline; already green |
 | **B** | ~20 MSL, spread | shakes out *"my check assumes a shape MSL does not have"* |
 | **C** | ~50, **stratified by IR shape** | the extremes, where the bugs are; measures real cost |
 | **D** | the full sample | the run that produces the artifact |
@@ -791,7 +791,7 @@ is miserable. So the corpus grows in stages, each one's failures fixed before th
 **Stage C is not cheaper per model than a random sample — it is more expensive**, because
 stratification deliberately selects the tails. That is the point of it: stage C found the F8
 materialisation bug precisely because it selected a model with 110 functions, a shape neither
-the curated specimens nor a 20-model spread contained.
+the curated test models nor a 20-model spread contained.
 
 A stratified selection must be checked for *empty strata*. The first stage-C selection
 returned 37 models with **zero failures** in it, because failure rows carry no `n_equations`

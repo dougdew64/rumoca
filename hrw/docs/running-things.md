@@ -127,13 +127,13 @@ defects in one hour)*. The case that taught it was `answer.md`, the HRW Answer, 
 failure modes appeared the first time one existed: a test that *asserted* the file was absent, a
 test that wrote its own and **deleted** Doug's afterwards, and a test that painted against
 whatever was on disk. The Answer was removed on 2026-11-07 (charter Decision 19) and its guard
-with it; the lesson stands for what remains — `test_support::ScratchSpecimen` saves what was
+with it; the lesson stands for what remains — `test_support::ScratchModel` saves what was
 there and restores it in `Drop`, including on a panic, and the window's tests build `hrw` with
 the `sandbox-bridge` feature (`gpui/Cargo.toml`), so their bridge files go where no one reads
 them rather than over the question or context Claude is about to read.
 
 **A THIRD GATE EXISTS AND IS NOT IN EITHER OF THOSE — the notebook content check** *(added
-2026-08-15)*. The committed specimen traces had been stale for **25 days** and nothing could
+2026-08-15)*. The committed test-model traces had been stale for **25 days** and nothing could
 notice; `manifest_stage_rosters_match_the_pipeline` now catches a stage appearing or
 disappearing for free, but only this catches *contents* drifting:
 
@@ -144,7 +144,7 @@ cargo run -p hrw --example gen_trace -- --all      # 3m45s, the fix when it fail
 
 **Run it after touching a `*_to_json` writer and after rebasing on upstream** — the same two
 triggers the large fidelity sweep carries. It costs **109 s** (was 157 s until the parsed-source-root
-memo landed 2026-08-21) and has its own feature because it must give each specimen a **fresh**
+memo landed 2026-08-21) and has its own feature because it must give each test model a **fresh**
 `WorkerState`: against the shared worker it is *order-dependent*, passing alone and failing in
 company.
 
@@ -152,24 +152,24 @@ company.
 for the gate.** It performs **21 MSL loads** by construction, so a per-load saving shows up 21
 times against very little else — the memo's 48 s was predicted from counters at 49 s and measured
 here at 48 s. **The gate cannot do this** — not from variance (**0.7 %**, measured 2026-08-25) but
-because 92 % of it is specimen compiles, which drown a per-load saving. `DECISIONS.md`, 2026-08-25.
+because 92 % of it is test model compiles, which drown a per-load saving. `DECISIONS.md`, 2026-08-25.
 
-**AND IT IS A FIDELITY CHECK, not only a staleness check.** It compares every specimen's committed
+**AND IT IS A FIDELITY CHECK, not only a staleness check.** It compares every test model's committed
 per-stage IR against a fresh compile, so it is the instrument for *"did this change what Rumoca
 produces?"* — the question a green gate cannot answer, since the gate was green before the change
 too. Run it for any change to the compile or library-loading path, not just to a `*_to_json` writer.
 
 **That order-dependence is a fact about the notebook, not about the test, and it belongs
 here rather than in a test comment.** A committed trace is one sample of a function whose
-hidden argument is the session — `gen_trace` runs one process per specimen, so what is
-committed is the *virgin-session* value. Two specimens (`GearWithBrake`,
+hidden argument is the session — `gen_trace` runs one process per test model, so what is
+committed is the *virgin-session* value. Two test models (`GearWithBrake`,
 `MissingComponentClass`) were recorded as emitting different JSON depending on what the session
 already held; **a probe on 2026-12-17 found no difference** — each compiled alone and again after
-ten other specimens in one worker gave byte-identical JSON, notes and outcomes in all twelve
-stages, DefIds included (the doc comment on `compile_specimen_headless_matches_worker` names the
+ten other test models in one worker gave byte-identical JSON, notes and outcomes in all twelve
+stages, DefIds included (the doc comment on `compile_file_headless_matches_worker` names the
 ten). One order is not a proof, so **"the trace is correct by construction" is still claimed only
 of a virgin session**, and any
-future code that reproduces a trace must reproduce that condition — including how the specimen
+future code that reproduces a trace must reproduce that condition — including how the test model
 path is *spelled*, since `parse_to_ast` stamps it into every `Location` and a `\` for a `/` made
 109 of 109 files look like total drift.
 
@@ -223,11 +223,11 @@ latency fix into a latency cost on the day it landed.
 
 **WHERE THE GATE'S TIME GOES, measured 2026-08-21** (`docs/ideas.md` #48): **72 compiles at ~3.4 s
 and 10 MSL loads at ~4.4 s are 92 % of the run.** Each compile re-resolves the whole MSL, so a
-two-equation specimen costs 3.5 s and the same file with no MSL loaded costs 0.03 s.
+two-equation test model costs 3.5 s and the same file with no MSL loaded costs 0.03 s.
 
 **FIVE levers are already ruled out by measurement — do not re-propose them**, and #48 records
-which and by how much: cutting `t_end`, parallelism, memoising simulations, memoising specimen
-compiles (already built — `compile_specimen_shared`), and feature-set thrashing.
+which and by how much: cutting `t_end`, parallelism, memoising simulations, memoising test model
+compiles (already built — `compile_test_model_shared`), and feature-set thrashing.
 
 **The pattern in all five, and it is the reason to keep the list: a sum of slow-looking names is
 not a measurement.** Three were proposed from arithmetic over test names and died on contact with
@@ -261,10 +261,10 @@ exit code, not its output**: the same breakage survived a clippy run piped to
 `grep -c "^warning: "`, which counts warnings and silently ignores a compile error.
 
 **Use the fast suite between edits and the full one before every commit.** Measured 2026-07-29:
-49 of 402 tests took 180 of the suite's 183 seconds, nearly all compiling a specimen against the
+49 of 402 tests took 180 of the suite's 183 seconds, nearly all compiling a test model against the
 MSL. They are gated by `slow-tests` and reported as ignored *with a reason*. **Parallelism is
 not the fix** — they serialize on a global `Mutex<WorkerState>` regardless, saving about two
-seconds; `docs/ideas.md` **#48** (memoize compiled specimens) is.
+seconds; `docs/ideas.md` **#48** (memoize compiled test models) is.
 
 **Long runs → [`docs/long-runs.md`](long-runs.md)**, the runbook for the MSL survey and the
 fidelity sweep: copy-paste commands, what to watch, how to resume, what each abort verdict
@@ -304,7 +304,7 @@ their scope. The flaw was reading a corpus-scale green as an answer to "is HRW f
 the noun/verb split must be stated with it.**
 
 **When the fidelity checks run** (policy 2026-07-31; reasoning in
-[`docs/fidelity-plan.md`](fidelity-plan.md)). Small scale — the 16 curated specimens —
+[`docs/fidelity-plan.md`](fidelity-plan.md)). Small scale — the 16 curated test models —
 **stays in the pre-commit run** (~90 s), answering *"did HRW drift from itself?"*, which is not
 a rare event: both bugs found on 2026-07-31 were HRW-internal drift, weeks old. Large scale gets
 its own feature gate. Run the large suite: **(1)** after rebasing on upstream (a step in
@@ -315,7 +315,7 @@ path grammar in `bridge.rs`, `IncidenceMatrix::from_report`, or any animation's 
 to doubt fidelity" is exactly the judgement that already failed twice.
 
 **BEFORE THE NEXT LARGE RUN, BUILD `docs/ideas.md` #46** *(Doug, 2026-08-05)* — a failure
-specimen per compiler phase. **The 2026-08-04 run measured why**: 0 of 2,614 rows carried a
+test model per compiler phase. **The 2026-08-04 run measured why**: 0 of 2,614 rows carried a
 failure message and no MSL model produces an empty stage, so **F10's absence clause had nothing
 to act on** and its zero covers only the two near-tautological clauses. Absence is a property of
 *failing* compiles and the corpus has none. Another 8.5-hour sweep of the same corpus would
@@ -330,7 +330,7 @@ compile took minutes while every later one was quick.** Diagnosed, then confirme
 first compile fast again.
 
 **Three costs, three lifetimes — and the MSL is never *compiled*.** It is parsed and resolved;
-only the specimen goes through the phase pipeline. Conflating those three is what makes the
+only the model goes through the phase pipeline. Conflating those three is what makes the
 behaviour look mysterious:
 
 | work | lifetime |

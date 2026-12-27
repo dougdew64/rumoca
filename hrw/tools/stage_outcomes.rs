@@ -5,7 +5,7 @@
 //! ```
 //!
 //! One line per stage: whether IR came out, the `Outcome`, and the stage's note. Any path
-//! works, including a scratch specimen under `.hrw-bridge/scratch-models/` written moments ago.
+//! works, including a scratch model under `.hrw-bridge/scratch-models/` written moments ago.
 //!
 //! # Why this is committed when probes normally are not
 //!
@@ -17,7 +17,7 @@
 //! round trip through Doug and — measured twice on 2026-09-04 — produces hedged readings on the
 //! panes that are hardest to read. It also cannot compare two models side by side, which is
 //! exactly what a diagnosis usually needs: on 2026-09-12 the answer to *"if a potential variable
-//! is in no `connect`, which phase fails?"* was the **difference** between two specimens —
+//! is in no `connect`, which phase fails?"* was the **difference** between two test models —
 //! `DanglingPin` balanced at 17/17 and clean, `OrphanConnector` at 10/9 and flagged `singular` —
 //! and neither alone would have answered it.
 //!
@@ -30,7 +30,7 @@
 //! are not in any corpus yet.
 use std::path::PathBuf;
 
-use hrw::worker::{FromWorker, StageKind, compile_specimen};
+use hrw::worker::{FromWorker, StageKind, compile_file};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -44,7 +44,7 @@ fn main() {
     for arg in args {
         let path = PathBuf::from(&arg);
         println!("\n================ {} ================", path.display());
-        match compile_specimen(&path, hrw::msl_roots()) {
+        match compile_file(&path, hrw::msl_roots()) {
             Ok(FromWorker::Compiled { stages, .. }) => {
                 for kind in StageKind::COMPILATION {
                     let stage = stages.get(*kind);

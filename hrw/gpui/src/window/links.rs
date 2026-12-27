@@ -8,7 +8,7 @@
 use super::*;
 use hrw::bridge::Seg;
 use hrw::links::{self, FloatingWindow, HrwLink, SubView};
-use hrw::models::{SPECIMEN_DIR, Specimens};
+use hrw::models::{ModelFiles, TEST_MODEL_DIR};
 
 /// Where a link leads, once the model it speaks of has compiled.
 pub(super) struct Goal {
@@ -41,7 +41,7 @@ impl HrwWindow {
         self.notice = None;
         self.goal = None;
         self.show_dialog(None, cx); // it would cover where the link leads
-        if action.requires_specimen() && self.session.asked.is_none() {
+        if action.requires_model() && self.session.asked.is_none() {
             self.notice = Some(links::NEEDS_A_MODEL.to_owned());
         } else {
             self.carry_out(action, cx);
@@ -64,13 +64,13 @@ impl HrwWindow {
             );
             return;
         }
-        if let Some(said) = links::carry_outside(&action, |name| self.specimen(name)) {
+        if let Some(said) = links::carry_outside(&action, |name| self.file_named(name)) {
             self.notice = said;
             return;
         }
         let slug = |view: SubView| view.slug().to_owned();
         match action {
-            HrwLink::LoadSpecimen(name) => {
+            HrwLink::LoadModel(name) => {
                 self.open_by_name(name, cx);
             }
             HrwLink::LoadAndSwitch(name, stage, view) => {
@@ -121,19 +121,19 @@ impl HrwWindow {
         }
     }
 
-    /// The file of a specimen, by its model's name. Looks at the folder each time, so one
+    /// The file of a model, by its model's name. Looks at the folder each time, so one
     /// written a moment ago is found.
-    fn specimen(&self, name: &str) -> Option<PathBuf> {
-        let found = Specimens::scan(SPECIMEN_DIR);
+    fn file_named(&self, name: &str) -> Option<PathBuf> {
+        let found = ModelFiles::scan(TEST_MODEL_DIR);
         found.find(name).map(std::path::Path::to_owned)
     }
 
     /// Open the model a link names, and say whether there is one.
     fn open_by_name(&mut self, name: String, cx: &mut Context<Self>) -> bool {
-        let found = Specimens::scan(SPECIMEN_DIR);
+        let found = ModelFiles::scan(TEST_MODEL_DIR);
         let asked = match found.find(&name) {
             Some(file) => Asked::File(file.to_owned()),
-            // A qualified name has dots, and a specimen's has none.
+            // A qualified name has dots, and a model's has none.
             None if name.contains('.') => Asked::Library(name.clone()),
             None => {
                 self.notice = Some(links::no_such_model(&name));

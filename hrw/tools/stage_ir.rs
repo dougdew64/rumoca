@@ -5,8 +5,8 @@
 //! ```
 //!
 //! Writes `<out-dir>/<stem>.<stage>.json` for each stage that produced IR, so an
-//! arbitrary `.mo` — including a scratch specimen written minutes ago — can be
-//! disassembled the way a corpus specimen can.
+//! arbitrary `.mo` — including a scratch model written minutes ago — can be
+//! disassembled the way a corpus test model can.
 //!
 //! # Why this exists when `gen_trace` already writes stage IR
 //!
@@ -20,7 +20,7 @@
 //!
 //! | tool | question | scope |
 //! |---|---|---|
-//! | `gen_trace` | what is this specimen's committed IR? | the corpus, written to the notebook |
+//! | `gen_trace` | what is this test model's committed IR? | the corpus, written to the notebook |
 //! | `stage_outcomes` | which phase flagged this, and what did it say? | any path, notes only |
 //! | `stage_ir` (here) | what does that phase's IR actually contain? | any path, full JSON |
 //!
@@ -46,7 +46,7 @@
 //! and fidelity suite already do on a fixed corpus. This is for models in no corpus.
 use std::path::PathBuf;
 
-use hrw::worker::{FromWorker, StageKind, compile_specimen};
+use hrw::worker::{FromWorker, StageKind, compile_file};
 
 fn main() {
     let mut args = std::env::args().skip(1);
@@ -67,7 +67,7 @@ fn main() {
             .file_stem()
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_else(|| "unknown".to_owned());
-        match compile_specimen(&path, hrw::msl_roots()) {
+        match compile_file(&path, hrw::msl_roots()) {
             Ok(FromWorker::Compiled { stages, .. }) => {
                 // **Every stage, not a chosen pair.** The first version dumped only the two
                 // the hour's question needed, which is exactly the shape that makes a tool

@@ -596,7 +596,7 @@ mod tests {
     /// **This has now happened three times.** On 2026-07-31 a misplaced
     /// `#[cfg(test)]` let two helpers compile into `--bin hrw` and broke Doug's
     /// debugger launch. On 2026-08-01 it silently disabled
-    /// `a_broken_specimen_does_not_poison_the_next_compile` — the regression
+    /// `a_broken_test_model_does_not_poison_the_next_compile` — the regression
     /// guard for upstream issue 1 — twice in one session, by the same author
     /// making the same edit.
     ///
@@ -1359,7 +1359,7 @@ mod tests {
     /// occurrences count. When in doubt this reports "still absent", which lets the
     /// claim stand.
     fn symbol_is_defined(symbol: &str) -> bool {
-        // `App::scratch_specimens` -> `scratch_specimens`; a bare name is used as is.
+        // `App::scratch_models` -> `scratch_models`; a bare name is used as is.
         let leaf = symbol.rsplit("::").next().unwrap_or(symbol).trim();
         if leaf.is_empty() {
             return false;
@@ -2280,7 +2280,7 @@ mod tests {
     #[test]
     fn the_pendulum_constraint_row_is_empty_and_strands_lambda() {
         let crate::worker::FromWorker::Compiled { stages, .. } =
-            crate::worker::test_msl::compile_specimen_shared("CartesianPendulum")
+            crate::worker::test_msl::compile_test_model_shared("CartesianPendulum")
         else {
             panic!("expected Compiled");
         };
@@ -2365,7 +2365,7 @@ mod tests {
             equation_sheet,
             stages,
             ..
-        } = crate::worker::test_msl::compile_specimen_shared("RcCircuit")
+        } = crate::worker::test_msl::compile_test_model_shared("RcCircuit")
         else {
             panic!("expected Compiled");
         };
@@ -2530,14 +2530,14 @@ mod tests {
 
     /// **A live compile of a COUPLED model publishes no equation it cannot identify.**
     ///
-    /// # Why a second specimen, and why this one
+    /// # Why a second test model, and why this one
     ///
     /// The test above runs on `RcCircuit`, whose `coupled_block_count` is **0**. Every
     /// one of its 23 blocks is scalar, so the assertions covering `blocks[].ids` and
     /// the tearing report were code that **never executed** — asserted, and vacuous.
     /// Doug, 2026-08-15: *"Do we have an evidence-based reason to conclude that we have
     /// fixed all id bugs?"* For the coupled path the answer was no, and the reason was
-    /// not a missing check but a specimen that could not reach it.
+    /// not a missing check but a test model that could not reach it.
     ///
     /// `TwoLoops` has two coupled blocks, each with a tearing report — the only shape
     /// that reaches `residual_equations` and `causal_sequence`, which were **unidentified
@@ -2553,8 +2553,8 @@ mod tests {
     ///
     /// The committed-trace counterpart is
     /// `crate::tests_equation_identity::every_committed_trace_identifies_every_equation_it_names`,
-    /// which is fast and covers every specimen. This one guards against the traces going
-    /// stale relative to the writers — which they had, for seven specimens.
+    /// which is fast and covers every test model. This one guards against the traces going
+    /// stale relative to the writers — which they had, for seven test models.
     #[cfg_attr(
         not(feature = "slow-tests"),
         ignore = "compile-heavy; run with --features slow-tests"
@@ -2562,7 +2562,7 @@ mod tests {
     #[test]
     fn a_coupled_model_identifies_every_equation_it_publishes() {
         let crate::worker::FromWorker::Compiled { stages, .. } =
-            crate::worker::test_msl::compile_specimen_shared("TwoLoops")
+            crate::worker::test_msl::compile_test_model_shared("TwoLoops")
         else {
             panic!("expected Compiled");
         };
@@ -2762,19 +2762,19 @@ mod tests {
         );
     }
 
-    /// **Every structural feature a checker depends on is exhibited by some specimen,
+    /// **Every structural feature a checker depends on is exhibited by some test model,
     /// and this names which.**
     ///
     /// # The failure this exists to stop, which happened three times
     ///
-    /// A check can only exercise what its specimen contains. When the corpus lacks a
+    /// A check can only exercise what its test model contains. When the corpus lacks a
     /// feature, an assertion about that feature **runs zero times and reports
     /// success** — indistinguishable from coverage in every report anyone reads.
     ///
-    /// Measured 2026-08-16, and the shape was stark: the ten specimens with
+    /// Measured 2026-08-16, and the shape was stark: the ten test models with
     /// derivative equations had **zero** coupled blocks, and the four with coupled
     /// blocks had **zero** derivative equations. No model had both. So a check needing
-    /// both found one absent whichever specimen it chose. It cost:
+    /// both found one absent whichever test model it chose. It cost:
     ///
     /// - the coupled-block branch of `an_equation_id_names_the_same_equation_in_every_pane`,
     ///   asserted on `RcCircuit` (0 coupled blocks) and never executed;
@@ -2788,12 +2788,12 @@ mod tests {
     ///
     /// # What this checks, and what it deliberately does not
     ///
-    /// For each feature: at least one specimen exhibits it, **and the specimen is
+    /// For each feature: at least one test model exhibits it, **and the test model is
     /// named in the failure message**, so the next person writing a check knows where
     /// to point rather than discovering the gap by writing a test that passes.
     ///
     /// It does **not** assert exact counts. Counts are the notebook's job and change
-    /// whenever a specimen is edited; this asserts only that the *capability* exists,
+    /// whenever a test model is edited; this asserts only that the *capability* exists,
     /// which is the property a check author needs.
     ///
     /// Fast — reads committed traces, compiles nothing.
@@ -2817,7 +2817,7 @@ mod tests {
             both: Vec::new(),
             failures: Vec::new(),
         };
-        let mut specimens = 0usize;
+        let mut test_models = 0usize;
 
         for entry in std::fs::read_dir(&notebook)
             .expect("the notebook exists")
@@ -2826,7 +2826,7 @@ mod tests {
             let name = entry.file_name().to_string_lossy().to_string();
             let dir = entry.path();
 
-            // A specimen that fails to compile is a feature too — `#46` is built on
+            // A test model that fails to compile is a feature too — `#46` is built on
             // them, and F10's absence clause has nothing to act on without one.
             if let Ok(m) = std::fs::read_to_string(dir.join("trace/manifest.json"))
                 && let Ok(v) = serde_json::from_str::<serde_json::Value>(&m)
@@ -2843,7 +2843,7 @@ mod tests {
             let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) else {
                 continue;
             };
-            specimens += 1;
+            test_models += 1;
 
             let ders = v["incidence"]["rows"].as_array().map_or(0, |rows| {
                 rows.iter()
@@ -2876,12 +2876,12 @@ mod tests {
         }
 
         assert!(
-            specimens >= 15,
-            "only {specimens} specimens had a structural trace; the notebook shrank or \
+            test_models >= 15,
+            "only {test_models} test models had a structural trace; the notebook shrank or \
              the trace shape changed, and this check is inspecting almost nothing",
         );
 
-        // (feature, specimens exhibiting it, why a checker needs it)
+        // (feature, test models exhibiting it, why a checker needs it)
         let required: [(&str, &Vec<String>, &str); 5] = [
             (
                 "a derivative equation",
@@ -2914,8 +2914,8 @@ mod tests {
         ];
 
         let mut missing: Vec<String> = Vec::new();
-        for (feature, specimens, why) in required {
-            if specimens.is_empty() {
+        for (feature, test_models, why) in required {
+            if test_models.is_empty() {
                 missing.push(format!("{feature} \u{2014} needed for: {why}"));
             }
         }
@@ -2928,9 +2928,9 @@ mod tests {
         );
 
         // Printed, not asserted: the map is for whoever writes the next check.
-        println!("corpus feature map ({specimens} specimens with a structural trace):");
-        for (feature, specimens, _) in required {
-            println!("  {feature}: {}", specimens.join(", "));
+        println!("corpus feature map ({test_models} test models with a structural trace):");
+        for (feature, test_models, _) in required {
+            println!("  {feature}: {}", test_models.join(", "));
         }
         println!("  a failing stage: {}", seen.failures.join(", "));
     }

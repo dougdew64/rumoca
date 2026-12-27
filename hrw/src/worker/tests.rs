@@ -20,7 +20,7 @@ use super::*;
 fn resolves_def_ids_against_msl() {
     let FromWorker::Compiled {
         def_index, stages, ..
-    } = compile_specimen_shared("RotationalInertia")
+    } = compile_test_model_shared("RotationalInertia")
     else {
         panic!("expected Compiled");
     };
@@ -47,7 +47,7 @@ fn resolves_def_ids_against_msl() {
     }
 }
 
-/// Navigation: after compiling the specimen, opening a class the model
+/// Navigation: after compiling the test model, opening a class the model
 /// points at (the MSL `Inertia`) returns its IR and its own DefId index.
 #[test]
 #[cfg_attr(
@@ -59,7 +59,7 @@ fn open_def_extracts_a_navigated_class() {
     let result = {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
         let path = Path::new(crate::manifest_path!("test-models", "RotationalInertia.mo"));
-        w.compile(path, &|_: FromWorker| {}); // register the specimen document
+        w.compile(path, &|_: FromWorker| {}); // register the test model document
         let FromWorker::DefTree { result, .. } = w.open_def(name) else {
             panic!("expected DefTree");
         };
@@ -75,7 +75,7 @@ fn open_def_extracts_a_navigated_class() {
     );
 }
 
-/// The drivetrain specimen compiles through the whole pipeline (it
+/// The drivetrain test model compiles through the whole pipeline (it
 /// crosses electrical → rotational → translational, so this exercises
 /// connector expansion / flow-sum generation across domains).
 #[test]
@@ -84,7 +84,7 @@ fn open_def_extracts_a_navigated_class() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn drivetrain_compiles_through_flatten() {
-    let FromWorker::Compiled { model, stages, .. } = compile_specimen_shared("Drivetrain") else {
+    let FromWorker::Compiled { model, stages, .. } = compile_test_model_shared("Drivetrain") else {
         panic!("expected Compiled");
     };
     assert_eq!(model.as_deref(), Some("Drivetrain"));
@@ -102,7 +102,7 @@ fn drivetrain_compiles_through_flatten() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn structural_report_for_rotational_inertia() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("RotationalInertia") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("RotationalInertia") else {
         panic!("expected Compiled");
     };
     let v = stages.structural.value.expect("structural report");
@@ -122,9 +122,9 @@ fn structural_report_for_rotational_inertia() {
     );
 }
 
-/// The proportional-loop specimen closes an algebraic feedback loop, so
+/// The proportional-loop test model closes an algebraic feedback loop, so
 /// structural analysis MUST report a coupled block (a simultaneous algebraic
-/// SCC) — the case the BLT spy-plot draws as a box. This is the specimen's
+/// SCC) — the case the BLT spy-plot draws as a box. This is the test model's
 /// whole reason for existing, so guard it.
 #[test]
 #[cfg_attr(
@@ -132,7 +132,7 @@ fn structural_report_for_rotational_inertia() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn proportional_loop_has_a_coupled_block() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("ProportionalLoop") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("ProportionalLoop") else {
         panic!("expected Compiled");
     };
     let v = stages
@@ -161,7 +161,7 @@ fn proportional_loop_has_a_coupled_block() {
 /// Compile a `test-models/<name>.mo` against the MSL and return its structural
 /// report JSON — shared by the block-structure guards below.
 fn structural_report_for(name: &str) -> serde_json::Value {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared(name) else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared(name) else {
         panic!("expected Compiled");
     };
     stages.structural.value.unwrap_or_else(|| {
@@ -247,7 +247,7 @@ fn nonlinear_loop_has_a_coupled_block() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn capacitor_loop_is_singular_and_one_direct_demotion_sorts_it() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("CapacitorLoop") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("CapacitorLoop") else {
         panic!("expected Compiled");
     };
     assert!(
@@ -326,7 +326,7 @@ fn capacitor_loop_is_singular_and_one_direct_demotion_sorts_it() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn rc_circuits_only_initial_value_is_a_guess() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("RcCircuit") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("RcCircuit") else {
         panic!("expected Compiled");
     };
     let v = stages
@@ -371,7 +371,7 @@ fn rc_circuits_only_initial_value_is_a_guess() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn over_init_rc_is_answered_at_the_initialization_instant() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("OverInitRc") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("OverInitRc") else {
         panic!("expected Compiled");
     };
     let init = &stages.initialization;
@@ -389,7 +389,7 @@ fn over_init_rc_is_answered_at_the_initialization_instant() {
     );
 
     // `SimData` has no `Debug`, so the error is unwrapped by hand.
-    let Err(refusal) = simulate_specimen(
+    let Err(refusal) = simulate_file(
         Path::new(crate::manifest_path!("test-models", "OverInitRc.mo")),
         "OverInitRc",
         1.0,
@@ -471,10 +471,10 @@ fn single_inertia_simulates_to_a_correct_trajectory() {
 /// it was not on `worker::AWAITING_REMODEL`, so neither roster test could see it. **Doug
 /// found it by asking what the rebase had cost.**
 ///
-/// The account below predicted *"when this passes, 13 of 18 frozen specimens are expected
+/// The account below predicted *"when this passes, 13 of 18 frozen test models are expected
 /// to come back to life with it, and that is the signal to re-measure the corpus rather
 /// than trust this single assertion."* The corpus was re-measured the same day: **18 of
-/// 28 specimens simulate and 13 of the 14 with states have moving states**, the one
+/// 28 test models simulate and 13 of the 14 with states have moving states**, the one
 /// frozen survivor being `CapacitorLoop`, where a capacitor pinned across an ideal source
 /// correctly carries no current. The prediction held.
 ///
@@ -504,14 +504,14 @@ fn single_inertia_simulates_to_a_correct_trajectory() {
 /// already documents at its line 116, *"states are known"*: hold each state at its start
 /// value and drop the one equation per state that determines a derivative. Measured
 /// across the notebook, `algebraics == continuous_equations - states` holds for **19 of
-/// 19** specimens, so that formulation is square everywhere — but it changes what every
+/// 19** test models, so that formulation is square everywhere — but it changes what every
 /// simulation pane claims, so it is Doug's call and not a session's.
 ///
-/// # Why `RcCircuit` and not the specimen that started this
+/// # Why `RcCircuit` and not the test model that started this
 ///
-/// Doug asked for a specimen that plots well. The answer turned out to be that this one
+/// Doug asked for a test model that plots well. The answer turned out to be that this one
 /// already should. Four components, no attribute set anywhere, and the first model in
-/// every Modelica introduction — so when this passes, 13 of 18 frozen specimens are
+/// every Modelica introduction — so when this passes, 13 of 18 frozen test models are
 /// expected to come back to life with it, and *that* is the signal to re-measure the
 /// corpus rather than trust this single assertion.
 #[test]
@@ -520,18 +520,18 @@ fn single_inertia_simulates_to_a_correct_trajectory() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn rc_circuit_charges_its_capacitor() {
-    // **`simulate_specimen`, not the shared worker.** The first draft of this test
+    // **`simulate_file`, not the shared worker.** The first draft of this test
     // compiled through `shared_worker()` with the *cached* compile entry point and got a
     // different failure — a BDF stall at `t = 0.014` rather than the frozen trajectory —
     // which would have gone into the bug report as a second symptom it is not.
-    // `simulate_specimen` builds a fresh `WorkerState`, which is the condition
+    // `simulate_file` builds a fresh `WorkerState`, which is the condition
     // `gen_trace` and the running app both use, and its result matches the committed
     // notebook byte for byte.
-    let result = crate::worker::simulate_specimen(
+    let result = crate::worker::simulate_file(
         Path::new(crate::manifest_path!("test-models", "RcCircuit.mo")),
         "RcCircuit",
         // **2.0, the corpus baseline, and the horizon is load-bearing.** At `t_end = 1.0`
-        // — the value the specimen's own `experiment` annotation asks for — this model
+        // — the value the test model's own `experiment` annotation asks for — this model
         // does not merely freeze, it *fails*: `"BDF step: Step size is too small at time
         // = 0.014"`. Measured, not explained, and recorded in `docs/upstream-issues.md`
         // as a separate observation rather than folded into the frozen-trajectory report,
@@ -740,13 +740,13 @@ fn worker_simulate_runs_bouncing_ball() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn single_inertia_lowers_to_a_solve_model() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("SingleInertia") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("SingleInertia") else {
         panic!("expected Compiled");
     };
     let v = stages.solve_lowering.value.expect("SolveModel IR");
 
     // **Rewritten 2026-11-03 to stop being a duplicate.** It asserted the same two
-    // field names as `solve_lowering_ir_has_expected_fields`, on the same specimen —
+    // field names as `solve_lowering_ir_has_expected_fields`, on the same test model —
     // so the v0.10.0 rename broke both in the same way and neither said anything the
     // other did not. That test now covers the shape; this one covers the *content*
     // its name claims: SingleInertia, lowered.
@@ -811,7 +811,7 @@ fn bouncing_ball_has_events_smooth_model_has_none() {
             .filter_map(|(_, x)| x.as_u64())
             .sum()
     };
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("BouncingBall") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("BouncingBall") else {
         panic!("expected Compiled");
     };
     let v = stages.events.value.expect("events IR");
@@ -839,7 +839,7 @@ fn bouncing_ball_has_events_smooth_model_has_none() {
     let FromWorker::Compiled {
         stages: smooth_stages,
         ..
-    } = compile_specimen_shared("SingleInertia")
+    } = compile_test_model_shared("SingleInertia")
     else {
         panic!("expected Compiled");
     };
@@ -909,13 +909,13 @@ fn a_memoised_source_root_parse_returns_the_same_documents() {
     );
 }
 
-/// **The session holds the current specimen's compile unit and nothing left over.**
+/// **The session holds the current model's compile unit and nothing left over.**
 ///
-/// `register_specimen` drops the previous specimen and its siblings before
+/// `register_file` drops the previous opened file and its siblings before
 /// registering the next, so the shared test session does not fill up with every
 /// folder the suite has touched. Two doc comments claimed the opposite until
 /// 2026-08-21, and nothing could notice, because the claim was prose. Since
-/// 2026-12-22 a specimen brings its folder (Rumoca's compile unit), so the claim is
+/// 2026-12-22 an opened file brings its folder (Rumoca's compile unit), so the claim is
 /// "this folder's files, and no other folder's", checked against the session itself.
 ///
 /// **Uses a bare `WorkerState` with no libraries loaded**, so it is cheap: the
@@ -923,7 +923,7 @@ fn a_memoised_source_root_parse_returns_the_same_documents() {
 #[test]
 fn the_session_holds_only_the_current_compile_unit() {
     let mut w = WorkerState::new();
-    let specimens = PathBuf::from(crate::manifest_path!("test-models"));
+    let test_models = PathBuf::from(crate::manifest_path!("test-models"));
     let other = std::env::temp_dir().join(format!("hrw-unit-switch-{}", std::process::id()));
     std::fs::create_dir_all(&other).unwrap();
     std::fs::write(
@@ -931,7 +931,7 @@ fn the_session_holds_only_the_current_compile_unit() {
         "model Lone Real x(start = 1); equation der(x) = -x; end Lone;",
     )
     .unwrap();
-    let folder_mo_count = std::fs::read_dir(&specimens)
+    let folder_mo_count = std::fs::read_dir(&test_models)
         .unwrap()
         .filter(|e| {
             e.as_ref()
@@ -957,14 +957,14 @@ fn the_session_holds_only_the_current_compile_unit() {
             .count()
     };
 
-    // Two MSL-free specimens, then another folder, then back.
+    // Two MSL-free test models, then another folder, then back.
     for name in ["SingleInertia", "BouncingBall"] {
-        let _ = w.compile(&specimens.join(format!("{name}.mo")), &|_: FromWorker| {});
+        let _ = w.compile(&test_models.join(format!("{name}.mo")), &|_: FromWorker| {});
         let held = held_uris(&w);
         assert_eq!(
-            in_folder(&held, &specimens),
+            in_folder(&held, &test_models),
             folder_mo_count,
-            "after {name} the session should hold the specimens folder's {folder_mo_count} files: {held:?}"
+            "after {name} the session should hold the test models folder's {folder_mo_count} files: {held:?}"
         );
         assert!(
             held.iter().any(|u| u.ends_with(&format!("{name}.mo"))),
@@ -974,12 +974,12 @@ fn the_session_holds_only_the_current_compile_unit() {
     let _ = w.compile(&other.join("Lone.mo"), &|_: FromWorker| {});
     let held = held_uris(&w);
     assert_eq!(
-        in_folder(&held, &specimens),
+        in_folder(&held, &test_models),
         0,
-        "the specimens folder outlived the switch to another folder: {held:?}"
+        "the test models folder outlived the switch to another folder: {held:?}"
     );
     assert_eq!(in_folder(&held, &other), 1, "{held:?}");
-    let _ = w.compile(&specimens.join("BouncingBall.mo"), &|_: FromWorker| {});
+    let _ = w.compile(&test_models.join("BouncingBall.mo"), &|_: FromWorker| {});
     assert_eq!(
         in_folder(&held_uris(&w), &other),
         0,
@@ -1437,7 +1437,7 @@ fn editing_a_file_changes_its_source_root_fingerprint() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn drivetrain_index_reduction_stage_recovers_singular() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("Drivetrain") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("Drivetrain") else {
         panic!("expected Compiled");
     };
     assert_eq!(
@@ -1496,7 +1496,7 @@ fn drivetrain_index_reduction_stage_recovers_singular() {
         search.iter().any(|r| r["kind"] == "selected"),
         "recovery means at least one candidate was selected",
     );
-    // Both lanes are exercised here, which is why this is the richest specimen.
+    // Both lanes are exercised here, which is why this is the richest test model.
     assert_eq!(
         v["lanes"],
         serde_json::json!(["direct", "holonomic"]),
@@ -1510,7 +1510,7 @@ fn drivetrain_index_reduction_stage_recovers_singular() {
 /// back-link did until 2026-12-09, names an owner that does not exist.
 #[test]
 fn a_structural_row_carries_its_owner_not_its_number() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("ArrayFamily") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("ArrayFamily") else {
         panic!("expected Compiled");
     };
     let structural = stages.structural.value.as_ref().expect("structural");
@@ -1535,7 +1535,7 @@ fn a_structural_row_carries_its_owner_not_its_number() {
 /// the prepared system did.
 #[test]
 fn a_structural_row_a_family_owns_carries_the_familys_text() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("ArrayFamily") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("ArrayFamily") else {
         panic!("expected Compiled");
     };
     let structural = stages.structural.value.as_ref().expect("structural");
@@ -1562,7 +1562,7 @@ fn a_structural_row_a_family_owns_carries_the_familys_text() {
 /// (12x12 for a 13x13 matching), silently. Read from the real compile.
 #[test]
 fn the_prepared_systems_family_rows_read_whole() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("CartesianPendulum") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("CartesianPendulum") else {
         panic!("expected Compiled");
     };
     let after = stages
@@ -1595,7 +1595,7 @@ fn the_prepared_systems_family_rows_read_whole() {
             .unwrap()
             .iter()
             .any(|b| b["kind"] == "structured_scalar"),
-        "the specimen still exercises a structured block",
+        "the test model still exercises a structured block",
     );
 
     let matrix = crate::incidence_view::IncidenceMatrix::from_report(&after).expect("matrix");
@@ -1673,7 +1673,7 @@ fn each_constructor_reaches_one_outcome_and_colour_is_unchanged() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn a_healthy_high_index_compile_has_no_failed_stage() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("Drivetrain") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("Drivetrain") else {
         panic!("expected Compiled");
     };
 
@@ -1713,7 +1713,7 @@ fn a_healthy_high_index_compile_has_no_failed_stage() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn singular_structural_carries_summary_data() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("Drivetrain") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("Drivetrain") else {
         panic!("expected Compiled");
     };
     let v = stages
@@ -1754,7 +1754,7 @@ fn singular_structural_carries_summary_data() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn drivetrain_index_reduction_has_before_report() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("Drivetrain") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("Drivetrain") else {
         panic!("expected Compiled");
     };
     let v = stages
@@ -1809,7 +1809,7 @@ fn drivetrain_index_reduction_has_before_report() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn drivetrain_before_report_parseable_as_incidence() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("Drivetrain") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("Drivetrain") else {
         panic!("expected Compiled");
     };
     let v = stages
@@ -1857,7 +1857,7 @@ fn drivetrain_before_report_parseable_as_incidence() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn single_inertia_index_reduction_note_says_index_1() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("SingleInertia") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("SingleInertia") else {
         panic!("expected Compiled");
     };
     let note = stages.index_reduction.note.as_deref().unwrap_or("");
@@ -1890,7 +1890,7 @@ fn single_inertia_index_reduction_note_says_index_1() {
 /// it, `reduction_success_note` could label every admitted system "index-1" and both
 /// halves of the distinction would still pass one test each.
 ///
-/// `StabilizedPendulum` is the specimen: **zero reduction rounds**, so a round-count
+/// `StabilizedPendulum` is the test model: **zero reduction rounds**, so a round-count
 /// test cannot tell it from `SingleInertia`, and yet its system is rebuilt —
 /// measured 1 algebraic and 5 equations before, **3 and 7 after**, with its 4 states
 /// unchanged. That is `derivative_aliases::normalize`, a `pub(super)` pass whose work
@@ -1902,7 +1902,8 @@ fn single_inertia_index_reduction_note_says_index_1() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn a_normalized_system_is_not_called_index_1() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("StabilizedPendulum") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("StabilizedPendulum")
+    else {
         panic!("expected Compiled");
     };
     let note = stages.index_reduction.note.as_deref().unwrap_or("");
@@ -1912,7 +1913,10 @@ fn a_normalized_system_is_not_called_index_1() {
         .as_ref()
         .expect("StabilizedPendulum is admitted");
 
-    assert_eq!(v["rounds"], 0, "no reduction round runs for this specimen");
+    assert_eq!(
+        v["rounds"], 0,
+        "no reduction round runs for this test model"
+    );
     assert_eq!(
         v["outcome"]["kind"], "sorted",
         "normalization rebuilt it, so the stop is Sorted and not Borrowed: {}",
@@ -1958,13 +1962,13 @@ fn a_normalized_system_is_not_called_index_1() {
 /// an `Attempt` whose outcome serializes to `{}` would all leave a pane that renders
 /// without complaint and shows a shorter search than happened.
 ///
-/// # Why it sweeps the corpus instead of asserting on one specimen
+/// # Why it sweeps the corpus instead of asserting on one test model
 ///
-/// **No single specimen produces every record kind.** Measured 2026-11-04:
+/// **No single test model produces every record kind.** Measured 2026-11-04:
 /// `Drivetrain` is the only one that reaches both lanes *and* records a `held`
 /// attempt; `CapacitorLoop` is the only `selected` with a null `residue_after`;
 /// `CartesianPendulum` is the only run with `candidates` and no `attempt`;
-/// `SingleInertia` produces exactly one record, a `stopped`. A one-specimen test
+/// `SingleInertia` produces exactly one record, a `stopped`. A one-test-model test
 /// would have silently covered a third of the arms.
 ///
 /// # The property that is really being defended
@@ -1982,8 +1986,8 @@ fn a_normalized_system_is_not_called_index_1() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn the_reduction_search_log_is_the_compiles_own_run() {
-    // One specimen per record kind that only it produces; see the doc comment.
-    let specimens = [
+    // One test model per record kind that only it produces; see the doc comment.
+    let test_models = [
         "Drivetrain",
         "CapacitorLoop",
         "CartesianPendulum",
@@ -1998,8 +2002,8 @@ fn the_reduction_search_log_is_the_compiles_own_run() {
     let mut located = 0usize;
     let mut checked = 0usize;
 
-    for name in specimens {
-        let FromWorker::Compiled { stages, .. } = compile_specimen_shared(name) else {
+    for name in test_models {
+        let FromWorker::Compiled { stages, .. } = compile_test_model_shared(name) else {
             panic!("expected Compiled for {name}");
         };
         let v = stages
@@ -2123,8 +2127,8 @@ fn the_reduction_search_log_is_the_compiles_own_run() {
 
     assert_eq!(
         checked,
-        specimens.len(),
-        "every specimen must have been read"
+        test_models.len(),
+        "every test model must have been read"
     );
     // **Coverage, stated as the thing that must be true.** Each of these was
     // measured; a missing one means an arm of the publisher is never exercised and
@@ -2132,7 +2136,7 @@ fn the_reduction_search_log_is_the_compiles_own_run() {
     for kind in ["round", "candidates", "attempt", "selected", "stopped"] {
         assert!(
             kinds_seen.contains(kind),
-            "no specimen produced a {kind:?} record, so that arm is untested: {kinds_seen:?}",
+            "no test model produced a {kind:?} record, so that arm is untested: {kinds_seen:?}",
         );
     }
     for outcome in ["sorted", "reduced", "held"] {
@@ -2164,27 +2168,27 @@ fn the_reduction_search_log_is_the_compiles_own_run() {
 ///
 /// Lives here rather than inline because both the `attempt` and `selected` arms need
 /// it, and the contract is the point: **an ordinal must stay an unnamed number.**
-fn identity_form(specimen: &str, identity: &serde_json::Value) -> String {
+fn identity_form(test_model: &str, identity: &serde_json::Value) -> String {
     let form = identity["form"]
         .as_str()
-        .unwrap_or_else(|| panic!("{specimen}: an identity names its form: {identity}"));
+        .unwrap_or_else(|| panic!("{test_model}: an identity names its form: {identity}"));
     // `declared_at` may legitimately be `null` — a span in no registered source
     // refuses rather than resolving against the wrong file — but the KEY must be
     // present, or the pane cannot tell "no location" from "not published".
     assert!(
         identity.get("declared_at").is_some(),
-        "{specimen}: an identity must carry declared_at, even as null: {identity}",
+        "{test_model}: an identity must carry declared_at, even as null: {identity}",
     );
     let ordinals: &[&str] = match form {
         "direct" | "derivative_definition" => &["state_ordinal", "rhs_ordinal"],
         "auxiliary_state" => &["state_ordinal", "variable_ordinal"],
         "holonomic" => &["owner_ordinal", "residual_ordinal"],
-        other => panic!("{specimen}: unknown identity form {other:?}"),
+        other => panic!("{test_model}: unknown identity form {other:?}"),
     };
     for key in ordinals {
         assert!(
             identity[*key].as_u64().is_some(),
-            "{specimen}: {form} identity must publish {key} as a number: {identity}",
+            "{test_model}: {form} identity must publish {key} as a number: {identity}",
         );
     }
     // **The negative half, and it is the one worth having.** Resolving an ordinal to
@@ -2194,7 +2198,7 @@ fn identity_form(specimen: &str, identity: &serde_json::Value) -> String {
     for forbidden in ["name", "variable", "state", "unknown"] {
         assert!(
             identity.get(forbidden).is_none(),
-            "{specimen}: an identity must not resolve its arena-local ordinals to a \
+            "{test_model}: an identity must not resolve its arena-local ordinals to a \
              name \u{2014} found {forbidden:?} in {identity}",
         );
     }
@@ -2232,7 +2236,7 @@ fn initialization_has_a_plan_exactly_when_solve_lowering_lowered() {
         "RcCircuit",
         "TwiceDefined",
     ] {
-        let FromWorker::Compiled { stages, .. } = compile_specimen_shared(name) else {
+        let FromWorker::Compiled { stages, .. } = compile_test_model_shared(name) else {
             panic!("expected Compiled for {name}");
         };
         let lowered = stages.solve_lowering.outcome != Outcome::Failed;
@@ -2260,19 +2264,19 @@ fn initialization_has_a_plan_exactly_when_solve_lowering_lowered() {
             not_lowered_seen += 1;
         }
     }
-    assert!(lowered_seen > 0, "no lowered specimen was examined");
+    assert!(lowered_seen > 0, "no lowered test model was examined");
     assert!(
         not_lowered_seen > 0,
-        "no specimen that fails to lower was examined"
+        "no test model that fails to lower was examined"
     );
     assert!(
         refused_but_lowered > 0,
-        "no specimen showed the reducer refusing a system that still lowered \
+        "no test model showed the reducer refusing a system that still lowered \
          \u{2014} CartesianPendulum is that case"
     );
 }
 
-/// A scratch specimen compiles like any other (ideas #42).
+/// A scratch model compiles like any other (ideas #42).
 ///
 /// The listing and marking are tested in `app`; this is the half that matters for
 /// answering a question — Claude writes a probe mid-conversation and it goes
@@ -2282,12 +2286,12 @@ fn initialization_has_a_plan_exactly_when_solve_lowering_lowered() {
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn a_scratch_specimen_compiles_end_to_end() {
+fn a_scratch_test_model_compiles_end_to_end() {
     // Establishes its own precondition — it used to skip when no probe happened to
     // be on disk, so in a clean checkout it compiled nothing and reported success.
     // The source is shared with the other two scratch tests because the `n_states`
     // assertion below is a property of *that* model.
-    let probe_file = crate::test_support::ScratchSpecimen::probe();
+    let probe_file = crate::test_support::ScratchModel::probe();
     let path = probe_file.path().to_path_buf();
     let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
     let FromWorker::Compiled {
@@ -2299,7 +2303,7 @@ fn a_scratch_specimen_compiles_end_to_end() {
     assert_eq!(model.as_deref(), Some("ScratchProbe"));
     assert!(
         stages.solve_lowering.value.is_some() && !stages.solve_lowering.note_is_error(),
-        "a scratch probe reaches the end of the pipeline like any specimen",
+        "a scratch probe reaches the end of the pipeline like any test model",
     );
 
     // And its IR is real: one state, from `tau * der(x) = -x`.
@@ -2323,7 +2327,7 @@ fn a_scratch_specimen_compiles_end_to_end() {
 ///
 /// Deliberately picks a model nested deep inside a **multi-class** file:
 /// `CriticalDamping` sits at lines 1498-1620 of `Blocks/Continuous.mo`. The
-/// specimen path infers the model from the file (until 2026-12-25 it took the
+/// test model path infers the model from the file (until 2026-12-25 it took the
 /// first class), which would not compile the model asked for here — so this is the case
 /// that proves the by-name path is not the file path in disguise.
 #[test]
@@ -2416,14 +2420,14 @@ fn an_unknown_qualified_name_is_refused() {
 /// The by-name path deliberately does not register the document — it is
 /// already in a durable source root. If it did, the session would hold the
 /// file twice and a later removal would evict part of the library. This
-/// checks the observable consequence: a specimen compiled afterwards is
+/// checks the observable consequence: a test model compiled afterwards is
 /// unaffected.
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn a_library_compile_leaves_the_session_usable_for_specimens() {
+fn a_library_compile_leaves_the_session_usable_for_test_models() {
     let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
     let before = w.session.document_uris().len();
     let _ = w.compile_model_by_name("Modelica.Blocks.Continuous.CriticalDamping", &|_| {});
@@ -2433,7 +2437,7 @@ fn a_library_compile_leaves_the_session_usable_for_specimens() {
         "a library compile must not add or remove documents"
     );
 
-    // And a specimen still compiles against the same session.
+    // And a test model still compiles against the same session.
     let path = PathBuf::from(format!(
         "{}/test-models/ProportionalLoop.mo",
         env!("CARGO_MANIFEST_DIR"),
@@ -2443,7 +2447,7 @@ fn a_library_compile_leaves_the_session_usable_for_specimens() {
     };
     assert!(
         dae.is_some(),
-        "a specimen must still compile after a library model did"
+        "a test model must still compile after a library model did"
     );
 }
 
@@ -2452,7 +2456,7 @@ fn a_library_compile_leaves_the_session_usable_for_specimens() {
 // **`fidelity::MODELS` is the sole corpus list now**, and its own doc said it
 // was "deliberately the same list F1 uses, so a model added for one check is
 // covered by all of them" — which was true of two lists and is now true of
-// one. A specimen added for any check belongs there.
+// one. A test model added for any check belongs there.
 
 // **Eight tests are retired here, and each lost its subject rather than its
 // value.** Recorded together because the pattern matters more than any one of
@@ -2536,7 +2540,7 @@ fn a_library_compile_leaves_the_session_usable_for_specimens() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn a_resolve_failure_names_the_reference_and_its_line() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("UndefinedRef") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("UndefinedRef") else {
         panic!("expected Compiled");
     };
     let err = stages
@@ -2597,7 +2601,7 @@ fn a_resolve_failure_names_the_reference_and_its_line() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn a_typecheck_failure_names_its_line() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("DimensionMismatch") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("DimensionMismatch") else {
         panic!("expected Compiled");
     };
     let err = stages
@@ -3092,9 +3096,9 @@ fn hrw_reparse_of_a_library_file_matches_the_sessions_own_ast() {
     );
 }
 
-/// A **specimen** compile carries no library source, and must not.
+/// A **test model** compile carries no library source, and must not.
 ///
-/// The pane reads a specimen from its own path so live edits show; seeding the
+/// The pane reads a test model from its own path so live edits show; seeding the
 /// cache from the compile would silently freeze the text at whatever was last
 /// compiled, and an edited file that keeps rendering its old contents is a far
 /// worse failure than the one being fixed.
@@ -3103,20 +3107,20 @@ fn hrw_reparse_of_a_library_file_matches_the_sessions_own_ast() {
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn a_specimen_compile_carries_no_library_source() {
-    let FromWorker::Compiled { library_source, .. } = compile_specimen_shared("RcCircuit") else {
+fn a_test_model_compile_carries_no_library_source() {
+    let FromWorker::Compiled { library_source, .. } = compile_test_model_shared("RcCircuit") else {
         panic!("expected Compiled");
     };
     assert!(
         library_source.is_none(),
-        "a specimen\u{2019}s pane must keep reading from disk, or edits stop showing",
+        "a test model\u{2019}s pane must keep reading from disk, or edits stop showing",
     );
 }
 
-/// **A broken specimen must not poison the next compile.**
+/// **A broken test model must not poison the next compile.**
 ///
 /// Found 2026-07-29 by auditing the front-end failure payloads. Name resolution runs
-/// over the *whole session*, not just the requested model, and a specimen that failed
+/// over the *whole session*, not just the requested model, and a test model that failed
 /// to resolve leaves errors in the session's resolved-state cache. So loading a broken
 /// model and then a good one made the good one report **the other file's error** --
 /// which would have Claude diagnosing the wrong model entirely, the priority-1
@@ -3126,7 +3130,7 @@ fn a_specimen_compile_carries_no_library_source() {
 /// `remove_document` (`upstream-issues.md` #1) and mitigated by rebuilding the session.
 /// Both were wrong: HRW was not removing the previous document at all. The removal
 /// landed 2026-08-21, and the rebuild was withdrawn 2026-08-26 — see
-/// `WorkerState::last_specimen_uri`. This test passed under the mitigation *and* the
+/// `WorkerState::last_file_uri`. This test passed under the mitigation *and* the
 /// fix, which is how the wrong one ran for five days. *(The paragraph here still
 /// described the rebuild as the mitigation until the 2026-11-07 sweep.)*
 ///
@@ -3137,7 +3141,7 @@ fn a_specimen_compile_carries_no_library_source() {
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn a_broken_specimen_does_not_poison_the_next_compile() {
+fn a_broken_test_model_does_not_poison_the_next_compile() {
     let mut w = WorkerState::new();
     w.load_libraries(msl_roots()).expect("load MSL");
     let dir = format!("{}/test-models", env!("CARGO_MANIFEST_DIR"));
@@ -3159,11 +3163,11 @@ fn a_broken_specimen_does_not_poison_the_next_compile() {
     assert!(failed, "UndefinedRef references an undeclared name");
     assert!(note.contains("missingGain"), "and says which one: {note}");
 
-    // The moment of truth: the same good specimen, compiled after the broken one.
+    // The moment of truth: the same good test model, compiled after the broken one.
     let (failed, note) = resolve_note(&mut w, "CapacitorLoop");
     assert!(
         !failed,
-        "a good model must not inherit the previous specimen's failure: {note}",
+        "a good model must not inherit the previous test model's failure: {note}",
     );
     assert!(
         !note.contains("missingGain"),
@@ -3175,7 +3179,7 @@ fn a_broken_specimen_does_not_poison_the_next_compile() {
 /// A memoised compile equals a fresh one, stage for stage.
 ///
 /// **This is the price of `docs/ideas.md` #48, paid deliberately.** Memoising
-/// specimens took the full suite from 375s to about 100s, but it *weakens* the
+/// test models took the full suite from 375s to about 100s, but it *weakens* the
 /// suite: before, the second test to ask for `Drivetrain` re-verified that
 /// compiling it produced the same thing. Now it gets a copy of the first answer,
 /// so nothing checks reproducibility, and a compiler that had become
@@ -3193,24 +3197,24 @@ fn a_broken_specimen_does_not_poison_the_next_compile() {
 /// what the session has already done. That difference is a property of the
 /// session, not non-determinism, so the comparison could never have been stable.
 ///
-/// **This used to say the shared session "accumulates every specimen the suite
+/// **This used to say the shared session "accumulates every test model the suite
 /// has touched", and that is not the mechanism** *(corrected 2026-08-21)*. The
-/// session holds at most one specimen document — `compile_target` removes the
+/// session holds at most one test model document — `compile_target` removes the
 /// previous one — so the carried-over state is the session's *resolved* state,
 /// not a pile of documents. **Which part of it produces the difference is not
 /// established here**; the observation that it differs is what this test is
 /// built on, and that is unchanged.
 /// Compiling twice in a row holds the session constant and isolates the property
 /// actually at issue. *(The session-dependence itself was closed on 2026-12-17, when
-/// the session came to hold one specimen at a time; it was adjacent to upstream issue 1.)*
+/// the session came to hold one test model at a time; it was adjacent to upstream issue 1.)*
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn compiling_a_specimen_twice_is_reproducible() {
-    let memoised = compile_specimen_uncached("Drivetrain");
-    let fresh = compile_specimen_uncached("Drivetrain");
+fn compiling_a_test_model_twice_is_reproducible() {
+    let memoised = compile_test_model_uncached("Drivetrain");
+    let fresh = compile_test_model_uncached("Drivetrain");
 
     let (
         FromWorker::Compiled {
@@ -3280,7 +3284,7 @@ fn compiling_a_specimen_twice_is_reproducible() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn an_unbalanced_model_reports_its_balance() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("UnbalancedShaft") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("UnbalancedShaft") else {
         panic!("expected Compiled");
     };
 
@@ -3334,7 +3338,7 @@ fn an_unbalanced_model_reports_its_balance() {
 
     // **And the stage before it must no longer claim the failure.** One pipeline
     // stop, one stage reporting it — the invariant
-    // `the_corpus_outcome_matrix_is_unchanged` now holds for every specimen.
+    // `the_corpus_outcome_matrix_is_unchanged` now holds for every test model.
     assert!(
         !stages.flatten.note_is_error(),
         "flatten did not fail \u{2014} reaching ToDae requires it to have succeeded",
@@ -3367,7 +3371,7 @@ fn an_unbalanced_model_reports_its_balance() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn the_dae_stage_explains_its_own_absence() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("UnbalancedShaft") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("UnbalancedShaft") else {
         panic!("expected Compiled");
     };
 
@@ -3410,7 +3414,7 @@ fn the_dae_stage_explains_its_own_absence() {
         );
     }
 
-    // Non-vacuity: this specimen must actually fail where the test assumes.
+    // Non-vacuity: this test model must actually fail where the test assumes.
     assert!(
         stages
             .structural
@@ -3462,7 +3466,7 @@ fn the_balance_parse_is_absent_rather_than_wrong() {
 }
 
 /// A structural failure is reported **in terms of the source that declares the
-/// unknown** (ideas #45) — which is usually not the specimen.
+/// unknown** (ideas #45) — which is usually not the opened file.
 ///
 /// # This test used to assert the wrong answer, and passed
 ///
@@ -3470,7 +3474,7 @@ fn the_balance_parse_is_absent_rather_than_wrong() {
 /// 'line 9, `connect(src.n, gnd.p);`' is a diagnosis"*, and asserted exactly that
 /// pair. **Both halves were false.** `gnd.p.i` is not declared on line 9 of
 /// `CapacitorLoop.mo`; it is `flow SI.Current i` in the MSL's
-/// `Electrical/Analog/Interfaces/Pin.mo`, and HRW was slicing the specimen for a span
+/// `Electrical/Analog/Interfaces/Pin.mo`, and HRW was slicing the opened file for a span
 /// that belongs to a library file. `worker::span_location` records the measurement
 /// across the corpus.
 ///
@@ -3498,7 +3502,7 @@ fn the_balance_parse_is_absent_rather_than_wrong() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn a_structural_failure_names_the_source_line() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("CapacitorLoop") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("CapacitorLoop") else {
         panic!("expected Compiled");
     };
 
@@ -3544,13 +3548,13 @@ fn a_structural_failure_names_the_source_line() {
         assert_eq!(
             file, "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/Pin.mo",
             "{label}: gnd.p.i is declared in the MSL Pin connector, not in the \
-             specimen \u{2014} and the name must be workspace-relative, because this \
+             opened file \u{2014} and the name must be workspace-relative, because this \
              value is committed to a public repository",
         );
 
         // `flow SI.Current i` is the whole diagnosis: the unknown no equation
         // determines is the current flowing into the ground pin, declared by the
-        // library. Naming the specimen for it destroyed exactly this.
+        // library. Naming the opened file for it destroyed exactly this.
         assert_eq!(
             loc["excerpt"], "SI.Current i",
             "{label}: the excerpt must be the declaration: {loc:?}",
@@ -3563,12 +3567,12 @@ fn a_structural_failure_names_the_source_line() {
         );
 
         // **Must-fire half.** The answer this test used to assert is now a
-        // failure, so a regression to specimen-slicing cannot pass again.
+        // failure, so a regression to opened-file-slicing cannot pass again.
         assert!(
             !loc["line_text"]
                 .as_str()
                 .is_some_and(|t| t.contains("connect(")),
-            "{label}: this is the specimen's connect line \u{2014} the span was \
+            "{label}: this is the opened file's connect line \u{2014} the span was \
              resolved against the wrong file: {loc:?}",
         );
     }
@@ -3586,7 +3590,7 @@ fn a_structural_failure_names_the_source_line() {
 /// *out-of-range* span alone would have proved nothing.
 #[test]
 fn the_span_resolver_refuses_a_foreign_span() {
-    let mine = crate::worker::SpanFile::specimen("Mine.mo", "model M\n  Real x;\nend M;\n");
+    let mine = crate::worker::SpanFile::opened_file("Mine.mo", "model M\n  Real x;\nend M;\n");
     let theirs = rumoca_core::source_id_for_name("Theirs.mo");
     let ours = rumoca_core::source_id_for_name("Mine.mo");
 
@@ -3613,7 +3617,7 @@ fn the_span_resolver_refuses_a_foreign_span() {
 /// trace that quotes a file has to be checkable on a different machine.
 ///
 /// The out-of-workspace case is the one worth pinning rather than assuming: a scratch
-/// specimen lives under the system temp directory, whose parent chain is exactly where
+/// test model lives under the system temp directory, whose parent chain is exactly where
 /// an account name sits.
 #[test]
 fn a_published_source_name_is_relative_to_the_workspace() {
@@ -3791,11 +3795,11 @@ fn no_committed_trace_names_a_path_outside_the_workspace() {
 /// id in the published document resolves, and `seen > 0` keeps that from passing
 /// vacuously on a DAE with no spans.
 ///
-/// `Drivetrain` is the subject because it references 28 files where most specimens
+/// `Drivetrain` is the subject because it references 28 files where most test models
 /// reference one, so the completeness check has real work to do.
 #[test]
 fn the_dae_stage_indexes_its_sources_and_publishes_no_source_text() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("Drivetrain") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("Drivetrain") else {
         panic!("expected Compiled");
     };
     let value = stages
@@ -4150,11 +4154,11 @@ fn no_committed_trace_mentions_the_workspace_root() {
 ///
 /// The weaker half of the same property: the diagnostics path is reached from
 /// `PhaseResult::Failed`, where no `Dae` exists and so no source map does either, so
-/// it is told the specimen and can only refuse everything else. `null` is the right
+/// it is told the opened file and can only refuse everything else. `null` is the right
 /// answer there — the alternative, as `worker::span_location` measures, is a line
 /// number for the wrong file.
 ///
-/// # Why this builds its diagnostics rather than compiling a specimen
+/// # Why this builds its diagnostics rather than compiling an opened file
 ///
 /// It was written as a corpus walk over `TwoLoops`, whose compile is almost entirely
 /// MSL complaints — and **its must-fire check fired immediately**: the compile
@@ -4166,7 +4170,7 @@ fn no_committed_trace_mentions_the_workspace_root() {
 ///
 /// Constructing the pair directly tests the claim instead of hoping the corpus
 /// happens to exhibit it. Both labels sit on **one** diagnostic, which is the case
-/// the partition cannot filter: a diagnostic whose primary label is the specimen's
+/// the partition cannot filter: a diagnostic whose primary label is the opened file's
 /// own, carrying a secondary label into a library file.
 #[test]
 fn a_library_label_has_no_location() {
@@ -4185,7 +4189,7 @@ fn a_library_label_has_no_location() {
                 primary: true,
             },
             rumoca_core::Label {
-                // In range for the specimen text too, so only the identity check
+                // In range for the opened file text too, so only the identity check
                 // can refuse it — the shape that produced the wrong answers.
                 span: rumoca_core::Span::from_offsets(theirs, 10, 16),
                 message: Some("and in the library".to_owned()),
@@ -4197,7 +4201,7 @@ fn a_library_label_has_no_location() {
 
     let json = crate::worker::diagnostics_to_json(
         std::slice::from_ref(&diagnostic),
-        crate::worker::SpanFile::specimen("Mine.mo", text),
+        crate::worker::SpanFile::opened_file("Mine.mo", text),
         None,
     );
     let labels = json[0]["labels"].as_array().expect("labels array");
@@ -4205,23 +4209,23 @@ fn a_library_label_has_no_location() {
 
     assert_eq!(
         labels[0]["location"]["file"], "Mine.mo",
-        "the specimen's own label resolves: {json}",
+        "the opened file's own label resolves: {json}",
     );
     assert_eq!(labels[0]["location"]["excerpt"], "Real x");
     assert!(
         labels[1]["location"].is_null(),
         "a label in another file must carry no location, because this path is given \
-         only the specimen and cannot read the file the span names: {json}",
+         only the opened file and cannot read the file the span names: {json}",
     );
 }
 
 /// **Given the compile's source map, a library label resolves in its own file** — and
-/// still never in the specimen's (2026-11-07, open item 3). The Resolve path passes
+/// still never in the opened file's (2026-11-07, open item 3). The Resolve path passes
 /// `ModelDiagnostics.source_map`, which HRW used to drop.
 ///
-/// The library span is in range for the specimen text as well, so a resolver that fell
-/// back to the specimen would produce a confident wrong excerpt; the assertion on the
-/// excerpt is what tells "its own file" from "the specimen".
+/// The library span is in range for the opened file text as well, so a resolver that fell
+/// back to the opened file would produce a confident wrong excerpt; the assertion on the
+/// excerpt is what tells "its own file" from "the opened file".
 #[test]
 fn a_library_label_resolves_in_its_own_file_when_the_map_is_given() {
     let text = "model M\n  Real x;\nend M;\n";
@@ -4251,7 +4255,7 @@ fn a_library_label_resolves_in_its_own_file_when_the_map_is_given() {
 
     let json = crate::worker::diagnostics_to_json(
         std::slice::from_ref(&diagnostic),
-        crate::worker::SpanFile::specimen("Mine.mo", text),
+        crate::worker::SpanFile::opened_file("Mine.mo", text),
         Some(&map),
     );
     let labels = json[0]["labels"].as_array().expect("labels array");
@@ -4263,11 +4267,11 @@ fn a_library_label_resolves_in_its_own_file_when_the_map_is_given() {
     );
     assert!(
         labels[2]["location"].is_null(),
-        "a file in neither the specimen nor the map is still refused: {json}",
+        "a file in neither the opened file nor the map is still refused: {json}",
     );
 }
 
-/// **`DaeCounts::continuous_scalar_rows` is the incidence's `n_eq`, on every specimen**,
+/// **`DaeCounts::continuous_scalar_rows` is the incidence's `n_eq`, on every test model**,
 /// and the Index Reduction stage publishes it as `n_equations` on both sides.
 ///
 /// Found 2026-11-07 when the reduced system was wired into the fidelity checks: F3 read
@@ -4282,9 +4286,9 @@ fn a_library_label_resolves_in_its_own_file_when_the_map_is_given() {
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
-    ignore = "compiles the whole specimen corpus; run with --features slow-tests"
+    ignore = "compiles the whole test-model corpus; run with --features slow-tests"
 )]
-fn the_scalar_row_count_is_the_published_incidence_on_every_specimen() {
+fn the_scalar_row_count_is_the_published_incidence_on_every_test_model() {
     let dir = PathBuf::from(crate::manifest_path!("test-models"));
     let mut names: Vec<String> = std::fs::read_dir(&dir)
         .expect("test-models")
@@ -4300,7 +4304,7 @@ fn the_scalar_row_count_is_the_published_incidence_on_every_specimen() {
     let mut compared = 0;
     let mut saw_a_family = false;
     for name in &names {
-        let FromWorker::Compiled { stages, dae, .. } = compile_specimen_shared(name) else {
+        let FromWorker::Compiled { stages, dae, .. } = compile_test_model_shared(name) else {
             panic!("{name}: expected Compiled");
         };
         let (Some(dae), Some(structural)) = (dae.as_ref(), stages.structural.value.as_ref()) else {
@@ -4340,10 +4344,10 @@ fn the_scalar_row_count_is_the_published_incidence_on_every_specimen() {
         }
         compared += 1;
     }
-    assert!(compared >= 15, "only {compared} specimens compared");
+    assert!(compared >= 15, "only {compared} test models compared");
     assert!(
         saw_a_family,
-        "no specimen has a structured family; ArrayFamily went missing"
+        "no test model has a structured family; ArrayFamily went missing"
     );
 }
 
@@ -4364,7 +4368,7 @@ fn the_scalar_row_count_is_the_published_incidence_on_every_specimen() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn rank_deficiency_is_consistent_with_its_own_counts() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("CapacitorLoop") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("CapacitorLoop") else {
         panic!("expected Compiled");
     };
     // **Structural only, since 2026-11-03.** Index Reduction is on
@@ -4425,7 +4429,7 @@ fn a_singular_report_still_animates_and_ends_on_the_failure() {
         stages,
         matching_frames,
         ..
-    } = compile_specimen_shared("MotorWithBrake")
+    } = compile_test_model_shared("MotorWithBrake")
     else {
         panic!("expected Compiled");
     };
@@ -4496,7 +4500,7 @@ fn connection_frames_reach_hrw_from_the_real_compile() {
 
     let FromWorker::Compiled {
         connection_frames, ..
-    } = compile_specimen_shared("RcCircuit")
+    } = compile_test_model_shared("RcCircuit")
     else {
         panic!("expected Compiled");
     };
@@ -4614,7 +4618,7 @@ fn connection_frames_reach_hrw_from_the_real_compile() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn following_an_identifier_walks_every_stage_without_panicking() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("MotorWithBrake") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("MotorWithBrake") else {
         panic!("expected Compiled");
     };
     // The walk finding a variable runs (`compile_report::mentions_by_stage`, which
@@ -4640,13 +4644,13 @@ fn following_an_identifier_walks_every_stage_without_panicking() {
 }
 
 // -----------------------------------------------------------------------
-// Full-pipeline regression guards: every specimen compiles through ALL
+// Full-pipeline regression guards: every test model compiles through ALL
 // expected stages. These are the most rebase-sensitive tests — if an
 // upstream Rumoca change breaks a phase or renames an API, at least one
 // of these will catch it.
 // -----------------------------------------------------------------------
 
-/// Every specimen that should compile through solve lowering does so
+/// Every test model that should compile through solve lowering does so
 /// (all stages produce IR). The three known exceptions are tested separately:
 /// CapacitorLoop (structurally singular, irreducible) and OverInitRc
 /// (over-determined init) still produce partial pipelines.
@@ -4655,7 +4659,7 @@ fn following_an_identifier_walks_every_stage_without_panicking() {
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn all_healthy_specimens_compile_through_solve_lowering() {
+fn all_healthy_test_models_compile_through_solve_lowering() {
     let healthy = [
         "SingleInertia",
         "RotationalInertia",
@@ -4669,7 +4673,7 @@ fn all_healthy_specimens_compile_through_solve_lowering() {
         "BenchActuator",
     ];
     for name in healthy {
-        let FromWorker::Compiled { model, stages, .. } = compile_specimen_shared(name) else {
+        let FromWorker::Compiled { model, stages, .. } = compile_test_model_shared(name) else {
             panic!("{name}: expected Compiled");
         };
         assert!(model.is_some(), "{name}: model name not extracted");
@@ -4700,7 +4704,7 @@ fn all_healthy_specimens_compile_through_solve_lowering() {
         );
         // **Events is back, since 2026-11-03** — it left `worker::AWAITING_REMODEL`
         // when the condition-algebra re-model landed, so it publishes IR for every
-        // specimen, including the smooth ones (empty arenas, all counts zero).
+        // test model, including the smooth ones (empty arenas, all counts zero).
         assert!(
             stages.events.value.is_some(),
             "{name}: events failed: {:?}",
@@ -4709,13 +4713,13 @@ fn all_healthy_specimens_compile_through_solve_lowering() {
         // **Index reduction is still not checked here, and that is not a hole in
         // this test.** It remains on `worker::AWAITING_REMODEL`: Rumoca runs it and
         // HRW cannot yet display its IR, so `value.is_some()` is false for every
-        // specimen and asserting it would fail on all ten for a reason that has
+        // test model and asserting it would fail on all ten for a reason that has
         // nothing to do with whether they compile.
         //
         // That stage is covered by
         // `the_remodel_roster_matches_what_the_pipeline_shows`, which requires it
         // to report `Ok` with no IR and say why. **What this test is for survives
-        // intact**: the claim is that a healthy specimen reaches solve lowering,
+        // intact**: the claim is that a healthy test model reaches solve lowering,
         // and solve lowering is still asserted below.
         assert!(
             stages.solve_lowering.value.is_some(),
@@ -4725,7 +4729,7 @@ fn all_healthy_specimens_compile_through_solve_lowering() {
     }
 }
 
-/// Every specimen that compiles through solve lowering also simulates
+/// Every test model that compiles through solve lowering also simulates
 /// successfully — the end-to-end path from source to trajectories.
 /// RcCircuit is excluded: it compiles but the BDF solver hits a step-size
 /// floor (stiff RC with the default tolerances).
@@ -4734,7 +4738,7 @@ fn all_healthy_specimens_compile_through_solve_lowering() {
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn all_healthy_specimens_simulate() {
+fn all_healthy_test_models_simulate() {
     let healthy = [
         "SingleInertia",
         "RotationalInertia",
@@ -4772,17 +4776,17 @@ fn all_healthy_specimens_simulate() {
     }
 }
 
-/// The headless `compile_specimen` path (used by `gen_trace`) produces the same
+/// The headless `compile_file` path (used by `gen_trace`) produces the same
 /// stages as compiling through the shared worker.
 ///
 /// **IT NEVER TOUCHED THE WORKER UNTIL 2026-08-21.** The name and the doc both
 /// claimed a comparison; the body asserted four `is_some()`s on the headless
 /// path alone, and paid a full MSL load to do it. It would have passed with the
-/// two paths producing entirely different IR, and with `compile_specimen`
+/// two paths producing entirely different IR, and with `compile_file`
 /// silently compiling the wrong model.
 ///
 /// **It does NOT catch `docs/ideas.md` #48 lever B, and an earlier draft of this
-/// comment claimed it did.** B compiles MSL-free specimens in a bare session,
+/// comment claimed it did.** B compiles MSL-free test models in a bare session,
 /// which renumbers DefIds while leaving every stage's roster identical — so the
 /// roster comparison below is blind to it *by construction*. **The check that
 /// catches B is `--features notebook-check`**, which compares emitted JSON.
@@ -4791,7 +4795,7 @@ fn all_healthy_specimens_simulate() {
 /// *different sessions* — one virgin, one shared — and this comment used to say a
 /// stage's JSON depends on what the session already holds (`GearWithBrake`,
 /// `MissingComponentClass`). **A probe on 2026-12-17 found no such dependence**: each
-/// of the two, compiled alone in a fresh worker and again after ten other specimens
+/// of the two, compiled alone in a fresh worker and again after ten other test models
 /// in one worker (Drivetrain, RcCircuit, SingleInertia, BouncingBall, MotorWithBrake,
 /// TwoLoops, CartesianPendulum, ArrayFamily, UndefinedRef, MeasuredOscillator), gave
 /// byte-identical JSON, notes and outcomes in all twelve stages, DefIds included.
@@ -4799,7 +4803,7 @@ fn all_healthy_specimens_simulate() {
 /// Byte-equality is still not demanded
 /// here, because one probe of one order is not a proof of independence, and failing
 /// in company while passing alone is the trap
-/// `compiling_a_specimen_twice_is_reproducible` was restructured to escape.
+/// `compiling_a_test_model_twice_is_reproducible` was restructured to escape.
 ///
 /// So what is checked is what is session-independent by construction: the same
 /// model name, and every stage that produced IR on one path producing IR on the
@@ -4809,12 +4813,12 @@ fn all_healthy_specimens_simulate() {
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn compile_specimen_headless_matches_worker() {
-    let headless = compile_specimen(
+fn compile_file_headless_matches_worker() {
+    let headless = compile_file(
         Path::new(crate::manifest_path!("test-models", "SingleInertia.mo")),
         msl_roots(),
     )
-    .expect("compile_specimen");
+    .expect("compile_file");
     let FromWorker::Compiled {
         model: headless_model,
         stages: headless_stages,
@@ -4828,7 +4832,7 @@ fn compile_specimen_headless_matches_worker() {
         model: worker_model,
         stages: worker_stages,
         ..
-    } = compile_specimen_shared("SingleInertia")
+    } = compile_test_model_shared("SingleInertia")
     else {
         panic!("expected Compiled from the shared worker");
     };
@@ -4862,21 +4866,21 @@ fn compile_specimen_headless_matches_worker() {
     }
 }
 
-/// The headless `simulate_specimen` path (used by gen_trace) runs and
+/// The headless `simulate_file` path (used by gen_trace) runs and
 /// produces trajectories.
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn simulate_specimen_headless_produces_trajectories() {
-    let data = simulate_specimen(
+fn simulate_file_headless_produces_trajectories() {
+    let data = simulate_file(
         Path::new(crate::manifest_path!("test-models", "SingleInertia.mo")),
         "SingleInertia",
         2.0,
         msl_roots(),
     )
-    .expect("simulate_specimen");
+    .expect("simulate_file");
     assert!(!data.times.is_empty());
     assert!(
         data.names.iter().any(|n| n == "w"),
@@ -4908,13 +4912,13 @@ fn simulate_specimen_headless_produces_trajectories() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn the_solver_diagnostics_plots_receive_the_steps_the_integrator_took() {
-    let data = simulate_specimen(
+    let data = simulate_file(
         Path::new(crate::manifest_path!("test-models", "StiffDecay.mo")),
         "StiffDecay",
         2.0,
         msl_roots(),
     )
-    .expect("simulate_specimen");
+    .expect("simulate_file");
 
     assert!(
         !data.solver_steps.is_empty(),
@@ -4947,7 +4951,7 @@ fn the_solver_diagnostics_plots_receive_the_steps_the_integrator_took() {
         previous = step.t;
     }
 
-    // **A stiff model must vary its step**, or this specimen proves nothing
+    // **A stiff model must vary its step**, or this test model proves nothing
     // about a plot whose whole point is showing the solver choosing.
     let sizes: Vec<f64> = data.solver_steps.iter().map(|s| s.h).collect();
     let smallest = sizes.iter().copied().fold(f64::INFINITY, f64::min);
@@ -4970,7 +4974,7 @@ fn the_solver_diagnostics_plots_receive_the_steps_the_integrator_took() {
 /// `CompileLibraryModel`; the simulate path never got its counterpart.
 ///
 /// **Why it survived: nothing headless could reach it.** Every simulate test went
-/// through `simulate_specimen`, which takes a `&Path` and therefore cannot express
+/// through `simulate_file`, which takes a `&Path` and therefore cannot express
 /// a library model. The gap was not un-tested, it was **un-testable** — so
 /// `simulate_library_model` exists as much for this test as for the UI, and the
 /// two halves landed together.
@@ -5050,7 +5054,7 @@ fn an_msl_library_model_simulates() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn flatten_ir_has_expected_structure() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("SingleInertia") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("SingleInertia") else {
         panic!("expected Compiled");
     };
     let v = stages.flatten.value.expect("flatten IR");
@@ -5088,7 +5092,7 @@ fn flatten_ir_has_expected_structure() {
 /// the same silence the predecessor forbade, relocated from a missing tooltip to
 /// a present-but-fabricated term.
 ///
-/// Two specimens, because the `event_actions` arms differ and each formats
+/// Two test models, because the `event_actions` arms differ and each formats
 /// different operands: BouncingBall reinitializes, BenchActuator asserts.
 #[test]
 #[cfg_attr(
@@ -5132,7 +5136,7 @@ fn no_events_term_is_a_placeholder() {
     }
 
     for model in ["BouncingBall", "BenchActuator"] {
-        let FromWorker::Compiled { stages, .. } = compile_specimen_shared(model) else {
+        let FromWorker::Compiled { stages, .. } = compile_test_model_shared(model) else {
             panic!("expected Compiled for {model}");
         };
         let ir = stages.events.value.expect("events IR");
@@ -5165,7 +5169,7 @@ fn no_events_term_is_a_placeholder() {
     // And the one term that is the whole reason the pane exists, pinned
     // literally. A formatter that silently dropped an operand would still
     // produce *a* string, and only comparing against the relation settles it.
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("BouncingBall") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("BouncingBall") else {
         panic!("expected Compiled");
     };
     let ir = stages.events.value.expect("events IR");
@@ -5214,10 +5218,10 @@ equation
   end when;
 end HistoryOps;
 ";
-    let specimen = crate::test_support::ScratchSpecimen::with("HistoryOps.mo", SOURCE);
+    let scratch_model = crate::test_support::ScratchModel::with("HistoryOps.mo", SOURCE);
     let FromWorker::Compiled {
         pre_lowering_sites, ..
-    } = compile_specimen(specimen.path(), test_msl::msl_roots()).expect("compile_specimen")
+    } = compile_file(scratch_model.path(), test_msl::msl_roots()).expect("compile_file")
     else {
         panic!("expected Compiled");
     };
@@ -5322,7 +5326,7 @@ end HistoryOps;
 /// - A smooth model yields **no** sites. A walk that over-collected would find
 ///   something in `SingleInertia`, which has no `when` clause at all.
 /// - `BouncingBall` yields **exactly one**, its `pre(v)`. *(It was the only curated
-///   specimen using a history operator until `ThresholdCounter` joined the corpus.)*
+///   test model using a history operator until `ThresholdCounter` joined the corpus.)*
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
@@ -5331,7 +5335,7 @@ end HistoryOps;
 fn the_pre_lowering_sites_are_only_the_models_own() {
     let FromWorker::Compiled {
         pre_lowering_sites, ..
-    } = compile_specimen_shared("SingleInertia")
+    } = compile_test_model_shared("SingleInertia")
     else {
         panic!("expected Compiled");
     };
@@ -5343,7 +5347,7 @@ fn the_pre_lowering_sites_are_only_the_models_own() {
 
     let FromWorker::Compiled {
         pre_lowering_sites, ..
-    } = compile_specimen_shared("BouncingBall")
+    } = compile_test_model_shared("BouncingBall")
     else {
         panic!("expected Compiled");
     };
@@ -5386,7 +5390,7 @@ fn every_stage_rendering_lands_on_a_real_node() {
     // BouncingBall has two continuous equations and one `when h <= 0`, so DAE and Events
     // must render. **It cannot exercise Initialization at all** — `n_eq <= n_x`, so
     // `build_ic_plan` returns empty and the tree has `blocks: []`. RcCircuit has 21
-    // blocks. Checking one specimen would have left `for_ic_plan` unexercised and green.
+    // blocks. Checking one test model would have left `for_ic_plan` unexercised and green.
     // **Events and Initialization are not in these lists, and two assertions went
     // with them** (2026-11-03). The first reason was that both were on
     // `worker::AWAITING_REMODEL` and published no IR at all.
@@ -5455,10 +5459,10 @@ fn every_stage_rendering_lands_on_a_real_node() {
     );
 }
 
-/// The walk shared by every specimen in the test above.
-fn check_renderings(specimen: &str, expected: &[StageKind]) -> StageBundle {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared(specimen) else {
-        panic!("expected Compiled for {specimen}");
+/// The walk shared by every test model in the test above.
+fn check_renderings(test_model: &str, expected: &[StageKind]) -> StageBundle {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared(test_model) else {
+        panic!("expected Compiled for {test_model}");
     };
 
     let mut with_renderings = Vec::new();
@@ -5478,7 +5482,7 @@ fn check_renderings(specimen: &str, expected: &[StageKind]) -> StageBundle {
         for (path, text) in stage.rendered.iter() {
             let segs = crate::bridge::parse_path(path).unwrap_or_else(|| {
                 panic!(
-                    "{specimen}/{}: rendering key {path:?} is not a node path",
+                    "{test_model}/{}: rendering key {path:?} is not a node path",
                     stage_kind.slug()
                 )
             });
@@ -5486,7 +5490,7 @@ fn check_renderings(specimen: &str, expected: &[StageKind]) -> StageBundle {
             for seg in &segs {
                 node = seg.get_in(node).unwrap_or_else(|| {
                     panic!(
-                        "{specimen}/{}: rendering keyed at {path:?} resolves to nothing in that \
+                        "{test_model}/{}: rendering keyed at {path:?} resolves to nothing in that \
                          stage's IR \u{2014} the tooltip would silently never appear. \
                          Stage IR paths are serde's, and they are NOT the same shape \
                          across stages: the DAE is flat (`f_x`), Events builds its own \
@@ -5497,7 +5501,7 @@ fn check_renderings(specimen: &str, expected: &[StageKind]) -> StageBundle {
             }
             assert!(
                 !text.is_empty(),
-                "{specimen}/{}: {path} rendered to an empty string",
+                "{test_model}/{}: {path} rendered to an empty string",
                 stage_kind.slug()
             );
         }
@@ -5506,7 +5510,7 @@ fn check_renderings(specimen: &str, expected: &[StageKind]) -> StageBundle {
     for want in expected {
         assert!(
             with_renderings.contains(want),
-            "{specimen}/{} must render something, and renders nothing \u{2014} \
+            "{test_model}/{} must render something, and renders nothing \u{2014} \
              which is what a wholly mis-keyed map looks like. Got: {:?}",
             want.slug(),
             with_renderings.iter().map(|s| s.slug()).collect::<Vec<_>>(),
@@ -5534,7 +5538,7 @@ fn check_renderings(specimen: &str, expected: &[StageKind]) -> StageBundle {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn solve_lowering_ir_has_expected_fields() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("SingleInertia") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("SingleInertia") else {
         panic!("expected Compiled");
     };
     let v = stages.solve_lowering.value.expect("solve lowering IR");
@@ -5577,7 +5581,7 @@ fn solve_lowering_ir_has_expected_fields() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn structural_ir_has_incidence_matrix() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("ProportionalLoop") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("ProportionalLoop") else {
         panic!("expected Compiled");
     };
     let v = stages.structural.value.expect("structural IR");
@@ -5604,7 +5608,7 @@ fn structural_ir_has_incidence_matrix() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn structural_incidence_has_equation_text_labels() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("SingleInertia") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("SingleInertia") else {
         panic!("expected Compiled");
     };
     let v = stages.structural.value.expect("structural IR");
@@ -5655,7 +5659,7 @@ fn initialization_ir_is_rumocas_lowered_plan() {
     // **Re-keyed 2026-11-26**: the stage publishes the plan solve lowering lowered,
     // not HRW's determinacy count. Every list is present even when empty, so a pane
     // never has to guess whether a field exists.
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("RcCircuit") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("RcCircuit") else {
         panic!("expected Compiled");
     };
     let v = stages.initialization.value.expect("initialization IR");
@@ -5693,7 +5697,7 @@ fn is_def_id_key_recognizes_all_three() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn compilation_emits_log_entries() {
-    let logs = compile_specimen_logs_shared("SingleInertia");
+    let logs = compile_test_model_logs_shared("SingleInertia");
     let stage_starts: Vec<&str> = logs
         .iter()
         .filter(|e| matches!(e.level, LogLevel::StageStart))
@@ -5892,7 +5896,7 @@ fn a_compile_never_reports_another_runs_traces() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn no_hrw_replay_is_logged_as_a_phase() {
-    let logs = compile_specimen_logs_shared("SingleInertia");
+    let logs = compile_test_model_logs_shared("SingleInertia");
 
     // 1. No bracket names a replay. Checked on the *word*, so a future replay
     //    called "re-run" or "replay" anything is caught without being listed.
@@ -5952,7 +5956,7 @@ fn no_hrw_replay_is_logged_as_a_phase() {
 /// shows (`gpui/src/session.rs`, `the_log_is_only_for_the_model_on_screen`).
 #[test]
 fn every_line_a_compile_logs_names_its_model() {
-    let logs = compile_specimen_logs_shared("SingleInertia");
+    let logs = compile_test_model_logs_shared("SingleInertia");
     assert!(!logs.is_empty(), "the compile logged nothing");
     let path = PathBuf::from(format!(
         "{}/test-models/SingleInertia.mo",
@@ -6246,7 +6250,7 @@ fn a_callsite_first_reached_on_another_thread_is_still_traced() {
 }
 
 /// **No pane shows content HRW invented — checked across every stage of several
-/// specimens, including the ones that fail.**
+/// test models, including the ones that fail.**
 ///
 /// This is the class-level version of the fix applied one tab at a time on
 /// 2026-08-04. The BLT tabs of a structurally singular model rendered blocks HRW
@@ -6264,7 +6268,7 @@ fn a_callsite_first_reached_on_another_thread_is_still_traced() {
 /// 2. **A stage with no content and a stage with content are told apart by the
 ///    type, not by inspection.** `Empty` exactly when `value` is `None`.
 ///
-/// **Specimens deliberately include failures.** A healthy model reaches every
+/// **Test models deliberately include failures.** A healthy model reaches every
 /// phase, so its stages are all populated and the interesting branch — a phase
 /// that produced nothing — is never taken. `UnbalancedShaft` (balance −1) and
 /// `CapacitorLoop` (structurally singular) are the ones that exercise it.
@@ -6282,7 +6286,7 @@ fn no_stage_shows_content_hrw_invented() {
         "CapacitorLoop",
         "Drivetrain",
     ] {
-        let FromWorker::Compiled { stages, .. } = compile_specimen_shared(model) else {
+        let FromWorker::Compiled { stages, .. } = compile_test_model_shared(model) else {
             panic!("{model}: expected a compiled result");
         };
         // `get` rather than `as_stage_pairs`, which yields only the values —
@@ -6320,8 +6324,8 @@ fn no_stage_shows_content_hrw_invented() {
     assert!(checked >= 30, "only {checked} stage(s) examined");
     assert!(
         empties > 0,
-        "no stage across four specimens \u{2014} two of which fail \u{2014} came \
-         back empty. Either the specimens all now succeed, or absence stopped \
+        "no stage across four test models \u{2014} two of which fail \u{2014} came \
+         back empty. Either the test models all now succeed, or absence stopped \
          being represented as absence, which is the defect this guards",
     );
 }
@@ -6387,7 +6391,7 @@ fn the_bracket_check_rejects_an_invented_phase() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn every_log_bracket_names_a_real_phase_and_pairs_with_its_own_end() {
-    let logs = compile_specimen_logs_shared("SingleInertia");
+    let logs = compile_test_model_logs_shared("SingleInertia");
 
     let brackets: Vec<_> = logs
         .iter()
@@ -6457,11 +6461,11 @@ fn every_log_bracket_names_a_real_phase_and_pairs_with_its_own_end() {
 /// required in the log the day it is added, with nobody remembering to update a
 /// list. The same reasoning as the stage roster in `architecture.md`.
 ///
-/// # Why a healthy specimen
+/// # Why a healthy test model
 ///
 /// A *failing* compile is supposed to stop early — later phases log nothing because
 /// they did not run, which is the log telling the truth. `SingleInertia` reaches the
-/// end, so for it "every phase" is the honest expectation. A specimen that stops is
+/// end, so for it "every phase" is the honest expectation. A test model that stops is
 /// covered by [`crate::fidelity::tests::a_rumoca_failure_is_represented_faithfully`].
 #[test]
 #[cfg_attr(
@@ -6469,7 +6473,7 @@ fn every_log_bracket_names_a_real_phase_and_pairs_with_its_own_end() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn a_healthy_compile_logs_every_phase_once_in_pipeline_order() {
-    let logs = compile_specimen_logs_shared("SingleInertia");
+    let logs = compile_test_model_logs_shared("SingleInertia");
 
     // Opening brackets only, and only those naming a phase — the outer
     // "Rumoca compile" wrapper and its siblings are real brackets that are not
@@ -6545,7 +6549,7 @@ fn every_bracket_is_timed_and_none_costs_less_than_its_contents() {
         rest[..ms].trim().parse::<f64>().ok()
     }
 
-    let logs = compile_specimen_logs_shared("SingleInertia");
+    let logs = compile_test_model_logs_shared("SingleInertia");
 
     // Each open frame accumulates the time of its direct children.
     let mut stack: Vec<(String, f64)> = Vec::new();
@@ -6920,7 +6924,7 @@ fn every_rumoca_phase_crate_is_shown_or_explained() {
 /// **Where the diagnostic points is the whole question.** On 0.9.20 it did not
 /// matter, because the library emitted no errors — so "any error is this model's
 /// error" and "this model's errors" agreed on every input that occurred. v0.10.0's
-/// MSL emits about 75 resolve errors, the two answers diverged, and every specimen's
+/// MSL emits about 75 resolve errors, the two answers diverged, and every test model's
 /// Resolve stage read `Failed`.
 ///
 /// So the diagnostics here now carry spans, and the test is about attribution rather
@@ -6945,7 +6949,7 @@ fn a_library_warning_is_not_a_resolve_failure() {
         notes: Vec::new(),
     };
 
-    // The good specimen's real shape on 0.9.20: many diagnostics, none errors.
+    // The good test model's real shape on 0.9.20: many diagnostics, none errors.
     let mut clean = Diagnostics::new();
     for i in 0..33 {
         clean.emit(at(
@@ -6975,7 +6979,7 @@ fn a_library_warning_is_not_a_resolve_failure() {
     assert!(
         !resolve_diagnostics_indicate_failure(&library_errors, MODEL),
         "an error in a LIBRARY file is not this model's resolve failure \u{2014} \
-         this is the 2026-11-03 defect, which marked all 25 specimens `Failed`",
+         this is the 2026-11-03 defect, which marked all 25 test models `Failed`",
     );
 
     // An error in the model's own file is.
@@ -7009,7 +7013,7 @@ fn a_library_warning_is_not_a_resolve_failure() {
 
     // **A label-less error is not attributed to this model**, deliberately. It
     // cannot be placed, and treating an unplaceable error as local is precisely
-    // how the library's became every specimen's.
+    // how the library's became every test model's.
     let mut unplaceable = Diagnostics::new();
     unplaceable.emit(Diagnostic {
         severity: rumoca_core::DiagnosticSeverity::Error,
@@ -7051,7 +7055,7 @@ fn the_matching_animation_is_fed_by_the_compile() {
         matching_frames,
         stages,
         ..
-    } = compile_specimen_shared("ProportionalLoop")
+    } = compile_test_model_shared("ProportionalLoop")
     else {
         panic!("expected Compiled");
     };
@@ -7115,7 +7119,7 @@ fn the_tarjan_animation_is_fed_by_the_compile() {
         tarjan_frames,
         stages,
         ..
-    } = compile_specimen_shared("ProportionalLoop")
+    } = compile_test_model_shared("ProportionalLoop")
     else {
         panic!("expected Compiled");
     };
@@ -7180,7 +7184,7 @@ fn the_tarjan_animation_is_fed_by_the_compile() {
 /// so the loops a reader watched being torn were torn by a run that produced
 /// nothing.
 ///
-/// **`TwoLoops` is the specimen that makes the segmenting testable rather than
+/// **`TwoLoops` is the test model that makes the segmenting testable rather than
 /// merely asserted**: two coupled blocks of size 2. A flat capture, or one that
 /// mis-assigned segments to blocks, would show one loop's reasoning under the
 /// other with nothing on screen to say so.
@@ -7194,7 +7198,7 @@ fn tearing_frames_are_captured_per_coupled_block() {
         tearing_frames,
         stages,
         ..
-    } = compile_specimen_shared("TwoLoops")
+    } = compile_test_model_shared("TwoLoops")
     else {
         panic!("expected Compiled");
     };
@@ -7269,12 +7273,12 @@ fn a_singular_system_captures_matching_but_no_blocks() {
         tearing_frames,
         stages,
         ..
-    } = compile_specimen_shared("CapacitorLoop")
+    } = compile_test_model_shared("CapacitorLoop")
     else {
         panic!("expected Compiled");
     };
 
-    // Precondition: this specimen really is the singular one.
+    // Precondition: this test model really is the singular one.
     let err = stages
         .structural
         .value
@@ -7531,11 +7535,11 @@ fn simulate_invalid_syntax_reports_error() {
 
 #[test]
 fn compile_emits_progress_messages() {
-    let specimen = PathBuf::from(crate::manifest_path!("test-models", "SingleInertia.mo"));
+    let test_model = PathBuf::from(crate::manifest_path!("test-models", "SingleInertia.mo"));
     let mut w = WorkerState::new();
     let progress = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let p = std::sync::Arc::clone(&progress);
-    let _final = w.compile(&specimen, &move |msg: FromWorker| {
+    let _final = w.compile(&test_model, &move |msg: FromWorker| {
         if let FromWorker::CompileProgress { .. } = &msg {
             p.lock().unwrap().push(msg);
         }
@@ -7548,10 +7552,10 @@ fn compile_emits_progress_messages() {
 }
 
 #[test]
-fn compile_produces_equation_sheet_for_healthy_specimen() {
-    let specimen = PathBuf::from(crate::manifest_path!("test-models", "SingleInertia.mo"));
+fn compile_produces_equation_sheet_for_healthy_test_model() {
+    let test_model = PathBuf::from(crate::manifest_path!("test-models", "SingleInertia.mo"));
     let mut w = WorkerState::new();
-    let result = w.compile(&specimen, &|_: FromWorker| {});
+    let result = w.compile(&test_model, &|_: FromWorker| {});
     let FromWorker::Compiled { equation_sheet, .. } = result else {
         panic!("expected Compiled");
     };
@@ -7560,10 +7564,10 @@ fn compile_produces_equation_sheet_for_healthy_specimen() {
 }
 
 #[test]
-fn compile_produces_identifier_index_for_healthy_specimen() {
-    let specimen = PathBuf::from(crate::manifest_path!("test-models", "SingleInertia.mo"));
+fn compile_produces_identifier_index_for_healthy_test_model() {
+    let test_model = PathBuf::from(crate::manifest_path!("test-models", "SingleInertia.mo"));
     let mut w = WorkerState::new();
-    let result = w.compile(&specimen, &|_: FromWorker| {});
+    let result = w.compile(&test_model, &|_: FromWorker| {});
     let FromWorker::Compiled {
         identifier_index, ..
     } = result
@@ -7777,7 +7781,7 @@ fn stage_pairs_names_match_stage_file_names() {
 /// `gen_trace` carried its own `const STAGES: [&str; 11]`, so when `Dae` joined the
 /// pipeline the notebook simply stopped mentioning it. **7 of 21 manifests had a
 /// `dae` entry and 14 did not**, for seventeen days, and nothing in the toolchain
-/// could say so — while `hrw/CLAUDE.md` instructs that *"any number about a specimen
+/// could say so — while `hrw/CLAUDE.md` instructs that *"any number about a test model
 /// is read from here"*. A reader of the committed notebook saw a compiler HRW no
 /// longer had.
 ///
@@ -7803,7 +7807,7 @@ fn manifest_stage_rosters_match_the_pipeline() {
         .collect();
 
     let mut checked = 0usize;
-    // Every specimen the notebook covers, as its manifest names it. Collected
+    // Every test model the notebook covers, as its manifest names it. Collected
     // while running, and checked against `test-models/` below.
     let mut covered: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
 
@@ -7818,9 +7822,9 @@ fn manifest_stage_rosters_match_the_pipeline() {
         let value: serde_json::Value =
             serde_json::from_str(&text).expect("a manifest is valid JSON");
         covered.insert(
-            value["specimen"]
+            value["file"]
                 .as_str()
-                .unwrap_or_else(|| panic!("{} does not name its specimen", manifest.display()))
+                .unwrap_or_else(|| panic!("{} does not name its test model", manifest.display()))
                 .to_owned(),
         );
         let listed: Vec<String> = value["stages"]
@@ -7845,23 +7849,23 @@ fn manifest_stage_rosters_match_the_pipeline() {
         checked += 1;
     }
 
-    // **Every specimen must HAVE a notebook entry**, which the loop above cannot
-    // say — it runs the notebook, so a specimen with no trace is not a failure
+    // **Every test model must HAVE a notebook entry**, which the loop above cannot
+    // say — it runs the notebook, so a test model with no trace is not a failure
     // there but an absence, and the loop skips it in silence.
     //
     // That is not hypothetical. `IncompatibleConnect` and `UndefinedRef` carried
     // **only `purpose.md`** and no trace at all until 2026-08-15, and nothing
     // noticed for as long as they had existed. Doug found it by reading the git
-    // view and asking why two specimens were untouched by a regeneration.
+    // view and asking why two test models were untouched by a regeneration.
     //
-    // Driven from `test-models/`, and compared on the manifest's own `specimen`
+    // Driven from `test-models/`, and compared on the manifest's own `file`
     // field rather than the directory name: the notebook directory is named by
     // **model**, which need not equal the file stem.
-    let specimens_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test-models");
+    let test_models_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test-models");
     let mut missing: Vec<String> = Vec::new();
     let mut total = 0usize;
-    for entry in std::fs::read_dir(&specimens_dir)
-        .expect("the specimens directory exists")
+    for entry in std::fs::read_dir(&test_models_dir)
+        .expect("the test models directory exists")
         .flatten()
     {
         let path = entry.path();
@@ -7872,7 +7876,7 @@ fn manifest_stage_rosters_match_the_pipeline() {
         let name = path
             .file_name()
             .and_then(|n| n.to_str())
-            .expect("a specimen file name");
+            .expect("a test-model file name");
         let key = format!("test-models/{name}");
         if !covered.contains(&key) {
             missing.push(key);
@@ -7880,7 +7884,7 @@ fn manifest_stage_rosters_match_the_pipeline() {
     }
     assert!(
         missing.is_empty(),
-        "{} of {total} specimens have no notebook trace, so nothing about them can \
+        "{} of {total} test models have no notebook trace, so nothing about them can \
          be read from the notebook \u{2014} generate with \
          `cargo run -p hrw --example gen_trace -- --all`: {missing:?}",
         missing.len(),
@@ -7888,7 +7892,7 @@ fn manifest_stage_rosters_match_the_pipeline() {
 
     assert!(
         checked >= 20 && total >= 20,
-        "only {checked} manifests and {total} specimens were seen; there are 21 of \
+        "only {checked} manifests and {total} test models were seen; there are 21 of \
          each, so this is not exercising what it claims",
     );
 }
@@ -7946,7 +7950,7 @@ fn committed_trace_files_match_their_manifests() {
 }
 
 /// **The committed notebook is what the pipeline produces today**, stage for stage,
-/// specimen for specimen.
+/// test model for test model.
 ///
 /// # The rot this exists to catch, and why the fast test is not enough
 ///
@@ -7958,34 +7962,34 @@ fn committed_trace_files_match_their_manifests() {
 ///
 /// # Why it has its own feature gate, which is the interesting part
 ///
-/// The first version used `compile_specimen_shared`, so the MSL loaded once and the
+/// The first version used `compile_test_model_shared`, so the MSL loaded once and the
 /// whole check cost 49 s. **It passed alone and failed in the full suite** — nine
 /// files across `GearWithBrake` and `MissingComponentClass`. That is not a flake: it
 /// was `tech-debt.md`'s item *"a stage's emitted JSON depends on what else the
 /// session holds"*, arriving as a consequence nobody had drawn from it. *(Probed and
-/// closed 2026-12-17: the session now holds one specimen at a time, and a specimen compiled
+/// closed 2026-12-17: the session now holds one test model at a time, and a test model compiled
 /// alone or after ten others is byte-identical in all twelve stages.)*
 ///
 /// **The consequence is about the notebook, not the test.** A committed trace is one
 /// sample of a function that takes the session as a hidden argument. `gen_trace` runs
-/// **one process per specimen**, so the committed value is the virgin-session value —
+/// **one process per test model**, so the committed value is the virgin-session value —
 /// and any check compiling in company is comparing against a different input.
 ///
-/// So this calls [`compile_specimen`], which builds a fresh `WorkerState` per
-/// specimen exactly as `gen_trace` does. That is faithful and order-independent, and
+/// So this calls [`compile_file`], which builds a fresh `WorkerState` per
+/// test model exactly as `gen_trace` does. That is faithful and order-independent, and
 /// it reloads the MSL 21 times, which is why it is not on the `slow-tests` gate: it
 /// would add minutes to a run Doug already reports as friction.
 ///
 /// # What it deliberately does not check
 ///
 /// **Simulation.** `simulation.json` and the manifest's `simulation` block need an
-/// actual solver run per specimen, which is the genuinely expensive part and is
-/// already exercised by `all_healthy_specimens_simulate`. So a drift confined to
+/// actual solver run per test model, which is the genuinely expensive part and is
+/// already exercised by `all_healthy_test_models_simulate`. So a drift confined to
 /// simulation output would pass here. Stated rather than left implicit, per the
 /// standing rule that a bounded check says what it dropped.
 #[cfg_attr(
     not(feature = "notebook-check"),
-    ignore = "reloads the MSL per specimen; run with --features notebook-check"
+    ignore = "reloads the MSL per test model; run with --features notebook-check"
 )]
 #[test]
 fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
@@ -7994,7 +7998,7 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
     let mut stale: Vec<String> = Vec::new();
     let mut compared = 0usize;
     let mut notes_compared = 0usize;
-    let mut specimens = 0usize;
+    let mut test_models = 0usize;
 
     for entry in std::fs::read_dir(&notebook)
         .expect("the notebook directory exists")
@@ -8006,19 +8010,19 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
         };
         let manifest: serde_json::Value =
             serde_json::from_str(&manifest_text).expect("a manifest is valid JSON");
-        // The specimen name comes from the manifest, not the directory: the
+        // The test model name comes from the manifest, not the directory: the
         // directory is named by *model*, and only the manifest records which
         // source file produced it.
-        let specimen = manifest["specimen"]
+        let test_model = manifest["file"]
             .as_str()
-            .expect("a manifest records its specimen")
+            .expect("a manifest records its test model")
             .trim_start_matches("test-models/")
             .trim_end_matches(".mo")
             .to_owned();
 
         // **A fresh `WorkerState`, exactly as `gen_trace` gets.** Not
-        // `compile_specimen_shared`: see the doc comment — the shared session
-        // carries whatever earlier tests compiled, and two specimens emit
+        // `compile_test_model_shared`: see the doc comment — the shared session
+        // carries whatever earlier tests compiled, and two test models emit
         // different JSON because of it.
         //
         // **Built by `format!`, not `join`, and that is load-bearing.** The path
@@ -8029,16 +8033,15 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
         // compare unequal on the first run of this test — a difference with no
         // meaning that looked exactly like total drift.
         let path = std::path::PathBuf::from(format!(
-            "{}/test-models/{specimen}.mo",
+            "{}/test-models/{test_model}.mo",
             env!("CARGO_MANIFEST_DIR")
         ));
-        let Ok(FromWorker::Compiled { stages, .. }) =
-            compile_specimen(&path, test_msl::msl_roots())
+        let Ok(FromWorker::Compiled { stages, .. }) = compile_file(&path, test_msl::msl_roots())
         else {
-            stale.push(format!("{specimen}: no longer compiles at all"));
+            stale.push(format!("{test_model}: no longer compiles at all"));
             continue;
         };
-        specimens += 1;
+        test_models += 1;
 
         for kind in StageKind::COMPILATION {
             let key = kind.notebook_key();
@@ -8051,17 +8054,17 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
             match (&committed, &produced) {
                 (None, None) => {}
                 (Some(_), None) => stale.push(format!(
-                    "{specimen}/{key}.json is committed but the pipeline no longer \
+                    "{test_model}/{key}.json is committed but the pipeline no longer \
                      produces that stage"
                 )),
                 (None, Some(_)) => stale.push(format!(
-                    "{specimen}/{key}.json is missing but the pipeline produces it now"
+                    "{test_model}/{key}.json is missing but the pipeline produces it now"
                 )),
                 (Some(c), Some(p)) => {
                     compared += 1;
                     if c != p {
                         stale.push(format!(
-                            "{specimen}/{key}.json differs from what the pipeline \
+                            "{test_model}/{key}.json differs from what the pipeline \
                              produces now"
                         ));
                     }
@@ -8083,7 +8086,7 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
             let recorded = &manifest["stages"][key.as_str()];
             if recorded.is_null() {
                 stale.push(format!(
-                    "{specimen}: the manifest has no entry for stage `{key}`"
+                    "{test_model}: the manifest has no entry for stage `{key}`"
                 ));
                 continue;
             }
@@ -8092,7 +8095,7 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
             let produced_note = stages.get(*kind).note.as_deref();
             if recorded_note != produced_note {
                 stale.push(format!(
-                    "{specimen}/{key}: the manifest's note is {recorded_note:?} but the \
+                    "{test_model}/{key}: the manifest's note is {recorded_note:?} but the \
                      pipeline now says {produced_note:?}"
                 ));
             }
@@ -8101,7 +8104,7 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
             // different times, which is a staleness this test is for.
             if recorded["has_ir"].as_bool() != Some(produced.is_some()) {
                 stale.push(format!(
-                    "{specimen}/{key}: the manifest says has_ir={} but the pipeline \
+                    "{test_model}/{key}: the manifest says has_ir={} but the pipeline \
                      {} IR",
                     recorded["has_ir"],
                     if produced.is_some() {
@@ -8115,16 +8118,16 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
     }
 
     assert!(
-        specimens >= 20 && compared >= 100,
-        "only {specimens} specimens and {compared} stage files were compared; the \
-         notebook has 21 specimens, so this is not exercising what it claims",
+        test_models >= 20 && compared >= 100,
+        "only {test_models} test models and {compared} stage files were compared; the \
+         notebook has 21 test models, so this is not exercising what it claims",
     );
     // Non-vacuity for the note comparison, and separate from the one above: a loop
     // that silently stopped reading manifests would leave `compared` healthy and
     // still check no notes at all.
     assert!(
         notes_compared >= 150,
-        "only {notes_compared} stage notes were compared; 21 specimens at 11 stages \
+        "only {notes_compared} stage notes were compared; 21 test models at 11 stages \
          is 231, so this is not reading the manifests",
     );
     assert!(
@@ -8228,7 +8231,7 @@ fn is_terminal(msg: &FromWorker) -> bool {
 fn every_request_the_worker_answers_produces_exactly_one_response() {
     use std::time::Duration;
 
-    let missing = PathBuf::from(crate::manifest_path!("test-models", "NoSuchSpecimen.mo"));
+    let missing = PathBuf::from(crate::manifest_path!("test-models", "NoSuchModel.mo"));
     let requests: Vec<(&str, ToWorker)> = vec![
         ("SetLibraries", ToWorker::SetLibraries(Vec::new())),
         ("Compile", ToWorker::Compile(missing.clone())),
@@ -8422,7 +8425,7 @@ fn a_dead_worker_thread_is_detected_on_the_next_send() {
          reports a failed SEND, not a dead thread",
     );
 
-    worker.send(ToWorker::Compile(PathBuf::from("/no/such/specimen.mo")));
+    worker.send(ToWorker::Compile(PathBuf::from("/no/such/model.mo")));
     assert!(
         worker.send_failed,
         "a send to a dead worker must set send_failed; it is the only way the UI \
@@ -8500,16 +8503,16 @@ fn outcome_code(stage: &Stage) -> char {
     }
 }
 
-/// **What every specimen does at every stage, pinned as one line each.**
+/// **What every test model does at every stage, pinned as one line each.**
 ///
 /// # The question this answers that no other test does
 ///
-/// The tests above assert particular facts about particular specimens —
+/// The tests above assert particular facts about particular test models —
 /// `Drivetrain` reduces, `OverInitRc` is flagged, `CapacitorLoop` is singular.
 /// Each is a point sample. **Nothing asserted the shape of the whole corpus**, so
 /// a change in `worker.rs` that quietly turned a `Flagged` into an `Ok`, or
 /// stopped a phase being reached, would be caught only where a test happened to
-/// look. Twenty-four specimens across eleven stages is 264 cells; the point
+/// look. Twenty-four test models across eleven stages is 264 cells; the point
 /// samples cover a few dozen.
 ///
 /// This is the third of three checks added on 2026-08-25 after Doug asked which
@@ -8539,7 +8542,7 @@ fn outcome_code(stage: &Stage) -> char {
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
-    ignore = "compiles the whole specimen corpus; run with --features slow-tests"
+    ignore = "compiles the whole test-model corpus; run with --features slow-tests"
 )]
 fn the_corpus_outcome_matrix_is_unchanged() {
     // Filled from this test's own failure output on 2026-08-25; see the doc
@@ -8576,7 +8579,7 @@ fn the_corpus_outcome_matrix_is_unchanged() {
     //    v0.10.0 **refuses to lower a structurally singular system** rather than
     //    lowering it anyway. `TwiceDefined` reports *"DAE structural proof failed:
     //    structurally singular system: 1 matched out of 2 equations and 2
-    //    unknowns"*. All three are the singular specimens, and all three now fail
+    //    unknowns"*. All three are the singular test models, and all three now fail
     //    at exactly one stage. 0.9.20 produced a solve model for a system it had
     //    already flagged as unsolvable.
     //
@@ -8608,7 +8611,7 @@ fn the_corpus_outcome_matrix_is_unchanged() {
     //
     // 5. **Index reduction, column 8: every `.` became `O` or `F` on 2026-11-04**,
     //    when the stage was re-modelled onto `inspect_prepare_for_solve`. It had
-    //    been `.` for every specimen that reached it, because the stage published a
+    //    been `.` for every test model that reached it, because the stage published a
     //    note and no IR. Nothing about the compiler changed; HRW started reading it.
     //
     //    **`O` where the system was admitted, `F` where it was not** — and `F` here
@@ -8690,7 +8693,7 @@ fn the_corpus_outcome_matrix_is_unchanged() {
         // The canonical index-3 DAE (`ideas.md` #83, closed by v0.10.4).
         //
         // **Its row matched the two above until v0.10.4** — they are the three
-        // singular specimens — and differs now in exactly the cells that say the
+        // singular test models — and differs now in exactly the cells that say the
         // compiler carried it: Index reduction, Initialization and Solve lowering.
         //
         // **The final cell moved `X` -> `O` on v0.10.4, and it is the only cell in the
@@ -8734,7 +8737,7 @@ fn the_corpus_outcome_matrix_is_unchanged() {
 
     let dir = PathBuf::from(crate::manifest_path!("test-models"));
     let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .expect("the specimen directory must be readable")
+        .expect("the test-model directory must be readable")
         .flatten()
         .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("mo"))
         .filter_map(|e| {
@@ -8748,13 +8751,13 @@ fn the_corpus_outcome_matrix_is_unchanged() {
     // Non-vacuity: a run that found nothing must not pass as "no drift".
     assert!(
         names.len() >= 20,
-        "only {} specimens found \u{2014} the run is broken, not the corpus",
+        "only {} test models found \u{2014} the run is broken, not the corpus",
         names.len(),
     );
 
     let mut actual: Vec<(String, String)> = Vec::new();
     for name in &names {
-        let FromWorker::Compiled { stages, .. } = compile_specimen_shared(name) else {
+        let FromWorker::Compiled { stages, .. } = compile_test_model_shared(name) else {
             panic!("{name}: expected Compiled");
         };
         let row: String = StageKind::COMPILATION
@@ -8775,7 +8778,7 @@ fn the_corpus_outcome_matrix_is_unchanged() {
     }
     for name in expected.keys() {
         if !actual.iter().any(|(n, _)| n == name) {
-            drift.push(format!("{name:<22} has a baseline but no specimen"));
+            drift.push(format!("{name:<22} has a baseline but no test model"));
         }
     }
 
@@ -8796,7 +8799,7 @@ fn the_corpus_outcome_matrix_is_unchanged() {
 /// came from the run that simulates (workspace `CLAUDE.md`, *every tab observes
 /// the run that simulates*).
 ///
-/// # Why this still uses a scratch specimen
+/// # Why this still uses a scratch model
 ///
 /// `test-models/MeasuredOscillator.mo` now covers a given state and a transferred
 /// value in the corpus (`docs/tech-debt.md`, closed 2026-11-08). The scratch model
@@ -8831,9 +8834,9 @@ equation
   tau * der(d) = -d;
 end InitProbe;
 ";
-    let specimen = crate::test_support::ScratchSpecimen::with("InitProbe.mo", SOURCE);
+    let scratch_model = crate::test_support::ScratchModel::with("InitProbe.mo", SOURCE);
     let FromWorker::Compiled { stages, .. } =
-        compile_specimen(specimen.path(), test_msl::msl_roots()).expect("compile_specimen")
+        compile_file(scratch_model.path(), test_msl::msl_roots()).expect("compile_file")
     else {
         panic!("expected Compiled");
     };
@@ -8944,9 +8947,9 @@ end OrWhen;
 ";
 
     fn events_of(name: &str, source: &str) -> serde_json::Value {
-        let specimen = crate::test_support::ScratchSpecimen::with(name, source);
+        let scratch_model = crate::test_support::ScratchModel::with(name, source);
         let FromWorker::Compiled { stages, .. } =
-            compile_specimen(specimen.path(), test_msl::msl_roots()).expect("compile_specimen")
+            compile_file(scratch_model.path(), test_msl::msl_roots()).expect("compile_file")
         else {
             panic!("expected Compiled for {name}");
         };
@@ -9022,7 +9025,7 @@ end OrWhen;
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn the_events_summary_uses_rumocas_own_names() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("BouncingBall") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("BouncingBall") else {
         panic!("expected Compiled");
     };
     let events = stages.events.value.expect("events IR");
@@ -9099,12 +9102,12 @@ fn the_events_summary_uses_rumocas_own_names() {
 /// which are **session-wide**, covering the whole resolved MSL. That was measured and
 /// correct on 0.9.20, where a good model saw 33 library diagnostics and **zero**
 /// errors. v0.10.0's MSL produces about 75 resolve *errors* over the
-/// `Modelica.Mechanics` friction state machines, so every specimen's Resolve stage
+/// `Modelica.Mechanics` friction state machines, so every test model's Resolve stage
 /// read `Failed` — `TwoLoops` included, which contains no `Modelica.` reference at
 /// all — while the nine stages after it still read `Ok` with IR.
 ///
 /// **The corpus matrix caught it and a point sample would not have**, which is the
-/// case that test was written for: the defect was uniform, so any single-specimen
+/// case that test was written for: the defect was uniform, so any single-test-model
 /// check would have looked like "this model fails" rather than "the attribution is
 /// wrong".
 ///
@@ -9120,10 +9123,10 @@ fn the_events_summary_uses_rumocas_own_names() {
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
-    ignore = "compiles specimens; run with --features slow-tests"
+    ignore = "compiles test models; run with --features slow-tests"
 )]
 fn a_broken_model_reports_its_own_resolve_error_and_no_others() {
-    let specimen = |name: &str| {
+    let test_model = |name: &str| {
         std::path::PathBuf::from(format!(
             "{}/test-models/{name}.mo",
             env!("CARGO_MANIFEST_DIR")
@@ -9131,7 +9134,7 @@ fn a_broken_model_reports_its_own_resolve_error_and_no_others() {
     };
     let resolve_of = |name: &str| {
         let Ok(FromWorker::Compiled { stages, .. }) =
-            compile_specimen(&specimen(name), test_msl::msl_roots())
+            compile_file(&test_model(name), test_msl::msl_roots())
         else {
             panic!("{name} must still compile far enough to report a Resolve stage");
         };
@@ -9225,7 +9228,7 @@ fn a_broken_model_reports_its_own_resolve_error_and_no_others() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn the_remodel_roster_matches_what_the_pipeline_shows() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("BouncingBall") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("BouncingBall") else {
         panic!("expected Compiled");
     };
 
@@ -9512,12 +9515,12 @@ fn blamed_phase(note: Option<&str>) -> Option<String> {
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
-    ignore = "compiles the whole specimen corpus; run with --features slow-tests"
+    ignore = "compiles the whole test-model corpus; run with --features slow-tests"
 )]
 fn the_not_reached_tail_is_contiguous_and_agrees_on_its_cause() {
     let dir = PathBuf::from(crate::manifest_path!("test-models"));
     let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .expect("the specimen directory must be readable")
+        .expect("the test-model directory must be readable")
         .flatten()
         .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("mo"))
         .filter_map(|e| {
@@ -9527,13 +9530,13 @@ fn the_not_reached_tail_is_contiguous_and_agrees_on_its_cause() {
         })
         .collect();
     names.sort();
-    assert!(names.len() >= 20, "only {} specimens found", names.len());
+    assert!(names.len() >= 20, "only {} test models found", names.len());
 
     let mut violations: Vec<String> = Vec::new();
     let mut tails_seen = 0usize;
 
     for name in &names {
-        let FromWorker::Compiled { stages, .. } = compile_specimen_shared(name) else {
+        let FromWorker::Compiled { stages, .. } = compile_test_model_shared(name) else {
             panic!("{name}: expected Compiled");
         };
 
@@ -9569,7 +9572,7 @@ fn the_not_reached_tail_is_contiguous_and_agrees_on_its_cause() {
     // Non-vacuity: a corpus where nothing ever fails proves neither property.
     assert!(
         tails_seen >= 5,
-        "only {tails_seen} specimens have a not-reached tail; these checks barely ran",
+        "only {tails_seen} test models have a not-reached tail; these checks barely ran",
     );
     assert!(
         violations.is_empty(),
@@ -9716,7 +9719,7 @@ fn a_reconstructed_algebraic_is_not_reported_as_a_state() {
 ///
 /// # The failure this exists to prevent
 ///
-/// On 2026-09-04 Doug reported that no fixture specimen produces a simulation plot
+/// On 2026-09-04 Doug reported that no fixture test model produces a simulation plot
 /// worth looking at. Diagnosing it needed one fact per variable — did this move, and
 /// between what values — and HRW published that fact nowhere. The plot pane was the
 /// only stage whose data the bridge did not carry, so the first diagnosis was built on
@@ -9811,7 +9814,7 @@ fn the_simulation_summary_distinguishes_a_flat_trajectory_from_a_moving_one() {
 /// `OutputCapture::start()` has exactly **two** call sites: `compile_target`, which
 /// holds one for a whole compile, and `simulate`, which starts one only for the
 /// `nan_trace` retry. They cannot overlap because **`simulate` does not call
-/// `compile_target`** — it locates the specimen through the same helper and then runs
+/// `compile_target`** — it locates the test model through the same helper and then runs
 /// its own pipeline — and because the worker loop handles one message at a time.
 ///
 /// **That covers one thread only.** Captures on *different* threads did overlap — the
@@ -9976,7 +9979,7 @@ fn the_capture_site_scanner_finds_what_it_claims() {
     ignore = "compile-heavy; run with --features slow-tests"
 )]
 fn every_log_entry_is_nested_as_deeply_as_the_brackets_above_it() {
-    let logs = compile_specimen_logs_shared("SingleInertia");
+    let logs = compile_test_model_logs_shared("SingleInertia");
     assert!(logs.len() > 20, "only {} log entries", logs.len());
 
     // Depth derived from the message stream alone, independently of the counter the
@@ -10075,7 +10078,7 @@ fn no_hand_built_log_entry_hardcodes_its_elapsed_time() {
     );
 }
 
-/// **Two compiles of one specimen log the same structure.**
+/// **Two compiles of one test model log the same structure.**
 ///
 /// # Why this exists: it replaces a guarantee that was only ever a coincidence
 ///
@@ -10084,10 +10087,10 @@ fn no_hand_built_log_entry_hardcodes_its_elapsed_time() {
 /// had six chances to be noticed. **Nothing claimed to check that.** It happened by
 /// repetition, and the repetition cost 75.5 s of a 245 s suite.
 ///
-/// Sharing one capture ([`compile_specimen_logs_shared`]) brings those six to ~13 s and
+/// Sharing one capture ([`compile_test_model_logs_shared`]) brings those six to ~13 s and
 /// removes the coincidence. **This states the property instead**, which is strictly
 /// better: an invariant that fails by name beats a guarantee nobody wrote down. It is
-/// the same move `compile_specimen_uncached` records for the result cache — memoising
+/// the same move `compile_test_model_uncached` records for the result cache — memoising
 /// removed an accidental determinism check, so one test was written to keep it.
 ///
 /// # What "the same structure" means, and what it deliberately excludes
@@ -10102,7 +10105,7 @@ fn no_hand_built_log_entry_hardcodes_its_elapsed_time() {
     not(feature = "slow-tests"),
     ignore = "compile-heavy; run with --features slow-tests"
 )]
-fn two_compiles_of_one_specimen_log_the_same_structure() {
+fn two_compiles_of_one_test_model_log_the_same_structure() {
     // Uncached on both sides: a memoised second capture would compare a value with
     // itself and pass while checking nothing.
     let shape = |logs: &[LogEntry]| -> Vec<(String, &'static str, u8)> {
@@ -10130,7 +10133,7 @@ fn two_compiles_of_one_specimen_log_the_same_structure() {
     assert_eq!(
         shape_first,
         shape(&second),
-        "two compiles of the same specimen produced different log structures. The six \
+        "two compiles of the same test model produced different log structures. The six \
          tests that read a SHARED capture are only sound while this holds \u{2014} each \
          of them now inspects one run rather than its own.",
     );
@@ -10185,13 +10188,13 @@ fn an_authored_tolerance_reaches_the_solver() {
                  end SingleInertia;"
             ),
         );
-        // A folder per variant: a folder is one compile unit (`register_specimen`),
+        // A folder per variant: a folder is one compile unit (`register_file`),
         // and two `SingleInertia` classes in one unit are a duplicate.
         let variant = dir.join(tolerance);
         std::fs::create_dir_all(&variant).expect("create variant dir");
         let path = variant.join("SingleInertia.mo");
         std::fs::write(&path, src).expect("write variant");
-        let sim = crate::worker::simulate_specimen(&path, "SingleInertia", 1.0, vec![])
+        let sim = crate::worker::simulate_file(&path, "SingleInertia", 1.0, vec![])
             .expect("simulate variant");
         let phi = sim
             .names
@@ -10507,7 +10510,7 @@ end Withheld;
     );
 }
 
-/// Compile a library-free specimen and return its stages.
+/// Compile a library-free test model and return its stages.
 fn library_free_stages(model: &str) -> StageBundle {
     let mut w = WorkerState::new();
     let path = PathBuf::from(format!(
@@ -10602,9 +10605,9 @@ fn the_parse_tab_is_the_sessions_own_parse() {
         panic!("expected Compiled");
     };
     let uri = w
-        .last_specimen_uri
+        .last_file_uri
         .clone()
-        .expect("a specimen was registered");
+        .expect("a test model was registered");
     let session_ast = w
         .session
         .get_document(&uri)
@@ -10656,7 +10659,7 @@ fn a_resolve_failure_reports_the_strict_runs_diagnostics() {
         "{}/test-models/UndefinedRef.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
-    let source = std::fs::read_to_string(&path).expect("specimen");
+    let source = std::fs::read_to_string(&path).expect("test model");
     let FromWorker::Compiled { stages, .. } = w.compile(&path, &|_: FromWorker| {}) else {
         panic!("expected Compiled");
     };
@@ -10666,7 +10669,7 @@ fn a_resolve_failure_reports_the_strict_runs_diagnostics() {
         .document_uris()
         .into_iter()
         .find(|u| u.ends_with("UndefinedRef.mo"))
-        .expect("the specimen is loaded")
+        .expect("the test model is loaded")
         .to_owned();
     let (strict, diags) = w.session.strict_compile_resolved().expect("recovers");
     let expected = super::model_diagnostics_to_json(
@@ -10793,7 +10796,7 @@ fn the_run_integrates_the_preparation_the_tabs_show() {
 /// to 3.2 GB and another past 10 GB, the memory that took VS Code down on
 /// 2026-11-28. The Structural tab's animations read only the Source analysis's
 /// steps, so `preparation::observe` keeps only those. This runs `observe` itself on
-/// a high-index specimen, so it checks the capture the compile really opens.
+/// a high-index test model, so it checks the capture the compile really opens.
 #[test]
 #[cfg_attr(
     not(feature = "slow-tests"),
@@ -10802,7 +10805,7 @@ fn the_run_integrates_the_preparation_the_tabs_show() {
 fn the_compile_keeps_steps_only_for_the_source_analysis() {
     use rumoca_phase_structural::preparation_trace::{AnalysisContext, PreparationEvent};
     let FromWorker::Compiled { dae, .. } =
-        crate::worker::test_msl::compile_specimen_shared("CartesianPendulum")
+        crate::worker::test_msl::compile_test_model_shared("CartesianPendulum")
     else {
         panic!("expected Compiled");
     };
@@ -11164,7 +11167,7 @@ fn production_lines(text: &str) -> Vec<&str> {
 /// **Find variable's source matches come from the real compile's name resolution.**
 ///
 /// The records are captured around the same call every Parse..DAE tab reads
-/// (`rumoca_core::reference_trace`), filtered to the specimen's file by the id the
+/// (`rumoca_core::reference_trace`), filtered to the test model's file by the id the
 /// session gave it. Checked against `Drivetrain.mo` as written: `R.v` is never
 /// spelled there, so every match is via its component `R` (the declaration on line
 /// 12, and the `R` of `connect(src.p, R.p)` and `connect(R.n, L.p)`); `R.p.v` adds
@@ -11180,7 +11183,7 @@ fn source_mentions_come_from_the_real_compile() {
         let FromWorker::Compiled {
             resolved_references,
             ..
-        } = compile_specimen_shared(name)
+        } = compile_test_model_shared(name)
         else {
             panic!("expected Compiled");
         };
@@ -11277,7 +11280,7 @@ fn stage_kind_from_slug_round_trips() {
 /// (`RewrittenEquation::row`), and the Structural pane's row `k` must hold the same
 /// equation, as rewritten.
 ///
-/// **And why no specimen shows a row that differs from its owner (2026-12-17).** Rumoca
+/// **And why no test model shows a row that differs from its owner (2026-12-17).** Rumoca
 /// 0.11.0 builds the residual equations before the families (an array equation such as
 /// `der(z) = -z` is a family too), so every residual's row equals its owner ordinal, and
 /// only residuals are rendered as rewritten. This model has a `for` family and an array
@@ -11309,7 +11312,7 @@ end FamiliesThenAliases;
 ",
     )
     .expect("the model");
-    let compiled = compile_specimen(&file, Vec::new()).expect("no libraries to load");
+    let compiled = compile_file(&file, Vec::new()).expect("no libraries to load");
     let _ = std::fs::remove_dir_all(&folder);
     let FromWorker::Compiled { stages, .. } = compiled else {
         panic!("a compile");
@@ -11359,7 +11362,7 @@ end FamiliesThenAliases;
 /// labels each run (`preparation_trace::FormalChart`), and the stage publishes it.
 #[test]
 fn each_formal_quotient_run_names_the_chart_it_prepared() {
-    let FromWorker::Compiled { stages, .. } = compile_specimen_shared("CartesianPendulum") else {
+    let FromWorker::Compiled { stages, .. } = compile_test_model_shared("CartesianPendulum") else {
         panic!("expected Compiled");
     };
     let stage = stages
@@ -11396,7 +11399,7 @@ fn a_terminate_in_the_model_is_carried_from_the_run() {
          when x > 2 then\n    terminate(\"x doubled\");\n  end when;\nend Grows;\n",
     )
     .unwrap();
-    let Ok(data) = simulate_specimen(&file, "Grows", 5.0, msl_roots()) else {
+    let Ok(data) = simulate_file(&file, "Grows", 5.0, msl_roots()) else {
         panic!("Grows simulates");
     };
     let stop = data.termination.as_ref().expect("the terminate is carried");
@@ -11410,7 +11413,7 @@ fn a_terminate_in_the_model_is_carried_from_the_run() {
     let last = data.times.last().copied().unwrap_or_default();
     assert!(last < 1.0, "and the samples stop there, not at 5: {last}");
 
-    let Ok(whole) = simulate_specimen(&file, "Grows", 0.5, msl_roots()) else {
+    let Ok(whole) = simulate_file(&file, "Grows", 0.5, msl_roots()) else {
         panic!("Grows simulates to 0.5");
     };
     assert!(
@@ -11608,7 +11611,7 @@ fn a_scenario_opens_with_the_scheduled_runs_preparation() {
     let folder = ScenarioFolder::new("preparation", TANK_SCENARIO);
 
     let FromWorker::Compiled { stages, .. } =
-        compile_specimen(&folder.model(), Vec::new()).expect("no libraries")
+        compile_file(&folder.model(), Vec::new()).expect("no libraries")
     else {
         panic!("a compile");
     };
@@ -11655,7 +11658,7 @@ fn a_scenarios_model_compiles_to_the_same_dae_as_its_file() {
     let folder = ScenarioFolder::new("dae", TANK_SCENARIO);
     let FromWorker::Compiled {
         dae: Some(hrw_dae), ..
-    } = compile_specimen_as(&folder.model(), Some("TankLevel"), Vec::new()).expect("no libraries")
+    } = compile_file_as(&folder.model(), Some("TankLevel"), Vec::new()).expect("no libraries")
     else {
         panic!("HRW compiles the tank to a DAE");
     };

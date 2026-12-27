@@ -2,7 +2,7 @@
 //!
 //! Built from the typed `Dae` in the worker thread (where the typed data
 //! lives), then sent to the UI for display. The sheet groups equations by
-//! origin category and lists variables by classification. When the specimen
+//! origin category and lists variables by classification. When the opened file
 //! source is available, each equation is linked back to its source line(s)
 //! via the `span` byte offsets carried through the pipeline.
 
@@ -53,7 +53,7 @@ pub struct FormattedEquation {
     /// map to a single line, but connect-generated equations (transitive
     /// equalities, multi-connector flow sums) can trace to multiple connect()
     /// statements. Empty if the span points to a library file rather than
-    /// the specimen.
+    /// the opened file.
     pub source_lines: Vec<u32>,
 }
 
@@ -471,7 +471,7 @@ impl ClassifiedVariable {
     }
 }
 
-/// One line of the specimen source with its equation associations.
+/// One line of the opened file source with its equation associations.
 #[derive(Debug, Clone)]
 pub struct SourceLine {
     pub line_number: u32,
@@ -502,7 +502,7 @@ pub struct EquationSheet {
     pub n_discrete: usize,
     pub n_inputs: usize,
     pub n_outputs: usize,
-    /// Specimen source lines with equation associations (empty if source
+    /// Opened file source lines with equation associations (empty if source
     /// was not provided).
     pub source_lines: Vec<SourceLine>,
     /// **Stage-tree node path -> the source line that equation came from.**
@@ -521,7 +521,7 @@ pub struct EquationSheet {
     /// by two functions being kept in step.
     ///
     /// Empty when no source was provided, and missing an entry for any equation whose
-    /// span points into a library file rather than the specimen — absent rather than
+    /// span points into a library file rather than the opened file — absent rather than
     /// guessed, so a node with no known origin says nothing instead of something wrong.
     pub node_lines: HashMap<String, u32>,
     /// The same thing for the **Flatten** tree: node path -> source line.
@@ -546,8 +546,8 @@ pub struct EquationSheet {
 /// Mirrors what [`build`] does for the DAE, and deliberately **does not** reuse the
 /// DAE's map: the two number their equations differently.
 ///
-/// **Only equations whose span belongs to the specimen get an entry.** A span from a
-/// library file resolved against the specimen's text would name a line that exists and
+/// **Only equations whose span belongs to the opened file get an entry.** A span from a
+/// library file resolved against the opened file's text would name a line that exists and
 /// is not the right one — a confident wrong answer, which is worse than none. The
 /// comparison is on `SourceId`, not on whether the offset happens to fit.
 pub fn flat_node_lines(
@@ -695,7 +695,7 @@ use crate::byte_offset_to_line;
 /// components links few of its equations, because their spans name the MSL file
 /// that declares them.
 pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet {
-    let specimen_sid = source_info.map(|(uri, _)| SourceId::from_source_name(uri));
+    let file_sid = source_info.map(|(uri, _)| SourceId::from_source_name(uri));
     let source_text = source_info.map(|(_, src)| src);
 
     let mut by_category: std::collections::BTreeMap<EquationCategory, Vec<FormattedEquation>> =
@@ -775,8 +775,8 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
         } = entry;
         let category = categorize_origin(provenance_origin);
 
-        // Try span-based matching first (direct specimen equations).
-        let source_lines: Vec<u32> = match (specimen_sid, source_text) {
+        // Try span-based matching first (direct opened file equations).
+        let source_lines: Vec<u32> = match (file_sid, source_text) {
             (Some(sid), Some(src)) if span.source == sid => {
                 vec![byte_offset_to_line(src, span.start.0)]
             }
@@ -787,7 +787,7 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
         //
         // Three of them existed: a connect-generated equation was matched to a
         // `connect(...)` line by parsing component names out of its origin string, a
-        // component equation to the first specimen line mentioning the component, and
+        // component equation to the first opened file line mentioning the component, and
         // a binding to the first line mentioning the variable. All three read a name
         // out of `origin: String` and searched the source text for it.
         //
@@ -799,15 +799,15 @@ pub fn build(dae: &dae::Dae, source_info: Option<(&str, &str)>) -> EquationSheet
         //
         // **And they were the forbidden kind of matching.**
         // `docs/identity-and-provenance.md` rules that no substring search decides
-        // identity; `trimmed.contains(comp)` on a specimen line is exactly that, and it
+        // identity; `trimmed.contains(comp)` on an opened file line is exactly that, and it
         // could link an equation of `inertia1` to a line declaring `inertia12`. The
         // span route above is identity: an equation is linked to the line its own
         // provenance names, or to nothing.
         //
         // **What this costs, stated rather than hidden.** For a model built from MSL
         // components, almost every equation's span points into the MSL file that
-        // declares the component, not into the specimen — `GearWithBrake` links 1 of
-        // 44. The old fallback pointed those at the specimen's *declaration* line,
+        // declares the component, not into the opened file — `GearWithBrake` links 1 of
+        // 44. The old fallback pointed those at the opened file's *declaration* line,
         // which was useful and was a guess. Recovering it honestly needs the component
         // instance path on `DaeProvenance`, which Rumoca does not carry; that is a
         // small, well-shaped upstream ask and is recorded in `docs/upstream-issues.md`.
@@ -1183,19 +1183,18 @@ mod tests {
         not(feature = "slow-tests"),
         ignore = "compile-heavy; run with --features slow-tests"
     )]
-    fn build_on_real_specimen() {
-        let specimen =
+    fn build_on_real_test_model() {
+        let test_model =
             std::path::PathBuf::from(crate::manifest_path!("test-models", "RotationalInertia.mo"));
         // `crate::msl_roots()`, not a local copy: on v0.10.0 the three-root shape
         // fails to resolve, and two copies of this list here were two more places
         // for that to be relearned.
         let libraries = crate::msl_roots();
-        let result =
-            crate::worker::compile_specimen(&specimen, libraries).expect("compile_specimen");
+        let result = crate::worker::compile_file(&test_model, libraries).expect("compile_file");
         let crate::worker::FromWorker::Compiled { equation_sheet, .. } = result else {
             panic!("expected Compiled");
         };
-        let sheet = equation_sheet.expect("equation_sheet should be Some for a healthy specimen");
+        let sheet = equation_sheet.expect("equation_sheet should be Some for a healthy test model");
 
         assert!(sheet.n_equations > 0, "should have equations");
         assert!(sheet.n_states > 0, "should have state variables");
@@ -1223,7 +1222,7 @@ mod tests {
     /// **A source link follows an equation's own provenance, or there is none.**
     ///
     /// Rewritten 2026-11-03. It asserted that **all 44** of `GearWithBrake`'s
-    /// equations linked to a specimen line, and that connection equations landed in
+    /// equations linked to a test model line, and that connection equations landed in
     /// the `connect()` block at lines 45-54. On v0.10.0 one of 44 links, and the old
     /// numbers came from the origin-based text matching that `build` no longer does:
     /// `origin: String` became a typed `DaeProvenance`, so `equation from
@@ -1231,7 +1230,7 @@ mod tests {
     /// nothing.
     ///
     /// **The old behaviour is worth being precise about, because it was not simply
-    /// better.** It pointed an MSL component's equation at the first specimen line
+    /// better.** It pointed an MSL component's equation at the first test model line
     /// whose text *contained* the component's name — a substring search on source
     /// text, which `docs/identity-and-provenance.md` forbids outright, and which
     /// would link an equation of `inertia1` to a line declaring `inertia12`. It
@@ -1241,7 +1240,7 @@ mod tests {
     ///
     /// A test that only looked at `GearWithBrake` would now pass with linking
     /// removed entirely, which is the failure this file has to be able to see. So
-    /// `TwoLoops` — four equations, no MSL, every span in the specimen — must link
+    /// `TwoLoops` — four equations, no MSL, every span in the test model — must link
     /// **all** of them. That is the half that proves the mechanism runs.
     #[test]
     #[cfg_attr(
@@ -1250,12 +1249,12 @@ mod tests {
     )]
     fn source_links_follow_provenance_not_names() {
         let sheet_for = |name: &str| {
-            let specimen = std::path::PathBuf::from(format!(
+            let test_model = std::path::PathBuf::from(format!(
                 "{}/test-models/{name}.mo",
                 env!("CARGO_MANIFEST_DIR")
             ));
-            let result = crate::worker::compile_specimen(&specimen, crate::msl_roots())
-                .expect("compile_specimen");
+            let result =
+                crate::worker::compile_file(&test_model, crate::msl_roots()).expect("compile_file");
             let crate::worker::FromWorker::Compiled { equation_sheet, .. } = result else {
                 panic!("expected Compiled for {name}");
             };
@@ -1269,14 +1268,14 @@ mod tests {
                 .count()
         };
 
-        // --- The mechanism runs: a specimen whose equations are all its own. ---
+        // --- The mechanism runs: a test model whose equations are all its own. ---
         let pure = sheet_for("TwoLoops");
         assert!(pure.n_equations > 0, "TwoLoops has equations");
         assert_eq!(
             linked(&pure),
             pure.n_equations,
             "TwoLoops is plain Modelica with no components, so every equation's \
-             provenance names the specimen and every one must link. If this is 0, \
+             provenance names the test model and every one must link. If this is 0, \
              span-based linking has stopped working altogether and the MSL case \
              below would not notice",
         );
@@ -1292,17 +1291,17 @@ mod tests {
             msl_linked < msl.n_equations,
             "GearWithBrake is built from MSL components, whose equations are declared \
              in the library \u{2014} their spans name an MSL file, so they cannot link \
-             to a specimen line. {msl_linked} of {} linked. If this ever equals the \
+             to a test model line. {msl_linked} of {} linked. If this ever equals the \
              total again, either Rumoca began carrying the instantiating component's \
              path (link by it, and delete this assertion) or HRW has gone back to \
              guessing from names",
             msl.n_equations,
         );
 
-        // Every link that IS made names a real line of the specimen.
+        // Every link that IS made names a real line of the test model.
         let n_lines =
             std::fs::read_to_string(crate::manifest_path!("test-models", "GearWithBrake.mo"))
-                .expect("the specimen is readable")
+                .expect("the test model is readable")
                 .lines()
                 .count() as u32;
         let out_of_range: Vec<u32> = msl
@@ -1314,7 +1313,7 @@ mod tests {
             .collect();
         assert!(
             out_of_range.is_empty(),
-            "a link must name a real line of the specimen (1..={n_lines}): {out_of_range:?}",
+            "a link must name a real line of the test model (1..={n_lines}): {out_of_range:?}",
         );
     }
 
@@ -1338,13 +1337,13 @@ mod tests {
         use crate::worker::FromWorker;
 
         let FromWorker::Compiled { dae, .. } =
-            crate::worker::test_msl::compile_specimen_shared("SingleInertia")
+            crate::worker::test_msl::compile_test_model_shared("SingleInertia")
         else {
             panic!("SingleInertia must compile");
         };
         let dae = dae.expect("SingleInertia produces a DAE");
         let uri = crate::manifest_path!("test-models", "SingleInertia.mo");
-        let src = std::fs::read_to_string(uri).expect("read specimen");
+        let src = std::fs::read_to_string(uri).expect("read test model");
 
         let sheet = build(&dae, Some((uri, &src)));
         assert!(
@@ -1377,7 +1376,7 @@ mod tests {
                       der(y) = 1 - y;\nend FamilyAndResidual;\n";
         let file = std::env::temp_dir().join(format!("FamilyAndResidual{}.mo", std::process::id()));
         std::fs::write(&file, source).expect("a temporary model");
-        let message = crate::worker::compile_specimen(&file, Vec::new());
+        let message = crate::worker::compile_file(&file, Vec::new());
         let _ = std::fs::remove_file(&file);
         let Ok(crate::worker::FromWorker::Compiled {
             stages,
@@ -1488,14 +1487,14 @@ mod tests {
         use crate::worker::FromWorker;
 
         let FromWorker::Compiled { dae, flat, .. } =
-            crate::worker::test_msl::compile_specimen_shared("SingleInertia")
+            crate::worker::test_msl::compile_test_model_shared("SingleInertia")
         else {
             panic!("SingleInertia must compile");
         };
         let dae = dae.expect("a DAE");
         let flat = flat.expect("a flat model");
         let uri = crate::manifest_path!("test-models", "SingleInertia.mo");
-        let src = std::fs::read_to_string(uri).expect("read specimen");
+        let src = std::fs::read_to_string(uri).expect("read test model");
 
         let flat_lines = flat_node_lines(&flat, Some((uri, &src)));
         assert!(
@@ -1727,16 +1726,16 @@ mod tests {
     fn every_state_names_the_equation_that_made_it_one() {
         let mut states_checked = 0usize;
 
-        for specimen in [
+        for test_model in [
             "RcCircuit",
             "BouncingBall",
             "RotationalInertia",
             "Drivetrain",
         ] {
             let crate::worker::FromWorker::Compiled { equation_sheet, .. } =
-                crate::worker::test_msl::compile_specimen_shared(specimen)
+                crate::worker::test_msl::compile_test_model_shared(test_model)
             else {
-                panic!("{specimen} should compile");
+                panic!("{test_model} should compile");
             };
             let Some(sheet) = equation_sheet else {
                 continue;
@@ -1746,7 +1745,7 @@ mod tests {
                 states_checked += 1;
                 let e = v.derivative_evidence.as_ref().unwrap_or_else(|| {
                     panic!(
-                        "{specimen}: `{}` is a state with no equation to justify it, so \
+                        "{test_model}: `{}` is a state with no equation to justify it, so \
                          the hover cannot say why it is one",
                         v.name
                     )
@@ -1760,7 +1759,7 @@ mod tests {
                     .trim_start_matches("f_x[")
                     .trim_end_matches(']')
                     .parse()
-                    .unwrap_or_else(|_| panic!("{specimen}: malformed id {:?}", e.equation_id));
+                    .unwrap_or_else(|_| panic!("{test_model}: malformed id {:?}", e.equation_id));
                 let cited = sheet
                     .groups
                     .iter()
@@ -1768,20 +1767,20 @@ mod tests {
                     .find(|q| q.index == index)
                     .unwrap_or_else(|| {
                         panic!(
-                            "{specimen}: `{}` cites {} , which names no equation in the \
+                            "{test_model}: `{}` cites {} , which names no equation in the \
                              sheet \u{2014} the hover would send Doug nowhere",
                             v.name, e.equation_id
                         )
                     });
                 assert_eq!(
                     cited.text, e.equation_text,
-                    "{specimen}: the hover for `{}` quotes different text than the sheet \
+                    "{test_model}: the hover for `{}` quotes different text than the sheet \
                      shows for {}",
                     v.name, e.equation_id,
                 );
                 assert!(
                     e.equation_text.contains("der("),
-                    "{specimen}: `{}` cites {} as its reason, but that equation has no \
+                    "{test_model}: `{}` cites {} as its reason, but that equation has no \
                      derivative in it: {}",
                     v.name,
                     e.equation_id,
@@ -1792,7 +1791,7 @@ mod tests {
 
         assert!(
             states_checked >= 8,
-            "only {states_checked} states were checked across four specimens; this is \
+            "only {states_checked} states were checked across four test models; this is \
              not exercising what it claims",
         );
     }

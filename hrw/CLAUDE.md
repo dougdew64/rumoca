@@ -267,7 +267,7 @@ call.** The division is charter Decision 19; read it there.
   `hrw://` links in `screenshot-request.json`) rather than describing the click. **Describing an
   action HRW can perform is the tell.** The link forms are `links.rs`'s `parse_hrw_link`.
 - **Order the links: a load comes first.** `source`, `follow`, `stage/node`, `stage/frame`,
-  `stage/equation` and `SwitchStage` all require a loaded specimen, and HRW refuses them without
+  `stage/equation` and `SwitchStage` all require a loaded model, and HRW refuses them without
   one. A refused link notifies in the **status bar**, which reads as *nothing happened*, so say
   where to look, once, near the first link.
 - **When Doug corrects an answer, edit the answer** (in its VS Code tab) rather than replying in
@@ -511,7 +511,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > - **Do not read the reducer's report as the compiler's verdict.** `prepare_for_solve`'s reducer
 >   refuses `CartesianPendulum` (`would_create_vacuous_residual`) and state selection in
 >   `rumoca-phase-solve` then reduces it; five HRW defects were that mistake.
-> - **`CompliantDrive.mo`, a scratch specimen, is oracle-validated and promotable**; only the
+> - **`CompliantDrive.mo`, a scratch model, is oracle-validated and promotable**; only the
 >   curated ritual is left (`// purpose:`, notebook trace, `purpose.md`, corpus baseline). It is
 >   not in this Linux machine's `.hrw-bridge/scratch-models/` (checked 2026-12-23); look on the Windows
 >   clone.
@@ -686,9 +686,9 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
 - **[`docs/upstream-issues.md`](docs/upstream-issues.md)** — **Claude adds entries and never
   files them.** Only *reproduced* bugs, with suspect code marked unverified: a confident wrong
   diagnosis wastes a maintainer's time and costs the credibility this project is building.
-- **[`docs/test-model-notebook/`](docs/test-model-notebook/)** — per specimen: `trace/` (durable
+- **[`docs/test-model-notebook/`](docs/test-model-notebook/)** — per test model: `trace/` (durable
   per-stage IR + manifest, from `cargo run --example gen_trace -- <Model>`, **generated and
-  therefore correct by construction — any number about a specimen is read from here**) and
+  therefore correct by construction — any number about a test model is read from here**) and
   `purpose.md` (why it exists; rendered as the Purpose tab).
 - Architectural invariants are in Rumoca's numbered SPEC files; comments cite Modelica Language
   Specification sections. **Respect phase boundaries.**
@@ -727,7 +727,7 @@ only, no WASM — is Decisions 4, 5 and 6. **Read them there.** What follows is 
 ## Debugging conventions
 
 The VS Code debugger is a first-class learning instrument: structure code so a breakpoint can be
-set inside a Rumoca phase while it processes a specimen.
+set inside a Rumoca phase while it processes a model.
 
 - Breakpoints belong in **actions** (button handlers, worker tasks), **never in the per-frame
   paint path.** Keep compile/simulate logic out of rendering code.
@@ -752,17 +752,17 @@ a current one by content alone. **How to read its fields, and the trap of substi
 `breakpoint-request.json`, are in [`docs/running-things.md`](docs/running-things.md).**
 
 
-## Specimen craft
+## Test-model craft
 
-*(The charter settles what a specimen IS — authored in System Modeler, portable Modelica subset,
+*(The charter settles what a test model IS (its word is *specimen*) — authored in System Modeler, portable Modelica subset,
 no MSL MultiBody, and the differential-comparison protocol: §4.1 and §4.3, Decisions 2 and 3.
 **Read them there.** What follows is craft.)*
 
-- **Every specimen carries a one-line `// purpose:` comment**, phenomenon-focused, plus a
-  `docs/test-model-notebook/<Model>/` trace and `purpose.md`. **A new specimen must also be wired
+- **Every test model carries a one-line `// purpose:` comment**, phenomenon-focused, plus a
+  `docs/test-model-notebook/<Model>/` trace and `purpose.md`. **A new test model must also be wired
   into the corpus outcome baseline**, or `the_corpus_outcome_matrix_is_unchanged` fails by name.
-- **Scratch specimens live in `.hrw-bridge/scratch-models/`** — written mid-conversation to answer a
-  question, opened by name (`hrw://load/<Model>`, `models::Specimens`) within a second, and
+- **Scratch models live in `.hrw-bridge/scratch-models/`** — written mid-conversation to answer a
+  question, opened by name (`hrw://load/<Model>`, `models::ModelFiles`) within a second, and
   **ephemeral by construction**, so they are not held to the
   rules above.
 - **A scratch name may not shadow a curated one.** The collision is reported and the file skipped,

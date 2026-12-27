@@ -998,7 +998,7 @@ mod tests {
 
     /// **The pages colour a source exactly as HRW's source pane does**: both take
     /// `source_tokens::colour_lines` with the compile's tree (here a parse of the same
-    /// text, made by the test), checked line by line on a real specimen file against the
+    /// text, made by the test), checked line by line on a real test-model file against the
     /// source panel the window draws.
     #[test]
     fn the_pages_colour_as_hrws_source_pane_does() {

@@ -250,13 +250,13 @@ fn the_compiler_is_built_from_rumocas_versions() {
     );
 }
 
-/// And the numbers are the same: each model's run ends where the specimen notebook,
+/// And the numbers are the same: each model's run ends where the test-model notebook,
 /// written by HRW's own build, says it ends. One model with events, one with a
 /// constraint, one stiff.
 #[test]
 fn a_run_ends_where_hrws_own_run_ends() {
     for model in ["BouncingBall", "CartesianPendulum", "StiffDecay"] {
-        let specimen = here(&format!("../test-models/{model}.mo"));
+        let test_model = here(&format!("../test-models/{model}.mo"));
         let trace = here(&format!(
             "../docs/test-model-notebook/{model}/trace/simulation.json"
         ));
@@ -264,9 +264,9 @@ fn a_run_ends_where_hrws_own_run_ends() {
             serde_json::from_str(&std::fs::read_to_string(trace).expect("a trace"))
                 .expect("the trace is JSON");
         let run = deep(move || {
-            let compiled = hrw::worker::compile_specimen(&specimen, Vec::new()).expect("compiles");
+            let compiled = hrw::worker::compile_file(&test_model, Vec::new()).expect("compiles");
             assert!(matches!(compiled, FromWorker::Compiled { .. }));
-            hrw::worker::simulate_specimen(&specimen, model, DEFAULT_SIM_T_END, Vec::new())
+            hrw::worker::simulate_file(&test_model, model, DEFAULT_SIM_T_END, Vec::new())
         })
         .unwrap_or_else(|e| panic!("{model} did not simulate: {e}"));
         let variables = expected["variables"].as_array().expect("variables");

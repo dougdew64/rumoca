@@ -11,7 +11,7 @@ NoSuchBlock part;   // a class that does not exist
 Modelica looks up a **class** and a **component** by different rules, so the compiler can say
 *which kind* of name it failed to find:
 
-| Specimen | Missing thing | Resolve diagnostic |
+| Test model | Missing thing | Resolve diagnostic |
 |---|---|---|
 | `UndefinedRef` | a variable in an equation | `unresolved component reference` |
 | **`MissingComponentClass`** | a component's type | `unresolved type reference` |
@@ -20,7 +20,7 @@ Modelica looks up a **class** and a **component** by different rules, so the com
 not reached or that the compile produced no result.
 The pair exists because the *diagnostic* differs while the *outcome* does not.
 
-## The mistake this specimen corrected
+## The mistake this test model corrected
 
 Its first draft claimed *"Breaks at: INSTANTIATE"*, reasoning that a missing class must be a
 different phase's problem from a missing variable — building the component tree rather than
@@ -37,7 +37,7 @@ is the compiler you are studying.
 
 ## What to look at
 
-The **Resolve** tab for each specimen, side by side. Same stage, same outcome, different sentence
+The **Resolve** tab for each test model, side by side. Same stage, same outcome, different sentence
 — and the sentence is the only place the distinction survives.
 
 ## Verified

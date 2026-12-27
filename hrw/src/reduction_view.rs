@@ -46,7 +46,7 @@
 //!    formal-derivative basis. A reader expecting reduction to eliminate equations
 //!    would read the growth as an error. The manifold count is shown beside the sizes
 //!    too, because identical counts plus a manifold constraint would be a change the
-//!    sizes alone hide — a case the code still handles, though no corpus specimen
+//!    sizes alone hide — a case the code still handles, though no corpus test model
 //!    shows it since 2026-11-26 (`CapacitorLoop` was that case on HRW's own reducer
 //!    call; in the real run one Direct demotion takes it from 1 state to 0).
 //! 3. **A refusal is not the compiler's verdict.** `CartesianPendulum`'s Holonomic lane
@@ -813,7 +813,7 @@ mod tests {
     ///
     /// **`problems` empty is the assertion**, not merely that a view was produced: the
     /// parser is built to carry on past what it cannot read, so a silent shape change
-    /// gives a view that renders and omits things. Three specimens, because they cover
+    /// gives a view that renders and omits things. Three test models, because they cover
     /// different arms — both lanes and a `held` attempt, a refusal with no `after`, and
     /// a run of exactly one record.
     #[test]
@@ -827,7 +827,7 @@ mod tests {
         let mut excerpts_seen = 0usize;
         for name in ["Drivetrain", "CartesianPendulum", "SingleInertia"] {
             let crate::worker::FromWorker::Compiled { stages, .. } =
-                crate::worker::test_msl::compile_specimen_shared(name)
+                crate::worker::test_msl::compile_test_model_shared(name)
             else {
                 panic!("expected Compiled for {name}");
             };
@@ -868,14 +868,14 @@ mod tests {
         // Station 3 expectation is a line of MSL source, not a file name.
         assert!(
             excerpts_seen > 0,
-            "no selection on any specimen carried its constraint's source text, so \
+            "no selection on any test model carried its constraint's source text, so \
              `index-reduction.md` Station 3's expectation is unsatisfiable",
         );
-        // Non-vacuity: all three specimens reporting zero rounds would satisfy the
+        // Non-vacuity: all three test models reporting zero rounds would satisfy the
         // round-count equality above while proving nothing about the grouping.
         assert!(
             rounds_seen > 0,
-            "no specimen produced a round, so the grouping was never exercised",
+            "no test model produced a round, so the grouping was never exercised",
         );
     }
 
@@ -1000,7 +1000,10 @@ mod tests {
             serde_json::from_str(&text).ok()
         };
         let mut checked = 0;
-        for entry in std::fs::read_dir(dir).expect("specimen notebook").flatten() {
+        for entry in std::fs::read_dir(dir)
+            .expect("test-model notebook")
+            .flatten()
+        {
             let model = entry.file_name().to_string_lossy().into_owned();
             let (Some(ir), Some(sl)) = (
                 read(&model, "index_reduction.json"),

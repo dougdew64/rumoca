@@ -52,21 +52,21 @@ pub enum PointOrigin {
         /// The sub-view drawing when the selection was made, where the stage has several.
         sub_view: Option<String>,
     },
-    /// The Modelica source of the loaded specimen.
+    /// The Modelica source of the loaded model.
     ///
-    /// **No file is named**, although one plainly exists: the capture's top-level `specimen`
+    /// **No file is named**, although one plainly exists: the capture's top-level `file`
     /// field already carries the path, and repeating it here would be a second claim to keep
     /// true. Reading `.mo` text is also the one case where the origin alone is enough — the
     /// text *is* the source.
-    SpecimenSource,
-    /// The specimen's purpose note, `docs/test-model-notebook/<model>/purpose.md`.
+    ModelSource,
+    /// The model's purpose note, `docs/test-model-notebook/<model>/purpose.md`.
     ///
     /// **No file either, and this one is a deliberate restraint.** The path is derivable from
     /// the `model` the capture already carries, but nothing here verifies the text is in it.
     /// Naming an unverified file
     /// is exactly the defect this whole enum exists to prevent, so the origin says which pane
     /// and lets the reader derive the rest.
-    SpecimenPurpose,
+    ModelPurpose,
     // **There was a `ModelList` origin here** — text selected in the left panel's model
     // list. It went with the list on 2026-12-04 (models are opened from the File menu).
     /// The compile log.
@@ -74,7 +74,7 @@ pub enum PointOrigin {
     /// A section of the open walk-through: `"In the system"`, `"In Rumoca"` (its *Why*
     /// included), or
     /// `"the question"`. Added 2026-12-23: until then a walk's text selected as the
-    /// specimen's purpose note, and was reported as coming from it.
+    /// model's purpose note, and was reported as coming from it.
     Walk { section: String },
 }
 
@@ -90,8 +90,8 @@ impl PointOrigin {
                 stage,
                 sub_view: None,
             } => stage.name().to_owned(),
-            Self::SpecimenSource => "the specimen's Modelica source".to_owned(),
-            Self::SpecimenPurpose => "the specimen's purpose note".to_owned(),
+            Self::ModelSource => "the model's Modelica source".to_owned(),
+            Self::ModelPurpose => "the model's purpose note".to_owned(),
             Self::Log => "the compile log".to_owned(),
             Self::Walk { section } => format!("the walk-through: {section}"),
         }

@@ -1104,7 +1104,7 @@ mod tests {
 
     /// **The survey's structural columns describe the run that simulates.**
     ///
-    /// Every specimen that reaches a DAE goes through [`RunColumns::of`], and two
+    /// Every test model that reaches a DAE goes through [`RunColumns::of`], and two
     /// things must hold against evidence the survey did not write:
     ///
     /// 1. **A model that integrates is never called unsolvable.** The integration
@@ -1129,7 +1129,7 @@ mod tests {
         let mut checked = 0usize;
         let mut problems = Vec::new();
         let mut names: Vec<String> = std::fs::read_dir(notebook)
-            .expect("specimen notebook")
+            .expect("test-model notebook")
             .flatten()
             .filter(|e| e.path().join("trace/manifest.json").is_file())
             .filter_map(|e| e.file_name().to_str().map(str::to_owned))
@@ -1143,7 +1143,7 @@ mod tests {
             .expect("manifest json");
             let simulated = manifest["simulation"]["simulated"].as_bool() == Some(true);
             let crate::worker::FromWorker::Compiled { stages, dae, .. } =
-                crate::worker::test_msl::compile_specimen_shared(&name)
+                crate::worker::test_msl::compile_test_model_shared(&name)
             else {
                 continue;
             };
@@ -1175,7 +1175,7 @@ mod tests {
                 ));
             }
         }
-        assert!(checked >= 20, "only {checked} specimens reached a DAE");
+        assert!(checked >= 20, "only {checked} test models reached a DAE");
         assert!(problems.is_empty(), "{problems:#?}");
     }
 

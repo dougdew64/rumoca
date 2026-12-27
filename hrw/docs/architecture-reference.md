@@ -83,8 +83,8 @@ sees each stage appear while later stages are still computing.
 The worker owns a persistent `rumoca_compile::Session` — Rumoca's incremental
 compilation workspace (the same type the LSP server uses). Library dependencies
 (the MSL — ~15,000 files) are loaded once as `DurableExternal` source roots.
-Thereafter, each specimen compile re-resolves incrementally (~0.3s) rather than
-re-parsing the entire library. On **recompile** (same specimen, same source),
+Thereafter, each model compile re-resolves incrementally (~0.3s) rather than
+re-parsing the entire library. On **recompile** (same model, same source),
 the worker calls `session.remove_document()` before `update_document()` to
 bypass the session's content-comparison cache — without this, unchanged source
 text short-circuits and phase code never re-executes (armed breakpoints would
@@ -730,13 +730,13 @@ assignments it evaluates (`update_targets`, published since the same day), and t
 states. Events names its relations and actions. Solve lowering states its y/p layout by
 storage role and named runtime slot, its projection plan's blocks (each coupled block's
 tear variables named through the layout's bindings), and what each section lowered;
-`every_specimen_layout_is_fully_attributed` runs it over every specimen's real record.
+`every_test_model_layout_is_fully_attributed` runs it over every test model's real record.
 Parse names the classes it read. Resolve and Typecheck state what they changed on the tree
 they were handed, so `for_stage` takes the `StageBundle` and compares with Parse's and
 Instantiate's records (`input_of`): Resolve fills DefIds on classes and components, binds
 component type names and gives iteration indices binders (references in equations carry
 no DefId); Typecheck builds the type tables and re-points every component's type id into
-them, and changes nothing else in the tree on any specimen. A refused Typecheck shows
+them, and changes nothing else in the tree on any test model. A refused Typecheck shows
 Instantiate's tree (`worker.rs`), so its summary states only the refusal.
 
 **The report takes the window's layout** (Doug, 2026-12-04, when the window was egui's; `compile_report.rs`,
@@ -800,10 +800,10 @@ equations), or the binding DAE construction wrote out. It reads
 and binding's measured equation counts, each row's route, and why set-aside rows add
 nothing. The report's DAE stage draws the same summary from the same struct.
 
-**Source-to-equation traceability** (#28): when the specimen source is available,
+**Source-to-equation traceability** (#28): when the model source is available,
 each equation is linked to its originating source line by its **span** alone: the
 equation's `DaeProvenance` span names a `SourceId` and a byte offset, and when that
-source is the specimen file (not an MSL library file) the offset is converted to a line.
+source is the model file (not an MSL library file) the offset is converted to a line.
 An equation whose span points elsewhere has no line.
 
 *(Corrected 2026-11-28. This said a three-layer strategy, with two text-matching
@@ -868,8 +868,8 @@ on the platform, never in HRW.)*
    - `request` — a verb a gesture **declared**: `"debug-where-set"`, or `null` in the
      ordinary case, meaning *the verb is in the chat message*. Pointing declares a noun
      and never a verb.
-   - `kind` — `"node"`, `"stage"`, or `"specimen"`
-   - `specimen`, `model`, `libraries` — the file, the Modelica model name, the library roots
+   - `kind` — `"node"`, `"stage"`, or `"file"`
+   - `file`, `model`, `libraries` — the file, the Modelica model name, the library roots
    - `stage`, `stage_display` — which pipeline stage the capture came from
    - `node` — the pointed-at node: `key_path` (its JSON-path address), `subtree` (its IR),
      `neighbourhood` (the enclosing object and its place among its siblings) and
@@ -938,7 +938,7 @@ launch. `follow` goes through the same code a clicked link goes through
 show a state no user gesture produces, and would then testify about it.
 
 **Reply:** what was followed, the `showing` block (what is on screen), the current
-specimen and stage, HRW's on-screen `notice`, and `error`. Every request gets a reply,
+model and stage, HRW's on-screen `notice`, and `error`. Every request gets a reply,
 **including the ones that fail** — a malformed request, an unparseable link, a compile
 that never ends, a failed write. All of them leave a window that looks entirely healthy,
 so silence would let Claude read the *previous* request's reply as this one's answer.
@@ -992,7 +992,7 @@ startup, finds the `.hrw-bridge/` directory, and watches for
 ```json
 {
   "version": 1,
-  "specimen": "ProportionalLoop",
+  "model": "ProportionalLoop",
   "breakpoints": [
     {
       "path": "/absolute/path/to/registration.rs",
@@ -1006,8 +1006,8 @@ startup, finds the `.hrw-bridge/` directory, and watches for
 The extension reads it, calls `vscode.debug.addBreakpoints()`, shows a status bar
 indicator with the count, and deletes the file.
 
-**Accumulation:** breakpoints accumulate across requests for the same specimen.
-When the `specimen` field changes, all previously armed breakpoints are cleared
+**Accumulation:** breakpoints accumulate across requests for the same model.
+When the `model` field changes, all previously armed breakpoints are cleared
 before adding the new ones. The status bar item doubles as a manual clear button.
 
 **Why a separate extension?** The upstream Rumoca VS Code extension
@@ -1042,7 +1042,7 @@ A two-tier help system:
   No AI, no latency.
 
 - **Specific tier (the bridge):** "Why did THIS particular field get this value?" —
-  requires Claude to reason about the specimen, the IR, and the phase code.
+  requires Claude to reason about the model, the IR, and the phase code.
 
 ### Crash and diagnostic log (`diagnostics.rs`)
 
@@ -1050,7 +1050,7 @@ A two-tier help system:
 application — a Rust panic prints to stderr, and launched from the VS Code
 debugger or from Explorer there is frequently no stderr anyone reads. This has
 cost real diagnostic time twice: a panic on clicking an identifier in the
-specimen source view (2026-07-28), and an `exit code 101` from egui-wgpu's
+model source view (2026-07-28), and an `exit code 101` from egui-wgpu's
 staging buffer during a long debugger pause. Both were eventually solved, but
 only because each happened to be *re-creatable*. A crash in the paint path, in a
 drag, or one depending on window or GPU state would have left nothing but a
@@ -1066,7 +1066,7 @@ a failure it did not witness. Same principle as the bridge's `focus.json`; see
 that from a sentence describing what the user clicked is the expensive part —
 and every field of it already lives in the window's state. The window's `snapshot`
 (`gpui/src/window/question.rs`, given to `diagnostics::set_snapshot`) carries the
-specimen, model, stage tab, sub-view, navigation, what is pointed at, the sequence
+opened file, model, stage tab, sub-view, navigation, what is pointed at, the sequence
 counter and last emission error, the live-trace arming state, the simulation's state,
 which stage IRs exist, and a few counts. The field list began as the 2026-07-28
 debugging session's findings turned into code (egui's `diagnostic_snapshot`).
@@ -1101,7 +1101,7 @@ evidence to a crash, and writes none of its own.
 cause is usually *the action before last*, not the state after. State alone is a
 still photograph; the buffer is a reproduction script — *selected
 MotorWithBrake, switched to Resolve, followed `overSpeed`* can be replayed, and
-a final state cannot. Actions are recorded at four choke points (specimen open,
+a final state cannot. Actions are recorded at four choke points (model open,
 stage-tab click, point-at, follow-change) rather than at every UI site, because
 those four are the state changes that reach the compiler and the bridge.
 

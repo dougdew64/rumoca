@@ -10,7 +10,7 @@
  *   `.hrw-bridge/breakpoint-ack.json` so HRW knows the breakpoint is
  *   registered before spawning algorithm threads.
  *
- * Breakpoints accumulate per specimen. Changing the `specimen` field clears
+ * Breakpoints accumulate per model. Changing the `model` field clears
  * all previously armed breakpoints. Duplicates (same file + line + condition)
  * are silently skipped. All armed breakpoints are auto-cleared when the
  * debug session ends.
@@ -82,12 +82,12 @@ interface BreakpointEntry {
 interface BreakpointRequest {
     version: number;
     action?: 'add' | 'remove';
-    specimen?: string;
+    model?: string;
     breakpoints: BreakpointEntry[];
 }
 
 let armedBreakpoints: vscode.Breakpoint[] = [];
-let currentSpecimen: string | undefined;
+let currentModel: string | undefined;
 let statusItem: vscode.StatusBarItem;
 /**
  * Where `breakpoints.json` is published (`editor_state.ts`): the bridge directory
@@ -592,16 +592,16 @@ function existingBreakpoints(): ExistingBreakpoint[] {
 }
 
 /**
- * Add breakpoints from the request. Accumulates per specimen; clears on specimen change.
+ * Add breakpoints from the request. Accumulates per model; clears on model change.
  *
  * Returns the verdict that becomes the ack — **what is now in place**, not what
  * this call happened to do. See `arm_verdict.ts` for why those differ.
  */
 function handleAdd(request: BreakpointRequest, output: vscode.OutputChannel): ArmVerdict {
-    if (request.specimen && request.specimen !== currentSpecimen) {
+    if (request.model && request.model !== currentModel) {
         clearArmed(output);
-        currentSpecimen = request.specimen;
-        output.appendLine(`Specimen changed to: ${request.specimen}`);
+        currentModel = request.model;
+        output.appendLine(`Model changed to: ${request.model}`);
     }
 
     // Planned against a snapshot taken BEFORE anything is added, so each entry
@@ -713,13 +713,13 @@ function findBridgeDir(): string | undefined {
     return undefined;
 }
 
-/** Remove all armed breakpoints and reset specimen tracking. */
+/** Remove all armed breakpoints and reset model tracking. */
 function clearArmed(output: vscode.OutputChannel): void {
     if (armedBreakpoints.length > 0) {
         vscode.debug.removeBreakpoints(armedBreakpoints);
         output.appendLine(`Cleared ${armedBreakpoints.length} armed breakpoint(s)`);
         armedBreakpoints = [];
-        currentSpecimen = undefined;
+        currentModel = undefined;
         updateStatus();
     }
 }
@@ -743,7 +743,7 @@ function updateStatus(): void {
 
 export function deactivate(): void {
     armedBreakpoints = [];
-    currentSpecimen = undefined;
+    currentModel = undefined;
 }
 
 // ---- Report (`hrw/src/compile_report.rs`) ----

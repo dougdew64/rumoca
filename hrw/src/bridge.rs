@@ -6,7 +6,7 @@
 //! and then asks a question in the Claude Code chat, this module writes a single
 //! JSON **focus file** (`focus.json`) describing what the user is looking at:
 //!
-//! - Which specimen (`.mo` file)
+//! - Which opened file (`.mo` file)
 //! - Which pipeline stage (Parse, Resolve, Typecheck, etc.)
 //! - Which IR node (by key-path from the stage root)
 //! - The node's source provenance (which Modelica source line it came from)
@@ -15,7 +15,7 @@
 //!
 //! The focus file carries **no answers** and embeds **no language model**. It is
 //! a pure description of context. The reasoning happens entirely in the Claude
-//! Code session, which reads the focus file along with the specimen source, the
+//! Code session, which reads the focus file along with the opened file source, the
 //! staged IR files and the Rumoca phase code.
 //! This "thin emitter, thick reasoner" split is documented in DECISIONS.md.
 //!
@@ -38,7 +38,7 @@
 //!    the `instructions` (self-describing), `seq` (monotonic counter), `request`
 //!    (a verb a gesture *declared* — only "debug-where-set" today — or null, which is
 //!    the ordinary case: pointing declares a noun, and the verb is in the chat), `kind`
-//!    (node/stage/specimen), and the node/provenance/cross-stage data.
+//!    (node/stage/opened file), and the node/provenance/cross-stage data.
 //!
 //! 2. **Stage files** (`.hrw-bridge/stages/<name>.json`): one file per pipeline
 //!    stage's full IR, rewritten once per compile. Claude can diff any two stages
@@ -99,7 +99,7 @@ fn strip_windows_prefix(p: &Path) -> PathBuf {
 ///
 /// **The test suite was overwriting the entire live bridge, and nothing said so.**
 /// Measured 2026-11-06: one `cargo test` run rewrote `focus.json`, **all eleven
-/// `stages/*.json`**, `answer.md`, `breakpoint-ack.json` and a scratch specimen — the
+/// `stages/*.json`**, `answer.md`, `breakpoint-ack.json` and a scratch model — the
 /// capture Doug had assembled, the IR files `CLAUDE.md` names as *"the file the pane is
 /// actually fed"*, and the Answer artifact itself.
 ///
@@ -179,7 +179,7 @@ pub(crate) const BREAKPOINT_ACK_FILE: &str =
 pub(crate) const BREAKPOINT_ACK_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "breakpoint-ack.json");
 
-/// Scratch specimens written by Claude to answer a question (ideas #42).
+/// Scratch models written by Claude to answer a question (ideas #42).
 ///
 /// **Why a second directory rather than `test-models/`.** The curated corpus has
 /// properties worth protecting: portable Modelica subset, a `// purpose:` line on every
@@ -192,18 +192,18 @@ pub(crate) const BREAKPOINT_ACK_FILE: &str =
 /// construction**: what persists is the question, in the conversation. A probe worth keeping gets promoted into `test-models/`
 /// deliberately, with a `// purpose:` line — which is the moment it stops being a probe.
 #[cfg(not(any(test, feature = "sandbox-bridge")))]
-pub const SCRATCH_SPECIMEN_DIR: &str = crate::manifest_path!(".hrw-bridge", "scratch-models");
-/// Scratch specimens under `cargo test` — see [`BRIDGE_DIR`]. A test wrote
+pub const SCRATCH_MODEL_DIR: &str = crate::manifest_path!(".hrw-bridge", "scratch-models");
+/// Scratch models under `cargo test` — see [`BRIDGE_DIR`]. A test wrote
 /// `ScratchProbe.mo` into the live directory on 2026-11-06, where it then showed up in
-/// HRW's specimen list as though Claude had authored it to answer something.
+/// HRW's model list as though Claude had authored it to answer something.
 #[cfg(any(test, feature = "sandbox-bridge"))]
-pub const SCRATCH_SPECIMEN_DIR: &str =
+pub const SCRATCH_MODEL_DIR: &str =
     crate::manifest_path!(".hrw-bridge", "test-run", "scratch-models");
 
-/// List the scratch specimens, sorted. Empty when none have been written — the common
+/// List the scratch models, sorted. Empty when none have been written — the common
 /// case, and not an error.
-pub fn scratch_specimens() -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(SCRATCH_SPECIMEN_DIR) else {
+pub fn scratch_models() -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(SCRATCH_MODEL_DIR) else {
         return Vec::new();
     };
     let mut found: Vec<PathBuf> = entries
@@ -485,7 +485,7 @@ pub const SCREENSHOT_REQUEST_FILE: &str =
 /// Hence: `seq` and `writtenAtMs` on every reply so a stale one is *detectable* (the
 /// rule `debug-state.json` already follows), `error` set whenever `image` is absent,
 /// and `notice` carrying HRW's own on-screen message — because a refused link
-/// ("no specimen loaded") leaves a perfectly healthy-looking window.
+/// ("no model loaded") leaves a perfectly healthy-looking window.
 #[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const SCREENSHOT_RESULT_FILE: &str =
     crate::manifest_path!(".hrw-bridge", "screenshot-result.json");
@@ -514,7 +514,7 @@ pub const SCREENSHOT_SETTLE_DEFAULT: std::time::Duration = std::time::Duration::
 /// The reader of these photographs is a language model with a context budget, and a
 /// full HRW window is 3440x1369 of which the pane under test is the right-hand third.
 /// A suite of a dozen shots spends most of that budget re-reading the same menu bar,
-/// specimen list and lab prose.
+/// model list and lab prose.
 ///
 /// **`Window` stays the default, deliberately.** The first defect this feature
 /// confirmed was a *tab row* drawing tabs it should not — chrome, not pane content —
@@ -683,13 +683,13 @@ pub struct ShotResult<'a> {
     pub region: ShotRegion,
     /// What HRW was showing, from the same builder the capture uses.
     pub showing: Option<&'a View<'a>>,
-    /// The loaded specimen's name, when one is loaded.
-    pub specimen: Option<&'a str>,
+    /// The loaded model's name, when one is loaded.
+    pub model: Option<&'a str>,
     /// The current stage tab, by `StageKind::name`.
     pub stage: &'a str,
     /// HRW's on-screen notice at the moment of the shot, if any.
     ///
-    /// **Load-bearing, not decoration.** A link HRW refuses — "no specimen loaded",
+    /// **Load-bearing, not decoration.** A link HRW refuses — "no model loaded",
     /// "no fixture lab named X", a frame seek out of range — leaves a window that
     /// looks entirely healthy, and the photograph of it would support a confident
     /// wrong conclusion. The notice is the only place that refusal is recorded.
@@ -735,7 +735,7 @@ fn screenshot_result_json(result: &ShotResult<'_>) -> Value {
             "height": i.height,
         })),
         "region": result.region.as_str(),
-        "specimen": result.specimen,
+        "model": result.model,
         "stage": result.stage,
         "showing": result.showing.map(View::to_json),
         "notice": result.notice,
@@ -803,8 +803,8 @@ pub fn traced_source_path(file: &str) -> std::io::Result<std::path::PathBuf> {
 /// line silently do nothing. Clicking twice is therefore harmless — the
 /// extension reports it as already present and changes nothing.
 ///
-/// **No `specimen` field, also deliberately.** The extension clears every armed
-/// breakpoint when the specimen *changes*, so a link carrying one could tear
+/// **No `model` field, also deliberately.** The extension clears every armed
+/// breakpoint when the model *changes*, so a link carrying one could tear
 /// down the live-trace anchor as a side effect of arming something else.
 pub fn arm_source_breakpoint(file: &str, line: usize) -> std::io::Result<()> {
     let path = traced_source_path(file)?;
@@ -895,7 +895,7 @@ const MAX_NODE_BYTES: usize = 256 * 1024;
 const INSTRUCTIONS: &str = "\
 HRW bridge focus file. Writing it does NOT ask anything by itself — the user \
 asks in the Claude Code chat, and this describes what they had assembled. \
-Reason over it together with the specimen source, the staged IR under \
+Reason over it together with the opened file source, the staged IR under \
 `stages/` and the Rumoca phase code.\n\n\
 It carries what the user is POINTING AT — the `kind`/`node`/`cross_stage`/`stage` \
 fields at top level. One node, one stage, chosen deliberately. It is a NOUN: \
@@ -1141,7 +1141,7 @@ pub fn describe_path(path: &[Seg]) -> String {
 /// This enum distinguishes three granularity levels:
 /// - `Node`: a specific IR node (the most common — user clicked a field in the tree)
 /// - `Stage`: the entire stage's IR (user captured from the stage tab header)
-/// - `Specimen`: the whole `.mo` file (user captured from the specimen list)
+/// - `File`: the whole `.mo` file (user captured from the model list)
 ///
 /// The lifetime `'a` borrows the IR data from the app's state, avoiding clones
 /// of potentially large JSON trees during the focus-file build.
@@ -1155,10 +1155,10 @@ pub enum Focus<'a> {
     },
     /// The current stage's IR as a whole.
     Stage,
-    /// The whole specimen (the `.mo` file) — captured from the specimen list.
+    /// The whole opened file (the `.mo` file) — captured from the model list.
     /// Distinct from the `model` field of `Ask`, which names the compiled class
     /// (a `.mo` file can contain multiple classes).
-    Specimen,
+    File,
     /// **Nothing is pointed at.** The user cleared the point, leaving only what
     /// they are following.
     ///
@@ -1213,7 +1213,7 @@ pub enum Focus<'a> {
 /// # Why there is no `Explain` variant, and why that is the fix rather than a detail
 ///
 /// Until 2026-11-07 there was one, and **every capture path except the debugger's
-/// supplied it** — a tree-node click, a stage focus, a specimen focus, the context emit
+/// supplied it** — a tree-node click, a stage focus, an opened file focus, the context emit
 /// and a text selection all hard-wired `Explain`. **Nothing in HRW ever branched on
 /// it.** It was only broadcast: to the Question Bar as `(explain)`, into `focus.json`,
 /// into `session.json`, and through the `[hrw-context]` hook to Claude — so every
@@ -1324,7 +1324,7 @@ fn find_mentions(
 /// `mention_index_numbered` (`compile_report::mentions_by_stage`); this walks one
 /// name at a time by the plain rules, and
 /// `every_name_is_indexed_exactly_as_mention_paths_finds_it` holds the two equal over
-/// every committed specimen trace. A second matcher with no such check would let two
+/// every committed test-model trace. A second matcher with no such check would let two
 /// surfaces highlight different nodes.
 ///
 /// Uncapped: it must find every match the index does.
@@ -1355,7 +1355,7 @@ pub fn mention_paths(stage_value: &Value, name: &str) -> Vec<Vec<Seg>> {
 /// non-prose key is a hit by exact identity or by a lexed reference
 /// ([`crate::source_view::identifier_paths`], the lexing `mentions_identifier`
 /// uses); otherwise descend. `every_name_is_indexed_exactly_as_mention_paths_finds_it`
-/// holds the two equal over every stage of every committed specimen trace.
+/// holds the two equal over every stage of every committed test-model trace.
 pub fn mention_index(stage_value: &Value, names: &[String]) -> BTreeMap<String, Vec<Vec<Seg>>> {
     mention_index_numbered(stage_value, names, None)
 }
@@ -1536,7 +1536,7 @@ pub struct View<'a> {
     /// (Structural and Flatten do; the generic tree stages do not).
     pub stage_view: Option<&'a str>,
     /// Which left-panel tab, Source or Purpose; `None` when the left panel is hidden.
-    pub specimen_detail: Option<&'a str>,
+    pub left_tab: Option<&'a str>,
     /// True when the Log pane has replaced the stage view.
     pub viewing_log: bool,
     /// Where an on-screen animation stands, if one is showing.
@@ -1576,7 +1576,7 @@ impl View<'_> {
                      made in a tree and one made mid-animation are different questions, \
                      and only this section can tell them apart.",
             "stage_view": self.stage_view,
-            "specimen_detail": self.specimen_detail,
+            "left_tab": self.left_tab,
             "viewing_log": self.viewing_log,
             "animation": self.animation.as_ref().map(|a| json!({
                 "which": a.which,
@@ -1723,7 +1723,7 @@ pub(crate) const HRW: &str = "hrw/src";
 /// All the context needed to write one focus file.
 ///
 /// This struct aggregates everything the bridge needs from the app's state:
-/// the capture target, the current specimen/stage, and the IR data for
+/// the capture target, the current model/stage, and the IR data for
 /// cross-stage diffing. It borrows everything (lifetime `'a`) to avoid
 /// cloning large IR trees.
 pub struct Ask<'a> {
@@ -1734,9 +1734,9 @@ pub struct Ask<'a> {
     /// pointed at a noun, and the verb is whatever they then type. See [`AskRequest`]
     /// for why there is no default verb to put here.
     pub request: Option<AskRequest>,
-    /// Path to the Modelica source file (`.mo`). `None` if no specimen is loaded.
-    pub specimen: Option<&'a Path>,
-    /// The class name being compiled (e.g., "RotationalInertia"). A specimen file
+    /// Path to the Modelica source file (`.mo`). `None` if no model is loaded.
+    pub opened_file: Option<&'a Path>,
+    /// The class name being compiled (e.g., "RotationalInertia"). An opened file
     /// can contain multiple classes; this names the one currently viewed.
     pub model: Option<&'a str>,
     /// The pipeline stage (`None` for a navigated library definition).
@@ -1751,7 +1751,7 @@ pub struct Ask<'a> {
     pub parse_value: Option<&'a Value>,
     /// The Resolve stage's IR (if available). Used for cross-stage diffing.
     pub resolve_value: Option<&'a Value>,
-    /// What the user captured (node, stage, or specimen) — the *point*.
+    /// What the user captured (node, stage, or opened file) — the *point*.
     pub focus: Focus<'a>,
     /// What HRW was showing. See [`View`] — a point made in a tree and one made
     /// mid-animation used to produce identical files.
@@ -1775,7 +1775,7 @@ pub struct Ask<'a> {
 /// above was then taken to confirm it, because the suspicion had been read from the
 /// source rather than seen.
 ///
-/// **Six corpus specimens are in this class** — `BenchActuator`, `CapacitorLoop`,
+/// **Six corpus test models are in this class** — `BenchActuator`, `CapacitorLoop`,
 /// `CartesianPendulum`, `Drivetrain`, `GearWithBrake`, `MotorWithBrake` — so it is the
 /// ordinary condition of a healthy high-index model, not an edge case. Rumoca is a
 /// recovering compiler: it flags and continues, and `Outcome::Flagged` exists to say so.
@@ -1834,7 +1834,7 @@ pub struct PipelineFailure<'a> {
 
 /// Write the focus file to `.hrw-bridge/focus.json`.
 ///
-/// Called by the app whenever the user captures a node/stage/specimen.
+/// Called by the app whenever the user captures a node/stage/opened file.
 /// Creates the bridge directory if it doesn't exist. Returns the path
 /// on success (used by the app to show a status message).
 pub fn write(ask: &Ask) -> std::io::Result<PathBuf> {
@@ -2146,7 +2146,7 @@ pub(crate) fn find_live_trace_line() -> std::io::Result<(std::path::PathBuf, usi
 /// test cannot delete an ack the extension just wrote for the running app.
 pub(crate) fn arm_live_trace_breakpoint_to(
     request_path: &Path,
-    specimen: Option<&str>,
+    model: Option<&str>,
 ) -> std::io::Result<serde_json::Value> {
     let _ = fs::remove_file(request_path.with_file_name("breakpoint-ack.json"));
     let (file, line) = find_live_trace_line()?;
@@ -2155,8 +2155,8 @@ pub(crate) fn arm_live_trace_breakpoint_to(
         "version": 1,
         "breakpoints": [{ "path": path_str, "line": line }]
     });
-    if let Some(s) = specimen {
-        request["specimen"] = json!(s);
+    if let Some(s) = model {
+        request["model"] = json!(s);
     }
     write_breakpoint_request_to(request_path, &request)?;
     Ok(request)
@@ -2204,7 +2204,7 @@ pub(crate) fn remove_live_trace_breakpoint_to(
 /// Called once per compile (not per capture). Each stage's entire IR is
 /// written as a separate file so Claude can diff any two stages by reading
 /// both files. A stage with no IR (e.g., it failed or doesn't apply) has
-/// its file removed, keeping the directory in sync with the current specimen.
+/// its file removed, keeping the directory in sync with the current model.
 /// `.hrw-bridge/view.json` — **what the pane on screen is currently showing.**
 #[cfg(not(any(test, feature = "sandbox-bridge")))]
 pub const VIEW_FILE: &str = crate::manifest_path!(".hrw-bridge", "view.json");
@@ -2295,8 +2295,8 @@ pub fn write_stages(stages: &[(&str, Option<&Value>)]) -> std::io::Result<()> {
 //   "seq": <monotonic counter>,
 //   "request": "debug-where-set" | null  (null: no gesture DECLARED a verb — the verb is
 //              in the chat message; this is the ordinary case, point or no point),
-//   "kind": "node" | "stage" | "specimen",
-//   "specimen": <path to .mo file>,
+//   "kind": "node" | "stage" | "file",
+//   "file": <path to .mo file>,
 //   "model": <class name>,
 //   "stage": <pipeline stage name>,
 //   "libraries": [<library paths>],
@@ -2321,7 +2321,7 @@ fn build(ask: &Ask) -> Value {
     let kind = match ask.focus {
         Focus::Node { .. } => "node",
         Focus::Stage => "stage",
-        Focus::Specimen => "specimen",
+        Focus::File => "file",
         Focus::Nothing => "none",
         Focus::Selection { .. } => "selection",
     };
@@ -2371,7 +2371,7 @@ fn build(ask: &Ask) -> Value {
             .request
             .map_or(Value::Null, |r| Value::String(r.as_str().to_owned())),
         "kind": kind,
-        "specimen": ask.specimen.map(|p| p.to_string_lossy().into_owned()),
+        "file": ask.opened_file.map(|p| p.to_string_lossy().into_owned()),
         "model": ask.model,
         "stage": stage_str,
         "stage_display": stage_display,
@@ -2381,7 +2381,7 @@ fn build(ask: &Ask) -> Value {
         "phase_source": ask.stage.map(phase_source),
         "stages": {
             "dir": STAGES_DIR,
-            "note": "each <name>.json is that stage's FULL IR for the current specimen \
+            "note": "each <name>.json is that stage's FULL IR for the current model \
                      (absent if the stage produced none). To diff two stages, read the two \
                      files and compare — e.g. instantiate.json vs typecheck.json shows what the \
                      instanced typecheck added (type_ids resolved, dimensions evaluated).",
@@ -2389,7 +2389,7 @@ fn build(ask: &Ask) -> Value {
         },
     });
     // A failure outranks everything else in the file: if the pipeline broke, that is
-    // the answer to almost any question about this specimen. Emitted before the
+    // the answer to almost any question about this opened file. Emitted before the
     // point-specific sections for that reason.
     if let Some(f) = &ask.failure {
         doc["pipeline_failure"] = json!({
@@ -2428,7 +2428,7 @@ fn build(ask: &Ask) -> Value {
         stage_value,
     } = &ask.focus
     {
-        doc["node"] = build_node(key_path, stage_value, ask.specimen);
+        doc["node"] = build_node(key_path, stage_value, ask.opened_file);
         doc["cross_stage"] = build_cross_stage(ask, key_path);
     }
     // **A selection carries its own section**, because none of the IR machinery above
@@ -2439,16 +2439,16 @@ fn build(ask: &Ask) -> Value {
         doc["selection"] = json!({
                 // **Rewritten 2026-11-07, for two false claims.** It said the text was "NOT
                 // in any repository file" and that "there is no file it is in" — but this
-                // arm also serves `SpecimenSource` and `SpecimenPurpose`, whose text comes
-                // from the specimen's `.mo` file and its `purpose.md`. Their variants'
+                // arm also serves `ModelSource` and `ModelPurpose`, whose text comes
+                // from the opened file's `.mo` file and its `purpose.md`. Their variants'
                 // docs say why no file is *named*: HRW has not verified the text is in
                 // it, not that no file exists. It also listed "Claude's own answer
                 // document", which left HRW that day with the Answer (charter Decision 19).
                 "note": "text the reader pointed at, for which HRW names no file -- `from` \
                          says which region drew it. Compiler output and the other stage \
-                         panes, the specimen list and the compile log are in no file: **do \
-                         not go looking for them in the markdown.** The specimen's Modelica source and its purpose \
-                         note do come from files (the capture's `specimen`, and the model's \
+                         panes, the model list and the compile log are in no file: **do \
+                         not go looking for them in the markdown.** The opened file's Modelica source and its purpose \
+                         note do come from files (the capture's `file`, and the model's \
                          purpose.md under hrw/docs/test-model-notebook/), but HRW has not \
                          checked that the text is in them, so treat either as a lead, not a \
                          location.",
@@ -2780,7 +2780,7 @@ fn def_resolutions(index: &BTreeMap<u64, DefInfo>) -> Value {
 // - `key_path`: the machine-readable path segments (for Claude to navigate)
 // - `subtree`: the node's value (inlined if small, shape if large)
 // - `provenance`: the source-code excerpt this node came from (via span-ascent)
-fn build_node(key_path: &[Seg], root: &Value, specimen: Option<&Path>) -> Value {
+fn build_node(key_path: &[Seg], root: &Value, opened_file: Option<&Path>) -> Value {
     let key_path_json: Vec<Value> = key_path.iter().map(Seg::as_json).collect();
 
     let subtree = match navigate(root, key_path) {
@@ -2797,7 +2797,7 @@ fn build_node(key_path: &[Seg], root: &Value, specimen: Option<&Path>) -> Value 
         // hand. `neighbourhood` carries the enclosing object and the node's
         // position among its siblings, so the subject arrives whole.
         "neighbourhood": neighbourhood(root, key_path),
-        "provenance": ascend_provenance(root, key_path, specimen),
+        "provenance": ascend_provenance(root, key_path, opened_file),
     })
 }
 
@@ -2864,18 +2864,18 @@ pub fn segs_of(root: &Value, steps: &[String]) -> Option<Vec<Seg>> {
 // comment used to give**: it said `location` "includes a `file_name`" while
 // `span` has "an opaque `source` id instead of a filename". On v0.10.0
 // `Location` carries `source: SourceId` too, so neither can name its own file
-// and both rely on the specimen path. `location` is preferred now because it
+// and both rely on the opened file path. `location` is preferred now because it
 // additionally carries line and column.
-fn ascend_provenance(root: &Value, path: &[Seg], specimen: Option<&Path>) -> Value {
+fn ascend_provenance(root: &Value, path: &[Seg], opened_file: Option<&Path>) -> Value {
     for depth in (0..=path.len()).rev() {
         let Some(Value::Object(map)) = navigate(root, &path[..depth]) else {
             continue;
         };
         if let Some(loc) = map.get("location").filter(|v| is_location(v)) {
-            return provenance(loc, "location", depth, specimen);
+            return provenance(loc, "location", depth, opened_file);
         }
         if let Some(span) = map.get("span").filter(|v| is_span(v)) {
-            return provenance(span, "span", depth, specimen);
+            return provenance(span, "span", depth, opened_file);
         }
     }
     json!({ "found": false, "note": "no location/span on this node or its ancestors" })
@@ -2887,7 +2887,7 @@ fn ascend_provenance(root: &Value, path: &[Seg], specimen: Option<&Path>) -> Val
 // had over `Span`: it identified the source by filename, so an excerpt could be
 // read without being told which file to look in. `Location` now carries
 // `source: SourceId`, the same opaque id `Span` does, so **both** provenance
-// types need the specimen path handed to them. The old comment claiming
+// types need the opened file path handed to them. The old comment claiming
 // `location` is "preferred (it includes a `file_name`)" stopped being true.
 //
 // It is still worth distinguishing, for a different reason: a `Location` also
@@ -2905,7 +2905,7 @@ fn is_location(v: &Value) -> bool {
 // Check if a JSON value is a `rumoca_core::Span` (byte offsets + opaque source id).
 // A Span is the fallback provenance type — it has byte offsets but the source
 // is identified by an opaque `SourceId` rather than a filename, so we fall
-// back to using the specimen path to read the source.
+// back to using the opened file path to read the source.
 fn is_span(v: &Value) -> bool {
     v.get("start").and_then(Value::as_u64).is_some()
         && v.get("end").and_then(Value::as_u64).is_some()
@@ -2924,11 +2924,11 @@ fn is_span(v: &Value) -> bool {
 // - `file`: resolved source file path
 // - `excerpt`: the exact bytes from [start, end)
 // - `line_context`: the enclosing full source line(s)
-fn provenance(raw: &Value, kind: &str, depth: usize, specimen: Option<&Path>) -> Value {
+fn provenance(raw: &Value, kind: &str, depth: usize, opened_file: Option<&Path>) -> Value {
     let start = raw.get("start").and_then(Value::as_u64).unwrap_or(0) as usize;
     let end = raw.get("end").and_then(Value::as_u64).unwrap_or(0) as usize;
     let file_name = raw.get("file_name").and_then(Value::as_str).unwrap_or("");
-    let sliced = slice_source(file_name, specimen, start, end);
+    let sliced = slice_source(file_name, opened_file, start, end);
 
     let mut out = json!({
         "found": true,
@@ -2955,7 +2955,7 @@ fn provenance(raw: &Value, kind: &str, depth: usize, specimen: Option<&Path>) ->
 //
 // Tries two strategies to find the source file:
 // 1. Use `file_name` from a Location (if non-empty and the file exists)
-// 2. Fall back to the specimen path (for Spans with opaque source ids)
+// 2. Fall back to the opened file path (for Spans with opaque source ids)
 //
 // Then slices `bytes[start..end]` for the exact excerpt, and expands to
 // the enclosing full lines for `line_context` (so Claude sees the complete
@@ -2965,7 +2965,7 @@ fn provenance(raw: &Value, kind: &str, depth: usize, specimen: Option<&Path>) ->
 // be read or the byte range is invalid.
 fn slice_source(
     file_name: &str,
-    specimen: Option<&Path>,
+    opened_file: Option<&Path>,
     start: usize,
     end: usize,
 ) -> Option<(String, String, String)> {
@@ -2982,14 +2982,14 @@ fn slice_source(
     // treats as unrecoverable: a **confident wrong answer**, indistinguishable
     // from a right one.
     //
-    // Falling back to the specimen when the name is relative is right, not a
+    // Falling back to the opened file when the name is relative is right, not a
     // degradation: a relative `file_name` means the location came from a document
-    // this process cannot identify, and the specimen is the only file it *can*.
+    // this process cannot identify, and the opened file is the only file it *can*.
     let named = Path::new(file_name);
     let path = if !file_name.is_empty() && named.is_absolute() && named.is_file() {
         PathBuf::from(file_name)
     } else {
-        specimen?.to_path_buf()
+        opened_file?.to_path_buf()
     };
     let src = fs::read_to_string(&path).ok()?;
     let bytes = src.as_bytes();
@@ -3094,7 +3094,7 @@ mod tests {
         let ask = Ask {
             seq: 4,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("RcCircuit"),
             stage: None,
             libraries: Vec::new(),
@@ -3110,7 +3110,7 @@ mod tests {
             },
             view: View {
                 stage_view: Some("Connections"),
-                specimen_detail: None,
+                left_tab: None,
                 viewing_log: false,
                 animation: None,
             },
@@ -3143,17 +3143,17 @@ mod tests {
     ///
     /// The fileless note told Claude the text was *"NOT in any repository file"* and that
     /// *"there is no file it is in"*. That was true for compiler output and false for two
-    /// origins that reach the same arm: the specimen's Modelica source and its purpose
+    /// origins that reach the same arm: the opened file's Modelica source and its purpose
     /// note, which are files HRW has simply not verified the text against. Found
     /// 2026-11-07 while restoring the note's lost line continuations. Checked here for
-    /// `SpecimenSource`, the origin the false claim would mislead most.
+    /// `ModelSource`, the origin the false claim would mislead most.
     #[test]
     fn a_fileless_selection_does_not_deny_that_a_file_exists() {
         let defs = BTreeMap::new();
         let ask = Ask {
             seq: 13,
             request: None,
-            specimen: Some(std::path::Path::new("hrw/test-models/RcCircuit.mo")),
+            opened_file: Some(std::path::Path::new("hrw/test-models/RcCircuit.mo")),
             model: Some("RcCircuit"),
             stage: None,
             libraries: Vec::new(),
@@ -3161,12 +3161,12 @@ mod tests {
             parse_value: None,
             resolve_value: None,
             focus: Focus::Selection {
-                origin: &crate::pointing::PointOrigin::SpecimenSource,
+                origin: &crate::pointing::PointOrigin::ModelSource,
                 text: "C.v",
             },
             view: View {
                 stage_view: None,
-                specimen_detail: None,
+                left_tab: None,
                 viewing_log: false,
                 animation: None,
             },
@@ -3180,11 +3180,11 @@ mod tests {
             .expect("the note is a string");
         assert!(
             !note.contains("NOT in any repository file") && !note.contains("no file it is in"),
-            "the specimen's source IS a file; the note may only say none is named: {note}",
+            "the opened file's source IS a file; the note may only say none is named: {note}",
         );
         assert!(
-            note.contains("Modelica source") && note.contains("`specimen`"),
-            "the note must say where specimen-source text does come from: {note}",
+            note.contains("Modelica source") && note.contains("`file`"),
+            "the note must say where opened-file-source text does come from: {note}",
         );
         assert!(
             !note.contains("  "),
@@ -3563,7 +3563,7 @@ mod tests {
     fn test_view() -> View<'static> {
         View {
             stage_view: None,
-            specimen_detail: None,
+            left_tab: None,
             viewing_log: false,
             animation: None,
         }
@@ -3586,7 +3586,7 @@ mod tests {
         let ask = Ask {
             seq: 1,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("UnbalancedShaft"),
             // Doug is looking at Structural, which is downstream of the real failure.
             stage: Some(StageKind::Structural),
@@ -3638,7 +3638,7 @@ mod tests {
         let ask = Ask {
             seq: 1,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("RcCircuit"),
             stage: Some(StageKind::Structural),
             libraries: vec![],
@@ -3710,11 +3710,11 @@ mod tests {
     }
 
     /// End-to-end over real Rumoca parse IR: every `location`-bearing node's
-    /// byte range must slice cleanly out of the specimen source.
+    /// byte range must slice cleanly out of the test model source.
     #[test]
-    fn provenance_holds_over_real_parsed_specimen() {
-        let specimen = Path::new(crate::manifest_path!("test-models", "RotationalInertia.mo"));
-        let source = fs::read_to_string(specimen).expect("read specimen");
+    fn provenance_holds_over_real_parsed_test_model() {
+        let opened_file = Path::new(crate::manifest_path!("test-models", "RotationalInertia.mo"));
+        let source = fs::read_to_string(opened_file).expect("read test model");
         let ast = rumoca_phase_parse::parse_to_ast(&source, "RotationalInertia.mo").expect("parse");
         let root = serde_json::to_value(&ast).expect("to_value");
 
@@ -3726,7 +3726,7 @@ mod tests {
             "expected at least one located node in the parsed AST"
         );
 
-        let prov = ascend_provenance(&root, &path, Some(specimen));
+        let prov = ascend_provenance(&root, &path, Some(opened_file));
         assert_eq!(prov["found"], json!(true), "provenance: {prov}");
         let excerpt = prov["excerpt"].as_str().expect("excerpt string");
         assert!(
@@ -3757,7 +3757,7 @@ mod tests {
         let ask = Ask {
             seq: 1,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("M"),
             stage: Some(StageKind::Resolve),
             libraries: vec![],
@@ -4016,7 +4016,7 @@ mod tests {
         let ask = Ask {
             seq: 1,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("M"),
             stage: Some(StageKind::Events),
             libraries: vec![],
@@ -4026,7 +4026,7 @@ mod tests {
             focus: Focus::Stage,
             view: View {
                 stage_view: Some("MatchingAnim"),
-                specimen_detail: Some("Source"),
+                left_tab: Some("Source"),
                 viewing_log: false,
                 animation: Some(AnimationView {
                     which: "reduction",
@@ -4123,7 +4123,7 @@ mod tests {
         let ask = Ask {
             seq: 1,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("M"),
             stage: Some(StageKind::Parse),
             libraries: vec![],
@@ -4150,14 +4150,14 @@ mod tests {
         let ask = Ask {
             seq: 1,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("M"),
             stage: Some(StageKind::Parse),
             libraries: vec![],
             def_index: &empty,
             parse_value: None,
             resolve_value: None,
-            focus: Focus::Specimen,
+            focus: Focus::File,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -4307,7 +4307,7 @@ mod tests {
         let ask = Ask {
             seq: 1,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("M"),
             stage: Some(StageKind::Typecheck),
             libraries: vec![],
@@ -4360,7 +4360,7 @@ mod tests {
         let ask_with = |request: Option<AskRequest>| Ask {
             seq: 1,
             request,
-            specimen: None,
+            opened_file: None,
             model: Some("M"),
             stage: None,
             libraries: Vec::new(),
@@ -4410,7 +4410,7 @@ mod tests {
         let ask = Ask {
             seq: 4,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("M"),
             stage: None,
             libraries: Vec::new(),
@@ -4466,14 +4466,14 @@ mod tests {
         let ask = Ask {
             seq: 1,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("M"),
             stage: None,
             libraries: vec![],
             def_index: &empty,
             parse_value: None,
             resolve_value: None,
-            focus: Focus::Specimen,
+            focus: Focus::File,
             view: test_view(),
             failure: None,
             flags: vec![],
@@ -4551,7 +4551,7 @@ mod tests {
         // arm
         let req = arm_live_trace_breakpoint_to(&request, Some("TestModel")).expect("arm");
         assert_eq!(req["version"], json!(1));
-        assert_eq!(req["specimen"], json!("TestModel"));
+        assert_eq!(req["model"], json!("TestModel"));
         let bp = &req["breakpoints"][0];
         assert!(bp["path"].as_str().unwrap().contains("live_trace.rs"));
         assert!(bp["line"].as_u64().unwrap() > 0);
@@ -4751,7 +4751,7 @@ mod tests {
         for request in [
             json!({
                 "version": 1,
-                "specimen": "TestModel",
+                "model": "TestModel",
                 "breakpoints": [{ "path": "x/live_trace.rs", "line": 173 }],
             }),
             json!({
@@ -4866,7 +4866,7 @@ mod tests {
         let ask = Ask {
             seq: 99,
             request: None,
-            specimen: None,
+            opened_file: None,
             model: Some("TestWriteModel"),
             stage: None,
             libraries: Vec::new(),
@@ -4893,7 +4893,7 @@ mod tests {
     /// The companion to `diagnostics::tests_never_write_the_live_diagnostic_files`, and
     /// written for the same reason two months later: on 2026-11-06 one `cargo test` run
     /// was found to have rewritten `focus.json`, all eleven `stages/*.json`, `answer.md`,
-    /// `breakpoint-ack.json` and a scratch specimen in the **live** directory.
+    /// `breakpoint-ack.json` and a scratch model in the **live** directory.
     ///
     /// **Why this is the dangerous kind of defect rather than untidiness.** The gate runs
     /// before every commit, and `CLAUDE.md` sends Claude to `stages/` as *"the file the
@@ -4916,7 +4916,7 @@ mod tests {
         let paths: &[(&str, &str)] = &[
             ("BRIDGE_DIR", BRIDGE_DIR),
             ("STAGES_DIR", STAGES_DIR),
-            ("SCRATCH_SPECIMEN_DIR", SCRATCH_SPECIMEN_DIR),
+            ("SCRATCH_MODEL_DIR", SCRATCH_MODEL_DIR),
             ("SCRATCH_NOTEBOOKS_DIR", SCRATCH_NOTEBOOKS_DIR),
             ("QUESTION_FILE", QUESTION_FILE),
             ("VIEW_FILE", VIEW_FILE),
@@ -4979,19 +4979,19 @@ mod tests {
     /// from resolving the name against the wrong directory.
     #[test]
     fn slice_source_refuses_a_relative_name() {
-        let specimen = test_file_path();
+        let opened_file = test_file_path();
         assert!(
             Path::new("Cargo.toml").is_file(),
             "precondition: the test runs from the crate root, so a relative name WOULD \
              resolve — without this the test proves nothing",
         );
 
-        let (used, _, _) = slice_source("Cargo.toml", Some(Path::new(&specimen)), 0, 2)
-            .expect("it must fall back to the specimen, not fail");
+        let (used, _, _) = slice_source("Cargo.toml", Some(Path::new(&opened_file)), 0, 2)
+            .expect("it must fall back to the opened file, not fail");
 
         assert_eq!(
-            used, specimen,
-            "a relative name must be ignored in favour of the specimen; resolving it \
+            used, opened_file,
+            "a relative name must be ignored in favour of the opened file; resolving it \
              against the working directory slices a stranger's file and reports it as \
              the model's source",
         );
@@ -5101,7 +5101,7 @@ mod screenshot_protocol_tests {
     fn a_view() -> View<'static> {
         View {
             stage_view: Some("Summary"),
-            specimen_detail: None,
+            left_tab: None,
             viewing_log: false,
             animation: None,
         }
@@ -5203,9 +5203,9 @@ mod screenshot_protocol_tests {
             image: None,
             region: ShotRegion::Window,
             showing: Some(&showing),
-            specimen: Some("Drivetrain"),
+            model: Some("Drivetrain"),
             stage: "IndexReduction",
-            notice: Some("no specimen loaded \u{2014} this link needs one."),
+            notice: Some("no model loaded \u{2014} this link needs one."),
             error: Some("the backend never delivered the pixels"),
         });
         assert_eq!(doc["seq"], 9);
@@ -5221,13 +5221,13 @@ mod screenshot_protocol_tests {
         );
         assert_eq!(doc["why"], "does the tab row offer Matching?");
         assert_eq!(doc["followed"][0], "hrw://load/Drivetrain");
-        assert_eq!(doc["specimen"], "Drivetrain");
+        assert_eq!(doc["model"], "Drivetrain");
         assert_eq!(doc["stage"], "IndexReduction");
         assert_eq!(doc["showing"]["stage_view"], "Summary");
         assert!(
             doc["notice"]
                 .as_str()
-                .is_some_and(|n| n.contains("no specimen loaded")),
+                .is_some_and(|n| n.contains("no model loaded")),
             "the notice is where a REFUSED link is recorded; the window itself looks \
              healthy when HRW refuses one, so a photograph cannot show it"
         );
@@ -5248,7 +5248,7 @@ mod screenshot_protocol_tests {
             }),
             region: ShotRegion::Pane,
             showing: Some(&showing),
-            specimen: None,
+            model: None,
             stage: "Resolve",
             notice: None,
             error: None,
@@ -5264,11 +5264,11 @@ mod screenshot_protocol_tests {
     }
 
     /// **`mention_index` finds exactly what `mention_paths` finds, for every name,
-    /// in every stage of every committed specimen trace.** The report's following
+    /// in every stage of every committed test-model trace.** The report's following
     /// and live HRW's following must highlight the same nodes; a difference would
     /// be two definitions of *mention*, the drift `mention_paths`' doc forbids.
     ///
-    /// The names are every `"name"` string in the specimen's traces and every
+    /// The names are every `"name"` string in the test model's traces and every
     /// reference the lexer finds in its strings, so keys, plain strings, dotted
     /// paths and `der(…)` forms are all exercised, plus one name nothing mentions.
     /// Non-vacuity: the run must have compared a substantial number of real hits.
@@ -5291,7 +5291,7 @@ mod screenshot_protocol_tests {
         }
         let notebook = Path::new(crate::manifest_path!("docs", "test-model-notebook"));
         let mut compared_hits = 0usize;
-        let mut specimens = 0usize;
+        let mut test_models = 0usize;
         for entry in fs::read_dir(notebook).unwrap().flatten() {
             let trace = entry.path().join("trace");
             let Ok(files) = fs::read_dir(&trace) else {
@@ -5309,14 +5309,14 @@ mod screenshot_protocol_tests {
                 .collect();
             let mut names = std::collections::BTreeSet::new();
             stages.iter().for_each(|s| collect(s, &mut names));
-            // An even spread of about 30 names per specimen, about a thousand in
+            // An even spread of about 30 names per test model, about a thousand in
             // all: every name would cost two minutes of `mention_paths` walks, and
             // the spread still takes keys, strings, dotted paths and `der(…)`
-            // forms from each specimen.
+            // forms from each test model.
             let step = (names.len() / 30).max(1);
             let mut names: Vec<String> = names.into_iter().step_by(step).collect();
             names.push("no.such.variable".to_owned());
-            specimens += 1;
+            test_models += 1;
             for stage in &stages {
                 let index = mention_index(stage, &names);
                 for name in &names {
@@ -5332,8 +5332,8 @@ mod screenshot_protocol_tests {
             }
         }
         assert!(
-            specimens >= 20,
-            "only {specimens} specimen traces were read"
+            test_models >= 20,
+            "only {test_models} test-model traces were read"
         );
         assert!(compared_hits > 1000, "only {compared_hits} hits compared");
     }
