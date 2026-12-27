@@ -8387,3 +8387,33 @@ walk is written from), with that run's walk, and the pass exchange in the JSON b
 Refused while a co-simulation runs; before one has run, the page says why there is no run. The
 note it says that with had gone false (*"HRW does not run co-simulations yet"*) and is corrected.
 
+## 2026-12-27 — The tech-debt sweep after co-simulation
+
+Doug: *"We've made a lot of big changes recently. Let's perform a comprehensive tech debt
+sweep."* Scoped to the 72 commits since the last sweep (`8d97e4414`), as `tech-debt.md` says of a
+sweep after heavy change: three read-only reviewers (the crate diff, HRW's code, the documents),
+every finding checked before it was fixed, and the open items re-read.
+
+- **The most serious was found re-reading an open item**: item 15 said Rumoca never reports an
+  input event, and that it did not matter because *"HRW writes no inputs"*. Co-simulation writes
+  them on every pass, so a co-simulation whose input reaches a `when` clause would have had its
+  Summary say Rumoca entered Event Mode at no time. Rumoca now reports it
+  (`correlate_input_write`; crates commit), with a test on a model whose input drives a `when`.
+  **A premise an open item rests on is a claim like any other**, and new work can falsify it.
+- **Fixed in Rumoca**: an embedded lockstep wait without a transport spun a CPU core (measured:
+  1.49 s of CPU in a 1.50 s wait, none after); the host's stop printed "quit requested"; a pass in
+  the multirate scheduler reported no inputs though the model ran under the held ones; two docs
+  claimed the pacing comes only from the scenario and that input events are not reported.
+- **Fixed in HRW** (each with a test): a co-simulation walk stayed checked against its kept run
+  after a new run replaced it on screen (it now closes and says why); a scenario's report with no
+  run drew its Simulation tab as failed (`mark_not_run`); a co-simulation could start after the
+  scenario or its model was edited, preparing other files than the tabs showed (refused until
+  reloaded); a kept run took the open scenario's name and its text from disk at export (the run
+  now keeps both, and a mismatched name is refused); the settings line did not name the run's
+  pacing; the Model chooser turned a scenario into a plain model. Stale present-tense claims in
+  `CLAUDE.md`, the plan, `ideas.md`, `controller-testing.md` and the practice scenario.
+- **Open**: items 18–23 of `tech-debt.md`, among them a long co-simulation slowing the window (18)
+  and splitting the scheduled-sim work into separate pull requests (23). **For Doug**: four stale
+  rows in `docs/README.md`, Decision 6's present-tense *"during the move"*, and the tank walk's
+  sentence that Rumoca's pass record does not report input events, which this sweep made false.
+

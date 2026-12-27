@@ -269,32 +269,21 @@ impl HrwWindow {
         let Some(finished) = self.session.finished_cosim() else {
             return;
         };
-        let scenario = finished.scenario.to_path_buf();
-        let pacing = finished.pacing;
-        let passes = finished.passes.to_vec();
-        let ended = finished.ended.clone();
-        let t_end = passes.last().map_or(0.0, |pass| pass.time);
+        let run = finished.kept();
+        let t_end = run.passes.last().map_or(0.0, |pass| pass.time);
         hrw::diagnostics::record_action("write-cosim-walk", name.clone());
         self.notice = Some(format!(
             "Claude is writing a walk about {name}\u{2019}s co-simulation, {} passes to t = \
              {t_end:.3} s, in the background. It takes a few minutes and opens here when \
              ready.{}",
-            passes.len(),
+            run.passes.len(),
             if again { REPLACES } else { "" }
         ));
         let source = compiled
             .page_source(self.session.source_text())
             .map(str::to_owned);
         let saved = source.clone();
-        let data = move || {
-            let run = hrw::compiled::CoSimRun {
-                scenario: &scenario,
-                pacing,
-                passes: &passes,
-                ended: &ended,
-            };
-            compiled.cosim_walk_job_data(source.as_deref(), &run)
-        };
+        let data = move || compiled.cosim_page_data(source.as_deref(), &run.as_run());
         self.start_writing(
             job,
             again,

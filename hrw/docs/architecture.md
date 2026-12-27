@@ -237,13 +237,13 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**88 modules, 92,541 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**88 modules, 92,629 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,712 |
 | `worker.rs` | 7,998 |
-| `compile_report.rs` | 7,148 |
+| `compile_report.rs` | 7,166 |
 | `bridge.rs` | 5,340 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
@@ -271,9 +271,9 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `links/tests.rs` | 893 |
 | `tearing_anim.rs` | 863 |
 | `diagram.rs` | 826 |
+| `cosim.rs` | 821 |
 | `tarjan_anim.rs` | 814 |
 | `identifier_index.rs` | 809 |
-| `cosim.rs` | 793 |
 | `spyplot.rs` | 786 |
 | `reduction_anim.rs` | 768 |
 | `pantelides_ladder.rs` | 740 |
@@ -283,9 +283,9 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `live_trace.rs` | 654 |
 | `playback.rs` | 631 |
 | `arch_doc.rs` | 628 |
+| `compiled.rs` | 625 |
 | `dae_construction.rs` | 599 |
 | `modelica_lex.rs` | 595 |
-| `compiled.rs` | 583 |
 | `project.rs` | 568 |
 | `promote.rs` | 558 |
 | `report_plot.rs` | 536 |
@@ -329,5 +329,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **92,541** |
+| **total** | **92,629** |
 <!-- END GENERATED module-sizes -->

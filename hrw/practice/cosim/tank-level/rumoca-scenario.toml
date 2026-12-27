@@ -88,7 +88,8 @@ step = "runtime:frame_num"
 time = "model:time"
 level = "model:h"
 
-# ── What the browser viewer shows (Rumoca always starts one; open the URL it prints) ──
+# ── What the browser viewer shows (rumoca sim -c starts one; open the URL it prints. HRW starts none:
+#    its window is the viewer) ──
 [signals.viewer]
 t = "model:time"
 h = "model:h"

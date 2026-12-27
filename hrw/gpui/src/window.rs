@@ -967,11 +967,26 @@ impl HrwWindow {
 
     /// Start the scenario's co-simulation, and show the Simulation tab, where it is drawn.
     pub fn cosimulate(&mut self, cx: &mut Context<Self>) {
-        if self.session.can_cosimulate() {
-            self.session.cosimulate();
-            self.plots = None;
-            self.select(Tab::Stage(StageKind::Simulation), cx);
+        if !self.session.can_cosimulate() {
+            return;
         }
+        if let Err(why) = self.session.cosimulate() {
+            self.notice = Some(why);
+            cx.notify();
+            return;
+        }
+        // An open co-simulation walk is about the run it kept, which the new run
+        // replaces on screen: it closes rather than be read against this one.
+        if self.closes_with_a_new_cosimulation() {
+            self.close_walk(cx);
+            self.notice = Some(
+                "The co-simulation walk closed: it is about the run it kept, not this one. \
+                 Open it again from the walk chooser to see that run."
+                    .to_owned(),
+            );
+        }
+        self.plots = None;
+        self.select(Tab::Stage(StageKind::Simulation), cx);
     }
 
     /// The co-simulation's passes or its end arrived: grow the plots it is drawn in, or

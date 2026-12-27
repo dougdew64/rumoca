@@ -58,13 +58,43 @@ pub struct Compiled {
     pub model_choice: Option<ModelCandidates>,
 }
 
-/// **A co-simulation run, as a walk of it needs it** (`Compiled::cosim_walk_job_data`): the
+/// **A co-simulation run, as a walk of it needs it** (`Compiled::cosim_page_data`): the
 /// scenario it was made from, the pacing it ran with, its passes, and how it ended.
 pub struct CoSimRun<'a> {
+    /// The scenario open now, whose folder a walk's writer may read.
     pub scenario: &'a std::path::Path,
+    /// The scenario's file name and text as the run was made with them.
+    pub scenario_name: &'a str,
+    pub scenario_text: Option<&'a str>,
     pub pacing: crate::cosim::SimPacingMode,
     pub passes: &'a [crate::cosim::Pass],
     pub ended: &'a Result<u64, String>,
+}
+
+/// **A co-simulation run, owned**: what [`CoSimRun`] borrows, for work done on another
+/// thread (a report written, a walk's data made).
+#[derive(Debug, Clone)]
+pub struct KeptCoSim {
+    pub scenario: std::path::PathBuf,
+    pub scenario_name: String,
+    pub scenario_text: Option<String>,
+    pub pacing: crate::cosim::SimPacingMode,
+    pub passes: Vec<crate::cosim::Pass>,
+    pub ended: Result<u64, String>,
+}
+
+impl KeptCoSim {
+    /// The run, borrowed, as the report and walk data take it.
+    pub fn as_run(&self) -> CoSimRun<'_> {
+        CoSimRun {
+            scenario: &self.scenario,
+            scenario_name: &self.scenario_name,
+            scenario_text: self.scenario_text.as_deref(),
+            pacing: self.pacing,
+            passes: &self.passes,
+            ended: &self.ended,
+        }
+    }
 }
 
 impl Compiled {
@@ -344,17 +374,30 @@ impl Compiled {
         )
     }
 
-    /// **What a co-simulation walk is written from**: its report's data
-    /// ([`Self::cosim_page_data`]).
-    pub fn cosim_walk_job_data(
+    /// **A report with no run, saying why** (`compile_report::mark_not_run`): a scenario
+    /// exported before any co-simulation has run.
+    pub fn export_without_run(
         &self,
         source_text: Option<&str>,
-        run: &CoSimRun<'_>,
-    ) -> serde_json::Value {
-        self.cosim_page_data(source_text, run)
+        why: &str,
+        walks: &[(&crate::compile_report::Walk, String)],
+        start: (usize, Option<usize>),
+        out: PathBuf,
+    ) -> Result<PathBuf, String> {
+        let mut data = self.page_data(self.page_source(source_text), None);
+        crate::compile_report::mark_not_run(&mut data, why);
+        crate::compile_report::write_page(
+            data,
+            &self.name(),
+            &self.path.to_string_lossy(),
+            walks,
+            start,
+            Some(out),
+        )
     }
 
-    /// **A co-simulation's page data**: the compile's, with the co-simulation as its
+    /// **A co-simulation's page data**, which its report draws and its walk is written
+    /// from: the compile's, with the co-simulation as its
     /// `simulation` (`cosim::simulation_json`, as the window draws it) and a `cosimulation`
     /// section: the scenario's file name and text, the pacing, how the run ended, and what
     /// each pass received, set and sent, with its solver steps (`cosim::exchange_json`).
@@ -366,11 +409,10 @@ impl Compiled {
         run: &CoSimRun<'_>,
     ) -> serde_json::Value {
         let mut data = self.page_data(self.page_source(source_text), None);
-        data["simulation"] = crate::cosim::simulation_json(run.passes, Some(run.ended));
-        let scenario_text = std::fs::read_to_string(run.scenario).ok();
+        data["simulation"] = crate::cosim::simulation_json(run.passes, Some(run.ended), run.pacing);
         data["cosimulation"] = serde_json::json!({
-            "scenario": run.scenario.file_name().map(|n| n.to_string_lossy()),
-            "scenario_text": scenario_text,
+            "scenario": run.scenario_name,
+            "scenario_text": run.scenario_text,
             "pacing": run.pacing.label(),
             "ended": match run.ended {
                 Ok(passes) => serde_json::json!({ "passes": passes }),

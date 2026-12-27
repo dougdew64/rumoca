@@ -3327,8 +3327,8 @@ built around it.
 **Where it lives: a run HRW observes, not a feature of the window.** A co-simulated run is a
 different run from the one preparation HRW's tabs show, so under *every tab observes the run that
 simulates* HRW learns to observe that run, with a test proving it does; on route 1 the master is
-shared Rust (likely on HCF's side, whose subject the controller is). **Unchecked:** whether
-either route integrates the same preparation HRW's tabs show; and whether 0.11.1 still accepts
+shared Rust (likely on HCF's side, whose subject the controller is). **Checked for route 2** (`cosimulation-plan.md`, step 1): HRW's tabs observe the scheduled
+run's own preparation. **Unchecked:** whether route 1 does; and whether 0.11.1 still accepts
 inputs only at the top level (0.10.4 did; robot-risk-lab added a top-level input per command;
 the tank's `q_in` is top-level, so it did not test this).
 

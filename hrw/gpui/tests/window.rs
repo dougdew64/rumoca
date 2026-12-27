@@ -5564,6 +5564,27 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
             })
             .collect()
     };
+    // Before any co-simulation, its report says it has no run: not run, never failed.
+    let page = Path::new(hrw::bridge::BRIDGE_DIR).join("reports/TankLevel.html");
+    let _ = std::fs::remove_file(page.with_extension("json"));
+    click(cx, "menu:File");
+    click(cx, "menu-item:export-report");
+    until(cx, "the page", |cx| {
+        notice(cx).contains("waiting for VS Code")
+    });
+    let data: Value = serde_json::from_str(
+        &std::fs::read_to_string(page.with_extension("json")).expect("the page's data"),
+    )
+    .expect("JSON");
+    let simulation = &data["simulation"];
+    assert!(simulation["error"].is_null(), "not a failure: {simulation}");
+    assert!(
+        simulation["not_run"]
+            .as_str()
+            .is_some_and(|why| why.contains("scenario")),
+        "{simulation}"
+    );
+
     click(cx, "tab:Simulation");
     co_simulate(&view, &scenario, run(0.5), cx);
     show_walk_column(&view, cx);
@@ -5614,7 +5635,7 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
     .expect("JSON");
     let settings = data["simulation"]["settings"].as_str().unwrap_or_default();
     assert!(
-        settings.contains("Co-simulation, stopped: 10 passes"),
+        settings.contains("Co-simulation (lockstep), stopped: 10 passes"),
         "{settings}"
     );
     assert_eq!(
@@ -5655,10 +5676,21 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
         assert_eq!(shown.passes[0].values[0].1, 0.499);
     });
 
+    // A new co-simulation puts another run on screen, so the walk closes and says why,
+    // rather than be read against it.
+    click(cx, "button:cosimulate");
+    assert!(
+        view.read_with(cx, |w, _| w.walk_state().is_none()),
+        "the walk closed"
+    );
+    assert!(
+        notice(cx).contains("co-simulation walk closed"),
+        "{}",
+        notice(cx)
+    );
+
     // Must-fire: opened while a co-simulation runs, it is refused rather than checked
     // against that run; and with its kept run gone, it is refused.
-    view.update(cx, |w, cx| w.close_walk(cx));
-    click(cx, "button:cosimulate");
     // No report of a run still going.
     click(cx, "menu:File");
     click(cx, "menu-item:export-report");
@@ -5684,6 +5716,20 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
             cx,
         )
     });
+    // A run kept from a scenario of another name is refused: the stage tabs would show
+    // another preparation than the run's.
+    view.update(cx, |w, cx| w.close_walk(cx));
+    let kept = std::fs::read_to_string(folder.join("run.json")).unwrap();
+    let mut other: Value = serde_json::from_str(&kept).unwrap();
+    other["scenario"] = "other.toml".into();
+    std::fs::write(folder.join("run.json"), other.to_string()).unwrap();
+    view.update(cx, |w, cx| w.open_walk(walk_file.clone(), cx));
+    cx.run_until_parked();
+    let state = view.read_with(cx, |w, _| w.walk_state().map(|(s, _)| s.clone()));
+    assert!(
+        matches!(&state, Some(WalkState::Refused(why)) if why.contains("other.toml")),
+        "{state:?}"
+    );
     view.update(cx, |w, cx| w.close_walk(cx));
     std::fs::remove_file(folder.join("run.json")).unwrap();
     view.update(cx, |w, cx| w.open_walk(walk_file.clone(), cx));
@@ -5693,6 +5739,57 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
         matches!(&state, Some(WalkState::Refused(why)) if why.contains("run.json")),
         "{state:?}"
     );
+
+    // A scenario edited since its compile is not run: the run would not be the one the
+    // stage tabs show.
+    let text = std::fs::read_to_string(&scenario).unwrap();
+    std::fs::write(&scenario, format!("{text}\n# edited\n")).unwrap();
+    click(cx, "button:cosimulate");
+    assert!(!view.read_with(cx, |w, _| w.session.cosim_running()));
+    assert!(
+        notice(cx).contains("has changed since it was compiled"),
+        "{}",
+        notice(cx)
+    );
     let _ = std::fs::remove_dir_all(&scratch);
+    let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
+}
+
+/// **A scenario names its model, so the Model chooser is not offered** (sweep,
+/// 2026-12-27), even when the model's file declares several: choosing another opened a
+/// plain model in the scenario's place. The compile does offer a choice here, so the
+/// test is not passing for want of one.
+#[test]
+fn a_scenarios_model_is_not_offered_a_chooser() {
+    let scenario = tank_scenario("chooser");
+    let model = scenario.with_file_name("TankLevel.mo");
+    let text = std::fs::read_to_string(&model).unwrap();
+    std::fs::write(
+        &model,
+        format!("{text}\nmodel Other\n  Real y = 1;\nend Other;\n"),
+    )
+    .unwrap();
+    let answer = {
+        let scenario = scenario.clone();
+        deep(move || hrw::worker::compile_scenario(&scenario, Vec::new())).expect("no library")
+    };
+    let mut app = app(13);
+    let (view, cx) = window(&mut app);
+    view.update(cx, |w, cx| w.open_scenario(scenario.clone(), cx));
+    view.update(cx, |w, cx| w.hear_last(answer, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        let offered = w
+            .session
+            .compiled
+            .as_ref()
+            .and_then(|c| c.model_choice.as_ref())
+            .map_or(0, |choice| choice.candidates.len());
+        assert_eq!(offered, 2, "the file declares two models");
+        assert!(
+            w.session.model_choice().is_none(),
+            "but the scenario named one"
+        );
+    });
     let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
 }

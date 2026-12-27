@@ -268,7 +268,7 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
                 .join(format!("{model}.{stem}.html")),
         )
     });
-    export_report_with_walk(
+    let mut data = page_data(
         &model,
         &source,
         // Just compiled from this file, so reading it now reads what was compiled. (A
@@ -280,10 +280,21 @@ pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
         compiled.construction.as_ref(),
         &compiled.references,
         simulation.as_ref(),
-        &walk.iter().map(|w| (w, String::new())).collect::<Vec<_>>(),
-        (0, None),
-        out,
-    )
+    );
+    // A scenario's run is a co-simulation, which this command does not make: its
+    // Simulation tab says why there is no run, as not run rather than failed.
+    if matches!(args.target, Target::Scenario(_)) && compiled.stages.solve_lowering.value.is_some()
+    {
+        mark_not_run(&mut data, SCENARIO_RUN_NOT_SHOWN);
+    }
+    let walks: Vec<(&Walk, String)> = walk.iter().map(|w| (w, String::new())).collect();
+    write_page(data, &model, &source, &walks, (0, None), out)
+}
+
+/// **Say on a page that its model was not run, and why**: its Simulation tab is drawn
+/// as not run, never as a failure, since nothing failed.
+pub fn mark_not_run(data: &mut serde_json::Value, why: &str) {
+    data["simulation"] = crate::simulation_view::to_json(None, Some(why));
 }
 
 /// **What the compile captured, for the report's views and replays**: connection
@@ -659,14 +670,9 @@ fn simulate_for_report(
             crate::worker::simulate_specimen(file, model, t_end, crate::msl_roots())
         }
         Target::Msl(name) => crate::worker::simulate_library_model(name, t_end, crate::msl_roots()),
-        // A batch run here would be a run Rumoca never makes for a scenario, and no
-        // stop time was asked for, so none is reported.
-        Target::Scenario(_) => {
-            return Some(crate::simulation_view::ReportSimulation {
-                result: Err(SCENARIO_RUN_NOT_SHOWN.to_owned()),
-                settings: None,
-            });
-        }
+        // A batch run here would be a run Rumoca never makes for a scenario, so there is
+        // none: the page says why (`mark_not_run`).
+        Target::Scenario(_) => return None,
     };
     Some(crate::simulation_view::ReportSimulation {
         result,
@@ -5372,6 +5378,18 @@ pub(crate) mod tests {
         let out: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert_eq!(out["text"], NOT_SIMULATED_NO_LOWERING);
         assert!(out["dot"].as_str().unwrap().contains("none"));
+    }
+
+    /// **A scenario's report with no co-simulation says its model was not run, not that
+    /// it failed** (sweep, 2026-12-27: it was passed as an error and drawn red). The test
+    /// above shows a `not_run` tab is drawn as not run.
+    #[test]
+    fn a_scenario_without_a_run_is_marked_not_run() {
+        let mut data = serde_json::json!({ "simulation": { "error": "stale" } });
+        mark_not_run(&mut data, SCENARIO_RUN_NOT_SHOWN);
+        assert_eq!(data["simulation"]["simulated"], false);
+        assert_eq!(data["simulation"]["not_run"], SCENARIO_RUN_NOT_SHOWN);
+        assert!(data["simulation"]["error"].is_null());
     }
 
     /// **Reduction ▶ replays the reducer's search**, on Drivetrain's real record: the

@@ -221,7 +221,11 @@ pub fn sim_data(passes: &[Pass]) -> SimData {
 /// it as it draws a batch run: its passes as samples ([`sim_data`]), with a first line
 /// saying how far it has got and whether it is still going. `ended` is `None` while it
 /// runs.
-pub fn simulation_json(passes: &[Pass], ended: Option<&Result<u64, String>>) -> Value {
+pub fn simulation_json(
+    passes: &[Pass],
+    ended: Option<&Result<u64, String>>,
+    pacing: SimPacingMode,
+) -> Value {
     if passes.is_empty() {
         return match ended {
             Some(Err(why)) => json!({ "simulated": false, "error": why }),
@@ -245,7 +249,8 @@ pub fn simulation_json(passes: &[Pass], ended: Option<&Result<u64, String>>) -> 
         Some(Err(why)) => format!("ended with an error: {why}"),
     };
     value["settings"] = Value::String(format!(
-        "Co-simulation, {state}: {} passes, to t = {reached:.3} s.",
+        "Co-simulation ({}), {state}: {} passes, to t = {reached:.3} s.",
+        pacing.label(),
         passes.len()
     ));
     // The Summary's first sentence is a batch run's: a stop time, and how many variables
@@ -279,6 +284,7 @@ fn first_summary_line(passes: &[Pass], reached: f64) -> String {
 /// (`MeEventRecord`), its cause by Rumoca's variant name.
 pub fn recording_json(
     scenario: &str,
+    scenario_text: Option<&str>,
     pacing: SimPacingMode,
     passes: &[Pass],
     ended: &Result<u64, String>,
@@ -287,6 +293,7 @@ pub fn recording_json(
     json!({
         "format": RECORDING_FORMAT,
         "scenario": scenario,
+        "scenario_text": scenario_text,
         "pacing": pacing.label(),
         "ended": match ended {
             Ok(passes) => json!({ "passes": passes }),
@@ -302,6 +309,10 @@ pub const RECORDING_FORMAT: &str = "hrw-cosimulation-run/1";
 /// **A co-simulation run read back from its recording** ([`read_recording`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Recording {
+    /// The scenario's file name, and its text as the run was made with it (`None` in a
+    /// recording made before 2026-12-27, which kept only the name).
+    pub scenario: String,
+    pub scenario_text: Option<String>,
     /// The pacing it ran with.
     pub pacing: SimPacingMode,
     pub passes: Vec<Pass>,
@@ -334,6 +345,11 @@ pub fn read_recording(recording: &Value) -> Result<Recording, String> {
         _ => return Err("the recording does not say how the run ended".to_owned()),
     };
     Ok(Recording {
+        scenario: recording["scenario"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
+        scenario_text: recording["scenario_text"].as_str().map(str::to_owned),
         pacing,
         passes,
         ended,
@@ -493,16 +509,16 @@ mod tests {
     /// before any pass it says what the run is waiting for.
     #[test]
     fn the_views_data_says_how_far_the_run_has_got() {
-        let waiting = simulation_json(&[], None);
+        let waiting = simulation_json(&[], None, SimPacingMode::Lockstep);
         assert_eq!(waiting["simulated"], false);
         assert_eq!(waiting["not_run"], WAITING);
 
         let passes = [pass(1, 0.1, 0.49), pass(2, 0.2, 0.48)];
-        let running = simulation_json(&passes, None);
+        let running = simulation_json(&passes, None, SimPacingMode::Lockstep);
         assert_eq!(running["simulated"], true);
         assert_eq!(
             running["settings"],
-            "Co-simulation, running: 2 passes, to t = 0.200 s."
+            "Co-simulation (lockstep), running: 2 passes, to t = 0.200 s."
         );
         assert_eq!(running["times"], json!([0.1, 0.2]));
         // Its Summary claims no stop time and no count of states it was not told.
@@ -515,10 +531,14 @@ mod tests {
             !first.contains("stop time") && !first.contains("0 of them"),
             "{first}"
         );
-        let stopped = simulation_json(&passes, Some(&Ok(2)));
+        let stopped = simulation_json(&passes, Some(&Ok(2)), SimPacingMode::Lockstep);
         assert!(stopped["settings"].as_str().unwrap().contains("stopped"));
 
-        let refused = simulation_json(&[], Some(&Err("no plant".to_owned())));
+        let refused = simulation_json(
+            &[],
+            Some(&Err("no plant".to_owned())),
+            SimPacingMode::Lockstep,
+        );
         assert_eq!(refused["error"], "no plant");
     }
 
@@ -572,9 +592,9 @@ mod tests {
         assert!((data.solver_steps[2].h - 0.2).abs() < 1e-12);
         let mut with_steps = record(1, 0.1, 0.49);
         with_steps.steps = vec![step(0.0, 0.1, 1)];
-        let json = simulation_json(&[Pass::from(&with_steps)], None);
+        let json = simulation_json(&[Pass::from(&with_steps)], None, SimPacingMode::Lockstep);
         assert_eq!(json["diagnostics"]["steps"][0]["order"], 1);
-        let json = simulation_json(&[pass(1, 0.1, 0.49)], None);
+        let json = simulation_json(&[pass(1, 0.1, 0.49)], None, SimPacingMode::Lockstep);
         assert!(
             json["diagnostics"].is_null(),
             "no steps, no diagnostics plot"
@@ -754,6 +774,7 @@ mode = "keyboard"
         let passes = vec![first, pass(2, 0.2, 0.48)];
         let recording = recording_json(
             "rumoca-scenario.toml",
+            Some("[sim]\ndt = 0.1\n"),
             SimPacingMode::Lockstep,
             &passes,
             &Ok(2),
@@ -769,9 +790,16 @@ mode = "keyboard"
         assert_eq!(back.passes, passes);
         assert_eq!(back.ended, Ok(2));
         assert_eq!(back.pacing, SimPacingMode::Lockstep);
+        assert_eq!(back.scenario, "rumoca-scenario.toml");
+        assert_eq!(back.scenario_text.as_deref(), Some("[sim]\ndt = 0.1\n"));
 
-        let stopped_with_error =
-            recording_json("s.toml", SimPacingMode::Realtime, &[], &Err("no".into()));
+        let stopped_with_error = recording_json(
+            "s.toml",
+            None,
+            SimPacingMode::Realtime,
+            &[],
+            &Err("no".into()),
+        );
         let back = read_recording(&stopped_with_error).expect("reads");
         assert_eq!(back.ended, Err("no".to_owned()));
         assert_eq!(back.pacing, SimPacingMode::Realtime);

@@ -359,8 +359,8 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > around, and do not read a plan's existence as a schedule. The plans are written down precisely
 > so neither of us has to carry them.
 >
-> **What IS live: step 1.** Compilation-stage questions, walks, and anything serving them.
-> `connect-expansion`'s unconnected-potential passage is owed and is squarely in that phase.
+> **What IS live: steps 1 and 3**, and co-simulation by Doug's choice (*Current work*, below):
+> compilation-stage questions, simulation, walks, and anything serving them.
 >
 > **One correction this supersedes.** Claude said on 2026-09-19 that VVUQ Stage A was *"available
 > now"* because it needs no hardware. **Available is not next** — it sits after step 3 at the
@@ -493,7 +493,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > `LoopHost`, `PassRecord`). **2026-12-27: each pass carries the solver's accepted steps**
 > (Rumoca change to offer upstream: `SimulationSession::observe_steps`, `PassRecord::steps`), drawn
 > in the step-size and order plots; **and a co-simulation walk** (*Write a walk for the
-> co-simulation*; it keeps its run, `run.json`, and puts it back when opened; guide section
+> co-simulation*; it keeps its run, `run.json`, and puts it back when opened; `docs/walk-writing.md`,
 > *Co-simulation walks*), and its report (*File → Export report*). "Compilation report" is
 > now just "report" in every label (Doug, 2026-12-27). Before S1's pull request, its test needs an allow-list entry
 > (`upstream-issues.md` S1, *Before the pull request*).

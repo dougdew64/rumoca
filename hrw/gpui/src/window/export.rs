@@ -34,16 +34,11 @@ impl HrwWindow {
             );
             return;
         }
-        let cosim = self.session.scenario.is_some().then(|| {
-            self.session.finished_cosim().map(|run| {
-                (
-                    run.scenario.to_path_buf(),
-                    run.pacing,
-                    run.passes.to_vec(),
-                    run.ended.clone(),
-                )
-            })
-        });
+        let cosim = self
+            .session
+            .scenario
+            .is_some()
+            .then(|| self.session.finished_cosim().map(|run| run.kept()));
         if cosim.is_none() && self.session.run == Run::Going
             || self.session.ran.is_none() && self.session.can_simulate()
         {
@@ -79,23 +74,21 @@ impl HrwWindow {
                 .collect();
             match cosim {
                 // The co-simulation on screen is the report's run.
-                Some(Some((scenario, pacing, passes, ended))) => {
-                    let run = hrw::compiled::CoSimRun {
-                        scenario: &scenario,
-                        pacing,
-                        passes: &passes,
-                        ended: &ended,
-                    };
-                    compiled.export_cosimulation(source.as_deref(), &run, &walks, start, out)
-                }
+                Some(Some(run)) => compiled.export_cosimulation(
+                    source.as_deref(),
+                    &run.as_run(),
+                    &walks,
+                    start,
+                    out,
+                ),
                 // A scenario with no co-simulation yet: the page says why it has no run.
-                Some(None) => {
-                    let none = hrw::simulation_view::ReportSimulation {
-                        result: Err(hrw::compile_report::SCENARIO_RUN_NOT_SHOWN.to_owned()),
-                        settings: None,
-                    };
-                    compiled.export(source.as_deref(), Some(&none), &walks, start, out)
-                }
+                Some(None) => compiled.export_without_run(
+                    source.as_deref(),
+                    hrw::compile_report::SCENARIO_RUN_NOT_SHOWN,
+                    &walks,
+                    start,
+                    out,
+                ),
                 None => compiled.export(source.as_deref(), ran.as_ref(), &walks, start, out),
             }
         });

@@ -144,6 +144,9 @@ pub struct Session {
     /// `docs/cosimulation-plan.md`), or `None` for a model opened by itself. A scenario's
     /// run is a co-simulation, so its Simulation tab starts one instead of a batch run.
     pub scenario: Option<PathBuf>,
+    /// The scenario's text as it was opened and compiled: a co-simulation starts only
+    /// while the file still says this ([`Self::cosimulate`]), and the run keeps it.
+    scenario_text: Option<String>,
     /// The pacing the next co-simulation runs with: one of Rumoca's own
     /// (`hrw::cosim::PACINGS`).
     pub pacing: hrw::cosim::SimPacingMode,
@@ -156,22 +159,46 @@ pub struct Session {
 
 /// **A finished co-simulation on screen** ([`Session::finished_cosim`]), borrowed.
 pub struct FinishedCoSim<'a> {
+    /// The scenario open now, whose folder a walk's writer may read.
     pub scenario: &'a std::path::Path,
+    /// The scenario's file name and text as the run was made with them.
+    pub scenario_name: &'a str,
+    pub scenario_text: Option<&'a str>,
     pub pacing: hrw::cosim::SimPacingMode,
     pub passes: &'a [hrw::cosim::Pass],
     pub ended: &'a Result<u64, String>,
 }
 
 impl FinishedCoSim<'_> {
-    /// What a walk of it keeps (`hrw::cosim::recording_json`), the scenario by file name.
-    pub fn recording(&self) -> serde_json::Value {
-        let name = self
-            .scenario
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        hrw::cosim::recording_json(&name, self.pacing, self.passes, self.ended)
+    /// The run, owned, for work on another thread.
+    pub fn kept(&self) -> hrw::compiled::KeptCoSim {
+        hrw::compiled::KeptCoSim {
+            scenario: self.scenario.to_path_buf(),
+            scenario_name: self.scenario_name.to_owned(),
+            scenario_text: self.scenario_text.map(str::to_owned),
+            pacing: self.pacing,
+            passes: self.passes.to_vec(),
+            ended: self.ended.clone(),
+        }
     }
+
+    /// What a walk of it keeps (`hrw::cosim::recording_json`).
+    pub fn recording(&self) -> serde_json::Value {
+        hrw::cosim::recording_json(
+            self.scenario_name,
+            self.scenario_text,
+            self.pacing,
+            self.passes,
+            self.ended,
+        )
+    }
+}
+
+/// A file's name, for a recording.
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// A co-simulation the window started: what stops it, and what it has sent so far.
@@ -181,6 +208,9 @@ struct CoSim {
     request: Option<u64>,
     /// The pacing it ran with, which the chooser may since have changed.
     pacing: hrw::cosim::SimPacingMode,
+    /// The scenario's file name and text it ran with.
+    scenario_name: String,
+    scenario_text: Option<String>,
     stop: Arc<std::sync::atomic::AtomicBool>,
     passes: Vec<hrw::cosim::Pass>,
     /// How it ended, once it has.
@@ -237,6 +267,7 @@ impl Session {
             chosen_model: None,
             scenario: None,
             pacing: hrw::cosim::SimPacingMode::Lockstep,
+            scenario_text: None,
             cosim: None,
             cosim_updated: false,
         }
@@ -307,6 +338,7 @@ impl Session {
         self.compile_request = self.send(ToWorker::CompileScenario(scenario.clone()));
         // The worker's answer names the model file, or the scenario when it names none.
         self.asked = Some(Asked::File(model.unwrap_or_else(|_| scenario.clone())));
+        self.scenario_text = std::fs::read_to_string(&scenario).ok();
         self.scenario = Some(scenario);
     }
 
@@ -316,6 +348,7 @@ impl Session {
         self.stop_cosimulation();
         self.cosim = None;
         self.cosim_updated = false;
+        self.scenario_text = None;
         self.compiling = true;
         self.log.clear();
         self.stages.clear();
@@ -347,14 +380,37 @@ impl Session {
     /// Start the scenario's co-simulation with the pacing chosen. It runs on a thread of
     /// the worker's own until [`Self::stop_cosimulation`], and its passes arrive as
     /// answers numbered as this request.
-    pub fn cosimulate(&mut self) {
+    ///
+    /// Refused when the scenario or its model has changed on disk since it was compiled:
+    /// the run would prepare the files as they are now, and the stage tabs show them as
+    /// they were.
+    pub fn cosimulate(&mut self) -> Result<(), String> {
         if !self.can_cosimulate() {
-            return;
+            return Ok(());
         }
         let Some(scenario) = self.scenario.clone() else {
-            return;
+            return Ok(());
         };
+        let model = match &self.asked {
+            Some(Asked::File(model)) => Some(model.clone()),
+            _ => None,
+        };
+        let changed =
+            |file: &Path, then: Option<&str>| std::fs::read_to_string(file).ok().as_deref() != then;
+        let edited = if changed(&scenario, self.scenario_text.as_deref()) {
+            Some(scenario.clone())
+        } else {
+            model.filter(|model| changed(model, self.source_text.as_deref()))
+        };
+        if let Some(file) = edited {
+            return Err(format!(
+                "{} has changed since it was compiled: reload it (File \u{2192} Reload) so the \
+                 co-simulation runs what the stage tabs show",
+                file.display()
+            ));
+        }
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let scenario_name = file_name(&scenario);
         let request = self.send(ToWorker::CoSimulate {
             scenario,
             pacing: Some(self.pacing),
@@ -363,13 +419,20 @@ impl Session {
         self.cosim = Some(CoSim {
             request: Some(request),
             pacing: self.pacing,
+            scenario_name,
+            scenario_text: self.scenario_text.clone(),
             stop,
             passes: Vec::new(),
             ended: None,
         });
         self.ran = None;
-        self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(&[], None)));
+        self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
+            &[],
+            None,
+            self.pacing,
+        )));
         self.cosim_updated = true;
+        Ok(())
     }
 
     /// Ask the co-simulation going to stop. It ends within the transport's receive
@@ -396,6 +459,8 @@ impl Session {
         let scenario = self.scenario.as_deref()?;
         (!cosim.passes.is_empty()).then_some(FinishedCoSim {
             scenario,
+            scenario_name: &cosim.scenario_name,
+            scenario_text: cosim.scenario_text.as_deref(),
             pacing: cosim.pacing,
             passes: &cosim.passes,
             ended,
@@ -405,25 +470,36 @@ impl Session {
     /// **Put a recorded co-simulation on screen**: the run a co-simulation walk kept
     /// (`hrw::walk_writer::RECORDING`), shown as the run it was, ended. Refused while a
     /// co-simulation is going, which it would replace.
-    pub fn show_recorded_cosim(
-        &mut self,
-        pacing: hrw::cosim::SimPacingMode,
-        passes: Vec<hrw::cosim::Pass>,
-        ended: Result<u64, String>,
-    ) -> Result<(), String> {
+    ///
+    /// Refused too when the run was made from a scenario of another name than the one
+    /// open: the stage tabs would then show another preparation than the run's.
+    pub fn show_recorded_cosim(&mut self, run: hrw::cosim::Recording) -> Result<(), String> {
         if self.cosim_running() {
             return Err(
                 "A co-simulation is running: stop it to see the run this walk is about".to_owned(),
             );
         }
-        self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(&passes, Some(&ended))));
+        let open = self.scenario.as_deref().map(file_name).unwrap_or_default();
+        if run.scenario != open {
+            return Err(format!(
+                "This walk's run was made from the scenario {}, and {open} is open",
+                run.scenario
+            ));
+        }
+        self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
+            &run.passes,
+            Some(&run.ended),
+            run.pacing,
+        )));
         self.ran = None;
         self.cosim = Some(CoSim {
             request: None,
-            pacing,
+            pacing: run.pacing,
+            scenario_name: run.scenario,
+            scenario_text: run.scenario_text,
             stop: Arc::new(std::sync::atomic::AtomicBool::new(true)),
-            passes,
-            ended: Some(ended),
+            passes: run.passes,
+            ended: Some(run.ended),
         });
         self.cosim_updated = true;
         Ok(())
@@ -436,8 +512,13 @@ impl Session {
     }
 
     /// The file's models to choose among, from the compile on screen: shown only when
-    /// there is a choice to make, that is when the file declares more than one.
+    /// there is a choice to make, that is when the file declares more than one. Never for
+    /// a scenario, which names its model: choosing another would open a plain model in
+    /// its place.
     pub fn model_choice(&self) -> Option<&hrw::compiled::ModelCandidates> {
+        if self.scenario.is_some() {
+            return None;
+        }
         self.compiled
             .as_ref()?
             .model_choice
@@ -646,6 +727,7 @@ impl Session {
                     self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
                         &cosim.passes,
                         cosim.ended.as_ref(),
+                        cosim.pacing,
                     )));
                     self.cosim_updated = true;
                 }
@@ -656,6 +738,7 @@ impl Session {
                     self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
                         &cosim.passes,
                         cosim.ended.as_ref(),
+                        cosim.pacing,
                     )));
                     self.cosim_updated = true;
                 }

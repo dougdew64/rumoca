@@ -44,7 +44,8 @@ Each was checked in the code or by a run on 2026-12-26.
    reads them throughout. For `TankLevel`, HRW's batch preparation fails at stage 12 (*"input `q_in`
    has neither a checked default nor a runtime value"*), as `rumoca sim TankLevel.mo` does, so HRW
    is accurate for batch; the scenario succeeds because it supplies `q_in = 0` as an initial input.
-   **That the compile (DAE) is the same is expected and not yet proven.**
+   That the compile (DAE) is the same was proven in step 1
+   (`a_scenarios_model_compiles_to_the_same_dae_as_its_file`).
 2. **Pacing does not affect preparation.** `SimOptions::pacing_mode` is read only by the session
    cache's key (`rumoca-sim/src/session_cache/options_key.rs`) and the Python binding's labels;
    nothing in lowering, the solver or the session reads it. The scheduled loop takes its pacing
@@ -60,12 +61,14 @@ Each was checked in the code or by a run on 2026-12-26.
    `run_configured_simulation` in `crates/rumoca/src/cli.rs` resolves the model path and source
    roots against the scenario's folder, infers the model name and the solver label, and builds
    `ScheduledSimArgs`. The run's compile and `SimOptions` are then built inside
-   `scheduled_sim::run` (`scheduled_sim/mod.rs`). Neither is callable by HRW today.
+   `scheduled_sim::run` (`scheduled_sim/mod.rs`). Neither was callable by HRW; R1 and R2 (step 1)
+   moved both into `rumoca-sim`.
 5. **HRW observes only an `Auto` preparation.** `prepare_runtime_observed` refuses any other solver
    mode, because `Bdf` and the RK family lower differently. A scenario may name `bdf` or `rk-like`
    in `[sim] solver`; HRW refuses such a scenario with that reason until those paths are observed.
    The tank scenario names none, so it is `Auto`.
-6. **The scheduled loop is written for a terminal program, not for embedding.** It installs a
+6. **The scheduled loop was written for a terminal program, not for embedding** (R3, step 2,
+   added `run_hosted` and `LoopHost`). It installs a
    SIGINT/SIGTERM handler, puts the terminal in raw mode, starts an HTTP and a WebSocket server,
    prints status to stderr, and stops only on a key, a signal or the viewer's quit
    (`scheduled_sim/executor.rs`, `run_sim_loop`).

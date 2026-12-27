@@ -566,6 +566,12 @@ impl HrwWindow {
         self.walking.as_ref().and_then(|w| w.prose.clone())
     }
 
+    /// Whether the open walk is a co-simulation walk, which a new co-simulation would
+    /// put another run under.
+    pub(super) fn closes_with_a_new_cosimulation(&self) -> bool {
+        self.walking.as_ref().is_some_and(|w| w.recording.is_some())
+    }
+
     /// The open walk's title, for tests.
     pub fn walk_title(&self) -> Option<&str> {
         self.walking.as_ref().map(|w| w.walk.title.as_str())
@@ -580,10 +586,7 @@ impl HrwWindow {
         if walking.recording_shown || self.session.scenario.is_none() || self.session.compiling {
             return None;
         }
-        let shown = recording.and_then(|run| {
-            self.session
-                .show_recorded_cosim(run.pacing, run.passes, run.ended)
-        });
+        let shown = recording.and_then(|run| self.session.show_recorded_cosim(run));
         match shown {
             Ok(()) => {
                 if let Some(walking) = &mut self.walking {

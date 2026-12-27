@@ -8,17 +8,18 @@ full pipeline from Modelica source to simulation results), so no amendment.
 
 ## How a controller meets a simulation
 
-The plant is a Modelica model compiled by Rumoca and exported as an FMU (Functional Mock-up Unit);
-the controller is C++ that steps alongside it through the FMI interface. This is software-in-the-loop
+There are two routes. On the first, the plant is a Modelica model compiled by Rumoca and exported as
+an FMU (Functional Mock-up Unit), and the controller is C++ that steps alongside it through the FMI
+interface. This is software-in-the-loop
 testing: the same arrangement as hardware-in-the-loop, with the controller running on the same
 computer as the plant instead of on its own hardware. Learning how the two communicate is learning
 how Rumoca works. Doug's earlier co-simulation work, and what Rumoca emits today, are in
 [`vvuq-programme.md`](vvuq-programme.md).
 
-**Since 2026-12-26 there is a second route, and it is the one in use:** Rumoca's own lockstep
-coupling, `rumoca sim -c <rumoca-scenario.toml>`, with the C++ controller as its own process
-speaking UDP and FlatBuffers. Its worked example is `hrw/practice/cosim/tank-level`, and bringing
-it into HRW is [`cosimulation-plan.md`](cosimulation-plan.md).
+**The second route, since 2026-12-26, is the one in use:** Rumoca's own lockstep coupling,
+`rumoca sim -c <rumoca-scenario.toml>`, with the C++ controller as its own process speaking UDP and
+FlatBuffers. Its worked example is `hrw/practice/cosim/tank-level`, and HRW runs it in its window
+(*File → Open scenario…*; [`cosimulation-plan.md`](cosimulation-plan.md)).
 
 ## The skills
 
