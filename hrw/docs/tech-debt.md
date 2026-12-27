@@ -187,7 +187,6 @@ from one move that refactored nothing. This is trigger 3 (testability), not a li
 | 3 | **The retained runtime's key covers the model's own text, not its neighbours'.** A Run after editing `Rbmk.mo` without recompiling integrates the compile's preparation; the stage tabs agree with that run, the file on disk does not. | `worker::retained_key` | small |
 | 4 | **The walk writer's `Edit(/{dir}/**)` permission rule does not fit a Windows path.** The window is not built on Windows yet. | `walk_writer::Pass::command` | small |
 | 5 | **Test gaps left:** Open Recent's greyed "no longer there" entry; the selection menu's *Follow all N instances* clicked; the page script drawing `walks_left_out`. | `gpui/tests/window.rs`, `compile_report.rs` | small |
-| 6 | **README, Doug's to edit:** `docs/README.md`'s `walk-writing.md` row names *File → Write a walk for this run*, which the walk chooser replaced. | `docs/README.md` | Doug |
 
 ### Found by the 0.11.1 rebase, 2026-12-23
 
