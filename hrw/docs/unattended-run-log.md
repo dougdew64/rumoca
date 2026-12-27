@@ -39,7 +39,7 @@ work the item actually asked for:
 | site | why it stays |
 |---|---|
 | `tests.rs:65` | the compile is **setup**: it registers the specimen document on `w` so the following `open_def` resolves. The helper returns a cached value and mutates no `WorkerState`. |
-| `tests.rs:1420` | a **scratch** specimen in `.hrw-bridge/specimens/`; the helper takes a curated specimen *name* and cannot reach it. |
+| `tests.rs:1420` | a **scratch** specimen in `.hrw-bridge/scratch-models/`; the helper takes a curated specimen *name* and cannot reach it. |
 | `tests.rs:1653` | a **sequencing** test — a library compile must happen first *in the same session*. A cached result has no session. |
 | `tests.rs:3653`, `3793` | assert on **messages observed through a sink**. The helper replays nothing. |
 | `tests.rs:2357` | `a_broken_specimen_does_not_poison_the_next_compile` — **about** fresh state, as the queued item already predicted. |
@@ -404,7 +404,7 @@ would have caught it had not been run since before 0.10.0.
 
 **All four closed on 2026-11-06, and three of them needed a mechanism rather than a fix.** F4 reads
 a compacted family through `first_row`/`row_count` published by `rumoca-phase-structural`, and
-`specimens/ArrayFamily.mo` is the first specimen that reaches the shape, so the regression now
+`test-models/ArrayFamily.mo` is the first specimen that reaches the shape, so the regression now
 fails the pre-commit suite in seconds instead of surviving two releases. Item 3's `names` turned
 out not to be a deleted doc at all but a deleted *struct*, so the guard was re-grounded as a claim
 of absence. The corpus sweep then re-ran with every check including F4: **2,780 of 2,791 green**,

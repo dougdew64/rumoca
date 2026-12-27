@@ -984,7 +984,7 @@ mod tests {
     /// leads to its declaration.
     #[test]
     fn a_real_trees_rows_say_where_they_came_from() {
-        let file = crate::manifest_path!("specimens", "BouncingBall.mo");
+        let file = crate::manifest_path!("test-models", "BouncingBall.mo");
         let message = crate::worker::compile_specimen(std::path::Path::new(file), Vec::new())
             .expect("no libraries to load");
         let Ok(compiled) = crate::compiled::Compiled::from_message(message) else {

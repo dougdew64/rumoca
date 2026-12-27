@@ -56,13 +56,13 @@ fn main() {
 
     // **A real compile, because the frames must be the compile's.**
     //
-    // The committed trace (`docs/specimen-notebook/<Model>/trace/structural.json`)
+    // The committed trace (`docs/test-model-notebook/<Model>/trace/structural.json`)
     // still supplies the incidence matrix's names and shape — it is generated and
     // correct by construction — but it holds no frames, because frames are a record
     // of an *execution* and a trace file is a record of a *result*. That distinction
     // is the whole reason the capture scopes exist.
     let specimen = PathBuf::from(format!(
-        "{}/specimens/{model}.mo",
+        "{}/test-models/{model}.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     let libs = vec![PathBuf::from(format!(

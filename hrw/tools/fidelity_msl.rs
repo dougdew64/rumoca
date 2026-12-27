@@ -90,7 +90,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     // **No default into `docs/`.** This used to default to
     // `docs/fidelity-report.csv`, which (a) is a retired name — the specimen
-    // report is `specimen-fidelity-report.csv` and the corpus artifact is
+    // report is `test-model-fidelity-report.csv` and the corpus artifact is
     // `msl-fidelity-report.csv` — and (b) meant any bare invocation silently
     // overwrote a committed artifact. That happened on 2026-07-31 during a
     // profiling run. A corpus run always passes `--out`; requiring it is free.

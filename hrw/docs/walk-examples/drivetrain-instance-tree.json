@@ -1,5 +1,5 @@
 {
-  "specimen": "specimens/Drivetrain.mo",
+  "specimen": "test-models/Drivetrain.mo",
   "title": "The tree Instantiate leaves for Flatten",
   "question": "Instantiate has worked out every instance. What does the tree it hands to Flatten look like?",
   "stops": [

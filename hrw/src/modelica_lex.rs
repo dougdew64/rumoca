@@ -29,7 +29,7 @@
 //!    `source[tok.start..tok.end]` is always a legal slice — a caller cannot
 //!    make this panic by handing it text with a non-ASCII character in it.
 //!
-//! Both are enforced by tests over every specimen in `specimens/`.
+//! Both are enforced by tests over every specimen in `test-models/`.
 //!
 //! ## Whole file, not line by line
 //!
@@ -576,7 +576,7 @@ mod tests {
     /// tokens must tile it exactly.
     #[test]
     fn all_specimens_tokenize_and_tile_exactly() {
-        let dir = std::path::Path::new(crate::manifest_path!("specimens"));
+        let dir = std::path::Path::new(crate::manifest_path!("test-models"));
         let mut checked = 0;
         for entry in std::fs::read_dir(dir).expect("specimens dir") {
             let path = entry.expect("dir entry").path();

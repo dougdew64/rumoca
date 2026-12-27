@@ -321,7 +321,7 @@ pub(crate) mod fixture {
             .entry(model.to_owned())
             .or_insert_with(|| {
                 let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join(format!("../specimens/{model}.mo"));
+                    .join(format!("../test-models/{model}.mo"));
                 // Rumoca needs a deep stack, as HRW's worker gives it.
                 let answer = std::thread::Builder::new()
                     .stack_size(64 << 20)

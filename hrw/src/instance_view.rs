@@ -775,7 +775,7 @@ mod tests {
             "disabled_components": ["R.heatPort"]
         });
         let files = SourceFiles::from_texts(&[
-            (1, "hrw/specimens/M.mo", MODEL),
+            (1, "hrw/test-models/M.mo", MODEL),
             (2, "lib/Resistor.mo", LIB),
         ]);
         (instantiate, files)

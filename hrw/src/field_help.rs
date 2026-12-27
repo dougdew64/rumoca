@@ -801,7 +801,7 @@ mod tests {
         }
         let path = crate::manifest_path!(
             "docs",
-            "specimen-notebook",
+            "test-model-notebook",
             "MeasuredOscillator",
             "trace",
             "initialization.json"
@@ -881,7 +881,7 @@ mod tests {
                 _ => {}
             }
         }
-        let notebook = crate::manifest_path!("docs", "specimen-notebook");
+        let notebook = crate::manifest_path!("docs", "test-model-notebook");
         let mut published = std::collections::BTreeSet::new();
         let mut traces = 0;
         for entry in std::fs::read_dir(notebook).expect("the notebook").flatten() {

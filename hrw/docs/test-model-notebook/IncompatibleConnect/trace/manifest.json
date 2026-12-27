@@ -1,0 +1,61 @@
+{
+  "model": "IncompatibleConnect",
+  "specimen": "test-models/IncompatibleConnect.mo",
+  "specimen_fnv1a": "ac381adcd50e24f4",
+  "rumoca_rev": "ee6089e2d",
+  "rumoca_version": "0.11.1",
+  "stages": {
+    "parse": {
+      "has_ir": true,
+      "note": null
+    },
+    "resolve": {
+      "has_ir": true,
+      "note": null
+    },
+    "instantiate": {
+      "has_ir": true,
+      "note": null
+    },
+    "typecheck": {
+      "has_ir": true,
+      "note": null
+    },
+    "flatten": {
+      "has_ir": true,
+      "note": null
+    },
+    "dae": {
+      "has_ir": true,
+      "note": "0 state(s), 3 algebraic(s), 3 continuous equation(s)"
+    },
+    "simplify": {
+      "has_ir": true,
+      "note": "1 of 4 transform(s) changed the system"
+    },
+    "structural": {
+      "has_ir": true,
+      "note": "singular"
+    },
+    "index_reduction": {
+      "has_ir": true,
+      "note": "preparation failed: DAE structural proof failed: structurally singular system: 2 matched out of 3 equations and 3 unknowns"
+    },
+    "initialization": {
+      "has_ir": false,
+      "note": "no initialization was lowered: DAE structural proof failed: structurally singular system: 2 matched out of 3 equations and 3 unknowns"
+    },
+    "events": {
+      "has_ir": true,
+      "note": null
+    },
+    "solve_lowering": {
+      "has_ir": true,
+      "note": "solve lowering failed: DAE structural proof failed: structurally singular system: 2 matched out of 3 equations and 3 unknowns"
+    }
+  },
+  "simulation": {
+    "simulated": false,
+    "error": "solve lowering failed: DAE structural proof failed: structurally singular system: 2 matched out of 3 equations and 3 unknowns"
+  }
+}

@@ -803,8 +803,8 @@ mod tests {
     /// `ProportionalLoop` is MSL-free, so no library roots are loaded.
     #[test]
     fn a_real_algebraic_loop_is_traced_end_to_end() {
-        let specimen =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/ProportionalLoop.mo");
+        let specimen = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("test-models/ProportionalLoop.mo");
         let Ok(compiled) = crate::worker::compile_specimen(&specimen, Vec::new()) else {
             return; // specimen unavailable in this checkout
         };

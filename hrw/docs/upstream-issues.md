@@ -664,7 +664,7 @@ number Doug can see on screen. Reproduced across five specimens.
 cargo run -p hrw --example gen_trace -- RcCircuit
 ```
 
-Then read `docs/specimen-notebook/RcCircuit/trace/events.json`. `RcCircuit` is a plain
+Then read `docs/test-model-notebook/RcCircuit/trace/events.json`. `RcCircuit` is a plain
 source–resistor–capacitor–ground circuit with **no `when` clause anywhere** in the specimen.
 
 ### Expected
@@ -872,7 +872,7 @@ a *corroboration* rather than a complaint.
 
 *The original entry, preserved:*
 
-**Reproduced 2026-08-18** with `hrw/specimens/CartesianPendulum.mo` — a point mass on a rigid rod
+**Reproduced 2026-08-18** with `hrw/test-models/CartesianPendulum.mo` — a point mass on a rigid rod
 in Cartesian coordinates, the example every treatment of index reduction opens with.
 
 ### Reproduction
@@ -938,7 +938,7 @@ my other machine to test the pendulum specimen with System Modeler."* Written he
 left in a conversation, because **the memory store does not travel between machines** and this
 file does.
 
-1. Open `hrw/specimens/CartesianPendulum.mo`. It is portable Modelica with no Wolfram
+1. Open `hrw/test-models/CartesianPendulum.mo`. It is portable Modelica with no Wolfram
    extensions and no MSL dependency, so it should load as-is.
 2. **Simulate it**, 0 → 10 s, default solver. That is the whole test.
 
@@ -951,7 +951,7 @@ file does.
 | **rejects it at compile time** | The most interesting answer. Read the diagnostic — a compiler that *declines* a model it cannot reduce, and says so, is the behaviour the entry above argues Rumoca should have. |
 
 **Record the result here**, with the version of System Modeler, and update
-[`specimen-notebook/CartesianPendulum/purpose.md`](specimen-notebook/CartesianPendulum/purpose.md),
+[`test-model-notebook/CartesianPendulum/purpose.md`](test-model-notebook/CartesianPendulum/purpose.md),
 whose Provenance section currently says the round-trip has not been done. **`the-oracle.md` is the
 lab for this gesture** and its stop 3 is the worked example of asking the other implementation.
 
@@ -966,7 +966,7 @@ in both"* — a bar `CartesianPendulum` currently fails on the Rumoca side, deli
 15.0); **the build directory confirms 15.0 is the one that ran.**
 
 ```wl
-Import["…/hrw/specimens/CartesianPendulum.mo", "MO"]
+Import["…/hrw/test-models/CartesianPendulum.mo", "MO"]
 SystemModelSimulate["CartesianPendulum", {0, 10}]
 ```
 
@@ -1183,7 +1183,7 @@ independent implementation has ruled**, per the note at the foot of this file.
 
 ### Reproduction
 
-`hrw/specimens/IncompatibleConnect.mo`, which already exists for issue 2. `PinA` has `v` and a
+`hrw/test-models/IncompatibleConnect.mo`, which already exists for issue 2. `PinA` has `v` and a
 flow `i`; `PinB` has only `v`; one `connect(a, b)`.
 
 ### Expected
@@ -1193,7 +1193,7 @@ connection set, so it should get **one** such equation.
 
 ### Actual — read from the committed trace, not inferred
 
-`docs/specimen-notebook/IncompatibleConnect/trace/flatten.json` holds **three** equations for a
+`docs/test-model-notebook/IncompatibleConnect/trace/flatten.json` holds **three** equations for a
 model with three variables:
 
 ```text
@@ -1816,7 +1816,7 @@ the MSL brings.
 
 **This is also the reproducer the entry should have led with**: no library setup, runs anywhere,
 and it is now the natural post-rebase regression fixture. Held at
-`.hrw-bridge/specimens/ConnRc.mo` (scratch, gitignored) — **promote it when the rebase lands.**
+`.hrw-bridge/scratch-models/ConnRc.mo` (scratch, gitignored) — **promote it when the rebase lands.**
 
 **TWO CONSTRAINTS ON A MULTI-CLASS SPECIMEN, both found by trying it** *(2026-09-19; the note
 above was written the same morning saying "promote it" and was **not executable as written**,
@@ -1990,7 +1990,7 @@ reports as structurally sound and already index 1.
 
 ### Reproduction
 
-`specimens/StabilizedPendulum.mo` — the Cartesian pendulum with its position constraint
+`test-models/StabilizedPendulum.mo` — the Cartesian pendulum with its position constraint
 differentiated twice by hand and damped (Baumgarte's 1972 construction), so that no index
 reduction is required:
 
@@ -2012,7 +2012,7 @@ end StabilizedPendulum;
 ```
 
 ```
-cargo run -p hrw --example stage_outcomes -- specimens/StabilizedPendulum.mo
+cargo run -p hrw --example stage_outcomes -- test-models/StabilizedPendulum.mo
 ```
 
 ### Expected
@@ -2079,7 +2079,7 @@ to a maintainer is the disagreement itself.
 It means Rumoca's wall on constrained mechanics is **not only** the missing Pantelides
 implementation. A user who does the index reduction by hand — the standard workaround, and the
 way the field worked from 1972 until 1988 — still cannot simulate. See
-`specimens/README.md` (`StabilizedPendulum`, `CartesianPendulum`).
+`test-models/README.md` (`StabilizedPendulum`, `CartesianPendulum`).
 
 ---
 
@@ -2611,7 +2611,7 @@ the admissibility rule in [`reports.md`](reports.md) actually clears.
 
 ### Reproduction
 
-`hrw/specimens/OverInitRc.mo` — an RC circuit with two initial equations for one state:
+`hrw/test-models/OverInitRc.mo` — an RC circuit with two initial equations for one state:
 
 ```modelica
 model OverInitRc
@@ -2717,7 +2717,7 @@ STRUCTURAL ANALYSIS … the specimen that shows why counting is not enough"*, an
 **Project:** Rumoca, [CogniPilot/rumoca](https://github.com/CogniPilot/rumoca).
 **Baseline:** `0.10.4`, branch `hrw-rebase-0.10.4`. Reproduced 2026-11-08.
 **Adjudicated against System Modeler 15.0**, and admissible: the specimen that found it,
-`hrw/specimens/ThresholdCounter.mo`, is in `fidelity::MODELS` and its specimen-report row is
+`hrw/test-models/ThresholdCounter.mo`, is in `fidelity::MODELS` and its specimen-report row is
 `ThresholdCounter,Component,ok,,,0`.
 
 ### Reproduction

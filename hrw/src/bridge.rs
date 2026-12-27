@@ -181,24 +181,24 @@ pub(crate) const BREAKPOINT_ACK_FILE: &str =
 
 /// Scratch specimens written by Claude to answer a question (ideas #42).
 ///
-/// **Why a second directory rather than `specimens/`.** The curated corpus has
+/// **Why a second directory rather than `test-models/`.** The curated corpus has
 /// properties worth protecting: portable Modelica subset, a `// purpose:` line on every
 /// file, and the intent that each round-trips through System Modeler. Disposable probes
 /// — "here is the smallest model that shows the thing you asked about" — have none of
-/// those and would quietly degrade it. Doug offered `specimens/` for repurposing on
+/// those and would quietly degrade it. Doug offered `test-models/` for repurposing on
 /// 2026-07-29 and Claude recommended against; this is that split.
 ///
 /// Living under the gitignored bridge directory makes them **ephemeral by
-/// construction**: what persists is the question, in the conversation. A probe worth keeping gets promoted into `specimens/`
+/// construction**: what persists is the question, in the conversation. A probe worth keeping gets promoted into `test-models/`
 /// deliberately, with a `// purpose:` line — which is the moment it stops being a probe.
 #[cfg(not(any(test, feature = "sandbox-bridge")))]
-pub const SCRATCH_SPECIMEN_DIR: &str = crate::manifest_path!(".hrw-bridge", "specimens");
+pub const SCRATCH_SPECIMEN_DIR: &str = crate::manifest_path!(".hrw-bridge", "scratch-models");
 /// Scratch specimens under `cargo test` — see [`BRIDGE_DIR`]. A test wrote
 /// `ScratchProbe.mo` into the live directory on 2026-11-06, where it then showed up in
 /// HRW's specimen list as though Claude had authored it to answer something.
 #[cfg(any(test, feature = "sandbox-bridge"))]
 pub const SCRATCH_SPECIMEN_DIR: &str =
-    crate::manifest_path!(".hrw-bridge", "test-run", "specimens");
+    crate::manifest_path!(".hrw-bridge", "test-run", "scratch-models");
 
 /// List the scratch specimens, sorted. Empty when none have been written — the common
 /// case, and not an error.
@@ -2449,7 +2449,7 @@ fn build(ask: &Ask) -> Value {
                          panes, the specimen list and the compile log are in no file: **do \
                          not go looking for them in the markdown.** The specimen's Modelica source and its purpose \
                          note do come from files (the capture's `specimen`, and the model's \
-                         purpose.md under hrw/docs/specimen-notebook/), but HRW has not \
+                         purpose.md under hrw/docs/test-model-notebook/), but HRW has not \
                          checked that the text is in them, so treat either as a lead, not a \
                          location.",
                 "from": origin.describe(),
@@ -3153,7 +3153,7 @@ mod tests {
         let ask = Ask {
             seq: 13,
             request: None,
-            specimen: Some(std::path::Path::new("hrw/specimens/RcCircuit.mo")),
+            specimen: Some(std::path::Path::new("hrw/test-models/RcCircuit.mo")),
             model: Some("RcCircuit"),
             stage: None,
             libraries: Vec::new(),
@@ -3276,7 +3276,7 @@ mod tests {
             r"..\CLAUDE.md",                  // the Windows spelling of the same escape
             r"C:\Windows\System32\eula.md",   // absolute, and `join` would honour it
             "upstream-issues",                // the extension is part of the name
-            "specimens/RcCircuit.mo",         // a real file, but not a document
+            "test-models/RcCircuit.mo",       // a real file, but not a document
             &absolute_outside_docs,           // only the containment check refuses this
             "lectures/../upstream-issues.md", // only the textual check refuses this
         ] {
@@ -3713,7 +3713,7 @@ mod tests {
     /// byte range must slice cleanly out of the specimen source.
     #[test]
     fn provenance_holds_over_real_parsed_specimen() {
-        let specimen = Path::new(crate::manifest_path!("specimens", "RotationalInertia.mo"));
+        let specimen = Path::new(crate::manifest_path!("test-models", "RotationalInertia.mo"));
         let source = fs::read_to_string(specimen).expect("read specimen");
         let ast = rumoca_phase_parse::parse_to_ast(&source, "RotationalInertia.mo").expect("parse");
         let root = serde_json::to_value(&ast).expect("to_value");
@@ -3898,7 +3898,7 @@ mod tests {
                 other => panic!("{other} is listed in VARIABLE_COORDINATES but not checked here"),
             }
         };
-        let notebook = Path::new(crate::manifest_path!("docs", "specimen-notebook"));
+        let notebook = Path::new(crate::manifest_path!("docs", "test-model-notebook"));
         let mut checked = 0usize;
         for entry in fs::read_dir(notebook).unwrap().flatten() {
             let file = entry.path().join("trace").join("dae.json");
@@ -5289,7 +5289,7 @@ mod screenshot_protocol_tests {
                 _ => {}
             }
         }
-        let notebook = Path::new(crate::manifest_path!("docs", "specimen-notebook"));
+        let notebook = Path::new(crate::manifest_path!("docs", "test-model-notebook"));
         let mut compared_hits = 0usize;
         let mut specimens = 0usize;
         for entry in fs::read_dir(notebook).unwrap().flatten() {

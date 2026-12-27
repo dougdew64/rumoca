@@ -1185,7 +1185,7 @@ mod tests {
     )]
     fn build_on_real_specimen() {
         let specimen =
-            std::path::PathBuf::from(crate::manifest_path!("specimens", "RotationalInertia.mo"));
+            std::path::PathBuf::from(crate::manifest_path!("test-models", "RotationalInertia.mo"));
         // `crate::msl_roots()`, not a local copy: on v0.10.0 the three-root shape
         // fails to resolve, and two copies of this list here were two more places
         // for that to be relearned.
@@ -1251,7 +1251,7 @@ mod tests {
     fn source_links_follow_provenance_not_names() {
         let sheet_for = |name: &str| {
             let specimen = std::path::PathBuf::from(format!(
-                "{}/specimens/{name}.mo",
+                "{}/test-models/{name}.mo",
                 env!("CARGO_MANIFEST_DIR")
             ));
             let result = crate::worker::compile_specimen(&specimen, crate::msl_roots())
@@ -1301,7 +1301,7 @@ mod tests {
 
         // Every link that IS made names a real line of the specimen.
         let n_lines =
-            std::fs::read_to_string(crate::manifest_path!("specimens", "GearWithBrake.mo"))
+            std::fs::read_to_string(crate::manifest_path!("test-models", "GearWithBrake.mo"))
                 .expect("the specimen is readable")
                 .lines()
                 .count() as u32;
@@ -1343,7 +1343,7 @@ mod tests {
             panic!("SingleInertia must compile");
         };
         let dae = dae.expect("SingleInertia produces a DAE");
-        let uri = crate::manifest_path!("specimens", "SingleInertia.mo");
+        let uri = crate::manifest_path!("test-models", "SingleInertia.mo");
         let src = std::fs::read_to_string(uri).expect("read specimen");
 
         let sheet = build(&dae, Some((uri, &src)));
@@ -1494,7 +1494,7 @@ mod tests {
         };
         let dae = dae.expect("a DAE");
         let flat = flat.expect("a flat model");
-        let uri = crate::manifest_path!("specimens", "SingleInertia.mo");
+        let uri = crate::manifest_path!("test-models", "SingleInertia.mo");
         let src = std::fs::read_to_string(uri).expect("read specimen");
 
         let flat_lines = flat_node_lines(&flat, Some((uri, &src)));

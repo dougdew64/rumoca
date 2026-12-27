@@ -1,0 +1,65 @@
+{
+  "model": "StiffDecay",
+  "specimen": "test-models/StiffDecay.mo",
+  "specimen_fnv1a": "fb054116cc43d41c",
+  "rumoca_rev": "ee6089e2d",
+  "rumoca_version": "0.11.1",
+  "stages": {
+    "parse": {
+      "has_ir": true,
+      "note": null
+    },
+    "resolve": {
+      "has_ir": true,
+      "note": null
+    },
+    "instantiate": {
+      "has_ir": true,
+      "note": null
+    },
+    "typecheck": {
+      "has_ir": true,
+      "note": null
+    },
+    "flatten": {
+      "has_ir": true,
+      "note": null
+    },
+    "dae": {
+      "has_ir": true,
+      "note": "2 state(s), 0 algebraic(s), 2 continuous equation(s)"
+    },
+    "simplify": {
+      "has_ir": true,
+      "note": "0 of 4 transform(s) changed the system"
+    },
+    "structural": {
+      "has_ir": true,
+      "note": null
+    },
+    "index_reduction": {
+      "has_ir": true,
+      "note": "already index-1; no manifold: StateSelect preferences decided — integrates 2 state coordinate(s)"
+    },
+    "initialization": {
+      "has_ir": true,
+      "note": "0 initialization row(s), 0 surplus check(s)"
+    },
+    "events": {
+      "has_ir": true,
+      "note": null
+    },
+    "solve_lowering": {
+      "has_ir": true,
+      "note": null
+    }
+  },
+  "simulation": {
+    "simulated": true,
+    "t_end": 2.0,
+    "n_variables": 2,
+    "n_time_points": 501,
+    "n_states": 2,
+    "has_discontinuities": false
+  }
+}

@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cargo build --example live_proof
-export MODEL="$PWD/../specimens/CartesianPendulum.mo" LONG="${1:-90}"
+export MODEL="$PWD/../test-models/CartesianPendulum.mo" LONG="${1:-90}"
 out=$(mktemp)
 timeout $((LONG + 120)) dbus-run-session -- mutter --headless --wayland --no-x11 \
     --virtual-monitor 1400x900 --wayland-display hrw-live-proof -- \

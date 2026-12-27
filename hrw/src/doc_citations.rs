@@ -252,7 +252,7 @@ mod tests {
             // **Fenced code is code, not prose, and a link inside it is not a link.**
             //
             // Inline spans were already stripped below; fences were not, and on
-            // 2026-11-06 `specimen-notebook/ArrayFamily/purpose.md` became the first
+            // 2026-11-06 `test-model-notebook/ArrayFamily/purpose.md` became the first
             // document to show the Modelica array-with-modifier idiom —
             // `Real x[8](each start = 1.0);` — which reads to the extractor as a markdown
             // link `[8](each start = 1.0)` and was reported as pointing at a file that
@@ -2799,7 +2799,7 @@ mod tests {
     /// Fast — reads committed traces, compiles nothing.
     #[test]
     fn the_corpus_covers_every_feature_the_checkers_need() {
-        let notebook = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+        let notebook = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/test-model-notebook");
 
         struct Seen {
             der_equations: Vec<String>,

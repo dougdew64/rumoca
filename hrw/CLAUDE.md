@@ -513,7 +513,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >   `rumoca-phase-solve` then reduces it; five HRW defects were that mistake.
 > - **`CompliantDrive.mo`, a scratch specimen, is oracle-validated and promotable**; only the
 >   curated ritual is left (`// purpose:`, notebook trace, `purpose.md`, corpus baseline). It is
->   not in this Linux machine's `.hrw-bridge/specimens/` (checked 2026-12-23); look on the Windows
+>   not in this Linux machine's `.hrw-bridge/scratch-models/` (checked 2026-12-23); look on the Windows
 >   clone.
 > - **Claude can run the oracle himself — with `scripts/oracle.wls`, not the MCP server, for more
 >   than one model** ([`docs/long-runs.md`](docs/long-runs.md) says why).
@@ -686,7 +686,7 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
 - **[`docs/upstream-issues.md`](docs/upstream-issues.md)** — **Claude adds entries and never
   files them.** Only *reproduced* bugs, with suspect code marked unverified: a confident wrong
   diagnosis wastes a maintainer's time and costs the credibility this project is building.
-- **[`docs/specimen-notebook/`](docs/specimen-notebook/)** — per specimen: `trace/` (durable
+- **[`docs/test-model-notebook/`](docs/test-model-notebook/)** — per specimen: `trace/` (durable
   per-stage IR + manifest, from `cargo run --example gen_trace -- <Model>`, **generated and
   therefore correct by construction — any number about a specimen is read from here**) and
   `purpose.md` (why it exists; rendered as the Purpose tab).
@@ -759,9 +759,9 @@ no MSL MultiBody, and the differential-comparison protocol: §4.1 and §4.3, Dec
 **Read them there.** What follows is craft.)*
 
 - **Every specimen carries a one-line `// purpose:` comment**, phenomenon-focused, plus a
-  `docs/specimen-notebook/<Model>/` trace and `purpose.md`. **A new specimen must also be wired
+  `docs/test-model-notebook/<Model>/` trace and `purpose.md`. **A new specimen must also be wired
   into the corpus outcome baseline**, or `the_corpus_outcome_matrix_is_unchanged` fails by name.
-- **Scratch specimens live in `.hrw-bridge/specimens/`** — written mid-conversation to answer a
+- **Scratch specimens live in `.hrw-bridge/scratch-models/`** — written mid-conversation to answer a
   question, opened by name (`hrw://load/<Model>`, `models::Specimens`) within a second, and
   **ephemeral by construction**, so they are not held to the
   rules above.

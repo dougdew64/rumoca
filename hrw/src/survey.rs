@@ -1125,7 +1125,7 @@ mod tests {
         ignore = "compile-heavy; run with --features slow-tests"
     )]
     fn the_survey_columns_describe_the_run_that_simulates() {
-        let notebook = std::path::Path::new(crate::manifest_path!("docs", "specimen-notebook"));
+        let notebook = std::path::Path::new(crate::manifest_path!("docs", "test-model-notebook"));
         let mut checked = 0usize;
         let mut problems = Vec::new();
         let mut names: Vec<String> = std::fs::read_dir(notebook)

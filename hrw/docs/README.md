@@ -101,7 +101,7 @@ on a tab showing 48 equations.
 | [`ideas.md`](ideas.md) | The numbered backlog. Candidates, not commitments; numbers are permanent. *(This cell said "#1-#57" until 2026-11-07, by which time the backlog reached #92 — a count in an index, which nothing checks and every new entry falsifies. The file holds its own range.)* |
 | [`../DECISIONS.md`](../DECISIONS.md) | Every nontrivial implementation choice, plus the closed-arc record. |
 | [`upstream-issues.md`](upstream-issues.md) | Bugs in code we do not own — Rumoca and egui — written ready to file. **Claude never files them.** |
-| 👤 [`specimen-notebook/`](specimen-notebook/) | Per specimen: a generated `trace/` and a hand-written `purpose.md`. |
+| 👤 [`test-model-notebook/`](test-model-notebook/) | Per specimen: a generated `trace/` and a hand-written `purpose.md`. |
 | 👤 [`reports/`](reports/) | **Generated data, not prose** — the survey, the corpus fidelity artifact and its profile, the specimen report. Explained by [`reports.md`](reports.md); inventoried by [`reports/README.md`](reports/README.md). |
 
 ## Data HRW reads at runtime — do not move
@@ -110,10 +110,10 @@ Load-bearing paths, not documents. Moving any of them breaks the app or its test
 
 | Path | Used by |
 |---|---|
-| `specimen-notebook/<Model>/purpose.md` | the Purpose tab |
-| `specimen-notebook/<Model>/trace/` | the durable per-stage IR |
+| `test-model-notebook/<Model>/purpose.md` | the Purpose tab |
+| `test-model-notebook/<Model>/trace/` | the durable per-stage IR |
 | **`reports/msl-survey.csv`** | `fidelity_msl::corpus()` and `survey_msl` — **the corpus definition** |
-| **`reports/specimen-fidelity-report.csv`** | written by the pre-commit test in `src/fidelity.rs` |
+| **`reports/test-model-fidelity-report.csv`** | written by the pre-commit test in `src/fidelity.rs` |
 | `reports/msl-fidelity-*` | written by `tools/promote_run.rs`; the committed artifact |
 
 **Three of those are compiled-in paths**, so moving a report means editing code. See

@@ -1,5 +1,5 @@
 //! **The source column's other tab, Purpose**: why a specimen exists (a note in
-//! `docs/specimen-notebook/<Model>/purpose.md`), and, for a model in a project such as
+//! `docs/test-model-notebook/<Model>/purpose.md`), and, for a model in a project such as
 //! HCF, its place in that project (`hrw::project`, read from the project's manifest). It was the Model tab for a day
 //! (2026-12-23), holding the model's walks and the actions that write them, until the
 //! walk panel's chooser became the one place for those; Doug means to rework this tab.

@@ -800,7 +800,7 @@ fn link_slugs_and_capture_names_are_the_same_vocabulary() {
 /// is now part of the assertion.
 #[test]
 fn purpose_note_hrw_links_are_valid() {
-    let notebook_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+    let notebook_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/test-model-notebook");
     let mut checked = 0usize;
     let mut notes = std::collections::BTreeSet::new();
     for entry in std::fs::read_dir(&notebook_dir).unwrap() {
@@ -833,10 +833,10 @@ fn purpose_note_hrw_links_are_valid() {
     // Tied to the corpus rather than to a magic number. The literal `14` here
     // failed the moment four diagnostic specimens were added (2026-07-29) — it was
     // guarding the right property with the wrong constant, so it reported a
-    // *correct* corpus as broken. Every `specimens/*.mo` must have a note, and
+    // *correct* corpus as broken. Every `test-models/*.mo` must have a note, and
     // every note must belong to a specimen; both directions matter, because an
     // orphaned note is prose about a model that no longer exists.
-    let specimen_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("specimens");
+    let specimen_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test-models");
     let specimens: std::collections::BTreeSet<String> = std::fs::read_dir(&specimen_dir)
         .unwrap()
         .flatten()

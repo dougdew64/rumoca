@@ -1,0 +1,167 @@
+{
+  "incidence": {
+    "n_eq": 5,
+    "n_var": 5,
+    "unknown_names": [
+      "der(x)",
+      "der(y)",
+      "der(vx)",
+      "der(vy)",
+      "lambda"
+    ],
+    "rows": [
+      {
+        "equation": "f_x[0] (der(x) = vx)",
+        "id": "f_x[0]",
+        "unknowns": [
+          0
+        ],
+        "equation_text": "0 = der(x) - vx",
+        "owner": 0
+      },
+      {
+        "equation": "f_x[1] (der(y) = vy)",
+        "id": "f_x[1]",
+        "unknowns": [
+          1
+        ],
+        "equation_text": "0 = der(y) - vy",
+        "owner": 1
+      },
+      {
+        "equation": "f_x[2] (m * der(vx) = -lambda * x)",
+        "id": "f_x[2]",
+        "unknowns": [
+          2,
+          4
+        ],
+        "equation_text": "0 = m*der(vx) - -(lambda*x)",
+        "owner": 2
+      },
+      {
+        "equation": "f_x[3] (m * der(vy) = -lambda * y - m * g)",
+        "id": "f_x[3]",
+        "unknowns": [
+          3,
+          4
+        ],
+        "equation_text": "0 = m*der(vy) - (-(lambda*y) - m*g)",
+        "owner": 3
+      },
+      {
+        "equation": "f_x[4] (x ^ 2 + y ^ 2 = L ^ 2)",
+        "id": "f_x[4]",
+        "unknowns": [],
+        "equation_text": "0 = x^2 + y^2 - L^2",
+        "owner": 4
+      }
+    ]
+  },
+  "analysed_system": "the DAE after the Simplify tab's transforms: this is the analysis solve lowering ran first, and the one the reducer started from",
+  "analyses": [
+    {
+      "context": "Source",
+      "equations": 5,
+      "unknowns": 5,
+      "result": "structurally singular system: 4 matched out of 5 equations and 5 unknowns"
+    },
+    {
+      "context": "HolonomicRound",
+      "equations": 5,
+      "unknowns": 5,
+      "result": "structurally singular system: 4 matched out of 5 equations and 5 unknowns"
+    },
+    {
+      "context": "HolonomicPass",
+      "equations": 5,
+      "unknowns": 5,
+      "result": "structurally singular system: 4 matched out of 5 equations and 5 unknowns"
+    },
+    {
+      "context": "StateCandidate",
+      "equations": 13,
+      "unknowns": 13,
+      "result": "sorted: 8 block(s), 1 coupled"
+    },
+    {
+      "context": "StateCandidate",
+      "equations": 13,
+      "unknowns": 13,
+      "result": "sorted: 8 block(s), 1 coupled"
+    },
+    {
+      "context": "FormalAliasQuotient",
+      "equations": 13,
+      "unknowns": 13,
+      "result": "sorted: 10 block(s), 1 coupled"
+    },
+    {
+      "context": "FormalAliasQuotient",
+      "equations": 13,
+      "unknowns": 13,
+      "result": "sorted: 10 block(s), 1 coupled"
+    }
+  ],
+  "run_tearing": "the run's tearing belongs to the prepared system, which index reduction changed, so it is not paired with these blocks: see Index reduction's `after` blocks",
+  "matching": [
+    {
+      "equation": "f_x[0] (der(x) = vx)",
+      "id": "f_x[0]",
+      "unknown": "der(x)"
+    },
+    {
+      "equation": "f_x[1] (der(y) = vy)",
+      "id": "f_x[1]",
+      "unknown": "der(y)"
+    },
+    {
+      "equation": "f_x[2] (m * der(vx) = -lambda * x)",
+      "id": "f_x[2]",
+      "unknown": "der(vx)"
+    },
+    {
+      "equation": "f_x[3] (m * der(vy) = -lambda * y - m * g)",
+      "id": "f_x[3]",
+      "unknown": "der(vy)"
+    }
+  ],
+  "error": {
+    "kind": "singular",
+    "message": "structurally singular system: 4 matched out of 5 equations and 5 unknowns",
+    "n_equations": 5,
+    "n_unknowns": 5,
+    "n_matched": 4,
+    "rank_deficiency": 1,
+    "unmatched_equations": [
+      "f_x[4] (x ^ 2 + y ^ 2 = L ^ 2)"
+    ],
+    "unmatched_equation_ids": [
+      "f_x[4]"
+    ],
+    "unmatched_unknowns": [
+      "lambda"
+    ],
+    "unmatched_unknown_locations": [
+      {
+        "unknown": "lambda",
+        "location": {
+          "file": "hrw/test-models/CartesianPendulum.mo",
+          "line": 10,
+          "column": 3,
+          "excerpt": "Real lambda",
+          "line_text": "  Real lambda \"rod tension per unit length — the constraint force\";",
+          "byte_start": 551,
+          "byte_end": 562
+        }
+      }
+    ],
+    "over_determined_block": {
+      "equations": 1,
+      "unknowns": 0,
+      "sample": [
+        "f_x[4]"
+      ]
+    },
+    "guidance": "The maximum matching could not pair every equation with a unique unknown. Each unmatched unknown is a variable no equation determines; `unmatched_unknown_locations` gives the source line that declares it. If the Index Reduction stage also reports singular, the model is genuinely ill-posed rather than merely high-index."
+  }
+}

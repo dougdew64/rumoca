@@ -15,7 +15,7 @@
 //! Rumoca's index reduction is pattern-based rather than general Pantelides, so
 //! it leaves the model at four states and structurally singular. Wolfram System
 //! Modeler reduces it to two and simulates it; that trajectory is committed in
-//! `docs/specimen-notebook/CartesianPendulum/oracle/`, captured 2026-08-23
+//! `docs/test-model-notebook/CartesianPendulum/oracle/`, captured 2026-08-23
 //! while a machine with System Modeler was available.
 //!
 //! **Doug, 2026-08-23, on why five tests and not one:** a textbook's
@@ -203,7 +203,7 @@ mod tests {
     /// The committed System Modeler reference.
     fn oracle() -> serde_json::Value {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("docs/specimen-notebook/CartesianPendulum/oracle/system-modeler-15.0.json");
+            .join("docs/test-model-notebook/CartesianPendulum/oracle/system-modeler-15.0.json");
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("the oracle at {} must be readable: {e}", path.display()));
         serde_json::from_str(&text).expect("the oracle must be valid JSON")
@@ -582,7 +582,8 @@ mod tests {
         let oracle = oracle();
         let t_end = oracle["simulation"]["t_end"].as_f64().unwrap_or(10.0);
 
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("specimens/{MODEL}.mo"));
+        let path =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("test-models/{MODEL}.mo"));
         let sim = crate::worker::simulate_specimen(&path, MODEL, t_end, Vec::new())
             .unwrap_or_else(|e| panic!("{MODEL} must simulate once #83 lands: {e}"));
 

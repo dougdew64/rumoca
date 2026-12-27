@@ -9,7 +9,7 @@ use crate::bridge;
 use crate::survey::{self, SurveyRow};
 
 /// Where the specimens are unless the reader says otherwise.
-pub const SPECIMEN_DIR: &str = crate::manifest_path!("specimens");
+pub const SPECIMEN_DIR: &str = crate::manifest_path!("test-models");
 
 /// The specimens found by one look.
 #[derive(Debug, Default)]
@@ -122,7 +122,7 @@ pub fn library_matching(filter: &str) -> (Vec<&'static SurveyRow>, String) {
 }
 
 /// Where each specimen's notes are, in a folder of its model's name.
-pub const NOTEBOOK: &str = crate::manifest_path!("docs", "specimen-notebook");
+pub const NOTEBOOK: &str = crate::manifest_path!("docs", "test-model-notebook");
 
 /// The note saying why a specimen exists, whether or not there is one.
 pub fn purpose_file(model: &str) -> PathBuf {
@@ -136,7 +136,7 @@ pub fn no_purpose(model: Option<&str>, opened: Option<&Path>) -> Vec<String> {
         (Some(name), _) => vec![
             format!("No purpose note for {name}."),
             format!(
-                "One would live at docs/specimen-notebook/{name}/purpose.md \u{2014} why the \
+                "One would live at docs/test-model-notebook/{name}/purpose.md \u{2014} why the \
                  specimen exists, and which questions it has answered."
             ),
         ],
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn no_purpose_note_says_why() {
         let missing = no_purpose(Some("Probe"), None).join(" ");
-        assert!(missing.contains("docs/specimen-notebook/Probe/purpose.md"));
+        assert!(missing.contains("docs/test-model-notebook/Probe/purpose.md"));
         let waiting = no_purpose(None, Some(Path::new("/a/Probe.mo"))).join(" ");
         assert!(waiting.contains("Compiling Probe") && !waiting.contains("No purpose"));
         let nothing = no_purpose(None, None).join(" ");
@@ -225,7 +225,7 @@ mod tests {
     #[test]
     fn read_purpose_extracts_hint() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let path = dir.join("specimens/BouncingBall.mo");
+        let path = dir.join("test-models/BouncingBall.mo");
         let purpose = read_purpose(&path);
         assert!(
             purpose.is_some(),
@@ -247,13 +247,13 @@ mod tests {
 
     #[test]
     fn every_specimen_has_a_purpose_comment() {
-        let dir = std::path::PathBuf::from(format!("{}/specimens", env!("CARGO_MANIFEST_DIR")));
+        let dir = std::path::PathBuf::from(format!("{}/test-models", env!("CARGO_MANIFEST_DIR")));
         let entries: Vec<_> = std::fs::read_dir(&dir)
             .expect("read specimens dir")
             .filter_map(|e| e.ok())
             .filter(|e| e.path().extension().is_some_and(|ext| ext == "mo"))
             .collect();
-        assert!(!entries.is_empty(), "no .mo files found in specimens/");
+        assert!(!entries.is_empty(), "no .mo files found in test-models/");
         for entry in entries {
             let path = entry.path();
             let name = path.file_stem().unwrap().to_str().unwrap();

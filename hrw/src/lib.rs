@@ -46,7 +46,7 @@
 
 /// The platform's path separator **as a string literal**, so `concat!` can use it.
 ///
-/// `concat!(env!("CARGO_MANIFEST_DIR"), "/specimens")` is a mixed path on Windows —
+/// `concat!(env!("CARGO_MANIFEST_DIR"), "/test-models")` is a mixed path on Windows —
 /// Cargo spells the manifest dir natively and the literal does not — and Doug found one
 /// in the Settings dialog (`docs/tech-debt.md`, 11-05). `std::path::MAIN_SEPARATOR_STR`
 /// is a `const`, not a literal, and `concat!` accepts only literals, hence a
@@ -1142,7 +1142,7 @@ mod tests_equation_identity {
     #[test]
     fn every_committed_trace_identifies_every_equation_it_names() {
         let notebook =
-            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/test-model-notebook");
         let mut checked = 0usize;
         let mut labels_seen = 0usize;
         let mut findings: Vec<String> = Vec::new();

@@ -1,0 +1,611 @@
+{
+  "schema_version": 59,
+  "source_map": {
+    "hrw_note": "Published by HRW, not by Rumoca's Serialize. Rumoca's node carries every registered file's full text; this one carries the id-to-file index for the files this DAE's spans name, and no text. Names are workspace-relative, so source_id_for_name(file) does NOT equal source_id the way Rumoca's own node requires (SPEC_0029 §3a) — resolve a span by its source_id, never by re-deriving one from the name.",
+    "registered_files": 2586,
+    "files": [
+      {
+        "source_id": "4638277334299042526",
+        "file": "hrw/test-models/StiffDecay.mo",
+        "content_bytes": 632
+      }
+    ]
+  },
+  "storage": {
+    "predefined_string_declaration": "6539946174086453837",
+    "value_types": [
+      {
+        "scalar": "real",
+        "dimensions": [],
+        "record_name": null,
+        "record_fields": []
+      }
+    ],
+    "flat_type_ids": [
+      8
+    ],
+    "value_type_provenance": [
+      {
+        "origin": "source",
+        "span": {
+          "source": "4638277334299042526",
+          "start": 253,
+          "end": 266
+        }
+      }
+    ],
+    "variables": [
+      {
+        "name": "slowRate",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 253,
+            "end": 266
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "4638277334299042526",
+              "start": 253,
+              "end": 266
+            },
+            "parts": [
+              {
+                "ident": "slowRate",
+                "span": {
+                  "source": "4638277334299042526",
+                  "start": 253,
+                  "end": 266
+                },
+                "subs": [],
+                "def_id": "2452722669062692159"
+              }
+            ]
+          },
+          "binding": 0,
+          "start": 1,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "decay rate of the mode that carries the answer",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "fastRate",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 335,
+            "end": 348
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "4638277334299042526",
+              "start": 335,
+              "end": 348
+            },
+            "parts": [
+              {
+                "ident": "fastRate",
+                "span": {
+                  "source": "4638277334299042526",
+                  "start": 335,
+                  "end": 348
+                },
+                "subs": [],
+                "def_id": "4007481252702056516"
+              }
+            ]
+          },
+          "binding": 2,
+          "start": 3,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "decay rate of the mode that vanishes almost at once",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "slow",
+        "role": "state",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 415,
+            "end": 424
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "4638277334299042526",
+              "start": 415,
+              "end": 424
+            },
+            "parts": [
+              {
+                "ident": "slow",
+                "span": {
+                  "source": "4638277334299042526",
+                  "start": 415,
+                  "end": 424
+                },
+                "subs": [],
+                "def_id": "5143908338744531165"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 4,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "the mode that carries the answer",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "fast",
+        "role": "state",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 476,
+            "end": 485
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "4638277334299042526",
+              "start": 476,
+              "end": 485
+            },
+            "parts": [
+              {
+                "ident": "fast",
+                "span": {
+                  "source": "4638277334299042526",
+                  "start": 476,
+                  "end": 485
+                },
+                "subs": [],
+                "def_id": "2126514870554022566"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 5,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "the mode that is gone almost immediately",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      }
+    ],
+    "functions": [],
+    "domains": [],
+    "model_conditionals": [],
+    "expressions": {
+      "model_contexts": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "nodes": [
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 1000.0
+          }
+        },
+        {
+          "literal": {
+            "real": 1000.0
+          }
+        },
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "coordinate": {
+            "derivative": 2
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 0
+          }
+        },
+        {
+          "coordinate": {
+            "state": 2
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 7,
+            "rhs": 8
+          }
+        },
+        {
+          "unary": {
+            "operator": "negate",
+            "operand": 9
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 6,
+            "rhs": 10
+          }
+        },
+        {
+          "coordinate": {
+            "derivative": 3
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 1
+          }
+        },
+        {
+          "coordinate": {
+            "state": 3
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 13,
+            "rhs": 14
+          }
+        },
+        {
+          "unary": {
+            "operator": "negate",
+            "operand": 15
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 12,
+            "rhs": 16
+          }
+        }
+      ],
+      "provenance": [
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 269,
+            "end": 272
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 269,
+            "end": 272
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 351,
+            "end": 357
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 351,
+            "end": 357
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 433,
+            "end": 436
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 494,
+            "end": 497
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 554,
+            "end": 563
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 567,
+            "end": 575
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 578,
+            "end": 582
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 567,
+            "end": 582
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 566,
+            "end": 582
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 554,
+            "end": 563
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 586,
+            "end": 595
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 599,
+            "end": 607
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 610,
+            "end": 614
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 599,
+            "end": 614
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 598,
+            "end": 614
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "4638277334299042526",
+            "start": 586,
+            "end": 595
+          }
+        }
+      ],
+      "operands": [],
+      "subscripts": []
+    },
+    "continuous_equation_operations": [
+      {
+        "residual": {
+          "residual": 11,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "4638277334299042526",
+              "start": 554,
+              "end": 582
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 17,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "4638277334299042526",
+              "start": 586,
+              "end": 614
+            }
+          }
+        }
+      }
+    ],
+    "initialization_equation_operations": [],
+    "initial_discrete_values": [],
+    "initial_parameter_values": [],
+    "discrete_real_equations": [],
+    "discrete_value_owners": [],
+    "model_event_transactions": [],
+    "relations": [],
+    "conditions": [],
+    "roots": [],
+    "structured_roots": [],
+    "time_events": [],
+    "event_actions": [],
+    "clocks": [],
+    "clock_ownerships": [],
+    "previous_values": [],
+    "terminals": [],
+    "delays": []
+  },
+  "partial_root": null
+}

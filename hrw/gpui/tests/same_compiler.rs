@@ -256,9 +256,9 @@ fn the_compiler_is_built_from_rumocas_versions() {
 #[test]
 fn a_run_ends_where_hrws_own_run_ends() {
     for model in ["BouncingBall", "CartesianPendulum", "StiffDecay"] {
-        let specimen = here(&format!("../specimens/{model}.mo"));
+        let specimen = here(&format!("../test-models/{model}.mo"));
         let trace = here(&format!(
-            "../docs/specimen-notebook/{model}/trace/simulation.json"
+            "../docs/test-model-notebook/{model}/trace/simulation.json"
         ));
         let expected: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(trace).expect("a trace"))

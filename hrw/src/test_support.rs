@@ -19,10 +19,10 @@ use rumoca_compile::{Session, SessionConfig};
 
 /// The specimen directory, resolved at compile time relative to this crate.
 fn specimen_dir() -> PathBuf {
-    PathBuf::from(crate::manifest_path!("specimens"))
+    PathBuf::from(crate::manifest_path!("test-models"))
 }
 
-/// Compile `specimens/<model>.mo` and return the model's DAE.
+/// Compile `test-models/<model>.mo` and return the model's DAE.
 ///
 /// Returns `None` if the file is missing or the pipeline did not reach a full
 /// success — see the module note on why that is a skip and not a failure.
@@ -88,7 +88,7 @@ end ScratchProbe;
 ";
 
 /// A scratch specimen that exists for the duration of a test and **leaves
-/// `.hrw-bridge/specimens/` exactly as it was found, including on a panic.**
+/// `.hrw-bridge/scratch-models/` exactly as it was found, including on a panic.**
 ///
 /// # Why this exists rather than a write at the top and a remove at the bottom
 ///

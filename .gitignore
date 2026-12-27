@@ -72,7 +72,7 @@ rumoca_trace*.csv
 #
 # `bridge.rs` says scratch probes are "ephemeral by construction" because they live
 # under a gitignored directory. That is true of the path HRW builds and not of the
-# string `.hrw-bridge/specimens/…`, so this line makes the claim hold either way.
+# string `.hrw-bridge/scratch-models/…`, so this line makes the claim hold either way.
 /.hrw-bridge
 
 # Working notes (not for commit)

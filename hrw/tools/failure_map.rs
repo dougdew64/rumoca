@@ -18,8 +18,8 @@
 use hrw::worker::{FromWorker, StageKind};
 
 fn main() {
-    let mut names: Vec<String> = std::fs::read_dir(hrw::manifest_path!("specimens"))
-        .expect("specimens/ must be readable")
+    let mut names: Vec<String> = std::fs::read_dir(hrw::manifest_path!("test-models"))
+        .expect("test-models/ must be readable")
         .filter_map(|e| {
             let p = e.ok()?.path();
             (p.extension()? == "mo").then(|| p.file_stem()?.to_str().map(str::to_owned))?
@@ -36,7 +36,7 @@ fn main() {
     println!("{}", "-".repeat(96));
     for name in names {
         let path = std::path::PathBuf::from(format!(
-            "{}/specimens/{name}.mo",
+            "{}/test-models/{name}.mo",
             env!("CARGO_MANIFEST_DIR")
         ));
         let compiled = hrw::worker::compile_specimen(&path, libs.clone());

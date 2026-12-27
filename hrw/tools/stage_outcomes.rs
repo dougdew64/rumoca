@@ -5,7 +5,7 @@
 //! ```
 //!
 //! One line per stage: whether IR came out, the `Outcome`, and the stage's note. Any path
-//! works, including a scratch specimen under `.hrw-bridge/specimens/` written moments ago.
+//! works, including a scratch specimen under `.hrw-bridge/scratch-models/` written moments ago.
 //!
 //! # Why this is committed when probes normally are not
 //!
@@ -38,7 +38,7 @@ fn main() {
         // **Silence would be indistinguishable from "nothing was flagged"**, which is the one
         // reading this tool must never invite.
         eprintln!("usage: cargo run -p hrw --example stage_outcomes -- <a.mo> [b.mo ...]");
-        eprintln!("       any path works, including .hrw-bridge/specimens/<Scratch>.mo");
+        eprintln!("       any path works, including .hrw-bridge/scratch-models/<Scratch>.mo");
         std::process::exit(2);
     }
     for arg in args {

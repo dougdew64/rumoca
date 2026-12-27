@@ -476,6 +476,6 @@ this one. What no longer checks is corrected, not kept.
 ## The worked example
 
 [`walk-examples/bouncing-ball.json`](walk-examples/bouncing-ball.json) is the first walk written
-this way, for `specimens/BouncingBall.mo` run to t = 2. A test checks it against a real compile
+this way, for `test-models/BouncingBall.mo` run to t = 2. A test checks it against a real compile
 and run (`compiled::tests::the_worked_example_walk_checks_against_a_real_run`), so it stays a walk
 that resolves.

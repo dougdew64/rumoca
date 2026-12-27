@@ -1,0 +1,61 @@
+{
+  "model": "TwiceDefined",
+  "specimen": "test-models/TwiceDefined.mo",
+  "specimen_fnv1a": "f8d8601cb79843b7",
+  "rumoca_rev": "ee6089e2d",
+  "rumoca_version": "0.11.1",
+  "stages": {
+    "parse": {
+      "has_ir": true,
+      "note": null
+    },
+    "resolve": {
+      "has_ir": true,
+      "note": null
+    },
+    "instantiate": {
+      "has_ir": true,
+      "note": null
+    },
+    "typecheck": {
+      "has_ir": true,
+      "note": null
+    },
+    "flatten": {
+      "has_ir": true,
+      "note": null
+    },
+    "dae": {
+      "has_ir": true,
+      "note": "0 state(s), 2 algebraic(s), 2 continuous equation(s)"
+    },
+    "simplify": {
+      "has_ir": true,
+      "note": "1 of 4 transform(s) changed the system"
+    },
+    "structural": {
+      "has_ir": true,
+      "note": "singular"
+    },
+    "index_reduction": {
+      "has_ir": true,
+      "note": "preparation failed: DAE structural proof failed: structurally singular system: 1 matched out of 2 equations and 2 unknowns"
+    },
+    "initialization": {
+      "has_ir": false,
+      "note": "no initialization was lowered: DAE structural proof failed: structurally singular system: 1 matched out of 2 equations and 2 unknowns"
+    },
+    "events": {
+      "has_ir": true,
+      "note": null
+    },
+    "solve_lowering": {
+      "has_ir": true,
+      "note": "solve lowering failed: DAE structural proof failed: structurally singular system: 1 matched out of 2 equations and 2 unknowns"
+    }
+  },
+  "simulation": {
+    "simulated": false,
+    "error": "solve lowering failed: DAE structural proof failed: structurally singular system: 1 matched out of 2 equations and 2 unknowns"
+  }
+}

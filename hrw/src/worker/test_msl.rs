@@ -57,7 +57,7 @@ pub(super) fn shared_worker() -> &'static Mutex<WorkerState> {
     })
 }
 
-/// Compile `specimens/<name>.mo` against the shared MSL worker.
+/// Compile `test-models/<name>.mo` against the shared MSL worker.
 ///
 /// `unwrap_or_else(|e| e.into_inner())` — if a previous test panicked while
 /// holding the mutex, the mutex is "poisoned" (marked as potentially in an
@@ -139,7 +139,7 @@ fn specimen_cache() -> &'static Mutex<std::collections::HashMap<String, FromWork
 ///   so one test keeps doing exactly that.
 pub(crate) fn compile_specimen_uncached(name: &str) -> FromWorker {
     let path = PathBuf::from(format!(
-        "{}/specimens/{name}.mo",
+        "{}/test-models/{name}.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
@@ -198,7 +198,7 @@ pub(crate) fn compile_specimen_logs_shared(name: &str) -> Vec<super::LogEntry> {
 /// memoised second one would compare a value with itself and pass vacuously.
 pub(crate) fn capture_compile_logs(name: &str) -> Vec<super::LogEntry> {
     let path = PathBuf::from(format!(
-        "{}/specimens/{name}.mo",
+        "{}/test-models/{name}.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     let logs = Mutex::new(Vec::new());

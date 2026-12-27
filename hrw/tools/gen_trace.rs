@@ -1,6 +1,6 @@
 //! Generate a specimen's durable **compilation + simulation trace** — the IR of
 //! every pipeline stage (parse … solve_lowering) plus simulation trajectories,
-//! written under `docs/specimen-notebook/<Model>/trace/`, plus a `manifest.json`
+//! written under `docs/test-model-notebook/<Model>/trace/`, plus a `manifest.json`
 //! recording the Rumoca rev and a specimen content hash.
 //!
 //! The trace is the **ground truth** for every number anyone states about a
@@ -61,7 +61,7 @@ fn main() {
 
     if arg == "--all" {
         let root = env!("CARGO_MANIFEST_DIR");
-        let specimens_dir = PathBuf::from(format!("{root}/specimens"));
+        let specimens_dir = PathBuf::from(format!("{root}/test-models"));
         let mut names: Vec<String> = std::fs::read_dir(&specimens_dir)
             .expect("read specimens dir")
             .filter_map(|e| {
@@ -121,7 +121,7 @@ fn generate_trace(name: &str) -> Result<(), String> {
     // path to be *repo-relative* would be different — that changes which file the
     // string names, and it is why that idea was rejected on 2026-08-16.
     let root = uppercase_drive_letter(root);
-    let specimen = PathBuf::from(format!("{root}/specimens/{name}.mo"));
+    let specimen = PathBuf::from(format!("{root}/test-models/{name}.mo"));
     let source = std::fs::read_to_string(&specimen)
         .map_err(|e| format!("read {}: {e}", specimen.display()))?;
 
@@ -150,7 +150,7 @@ fn generate_trace(name: &str) -> Result<(), String> {
         ("solve_lowering", &stages.solve_lowering),
     ];
 
-    let trace_dir = PathBuf::from(format!("{root}/docs/specimen-notebook/{model}/trace"));
+    let trace_dir = PathBuf::from(format!("{root}/docs/test-model-notebook/{model}/trace"));
     std::fs::create_dir_all(&trace_dir).map_err(|e| format!("create trace dir: {e}"))?;
 
     // --- Compilation trace ---
@@ -254,7 +254,7 @@ fn generate_trace(name: &str) -> Result<(), String> {
 
     let manifest = serde_json::json!({
         "model": model,
-        "specimen": format!("specimens/{name}.mo"),
+        "specimen": format!("test-models/{name}.mo"),
         "specimen_fnv1a": format!("{:016x}", fnv1a(source.as_bytes())),
         "rumoca_rev": option_env!("HRW_RUMOCA_REV").unwrap_or("unknown"),
         "rumoca_version": option_env!("HRW_RUMOCA_VERSION").unwrap_or("unknown"),

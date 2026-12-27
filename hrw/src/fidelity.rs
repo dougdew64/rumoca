@@ -335,7 +335,7 @@ pub fn unknown_checks<'a>(requested: impl IntoIterator<Item = &'a str>) -> Vec<S
 /// specimen is wrong) is the one a session skips. Nothing enforced it.
 ///
 /// **And the absence is invisible in exactly the way this repository keeps being
-/// bitten by.** `specimen-oracle-report.csv` is a list of verdicts; a specimen with
+/// bitten by.** `test-model-oracle-report.csv` is a list of verdicts; a specimen with
 /// no verdict contributes no row, so **a missing adjudication and a specimen that was
 /// never authored look identical in the artifact.** There is no gap where the missing
 /// one should be.
@@ -1633,7 +1633,7 @@ mod tests {
         std::path::PathBuf::from(crate::manifest_path!(
             "docs",
             "reports",
-            "specimen-fidelity-report.csv"
+            "test-model-fidelity-report.csv"
         ))
     }
 
@@ -2383,7 +2383,7 @@ mod tests {
 
         for name in FAILING_MODELS {
             let source = std::fs::read_to_string(format!(
-                "{}/specimens/{name}.mo",
+                "{}/test-models/{name}.mo",
                 env!("CARGO_MANIFEST_DIR"),
             ))
             .unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -2889,8 +2889,8 @@ mod tests {
 
     /// **Every curated specimen has a System Modeler verdict on the record.**
     ///
-    /// The enforcement half of *oracle-first*. `specimens/*.mo` is the corpus
-    /// definition; `docs/reports/specimen-oracle-report.csv` is what the oracle has
+    /// The enforcement half of *oracle-first*. `test-models/*.mo` is the corpus
+    /// definition; `docs/reports/test-model-oracle-report.csv` is what the oracle has
     /// said about it. This fails by name when the first set outgrows the second —
     /// which is the only way anyone finds out, because the artifact cannot show a
     /// row that was never written.
@@ -2899,7 +2899,7 @@ mod tests {
     /// and why topping the report up is a few seconds of work.
     #[test]
     fn every_specimen_has_an_oracle_verdict() {
-        let dir = std::path::Path::new(crate::manifest_path!("specimens"));
+        let dir = std::path::Path::new(crate::manifest_path!("test-models"));
         let mut specimens: Vec<String> = std::fs::read_dir(dir)
             .expect("the specimen directory is part of the checkout")
             .filter_map(|e| e.ok().map(|e| e.path()))
@@ -2911,7 +2911,7 @@ mod tests {
         let report = std::path::Path::new(crate::manifest_path!(
             "docs",
             "reports",
-            "specimen-oracle-report.csv"
+            "test-model-oracle-report.csv"
         ));
         let text = std::fs::read_to_string(report)
             .expect("the committed oracle report is part of the checkout");
@@ -2942,10 +2942,10 @@ mod tests {
             missing.is_empty(),
             "{} specimen(s) have never been adjudicated by System Modeler: {missing:?}\n\
              Top the report up — the script resumes and runs only these:\n  \
-             ls hrw/specimens/*.mo > /tmp/specimens.txt && wolframscript -script \
+             ls hrw/test-models/*.mo > /tmp/specimens.txt && wolframscript -script \
              hrw/scripts/oracle.wls -models /tmp/specimens.txt -out \
-             hrw/docs/reports/specimen-oracle-report.csv -kinds \
-             hrw/docs/reports/specimen-fidelity-report.csv -timeout 90",
+             hrw/docs/reports/test-model-oracle-report.csv -kinds \
+             hrw/docs/reports/test-model-fidelity-report.csv -timeout 90",
             missing.len(),
         );
     }

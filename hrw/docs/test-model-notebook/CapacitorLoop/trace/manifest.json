@@ -1,0 +1,65 @@
+{
+  "model": "CapacitorLoop",
+  "specimen": "test-models/CapacitorLoop.mo",
+  "specimen_fnv1a": "85d851eb99b13a47",
+  "rumoca_rev": "ee6089e2d",
+  "rumoca_version": "0.11.1",
+  "stages": {
+    "parse": {
+      "has_ir": true,
+      "note": null
+    },
+    "resolve": {
+      "has_ir": true,
+      "note": null
+    },
+    "instantiate": {
+      "has_ir": true,
+      "note": null
+    },
+    "typecheck": {
+      "has_ir": true,
+      "note": null
+    },
+    "flatten": {
+      "has_ir": true,
+      "note": null
+    },
+    "dae": {
+      "has_ir": true,
+      "note": "1 state(s), 13 algebraic(s), 14 continuous equation(s)"
+    },
+    "simplify": {
+      "has_ir": true,
+      "note": "2 of 4 transform(s) changed the system"
+    },
+    "structural": {
+      "has_ir": true,
+      "note": "singular"
+    },
+    "index_reduction": {
+      "has_ir": true,
+      "note": "reducer sorted after 1 round(s); no manifold: StateSelect preferences decided — integrates 0 state coordinate(s)"
+    },
+    "initialization": {
+      "has_ir": true,
+      "note": "0 initialization row(s), 0 surplus check(s)"
+    },
+    "events": {
+      "has_ir": true,
+      "note": null
+    },
+    "solve_lowering": {
+      "has_ir": true,
+      "note": null
+    }
+  },
+  "simulation": {
+    "simulated": true,
+    "t_end": 2.0,
+    "n_variables": 14,
+    "n_time_points": 501,
+    "n_states": 0,
+    "has_discontinuities": false
+  }
+}

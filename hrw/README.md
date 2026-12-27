@@ -100,7 +100,7 @@ git clone https://github.com/dougdew64/rumoca.git && cd rumoca && git checkout h
 # (not `hrw`: that branch is frozen before the 0.10.4 rebase)
 # stage MSL 4.1.0 into hrw/vendor/msl/  — a fresh clone has none; see the setup guide
 cd hrw/gpui    # the window is its own workspace, on stable Rust
-cargo run -- ../specimens/CartesianPendulum.mo
+cargo run -- ../test-models/CartesianPendulum.mo
 ```
 
 In VS Code, the launch entry is *Debug HRW (GPUI window)*.
@@ -123,9 +123,10 @@ whether it is live.
 hrw/
 ├── src/               # HRW's shared Rust: the worker, every view's data, the report and walk writers
 ├── gpui/              # HRW's window (GPUI), a cargo workspace of its own on stable Rust
-├── examples/          # Tools run with `cargo run -p hrw --example …`: the gate, trace generation, sweeps
+├── tools/             # Tools run with `cargo run -p hrw --example …`: the gate, trace generation, sweeps
+├── examples/          # Doug's worked examples: Modelica by Example, the tank-level co-simulation
 ├── tests/             # Integration tests
-├── specimens/         # Modelica models, authored in Wolfram System Modeler
+├── test-models/       # Modelica models, authored in Wolfram System Modeler
 ├── lib/               # Modelica libraries a test loads (PlanarMechanics)
 ├── vendor/msl/        # Gitignored — staged MSL 4.1.0
 ├── vscode-extension/  # The HRW Debugger Bridge (out/ gitignored)

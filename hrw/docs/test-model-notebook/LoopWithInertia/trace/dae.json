@@ -1,0 +1,1104 @@
+{
+  "schema_version": 59,
+  "source_map": {
+    "hrw_note": "Published by HRW, not by Rumoca's Serialize. Rumoca's node carries every registered file's full text; this one carries the id-to-file index for the files this DAE's spans name, and no text. Names are workspace-relative, so source_id_for_name(file) does NOT equal source_id the way Rumoca's own node requires (SPEC_0029 §3a) — resolve a span by its source_id, never by re-deriving one from the name.",
+    "registered_files": 2586,
+    "files": [
+      {
+        "source_id": "5347469551735545510",
+        "file": "hrw/test-models/LoopWithInertia.mo",
+        "content_bytes": 2232
+      }
+    ]
+  },
+  "storage": {
+    "predefined_string_declaration": "6539946174086453837",
+    "value_types": [
+      {
+        "scalar": "real",
+        "dimensions": [],
+        "record_name": null,
+        "record_fields": []
+      }
+    ],
+    "flat_type_ids": [
+      8
+    ],
+    "value_type_provenance": [
+      {
+        "origin": "source",
+        "span": {
+          "source": "5347469551735545510",
+          "start": 1516,
+          "end": 1530
+        }
+      }
+    ],
+    "variables": [
+      {
+        "name": "reference",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1516,
+            "end": 1530
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "5347469551735545510",
+              "start": 1516,
+              "end": 1530
+            },
+            "parts": [
+              {
+                "ident": "reference",
+                "span": {
+                  "source": "5347469551735545510",
+                  "start": 1516,
+                  "end": 1530
+                },
+                "subs": [],
+                "def_id": "8553482948145861941"
+              }
+            ]
+          },
+          "binding": 0,
+          "start": 1,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "commanded angular velocity",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "controllerGain",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1579,
+            "end": 1598
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "5347469551735545510",
+              "start": 1579,
+              "end": 1598
+            },
+            "parts": [
+              {
+                "ident": "controllerGain",
+                "span": {
+                  "source": "5347469551735545510",
+                  "start": 1579,
+                  "end": 1598
+                },
+                "subs": [],
+                "def_id": "11953022854136368083"
+              }
+            ]
+          },
+          "binding": 2,
+          "start": 3,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "proportional gain Kp",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "inertia",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1642,
+            "end": 1654
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "5347469551735545510",
+              "start": 1642,
+              "end": 1654
+            },
+            "parts": [
+              {
+                "ident": "inertia",
+                "span": {
+                  "source": "5347469551735545510",
+                  "start": 1642,
+                  "end": 1654
+                },
+                "subs": [],
+                "def_id": "17477066560296224918"
+              }
+            ]
+          },
+          "binding": 4,
+          "start": 5,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "rotational inertia J",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "sensorFeedthrough",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1697,
+            "end": 1719
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "5347469551735545510",
+              "start": 1697,
+              "end": 1719
+            },
+            "parts": [
+              {
+                "ident": "sensorFeedthrough",
+                "span": {
+                  "source": "5347469551735545510",
+                  "start": 1697,
+                  "end": 1719
+                },
+                "subs": [],
+                "def_id": "5339284626586433647"
+              }
+            ]
+          },
+          "binding": 6,
+          "start": 7,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "how much of the drive torque the sensor sees",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "w",
+        "role": "state",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1776,
+            "end": 1782
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "5347469551735545510",
+              "start": 1776,
+              "end": 1782
+            },
+            "parts": [
+              {
+                "ident": "w",
+                "span": {
+                  "source": "5347469551735545510",
+                  "start": 1776,
+                  "end": 1782
+                },
+                "subs": [],
+                "def_id": "4127337946311919165"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 8,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "angular velocity — the state",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "error",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1832,
+            "end": 1842
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "5347469551735545510",
+              "start": 1832,
+              "end": 1842
+            },
+            "parts": [
+              {
+                "ident": "error",
+                "span": {
+                  "source": "5347469551735545510",
+                  "start": 1832,
+                  "end": 1842
+                },
+                "subs": [],
+                "def_id": "3528631261247094366"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 9,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "reference − measurement",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "command",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1874,
+            "end": 1886
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "5347469551735545510",
+              "start": 1874,
+              "end": 1886
+            },
+            "parts": [
+              {
+                "ident": "command",
+                "span": {
+                  "source": "5347469551735545510",
+                  "start": 1874,
+                  "end": 1886
+                },
+                "subs": [],
+                "def_id": "10736964093505215025"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 10,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "controller output torque",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "measurement",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1917,
+            "end": 1933
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "5347469551735545510",
+              "start": 1917,
+              "end": 1933
+            },
+            "parts": [
+              {
+                "ident": "measurement",
+                "span": {
+                  "source": "5347469551735545510",
+                  "start": 1917,
+                  "end": 1933
+                },
+                "subs": [],
+                "def_id": "2793574095908728700"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 11,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "what the sensor reports",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      }
+    ],
+    "functions": [],
+    "domains": [],
+    "model_conditionals": [],
+    "expressions": {
+      "model_contexts": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "nodes": [
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 10.0
+          }
+        },
+        {
+          "literal": {
+            "real": 10.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.5
+          }
+        },
+        {
+          "literal": {
+            "real": 0.5
+          }
+        },
+        {
+          "literal": {
+            "real": 0.1
+          }
+        },
+        {
+          "literal": {
+            "real": 0.1
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 2
+          }
+        },
+        {
+          "coordinate": {
+            "derivative": 4
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 12,
+            "rhs": 13
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 6
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 14,
+            "rhs": 15
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 7
+          }
+        },
+        {
+          "coordinate": {
+            "state": 4
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 3
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 6
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 19,
+            "rhs": 20
+          }
+        },
+        {
+          "binary": {
+            "operator": "add",
+            "lhs": 18,
+            "rhs": 21
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 17,
+            "rhs": 22
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 5
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 0
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 7
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 25,
+            "rhs": 26
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 24,
+            "rhs": 27
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 6
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 1
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 5
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 30,
+            "rhs": 31
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 29,
+            "rhs": 32
+          }
+        }
+      ],
+      "provenance": [
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1533,
+            "end": 1536
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1533,
+            "end": 1536
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1601,
+            "end": 1605
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1601,
+            "end": 1605
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1657,
+            "end": 1660
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1657,
+            "end": 1660
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1722,
+            "end": 1725
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1722,
+            "end": 1725
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1791,
+            "end": 1794
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1832,
+            "end": 1842
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1874,
+            "end": 1886
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1917,
+            "end": 1933
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1972,
+            "end": 1979
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1982,
+            "end": 1988
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1972,
+            "end": 1988
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1991,
+            "end": 1998
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 1972,
+            "end": 1988
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2002,
+            "end": 2013
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2016,
+            "end": 2017
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2020,
+            "end": 2037
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2040,
+            "end": 2047
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2020,
+            "end": 2047
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2016,
+            "end": 2047
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2002,
+            "end": 2013
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2051,
+            "end": 2056
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2059,
+            "end": 2068
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2071,
+            "end": 2082
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2059,
+            "end": 2082
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2051,
+            "end": 2056
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2086,
+            "end": 2093
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2096,
+            "end": 2110
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2113,
+            "end": 2118
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2096,
+            "end": 2118
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5347469551735545510",
+            "start": 2086,
+            "end": 2093
+          }
+        }
+      ],
+      "operands": [],
+      "subscripts": []
+    },
+    "continuous_equation_operations": [
+      {
+        "residual": {
+          "residual": 16,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "5347469551735545510",
+              "start": 1972,
+              "end": 1998
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 23,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "5347469551735545510",
+              "start": 2002,
+              "end": 2047
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 28,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "5347469551735545510",
+              "start": 2051,
+              "end": 2082
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 33,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "5347469551735545510",
+              "start": 2086,
+              "end": 2118
+            }
+          }
+        }
+      }
+    ],
+    "initialization_equation_operations": [],
+    "initial_discrete_values": [],
+    "initial_parameter_values": [],
+    "discrete_real_equations": [],
+    "discrete_value_owners": [],
+    "model_event_transactions": [],
+    "relations": [],
+    "conditions": [],
+    "roots": [],
+    "structured_roots": [],
+    "time_events": [],
+    "event_actions": [],
+    "clocks": [],
+    "clock_ownerships": [],
+    "previous_values": [],
+    "terminals": [],
+    "delays": []
+  },
+  "partial_root": null
+}

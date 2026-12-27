@@ -58,7 +58,7 @@ fn open_def_extracts_a_navigated_class() {
     let name = "Modelica.Mechanics.Rotational.Components.Inertia";
     let result = {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
-        let path = Path::new(crate::manifest_path!("specimens", "RotationalInertia.mo"));
+        let path = Path::new(crate::manifest_path!("test-models", "RotationalInertia.mo"));
         w.compile(path, &|_: FromWorker| {}); // register the specimen document
         let FromWorker::DefTree { result, .. } = w.open_def(name) else {
             panic!("expected DefTree");
@@ -158,7 +158,7 @@ fn proportional_loop_has_a_coupled_block() {
     );
 }
 
-/// Compile a `specimens/<name>.mo` against the MSL and return its structural
+/// Compile a `test-models/<name>.mo` against the MSL and return its structural
 /// report JSON — shared by the block-structure guards below.
 fn structural_report_for(name: &str) -> serde_json::Value {
     let FromWorker::Compiled { stages, .. } = compile_specimen_shared(name) else {
@@ -390,7 +390,7 @@ fn over_init_rc_is_answered_at_the_initialization_instant() {
 
     // `SimData` has no `Debug`, so the error is unwrapped by hand.
     let Err(refusal) = simulate_specimen(
-        Path::new(crate::manifest_path!("specimens", "OverInitRc.mo")),
+        Path::new(crate::manifest_path!("test-models", "OverInitRc.mo")),
         "OverInitRc",
         1.0,
         msl_roots(),
@@ -417,7 +417,7 @@ fn over_init_rc_is_answered_at_the_initialization_instant() {
 fn single_inertia_simulates_to_a_correct_trajectory() {
     let report = {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
-        let path = Path::new(crate::manifest_path!("specimens", "SingleInertia.mo"));
+        let path = Path::new(crate::manifest_path!("test-models", "SingleInertia.mo"));
         let src = std::fs::read_to_string(path).unwrap();
         let uri = path.to_string_lossy().to_string();
         w.session.update_document(&uri, &src);
@@ -528,7 +528,7 @@ fn rc_circuit_charges_its_capacitor() {
     // `gen_trace` and the running app both use, and its result matches the committed
     // notebook byte for byte.
     let result = crate::worker::simulate_specimen(
-        Path::new(crate::manifest_path!("specimens", "RcCircuit.mo")),
+        Path::new(crate::manifest_path!("test-models", "RcCircuit.mo")),
         "RcCircuit",
         // **2.0, the corpus baseline, and the horizon is load-bearing.** At `t_end = 1.0`
         // — the value the specimen's own `experiment` annotation asks for — this model
@@ -582,7 +582,7 @@ fn rc_circuit_charges_its_capacitor() {
 fn bench_actuator_simulates_stiff_spinup() {
     let d = {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
-        let path = Path::new(crate::manifest_path!("specimens", "BenchActuator.mo"));
+        let path = Path::new(crate::manifest_path!("test-models", "BenchActuator.mo"));
         w.simulate(
             CompileTarget::File(path, None),
             "BenchActuator",
@@ -661,7 +661,7 @@ fn event_segments_break_between_an_events_two_sides() {
 fn bouncing_ball_velocity_plots_as_discontinuous() {
     let data = {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
-        let path = Path::new(crate::manifest_path!("specimens", "BouncingBall.mo"));
+        let path = Path::new(crate::manifest_path!("test-models", "BouncingBall.mo"));
         w.simulate(
             CompileTarget::File(path, None),
             "BouncingBall",
@@ -710,7 +710,7 @@ fn bouncing_ball_velocity_plots_as_discontinuous() {
 fn worker_simulate_runs_bouncing_ball() {
     let data = {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
-        let path = Path::new(crate::manifest_path!("specimens", "BouncingBall.mo"));
+        let path = Path::new(crate::manifest_path!("test-models", "BouncingBall.mo"));
         w.simulate(
             CompileTarget::File(path, None),
             "BouncingBall",
@@ -923,7 +923,7 @@ fn a_memoised_source_root_parse_returns_the_same_documents() {
 #[test]
 fn the_session_holds_only_the_current_compile_unit() {
     let mut w = WorkerState::new();
-    let specimens = PathBuf::from(crate::manifest_path!("specimens"));
+    let specimens = PathBuf::from(crate::manifest_path!("test-models"));
     let other = std::env::temp_dir().join(format!("hrw-unit-switch-{}", std::process::id()));
     std::fs::create_dir_all(&other).unwrap();
     std::fs::write(
@@ -1185,7 +1185,7 @@ fn a_root_written_in_a_neighbour_is_named_from_that_file() {
 /// **A broken neighbour's error is filed as the neighbour's, never as a library's.**
 ///
 /// Rumoca resolves the whole compile unit, so a model that fails Resolve also gets
-/// the errors of a broken file beside it. `specimens/` holds two such files on
+/// the errors of a broken file beside it. `test-models/` holds two such files on
 /// purpose (`UndefinedRef`, `MissingComponentClass`), and on 2026-12-22 each began
 /// reporting the other's error under `library_errors`, whose note says LIBRARY.
 #[test]
@@ -2435,7 +2435,7 @@ fn a_library_compile_leaves_the_session_usable_for_specimens() {
 
     // And a specimen still compiles against the same session.
     let path = PathBuf::from(format!(
-        "{}/specimens/ProportionalLoop.mo",
+        "{}/test-models/ProportionalLoop.mo",
         env!("CARGO_MANIFEST_DIR"),
     ));
     let FromWorker::Compiled { dae, .. } = w.compile(&path, &|_: FromWorker| {}) else {
@@ -3140,7 +3140,7 @@ fn a_specimen_compile_carries_no_library_source() {
 fn a_broken_specimen_does_not_poison_the_next_compile() {
     let mut w = WorkerState::new();
     w.load_libraries(msl_roots()).expect("load MSL");
-    let dir = format!("{}/specimens", env!("CARGO_MANIFEST_DIR"));
+    let dir = format!("{}/test-models", env!("CARGO_MANIFEST_DIR"));
     let resolve_note = |w: &mut WorkerState, name: &str| -> (bool, String) {
         let path = PathBuf::from(format!("{dir}/{name}.mo"));
         match w.compile(&path, &|_: FromWorker| {}) {
@@ -3634,15 +3634,15 @@ fn a_published_source_name_is_relative_to_the_workspace() {
         "an in-workspace path keeps everything below the root, with one separator",
     );
     assert_eq!(
-        portable_source_name(&format!("{root}/hrw/specimens/Drivetrain.mo")),
-        "hrw/specimens/Drivetrain.mo",
+        portable_source_name(&format!("{root}/hrw/test-models/Drivetrain.mo")),
+        "hrw/test-models/Drivetrain.mo",
     );
 
     // Case-insensitive, because Windows paths are and the two halves of a joined
     // name can disagree.
     assert_eq!(
-        portable_source_name(&format!("{}/hrw/specimens/A.mo", root.to_uppercase())),
-        "hrw/specimens/A.mo",
+        portable_source_name(&format!("{}/hrw/test-models/A.mo", root.to_uppercase())),
+        "hrw/test-models/A.mo",
         "a drive letter or directory in different case still matches the root",
     );
 
@@ -3692,7 +3692,7 @@ fn a_published_source_name_is_relative_to_the_workspace() {
 #[test]
 fn no_committed_trace_names_a_path_outside_the_workspace() {
     let notebook =
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/test-model-notebook");
     let mut offenders: Vec<String> = Vec::new();
     let mut checked = 0usize;
     let mut files_seen = 0usize;
@@ -3939,7 +3939,7 @@ fn keys(value: &serde_json::Value) -> Vec<&str> {
 /// `/home/…/rumoca` while the traces quote `c:/users/…/rumoca`: the privacy half
 /// checked nothing and the must-fire half failed. So a root is also recognised by its
 /// SHAPE — an absolute path (`/…` or a drive `x:/…`) that continues into one of the
-/// workspace's own top-level directories. Relative paths (`hrw/specimens/…`) and URLs
+/// workspace's own top-level directories. Relative paths (`hrw/test-models/…`) and URLs
 /// (`https://…/hrw/…`) are not absolute and do not match.
 fn names_a_workspace_root(text: &str, root: &str, top_dirs: &[String]) -> bool {
     if text.contains(root) {
@@ -3969,7 +3969,7 @@ fn names_a_workspace_root_recognises_any_machines_root_and_nothing_else() {
     let here = "/home/someone/dev/rumoca";
     for named in [
         "/home/someone/dev/rumoca", // this machine's, exactly
-        "╭─[c:/users/someone/repos/rumoca/hrw/specimens/x.mo:11:1]", // a Windows root
+        "╭─[c:/users/someone/repos/rumoca/hrw/test-models/x.mo:11:1]", // a Windows root
         "at /opt/build/rumoca/crates/rumoca-core/src/lib.rs", // another Unix root
     ] {
         assert!(
@@ -3978,7 +3978,7 @@ fn names_a_workspace_root_recognises_any_machines_root_and_nothing_else() {
         );
     }
     for clean in [
-        "hrw/specimens/x.mo",
+        "hrw/test-models/x.mo",
         "https://github.com/someone/rumoca/blob/main/hrw/src/app.rs",
         "see crates/rumoca-core/src/lib.rs",
         "/hrw/ alone is not a root",
@@ -4029,7 +4029,7 @@ const RENDERED_MESSAGES_NAMING_THE_ROOT: [(&str, &str); 2] = [
 #[test]
 fn no_committed_trace_mentions_the_workspace_root() {
     let manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let notebook = manifest.join("docs/specimen-notebook");
+    let notebook = manifest.join("docs/test-model-notebook");
     let root = manifest
         .parent()
         .expect("the crate directory has a parent")
@@ -4285,9 +4285,9 @@ fn a_library_label_resolves_in_its_own_file_when_the_map_is_given() {
     ignore = "compiles the whole specimen corpus; run with --features slow-tests"
 )]
 fn the_scalar_row_count_is_the_published_incidence_on_every_specimen() {
-    let dir = PathBuf::from(crate::manifest_path!("specimens"));
+    let dir = PathBuf::from(crate::manifest_path!("test-models"));
     let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .expect("specimens")
+        .expect("test-models")
         .flatten()
         .filter(|e| e.path().extension().and_then(|x| x.to_str()) == Some("mo"))
         .filter_map(|e| {
@@ -4750,7 +4750,7 @@ fn all_healthy_specimens_simulate() {
         let data = {
             let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
             let path = PathBuf::from(format!(
-                "{}/specimens/{name}.mo",
+                "{}/test-models/{name}.mo",
                 env!("CARGO_MANIFEST_DIR")
             ));
             w.simulate(
@@ -4811,7 +4811,7 @@ fn all_healthy_specimens_simulate() {
 )]
 fn compile_specimen_headless_matches_worker() {
     let headless = compile_specimen(
-        Path::new(crate::manifest_path!("specimens", "SingleInertia.mo")),
+        Path::new(crate::manifest_path!("test-models", "SingleInertia.mo")),
         msl_roots(),
     )
     .expect("compile_specimen");
@@ -4871,7 +4871,7 @@ fn compile_specimen_headless_matches_worker() {
 )]
 fn simulate_specimen_headless_produces_trajectories() {
     let data = simulate_specimen(
-        Path::new(crate::manifest_path!("specimens", "SingleInertia.mo")),
+        Path::new(crate::manifest_path!("test-models", "SingleInertia.mo")),
         "SingleInertia",
         2.0,
         msl_roots(),
@@ -4909,7 +4909,7 @@ fn simulate_specimen_headless_produces_trajectories() {
 )]
 fn the_solver_diagnostics_plots_receive_the_steps_the_integrator_took() {
     let data = simulate_specimen(
-        Path::new(crate::manifest_path!("specimens", "StiffDecay.mo")),
+        Path::new(crate::manifest_path!("test-models", "StiffDecay.mo")),
         "StiffDecay",
         2.0,
         msl_roots(),
@@ -5834,7 +5834,7 @@ fn a_compile_never_reports_another_runs_traces() {
     {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
         let path = PathBuf::from(format!(
-            "{}/specimens/SingleInertia.mo",
+            "{}/test-models/SingleInertia.mo",
             env!("CARGO_MANIFEST_DIR")
         ));
         w.compile(&path, &|msg: FromWorker| {
@@ -5955,7 +5955,7 @@ fn every_line_a_compile_logs_names_its_model() {
     let logs = compile_specimen_logs_shared("SingleInertia");
     assert!(!logs.is_empty(), "the compile logged nothing");
     let path = PathBuf::from(format!(
-        "{}/specimens/SingleInertia.mo",
+        "{}/test-models/SingleInertia.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     for e in &logs {
@@ -5990,7 +5990,7 @@ fn a_compile_with_tracing_on_leaves_nothing_behind() {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
         w.handle(ToWorker::SetTracing(true), &sink);
         let path = PathBuf::from(format!(
-            "{}/specimens/SingleInertia.mo",
+            "{}/test-models/SingleInertia.mo",
             env!("CARGO_MANIFEST_DIR")
         ));
         w.compile(&path, &sink);
@@ -6930,7 +6930,7 @@ fn every_rumoca_phase_crate_is_shown_or_explained() {
 fn a_library_warning_is_not_a_resolve_failure() {
     use rumoca_core::{Diagnostic, Diagnostics, Label, Span, source_id_for_name};
 
-    const MODEL: &str = "C:/specimens/TwoLoops.mo";
+    const MODEL: &str = "C:/test-models/TwoLoops.mo";
     const LIBRARY: &str = "C:/vendor/msl/Modelica/Mechanics/Translational.mo";
 
     let at = |file: &str, severity, msg: &str| Diagnostic {
@@ -7328,7 +7328,7 @@ fn simulation_emits_log_entries() {
     {
         let mut w = shared_worker().lock().unwrap_or_else(|e| e.into_inner());
         let path = PathBuf::from(format!(
-            "{}/specimens/SingleInertia.mo",
+            "{}/test-models/SingleInertia.mo",
             env!("CARGO_MANIFEST_DIR")
         ));
         w.simulate(
@@ -7531,7 +7531,7 @@ fn simulate_invalid_syntax_reports_error() {
 
 #[test]
 fn compile_emits_progress_messages() {
-    let specimen = PathBuf::from(crate::manifest_path!("specimens", "SingleInertia.mo"));
+    let specimen = PathBuf::from(crate::manifest_path!("test-models", "SingleInertia.mo"));
     let mut w = WorkerState::new();
     let progress = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let p = std::sync::Arc::clone(&progress);
@@ -7549,7 +7549,7 @@ fn compile_emits_progress_messages() {
 
 #[test]
 fn compile_produces_equation_sheet_for_healthy_specimen() {
-    let specimen = PathBuf::from(crate::manifest_path!("specimens", "SingleInertia.mo"));
+    let specimen = PathBuf::from(crate::manifest_path!("test-models", "SingleInertia.mo"));
     let mut w = WorkerState::new();
     let result = w.compile(&specimen, &|_: FromWorker| {});
     let FromWorker::Compiled { equation_sheet, .. } = result else {
@@ -7561,7 +7561,7 @@ fn compile_produces_equation_sheet_for_healthy_specimen() {
 
 #[test]
 fn compile_produces_identifier_index_for_healthy_specimen() {
-    let specimen = PathBuf::from(crate::manifest_path!("specimens", "SingleInertia.mo"));
+    let specimen = PathBuf::from(crate::manifest_path!("test-models", "SingleInertia.mo"));
     let mut w = WorkerState::new();
     let result = w.compile(&specimen, &|_: FromWorker| {});
     let FromWorker::Compiled {
@@ -7796,7 +7796,7 @@ fn stage_pairs_names_match_stage_file_names() {
 #[test]
 fn manifest_stage_rosters_match_the_pipeline() {
     let notebook =
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/test-model-notebook");
     let expected: Vec<String> = StageKind::COMPILATION
         .iter()
         .map(|k| k.notebook_key())
@@ -7804,7 +7804,7 @@ fn manifest_stage_rosters_match_the_pipeline() {
 
     let mut checked = 0usize;
     // Every specimen the notebook covers, as its manifest names it. Collected
-    // while running, and checked against `specimens/` below.
+    // while running, and checked against `test-models/` below.
     let mut covered: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
 
     for entry in std::fs::read_dir(&notebook)
@@ -7854,10 +7854,10 @@ fn manifest_stage_rosters_match_the_pipeline() {
     // noticed for as long as they had existed. Doug found it by reading the git
     // view and asking why two specimens were untouched by a regeneration.
     //
-    // Driven from `specimens/`, and compared on the manifest's own `specimen`
+    // Driven from `test-models/`, and compared on the manifest's own `specimen`
     // field rather than the directory name: the notebook directory is named by
     // **model**, which need not equal the file stem.
-    let specimens_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("specimens");
+    let specimens_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("test-models");
     let mut missing: Vec<String> = Vec::new();
     let mut total = 0usize;
     for entry in std::fs::read_dir(&specimens_dir)
@@ -7873,7 +7873,7 @@ fn manifest_stage_rosters_match_the_pipeline() {
             .file_name()
             .and_then(|n| n.to_str())
             .expect("a specimen file name");
-        let key = format!("specimens/{name}");
+        let key = format!("test-models/{name}");
         if !covered.contains(&key) {
             missing.push(key);
         }
@@ -7904,7 +7904,7 @@ fn manifest_stage_rosters_match_the_pipeline() {
 #[test]
 fn committed_trace_files_match_their_manifests() {
     let notebook =
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/test-model-notebook");
     let mut problems: Vec<String> = Vec::new();
     let mut checked = 0usize;
     for entry in std::fs::read_dir(&notebook)
@@ -7990,7 +7990,7 @@ fn committed_trace_files_match_their_manifests() {
 #[test]
 fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
     let notebook =
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("docs/test-model-notebook");
     let mut stale: Vec<String> = Vec::new();
     let mut compared = 0usize;
     let mut notes_compared = 0usize;
@@ -8012,7 +8012,7 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
         let specimen = manifest["specimen"]
             .as_str()
             .expect("a manifest records its specimen")
-            .trim_start_matches("specimens/")
+            .trim_start_matches("test-models/")
             .trim_end_matches(".mo")
             .to_owned();
 
@@ -8024,12 +8024,12 @@ fn the_committed_notebook_matches_what_the_pipeline_produces_now() {
         // **Built by `format!`, not `join`, and that is load-bearing.** The path
         // string is handed to `parse_to_ast` and stamped into every `Location`
         // (`worker.rs`, the Parse stage), so its *spelling* is part of the output.
-        // `join` produces `hrw\specimens\X.mo` while `gen_trace` produces
-        // `hrw/specimens/X.mo`, and that one separator made **109 of 109** files
+        // `join` produces `hrw\test-models\X.mo` while `gen_trace` produces
+        // `hrw/test-models/X.mo`, and that one separator made **109 of 109** files
         // compare unequal on the first run of this test — a difference with no
         // meaning that looked exactly like total drift.
         let path = std::path::PathBuf::from(format!(
-            "{}/specimens/{specimen}.mo",
+            "{}/test-models/{specimen}.mo",
             env!("CARGO_MANIFEST_DIR")
         ));
         let Ok(FromWorker::Compiled { stages, .. }) =
@@ -8228,7 +8228,7 @@ fn is_terminal(msg: &FromWorker) -> bool {
 fn every_request_the_worker_answers_produces_exactly_one_response() {
     use std::time::Duration;
 
-    let missing = PathBuf::from(crate::manifest_path!("specimens", "NoSuchSpecimen.mo"));
+    let missing = PathBuf::from(crate::manifest_path!("test-models", "NoSuchSpecimen.mo"));
     let requests: Vec<(&str, ToWorker)> = vec![
         ("SetLibraries", ToWorker::SetLibraries(Vec::new())),
         ("Compile", ToWorker::Compile(missing.clone())),
@@ -8732,7 +8732,7 @@ fn the_corpus_outcome_matrix_is_unchanged() {
         ("UnclosedModel", "X..........."),
     ];
 
-    let dir = PathBuf::from(crate::manifest_path!("specimens"));
+    let dir = PathBuf::from(crate::manifest_path!("test-models"));
     let mut names: Vec<String> = std::fs::read_dir(&dir)
         .expect("the specimen directory must be readable")
         .flatten()
@@ -8798,7 +8798,7 @@ fn the_corpus_outcome_matrix_is_unchanged() {
 ///
 /// # Why this still uses a scratch specimen
 ///
-/// `specimens/MeasuredOscillator.mo` now covers a given state and a transferred
+/// `test-models/MeasuredOscillator.mo` now covers a given state and a transferred
 /// value in the corpus (`docs/tech-debt.md`, closed 2026-11-08). The scratch model
 /// is kept because it puts all three cases, including the bare-`start` state, in
 /// one model small enough to read in the assertion messages.
@@ -9125,7 +9125,7 @@ fn the_events_summary_uses_rumocas_own_names() {
 fn a_broken_model_reports_its_own_resolve_error_and_no_others() {
     let specimen = |name: &str| {
         std::path::PathBuf::from(format!(
-            "{}/specimens/{name}.mo",
+            "{}/test-models/{name}.mo",
             env!("CARGO_MANIFEST_DIR")
         ))
     };
@@ -9515,7 +9515,7 @@ fn blamed_phase(note: Option<&str>) -> Option<String> {
     ignore = "compiles the whole specimen corpus; run with --features slow-tests"
 )]
 fn the_not_reached_tail_is_contiguous_and_agrees_on_its_cause() {
-    let dir = PathBuf::from(crate::manifest_path!("specimens"));
+    let dir = PathBuf::from(crate::manifest_path!("test-models"));
     let mut names: Vec<String> = std::fs::read_dir(&dir)
         .expect("the specimen directory must be readable")
         .flatten()
@@ -10163,7 +10163,7 @@ fn two_compiles_of_one_specimen_log_the_same_structure() {
 )]
 fn an_authored_tolerance_reaches_the_solver() {
     let base = std::fs::read_to_string(Path::new(crate::manifest_path!(
-        "specimens",
+        "test-models",
         "SingleInertia.mo"
     )))
     .expect("read SingleInertia");
@@ -10324,7 +10324,7 @@ fn a_parse_failure_logs_only_the_parse_bracket() {
     let logs = std::sync::Mutex::new(Vec::new());
     let mut w = WorkerState::new();
     let path = PathBuf::from(format!(
-        "{}/specimens/UnclosedModel.mo",
+        "{}/test-models/UnclosedModel.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     let _ = w.compile(&path, &|msg: FromWorker| {
@@ -10354,7 +10354,7 @@ fn a_resolve_failure_logs_its_bracket_as_failed() {
     let logs = std::sync::Mutex::new(Vec::new());
     let mut w = WorkerState::new();
     let path = PathBuf::from(format!(
-        "{}/specimens/UndefinedRef.mo",
+        "{}/test-models/UndefinedRef.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     let _ = w.compile(&path, &|msg: FromWorker| {
@@ -10400,7 +10400,7 @@ fn a_resolve_failure_logs_its_bracket_as_failed() {
 fn library_free_compile() -> (WorkerState, FromWorker) {
     let mut w = WorkerState::new();
     let path = PathBuf::from(format!(
-        "{}/specimens/HarmonicOscillator.mo",
+        "{}/test-models/HarmonicOscillator.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     let result = w.compile(&path, &|_: FromWorker| {});
@@ -10511,7 +10511,7 @@ end Withheld;
 fn library_free_stages(model: &str) -> StageBundle {
     let mut w = WorkerState::new();
     let path = PathBuf::from(format!(
-        "{}/specimens/{model}.mo",
+        "{}/test-models/{model}.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     match w.compile(&path, &|_: FromWorker| {}) {
@@ -10653,7 +10653,7 @@ fn the_resolve_tab_reads_the_tree_the_compile_uses() {
 fn a_resolve_failure_reports_the_strict_runs_diagnostics() {
     let mut w = WorkerState::new();
     let path = PathBuf::from(format!(
-        "{}/specimens/UndefinedRef.mo",
+        "{}/test-models/UndefinedRef.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     let source = std::fs::read_to_string(&path).expect("specimen");
@@ -10753,7 +10753,7 @@ fn the_run_integrates_the_preparation_the_tabs_show() {
 
     let logs = std::sync::Mutex::new(Vec::new());
     let path = PathBuf::from(format!(
-        "{}/specimens/HarmonicOscillator.mo",
+        "{}/test-models/HarmonicOscillator.mo",
         env!("CARGO_MANIFEST_DIR")
     ));
     let sim = w
@@ -11184,7 +11184,7 @@ fn source_mentions_come_from_the_real_compile() {
         else {
             panic!("expected Compiled");
         };
-        let path = format!("{}/specimens/{name}.mo", env!("CARGO_MANIFEST_DIR"));
+        let path = format!("{}/test-models/{name}.mo", env!("CARGO_MANIFEST_DIR"));
         let text = std::fs::read_to_string(&path).unwrap();
         let refs = crate::source_mentions::SourceReferences::new(
             &resolved_references,

@@ -164,7 +164,7 @@ mod tests {
         assert!(!needs_full_gate(["hrw/docs/fixture-labs/matching.md"]));
         assert!(!needs_full_gate(["hrw/CLAUDE.md", "hrw/DECISIONS.md"]));
         assert!(!needs_full_gate([
-            "hrw/docs/specimen-notebook/RcCircuit/purpose.md"
+            "hrw/docs/test-model-notebook/RcCircuit/purpose.md"
         ]));
         assert!(!needs_full_gate([]), "nothing changed, nothing to gate");
     }
@@ -299,10 +299,10 @@ mod tests {
         assert!(!is_docs_only(["hrw/src/worker.rs"]));
         assert!(!is_docs_only(["hrw/tools/gate.rs"]));
         // A specimen changes what the compiler produces and needs the corpus baseline.
-        assert!(!is_docs_only(["hrw/specimens/SingleInertia.mo"]));
+        assert!(!is_docs_only(["hrw/test-models/SingleInertia.mo"]));
         // A committed trace is a measurement, not prose.
         assert!(!is_docs_only([
-            "hrw/docs/specimen-notebook/SingleInertia/trace/dae.json"
+            "hrw/docs/test-model-notebook/SingleInertia/trace/dae.json"
         ]));
         // An embedded asset, and it is under `hrw/src/` besides.
         assert!(!is_docs_only(["hrw/src/field_help.json"]));

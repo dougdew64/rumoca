@@ -1,0 +1,2811 @@
+{
+  "schema_version": 59,
+  "source_map": {
+    "hrw_note": "Published by HRW, not by Rumoca's Serialize. Rumoca's node carries every registered file's full text; this one carries the id-to-file index for the files this DAE's spans name, and no text. Names are workspace-relative, so source_id_for_name(file) does NOT equal source_id the way Rumoca's own node requires (SPEC_0029 §3a) — resolve a span by its source_id, never by re-deriving one from the name.",
+    "registered_files": 2586,
+    "files": [
+      {
+        "source_id": "2609301896917617192",
+        "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Ground.mo",
+        "content_bytes": 1047
+      },
+      {
+        "source_id": "2769899009535713388",
+        "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+        "content_bytes": 764
+      },
+      {
+        "source_id": "5054978072937110061",
+        "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Sources/ConstantVoltage.mo",
+        "content_bytes": 941
+      },
+      {
+        "source_id": "6051448600711416507",
+        "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/NegativePin.mo",
+        "content_bytes": 2014
+      },
+      {
+        "source_id": "10365743183662521993",
+        "file": "hrw/vendor/msl/Modelica 4.1.0/Units.mo",
+        "content_bytes": 96897
+      },
+      {
+        "source_id": "15494091702287859124",
+        "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/Pin.mo",
+        "content_bytes": 2051
+      },
+      {
+        "source_id": "15508185773615376835",
+        "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/PositivePin.mo",
+        "content_bytes": 2027
+      },
+      {
+        "source_id": "16108588099749691911",
+        "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Capacitor.mo",
+        "content_bytes": 1153
+      },
+      {
+        "source_id": "16248393023170784400",
+        "file": "hrw/test-models/CapacitorLoop.mo",
+        "content_bytes": 595
+      },
+      {
+        "source_id": "18390250018824270476",
+        "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/TwoPin.mo",
+        "content_bytes": 924
+      }
+    ]
+  },
+  "storage": {
+    "predefined_string_declaration": "6539946174086453837",
+    "value_types": [
+      {
+        "scalar": "real",
+        "dimensions": [],
+        "record_name": null,
+        "record_fields": []
+      },
+      {
+        "scalar": "real",
+        "dimensions": [],
+        "record_name": null,
+        "record_fields": []
+      },
+      {
+        "scalar": "real",
+        "dimensions": [],
+        "record_name": null,
+        "record_fields": []
+      },
+      {
+        "scalar": "real",
+        "dimensions": [],
+        "record_name": null,
+        "record_fields": []
+      },
+      {
+        "scalar": "integer",
+        "dimensions": [],
+        "record_name": null,
+        "record_fields": []
+      }
+    ],
+    "flat_type_ids": [
+      37,
+      39,
+      40,
+      43,
+      null
+    ],
+    "value_type_provenance": [
+      {
+        "origin": "source",
+        "span": {
+          "source": "5054978072937110061",
+          "start": 107,
+          "end": 119
+        }
+      },
+      {
+        "origin": "source",
+        "span": {
+          "source": "15508185773615376835",
+          "start": 112,
+          "end": 134
+        }
+      },
+      {
+        "origin": "source",
+        "span": {
+          "source": "15508185773615376835",
+          "start": 477,
+          "end": 489
+        }
+      },
+      {
+        "origin": "source",
+        "span": {
+          "source": "16108588099749691911",
+          "start": 147,
+          "end": 163
+        }
+      },
+      {
+        "origin": "source",
+        "span": {
+          "source": "16248393023170784400",
+          "start": 296,
+          "end": 297
+        }
+      }
+    ],
+    "variables": [
+      {
+        "name": "src.V",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "5054978072937110061",
+            "start": 107,
+            "end": 119
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "5054978072937110061",
+              "start": 107,
+              "end": 119
+            },
+            "parts": [
+              {
+                "ident": "src",
+                "span": {
+                  "source": "5054978072937110061",
+                  "start": 107,
+                  "end": 119
+                },
+                "subs": [],
+                "def_id": "9017381595131083320"
+              },
+              {
+                "ident": "V",
+                "span": {
+                  "source": "5054978072937110061",
+                  "start": 107,
+                  "end": 119
+                },
+                "subs": [],
+                "def_id": "8363170069545093620"
+              }
+            ]
+          },
+          "binding": 0,
+          "start": 1,
+          "start_confidence": [
+            {
+              "number": 2,
+              "own_level": 2
+            }
+          ],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "V",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Value of constant voltage",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricPotential",
+            "type_name": "Modelica.Units.SI.Voltage"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "src.v",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 106,
+            "end": 118
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "18390250018824270476",
+              "start": 106,
+              "end": 118
+            },
+            "parts": [
+              {
+                "ident": "src",
+                "span": {
+                  "source": "18390250018824270476",
+                  "start": 106,
+                  "end": 118
+                },
+                "subs": [],
+                "def_id": "9017381595131083320"
+              },
+              {
+                "ident": "v",
+                "span": {
+                  "source": "18390250018824270476",
+                  "start": 106,
+                  "end": 118
+                },
+                "subs": [],
+                "def_id": "18231763848123142701"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 2,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "V",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Voltage drop of the two pins (= p.v - n.v)",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricPotential",
+            "type_name": "Modelica.Units.SI.Voltage"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "src.p.v",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 1,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "15508185773615376835",
+            "start": 112,
+            "end": 134
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "15508185773615376835",
+              "start": 112,
+              "end": 134
+            },
+            "parts": [
+              {
+                "ident": "src",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "9017381595131083320"
+              },
+              {
+                "ident": "p",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "18231757251053373435"
+              },
+              {
+                "ident": "v",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "13081344534047381642"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 3,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "V",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Potential at the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricPotential",
+            "type_name": "Modelica.Units.SI.ElectricPotential"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "src.p.i",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 2,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "15508185773615376835",
+            "start": 477,
+            "end": 489
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "15508185773615376835",
+              "start": 477,
+              "end": 489
+            },
+            "parts": [
+              {
+                "ident": "src",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "9017381595131083320"
+              },
+              {
+                "ident": "p",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "18231757251053373435"
+              },
+              {
+                "ident": "i",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "13081347832582266275"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 4,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "A",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Current flowing into the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": true,
+            "stream": false,
+            "quantity": "ElectricCurrent",
+            "type_name": "Modelica.Units.SI.Current"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "src.n.v",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 1,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "6051448600711416507",
+            "start": 112,
+            "end": 134
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "6051448600711416507",
+              "start": 112,
+              "end": 134
+            },
+            "parts": [
+              {
+                "ident": "src",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "9017381595131083320"
+              },
+              {
+                "ident": "n",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "18231737459844065637"
+              },
+              {
+                "ident": "v",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "12446555708620438758"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 5,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "V",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Potential at the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricPotential",
+            "type_name": "Modelica.Units.SI.ElectricPotential"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "src.n.i",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 2,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "6051448600711416507",
+            "start": 477,
+            "end": 489
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "6051448600711416507",
+              "start": 477,
+              "end": 489
+            },
+            "parts": [
+              {
+                "ident": "src",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "9017381595131083320"
+              },
+              {
+                "ident": "n",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "18231737459844065637"
+              },
+              {
+                "ident": "i",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "12446585395434400455"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 6,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "A",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Current flowing into the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": true,
+            "stream": false,
+            "quantity": "ElectricCurrent",
+            "type_name": "Modelica.Units.SI.Current"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "src.i",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 2,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 161,
+            "end": 173
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "2769899009535713388",
+              "start": 161,
+              "end": 173
+            },
+            "parts": [
+              {
+                "ident": "src",
+                "span": {
+                  "source": "2769899009535713388",
+                  "start": 161,
+                  "end": 173
+                },
+                "subs": [],
+                "def_id": "9017381595131083320"
+              },
+              {
+                "ident": "i",
+                "span": {
+                  "source": "2769899009535713388",
+                  "start": 161,
+                  "end": 173
+                },
+                "subs": [],
+                "def_id": "1987053334145980754"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 7,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "A",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Current flowing from pin p to pin n",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricCurrent",
+            "type_name": "Modelica.Units.SI.Current"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "C.v",
+        "role": "state",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 106,
+            "end": 118
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "18390250018824270476",
+              "start": 106,
+              "end": 118
+            },
+            "parts": [
+              {
+                "ident": "C",
+                "span": {
+                  "source": "18390250018824270476",
+                  "start": 106,
+                  "end": 118
+                },
+                "subs": [],
+                "def_id": "5737342623325304043"
+              },
+              {
+                "ident": "v",
+                "span": {
+                  "source": "18390250018824270476",
+                  "start": 106,
+                  "end": 118
+                },
+                "subs": [],
+                "def_id": "18231763848123142701"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 8,
+          "start_confidence": [
+            {
+              "number": 2,
+              "own_level": 2
+            }
+          ],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "V",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Voltage drop of the two pins (= p.v - n.v)",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricPotential",
+            "type_name": "Modelica.Units.SI.Voltage"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "C.p.v",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 1,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "15508185773615376835",
+            "start": 112,
+            "end": 134
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "15508185773615376835",
+              "start": 112,
+              "end": 134
+            },
+            "parts": [
+              {
+                "ident": "C",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "5737342623325304043"
+              },
+              {
+                "ident": "p",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "18231757251053373435"
+              },
+              {
+                "ident": "v",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "13081344534047381642"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 9,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "V",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Potential at the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricPotential",
+            "type_name": "Modelica.Units.SI.ElectricPotential"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "C.p.i",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 2,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "15508185773615376835",
+            "start": 477,
+            "end": 489
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "15508185773615376835",
+              "start": 477,
+              "end": 489
+            },
+            "parts": [
+              {
+                "ident": "C",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "5737342623325304043"
+              },
+              {
+                "ident": "p",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "18231757251053373435"
+              },
+              {
+                "ident": "i",
+                "span": {
+                  "source": "15508185773615376835",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "13081347832582266275"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 10,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "A",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Current flowing into the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": true,
+            "stream": false,
+            "quantity": "ElectricCurrent",
+            "type_name": "Modelica.Units.SI.Current"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "C.n.v",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 1,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "6051448600711416507",
+            "start": 112,
+            "end": 134
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "6051448600711416507",
+              "start": 112,
+              "end": 134
+            },
+            "parts": [
+              {
+                "ident": "C",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "5737342623325304043"
+              },
+              {
+                "ident": "n",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "18231737459844065637"
+              },
+              {
+                "ident": "v",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 112,
+                  "end": 134
+                },
+                "subs": [],
+                "def_id": "12446555708620438758"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 11,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "V",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Potential at the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricPotential",
+            "type_name": "Modelica.Units.SI.ElectricPotential"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "C.n.i",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 2,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "6051448600711416507",
+            "start": 477,
+            "end": 489
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "6051448600711416507",
+              "start": 477,
+              "end": 489
+            },
+            "parts": [
+              {
+                "ident": "C",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "5737342623325304043"
+              },
+              {
+                "ident": "n",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "18231737459844065637"
+              },
+              {
+                "ident": "i",
+                "span": {
+                  "source": "6051448600711416507",
+                  "start": 477,
+                  "end": 489
+                },
+                "subs": [],
+                "def_id": "12446585395434400455"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 12,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "A",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Current flowing into the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": true,
+            "stream": false,
+            "quantity": "ElectricCurrent",
+            "type_name": "Modelica.Units.SI.Current"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "C.i",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 2,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 161,
+            "end": 173
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "2769899009535713388",
+              "start": 161,
+              "end": 173
+            },
+            "parts": [
+              {
+                "ident": "C",
+                "span": {
+                  "source": "2769899009535713388",
+                  "start": 161,
+                  "end": 173
+                },
+                "subs": [],
+                "def_id": "5737342623325304043"
+              },
+              {
+                "ident": "i",
+                "span": {
+                  "source": "2769899009535713388",
+                  "start": 161,
+                  "end": 173
+                },
+                "subs": [],
+                "def_id": "1987053334145980754"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 13,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "A",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Current flowing from pin p to pin n",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricCurrent",
+            "type_name": "Modelica.Units.SI.Current"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "C.C",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 3,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "16108588099749691911",
+            "start": 147,
+            "end": 163
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "16108588099749691911",
+              "start": 147,
+              "end": 163
+            },
+            "parts": [
+              {
+                "ident": "C",
+                "span": {
+                  "source": "16108588099749691911",
+                  "start": 147,
+                  "end": 163
+                },
+                "subs": [],
+                "def_id": "5737342623325304043"
+              },
+              {
+                "ident": "C",
+                "span": {
+                  "source": "16108588099749691911",
+                  "start": 147,
+                  "end": 163
+                },
+                "subs": [],
+                "def_id": "1568822025590120833"
+              }
+            ]
+          },
+          "binding": 14,
+          "start": 15,
+          "start_confidence": [
+            {
+              "number": 2,
+              "own_level": 2
+            }
+          ],
+          "fixed": null,
+          "min": 16,
+          "max": null,
+          "nominal": null,
+          "unit": "F",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Capacitance",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "Capacitance",
+            "type_name": "Modelica.Units.SI.Capacitance"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "gnd.p.v",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 1,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "15494091702287859124",
+            "start": 95,
+            "end": 117
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "15494091702287859124",
+              "start": 95,
+              "end": 117
+            },
+            "parts": [
+              {
+                "ident": "gnd",
+                "span": {
+                  "source": "15494091702287859124",
+                  "start": 95,
+                  "end": 117
+                },
+                "subs": [],
+                "def_id": "1485176088543834509"
+              },
+              {
+                "ident": "p",
+                "span": {
+                  "source": "15494091702287859124",
+                  "start": 95,
+                  "end": 117
+                },
+                "subs": [],
+                "def_id": "17111742107458761623"
+              },
+              {
+                "ident": "v",
+                "span": {
+                  "source": "15494091702287859124",
+                  "start": 95,
+                  "end": 117
+                },
+                "subs": [],
+                "def_id": "15232502409637486235"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 17,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "V",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Potential at the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": "ElectricPotential",
+            "type_name": "Modelica.Units.SI.ElectricPotential"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "gnd.p.i",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 2,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "15494091702287859124",
+            "start": 460,
+            "end": 472
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "15494091702287859124",
+              "start": 460,
+              "end": 472
+            },
+            "parts": [
+              {
+                "ident": "gnd",
+                "span": {
+                  "source": "15494091702287859124",
+                  "start": 460,
+                  "end": 472
+                },
+                "subs": [],
+                "def_id": "1485176088543834509"
+              },
+              {
+                "ident": "p",
+                "span": {
+                  "source": "15494091702287859124",
+                  "start": 460,
+                  "end": 472
+                },
+                "subs": [],
+                "def_id": "17111742107458761623"
+              },
+              {
+                "ident": "i",
+                "span": {
+                  "source": "15494091702287859124",
+                  "start": 460,
+                  "end": 472
+                },
+                "subs": [],
+                "def_id": "15232481518916550226"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 18,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": "A",
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "Current flowing into the pin",
+          "enumeration": null,
+          "physical": {
+            "flow": true,
+            "stream": false,
+            "quantity": "ElectricCurrent",
+            "type_name": "Modelica.Units.SI.Current"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      }
+    ],
+    "functions": [],
+    "domains": [],
+    "model_conditionals": [],
+    "expressions": {
+      "model_contexts": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "nodes": [
+        {
+          "literal": {
+            "integer": 5
+          }
+        },
+        {
+          "literal": {
+            "integer": 1
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "integer": 0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.001
+          }
+        },
+        {
+          "literal": {
+            "integer": 1
+          }
+        },
+        {
+          "literal": {
+            "integer": 0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "integer": 0
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 3
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 5
+          }
+        },
+        {
+          "binary": {
+            "operator": "add",
+            "lhs": 20,
+            "rhs": 21
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 19,
+            "rhs": 22
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 6
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 3
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 24,
+            "rhs": 25
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 1
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 2
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 4
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 28,
+            "rhs": 29
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 27,
+            "rhs": 30
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 1
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 0
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 32,
+            "rhs": 33
+          }
+        },
+        {
+          "literal": {
+            "integer": 0
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 9
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 11
+          }
+        },
+        {
+          "binary": {
+            "operator": "add",
+            "lhs": 36,
+            "rhs": 37
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 35,
+            "rhs": 38
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 12
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 9
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 40,
+            "rhs": 41
+          }
+        },
+        {
+          "coordinate": {
+            "state": 7
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 8
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 10
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 44,
+            "rhs": 45
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 43,
+            "rhs": 46
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 12
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 13
+          }
+        },
+        {
+          "coordinate": {
+            "derivative": 7
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 49,
+            "rhs": 50
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 48,
+            "rhs": 51
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 14
+          }
+        },
+        {
+          "literal": {
+            "integer": 0
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 53,
+            "rhs": 54
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 3
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 9
+          }
+        },
+        {
+          "binary": {
+            "operator": "add",
+            "lhs": 56,
+            "rhs": 57
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 5
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 11
+          }
+        },
+        {
+          "binary": {
+            "operator": "add",
+            "lhs": 59,
+            "rhs": 60
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 15
+          }
+        },
+        {
+          "binary": {
+            "operator": "add",
+            "lhs": 61,
+            "rhs": 62
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 2
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 8
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 64,
+            "rhs": 65
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 4
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 10
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 67,
+            "rhs": 68
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 10
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 14
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 70,
+            "rhs": 71
+          }
+        }
+      ],
+      "provenance": [
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 296,
+            "end": 297
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5054978072937110061",
+            "start": 126,
+            "end": 127
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "18390250018824270476",
+            "start": 106,
+            "end": 118
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "15508185773615376835",
+            "start": 112,
+            "end": 134
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "15508185773615376835",
+            "start": 477,
+            "end": 489
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "6051448600711416507",
+            "start": 112,
+            "end": 134
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "6051448600711416507",
+            "start": 477,
+            "end": 489
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "2769899009535713388",
+            "start": 161,
+            "end": 173
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16108588099749691911",
+            "start": 130,
+            "end": 131
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "15508185773615376835",
+            "start": 112,
+            "end": 134
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "15508185773615376835",
+            "start": 477,
+            "end": 489
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "6051448600711416507",
+            "start": 112,
+            "end": 134
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "6051448600711416507",
+            "start": 477,
+            "end": 489
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "2769899009535713388",
+            "start": 161,
+            "end": 173
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 351,
+            "end": 355
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16108588099749691911",
+            "start": 170,
+            "end": 171
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "10365743183662521993",
+            "start": 22432,
+            "end": 22433
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "15494091702287859124",
+            "start": 95,
+            "end": 117
+          }
+        },
+        {
+          "origin": {
+            "generated": "default_start"
+          },
+          "span": {
+            "source": "15494091702287859124",
+            "start": 460,
+            "end": 472
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 224,
+            "end": 225
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 228,
+            "end": 231
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 234,
+            "end": 237
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 228,
+            "end": 237
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 224,
+            "end": 225
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 241,
+            "end": 242
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 245,
+            "end": 248
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 241,
+            "end": 242
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 407,
+            "end": 408
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 411,
+            "end": 414
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 417,
+            "end": 420
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 411,
+            "end": 420
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 407,
+            "end": 408
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5054978072937110061",
+            "start": 257,
+            "end": 258
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5054978072937110061",
+            "start": 261,
+            "end": 262
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "5054978072937110061",
+            "start": 257,
+            "end": 258
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 224,
+            "end": 225
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 228,
+            "end": 231
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 234,
+            "end": 237
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 228,
+            "end": 237
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 224,
+            "end": 225
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 241,
+            "end": 242
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 245,
+            "end": 248
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2769899009535713388",
+            "start": 241,
+            "end": 242
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 407,
+            "end": 408
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 411,
+            "end": 414
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 417,
+            "end": 420
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 411,
+            "end": 420
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "18390250018824270476",
+            "start": 407,
+            "end": 408
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16108588099749691911",
+            "start": 200,
+            "end": 201
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16108588099749691911",
+            "start": 204,
+            "end": 205
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16108588099749691911",
+            "start": 206,
+            "end": 212
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16108588099749691911",
+            "start": 204,
+            "end": 212
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16108588099749691911",
+            "start": 200,
+            "end": 201
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2609301896917617192",
+            "start": 222,
+            "end": 225
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2609301896917617192",
+            "start": 228,
+            "end": 229
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "2609301896917617192",
+            "start": 222,
+            "end": 225
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 424,
+            "end": 427
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 424,
+            "end": 427
+          }
+        },
+        {
+          "origin": {
+            "generated": "flow_balance_equation"
+          },
+          "span": {
+            "source": "16248393023170784400",
+            "start": 424,
+            "end": 427
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": {
+            "generated": "flow_balance_equation"
+          },
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 424,
+            "end": 427
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 424,
+            "end": 427
+          }
+        },
+        {
+          "origin": {
+            "generated": "connection_equation"
+          },
+          "span": {
+            "source": "16248393023170784400",
+            "start": 424,
+            "end": 427
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": {
+            "generated": "connection_equation"
+          },
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        },
+        {
+          "origin": {
+            "generated": "connection_equation"
+          },
+          "span": {
+            "source": "16248393023170784400",
+            "start": 447,
+            "end": 450
+          }
+        }
+      ],
+      "operands": [],
+      "subscripts": []
+    },
+    "continuous_equation_operations": [
+      {
+        "residual": {
+          "residual": 23,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "2769899009535713388",
+              "start": 224,
+              "end": 237
+            }
+          },
+          "occurrence": {
+            "class_equation": {
+              "class": "8652680120593200026",
+              "span": {
+                "source": "2769899009535713388",
+                "start": 224,
+                "end": 237
+              }
+            },
+            "instance": 3,
+            "view": 0
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 26,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "2769899009535713388",
+              "start": 241,
+              "end": 248
+            }
+          },
+          "occurrence": {
+            "class_equation": {
+              "class": "8652680120593200026",
+              "span": {
+                "source": "2769899009535713388",
+                "start": 241,
+                "end": 248
+              }
+            },
+            "instance": 3,
+            "view": 0
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 31,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "18390250018824270476",
+              "start": 407,
+              "end": 420
+            }
+          },
+          "occurrence": {
+            "class_equation": {
+              "class": "5065598991571241482",
+              "span": {
+                "source": "18390250018824270476",
+                "start": 407,
+                "end": 420
+              }
+            },
+            "instance": 3,
+            "view": 0
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 34,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "5054978072937110061",
+              "start": 257,
+              "end": 262
+            }
+          },
+          "occurrence": {
+            "class_equation": {
+              "class": "3048278305924549219",
+              "span": {
+                "source": "5054978072937110061",
+                "start": 257,
+                "end": 262
+              }
+            },
+            "instance": 3,
+            "view": 0
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 39,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "2769899009535713388",
+              "start": 224,
+              "end": 237
+            }
+          },
+          "occurrence": {
+            "class_equation": {
+              "class": "8652680120593200026",
+              "span": {
+                "source": "2769899009535713388",
+                "start": 224,
+                "end": 237
+              }
+            },
+            "instance": 16,
+            "view": 0
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 42,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "2769899009535713388",
+              "start": 241,
+              "end": 248
+            }
+          },
+          "occurrence": {
+            "class_equation": {
+              "class": "8652680120593200026",
+              "span": {
+                "source": "2769899009535713388",
+                "start": 241,
+                "end": 248
+              }
+            },
+            "instance": 16,
+            "view": 0
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 47,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "18390250018824270476",
+              "start": 407,
+              "end": 420
+            }
+          },
+          "occurrence": {
+            "class_equation": {
+              "class": "5065598991571241482",
+              "span": {
+                "source": "18390250018824270476",
+                "start": 407,
+                "end": 420
+              }
+            },
+            "instance": 16,
+            "view": 0
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 52,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "16108588099749691911",
+              "start": 200,
+              "end": 212
+            }
+          },
+          "occurrence": {
+            "class_equation": {
+              "class": "6249976841503314417",
+              "span": {
+                "source": "16108588099749691911",
+                "start": 200,
+                "end": 212
+              }
+            },
+            "instance": 16,
+            "view": 0
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 55,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "2609301896917617192",
+              "start": 222,
+              "end": 229
+            }
+          },
+          "occurrence": {
+            "class_equation": {
+              "class": "14349227981398182180",
+              "span": {
+                "source": "2609301896917617192",
+                "start": 222,
+                "end": 229
+              }
+            },
+            "instance": 29,
+            "view": 0
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 58,
+          "provenance": {
+            "origin": {
+              "generated": "flow_balance_equation"
+            },
+            "span": {
+              "source": "16248393023170784400",
+              "start": 424,
+              "end": 427
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 63,
+          "provenance": {
+            "origin": {
+              "generated": "flow_balance_equation"
+            },
+            "span": {
+              "source": "16248393023170784400",
+              "start": 447,
+              "end": 450
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 66,
+          "provenance": {
+            "origin": {
+              "generated": "connection_equation"
+            },
+            "span": {
+              "source": "16248393023170784400",
+              "start": 424,
+              "end": 427
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 69,
+          "provenance": {
+            "origin": {
+              "generated": "connection_equation"
+            },
+            "span": {
+              "source": "16248393023170784400",
+              "start": 447,
+              "end": 450
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 72,
+          "provenance": {
+            "origin": {
+              "generated": "connection_equation"
+            },
+            "span": {
+              "source": "16248393023170784400",
+              "start": 447,
+              "end": 450
+            }
+          }
+        }
+      }
+    ],
+    "initialization_equation_operations": [],
+    "initial_discrete_values": [],
+    "initial_parameter_values": [],
+    "discrete_real_equations": [],
+    "discrete_value_owners": [],
+    "model_event_transactions": [],
+    "relations": [],
+    "conditions": [],
+    "roots": [],
+    "structured_roots": [],
+    "time_events": [],
+    "event_actions": [],
+    "clocks": [],
+    "clock_ownerships": [],
+    "previous_values": [],
+    "terminals": [],
+    "delays": []
+  },
+  "partial_root": null
+}

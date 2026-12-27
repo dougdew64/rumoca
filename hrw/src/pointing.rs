@@ -59,7 +59,7 @@ pub enum PointOrigin {
     /// true. Reading `.mo` text is also the one case where the origin alone is enough — the
     /// text *is* the source.
     SpecimenSource,
-    /// The specimen's purpose note, `docs/specimen-notebook/<model>/purpose.md`.
+    /// The specimen's purpose note, `docs/test-model-notebook/<model>/purpose.md`.
     ///
     /// **No file either, and this one is a deliberate restraint.** The path is derivable from
     /// the `model` the capture already carries, but nothing here verifies the text is in it.

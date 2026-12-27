@@ -11,10 +11,10 @@
 //! # Why this exists when `gen_trace` already writes stage IR
 //!
 //! `gen_trace` is **corpus-bound by construction**: it builds its path as
-//! `specimens/<Name>.mo` and writes into `docs/specimen-notebook/<Model>/trace/`. That is
+//! `test-models/<Name>.mo` and writes into `docs/test-model-notebook/<Model>/trace/`. That is
 //! correct for what it is — the durable, committed, regenerable record — and it means it
 //! cannot look at anything else. **Every model that did the diagnostic work of 2026-09 was
-//! outside `specimens/`**: `BareRc`, `ConnRc`, `RcStartProbe`, `RcFixedProbe`, `ThrownBall`.
+//! outside `test-models/`**: `BareRc`, `ConnRc`, `RcStartProbe`, `RcFixedProbe`, `ThrownBall`.
 //!
 //! So the division is:
 //!

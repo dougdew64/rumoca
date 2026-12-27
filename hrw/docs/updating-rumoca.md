@@ -349,7 +349,7 @@ fix the tab before closing the rebase**, and give the fix a test that reaches th
   company. A committed trace is one sample of a function whose hidden argument is the session, and
   `gen_trace` runs one process per specimen — so what is committed is the **virgin-session** value.
 - **"Nothing else depends on it" was FALSE, and it made this step look optional** *(corrected
-  2026-09-04)*. Several source files read `docs/specimen-notebook/`. Two matter here:
+  2026-09-04)*. Several source files read `docs/test-model-notebook/`. Two matter here:
   - `the_committed_notebook_matches_what_the_pipeline_produces_now` — a gate, and the only thing
     that catches trace *contents* drifting. The committed traces were stale for **25 days** before
     it existed.
@@ -430,7 +430,7 @@ This step refreshed `docs/compiler-phases/`, Claude's reference on the phases, d
 reference. The step number is kept so the others do not move.
 
 ## 8. Smoke-test the app
-- `cd hrw/gpui && cargo run -- ../specimens/<Model>.mo` (the window is its own workspace; see
+- `cd hrw/gpui && cargo run -- ../test-models/<Model>.mo` (the window is its own workspace; see
   the note on commands at the end); load a specimen; confirm each stage renders, and the bridge capture / field-help
   tooltips / "Go to" navigation / debugger arming still work.
 - **Compare the tabs with each other, specimen by specimen. The rebase is not closed while two tabs
@@ -485,16 +485,16 @@ cargo test -p hrw --lib --features notebook-check -- --test-threads=1 the_commit
 ```
 
 **Then the oracle**, which is the strongest single statement this project can make about a release:
-System Modeler over every specimen. **The count is whatever `hrw/specimens/*.mo` holds** — the
+System Modeler over every specimen. **The count is whatever `hrw/test-models/*.mo` holds** — the
 `ls` below is the definition, so nothing here spells a number.
 
 ```bash
-ls hrw/specimens/*.mo > /tmp/specimens.txt
+ls hrw/test-models/*.mo > /tmp/specimens.txt
 "/c/Program Files/Wolfram Research/WolframScript/wolframscript" \
   -script hrw/scripts/oracle.wls \
   -models /tmp/specimens.txt \
   -out "$TEMP/oracle-specimens.csv" \
-  -kinds hrw/docs/reports/specimen-fidelity-report.csv \
+  -kinds hrw/docs/reports/test-model-fidelity-report.csv \
   -timeout 90
 ```
 
@@ -503,10 +503,10 @@ that is not long.
 
 **Point `-out` at the committed report to top it up instead.** The resume reads the output back and
 skips any `name` already present, so pointing it at
-`hrw/docs/reports/specimen-oracle-report.csv` adjudicates **only the specimens added since the last
+`hrw/docs/reports/test-model-oracle-report.csv` adjudicates **only the specimens added since the last
 sweep** and leaves the rest untouched. That is how `ArrayFamily` was adjudicated on 2026-11-06 for
 a few seconds of System Modeler time rather than a full re-run — and it is the step that keeps a
-**new specimen** from sitting in the corpus un-adjudicated, which `specimen-oracle-report.csv`
+**new specimen** from sitting in the corpus un-adjudicated, which `test-model-oracle-report.csv`
 cannot itself detect, since a missing row and a specimen that was never authored look identical.
 
 **Use the script, NOT the Wolfram MCP server.** This step read *"through the Wolfram MCP server …
@@ -527,7 +527,7 @@ the diagnosis Rumoca gave it.
 
 **A mismatch is not yet a finding.** [`reports.md`](reports.md) requires fidelity green for the
 model first, or the mismatch may be the instrument lying rather than the compiler erring — which
-means a specimen the oracle disagrees about needs a row in `specimen-fidelity-report.csv`, i.e. a
+means a specimen the oracle disagrees about needs a row in `test-model-fidelity-report.csv`, i.e. a
 place in `fidelity::MODELS`.
 
 **Announce the cost before starting.** These are hours, not minutes, and

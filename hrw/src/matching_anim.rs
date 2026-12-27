@@ -1079,7 +1079,7 @@ mod tests {
         // `SingleInertia` is MSL-free, so no library roots are loaded and this
         // stays out of the slow lane.
         let specimen =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/SingleInertia.mo");
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/SingleInertia.mo");
         let compiled =
             crate::worker::compile_specimen(&specimen, Vec::new()).expect("SingleInertia compiles");
         let crate::worker::FromWorker::Compiled {

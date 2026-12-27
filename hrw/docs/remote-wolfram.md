@@ -13,7 +13,7 @@ never calls Wolfram. Two things do, and both are Claude's:
 - **The Wolfram MCP tools** in the conversation (`WolframLanguageEvaluator` and friends), which
   run `SystemModelSimulate`, evaluate Wolfram Language and read notebooks.
 - **`scripts/oracle.wls`**, run with `wolframscript` — the System Modeler verdict on each
-  specimen (`docs/reports/specimen-oracle-report.csv`). It needs `--` before its own flags.
+  specimen (`docs/reports/test-model-oracle-report.csv`). It needs `--` before its own flags.
 
 So the question is only whether **Claude Code on the XPS** can reach a Wolfram kernel on the main
 machine.

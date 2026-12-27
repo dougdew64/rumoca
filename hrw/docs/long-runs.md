@@ -489,12 +489,12 @@ and a ceiling above what the machine has free can never fire.
 ## The oracle run — System Modeler's verdict, and Claude runs it himself
 
 ```bash
-ls hrw/specimens/*.mo > /tmp/specimens.txt
+ls hrw/test-models/*.mo > /tmp/specimens.txt
 "/c/Program Files/Wolfram Research/WolframScript/wolframscript" \
   -script hrw/scripts/oracle.wls \
   -models /tmp/specimens.txt \
   -out "$TEMP/oracle-specimens.csv" \
-  -kinds hrw/docs/reports/specimen-fidelity-report.csv \
+  -kinds hrw/docs/reports/test-model-fidelity-report.csv \
   -timeout 90
 ```
 
@@ -595,7 +595,7 @@ forced — the likeliest accident is promoting a partial re-run over a complete 
 
 | File | Scope | Committed? |
 |---|---|---|
-| `docs/reports/specimen-fidelity-report.csv` | 10 curated specimens, written by the pre-commit **test** | yes, and it churns |
+| `docs/reports/test-model-fidelity-report.csv` | 10 curated specimens, written by the pre-commit **test** | yes, and it churns |
 | `docs/reports/msl-fidelity-report.csv` | the **full MSL corpus** — the artifact | yes, deliberately |
 | `C:/Users/dougd/rumoca-runs/*` | in-progress and historical run output | no — durable working area |
 
@@ -626,7 +626,7 @@ project acquires a false sense of coverage.
 | Does the window show what HRW computed, where it should? | the window's tests (elements found by name and clicked) | Claude | `gpui/tests/window.rs` |
 | **Does the rendered UI look right?** | a picture (`shot`), then Doug's eyes | Claude looks; **only Doug confirms** | `gpui/examples/shot.rs` |
 | **Does HRW tell the truth about Rumoca?** | F1-F9 fidelity checks | Claude | `src/fidelity.rs`, `src/worker.rs` |
-| **Does Rumoca tell the truth about Modelica?** | the oracle (System Modeler) | Doug's tools (Windows) | `scripts/oracle.wls`, `docs/reports/specimen-oracle-report.csv` |
+| **Does Rumoca tell the truth about Modelica?** | the oracle (System Modeler) | Doug's tools (Windows) | `scripts/oracle.wls`, `docs/reports/test-model-oracle-report.csv` |
 | How much of Modelica does Rumoca handle? | the MSL survey | Claude | `tools/survey_msl.rs` |
 | Do the docs still point at real code? | citation checker, provenance tags | Claude | `src/doc_citations.rs` |
 

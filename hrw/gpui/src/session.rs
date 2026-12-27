@@ -48,7 +48,7 @@ impl Asked {
 }
 
 /// A file's path as one absolute path with no `.` or `..` in it, so that a path typed on
-/// the command line (`../specimens/X.mo`) equals the one a link finds for the same file.
+/// the command line (`../test-models/X.mo`) equals the one a link finds for the same file.
 /// Two spellings of one file would count as two models, and a link to the model on
 /// screen would compile it again.
 ///

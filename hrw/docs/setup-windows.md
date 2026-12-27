@@ -141,7 +141,7 @@ folder, so **run cargo from inside `hrw/gpui`**:
 
 ```powershell
 cd hrw\gpui
-cargo run -- ..\specimens\CartesianPendulum.mo   # or `cargo run` and open a model from the window
+cargo run -- ..\test-models\CartesianPendulum.mo   # or `cargo run` and open a model from the window
 ```
 
 **Not yet tried on Windows** (written from Linux, 2026-12-11). If GPUI needs anything more on

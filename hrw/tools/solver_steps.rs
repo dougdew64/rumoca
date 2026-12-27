@@ -34,7 +34,7 @@
 //! ```
 //!
 //! `t_end` defaults to the same value the committed notebook traces use, so the output
-//! lines up with `docs/specimen-notebook/<Model>/trace/` unless you ask otherwise. A
+//! lines up with `docs/test-model-notebook/<Model>/trace/` unless you ask otherwise. A
 //! lecture that measured a different horizon must say so, and Lecture 1 does.
 
 use std::path::PathBuf;
@@ -71,7 +71,7 @@ fn main() {
     // that are not in the corpus, and §4's tolerance table is produced by exactly that:
     // four copies of `SingleInertia`, each with one `annotation(experiment(...))` line
     // added. Without this the only way to re-measure that table at a rebase is to drop
-    // four files into `specimens/`, which would then need removing again before the
+    // four files into `test-models/`, which would then need removing again before the
     // corpus baseline test could pass.
     let (specimen, model) = if model.ends_with(".mo") {
         let path = PathBuf::from(&model);
@@ -83,7 +83,7 @@ fn main() {
         (path, stem)
     } else {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("specimens")
+            .join("test-models")
             .join(format!("{model}.mo"));
         (path, model)
     };

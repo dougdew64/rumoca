@@ -624,7 +624,7 @@ accumulate; the eventual home is probably not an appendix per lecture.)*
 Every corpus specimen has its whole pipeline frozen on disk:
 
 ```
-docs/specimen-notebook/SingleInertia/trace/*.json
+docs/test-model-notebook/SingleInertia/trace/*.json
 ```
 
 One file per stage — `dae.json`, `structural.json`, `solve_lowering.json`, and the rest. They are

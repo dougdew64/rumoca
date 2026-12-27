@@ -1,0 +1,61 @@
+{
+  "model": "OverInitRc",
+  "specimen": "test-models/OverInitRc.mo",
+  "specimen_fnv1a": "08e4ea0deefc0375",
+  "rumoca_rev": "ee6089e2d",
+  "rumoca_version": "0.11.1",
+  "stages": {
+    "parse": {
+      "has_ir": true,
+      "note": null
+    },
+    "resolve": {
+      "has_ir": true,
+      "note": null
+    },
+    "instantiate": {
+      "has_ir": true,
+      "note": null
+    },
+    "typecheck": {
+      "has_ir": true,
+      "note": null
+    },
+    "flatten": {
+      "has_ir": true,
+      "note": null
+    },
+    "dae": {
+      "has_ir": true,
+      "note": "1 state(s), 22 algebraic(s), 23 continuous equation(s)"
+    },
+    "simplify": {
+      "has_ir": true,
+      "note": "2 of 4 transform(s) changed the system"
+    },
+    "structural": {
+      "has_ir": true,
+      "note": null
+    },
+    "index_reduction": {
+      "has_ir": true,
+      "note": "already index-1; no manifold: StateSelect preferences decided — integrates 1 state coordinate(s)"
+    },
+    "initialization": {
+      "has_ir": true,
+      "note": "2 initialization row(s), 1 surplus check(s)"
+    },
+    "events": {
+      "has_ir": true,
+      "note": null
+    },
+    "solve_lowering": {
+      "has_ir": true,
+      "note": null
+    }
+  },
+  "simulation": {
+    "simulated": false,
+    "error": "simulation failed: solve-IR evaluation failed: initial variable projection did not satisfy the complete residual system: max selected residual row=1 original_row=1 owner=surplus-check(every coordinate this row reads is determined elsewhere, so the row is an MLS 3.6 §8.6 consistency check the model does not satisfy) value=5.000000e1 norm=5.000000e1"
+  }
+}

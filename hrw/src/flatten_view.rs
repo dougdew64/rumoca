@@ -1002,7 +1002,7 @@ mod tests {
     /// source panel the window draws.
     #[test]
     fn the_pages_colour_as_hrws_source_pane_does() {
-        let text = include_str!("../specimens/Drivetrain.mo");
+        let text = include_str!("../test-models/Drivetrain.mo");
         let tree = rumoca_phase_parse::parse_to_ast(text, "Drivetrain.mo").expect("parses");
         let view = build(
             &json!({ "equations": [] }),

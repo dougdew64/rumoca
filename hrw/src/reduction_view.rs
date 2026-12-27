@@ -994,7 +994,7 @@ mod tests {
     /// one lowered, and the tab would be telling a story about another run.
     #[test]
     fn the_selection_names_exactly_what_lowering_integrates() {
-        let dir = std::path::Path::new(crate::manifest_path!("docs", "specimen-notebook"));
+        let dir = std::path::Path::new(crate::manifest_path!("docs", "test-model-notebook"));
         let read = |model: &str, stage: &str| -> Option<serde_json::Value> {
             let text = std::fs::read_to_string(dir.join(model).join("trace").join(stage)).ok()?;
             serde_json::from_str(&text).ok()

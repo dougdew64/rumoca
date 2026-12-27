@@ -460,7 +460,7 @@ mod tests {
     /// The page data carries the source it was given and one entry per compile stage.
     #[test]
     fn a_compile_becomes_the_page_it_shows() {
-        let file = crate::manifest_path!("specimens", "BouncingBall.mo");
+        let file = crate::manifest_path!("test-models", "BouncingBall.mo");
         let message = crate::worker::compile_specimen(std::path::Path::new(file), Vec::new())
             .expect("no libraries to load");
         let compiled = Compiled::from_message(message)
@@ -482,7 +482,7 @@ mod tests {
     /// span resolved against the wrong text, names no line.
     #[test]
     fn the_page_names_the_root_each_event_crossed() {
-        let file = std::path::Path::new(crate::manifest_path!("specimens", "BouncingBall.mo"));
+        let file = std::path::Path::new(crate::manifest_path!("test-models", "BouncingBall.mo"));
         let message = crate::worker::compile_specimen(file, Vec::new()).expect("a compile");
         let compiled = Compiled::from_message(message)
             .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));
@@ -537,7 +537,7 @@ mod tests {
     /// own stop time.
     #[test]
     fn the_worked_example_walk_checks_against_a_real_run() {
-        let file = std::path::Path::new(crate::manifest_path!("specimens", "BouncingBall.mo"));
+        let file = std::path::Path::new(crate::manifest_path!("test-models", "BouncingBall.mo"));
         let message = crate::worker::compile_specimen(file, Vec::new()).expect("a compile");
         let compiled = Compiled::from_message(message)
             .unwrap_or_else(|_| panic!("compile_specimen answers with a compile"));

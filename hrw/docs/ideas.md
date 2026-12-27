@@ -881,7 +881,7 @@ sim["C.v"] /@ {0., 0.1, 1.}                     (* a function of time, sample it
 **It resolves the MSL.** `RcCircuit`, `RcStartProbe` and `CompliantDrive` — the last using
 `Rotational.Components.{Inertia, SpringDamper, IdealGear}` and `Electrical.Analog.*` — all
 imported and simulated with no library setup. Scratch specimens under
-`.hrw-bridge/specimens/` work, so a question can be answered on a model written minutes ago.
+`.hrw-bridge/scratch-models/` work, so a question can be answered on a model written minutes ago.
 
 **Useful queries beyond a trajectory:** `sim[{"VariableNames", "C.*"}]`,
 `model["InitialValues"]`, `model["SystemEquations"]`, and
@@ -982,7 +982,7 @@ non-trivial before concluding anything is broken.
 after four wrong attempts).**
 
 ```wolfram
-Import["C:\...\hrw\specimens\IncompatibleConnect.mo"]  (* -> SystemModel["IncompatibleConnect", True] *)
+Import["C:\...\hrw\test-models\IncompatibleConnect.mo"]  (* -> SystemModel["IncompatibleConnect", True] *)
 SystemModelSimulate["IncompatibleConnect", {0, 1}]
 (* Head is SystemModelSimulationData -> accepted.
    Head stays SystemModelSimulate + a ::bld message -> rejected, and the
@@ -1519,7 +1519,7 @@ independently, or its failures are always reported by a neighbour.
    lands where predicted.** Silently retrying converts findings into wasted effort.
 
 2. **Failure specimens are corpus liabilities and need marking.** A deliberately broken
-   model in `specimens/` invites a future session to "fix" it, and breaks any
+   model in `test-models/` invites a future session to "fix" it, and breaks any
    "everything compiles" expectation. They belong in the **curated** set (they are
    durable and deliberate, not scratch — see #42's split), but each needs its
    `purpose.md` and its `// purpose:` line to say **DO NOT FIX** and name the phase it
@@ -1660,8 +1660,8 @@ which `WorkerState::compile_model_by_name` now makes possible.
 
 One list widget, three sources:
 
-1. `specimens/` — curated, minimal, some deliberately failing
-2. `.hrw-bridge/specimens/` — Claude's scratch probes, ephemeral by construction
+1. `test-models/` — curated, minimal, some deliberately failing
+2. `.hrw-bridge/scratch-models/` — Claude's scratch probes, ephemeral by construction
 3. **the survey — 2,626 MSL models**, filterable by shape
 
 ~~Worth building the filter *before* deciding the two modes should merge: the merge may turn
@@ -3118,7 +3118,7 @@ a walk are private (the personal-information question of 2026-12-23).
 
 **Agreed 2026-12-23, after looking at HCF's repository:** HCF stays its own public repository (its
 600 MB of audio and sources, its publishing and its no-private-content rule rule out merging it
-here, and copying its models into `specimens/` would fork them), and HRW reads it in place, as a
+here, and copying its models into `test-models/` would fork them), and HRW reads it in place, as a
 first-class project. **Doug: HCF is also the template for a future project, HMS ("How the
 Manhattan Project Succeeded").** So HRW's link is to a *kind* of project, not to HCF: a project
 describes itself in one small manifest at its root (where its models, chapters and sources are,
@@ -3459,7 +3459,7 @@ each keeps one line saying what it was and where it landed; the reasoning is in 
 | **#77** | A live lab needs three panes | obsolete 2026-12-23 | lab mode and egui both gone |
 | **#79** | `LoopWithInertia` as the tearing lab's final act | obsolete 2026-12-23 | labs retired |
 | **#80** | The divider jumps when the window is maximised | obsolete 2026-12-23 | an egui defect |
-| **#81** | A pendulum specimen for index reduction | delivered | `specimens/CartesianPendulum.mo`; Rumoca reduces it since v0.10.4 |
+| **#81** | A pendulum specimen for index reduction | delivered | `test-models/CartesianPendulum.mo`; Rumoca reduces it since v0.10.4 |
 | **#83** | Implement general Pantelides for Rumoca | 2026-11-04 | closed by upstream: v0.10.4 reduces the pendulum and the ladder is green (`pantelides_ladder.rs`) |
 | **#91** | Widen the capture suite | obsolete 2026-12-23 | `capture_suite.rs` went with egui; `gpui/examples/shot.rs` replaces it |
 | **#92** | Resolving "this" | 2026-11-07 | the Question Bar (`gpui/src/window/question.rs`, `question.json`); Doug removed "this" resolution — do not resume as design |

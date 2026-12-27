@@ -63,7 +63,7 @@ fn show_walk_column(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) {
 }
 
 fn specimen(model: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../specimens/{model}.mo"))
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../test-models/{model}.mo"))
 }
 
 /// Rumoca needs a deep stack, as HRW's worker gives it.
@@ -3468,7 +3468,7 @@ fn a_stops_story_is_drawn_above_rumocas_account() {
             "stops": [
                 { "stage": "flatten", "path": ["variables", "h"],
                   "story": { "text": "The ball is a **height** above a floor.",
-                             "from": ["specimens/BouncingBall.mo", "a textbook, p. 1"] },
+                             "from": ["test-models/BouncingBall.mo", "a textbook, p. 1"] },
                   "text": "Rumoca keeps h as a variable." },
                 { "stage": "flatten", "path": ["variables", "v"], "text": "And v." },
             ],

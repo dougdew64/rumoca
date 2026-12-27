@@ -1,0 +1,1357 @@
+{
+  "schema_version": 59,
+  "source_map": {
+    "hrw_note": "Published by HRW, not by Rumoca's Serialize. Rumoca's node carries every registered file's full text; this one carries the id-to-file index for the files this DAE's spans name, and no text. Names are workspace-relative, so source_id_for_name(file) does NOT equal source_id the way Rumoca's own node requires (SPEC_0029 §3a) — resolve a span by its source_id, never by re-deriving one from the name.",
+    "registered_files": 2586,
+    "files": [
+      {
+        "source_id": "14621390840147601926",
+        "file": "hrw/test-models/CartesianPendulum.mo",
+        "content_bytes": 772
+      }
+    ]
+  },
+  "storage": {
+    "predefined_string_declaration": "6539946174086453837",
+    "value_types": [
+      {
+        "scalar": "real",
+        "dimensions": [],
+        "record_name": null,
+        "record_fields": []
+      },
+      {
+        "scalar": "integer",
+        "dimensions": [],
+        "record_name": null,
+        "record_fields": []
+      }
+    ],
+    "flat_type_ids": [
+      8,
+      null
+    ],
+    "value_type_provenance": [
+      {
+        "origin": "source",
+        "span": {
+          "source": "14621390840147601926",
+          "start": 249,
+          "end": 255
+        }
+      },
+      {
+        "origin": "source",
+        "span": {
+          "source": "14621390840147601926",
+          "start": 730,
+          "end": 731
+        }
+      }
+    ],
+    "variables": [
+      {
+        "name": "L",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 249,
+            "end": 255
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "14621390840147601926",
+              "start": 249,
+              "end": 255
+            },
+            "parts": [
+              {
+                "ident": "L",
+                "span": {
+                  "source": "14621390840147601926",
+                  "start": 249,
+                  "end": 255
+                },
+                "subs": [],
+                "def_id": "5049938386396198196"
+              }
+            ]
+          },
+          "binding": 0,
+          "start": 1,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "rod length",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "m",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 288,
+            "end": 294
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "14621390840147601926",
+              "start": 288,
+              "end": 294
+            },
+            "parts": [
+              {
+                "ident": "m",
+                "span": {
+                  "source": "14621390840147601926",
+                  "start": 288,
+                  "end": 294
+                },
+                "subs": [],
+                "def_id": "5049904301535723655"
+              }
+            ]
+          },
+          "binding": 2,
+          "start": 3,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "point mass",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "g",
+        "role": "parameter",
+        "variability": "parameter",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 327,
+            "end": 333
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "14621390840147601926",
+              "start": 327,
+              "end": 333
+            },
+            "parts": [
+              {
+                "ident": "g",
+                "span": {
+                  "source": "14621390840147601926",
+                  "start": 327,
+                  "end": 333
+                },
+                "subs": [],
+                "def_id": "5049897704465954389"
+              }
+            ]
+          },
+          "binding": 4,
+          "start": 5,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "gravitational acceleration",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "parameter",
+          "declared_causality": "none",
+          "is_tunable": true,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "x",
+        "role": "state",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 373,
+            "end": 379
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "14621390840147601926",
+              "start": 373,
+              "end": 379
+            },
+            "parts": [
+              {
+                "ident": "x",
+                "span": {
+                  "source": "14621390840147601926",
+                  "start": 373,
+                  "end": 379
+                },
+                "subs": [],
+                "def_id": "5049881211791531224"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 6,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "horizontal position",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "y",
+        "role": "state",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 418,
+            "end": 424
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "14621390840147601926",
+              "start": 418,
+              "end": 424
+            },
+            "parts": [
+              {
+                "ident": "y",
+                "span": {
+                  "source": "14621390840147601926",
+                  "start": 418,
+                  "end": 424
+                },
+                "subs": [],
+                "def_id": "5049882311303159435"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 7,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "vertical position",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "vx",
+        "role": "state",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 461,
+            "end": 468
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "14621390840147601926",
+              "start": 461,
+              "end": 468
+            },
+            "parts": [
+              {
+                "ident": "vx",
+                "span": {
+                  "source": "14621390840147601926",
+                  "start": 461,
+                  "end": 468
+                },
+                "subs": [],
+                "def_id": "15430974903107505150"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 8,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "horizontal velocity",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "vy",
+        "role": "state",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 507,
+            "end": 514
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "14621390840147601926",
+              "start": 507,
+              "end": 514
+            },
+            "parts": [
+              {
+                "ident": "vy",
+                "span": {
+                  "source": "14621390840147601926",
+                  "start": 507,
+                  "end": 514
+                },
+                "subs": [],
+                "def_id": "15430976002619133361"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 9,
+          "start_confidence": [
+            {
+              "number": 1,
+              "own_level": 1
+            }
+          ],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "vertical velocity",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      },
+      {
+        "name": "lambda",
+        "role": "algebraic",
+        "variability": "continuous",
+        "value_type": 0,
+        "declaration": {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 551,
+            "end": 562
+          }
+        },
+        "attributes": {
+          "component_ref": {
+            "local": false,
+            "span": {
+              "source": "14621390840147601926",
+              "start": 551,
+              "end": 562
+            },
+            "parts": [
+              {
+                "ident": "lambda",
+                "span": {
+                  "source": "14621390840147601926",
+                  "start": 551,
+                  "end": 562
+                },
+                "subs": [],
+                "def_id": "15270441895565721755"
+              }
+            ]
+          },
+          "binding": null,
+          "start": 10,
+          "start_confidence": [],
+          "fixed": null,
+          "min": null,
+          "max": null,
+          "nominal": null,
+          "unit": null,
+          "display_unit": null,
+          "state_select": "Default",
+          "description": "rod tension per unit length — the constraint force",
+          "enumeration": null,
+          "physical": {
+            "flow": false,
+            "stream": false,
+            "quantity": null,
+            "type_name": "Real"
+          },
+          "causality": "local",
+          "declared_causality": "none",
+          "is_tunable": false,
+          "is_held": false,
+          "evaluable": false,
+          "origin": "source"
+        }
+      }
+    ],
+    "functions": [],
+    "domains": [],
+    "model_conditionals": [],
+    "expressions": {
+      "model_contexts": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "nodes": [
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 9.81
+          }
+        },
+        {
+          "literal": {
+            "real": 9.81
+          }
+        },
+        {
+          "literal": {
+            "real": 1.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "literal": {
+            "real": 0.0
+          }
+        },
+        {
+          "coordinate": {
+            "derivative": 3
+          }
+        },
+        {
+          "coordinate": {
+            "state": 5
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 11,
+            "rhs": 12
+          }
+        },
+        {
+          "coordinate": {
+            "derivative": 4
+          }
+        },
+        {
+          "coordinate": {
+            "state": 6
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 14,
+            "rhs": 15
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 1
+          }
+        },
+        {
+          "coordinate": {
+            "derivative": 5
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 17,
+            "rhs": 18
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 7
+          }
+        },
+        {
+          "coordinate": {
+            "state": 3
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 20,
+            "rhs": 21
+          }
+        },
+        {
+          "unary": {
+            "operator": "negate",
+            "operand": 22
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 19,
+            "rhs": 23
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 1
+          }
+        },
+        {
+          "coordinate": {
+            "derivative": 6
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 25,
+            "rhs": 26
+          }
+        },
+        {
+          "coordinate": {
+            "algebraic": 7
+          }
+        },
+        {
+          "coordinate": {
+            "state": 4
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 28,
+            "rhs": 29
+          }
+        },
+        {
+          "unary": {
+            "operator": "negate",
+            "operand": 30
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 1
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 2
+          }
+        },
+        {
+          "binary": {
+            "operator": "multiply",
+            "lhs": 32,
+            "rhs": 33
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 31,
+            "rhs": 34
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 27,
+            "rhs": 35
+          }
+        },
+        {
+          "coordinate": {
+            "state": 3
+          }
+        },
+        {
+          "literal": {
+            "integer": 2
+          }
+        },
+        {
+          "binary": {
+            "operator": "power",
+            "lhs": 37,
+            "rhs": 38
+          }
+        },
+        {
+          "coordinate": {
+            "state": 4
+          }
+        },
+        {
+          "literal": {
+            "integer": 2
+          }
+        },
+        {
+          "binary": {
+            "operator": "power",
+            "lhs": 40,
+            "rhs": 41
+          }
+        },
+        {
+          "binary": {
+            "operator": "add",
+            "lhs": 39,
+            "rhs": 42
+          }
+        },
+        {
+          "coordinate": {
+            "parameter": 0
+          }
+        },
+        {
+          "literal": {
+            "integer": 2
+          }
+        },
+        {
+          "binary": {
+            "operator": "power",
+            "lhs": 44,
+            "rhs": 45
+          }
+        },
+        {
+          "binary": {
+            "operator": "subtract",
+            "lhs": 43,
+            "rhs": 46
+          }
+        }
+      ],
+      "provenance": [
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 258,
+            "end": 261
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 258,
+            "end": 261
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 297,
+            "end": 300
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 297,
+            "end": 300
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 336,
+            "end": 340
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 336,
+            "end": 340
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 388,
+            "end": 391
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 433,
+            "end": 436
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 477,
+            "end": 480
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 523,
+            "end": 526
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 551,
+            "end": 562
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 630,
+            "end": 636
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 639,
+            "end": 641
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 630,
+            "end": 636
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 645,
+            "end": 651
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 654,
+            "end": 656
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 645,
+            "end": 651
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 660,
+            "end": 661
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 664,
+            "end": 671
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 660,
+            "end": 671
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 675,
+            "end": 681
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 684,
+            "end": 685
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 675,
+            "end": 685
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 674,
+            "end": 685
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 660,
+            "end": 671
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 689,
+            "end": 690
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 693,
+            "end": 700
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 689,
+            "end": 700
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 704,
+            "end": 710
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 713,
+            "end": 714
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 704,
+            "end": 714
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 703,
+            "end": 714
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 717,
+            "end": 718
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 721,
+            "end": 722
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 717,
+            "end": 722
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 703,
+            "end": 722
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 689,
+            "end": 700
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 726,
+            "end": 727
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 730,
+            "end": 731
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 726,
+            "end": 731
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 734,
+            "end": 735
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 738,
+            "end": 739
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 734,
+            "end": 739
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 726,
+            "end": 739
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 742,
+            "end": 743
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 746,
+            "end": 747
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 742,
+            "end": 747
+          }
+        },
+        {
+          "origin": "source",
+          "span": {
+            "source": "14621390840147601926",
+            "start": 726,
+            "end": 739
+          }
+        }
+      ],
+      "operands": [],
+      "subscripts": []
+    },
+    "continuous_equation_operations": [
+      {
+        "residual": {
+          "residual": 13,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "14621390840147601926",
+              "start": 630,
+              "end": 641
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 16,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "14621390840147601926",
+              "start": 645,
+              "end": 656
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 24,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "14621390840147601926",
+              "start": 660,
+              "end": 685
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 36,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "14621390840147601926",
+              "start": 689,
+              "end": 722
+            }
+          }
+        }
+      },
+      {
+        "residual": {
+          "residual": 47,
+          "provenance": {
+            "origin": "source",
+            "span": {
+              "source": "14621390840147601926",
+              "start": 726,
+              "end": 747
+            }
+          }
+        }
+      }
+    ],
+    "initialization_equation_operations": [],
+    "initial_discrete_values": [],
+    "initial_parameter_values": [],
+    "discrete_real_equations": [],
+    "discrete_value_owners": [],
+    "model_event_transactions": [],
+    "relations": [],
+    "conditions": [],
+    "roots": [],
+    "structured_roots": [],
+    "time_events": [],
+    "event_actions": [],
+    "clocks": [],
+    "clock_ownerships": [],
+    "previous_values": [],
+    "terminals": [],
+    "delays": []
+  },
+  "partial_root": null
+}

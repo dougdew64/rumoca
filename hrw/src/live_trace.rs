@@ -453,7 +453,7 @@ mod tests {
     #[test]
     fn a_live_session_runs_the_real_analysis_and_delivers_its_steps() {
         let specimen =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/SingleInertia.mo");
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/SingleInertia.mo");
         let Ok(crate::worker::FromWorker::Compiled { dae: Some(dae), .. }) =
             crate::worker::compile_specimen(&specimen, Vec::new())
         else {

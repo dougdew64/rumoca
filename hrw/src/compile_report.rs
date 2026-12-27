@@ -4146,7 +4146,7 @@ pub(crate) mod tests {
         ignore = "compile-heavy; run with --features slow-tests"
     )]
     fn a_specimen_report_holds_the_real_compile() {
-        let specimen = PathBuf::from(crate::manifest_path!("specimens", "RcCircuit.mo"));
+        let specimen = PathBuf::from(crate::manifest_path!("test-models", "RcCircuit.mo"));
         let out = std::env::temp_dir().join(format!("hrw-report-{}.html", std::process::id()));
         let written = write_report(&ReportArgs {
             target: Target::File(specimen),
@@ -4211,13 +4211,13 @@ pub(crate) mod tests {
         // 2026-12-23); the JSON beside it, which stays on this machine, keeps the path.
         assert_eq!(data["source"], "RcCircuit.mo");
         assert!(
-            !page.contains(crate::manifest_path!("specimens")),
+            !page.contains(crate::manifest_path!("test-models")),
             "no path in the page"
         );
         assert!(
             beside["source_path"]
                 .as_str()
-                .is_some_and(|p| p.ends_with("specimens/RcCircuit.mo")),
+                .is_some_and(|p| p.ends_with("test-models/RcCircuit.mo")),
             "{}",
             beside["source_path"]
         );
@@ -4917,7 +4917,7 @@ pub(crate) mod tests {
     )]
     fn the_index_reduction_summary_draws_the_search() {
         let record: serde_json::Value = serde_json::from_str(include_str!(
-            "../docs/specimen-notebook/Drivetrain/trace/index_reduction.json"
+            "../docs/test-model-notebook/Drivetrain/trace/index_reduction.json"
         ))
         .unwrap();
         let view = crate::reduction_view::ReductionView::from_report(&record).unwrap();
@@ -4984,7 +4984,7 @@ pub(crate) mod tests {
     )]
     fn the_matrices_draw_on_the_page() {
         let record: serde_json::Value = serde_json::from_str(include_str!(
-            "../docs/specimen-notebook/Drivetrain/trace/index_reduction.json"
+            "../docs/test-model-notebook/Drivetrain/trace/index_reduction.json"
         ))
         .unwrap();
         let stages = StageBundle {
@@ -5403,7 +5403,7 @@ pub(crate) mod tests {
     )]
     fn the_reduction_replay_plays_the_search() {
         let record: serde_json::Value = serde_json::from_str(include_str!(
-            "../docs/specimen-notebook/Drivetrain/trace/index_reduction.json"
+            "../docs/test-model-notebook/Drivetrain/trace/index_reduction.json"
         ))
         .unwrap();
         let anim = crate::reduction_anim::ReductionAnimation::from_report(&record).unwrap();
@@ -5504,7 +5504,7 @@ pub(crate) mod tests {
             matching_frames,
             ..
         } = crate::worker::compile_specimen(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/Drivetrain.mo"),
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/Drivetrain.mo"),
             crate::msl_roots(),
         )
         .unwrap()
@@ -5611,7 +5611,7 @@ pub(crate) mod tests {
             tarjan_frames,
             ..
         } = crate::worker::compile_specimen(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/RcCircuit.mo"),
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/RcCircuit.mo"),
             crate::msl_roots(),
         )
         .unwrap()
@@ -5710,7 +5710,7 @@ pub(crate) mod tests {
             tearing_frames,
             ..
         } = crate::worker::compile_specimen(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/TwoLoops.mo"),
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/TwoLoops.mo"),
             crate::msl_roots(),
         )
         .unwrap()
@@ -5784,7 +5784,7 @@ pub(crate) mod tests {
             pre_lowering_sites,
             ..
         } = crate::worker::compile_specimen(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("specimens/ThresholdCounter.mo"),
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("test-models/ThresholdCounter.mo"),
             crate::msl_roots(),
         )
         .unwrap()
@@ -7068,7 +7068,7 @@ pub(crate) mod tests {
     /// by line, with Rumoca's own kinds in it.
     #[test]
     fn the_source_is_coloured_from_the_compiles_tree() {
-        let file = PathBuf::from(crate::manifest_path!("specimens", "BouncingBall.mo"));
+        let file = PathBuf::from(crate::manifest_path!("test-models", "BouncingBall.mo"));
         let text = std::fs::read_to_string(&file).expect("the specimen");
         let compiled = crate::compiled::Compiled::from_message(
             crate::worker::compile_specimen(&file, Vec::new()).expect("compiles"),

@@ -1,0 +1,33 @@
+{
+  "summary": [
+    {
+      "role": "Solved",
+      "rows": 1
+    }
+  ],
+  "rows": [
+    {
+      "row": 0,
+      "role": "Solved",
+      "solves": "v",
+      "at": {
+        "file": "hrw/test-models/MeasuredOscillator.mo",
+        "line": 20,
+        "column": 3,
+        "excerpt": "Real v_meas",
+        "line_text": "  Real v_meas(start = 1.0, fixed = true) \"tachometer reading: the measured velocity, stated at t = 0\";",
+        "byte_start": 1334,
+        "byte_end": 1345
+      }
+    }
+  ],
+  "unknowns": [
+    "v"
+  ],
+  "given_states": [
+    "x"
+  ],
+  "manifold_rows": 0,
+  "update_targets": [],
+  "roles_note": "Rumoca's own InitializationRowRole per residual row: Solved rows determine an unknown; a SurplusCheck row reads only values something else fixed, so it is a consistency check (MLS 3.6 §8.6) that the run evaluates"
+}

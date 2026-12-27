@@ -1196,7 +1196,7 @@ mod tests {
         let v = json!({
             "rows": [
                 { "row": 0, "role": "Solved", "solves": "C.v",
-                  "at": { "file": "hrw/specimens/OverInitRc.mo", "line": 13, "excerpt": "C.v = 0" } },
+                  "at": { "file": "hrw/test-models/OverInitRc.mo", "line": 13, "excerpt": "C.v = 0" } },
                 { "row": 1, "role": "SurplusAlgebraicCheck", "solves": null, "at": null },
             ],
             "summary": [{ "role": "Solved", "rows": 1 }, { "role": "SurplusAlgebraicCheck", "rows": 1 }],
@@ -1301,7 +1301,8 @@ mod tests {
     /// Every specimen's real record of `kind`, with the record of the stage it was
     /// handed, as the notebook traces hold them (regenerated from real compiles).
     fn specimen_records(kind: StageKind) -> Vec<(String, Value, Option<Value>)> {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/specimen-notebook");
+        let root =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/test-model-notebook");
         let read = |dir: &std::path::Path, kind: StageKind| {
             std::fs::read_to_string(dir.join(format!("trace/{}.json", kind.notebook_key())))
                 .ok()

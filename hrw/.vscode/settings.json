@@ -11,6 +11,6 @@
   // source, and the narrative's links to trace/*.json open the raw JSON.
   "workbench.editorAssociations": {
     "**/docs/compiler-phases/**/*.md": "vscode.markdown.preview.editor",
-    "**/docs/specimen-notebook/**/*.md": "vscode.markdown.preview.editor"
+    "**/docs/test-model-notebook/**/*.md": "vscode.markdown.preview.editor"
   }
 }

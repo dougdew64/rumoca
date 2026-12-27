@@ -62,7 +62,7 @@ fn app() -> TestAppContext {
 }
 
 fn specimen(model: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../specimens/{model}.mo"))
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../test-models/{model}.mo"))
 }
 
 /// Rumoca needs a deep stack, as HRW's worker gives it.
