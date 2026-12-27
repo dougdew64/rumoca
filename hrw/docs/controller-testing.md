@@ -15,6 +15,11 @@ computer as the plant instead of on its own hardware. Learning how the two commu
 how Rumoca works. Doug's earlier co-simulation work, and what Rumoca emits today, are in
 [`vvuq-programme.md`](vvuq-programme.md).
 
+**Since 2026-12-26 there is a second route, and it is the one in use:** Rumoca's own lockstep
+coupling, `rumoca sim -c <rumoca-scenario.toml>`, with the C++ controller as its own process
+speaking UDP and FlatBuffers. Its worked example is `hrw/practice/cosim/tank-level`, and bringing
+it into HRW is [`cosimulation-plan.md`](cosimulation-plan.md).
+
 ## The skills
 
 Each is checked against a stated requirement, never judged by eye.

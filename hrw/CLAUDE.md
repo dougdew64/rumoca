@@ -480,6 +480,11 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > BDF order declared for a step was the next step's) is Doug's first pull request to come; the
 > `FirstOrder` run walk's stop 5 still says the order plot is one step early, true before the fix
 > and false after it; it changes only when Doug asks.
+> **2026-12-26: CO-SIMULATION IS LIVE WORK, by Doug's choice — follow
+> [`docs/cosimulation-plan.md`](docs/cosimulation-plan.md), steps 1–5.** The command-line worked
+> example `practice/cosim/tank-level` (Rumoca plant, C++ PI controller over UDP in lockstep) runs;
+> Rumoca fix `cd7c66271` (`upstream-issues.md` S2, quit keys ignored while lockstep waits) is
+> Doug's second pull request to come. Next: step 1 (R1, R2, H1, H2 in the plan).
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)
 >

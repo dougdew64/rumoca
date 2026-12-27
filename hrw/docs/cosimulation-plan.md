@@ -1,0 +1,175 @@
+# Co-simulation in HRW — the plan
+
+**Purpose:** how HRW comes to open a scenario, run Rumoca's scheduled simulation in lockstep with
+a C++ controller, and plot it live; the findings that shaped the design, the Rumoca and HRW
+changes in order, and what is still open.
+**Status:** plan, agreed with Doug 2026-12-26. Steps 1–5 are live; step 6 (Chernobyl) is later.
+**Read when:** working on any of steps 1–5, on `hrw/practice/cosim/`, or on `ideas.md` #106.
+
+## The goal, in Doug's words and order
+
+*"I very much want to draw the plot in HRW."* From the window he opens a scenario, starts a
+co-simulation with one of three pacings, and watches the plant live while his C++ controller runs.
+Ultimately: *"run a Chernobyl plant with an interactive controller … inserting or withdrawing
+control rods."* Steps 1–5 are what he needs to begin writing C++ controller code; step 6 waits.
+
+| Step | What | Section |
+|---|---|---|
+| 1 | Prove the co-simulation's stages are the run Rumoca makes | [Step 1](#step-1--the-same-preparation-by-construction) |
+| 2 | A Rumoca API for embedding the scheduled loop, and a capture scope of each pass | [Step 2](#step-2--embedding-rumocas-scheduled-loop) |
+| 3 | HRW: *Open scenario…*, *Start co-simulation*, pacing, live plot | [Step 3](#step-3--hrws-co-simulation-view) |
+| 4 | The controller paces itself with a 10 Hz timer | [Steps 4 and 5](#steps-4-and-5--the-controller) |
+| 5 | The controller takes operator input | [Steps 4 and 5](#steps-4-and-5--the-controller) |
+| 6 | The Chernobyl plant with HCF's controller | later; `ideas.md` #106 |
+
+The worked example everything is built and tested on is `hrw/practice/cosim/tank-level`
+(`TankLevel.mo`, `tank.fbs`, `rumoca-scenario.toml`, a C++20 PI controller), which runs today
+from the command line. Its skills are the ones [`controller-testing.md`](controller-testing.md)
+lists.
+
+## Findings that shape the design
+
+Each was checked in the code or by a run on 2026-12-26.
+
+1. **A batch run and a scheduled run share the compile but not the preparation.** HRW's stages
+   1–6 (Parse → DAE) are the compile; stages 7–12 (Simplify → Solve lowering) are one call,
+   `rumoca_sim::prepare_runtime_observed(dae, options)` (`hrw/src/worker/preparation.rs`). The
+   scheduled run lowers through the same function — `lower_runtime_fmi_artifact` is
+   `lower_runtime_fmi_artifact_observed` with an empty observer
+   (`crates/rumoca-sim/src/solve_lowering/fmi.rs`) — but with the scenario's options, and lowering
+   reads them throughout. For `TankLevel`, HRW's batch preparation fails at stage 12 (*"input `q_in`
+   has neither a checked default nor a runtime value"*), as `rumoca sim TankLevel.mo` does, so HRW
+   is accurate for batch; the scenario succeeds because it supplies `q_in = 0` as an initial input.
+   **That the compile (DAE) is the same is expected and not yet proven.**
+2. **Pacing does not affect preparation.** `SimOptions::pacing_mode` is read only by the session
+   cache's key (`rumoca-sim/src/session_cache/options_key.rs`) and the Python binding's labels;
+   nothing in lowering, the solver or the session reads it. The scheduled loop takes its pacing
+   from the scenario (`cfg.effective_pacing_mode()`, `scheduled_sim/executor.rs`), not from the
+   options. **So the pacing can be chosen when the run starts, without preparing again** — but it
+   must reach the loop through the config or the API, not through `SimOptions`.
+3. **A scenario does not always mean a scheduled run.** The CLI runs the scheduled loop only when
+   `SimulationConfig::requires_scheduled_loop()` is true (`scenario_config/mod.rs`: FlatBuffers
+   coupling, an external interface, transports, input, signals, locals, derive, debug log or
+   reset); otherwise it runs a batch simulation with the scenario's `t_end`, `dt` and solver.
+   HRW follows the same rule.
+4. **Resolving a scenario into run arguments lives in the CLI binary**, not a library:
+   `run_configured_simulation` in `crates/rumoca/src/cli.rs` resolves the model path and source
+   roots against the scenario's folder, infers the model name and the solver label, and builds
+   `ScheduledSimArgs`. The run's compile and `SimOptions` are then built inside
+   `scheduled_sim::run` (`scheduled_sim/mod.rs`). Neither is callable by HRW today.
+5. **HRW observes only an `Auto` preparation.** `prepare_runtime_observed` refuses any other solver
+   mode, because `Bdf` and the RK family lower differently. A scenario may name `bdf` or `rk-like`
+   in `[sim] solver`; HRW refuses such a scenario with that reason until those paths are observed.
+   The tank scenario names none, so it is `Auto`.
+6. **The scheduled loop is written for a terminal program, not for embedding.** It installs a
+   SIGINT/SIGTERM handler, puts the terminal in raw mode, starts an HTTP and a WebSocket server,
+   prints status to stderr, and stops only on a key, a signal or the viewer's quit
+   (`scheduled_sim/executor.rs`, `run_sim_loop`).
+7. **Lockstep has no clock; the 10 Hz pacing belongs to the controller.** The tank's 60 s ran in
+   39 ms. Rumoca's `[external_interface] command` launches a controller with no arguments
+   (`Command::new(&self.command)`), so a period would travel by environment variable or file.
+8. **What running the tank taught about the coupling** — the input routed through a local, the
+   fixed-layout FlatBuffers codec, the controller speaking first, S2 — is in `ideas.md` #106.
+
+## Decisions agreed with Doug, 2026-12-26
+
+- **File → Open scenario…** opens a `rumoca-scenario.toml` alone; the model comes from its
+  `[model]` section, as `rumoca sim -c` does. **File → Open…** stays the batch workflow, unchanged.
+  The kind of run is chosen when opening because stages 7–12 depend on it.
+- **One start button, meaning the run that was opened**: a batch run for a model, *Start
+  co-simulation* for a scheduled scenario, with the pacing choice beside it. The window says which
+  run it shows (for example *TankLevel, from rumoca-scenario.toml*).
+- **Three pacings:** lockstep as fast as possible, lockstep paced by the controller's timer, and
+  realtime. The first and third are Rumoca's `[sim] mode`; the second is lockstep plus a
+  controller setting (finding 7).
+- **HRW embeds Rumoca's scheduled loop; it does not run `rumoca sim` as a child process.** Reasons:
+  breakpoints in the running loop (charter Decision 6's reason for linking Rumoca), one build of
+  Rumoca and one compile (a child runs whatever binary is on disk, stale twice on 2026-12-26), any
+  detail observed as Rust data, and control by method call. A child reading the viewer's WebSocket
+  was weighed as a faster first version and not chosen.
+- **HRW never runs a loop of its own.** The co-simulation it shows is `scheduled_sim`'s loop,
+  observed, so learning it is learning Rumoca (`ideas.md` #106, route 2).
+- **Operator interaction lives in the controller; HRW observes.** On an RBMK the operator console
+  and the automatic regulators are both control, so both are the C++ side's; HRW stays an
+  observatory. Interactive runs are paced (realtime or the controller's timer).
+
+## Step 1 — the same preparation, by construction
+
+**Rumoca (crates-only commit, no Claude co-author, clippy with the seven scheduled features):**
+
+- **R1. Move scenario resolution into `rumoca-sim`.** A public function, beside
+  `ScheduledSimArgs`, that turns a scenario path (plus the CLI's overrides) into the resolved run:
+  model path and source, model name, source roots, solver label and mode, tolerances, and whether
+  the scheduled loop is required. `run_configured_simulation` calls it, so the CLI and HRW resolve
+  a scenario with one function.
+- **R2. Split `scheduled_sim::run` into prepare and run.** A public `prepare` that compiles the
+  model and builds the run's `SimOptions` (including `initial_inputs` from
+  `initialization::initial_inputs`), and the loop that takes its result. `run` becomes `prepare`
+  followed by the loop, so what HRW prepares is what `run` prepares.
+
+**HRW:**
+
+- **H1. Open a scenario.** A worker request that resolves the scenario through R1, compiles through
+  R2 and observes the preparation with R2's options (`preparation::observe(dae, &options)`), so
+  stages 7–12 are the scheduled run's. A scenario that does not require the scheduled loop (finding
+  3) opens as a batch run with the scenario's options; a non-`Auto` solver is refused (finding 5).
+  `hrw --report --scenario <file>` follows, as every surface draws the same data (Decision 24).
+- **H2. Tests**, against the tank scenario: (a) its preparation succeeds and HRW's stage 12 is
+  `ok`; (b) the DAE HRW compiles from `TankLevel.mo` by **File → Open…** equals the one R2
+  compiles, which proves stages 1–6 are shared; (c) a Rumoca-side test that `run` prepares through
+  `prepare`, so (a) observes the run and not a copy.
+
+## Step 2 — embedding Rumoca's scheduled loop
+
+**Rumoca, to be agreed with James before building, because it shapes his crate:**
+
+- **R3. An embedding API for the loop:** a stop handle, a pacing override (finding 2), and the
+  terminal features made optional — the signal handler, raw mode, stderr status, and the viewer's
+  servers (finding 6). The CLI keeps today's behaviour by turning them all on.
+- **R4. A capture scope of each pass**, in the shape of the existing preparation and parse capture
+  scopes: the packet received and the inputs it set, the `advance_to(t + dt)` call and the solver
+  steps taken inside it, and the packet sent. Observation-only; a candidate pull request.
+
+## Step 3 — HRW's co-simulation view
+
+- **H3.** **File → Open scenario…** in the menu; *Start co-simulation* and a pacing choice on the
+  Simulation tab; a stop button; a live plot drawn from R4's passes as they arrive (computed in
+  shared Rust, drawn by the window, Decision 24). The run happens on the worker thread, never the
+  window's.
+- **Later surfaces:** the report of a co-simulation run, and a walk of it (the walk writer reads
+  the passes). Neither comes first.
+
+## Steps 4 and 5 — the controller
+
+In `hrw/practice/cosim/tank-level/controller`, C++20, independent of steps 1–3 and usable from the
+command line today.
+
+- **C1. Pace the loop with a 10 Hz timer:** `clock_nanosleep` with `TIMER_ABSTIME` so lateness does
+  not accumulate; the period from an environment variable (finding 7); each wake-up's lateness
+  logged, which leads to `SCHED_FIFO` and PREEMPT_RT.
+- **C2. Operator input:** the controller reads keys while holding its period — for the tank, raise
+  or lower the setpoint, and switch to manual pump control. The tank's stand-ins for withdrawing and
+  inserting rods.
+
+Doug writes his own example (the heated mass) after learning from these; trying C++23 there, with
+`std::expected` in place of exceptions, was suggested on 2026-12-26.
+
+## Open questions
+
+- **Where R1 and R2 belong** is James's call; `rumoca-sim` is the proposal. If he prefers another
+  shape, H1 follows it.
+- **Who launches the controller** in HRW's co-simulation: Doug in a terminal, as today, or HRW
+  through the scenario's `[external_interface]`.
+- **Whether HRW shows Rumoca's browser viewer** alongside its own plot, or turns it off (R3).
+- **Realtime pacing and HRW's drawing rate**: a pass every 10 ms is faster than the window needs to
+  draw; decimation is the window's job, and the capture must not drop passes.
+- **Zenoh transport** is out of scope until a controller needs it.
+
+## Rules that bind this work
+
+The Rumoca changes follow the workspace `CLAUDE.md`'s instrumentation discipline: additive,
+upstreamable, crates-only commits with no Claude co-author line, and clippy run with the features
+CI uses (`scheduled-sim,scenario-config,input-keyboard,transport-udp,transport-zenoh,viewer-web,
+process-control`; without them `scheduled_sim`'s executor does not compile). A crates change costs
+Doug one MSL re-parse. Each Rumoca change that a walk offers breakpoints in is built steppable
+(`hrw/CLAUDE.md`, *Debugging conventions*).
