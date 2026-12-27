@@ -324,12 +324,43 @@ impl Compiled {
             .of_scenario(scenario)
     }
 
-    /// **What a co-simulation walk is written from**: the page data, with the co-simulation
-    /// as its `simulation` (`cosim::simulation_json`, as the window draws it) and a
-    /// `cosimulation` section: the scenario's file name and text, the pacing, how the run
-    /// ended, and what each pass received, set and sent, with its solver steps
-    /// (`cosim::exchange_json`).
+    /// **A co-simulation's report** (2026-12-27): the page as for a batch run, its
+    /// Simulation tab the co-simulation ([`Self::cosim_page_data`]), with its walks.
+    pub fn export_cosimulation(
+        &self,
+        source_text: Option<&str>,
+        run: &CoSimRun<'_>,
+        walks: &[(&crate::compile_report::Walk, String)],
+        start: (usize, Option<usize>),
+        out: PathBuf,
+    ) -> Result<PathBuf, String> {
+        crate::compile_report::write_page(
+            self.cosim_page_data(source_text, run),
+            &self.name(),
+            &self.path.to_string_lossy(),
+            walks,
+            start,
+            Some(out),
+        )
+    }
+
+    /// **What a co-simulation walk is written from**: its report's data
+    /// ([`Self::cosim_page_data`]).
     pub fn cosim_walk_job_data(
+        &self,
+        source_text: Option<&str>,
+        run: &CoSimRun<'_>,
+    ) -> serde_json::Value {
+        self.cosim_page_data(source_text, run)
+    }
+
+    /// **A co-simulation's page data**: the compile's, with the co-simulation as its
+    /// `simulation` (`cosim::simulation_json`, as the window draws it) and a `cosimulation`
+    /// section: the scenario's file name and text, the pacing, how the run ended, and what
+    /// each pass received, set and sent, with its solver steps (`cosim::exchange_json`).
+    /// The page draws the first; the second is in the JSON beside it, for the
+    /// conversation and a walk's writer.
+    pub fn cosim_page_data(
         &self,
         source_text: Option<&str>,
         run: &CoSimRun<'_>,

@@ -5,7 +5,7 @@
 **Read when:** every session, first.
 
 Rust observatory for studying the Rumoca Modelica compiler: a GPUI window (`gpui/`), and
-compilation reports drawn as VS Code pages. The egui window it began with was deleted on
+reports drawn as VS Code pages. The egui window it began with was deleted on
 2026-12-11 (`DECISIONS.md`).
 **[`docs/README.md`](docs/README.md) is the document index** — every file, its purpose, and
 whether it is live. Go there rather than guessing.
@@ -399,10 +399,10 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >
 > ### ⟶ THE REPORT FOR RAMP-UP, THE WINDOW AFTER IT — charter v1.20, Decision 20, narrowed 2026-12-03
 >
-> **While Doug ramps up, new views go into the compilation report**, a VS Code tab; the window
+> **While Doug ramps up, new views go into the report**, a VS Code tab; the window
 > (egui then, GPUI since 2026-12-10) stays his tool for after ramp-up.
 > `hrw --report --file <Model.mo>` (`src/compile_report.rs`) writes one self-contained page;
-> the bridge extension's *HRW: Open Compilation Report* runs it and shows it, and
+> the bridge extension's *HRW: Open Report* runs it and shows it, and
 > the page's `+` and *Add to question* gather items into a tray that reaches the next prompt
 > through the hook, once (`report-items.json`; values looked up in Rust from the JSON beside
 > the page). Since report parity (box above) it has the window's stage and sub-view tabs and an
@@ -492,7 +492,8 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > (Rumoca change to offer upstream: `SimulationSession::observe_steps`, `PassRecord::steps`), drawn
 > in the step-size and order plots; **and a co-simulation walk** (*Write a walk for the
 > co-simulation*; it keeps its run, `run.json`, and puts it back when opened; guide section
-> *Co-simulation walks*). Not yet: a report of a co-simulation run. Before S1's pull request, its test needs an allow-list entry
+> *Co-simulation walks*), and its report (*File → Export report*). "Compilation report" is
+> now just "report" in every label (Doug, 2026-12-27). Before S1's pull request, its test needs an allow-list entry
 > (`upstream-issues.md` S1, *Before the pull request*).
 >
 > ### ⟶ STANDING FROM CLOSED ARCS (`DECISIONS.md`, 2026-12-16)

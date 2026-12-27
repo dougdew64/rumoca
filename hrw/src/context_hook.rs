@@ -351,9 +351,9 @@ fn capped(text: &str, rest_in: &str) -> String {
     }
 }
 
-/// Deliver the items gathered in a compilation report, with the next message, once.
+/// Deliver the items gathered in a report, with the next message, once.
 ///
-/// Doug adds rows and text selections to the tray of a compilation report's tab
+/// Doug adds rows and text selections to the tray of a report's tab
 /// (`compile_report.rs`); the VS Code extension writes `report-items.json` on every
 /// change; he then types his question here, and the message is the question about
 /// those items (his choice, 2026-12-03: the page gathers, the chat asks). **The set
@@ -407,9 +407,9 @@ fn report_items(out: &mut Vec<String>, bridge: &Path, now_ms: u128) {
 /// The lines for one delivered set of report items.
 fn print_items(out: &mut Vec<String>, r: &Value, items: &[Value], age_s: i64) {
     use crate::compile_report::{data_path, stage_in, value_at};
-    // Where they were gathered: a compilation report. (A guide chapter set `from` until
+    // Where they were gathered: a report. (A guide chapter set `from` until
     // the guide was deleted on 2026-12-23.)
-    let place = format!("the compilation report of {}", text(&r["model"]));
+    let place = format!("the report of {}", text(&r["model"]));
     say(
         out,
         format!(
@@ -1734,7 +1734,7 @@ mod tests {
         assert!(hrw_is_running().is_some(), "Linux has a probe");
     }
 
-    /// **Items gathered in a compilation report reach the next message, once, with
+    /// **Items gathered in a report reach the next message, once, with
     /// their values looked up in the report's own data.**
     ///
     /// Must-fire in both directions: a set that never printed would lose the
@@ -1787,7 +1787,7 @@ mod tests {
 
         let first = f.run(Some("why is this term here?"), now);
         assert!(first.contains("REPORT ITEMS"), "{first}");
-        assert!(first.contains("compilation report of Rover"), "{first}");
+        assert!(first.contains("report of Rover"), "{first}");
         assert!(first.contains("while finding variable: v"), "{first}");
         assert!(
             first.contains("1. DAE (ok): equations > 1 > rhs"),

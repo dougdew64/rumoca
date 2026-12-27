@@ -1,4 +1,4 @@
-//! **The compilation report's replays** — the page's counterparts of live HRW's ▶ views
+//! **The report's replays** — the page's counterparts of live HRW's ▶ views
 //! (Doug, 2026-12-04: the report takes the window's tabs, egui's then; the replays are
 //! step 4).
 //!

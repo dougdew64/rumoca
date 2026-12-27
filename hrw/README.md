@@ -21,7 +21,7 @@ working with Claude Code.
 *A pendulum written in x–y coordinates, compiled and simulated. The tabs along the top are
 Rumoca's stages, from Parse to Simulation; below the plot are the solver's step size and order.*
 
-![The exported compilation report in VS Code, beside a question to Claude about it](docs/images/report-and-chat.png)
+![The exported report in VS Code, beside a question to Claude about it](docs/images/report-and-chat.png)
 *The same compile exported as a report in VS Code. A row of the index-reduction matrix was
 clicked into the question tray (bottom right), and Claude's answer about **this** equation is
 in the chat on the left.*
@@ -48,7 +48,7 @@ work can be offered upstream.
 | **Six animated algorithms** | Matching, Tarjan/BLT, index reduction, tearing, connection expansion and `pre()` lowering, each replaying the steps Rumoca recorded during the compile |
 | **Live debugger stepping** | For five of the six (not `pre()` lowering): the real algorithm pauses at each step and the animation follows. Not a re-implementation — the actual Rumoca code |
 | **Source ↔ equation traceability** | Find a variable and see where it went in every stage; click a DAE equation and see the source line it came from |
-| **A compilation report** | Any compile exported as one self-contained page with the same stage tabs and views, opened in VS Code beside the chat |
+| **A report** | Any compile exported as one self-contained page with the same stage tabs and views, opened in VS Code beside the chat |
 | **A verified corpus** | Fidelity checks over **2,774 MSL models**, zero violations |
 
 ## Does it tell the truth?
@@ -84,7 +84,7 @@ description. Neither half is asked to do the other's work, and **what HRW emits 
 than approximate**: a missing fact is recoverable, a false one is not.
 
 The channel runs both ways. Claude can answer with a *walk-through* — a sequence of stops
-through a compilation report or the window, each checked to resolve before it is shown — when a
+through a report or the window, each checked to resolve before it is shown — when a
 question needs more than prose. HRW can also ask Claude to write a walk of a run unprompted.
 
 ---

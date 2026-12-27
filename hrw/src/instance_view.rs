@@ -2,7 +2,7 @@
 //! the anatomy of whichever node is chosen — its component instance, the class instance
 //! it owns, and that class instance's equations, branch choices and members.
 //!
-//! Doug, 2026-12-04: *"in the Instantiate portion of the compilation report, I ought to
+//! Doug, 2026-12-04: *"in the Instantiate portion of the report, I ought to
 //! be able to click on a component and see at least as good of a layout diagram"* as an
 //! answer drew in chat. The raw value tree shows the same records, but as two flat
 //! tables of serde output; the facts that make it make sense (which class wrote an

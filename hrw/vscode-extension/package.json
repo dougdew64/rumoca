@@ -24,7 +24,7 @@
       },
       {
         "command": "hrw.compilationReport",
-        "title": "Open Compilation Report",
+        "title": "Open Report",
         "category": "HRW"
       }
     ],

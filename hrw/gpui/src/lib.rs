@@ -2,7 +2,7 @@
 //!
 //! **This crate draws; it does not compute** (charter Decision 6, v1.24). Every fact on
 //! screen comes from `hrw`: the worker's messages, and the page data
-//! (`hrw::compiled::Compiled::page_data`) that the compilation report is drawn from too.
+//! (`hrw::compiled::Compiled::page_data`) that the report is drawn from too.
 //! So the window and the report cannot disagree about what a compile did.
 //!
 //! | module | what it holds |

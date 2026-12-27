@@ -84,7 +84,7 @@ impl StructuralView {
 // entry out.
 
 /// Sub-tab selector for the Flatten stage: the readable view (Flatten's own equations
-/// beside the tree it is given, `crate::flatten_readable`, the view the compilation report
+/// beside the tree it is given, `crate::flatten_readable`, the view the report
 /// draws), the replay of connection expansion, or the generic serde tree.
 ///
 /// **The equation sheet and source map were Flatten's until 2026-12-04**, and moved to
@@ -171,7 +171,7 @@ pub(crate) fn events_view_name(v: EventsView) -> &'static str {
 
 /// Sub-tab selector for the Instantiate stage: the readable view (the instance tree
 /// beside the anatomy of the chosen part, `crate::instance_anatomy`, the same view the
-/// compilation report draws), or the raw IR tree. Added 2026-12-04 for parity with the
+/// report draws), or the raw IR tree. Added 2026-12-04 for parity with the
 /// report; the readable view is the default, as it is the report's first sight.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum InstantiateView {
@@ -188,7 +188,7 @@ impl InstantiateView {
 }
 
 /// Sub-tab selector for the Simplify stage: what Simplify did (`crate::simplify_readable`,
-/// the view the compilation report draws), or the raw tree. Added 2026-12-04 under charter
+/// the view the report draws), or the raw tree. Added 2026-12-04 under charter
 /// Decision 22; the readable view is the default.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SimplifyView {
@@ -244,7 +244,7 @@ pub(crate) fn flatten_view_name(v: FlattenView) -> &'static str {
     }
 }
 
-/// **The label each sub-view's tab carries, in live HRW and in the compilation report**
+/// **The label each sub-view's tab carries, in live HRW and in the report**
 /// (Doug, 2026-12-04: the report takes the window's tabs, then egui's, with the same
 /// names in the same order). One function per stage beside its `*_view_name` slug, so a
 /// label cannot be spelled one way in the window's row and another on the page. A
@@ -333,7 +333,7 @@ pub(crate) const PRE_LOWERING_HOVER: &str = "Replay where the __pre__ parameter 
 /// its note's singularity, and (for Index Reduction's matrices) whether the reduction
 /// published an `after` system. `None` for the four views that also need frames.
 ///
-/// The compilation report offers Spy-plot, Incidence and Summary by asking this, and the
+/// The report offers Spy-plot, Incidence and Summary by asking this, and the
 /// window takes its tabs from the report.
 pub(crate) fn structural_view_offered_by_record(
     stages: &crate::worker::StageBundle,
@@ -354,7 +354,7 @@ pub(crate) fn structural_view_offered_by_record(
     }
 }
 
-/// The stage-and-singularity half as a plain function, for the compilation report's
+/// The stage-and-singularity half as a plain function, for the report's
 /// replays.
 pub(crate) fn structural_view_offered_by_stage(
     v: StructuralView,

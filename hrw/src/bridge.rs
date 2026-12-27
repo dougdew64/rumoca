@@ -1347,7 +1347,7 @@ pub fn mention_paths(stage_value: &Value, name: &str) -> Vec<Vec<Seg>> {
 /// `mention_paths(stage_value, name)` gives. Names it never mentions are absent.
 ///
 /// **Why a second walk exists, and why it is not a second definition.** The
-/// compilation report offers every variable for following, and calling
+/// report offers every variable for following, and calling
 /// [`mention_paths`] once per variable per stage costs minutes on a large MSL model.
 /// This inverts the question (*which variables does this node mention?*) using the
 /// same three rules [`find_mentions`] applies, in the same order: a key that is the

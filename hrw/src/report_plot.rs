@@ -1,4 +1,4 @@
-//! **The compilation report's Simulation tab** — the page's counterpart of the window's
+//! **The report's Simulation tab** — the page's counterpart of the window's
 //! Simulation tab (`gpui/src/window/run.rs`, `gpui/src/plots.rs`), from
 //! `simulation_view::to_json` (Doug, 2026-12-04: the report takes the window's tabs,
 //! egui's then, Simulation included).

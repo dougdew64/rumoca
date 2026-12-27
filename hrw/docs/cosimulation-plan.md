@@ -180,7 +180,8 @@ scenario's schema and trace paths now resolve against its folder, like its model
   the passes). Neither comes first. **The walk is built (2026-12-27; `DECISIONS.md`, *A
   co-simulation's solver steps, and a walk that keeps its run*)**: *Write a walk for the
   co-simulation* beside the controls, once a run has stopped; the walk keeps its run
-  (`run.json`) and puts it back when opened. A report of a co-simulation run is not built.
+  (`run.json`) and puts it back when opened. Its report is built too (same day): *File → Export report* on a scenario writes the
+  co-simulation on screen as the Simulation tab, with its walk, once it has stopped.
 
 **Step 3 is done** (2026-12-26; `DECISIONS.md`, *The window runs a scenario's co-simulation*).
 `hrw::cosim` runs the scenario through `run_hosted` with HRW as host (`cosim::run`), batches the

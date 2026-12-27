@@ -1,4 +1,4 @@
-//! **The compilation report: one model's compile, written as a single HTML page.**
+//! **The report: one model's compile, written as a single HTML page.**
 //!
 //! `hrw --report --file <Model.mo>` (or `--msl <Qualified.Name>`, or `--scenario
 //! <rumoca-scenario.toml>` for a model as a scheduled scenario runs it) compiles the model
@@ -18,7 +18,7 @@
 //! (`rumoca sim --output`, built by
 //! `rumoca_sim::web::build_results_html_document`): the data is embedded in the page,
 //! so the file needs no server and can be kept, attached or compared. The VS Code
-//! command *HRW: Open Compilation Report* (`hrw/vscode-extension`) runs this
+//! command *HRW: Open Report* (`hrw/vscode-extension`) runs this
 //! mode on the open `.mo` file and shows the result in a tab.
 //!
 //! # What it shows, and what it must not claim
@@ -165,7 +165,7 @@ pub fn run_from_args(args: &[String]) -> Option<i32> {
             Some(0)
         }
         Err(error) => {
-            eprintln!("compilation report failed: {error}");
+            eprintln!("report failed: {error}");
             Some(1)
         }
     }
@@ -569,7 +569,7 @@ pub fn export_report_with_walk(
     start: (usize, Option<usize>),
     out: Option<PathBuf>,
 ) -> Result<PathBuf, String> {
-    let mut data = page_data(
+    let data = page_data(
         model,
         source,
         source_text,
@@ -580,6 +580,20 @@ pub fn export_report_with_walk(
         references,
         simulation,
     );
+    write_page(data, model, source, walks, start, out)
+}
+
+/// **Write a report's page and the JSON beside it** from its page data, with walks
+/// embedded as [`export_report_with_walk`] says. The page data may be a batch run's or a
+/// co-simulation's (`Compiled::export_cosimulation`): only what it carries differs.
+pub fn write_page(
+    mut data: serde_json::Value,
+    model: &str,
+    source: &str,
+    walks: &[(&Walk, String)],
+    start: (usize, Option<usize>),
+    out: Option<PathBuf>,
+) -> Result<PathBuf, String> {
     match walks {
         [] => {}
         [(walk, _)] => attach_walk_at(&mut data, walk, start.1)?,
@@ -620,12 +634,14 @@ pub fn source_file_name(source: &str) -> &str {
 pub const NOT_SIMULATED_NO_LOWERING: &str =
     "Not simulated: the compile did not reach solve lowering, so there is nothing to integrate.";
 
-/// What a scenario's Simulation tab says: its run is a scheduled co-simulation, which
-/// HRW does not run yet, and a batch run of its model would show a run Rumoca never
+/// What a scenario's Simulation tab says in a report with no co-simulation (`hrw --report
+/// --scenario`, or an export before one has run): its run is a scheduled co-simulation,
+/// which only the window runs, and a batch run of its model would show a run Rumoca never
 /// makes for it.
 pub const SCENARIO_RUN_NOT_SHOWN: &str = "This model was opened from a scenario, which \
-     rumoca sim -c runs as a scheduled co-simulation. HRW does not run co-simulations yet \
-     (docs/cosimulation-plan.md, step 3), and a batch run would not be the scenario's run.";
+     rumoca sim -c runs as a scheduled co-simulation with its controller. A batch run would \
+     not be the scenario's run: start a co-simulation in HRW's window (Start co-simulation), \
+     and export the report from there once it has stopped.";
 
 /// **Simulate what a report compiled**, headlessly, to `t_end` (the default, or a walk's) with the
 /// model's own tolerance. Called on the compile's thread right after the compile, so the run
@@ -2315,7 +2331,7 @@ pub fn render_html(data: &serde_json::Value) -> String {
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-         <title>Compilation: {title}</title>\n<style>{CSS}{source_css}{matrix_css}{plot_css}{replay_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
+         <title>Report: {title}</title>\n<style>{CSS}{source_css}{matrix_css}{plot_css}{replay_css}{view_css}{instance_css}{token_css}</style>\n</head>\n<body>\n\
          <main id=\"report\"></main>\n\
          <script type=\"application/json\" id=\"report-data\">{data}</script>\n\
          <script>{source_js}</script>\n<script>{matrix_js}</script>\n<script>{plot_js}</script>\n<script>{replay_js}</script>\n<script>{view_js}</script>\n<script>{instance_js}</script>\n<script>{JS}</script>\n<script>{GATHER_JS}</script>\n</body>\n</html>\n",
@@ -4137,7 +4153,7 @@ pub(crate) mod tests {
         assert_eq!(written, out);
         let page = std::fs::read_to_string(&out).unwrap();
         let _ = std::fs::remove_file(&out);
-        assert!(page.contains("<title>Compilation: RcCircuit</title>"));
+        assert!(page.contains("<title>Report: RcCircuit</title>"));
         let start = page.find("id=\"report-data\">").unwrap() + "id=\"report-data\">".len();
         let end = page[start..].find("</script>").unwrap() + start;
         let data: serde_json::Value = serde_json::from_str(&page[start..end]).unwrap();

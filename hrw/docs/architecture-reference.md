@@ -258,7 +258,7 @@ lets the generic tree inspector render any stage without knowing its Rust type.
 panel: `menus`, `source`, `stage`, `run`, `links`, `question`, `debug`, …). The window is a
 cargo workspace of its own, on stable Rust, and depends on `hrw` by path. **It draws what
 `hrw` computes and computes nothing itself**: a view's data is built in `hrw/src` first,
-usually as the page data the compilation report draws too (`hrw::compiled`).
+usually as the page data the report draws too (`hrw::compiled`).
 
 ### How GPUI draws
 

@@ -4,7 +4,7 @@
 //! Split out of the egui window's `app.rs` (see `docs/app-split-plan.md`; that window
 //! was deleted on 2026-12-11). What is here is the sheet's words and its page data
 //! ([`sheet_json`]); the GPUI window draws the sheet from that data
-//! (`hrw/gpui/src/views/sheet.rs`), and so does the compilation report.
+//! (`hrw/gpui/src/views/sheet.rs`), and so does the report.
 
 use crate::equation_sheet::EquationSheet;
 
@@ -21,7 +21,7 @@ pub(crate) struct SheetOrigins {
     pub(crate) per_equation: Vec<(String, Option<(usize, String)>)>,
 }
 
-/// A fixed sentence of the sheet, the same in the window and the compilation report.
+/// A fixed sentence of the sheet, the same in the window and the report.
 pub(crate) const SHEET_HINT: &str = "Click an equation to see what it was made from and light \
      the source line it was written on.";
 /// [`SHEET_HINT`] when the compile recorded no origins: a click still lights the source
@@ -37,12 +37,12 @@ pub(crate) fn sheet_hint(origins: Option<&SheetOrigins>) -> &'static str {
         SHEET_HINT_NO_ORIGINS
     }
 }
-/// A fixed sentence of the sheet, the same in the window and the compilation report.
+/// A fixed sentence of the sheet, the same in the window and the report.
 pub(crate) const CONNECTOR_NOTE: &str =
     "Every one of these exists because two connectors were joined.";
-/// A fixed sentence of the sheet, the same in the window and the compilation report.
+/// A fixed sentence of the sheet, the same in the window and the report.
 pub(crate) const VARIABLES_HEADING: &str = "Variable classification";
-/// A fixed sentence of the sheet, the same in the window and the compilation report.
+/// A fixed sentence of the sheet, the same in the window and the report.
 pub(crate) const WHY_HOVER: &str = "Why the Kind column says what it says. A variable is a \
      state exactly when some equation differentiates it \u{2014} hover a cell for the equation \
      itself.";
@@ -93,7 +93,7 @@ pub(crate) fn line_link_title(n: usize) -> String {
 }
 
 /// **What DAE construction made each equation from**, for the sheet: one builder for live
-/// HRW and the compilation report. `flat_text` gives a flat equation's printed text by row
+/// HRW and the report. `flat_text` gives a flat equation's printed text by row
 /// (Flatten's readable view).
 pub(crate) fn sheet_origins(
     construction: &crate::dae_construction::DaeConstruction,

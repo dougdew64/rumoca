@@ -266,7 +266,7 @@ impl ReductionAnimation {
     }
 
     /// **One frame's text**, composed once (charter Decision 20): live HRW draws it, and
-    /// the compilation report receives it (`to_json`). `heading` is the record's line (or
+    /// the report receives it (`to_json`). `heading` is the record's line (or
     /// the opening frame's), `strong` whether it is drawn bold (in the report and in the
     /// GPUI window's `replay.rs`), `details` the weak lines under it, `running` the line under
     /// those.

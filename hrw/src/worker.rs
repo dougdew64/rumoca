@@ -4931,7 +4931,7 @@ pub fn resolve_tolerance(
 }
 
 /// The stop time a simulation runs to unless the reader chose another: live HRW's
-/// slider starts here, and the compilation report's headless run uses it.
+/// slider starts here, and the report's headless run uses it.
 pub const DEFAULT_SIM_T_END: f64 = 2.0;
 
 /// Simulate a specimen headlessly, returning the trajectory data.

@@ -1,4 +1,4 @@
-//! **The compilation report's Spy-plot and Incidence views** — the page's counterparts of
+//! **The report's Spy-plot and Incidence views** — the page's counterparts of
 //! live HRW's custom-painted canvases (`crate::spyplot`, `crate::incidence_view`), added
 //! when Doug decided the report takes the window's tabs (egui's then, 2026-12-04).
 //!

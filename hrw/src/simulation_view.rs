@@ -1,4 +1,4 @@
-//! **The Simulation tab's content, computed once for live HRW and the compilation report**
+//! **The Simulation tab's content, computed once for live HRW and the report**
 //! (charter Decision 20; Doug, 2026-12-04: the report takes the window's tabs, egui's
 //! then, Simulation included).
 //!

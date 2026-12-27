@@ -746,9 +746,9 @@ export function deactivate(): void {
     currentSpecimen = undefined;
 }
 
-// ---- Compilation report (`hrw/src/compile_report.rs`) ----
+// ---- Report (`hrw/src/compile_report.rs`) ----
 //
-// *HRW: Open Compilation Report* compiles the open `.mo` file with HRW's
+// *HRW: Open Report* compiles the open `.mo` file with HRW's
 // own compile path and shows every stage in a tab. One panel per model file, so
 // re-running the command on the same file refreshes its tab instead of adding one.
 
@@ -776,7 +776,7 @@ function registerReportCommand(
             if (!repoRoot) { return; }
             const outPath = reportOutPath(repoRoot, file);
             const args = cargoReportArgs(file, outPath);
-            output.appendLine(`Compilation report: cargo ${args.join(' ')}`);
+            output.appendLine(`Report: cargo ${args.join(' ')}`);
 
             const result = await vscode.window.withProgress(
                 {
@@ -791,7 +791,7 @@ function registerReportCommand(
                 output.appendLine(result.stderr);
                 output.show(true);
                 vscode.window.showErrorMessage(
-                    `HRW: the compilation report failed (${result.error}). See the HRW Bridge output.`
+                    `HRW: the report failed (${result.error}). See the HRW Bridge output.`
                 );
                 return;
             }
@@ -931,7 +931,7 @@ function showReport(
     output: vscode.OutputChannel,
     model: string,
 ): void {
-    const title = `Compilation: ${model}`;
+    const title = `Report: ${model}`;
     let entry = reportPanels.get(file);
     if (!entry) {
         const created = vscode.window.createWebviewPanel(

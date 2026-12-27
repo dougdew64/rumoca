@@ -1,4 +1,4 @@
-//! **The compilation report's source panel** — the page's counterpart of the window's
+//! **The report's source panel** — the page's counterpart of the window's
 //! left-hand source pane (`gpui/src/window/source.rs`), decided by Doug on 2026-12-04:
 //! the report takes the window's layout (egui's then), with an embedded source panel so
 //! an exported report stands on its own.

@@ -373,7 +373,7 @@ impl Plot {
 }
 
 /// One line of a block's hover text. The lines are composed once (`tooltip_lines`) and
-/// drawn by the window's hover text and by the compilation report's (Decision 20).
+/// drawn by the window's hover text and by the report's (Decision 20).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TipLine {
     Strong(String),

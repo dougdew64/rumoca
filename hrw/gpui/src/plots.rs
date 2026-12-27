@@ -2,7 +2,7 @@
 //! them, on one shared time axis.
 //!
 //! Drawn from the page data's `simulation` object (`hrw::simulation_view::to_json`), which
-//! the compilation report draws too: the curves, where each breaks at a jump, their
+//! the report draws too: the curves, where each breaks at a jump, their
 //! colours, the solver's steps with their labels, and a marker for each event Rumoca
 //! entered Event Mode for. An open walk adds its moments in the system (`set_moments`).
 //!

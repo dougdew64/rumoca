@@ -5513,7 +5513,8 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
     view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
 
-    let scratch = std::env::temp_dir().join(format!("hrw-gpui-cosim-walk-{}", std::process::id()));
+    let scratch =
+        std::env::temp_dir().join(format!("hrw-gpui-cosim-walk-writer-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).unwrap();
     let walk = serde_json::json!({
@@ -5598,6 +5599,44 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
     assert!(folder.join("run.json").is_file(), "the run is kept");
     let walk_file = folder.join("walk.json");
 
+    // Its report (2026-12-27): the co-simulation is the Simulation tab, each pass's
+    // exchange is in the data beside the page, and the run's walk goes with it.
+    let page = Path::new(hrw::bridge::BRIDGE_DIR).join("reports/TankLevel.html");
+    let _ = std::fs::remove_file(&page);
+    click(cx, "menu:File");
+    click(cx, "menu-item:export-report");
+    until(cx, "the page", |cx| {
+        notice(cx).contains("waiting for VS Code")
+    });
+    let data: Value = serde_json::from_str(
+        &std::fs::read_to_string(page.with_extension("json")).expect("the page's data"),
+    )
+    .expect("JSON");
+    let settings = data["simulation"]["settings"].as_str().unwrap_or_default();
+    assert!(
+        settings.contains("Co-simulation, stopped: 10 passes"),
+        "{settings}"
+    );
+    assert_eq!(
+        data["simulation"]["diagnostics"]["steps"]
+            .as_array()
+            .map(Vec::len),
+        Some(10)
+    );
+    assert_eq!(
+        data["cosimulation"]["passes"].as_array().map(Vec::len),
+        Some(10)
+    );
+    assert_eq!(data["cosimulation"]["pacing"], "lockstep");
+    let scenario_text = data["cosimulation"]["scenario_text"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(
+        scenario_text.contains("[signals.model_inputs]"),
+        "{scenario_text}"
+    );
+    assert_eq!(data["walk"]["title"], "The tank, pass by pass");
+
     // Another co-simulation, with other levels; opening the walk puts its own run back.
     view.update(cx, |w, cx| w.close_walk(cx));
     co_simulate(&view, &scenario, run(0.8), cx);
@@ -5620,6 +5659,14 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
     // against that run; and with its kept run gone, it is refused.
     view.update(cx, |w, cx| w.close_walk(cx));
     click(cx, "button:cosimulate");
+    // No report of a run still going.
+    click(cx, "menu:File");
+    click(cx, "menu-item:export-report");
+    assert!(
+        notice(cx).contains("Stop the co-simulation first"),
+        "{}",
+        notice(cx)
+    );
     view.update(cx, |w, cx| w.open_walk(walk_file.clone(), cx));
     cx.run_until_parked();
     let state = view.read_with(cx, |w, _| w.walk_state().map(|(s, _)| s.clone()));

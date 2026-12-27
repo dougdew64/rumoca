@@ -8371,3 +8371,19 @@ the solver's steps inside each pass and a walk of a co-simulation run.
 Must-fire: the per-pass steps (dropped on purpose, the test failed), and the walk's run put back
 (skipped on purpose: the walk then read the other run's 0.799 under its own sentences, and the
 test failed).
+
+## 2026-12-27 — "Report", and a co-simulation's report
+
+Doug: reports now carry walks and runs as well as the compile, so **"Compilation Report" is
+"Report"** in every label: the VS Code command (*HRW: Open Report*), the page's title (*Report:
+<Model>*), the hook's context line, and prose. The identifiers (`compile_report`,
+`hrw.compilationReport`, the webview type) keep their names: renaming them buys nothing a reader
+sees and would orphan a restored VS Code tab. The charter and this file keep the old words, as
+history.
+
+**A scenario's report carries its co-simulation**: *File → Export report* writes the run on
+screen as the Simulation tab (`Compiled::export_cosimulation`, the same page data a co-simulation
+walk is written from), with that run's walk, and the pass exchange in the JSON beside the page.
+Refused while a co-simulation runs; before one has run, the page says why there is no run. The
+note it says that with had gone false (*"HRW does not run co-simulations yet"*) and is corrected.
+

@@ -180,7 +180,7 @@ impl HrwWindow {
     /// **The co-simulation walk's job for the finished co-simulation on screen**, and the
     /// run it keeps (`hrw::cosim::recording_json`): `None` without a finished compile, or
     /// while the co-simulation runs or before it has made a pass.
-    fn cosim_walk_job_on_screen(&self) -> Option<(Job, Value)> {
+    pub(super) fn cosim_walk_job_on_screen(&self) -> Option<(Job, Value)> {
         let compiled = self
             .session
             .compiled

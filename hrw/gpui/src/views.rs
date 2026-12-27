@@ -1,5 +1,5 @@
 //! **The stage views**: one file each, drawing one part of the page data
-//! (`hrw::compile_report::page_data`), which the compilation report draws too. A view
+//! (`hrw::compile_report::page_data`), which the report draws too. A view
 //! holds what the reader has done to it (what is selected, what is open) and nothing the
 //! compiler said that is not in that data.
 //!

@@ -120,7 +120,7 @@ pub struct Session {
     pub source: Option<Result<Arc<Value>, String>>,
     source_text: Option<String>,
     pub run: Run,
-    /// The finished run, as the compilation report carries it.
+    /// The finished run, as the report carries it.
     pub ran: Option<ReportSimulation>,
     /// The settings of the run now going, which may no longer be the ones on screen.
     run_settings: (f64, Option<f64>),

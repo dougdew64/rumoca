@@ -483,7 +483,11 @@ impl HrwWindow {
         let Some(compiled) = self.session.compiled.as_ref() else {
             return (Vec::new(), (0, None));
         };
-        let this_run = self.walk_job_file_on_screen();
+        // The run's walk: a batch run's, or the co-simulation's on screen.
+        let this_run = self.walk_job_file_on_screen().or_else(|| {
+            self.cosim_walk_job_on_screen()
+                .map(|(job, _)| job.walk_file())
+        });
         let written = written_walks(
             &self.bridge_folder(),
             &compiled.name(),
