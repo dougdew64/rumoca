@@ -24,7 +24,7 @@ not yet say *do this, then this*, and it should not be cited as though it does.
 finish without asking Claude. It is being written *with* Doug rather than *for* him, and the
 mark goes on when the prescription lands and a reader can follow it alone.
 
-## Vocabulary — align with V&V practice, not with this document
+## Vocabulary — align with VVUQ practice, not with this document
 
 **Doug, 2026-09-19:** *"Going forward, I want to align with V&V vocabulary. I intend to focus my
 Purdue robotics studies and my HRW studies on a career in V&V."*
@@ -136,7 +136,7 @@ structure it has not had: **two independent simulators and one physical article.
 | either simulator ↔ the robot | **validation** — and the residue after numerical and input uncertainty is **model form error** |
 | MuJoCo ↔ the robot, for a trained policy | the **sim-to-real gap**, which *is* model form error under another name |
 
-**That third row is the tightest link to the V&V destination.** A policy that degrades on
+**That third row is the tightest link to the VVUQ destination.** A policy that degrades on
 hardware is the case `|E| >> u_val`: the model was structurally wrong and the policy learned to
 exploit the wrongness. Reinforcement learning calls it the reality gap; V&V calls it model form
 error and has a standard for bounding it.
