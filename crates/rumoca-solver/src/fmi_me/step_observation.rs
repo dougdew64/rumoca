@@ -93,8 +93,10 @@ pub enum MeTraceRole {
     Settled,
 }
 
-/// One event the session entered Event Mode for while integrating, as it decided
-/// it. An input event, entered when a host writes an input, is not reported.
+/// One event the session entered Event Mode for, as it decided it: while
+/// integrating, or when a host's input write needed an input event (cause
+/// `InputEvent`, with no crossings). A write the session admits in
+/// Continuous-Time Mode enters no Event Mode and reports nothing.
 ///
 /// Reported when the session is about to enter Event Mode, so a consumer can say
 /// *why* a trajectory jumps where it does: the cause, and for a located crossing
@@ -248,8 +250,8 @@ impl MeStepRecorder {
         (self.records, self.trace_roles)
     }
 
-    /// The events the session entered Event Mode for while integrating, in order.
-    /// An input event, entered when a host writes an input, is not reported.
+    /// The events the session entered Event Mode for, in order, input events
+    /// included.
     #[must_use]
     pub fn events(&self) -> &[MeEventRecord] {
         &self.events

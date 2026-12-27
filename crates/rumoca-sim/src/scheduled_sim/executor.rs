@@ -457,9 +457,10 @@ struct FrameState {
     lockstep_schedule_initialized: bool,
     next_lockstep_send_time: f64,
     next_lockstep_control_time: f64,
-    /// What the current pass received, set and sent, for [`PassRecord`]; cleared
-    /// when the pass is observed.
+    /// What the current pass received and sent, for [`PassRecord`]; cleared when the
+    /// pass is observed.
     pass_received: Vec<(String, f64)>,
+    /// The inputs last written, kept across passes until the next write.
     pass_inputs: Vec<(String, f64)>,
     pass_sent: Vec<(String, f64)>,
     passes: u64,
@@ -509,7 +510,8 @@ pub struct PassRecord {
     /// The values decoded from the packets received for this pass, by route
     /// (`[receive.route]`: `model:` or `local:` keys); empty when none arrived.
     pub received: Vec<(String, f64)>,
-    /// The inputs set on the model before it advanced (`[signals.model_inputs]`).
+    /// The inputs in effect on the model when the pass ended (`[signals.model_inputs]`):
+    /// the last values written, before this pass or an earlier one.
     pub inputs: Vec<(String, f64)>,
     /// The values packed into the packet sent at the end of the pass
     /// (`[signals.send]`); empty without FlatBuffers coupling.
@@ -520,8 +522,8 @@ pub struct PassRecord {
     /// (`rumoca_solver::fmi_me::step_observation`). Rejected attempts are not
     /// reported; empty for a model with no continuous states.
     pub steps: Vec<MeStepRecord>,
-    /// The events the session entered Event Mode for during the pass. An input
-    /// event, entered when the loop writes an input, is not reported.
+    /// The events the session entered Event Mode for during the pass, among them
+    /// an input event when setting the pass's inputs needed one (`InputEvent`).
     pub events: Vec<MeEventRecord>,
 }
 
@@ -529,7 +531,7 @@ pub struct PassRecord {
 ///
 /// The command line runs it as a terminal program ([`LoopHost::command_line`]): a
 /// Ctrl-C handler, raw-mode keyboard input, a status line, and the browser viewer.
-/// A host that embeds the loop, such as an IDE or an observatory window, turns those
+/// A host that embeds the loop, such as an IDE or another graphical program, turns those
 /// off, stops the loop with [`LoopHost::stop`], and watches each pass.
 pub struct LoopHost<'a> {
     /// Set to stop the loop. Checked at the start of every pass and while waiting for
@@ -690,14 +692,18 @@ where
     let (viewer_input_tx, viewer_input_rx) = mpsc::channel::<String>();
     let mode = pacing.unwrap_or_else(|| cfg.effective_pacing_mode());
     let realtime = Arc::new(AtomicBool::new(matches!(mode, SimPacingMode::Realtime)));
-    if viewer {
+    // Without the viewer nothing receives `state_rx`, so each frame's viewer state is
+    // discarded. The sender of `viewer_input_tx` is kept, though nothing sends on it:
+    // the viewer-input drain is also the wait between lockstep frames without a
+    // transport (`recv_timeout`), and on a channel with no sender that returns at once,
+    // which would spin the loop.
+    let _viewer_input_kept = if viewer {
         start_viewer_socket(ws_port, state_rx, viewer_input_tx, &realtime, &quit)?;
+        None
     } else {
-        // Nothing receives `state_rx` or sends on `viewer_input_tx`: dropped here,
-        // each frame's viewer state is discarded and the viewer-input drain finds
-        // the channel empty.
-        drop((state_rx, viewer_input_tx));
-    }
+        drop(state_rx);
+        Some(viewer_input_tx)
+    };
 
     let steps_per_packet = cfg.sim.steps_per_packet;
     let lockstep_schedule = cfg
@@ -917,7 +923,9 @@ impl FrameCtx<'_, '_> {
             self.quit.store(true, Ordering::Relaxed);
         }
         if self.quit.load(Ordering::Relaxed) {
-            eprintln!("\n[sim] quit requested");
+            // The flag is set by the viewer, a signal, or the host's stop
+            // (`LoopHost::stop`), so the message does not guess which.
+            eprintln!("\n[sim] stop requested");
             return Ok(FrameControl::Break);
         }
         if matches!(self.mode, SimPacingMode::Lockstep)
@@ -1082,11 +1090,14 @@ impl FrameCtx<'_, '_> {
     }
 
     /// Hand the pass just completed to the host's observer, then clear what it
-    /// received, set and sent, ready for the next pass.
+    /// received and sent, ready for the next pass.
     fn observe_pass(&self, state: &mut FrameState, session: &impl SimulationSessionApi) {
         state.passes += 1;
         let received = std::mem::take(&mut state.pass_received);
-        let inputs = std::mem::take(&mut state.pass_inputs);
+        // The inputs stay set until the next write replaces them, so a pass reports
+        // those in effect, even when it set none itself (the multirate scheduler
+        // sets them once per frame and may send several times in it).
+        let inputs = state.pass_inputs.clone();
         let sent = std::mem::take(&mut state.pass_sent);
         let (steps, events) = self.steps.as_ref().map(StepLog::take).unwrap_or_default();
         let mut observer = self.observer.borrow_mut();

@@ -181,6 +181,9 @@ impl MeSimulationSession<'_, '_> {
     }
 
     pub(super) fn correlate_input_write(&mut self) -> Result<(), MeSessionError> {
+        // The write entered Event Mode for an input event; tell the step observer, as
+        // the integration path reports the events it enters. No indicator crossed.
+        self.report_event(MeEventCause::InputEvent, self.host.time, &[]);
         let discrete = update_discrete_states_to_completion(
             &mut *self.host.kernel.borrow_mut()?,
             self.host.time,

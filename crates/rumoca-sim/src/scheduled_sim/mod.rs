@@ -153,7 +153,7 @@ pub struct ScheduledPreparation {
 /// function lowers and observes the same model, with the same options, as the
 /// run the CLI makes. The pacing is not part of preparation: lowering does not
 /// read `SimOptions::pacing_mode`, and the loop takes its pacing from the
-/// scenario.
+/// scenario, or from the host's override (`executor::LoopHost::pacing`).
 pub fn prepare(
     args: &ScheduledSimArgs,
 ) -> std::result::Result<ScheduledPreparation, ScheduledSimError> {
@@ -491,6 +491,55 @@ u = "local:command"
             "and raises it as the solution settles"
         );
         assert!(seen.iter().all(|pass| pass.events.is_empty()), "no events here");
+    }
+
+    /// **An input write that needs an input event is reported to the step observer**,
+    /// with the cause `InputEvent` and no crossings; one the session admits in
+    /// Continuous-Time Mode reports nothing. Here the input drives a `when` clause, so a
+    /// change of it is an event; the same write to the plant above is not.
+    #[test]
+    fn an_input_event_is_reported_to_the_step_observer() {
+        use crate::SimulationSessionApi;
+        use rumoca_solver::fmi_me::MeEventCause;
+        let switched = "model Switched
+  input Real u;
+  Real x(start = 0, fixed = true);
+  discrete Real level(start = 0, fixed = true);
+equation
+  der(x) = level - x;
+  when u > 0.5 then
+    level = 1;
+  end when;
+end Switched;";
+        let mut with_event = args();
+        with_event.model_source = switched.to_string();
+        with_event.model_name = "Switched".to_string();
+        let events_after_write = |args: ScheduledSimArgs| {
+            let ScheduledPreparation { compiled, options } = prepare(&args).expect("prepares");
+            let mut session = SimulationSession::new_with_diagnostics(compiled.dae.as_ref(), options)
+                .expect("a session");
+            let log = session.record_steps().expect("the session records steps");
+            session.advance_to(0.1).expect("advances");
+            let _ = log.take();
+            session.set_inputs(&[("u", 1.0)]).expect("the input is set");
+            session.advance_to(0.2).expect("advances");
+            log.take().1
+        };
+
+        let events = events_after_write(with_event);
+        assert!(
+            events
+                .iter()
+                .any(|e| e.cause == MeEventCause::InputEvent && (e.time - 0.1).abs() < 1e-12),
+            "the input event at t = 0.1 is reported: {events:?}"
+        );
+        let input_events = |events: &[rumoca_solver::fmi_me::step_observation::MeEventRecord]| {
+            events
+                .iter()
+                .filter(|e| e.cause == MeEventCause::InputEvent)
+                .count()
+        };
+        assert_eq!(input_events(&events_after_write(args())), 0, "no event owner, no event");
     }
 
     /// **A host can stop a lockstep run that is waiting for a packet that never
