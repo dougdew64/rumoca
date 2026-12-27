@@ -1,0 +1,48 @@
+// A PI controller with output limits and anti-windup.
+//
+// It knows nothing about tanks, sockets or Rumoca: it turns a setpoint and a measurement
+// into a command. Keeping it pure is what lets test_pi_controller.cpp check it without a
+// plant, and what would let the same class run on an embedded target unchanged.
+#pragma once
+
+#include <algorithm>
+
+class PiController {
+public:
+    struct Gains {
+        double kp;     // proportional gain: command per unit of error
+        double ki;     // integral gain: command per unit of error per second
+        double u_min;  // the actuator's limits; the command never leaves [u_min, u_max]
+        double u_max;
+    };
+
+    explicit PiController(Gains gains) : gains_(gains) {}
+
+    // One control step: the command to apply for the next dt seconds.
+    //
+    // u = kp*e + integral, clamped to the limits, where integral accumulates ki*e*dt.
+    //
+    // Anti-windup by conditional integration: while the output is pinned at a limit and the
+    // error would push it further past that limit, the integral is frozen. Without this the
+    // integral keeps growing while the pump is already flat out, and the level overshoots
+    // badly once it finally gets there ("integrator windup").
+    double update(double setpoint, double measurement, double dt) {
+        const double error = setpoint - measurement;
+        const double candidate = integral_ + gains_.ki * error * dt;
+        const double unclamped = gains_.kp * error + candidate;
+        const double u = std::clamp(unclamped, gains_.u_min, gains_.u_max);
+
+        const bool pinned_high = unclamped > gains_.u_max && error > 0.0;
+        const bool pinned_low = unclamped < gains_.u_min && error < 0.0;
+        if (!pinned_high && !pinned_low) {
+            integral_ = candidate;
+        }
+        return u;
+    }
+
+    double integral() const { return integral_; }
+
+private:
+    Gains gains_;
+    double integral_ = 0.0;
+};

@@ -1,0 +1,28 @@
+// The two messages the plant and the controller exchange, as a FlatBuffers schema.
+//
+// Both sides are generated from this one file, which is what keeps them agreeing:
+//   - Rumoca reads the compiled form, tank.bfbs ([schema] in rumoca-scenario.toml),
+//     and packs and unpacks the messages by reflection, at run time.
+//   - The C++ controller includes tank_generated.h, which flatc writes from this file.
+// CMake runs flatc for both (controller/CMakeLists.txt).
+//
+// Why every field is 4 bytes wide (float, uint), not double:
+// Rumoca's codec does not use the FlatBuffers builder. It lays each message out once, at a
+// fixed size, and drops any received packet of a different size. Its layout aligns the table
+// to 4 bytes, so an 8-byte double can land on an address that is not a multiple of 8, and the
+// C++ builder's layout of the same table comes out a different size. With 4-byte fields the
+// two layouts agree. The controller checks the size anyway (see controller/main.cpp).
+
+namespace tank;
+
+// Plant -> controller, sent by Rumoca after every step.
+table Sensor {
+  step: uint;    // Rumoca's frame counter: steps the plant has taken
+  time: float;   // plant time at the end of the step (s)
+  level: float;  // water level h (m)
+}
+
+// Controller -> plant. Rumoca waits for one of these before every step.
+table Command {
+  inflow: float; // pump inflow q_in for the next step (m3/s)
+}

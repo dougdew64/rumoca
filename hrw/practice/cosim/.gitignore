@@ -1,0 +1,4 @@
+# Each co-simulation example builds into its own build/ folder and writes its run's logs
+# (controller.csv, rumoca_trace.csv) where it is run. Neither is source.
+build/
+*.csv

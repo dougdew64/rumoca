@@ -1,0 +1,106 @@
+# Co-simulation of TankLevel.mo (the plant, run by Rumoca) with a C++ PI controller
+# (controller/, a separate process). They talk over UDP, one FlatBuffers packet each way
+# per step, in lockstep: neither side runs ahead of the other.
+#
+# How to run (two terminals, both in this folder):
+#
+#   1. Build the controller once:
+#        cmake -S controller -B build && cmake --build build
+#      This also compiles tank.fbs into build/tank.bfbs, which Rumoca reads below.
+#
+#   2. Terminal 1, the plant:
+#        ../../../../target/release/rumoca sim -c rumoca-scenario.toml
+#      Rumoca compiles the model, opens its sockets and waits for the first command.
+#
+#   3. Terminal 2, the controller:
+#        ./build/tank_controller
+#      It sends the first command, then answers every sensor packet with a command,
+#      for 60 s of plant time, and writes controller.csv.
+#
+#   4. When the controller has finished, press q in terminal 1. Rumoca writes
+#      rumoca_trace.csv (the plant's side of the same run) as it exits.
+#
+# Paths below are relative to the folder you run rumoca from, which is why both
+# terminals run from this folder.
+
+[rumoca]
+version = "1"
+task = "simulate"
+
+[model]
+file = "TankLevel.mo"
+name = "TankLevel"
+
+[sim]
+dt = 0.1           # plant time per step (s); the controller therefore runs at 10 Hz
+mode = "lockstep"  # wait for a command packet before every step
+steps_per_packet = 1
+
+# ── The coupling: one UDP socket pair and the two FlatBuffers messages ──────────────
+[transport.udp]
+listen = "127.0.0.1:4244"  # Rumoca receives commands here
+send = "127.0.0.1:4242"    # and sends sensor packets here, where the controller listens
+
+[schema]
+bfbs = ["build/tank.bfbs"]
+
+# Each received Command is stored in a local, and [signals.model_inputs] copies the local
+# into the model's input q_in before every step. Why not write q_in directly
+# ({ to = "model:q_in" } also works)? Rumoca builds the simulation, and solves its initial
+# equations, before any packet has arrived, and it refuses an input with no value at t = 0.
+# A local has a default, and Rumoca routes it into q_in for that first solve.
+[receive]
+root_type = "tank.Command"
+
+[receive.route]
+"inflow" = { to = "local:inflow" }
+
+[locals.inflow]
+type = "float"
+default = 0.0      # pump off until the controller's first command
+
+[signals.model_inputs]
+q_in = "local:inflow"
+
+# After each step Rumoca packs a Sensor: each schema field takes the value of a
+# signal named in [signals.send] below.
+[send]
+root_type = "tank.Sensor"
+
+[send.route]
+"step" = { key = "step" }
+"time" = { key = "time" }
+"level" = { key = "level" }
+
+[signals.send]
+step = "runtime:frame_num"
+time = "model:time"
+level = "model:h"
+
+# ── What the browser viewer shows (Rumoca always starts one; open the URL it prints) ──
+[signals.viewer]
+t = "model:time"
+h = "model:h"
+q_in = "model:q_in"
+q_out = "model:q_out"
+
+[transport.http]
+port = 8080
+
+[transport.websocket]
+port = 8081
+
+# ── The plant's record of the run, written when Rumoca exits ────────────────────────
+[debug_log]
+ring_size = 1
+trigger_signal = "unused"
+path = "rumoca_trace.csv"
+capture = ["model:time", "model:h", "model:q_in", "model:q_out", "runtime:frame_num"]
+
+# ── Keyboard: q stops Rumoca (Ctrl-C works too) ─────────────────────────────────────
+[input]
+mode = "keyboard"
+
+[input.keyboard.keys.q]
+action = "signal"
+signal = "quit"
