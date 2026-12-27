@@ -801,9 +801,8 @@ impl FrameCtx<'_> {
             SimPacingMode::Lockstep => {
                 let transport_packet = self.wait_for_command(state, session, engine)?;
                 if !viewer_packet && !transport_packet {
-                    // No input packet arrived — try again. Physics and input
-                    // integrators stay paused (lockstep semantics).
-                    return Ok(FrameControl::Continue);
+                    let poll = |e: &mut InputEngine| input_runtime.poll(e, 0.0);
+                    return self.idle_without_packet(session, engine, poll);
                 }
             }
         }
@@ -1069,6 +1068,27 @@ impl FrameCtx<'_> {
         }
         apply_fb_datagram(fb, datagram, session, engine)?;
         Ok(true)
+    }
+
+    /// A packet-paced lockstep frame in which no input packet arrived.
+    ///
+    /// Physics and input integrators stay paused (lockstep semantics), but the
+    /// input devices are still read, with `dt = 0` so nothing integrates, and
+    /// signals are handled. Without this, quit and reset keys are read only
+    /// after a packet arrives, so once the external interface stops sending
+    /// (or before it first sends) neither `q` nor Ctrl+C can stop the run:
+    /// raw mode turns Ctrl+C into a keystroke, never a SIGINT.
+    ///
+    /// `poll_devices` is the device read, passed in so a test can supply key
+    /// events without a terminal.
+    fn idle_without_packet(
+        &self,
+        session: &mut impl SimulationSessionApi,
+        engine: &mut InputEngine,
+        poll_devices: impl FnOnce(&mut InputEngine),
+    ) -> Result<FrameControl> {
+        poll_devices(engine);
+        self.handle_signals(engine, session)
     }
 
     fn handle_signals(
@@ -1492,5 +1512,111 @@ mod tests {
         assert_eq!(drained.labels, ["ArrowUp up"]);
         assert_eq!(drained.keys[0].code, KeyCode::Up);
         assert!(!drained.keys[0].pressed);
+    }
+
+    /// The parts of a lockstep frame context `idle_without_packet` reads.
+    struct IdleFixture {
+        cfg: SimulationConfig,
+        mapper: SignalMapper,
+        engine: InputEngine,
+        viewer_input_rx: mpsc::Receiver<String>,
+        state_tx: mpsc::Sender<String>,
+        realtime: Arc<AtomicBool>,
+        quit: Arc<AtomicBool>,
+        external_interface: Arc<Mutex<Option<ExternalInterfaceProcess>>>,
+    }
+
+    impl IdleFixture {
+        fn new() -> Self {
+            let cfg: SimulationConfig = toml::from_str(
+                r#"
+[sim]
+dt = 0.1
+mode = "lockstep"
+
+[input]
+mode = "keyboard"
+
+[input.keyboard.keys.q]
+action = "signal"
+signal = "quit"
+
+[signals]
+"#,
+            )
+            .expect("lockstep test scenario parses");
+            let input_cfg = cfg.input.as_ref().expect("[input]");
+            let engine = InputEngine::new(input_cfg, &cfg.locals, &cfg.derive).expect("engine");
+            let mapper =
+                SignalMapper::new(cfg.signals.as_ref().expect("[signals]"), &cfg.locals).unwrap();
+            let (_viewer_input_tx, viewer_input_rx) = mpsc::channel();
+            let (state_tx, _state_rx) = mpsc::channel();
+            Self {
+                cfg,
+                mapper,
+                engine,
+                viewer_input_rx,
+                state_tx,
+                realtime: Arc::new(AtomicBool::new(false)),
+                quit: Arc::new(AtomicBool::new(false)),
+                external_interface: Arc::new(Mutex::new(None)),
+            }
+        }
+
+        /// Run one packetless lockstep frame in which the devices report `events`.
+        fn idle_with(&mut self, session: &mut HorizonSession, events: &[KeyboardEvent]) -> bool {
+            let ctx = FrameCtx {
+                cfg: &self.cfg,
+                fb: None,
+                mapper: &self.mapper,
+                viewer_input_rx: &self.viewer_input_rx,
+                state_tx: &self.state_tx,
+                realtime: &self.realtime,
+                quit: &self.quit,
+                external_interface: &self.external_interface,
+                debug: false,
+                dt: 0.1,
+                mode: SimPacingMode::Lockstep,
+                steps_per_packet: 1,
+                lockstep_schedule: None,
+            };
+            let control = ctx
+                .idle_without_packet(session, &mut self.engine, |engine| {
+                    engine.poll_keyboard_events(events, 0.0);
+                })
+                .expect("idle frame");
+            matches!(control, FrameControl::Break)
+        }
+    }
+
+    /// While lockstep waits for a packet that is not coming, the quit key and
+    /// Ctrl+C must still stop the run, and the plant must not advance. Before
+    /// `idle_without_packet`, the devices were read only after a packet
+    /// arrived, so an external interface that had stopped sending left the
+    /// run unstoppable from its own terminal.
+    #[test]
+    fn lockstep_without_a_packet_still_quits_and_does_not_advance() {
+        let mut session = HorizonSession {
+            time: 1.5,
+            end_time: 10.0,
+        };
+
+        let mut fixture = IdleFixture::new();
+        assert!(
+            !fixture.idle_with(&mut session, &[]),
+            "with no key pressed, the run keeps waiting"
+        );
+        assert_eq!(session.time, 1.5, "the plant must not advance without a packet");
+
+        let q = KeyboardEvent::new(KeyCode::Char('q'), KeyModifiers::NONE);
+        assert!(fixture.idle_with(&mut session, &[q]), "q quits while waiting");
+        assert_eq!(session.time, 1.5);
+
+        let mut fixture = IdleFixture::new();
+        let ctrl_c = KeyboardEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        assert!(
+            fixture.idle_with(&mut session, &[ctrl_c]),
+            "Ctrl+C, a keystroke in raw mode, quits while waiting"
+        );
     }
 }
