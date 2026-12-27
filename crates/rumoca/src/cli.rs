@@ -67,8 +67,7 @@ use rumoca_tool_lint::{LintLevel, LintMessage, LintOptions, PartialLintOptions};
 
 pub(crate) use model_resolution::{
     collect_modelica_files, compiler_for_source, ensure_model_file_readable, infer_model_name,
-    merged_source_root_paths, normalize_target_paths, parent_dir_or_current,
-    validate_explicit_target_paths,
+    merged_source_root_paths, normalize_target_paths, validate_explicit_target_paths,
 };
 #[cfg(test)]
 pub(crate) use model_resolution::{merge_source_root_path_sources, split_path_list};
@@ -1013,12 +1012,7 @@ fn display_source_name(file_name: &str) -> String {
 
 #[cfg(feature = "scheduled-sim")]
 pub(crate) fn resolve_path(base: &Path, rel: &str) -> std::path::PathBuf {
-    let p = Path::new(rel);
-    if p.is_absolute() {
-        p.to_path_buf()
-    } else {
-        base.join(p)
-    }
+    rumoca_sim::scheduled_sim::scenario::resolve_relative(base, rel)
 }
 
 #[cfg(feature = "scheduled-sim")]
@@ -1027,16 +1021,7 @@ pub(crate) fn configured_model_name(
     config_model: Option<&rumoca_sim::scenario_config::ModelConfig>,
     model_path: &Path,
 ) -> String {
-    cli_model
-        .map(str::to_string)
-        .or_else(|| config_model.map(|m| m.name.clone()))
-        .or_else(|| {
-            model_path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .map(String::from)
-        })
-        .unwrap_or_else(|| "Model".to_string())
+    rumoca_sim::scheduled_sim::scenario::scenario_model_name(cli_model, config_model, model_path)
 }
 
 #[cfg(feature = "scheduled-sim")]
@@ -1075,37 +1060,27 @@ fn run_configured_simulation(args: SimCommandArgs) -> Result<()> {
     let config_path = args.config.as_deref().ok_or_else(|| {
         anyhow::anyhow!("rumoca sim requires MODELICA_FILE or --config <rumoca-scenario.toml>")
     })?;
-    let config = rumoca_sim::scenario_config::SimulationConfig::load(Path::new(config_path))
-        .with_context(|| format!("Load simulation config: {config_path}"))?;
-
-    let config_dir = parent_dir_or_current(Path::new(config_path));
-
-    // Resolve model file: positional override > config [model].file.
-    let model_path_str = args
-        .model_file
-        .clone()
-        .or_else(|| config.model.as_ref().map(|m| m.file.clone()))
-        .ok_or_else(|| {
-            anyhow::anyhow!(
-                "no model file specified: provide MODELICA_FILE or a [model].file in the config"
-            )
-        })?;
-    let model_path = resolve_path(config_dir, &model_path_str);
-    let model_source = std::fs::read_to_string(&model_path)
-        .with_context(|| format!("Read model file: {}", model_path.display()))?;
-    let model_name = configured_model_name(
-        args.model_options.model.as_deref(),
-        config.model.as_ref(),
-        &model_path,
-    );
-
-    let source_roots = config
-        .source_roots
-        .iter()
-        .map(|source_root| resolve_path(config_dir, source_root))
-        .collect::<Vec<_>>();
-    let solver_label = configured_solver_label(args.solver, config.sim.solver.as_ref());
-    let solver_mode = SimSolverMode::from_external_name(&solver_label);
+    // One resolution, shared with hosts that embed the scheduled simulation, so
+    // they prepare the run this command makes.
+    let overrides = rumoca_sim::scheduled_sim::scenario::ScenarioOverrides {
+        model_file: args.model_file.clone(),
+        model_name: args.model_options.model.clone(),
+        solver_label: args.solver.map(|solver| solver.as_label().to_string()),
+    };
+    let rumoca_sim::scheduled_sim::scenario::ResolvedScenario {
+        config,
+        config_dir,
+        model_path,
+        model_source,
+        model_name,
+        source_roots,
+        solver_label,
+        solver_mode,
+    } = rumoca_sim::scheduled_sim::scenario::ResolvedScenario::load(
+        Path::new(config_path),
+        &overrides,
+    )?;
+    let config_dir = config_dir.as_path();
 
     if !config.requires_scheduled_loop() {
         let input = ModelInputArgs {
@@ -1157,19 +1132,6 @@ fn run_configured_simulation(args: SimCommandArgs) -> Result<()> {
             debug: trace_requests_viewer(&args.diagnostics),
         },
     )?)
-}
-
-fn configured_solver_label(
-    cli_solver: Option<SimulateSolverMode>,
-    config_solver: Option<&String>,
-) -> String {
-    match cli_solver {
-        Some(solver) => solver.as_label().to_string(),
-        None => match config_solver {
-            Some(solver) => solver.clone(),
-            None => "auto".to_string(),
-        },
-    }
 }
 
 fn configured_sim_t_end(cli_t_end: Option<f64>, config_t_end: f64) -> f64 {

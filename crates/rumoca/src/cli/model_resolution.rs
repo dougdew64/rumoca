@@ -218,13 +218,6 @@ pub(crate) fn validate_explicit_target_paths(paths: &[PathBuf]) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn parent_dir_or_current(path: &Path) -> &Path {
-    match path.parent() {
-        Some(parent) => parent,
-        None => Path::new("."),
-    }
-}
-
 /// Directories never worth walking for source `.mo` files (build output, VCS,
 /// caches, deps). Skipping them keeps `lint`/`fmt` on the current directory fast
 /// — otherwise a repo's `target/` (which can hold the whole MSL stdlib) makes it

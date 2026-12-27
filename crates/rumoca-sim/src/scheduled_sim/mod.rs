@@ -7,6 +7,7 @@
 pub mod devices;
 pub mod executor;
 mod initialization;
+pub mod scenario;
 
 use std::path::PathBuf;
 use std::thread;
@@ -135,6 +136,63 @@ pub(super) fn compile_model_with_diagnostics(
     }
 }
 
+/// What a scheduled run prepares before its loop starts: the compiled model
+/// and the options its simulation session is built with.
+pub struct ScheduledPreparation {
+    /// The model, compiled as the scheduled run compiles it.
+    pub compiled: Box<DaeCompilationResult>,
+    /// The session's options, including the initial inputs the scenario routes
+    /// into the model before any packet arrives.
+    pub options: SimOptions,
+}
+
+/// Compile the model and build the session options exactly as [`run`] does,
+/// without starting the loop.
+///
+/// [`run`] is this followed by the loop, so a host that prepares through this
+/// function lowers and observes the same model, with the same options, as the
+/// run the CLI makes. The pacing is not part of preparation: lowering does not
+/// read `SimOptions::pacing_mode`, and the loop takes its pacing from the
+/// scenario.
+pub fn prepare(
+    args: &ScheduledSimArgs,
+) -> std::result::Result<ScheduledPreparation, ScheduledSimError> {
+    let mut session = Session::default();
+    load_source_roots_into_session(&mut session, &args.source_roots)?;
+    let model_uri = args
+        .model_path
+        .as_ref()
+        .map(|path| path.to_string_lossy().to_string())
+        .unwrap_or_else(|| format!("{}.mo", args.model_name));
+    session
+        .add_document(&model_uri, &args.model_source)
+        .map_err(|e| anyhow::anyhow!("Parse error: {}", e))?;
+    while session.load_next_embedded_package()?.is_some() {}
+    let compiled = compile_model_with_diagnostics(
+        &mut session,
+        &args.model_name,
+        "Failed to compile Modelica model",
+    )?;
+
+    validate_solver_label(&args.solver_label)?;
+    let mut options = SimOptions {
+        t_end: args.config.sim.t_end,
+        dt: Some(args.config.sim.dt),
+        solver_mode: args.solver_mode,
+        backend_options: None,
+        pacing_mode: args.config.effective_pacing_mode(),
+        ..Default::default()
+    };
+    if let Some(atol) = args.atol {
+        options.atol = atol;
+    }
+    if let Some(rtol) = args.rtol {
+        options.rtol = rtol;
+    }
+    options.initial_inputs = initialization::initial_inputs(&args.config)?;
+    Ok(ScheduledPreparation { compiled, options })
+}
+
 /// Run the scheduled scenario simulation loop.
 pub fn run(args: ScheduledSimArgs) -> std::result::Result<(), ScheduledSimError> {
     eprintln!("rumoca sim");
@@ -156,47 +214,14 @@ pub fn run(args: ScheduledSimArgs) -> std::result::Result<(), ScheduledSimError>
         eprintln!("  Mode:   standalone (no external interface)");
     }
 
-    // Compile Modelica model
     eprintln!("  Compiling model...");
-    let mut session = Session::default();
-    load_source_roots_into_session(&mut session, &args.source_roots)?;
-    let model_uri = args
-        .model_path
-        .as_ref()
-        .map(|path| path.to_string_lossy().to_string())
-        .unwrap_or_else(|| format!("{}.mo", args.model_name));
-    session
-        .add_document(&model_uri, &args.model_source)
-        .map_err(|e| anyhow::anyhow!("Parse error: {}", e))?;
-    while session.load_next_embedded_package()?.is_some() {}
-    let result = compile_model_with_diagnostics(
-        &mut session,
-        &args.model_name,
-        "Failed to compile Modelica model",
-    )?;
-
-    validate_solver_label(&args.solver_label)?;
-    let mut sim_options = SimOptions {
-        t_end: args.config.sim.t_end,
-        dt: Some(args.config.sim.dt),
-        solver_mode: args.solver_mode,
-        backend_options: None,
-        pacing_mode: args.config.effective_pacing_mode(),
-        ..Default::default()
-    };
-    if let Some(atol) = args.atol {
-        sim_options.atol = atol;
-    }
-    if let Some(rtol) = args.rtol {
-        sim_options.rtol = rtol;
-    }
-    sim_options.initial_inputs = initialization::initial_inputs(&args.config)?;
-    let mut session = SimulationSession::new_with_diagnostics(result.dae.as_ref(), sim_options)
+    let ScheduledPreparation { compiled, options } = prepare(&args)?;
+    let mut session = SimulationSession::new_with_diagnostics(compiled.dae.as_ref(), options)
         .map_err(|error| {
             ScheduledSimError::simulation_diagnostic(
                 "Failed to create simulation session",
                 error,
-                result.source_map.clone(),
+                compiled.source_map.clone(),
             )
         })?;
     eprintln!("  Inputs: {:?}", session.input_names());
@@ -258,5 +283,80 @@ fn solver_mode_label(mode: SimSolverMode) -> &'static str {
         SimSolverMode::RkLike => "rk-like",
         SimSolverMode::VelImplicit => "velimplicit",
         SimSolverMode::FixedStep => "fixed-step",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A plant whose only input nothing drives until a controller's first packet.
+    const PLANT: &str = "model Plant
+  input Real u;
+  Real x(start = 1, fixed = true);
+equation
+  der(x) = u - x;
+end Plant;";
+
+    /// Lockstep over UDP, with the command routed through a local whose default
+    /// supplies `u` before any packet arrives (the tank-level example's shape).
+    const SCENARIO: &str = r#"
+[rumoca]
+version = "1"
+
+[sim]
+dt = 0.1
+mode = "lockstep"
+
+[input]
+mode = "keyboard"
+
+[locals.command]
+type = "float"
+default = 0.25
+
+[signals.model_inputs]
+u = "local:command"
+"#;
+
+    fn args() -> ScheduledSimArgs {
+        ScheduledSimArgs {
+            model_source: PLANT.to_string(),
+            model_path: None,
+            model_name: "Plant".to_string(),
+            config: toml::from_str(SCENARIO).expect("scenario parses"),
+            solver_mode: SimSolverMode::Auto,
+            solver_label: "auto".to_string(),
+            atol: None,
+            rtol: None,
+            http_port: 0,
+            ws_port: 0,
+            scene_script: None,
+            scene_asset_dir: None,
+            source_roots: Vec::new(),
+            debug: false,
+        }
+    }
+
+    /// `prepare` is what lets a scheduled run build a session for a model with
+    /// an undriven input: it carries the scenario's initial inputs, `dt` and
+    /// pacing into the options. The same model with batch options is refused,
+    /// which is what makes a host that observes a scheduled run need these
+    /// options rather than its own.
+    #[test]
+    fn prepare_carries_the_scenarios_initial_inputs_into_the_session() {
+        let ScheduledPreparation { compiled, options } = prepare(&args()).expect("prepares");
+
+        assert_eq!(options.initial_inputs, [("u".to_string(), 0.25)]);
+        assert_eq!(options.dt, Some(0.1));
+        assert_eq!(options.pacing_mode, crate::SimPacingMode::Lockstep);
+        SimulationSession::new_with_diagnostics(compiled.dae.as_ref(), options)
+            .expect("the prepared options build a session");
+
+        let batch = SimOptions::default();
+        assert!(
+            SimulationSession::new_with_diagnostics(compiled.dae.as_ref(), batch).is_err(),
+            "without the scenario's initial input, the session must be refused"
+        );
     }
 }
