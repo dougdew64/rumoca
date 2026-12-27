@@ -1,7 +1,7 @@
 //! Harvest `src/field_help.json` — the generic (build-time) field-help table — from the
 //! Rumoca crates' `///` docs.
 //!
-//! `examples/gen_field_help.rs` writes the file with [`generate`]; the test below
+//! `tools/gen_field_help.rs` writes the file with [`generate`]; the test below
 //! regenerates it in memory and compares it with the committed copy, so a doc comment
 //! changed in a `crates/rumoca-*` file cannot leave a stale tooltip behind unnoticed.
 //! (Until 2026-12-17 the harvesting lived in the example, and nothing checked the file.)

@@ -1,14 +1,14 @@
 //! Which pre-commit gate a change needs, decided from the paths it touches.
 //!
 //! `CLAUDE.md` states the rule as a shell grep: a change touching `src/`,
-//! `crates/`, `examples/` or a `Cargo.toml` needs the **full** gate (~230 s);
+//! `crates/`, `tools/` or a `Cargo.toml` needs the **full** gate (~230 s);
 //! anything else is docs or labs and needs the **fast** one. *"A docs-only change
 //! cannot regress compile-heavy behaviour, so paying 225 s for it is ritual rather
 //! than evidence."*
 //!
 //! # Why this is a library function and not three lines in the runner
 //!
-//! `examples/gate.rs` is the only caller, and an example's code is **reachable by no
+//! `tools/gate.rs` is the only caller, and an example's code is **reachable by no
 //! test** — `cargo test -p hrw --lib` does not run one. That matters here more than
 //! it usually would, because of which way this decision fails: choosing FULL when
 //! FAST would do costs four minutes and is obvious, while **choosing FAST when FULL
@@ -30,7 +30,7 @@
 pub fn needs_full_gate<'a>(changed: impl IntoIterator<Item = &'a str>) -> bool {
     changed.into_iter().any(|p| {
         p.starts_with("hrw/src/")
-            || p.starts_with("hrw/examples/")
+            || p.starts_with("hrw/tools/")
             || p.starts_with("crates/")
             || p.ends_with("Cargo.toml")
     })
@@ -92,7 +92,7 @@ pub fn touched_rumoca_crates<'a>(changed: impl IntoIterator<Item = &'a str>) -> 
 /// that I ask you to make a change to those lectures."* He was describing a real
 /// cost, and it was **this function's absence**.
 ///
-/// `examples/gate.rs` checked whether `hrw.exe` was locked **before** it read the
+/// `tools/gate.rs` checked whether `hrw.exe` was locked **before** it read the
 /// diff, and the FAST tier includes `clippy -p hrw --all-targets`, which builds the
 /// bin. So editing `tech-debt.md` demanded a relink of the binary for a lint that
 /// cannot be affected by editing markdown — and HRW had to be closed twice in one
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn every_full_gate_trigger_fires_on_its_own() {
         assert!(needs_full_gate(["hrw/src/app.rs"]));
-        assert!(needs_full_gate(["hrw/examples/gate.rs"]));
+        assert!(needs_full_gate(["hrw/tools/gate.rs"]));
         assert!(needs_full_gate([
             "crates/rumoca-phase-structural/src/matching.rs"
         ]));
@@ -297,7 +297,7 @@ mod tests {
         ]));
         // Rust, always.
         assert!(!is_docs_only(["hrw/src/worker.rs"]));
-        assert!(!is_docs_only(["hrw/examples/gate.rs"]));
+        assert!(!is_docs_only(["hrw/tools/gate.rs"]));
         // A specimen changes what the compiler produces and needs the corpus baseline.
         assert!(!is_docs_only(["hrw/specimens/SingleInertia.mo"]));
         // A committed trace is a measurement, not prose.

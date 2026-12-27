@@ -3669,7 +3669,7 @@ fn a_published_source_name_is_relative_to_the_workspace() {
 ///
 /// **Rumoca's own rendered messages.** `UnclosedModel/trace/parse.json` carries a
 /// miette-rendered parse error that embeds the source path it was given. Rewriting it
-/// would be editing what the compiler said, and `examples/gen_trace.rs` records a
+/// would be editing what the compiler said, and `tools/gen_trace.rs` records a
 /// decision of 2026-08-16 declining exactly that — *"that changes which file the
 /// string names"*. So `message` and `note` are exempt, and the tension between that
 /// decision and keeping a public repository free of a home directory is Doug's to

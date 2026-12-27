@@ -13,7 +13,7 @@
 //! already existed — `CLAUDE.md` records this suite's variance as 0.7 %, measured that
 //! morning by the session that then ignored it. So this repository did what it does
 //! with anything got wrong repeatedly and built the tool instead, exactly as
-//! `examples/gate` replaced an ordering that had been got wrong ten times.
+//! `tools/gate` replaced an ordering that had been got wrong ten times.
 //!
 //! **It works by making the honest number cheaper to obtain than the dishonest one.**
 //! Running this is less effort than timing something by hand, and what it prints is

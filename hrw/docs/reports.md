@@ -14,7 +14,7 @@ git history.)*
 
 | Report | Question | Produced by | Ends in |
 |---|---|---|---|
-| **Survey** / capability map | how much of MSL does **Rumoca** compile, and where does it stop | `examples/survey_msl.rs` | a published table |
+| **Survey** / capability map | how much of MSL does **Rumoca** compile, and where does it stop | `tools/survey_msl.rs` | a published table |
 | **Fidelity** | does **HRW** agree with Rumoca, per model | F1-F9 (`src/fidelity.rs`, `worker.rs`) | **a commit** — we own HRW |
 | **Oracle** | does **Rumoca** agree with **System Modeler** | `scripts/oracle.wls` ([`long-runs.md`](long-runs.md)) | **a PR** — we do not own Rumoca |
 

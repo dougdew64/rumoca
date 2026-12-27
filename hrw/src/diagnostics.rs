@@ -591,7 +591,7 @@ const CRASH_LOG: &str = "crashes.log";
 /// they were misleading precisely because nothing distinguished them.
 ///
 /// `cfg!(test)` is compiled per-crate, so this is `false` in `--bin hrw` and in
-/// `examples/crash_probe.rs`. The probe is therefore still the must-fire proof
+/// `tools/crash_probe.rs`. The probe is therefore still the must-fire proof
 /// that a real, process-killing panic leaves a file behind — a check `cargo
 /// test` cannot make, since the harness installs its own hook and catches the
 /// panic.

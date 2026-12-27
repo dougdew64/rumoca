@@ -5,6 +5,11 @@ edition = "2024"
 # `src/bin/hrw-context.rs` is the second binary (the prompt hook), so `cargo run -p hrw`
 # needs to be told which one is the app (reports and the guide; the window is `gpui/`).
 default-run = "hrw"
+# **The headless tools live in `tools/`, not Cargo's default `examples/`** (Doug,
+# 2026-12-27), so `examples/` can hold Modelica and C++ examples for a reader. Cargo still
+# builds them as examples: `cargo run -p hrw --example gate`, output in
+# `target/*/examples/`. Each is listed at the end of this file.
+autoexamples = false
 
 # **Clippy is DENIED here as of 2026-08-01**, after clearing 75 warnings
 # (`docs/verification-plan.md` item 0c).
@@ -136,7 +141,7 @@ tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 
 [dev-dependencies]
-# `examples/instantiate_walk.rs` calls resolve directly, as Rumoca's phase tests do,
+# `tools/instantiate_walk.rs` calls resolve directly, as Rumoca's phase tests do,
 # so a debugger can stop inside Instantiate with no compile cache in the way.
 rumoca-phase-resolve = { path = "../crates/rumoca-phase-resolve" }
 # `cosim`'s test plays the controller over UDP, packing and unpacking with Rumoca's own
@@ -180,3 +185,81 @@ unnameable_types = "deny"
 private_interfaces = "deny"
 private_bounds = "deny"
 dead_code = "deny"
+
+# The headless tools (`autoexamples = false` above says why they are listed).
+
+[[example]]
+name = "check_machine"
+path = "tools/check_machine.rs"
+
+[[example]]
+name = "crash_probe"
+path = "tools/crash_probe.rs"
+
+[[example]]
+name = "doc_report"
+path = "tools/doc_report.rs"
+
+[[example]]
+name = "failure_map"
+path = "tools/failure_map.rs"
+
+[[example]]
+name = "fidelity_msl"
+path = "tools/fidelity_msl.rs"
+
+[[example]]
+name = "frame_index"
+path = "tools/frame_index.rs"
+
+[[example]]
+name = "gate"
+path = "tools/gate.rs"
+
+[[example]]
+name = "gen_architecture"
+path = "tools/gen_architecture.rs"
+
+[[example]]
+name = "gen_field_help"
+path = "tools/gen_field_help.rs"
+
+[[example]]
+name = "gen_trace"
+path = "tools/gen_trace.rs"
+
+[[example]]
+name = "instantiate_walk"
+path = "tools/instantiate_walk.rs"
+
+[[example]]
+name = "measure"
+path = "tools/measure.rs"
+
+[[example]]
+name = "measure_fidelity"
+path = "tools/measure_fidelity.rs"
+
+[[example]]
+name = "promote_run"
+path = "tools/promote_run.rs"
+
+[[example]]
+name = "revise_walk"
+path = "tools/revise_walk.rs"
+
+[[example]]
+name = "solver_steps"
+path = "tools/solver_steps.rs"
+
+[[example]]
+name = "stage_ir"
+path = "tools/stage_ir.rs"
+
+[[example]]
+name = "stage_outcomes"
+path = "tools/stage_outcomes.rs"
+
+[[example]]
+name = "survey_msl"
+path = "tools/survey_msl.rs"

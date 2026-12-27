@@ -104,7 +104,7 @@ pub fn library() -> &'static [SurveyRow] {
 
 /// What to say instead of a list when there is no survey.
 pub const NO_LIBRARY: &str = "No MSL survey found (docs/reports/msl-survey.csv), so there is \
-     no corpus to list. Run examples/survey_msl to make one.";
+     no corpus to list. Run tools/survey_msl to make one.";
 
 /// The library's models that match a filter, and how to say how many.
 pub fn library_matching(filter: &str) -> (Vec<&'static SurveyRow>, String) {

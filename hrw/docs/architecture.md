@@ -59,7 +59,7 @@ table, with each stage's three names.
 
 **Why `hrw` is a library and not just a program.** Many things need the same code: the
 window, the report writer (`src/main.rs`, which only runs `hrw --report`), and the
-headless tools in `examples/`. A Rust program can't be used as a dependency, so all the
+headless tools in `tools/` (Cargo examples, run with `cargo run -p hrw --example <name>`). A Rust program can't be used as a dependency, so all the
 code lives in the library and each of those is a thin caller.
 
 **The worker, in five lines.** The window must never wait, and a compile can take
@@ -237,7 +237,7 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**88 modules, 92,629 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**88 modules, 92,665 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -253,7 +253,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `diagnostics.rs` | 1,559 |
 | `stage_summaries.rs` | 1,546 |
 | `survey.rs` | 1,336 |
-| `lib.rs` | 1,243 |
+| `lib.rs` | 1,279 |
 | `matching_anim.rs` | 1,233 |
 | `simulation_view.rs` | 1,204 |
 | `walk_marks.rs` | 1,162 |
@@ -329,5 +329,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **92,629** |
+| **total** | **92,665** |
 <!-- END GENERATED module-sizes -->

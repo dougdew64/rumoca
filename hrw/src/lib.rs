@@ -4,7 +4,7 @@
 //!
 //! Rust binaries (`main.rs`) cannot be depended on by other targets. By putting
 //! all modules in a library crate (`lib.rs`), both the GUI binary (`main.rs`)
-//! *and* headless tools (`examples/gen_trace`, which writes a specimen's durable
+//! *and* headless tools (`tools/gen_trace`, which writes a specimen's durable
 //! compilation trace log) can share one implementation of the compilation
 //! pipeline. The binary is a thin shell that launches eframe; all logic lives here.
 //!
@@ -109,7 +109,7 @@ pub mod field_help;
 pub mod field_help_harvest;
 pub mod finding;
 pub mod flatten_view;
-/// Which pre-commit gate a change needs. Used by `examples/gate.rs`, and here
+/// Which pre-commit gate a change needs. Used by `tools/gate.rs`, and here
 /// rather than there so the decision is reachable by a test.
 pub mod gate_policy;
 pub mod identifier_index;
@@ -303,7 +303,7 @@ mod tests_one_home {
     /// **Nothing outside [`super::msl_roots`] spells the MSL root list.**
     ///
     /// A ninth copy cannot be added without this failing by name. Scans `src/` and
-    /// `examples/` for the versioned directory names a split root list has to
+    /// `tools/` for the versioned directory names a split root list has to
     /// mention; `msl_roots`' own doc comment is allowed to name them, because
     /// explaining the wrong shape is how a reader learns not to write it.
     ///
@@ -318,7 +318,7 @@ mod tests_one_home {
         let mut offenders: Vec<String> = Vec::new();
         let mut scanned = 0usize;
 
-        let mut dirs = vec![root.join("src"), root.join("examples")];
+        let mut dirs = vec![root.join("src"), root.join("tools")];
         while let Some(dir) = dirs.pop() {
             let Ok(entries) = std::fs::read_dir(&dir) else {
                 continue;
@@ -1238,6 +1238,42 @@ mod tests_equation_identity {
             !super::unidentified_equation_labels(&scalar).is_empty(),
             "only a compacted family is identified by a row range; a scalar block still \
              needs its id",
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests_tools {
+    /// **Every program in `tools/` is built, and nothing listed is missing** (2026-12-27).
+    ///
+    /// The headless tools live in `tools/` with `autoexamples = false` (`Cargo.toml` says
+    /// why), so Cargo builds only those its `[[example]]` entries list. A tool added to the
+    /// folder and not to the list would be silently never built, and a listed one deleted
+    /// would fail every build; this names either.
+    #[test]
+    fn every_tool_is_listed_in_cargo_toml() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let mut on_disk: Vec<String> = std::fs::read_dir(root.join("tools"))
+            .expect("tools/")
+            .flatten()
+            .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+            .filter(|name| name.ends_with(".rs"))
+            .map(|name| format!("tools/{name}"))
+            .collect();
+        on_disk.sort();
+        let manifest = std::fs::read_to_string(root.join("Cargo.toml")).expect("Cargo.toml");
+        let mut listed: Vec<String> = manifest
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("path = \""))
+            .filter_map(|rest| rest.strip_suffix('"'))
+            .filter(|path| path.starts_with("tools/"))
+            .map(str::to_owned)
+            .collect();
+        listed.sort();
+        assert!(!on_disk.is_empty(), "tools/ holds the headless tools");
+        assert_eq!(
+            on_disk, listed,
+            "tools/ and Cargo.toml's [[example]] list differ"
         );
     }
 }

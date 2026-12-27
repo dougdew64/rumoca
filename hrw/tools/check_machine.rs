@@ -14,7 +14,7 @@
 //!
 //! `cargo run --example` has no execution policy, so the whole class is gone rather
 //! than the instance. It is also the move this repository already made once:
-//! `promote-run.ps1` became `examples/promote_run.rs`, and `docs/tech-debt.md`
+//! `promote-run.ps1` became `tools/promote_run.rs`, and `docs/tech-debt.md`
 //! carries the standing *"move it where the toolchain can check it"* trigger.
 //!
 //! **The build cost is a feature.** On a machine that has just been switched to, this

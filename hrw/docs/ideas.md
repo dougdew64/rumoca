@@ -1612,7 +1612,7 @@ memory, and `docs/tech-debt.md`'s priority order.
 Agreed with Doug 2026-07-31, once the survey existed and it became clear what it enables.
 **#51 predicted the corpus; this is what having it measured actually changes.**
 
-The survey (`examples/survey_msl.rs`, `docs/reports/msl-survey.csv`) records outcome and IR shape for
+The survey (`tools/survey_msl.rs`, `docs/reports/msl-survey.csv`) records outcome and IR shape for
 all **2,626** MSL models, of which **557 reach a solvable system**. That turns the corpus from
 "a pile of models we could compile" into **a catalogue searchable by the thing we care about**.
 
@@ -2910,7 +2910,7 @@ the value and the mission is stable.
 `R`, `L`, `k` and `J` as distributions rather than numbers, Monte Carlos the simulation, and
 computes Sobol indices. **None of that is possible today.**
 
-**What exists sweeps the wrong axis.** `examples/fidelity_msl` and `examples/survey_msl` sweep
+**What exists sweeps the wrong axis.** `tools/fidelity_msl` and `tools/survey_msl` sweep
 **models** — thousands of them, one process each, with a watchdog. Nothing sweeps **parameters of
 one model**, which is the axis every UQ activity runs along.
 
@@ -3426,7 +3426,7 @@ each keeps one line saying what it was and where it landed; the reasoning is in 
 | **#28** | Source-to-equation traceability — bridging the OO/flat divide | 2026-07-25 | `source_map_ui()` in `app.rs` |
 | **#29** | Solver stepping visualization — what the integrator does at each step | 2026-07-25 | solver diagnostics: step size, Newton iterations |
 | **#32** | In-app lab view — labs rendered inside HRW with clickable navigation | 2026-07-25 | three UI modes; superseded in shape by **#42** Answers |
-| **#39** | Crash and diagnostic log — troubleshootable without a live session | 2026-07-28 | `src/diagnostics.rs`, `examples/crash_probe.rs`; `architecture-reference.md`, *Supporting modules* |
+| **#39** | Crash and diagnostic log — troubleshootable without a live session | 2026-07-28 | `src/diagnostics.rs`, `tools/crash_probe.rs`; `architecture-reference.md`, *Supporting modules* |
 | **#40** | Instrument `pre()` lowering | 2026-07-29 | `pre_lowering_anim` on the Events stage. **The finding** — phases take an *observer callback*, not a `LiveTrace`, since that dependency would run backwards through the pipeline: `DECISIONS.md` 2026-07-29 |
 | **#44** | Show `Matching ▶` when the Structural stage is singular | 2026-07-29 | one UI condition — the feature was *written and then gated out of reach*, and nothing tested it: `tech-debt.md` |
 | **#4** | Reconsider the arc close-out gates | obsolete 2026-12-23 | the arc close-out ritual is gone; it survives only in `DECISIONS.md` |
@@ -3442,7 +3442,7 @@ each keeps one line saying what it was and where it landed; the reasoning is in 
 | **#47** | Cross-platform labs | delivered | subsumed by charter Decision 19; `hrw://systemmodeler`, `hrw://notebook` |
 | **#48** | The full gate under one minute | 2026-08-21 | lever C shipped; lever B declined on fidelity |
 | **#49** | A narrow fixture lab per HRW feature | obsolete 2026-12-23 | labs retired |
-| **#51** | The MSL example corpus | delivered | `examples/survey_msl.rs`, `docs/reports/msl-survey.csv` |
+| **#51** | The MSL example corpus | delivered | `tools/survey_msl.rs`, `docs/reports/msl-survey.csv` |
 | **#52** | One corpus list with a filter | 2026-08-03 | `survey::matches_filter`, the library dialog; the fidelity join was declined on evidence (a constant column) |
 | **#58** | A reading path, then a pass on `app.rs` | obsolete 2026-12-23 | `app.rs` went with egui; `architecture.md` and `rust-for-cpp-readers.md` are the reading path |
 | **#59** | A draggable LHS/RHS divider | obsolete 2026-12-23 | built for egui (`SplitState`), deleted with it 2026-12-11 |

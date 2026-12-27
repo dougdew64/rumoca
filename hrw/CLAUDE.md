@@ -187,7 +187,7 @@ POLICY**: stop and re-read the rule before abandoning the move.
   doc comment carries the reasoning. **Open the test and check that it carries the account before
   shrinking the prose**, or this rule deletes the only copy.
 - The forcing function is a report, not a failing test (the limits in
-  [`docs/reading-budgets.txt`](docs/reading-budgets.txt), watched by `examples/doc_report`), and a
+  [`docs/reading-budgets.txt`](docs/reading-budgets.txt), watched by `tools/doc_report`), and a
   pointer must resolve (`doc_citations::qualified_citations_resolve`).
 
 **TAG A CLAIM OF ABSENCE, or it rots unnoticed.** When a document says something is not built,
@@ -560,7 +560,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > names each arc and the file that holds its record. **Do not restate a closed arc here; link it.**
 >
 > **The rule:** what is in flight goes at the top, standing context underneath, and **a ✅ box is
-> history the moment its arc closes.** `examples/doc_report` reports if this section or the
+> history the moment its arc closes.** `tools/doc_report` reports if this section or the
 > reading path outgrows its limit (the failing test was retired 2026-11-08). **The limits, the unit and what crossing one means live in
 > [`docs/reading-budgets.txt`](docs/reading-budgets.txt) and nowhere else.**
 >
@@ -609,20 +609,20 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
 >    teach Doug something false, or broke code — or when Doug asks. Not for every observation.
 > 5. **Commit messages are short**: what changed and why, in a few lines.
 >
-> *Code changes keep their bar*: tests, comments and the FULL gate when `src/`, `examples/` or
+> *Code changes keep their bar*: tests, comments and the FULL gate when `src/`, `tools/` or
 > `crates/` change. The point is that prose and conversation stopped paying it.
 
 - **The gate is green before every commit that touches code**, via the runner:
   `cargo run -p hrw --example gate`. It decides DOCS, FAST or FULL from the working tree;
   `gate_policy` is the rule and has tests. **A DOCS diff — only `.md`/`.txt` under `hrw/` — runs
   no tests and no clippy (cost rule 2), so HRW may stay open.** Every other verdict also gates
-  the window (`hrw/gpui`: fmt, clippy, its tests); the step list in `examples/gate.rs` is the one
+  the window (`hrw/gpui`: fmt, clippy, its tests); the step list in `tools/gate.rs` is the one
   home, and `docs/running-things.md` (*Match the gate to the change*) says what it cannot.
 - **ITERATING AND GATING ARE DIFFERENT ACTS.** Filter while editing; gate once, before the commit.
   Conflating them cost 172 of one day's 274 compute-minutes for six commits.
 - **ANNOUNCE THE COST BEFORE PAYING IT** — before any command expected to exceed ~60 s, say what
   it is and roughly what it costs, so Doug can redirect before the wait rather than discover it.
-  **Never quote a timing `examples/measure` did not produce, and never subtract two that it did.**
+  **Never quote a timing `tools/measure` did not produce, and never subtract two that it did.**
 - **THE HANDOFF IS THE LAST STEP BEFORE A PUSH, and Claude does it unprompted.** One question:
   does a fresh session need something it would not learn from the diff? If yes, update the handoff
   box in *this* commit. **This is the same asymmetry as the cost rule** — Claude can see the need

@@ -206,9 +206,9 @@ fn check_runner(exe: &Path, runner: Runner, allow_stale: bool) -> Result<(), Str
     for dir in [root.join("src"), workspace.join("crates")] {
         newest_rs(&dir, &mut newest);
     }
-    // Of `examples/`, only the runner's own file is in the runner. Counting the
+    // Of `tools/`, only the runner's own file is in the runner. Counting the
     // whole directory refused a current runner after an edit to this driver.
-    let own = root.join("examples").join(format!("{name}.rs"));
+    let own = root.join("tools").join(format!("{name}.rs"));
     if let Ok(time) = std::fs::metadata(&own).and_then(|m| m.modified())
         && newest.as_ref().is_none_or(|(t, _)| time > *t)
     {

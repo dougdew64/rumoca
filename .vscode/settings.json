@@ -34,7 +34,7 @@
   // which see the nightly pin as before. Only the analyzer's own tooling moves.
   //
   // Each machine needs:   rustup component add rust-src --toolchain stable
-  // `examples/check_machine` warns when it is missing (advisory: it costs reading, not building).
+  // `tools/check_machine` warns when it is missing (advisory: it costs reading, not building).
   //
   // PYO3_PYTHON: upstream's .cargo/config.toml sets it to /usr/bin/python3, a Linux
   // path that exists on no Windows machine, so `rumoca-bind-python`'s build script

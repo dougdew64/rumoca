@@ -9,7 +9,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      // **Step through Instantiate** on a small model (hrw/examples/instantiate_walk.rs):
+      // **Step through Instantiate** on a small model (hrw/tools/instantiate_walk.rs):
       // how a modifier written on a declaration reaches the member it names.
       // Rumoca's phases are called directly, as its own phase tests do, so no
       // compile cache can skip Instantiate and a breakpoint in it always fires.

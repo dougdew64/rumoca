@@ -71,7 +71,7 @@
 //! # Why the checks are not test-only code
 //!
 //! They were, until 2026-07-31. Running them over hundreds of MSL models needs a
-//! second caller — `examples/fidelity_msl.rs` — and a check that exists twice is
+//! second caller — `tools/fidelity_msl.rs` — and a check that exists twice is
 //! a check that drifts, which is the exact defect F1 and F7 both found. So the
 //! checks are ordinary module functions with **two** callers: the fast test over
 //! the curated specimens, and the scale runner.
@@ -279,7 +279,7 @@ impl CheckTiming {
 /// written out in `worker/tests.rs`.
 ///
 /// **F8 is a measurement, not a check** — the size accounting in
-/// `examples/fidelity_msl.rs` raises no violation at all, and
+/// `tools/fidelity_msl.rs` raises no violation at all, and
 /// `every_stage_serializes_without_panicking` is what covers the property it records.
 ///
 /// Both names are rejected deliberately. A retired check and a measurement are each
@@ -290,7 +290,7 @@ pub const CHECKS: &[&str] = &["F2", "F3", "F4", "F5", "F6", "F7", "F9", "F10"];
 /// The roster entries enforced by the runner instead of by [`check_model`].
 ///
 /// **Empty, and worth keeping empty.** F9 was the only entry: it lived in
-/// `examples/fidelity_msl.rs` because it needs the whole [`StageBundle`] rather than a
+/// `tools/fidelity_msl.rs` because it needs the whole [`StageBundle`] rather than a
 /// subject — which also put it outside `--only-checks` entirely, and out of reach of
 /// `cargo test`. [`check_f10`] has the same signature and never left this file, so the
 /// separation bought nothing; F9 moved here on 2026-11-06 and `check_model` gates it.
@@ -709,7 +709,7 @@ pub fn parse_families(column: &str) -> Vec<(String, usize, usize)> {
         .collect()
 }
 
-/// **The fidelity report's header**, in one place: `examples/fidelity_msl.rs` writes it
+/// **The fidelity report's header**, in one place: `tools/fidelity_msl.rs` writes it
 /// and checks it before a resumed run appends, and `promote_run` reads its columns.
 ///
 /// `families` joined on 2026-12-17. **A resumed run refuses a report with any other
@@ -1472,7 +1472,7 @@ pub fn sample_paths(root: &Value, cap: usize) -> Vec<Vec<crate::bridge::Seg>> {
 ///
 /// # Why it moved here on 2026-11-06
 ///
-/// It lived in `examples/fidelity_msl.rs` as `check_failures`, which had two costs.
+/// It lived in `tools/fidelity_msl.rs` as `check_failures`, which had two costs.
 /// It sat **outside `check_model`**, so `--only-checks` could not gate it: asking for
 /// F9 did not select it and omitting F9 did not skip it. And a check in an example is
 /// not reachable from `cargo test`, which is why F9 was one of the checks nothing had
@@ -1623,7 +1623,7 @@ mod tests {
     fn report_path() -> std::path::PathBuf {
         // **Named for its scope, deliberately.** This is the specimen-scale pre-commit
         // gate, covering the subset named by `MODELS`. The MSL corpus artifact is
-        // `docs/reports/msl-fidelity-report.csv`, written by `examples/promote_run.rs` —
+        // `docs/reports/msl-fidelity-report.csv`, written by `tools/promote_run.rs` —
         // two reports with the same name but different scopes would be confused exactly
         // once, expensively.
         //
@@ -2810,8 +2810,8 @@ mod tests {
         let manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let this =
             std::fs::read_to_string(manifest.join("src/fidelity.rs")).expect("read fidelity.rs");
-        let runner = std::fs::read_to_string(manifest.join("examples/fidelity_msl.rs"))
-            .expect("read examples/fidelity_msl.rs");
+        let runner = std::fs::read_to_string(manifest.join("tools/fidelity_msl.rs"))
+            .expect("read tools/fidelity_msl.rs");
 
         let needle = "want(\"";
         let code_only = |text: &str| -> String {
@@ -2837,7 +2837,7 @@ mod tests {
         for name in super::CHECKS_OWNED_BY_RUNNER {
             assert!(
                 runner_code.contains(&format!("{needle}{name}\")")),
-                "{name} is rostered as the runner's own, so examples/fidelity_msl.rs must gate \
+                "{name} is rostered as the runner's own, so tools/fidelity_msl.rs must gate \
                  it with the same spelling this file uses -- no such gate found. A rostered \
                  check that nothing gates runs unconditionally or not at all, and either way \
                  --only-checks is lying about it.",

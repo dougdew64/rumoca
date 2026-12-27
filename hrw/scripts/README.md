@@ -11,7 +11,7 @@ procedure is [`../docs/long-runs.md`](../docs/long-runs.md); this page is only t
 | Script | Does |
 |---|---|
 | ~~`check-machine.ps1`~~ | **Moved to Rust 2026-08-23** — `cargo run -p hrw --example check_machine`. It was refused by an execution policy on the second machine it ran on, which is the exact failure it existed to prevent. |
-| [`measure-fidelity.ps1`](measure-fidelity.ps1) | Runs F1-F9 **one model per process**, with a watchdog sampling free RAM and process size every 500 ms. Writes the fidelity report and a memory profile. **The Windows driver**; on Linux, `examples/measure_fidelity.rs` is the same driver (2026-11-28, `docs/long-runs.md`). |
+| [`measure-fidelity.ps1`](measure-fidelity.ps1) | Runs F1-F9 **one model per process**, with a watchdog sampling free RAM and process size every 500 ms. Writes the fidelity report and a memory profile. **The Windows driver**; on Linux, `tools/measure_fidelity.rs` is the same driver (2026-11-28, `docs/long-runs.md`). |
 | ~~`promote-run.ps1`~~ | **Moved to Rust 2026-08-01** — `cargo run -p hrw --example promote_run`. See *The split* below. |
 | [`lldb_snap.py`](lldb_snap.py) | **Not a run driver**: the `snap` and `show` Debug Console commands for the "Step through Instantiate" launch configs (2026-12-05). `snap` writes the stop to `.hrw-bridge/debug-stop.txt` for Claude; `show <variable>` prints a name or the modification map readably. Loaded by the configs' `initCommands`. |
 
@@ -71,7 +71,7 @@ case.**
 **The published claim is what decided it.** That sentence travels to a maintainer *with* the
 table and is read as fact, and this project's rule is *speed on actions, **care on records***.
 Its logic — the two guards and the bound — now lives in `src/promote.rs` with tests; the
-driver is `examples/promote_run.rs`.
+driver is `tools/promote_run.rs`.
 
 **The watchdog keeps its recorded reason.** It is verified only by being run, which is a known
 gap rather than an exemption — the must-fire audit of 2026-08-01 (`DECISIONS.md`).

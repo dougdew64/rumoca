@@ -1059,7 +1059,7 @@ mod tests {
     /// **Frame numbering is a contract that labs depend on.**
     ///
     /// `hrw://stage/Structural/MatchingAnim/frame/<n>` puts a *number* in a
-    /// document, and `examples/frame_index` reads those numbers off this
+    /// document, and `tools/frame_index` reads those numbers off this
     /// sequence. If the sequence shifts, every such link silently lands on the
     /// wrong step — the link checker cannot help, because a wrong-but-valid
     /// index resolves fine.
@@ -1129,7 +1129,7 @@ mod tests {
         //
         // **Every lab citing a frame number here has moved**, and that is the
         // mechanical response this test's doc prescribes: re-run
-        // `examples/frame_index` and update the citations. See
+        // `tools/frame_index` and update the citations. See
         // `docs/updating-rumoca.md` step 6.
         assert!(
             matches!(steps[4], MatchingStep::Assign { eq: 1, var: 1 }),

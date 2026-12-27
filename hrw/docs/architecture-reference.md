@@ -1120,7 +1120,7 @@ those four are the state changes that reach the compiler and the bridge.
 - **The previous hook still runs**, so stderr keeps its normal message.
 - **Log entries are mirrored on arrival**, once per `FromWorker::Log`, never by
   cloning the log view's `Vec` into a per-frame snapshot.
-- **`examples/crash_probe.rs` verifies the panic path.** It cannot be a unit
+- **`tools/crash_probe.rs` verifies the panic path.** It cannot be a unit
   test: the test harness installs its own panic hook and catches the unwind, so
   a real process-killing panic is unobservable from inside `cargo test`.
 
@@ -1220,7 +1220,7 @@ entries. Anything a `FromWorker` callback prints therefore runs *inside* that re
 
 Found the hard way on 2026-08-01: live phase narration produced nothing at all, while the
 after-the-fact summary printed normally — because the summary runs after `compile` returns and
-the capture is dropped. **Write to a file instead** (`examples/fidelity_msl.rs` writes
+the capture is dropped. **Write to a file instead** (`tools/fidelity_msl.rs` writes
 `fid-phase.txt`); a direct file write bypasses the redirected descriptors.
 
 ## Key design decisions explained

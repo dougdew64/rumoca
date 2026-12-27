@@ -348,7 +348,7 @@ as **distributions rather than numbers**. Monte Carlo the simulation; look at th
 rise time; then compute **Sobol indices** to find which parameter actually drives it.
 
 A complete UQ exercise on an existing model, and the project's first campaign-scale artifact.
-**HRW needs a parameter sweep runner** — the repository sweeps *models* (`examples/fidelity_msl`)
+**HRW needs a parameter sweep runner** — the repository sweeps *models* (`tools/fidelity_msl`)
 but not *parameters of one model*.
 
 ### Stage B — Solution verification

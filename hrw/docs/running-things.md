@@ -53,7 +53,7 @@ gate for at least eleven days; nothing was broken and nothing would have said so
 | what | why |
 |---|---|
 | `--features notebook-check` | reloads the MSL 21 times (157 s) and is order-dependent; see the third-gate note above |
-| `examples/fidelity_msl`, `examples/survey_msl` | hours-long corpus sweeps with their own runbook and watchdog |
+| `tools/fidelity_msl`, `tools/survey_msl` | hours-long corpus sweeps with their own runbook and watchdog |
 | doc-tests | `cargo test -p hrw --doc` runs **0** tests; there is nothing there to lose |
 
 **The filtered ITERATE line was missing from this file until 2026-08-15, and its absence is the
@@ -188,7 +188,7 @@ cargo run -p hrw --example gate
 test; the runner adds the generators and `fmt`/`clippy` for any touched Rumoca crate. `--fast` /
 `--full` override.
 
-**What it runs is its own step list** (`examples/gate.rs`, printed at the start of every run),
+**What it runs is its own step list** (`tools/gate.rs`, printed at the start of every run),
 and that list is the one home for it; what follows is only what the list cannot say.
 
 - **HRW's window is gated too.** On every verdict but DOCS the runner ends with three steps run
@@ -231,7 +231,7 @@ compiles (already built — `compile_specimen_shared`), and feature-set thrashin
 
 **The pattern in all five, and it is the reason to keep the list: a sum of slow-looking names is
 not a measurement.** Three were proposed from arithmetic over test names and died on contact with
-a clock. **Measure the thing, then decide** — `examples/measure` exists for exactly this.
+a clock. **Measure the thing, then decide** — `tools/measure` exists for exactly this.
 
 **`--test-threads=1` is required, and since 2026-08-20 it is the DEFAULT** — two pre-existing
 tests race on process-global stdout and on `focus.json`, and the suite **deadlocks** under the

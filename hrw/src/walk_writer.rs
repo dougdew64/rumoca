@@ -30,7 +30,7 @@
 //! chat, and when he chooses, asks for the questions and their answers to improve the walk.
 //! Nothing is recorded meanwhile. The answering session edits the job folder's walk under the
 //! guide's rules, then [`review_and_publish`] runs the review pass and the check, and publishes
-//! it (`examples/revise_walk`). The guide's section *Improving a walk from the conversation*.
+//! it (`tools/revise_walk`). The guide's section *Improving a walk from the conversation*.
 //!
 //! **A run's walk is keyed by the model's name, its text, and the run's stop time and
 //! tolerance; a model walk by the name and text alone**, so a walk is written once per

@@ -3,7 +3,7 @@
 //! # Why this is a module rather than two constants in a test
 //!
 //! The roster is needed in two places that cannot share a `const`: the ceiling check in
-//! `doc_citations`, and `examples/doc_report`, which runs nightly. An example can only
+//! `doc_citations`, and `tools/doc_report`, which runs nightly. An example can only
 //! reach `pub` items, and a roster copied into both would drift — the failure this
 //! repository has recorded under a dozen names.
 //!

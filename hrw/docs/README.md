@@ -67,7 +67,7 @@ on a tab showing 48 equations.
 | [`working-with-doug.md`](working-with-doug.md) | Who Doug is, how he learns, and the standing working agreements. **All of it lived only in Claude's memory until 2026-08-01**, and memory does not survive a clone. |
 | [`identity-and-provenance.md`](identity-and-provenance.md) | No heuristic name-matching; identity vs membership; what provenance Rumoca preserves. **Cited by six source files.** |
 | [`tech-debt.md`](tech-debt.md) | The sweep triggers, the priority order, the who-caught-it ledger, the queued `worker.rs` refactor, and the open items. |
-| [`reading-budgets.txt`](reading-budgets.txt) | **THE one home for reading-path limits** — the character ceilings, the unit, the derivation, and what crossing one means. `examples/doc_report` reports against them (the failing test was retired 2026-11-08); nothing else states them. |
+| [`reading-budgets.txt`](reading-budgets.txt) | **THE one home for reading-path limits** — the character ceilings, the unit, the derivation, and what crossing one means. `tools/doc_report` reports against them (the failing test was retired 2026-11-08); nothing else states them. |
 | [`unattended-run-log.md`](unattended-run-log.md) | **Record, not authority.** What each unattended night did, kept so a lens is not pointed twice at a region already established as clean. Split out of `unattended-runs.md` on 2026-08-31, when 57 % of that file was this log and Doug reported he could no longer understand the rules. |
 | [`provenance.md`](provenance.md) | How Claude marks what it verified from what it inferred. |
 
@@ -114,7 +114,7 @@ Load-bearing paths, not documents. Moving any of them breaks the app or its test
 | `specimen-notebook/<Model>/trace/` | the durable per-stage IR |
 | **`reports/msl-survey.csv`** | `fidelity_msl::corpus()` and `survey_msl` — **the corpus definition** |
 | **`reports/specimen-fidelity-report.csv`** | written by the pre-commit test in `src/fidelity.rs` |
-| `reports/msl-fidelity-*` | written by `examples/promote_run.rs`; the committed artifact |
+| `reports/msl-fidelity-*` | written by `tools/promote_run.rs`; the committed artifact |
 
 **Three of those are compiled-in paths**, so moving a report means editing code. See
 [`reports/README.md`](reports/README.md).

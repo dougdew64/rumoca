@@ -1009,7 +1009,7 @@ mod tests {
             &mut out,
         );
         walk(
-            &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples"),
+            &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tools"),
             &mut out,
         );
         out
@@ -1987,7 +1987,7 @@ mod tests {
         let hrw = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
 
         // **Citations into other people's crates are not ours to resolve.**
-        // `rust_source_texts()` walks `crates/`, `hrw/src` and `hrw/examples`, so a
+        // `rust_source_texts()` walks `crates/`, `hrw/src` and `hrw/tools`, so a
         // workspace symbol resolves and `egui_plot::Plot::link_axis` never can.
         // Taken from `Cargo.toml` rather than a hand-written list so it cannot rot:
         // a dependency added later is skipped without anyone remembering to.

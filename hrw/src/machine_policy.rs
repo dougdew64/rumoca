@@ -14,7 +14,7 @@
 //! that every timing this repository records becomes untrustworthy without saying
 //! so, and timings are what several of its decisions rest on.
 //!
-//! The parsing lives here rather than in `examples/check_machine.rs` for the reason
+//! The parsing lives here rather than in `tools/check_machine.rs` for the reason
 //! [`crate::gate_policy`] does: the documented gate runs `--lib` and `--test
 //! msl_resolve`, so a test inside an example would never run.
 

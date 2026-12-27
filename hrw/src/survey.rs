@@ -1,7 +1,7 @@
 //! **The MSL survey report** — its schema, its CSV codec, and the statistics
 //! computed from it.
 //!
-//! One definition, three consumers: `examples/survey_msl.rs` writes it, the
+//! One definition, three consumers: `tools/survey_msl.rs` writes it, the
 //! planned Test mode (`docs/ideas.md` #52) reads it, and the published
 //! capability map is generated from it. A second copy of the row shape or the
 //! failure clustering would be a second thing to keep in sync, and the two bugs
@@ -740,7 +740,7 @@ pub fn merge_refusals(parts: &[MergePart], since_unix: u64, merged_rows: usize) 
     why
 }
 
-/// The flags `examples/survey_msl` takes a value after.
+/// The flags `tools/survey_msl` takes a value after.
 pub const SURVEY_VALUE_FLAGS: &[&str] = &[
     "--out",
     "--merge",
@@ -754,7 +754,7 @@ pub const SURVEY_VALUE_FLAGS: &[&str] = &[
     "--window",
 ];
 
-/// The flags `examples/survey_msl` takes alone.
+/// The flags `tools/survey_msl` takes alone.
 pub const SURVEY_SWITCHES: &[&str] = &["--resume", "--only-skipped"];
 
 /// Why `survey_msl` should refuse these arguments (the program name excluded), or `None`.

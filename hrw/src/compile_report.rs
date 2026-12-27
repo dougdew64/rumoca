@@ -209,7 +209,7 @@ pub fn report_stop_time(walk: Option<f64>, declared: Option<f64>) -> (f64, Optio
 pub fn write_report(args: &ReportArgs) -> Result<PathBuf, String> {
     let (result, source) = match &args.target {
         // `compile_specimen` is the app worker's compile minus the thread, as
-        // `examples/gen_trace` uses it.
+        // `tools/gen_trace` uses it.
         Target::File(file) => (
             crate::worker::compile_specimen_as(file, args.model.as_deref(), crate::msl_roots())?,
             file.display().to_string(),

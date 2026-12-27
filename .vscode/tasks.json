@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      // Builds `hrw/examples/instantiate_walk.rs` for the "Step through Instantiate"
+      // Builds `hrw/tools/instantiate_walk.rs` for the "Step through Instantiate"
       // launch configs. Its own target directory (target/debug-walk) and settings, so
       // your normal builds are untouched. Each setting is needed for stepping:
       //   opt-level=0          variables are not optimised away; lines step in order

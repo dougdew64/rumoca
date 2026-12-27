@@ -19,7 +19,7 @@
 //!
 //! ## How field_help.json is generated
 //!
-//! The `gen_field_help` example (`examples/gen_field_help.rs`) parses the
+//! The `gen_field_help` example (`tools/gen_field_help.rs`) parses the
 //! Rumoca IR AST source files, extracts `///` doc comments from struct fields,
 //! and writes `src/field_help.json`. This file is checked into the repo and
 //! baked into the binary via `include_str!`. Regenerate after a Rumoca update

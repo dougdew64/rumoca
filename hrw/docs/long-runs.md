@@ -261,7 +261,7 @@ Start-Transcript -Path C:\Users\dougd\rumoca-runs\fid-full.log
 Stop-Transcript
 ```
 
-**On Linux, `examples/measure_fidelity.rs` is the same driver** *(added 2026-11-28)*: the same
+**On Linux, `tools/measure_fidelity.rs` is the same driver** *(added 2026-11-28)*: the same
 guards, verdicts, profile format and resume rules, with the decisions in `src/sweep_watchdog.rs`
 where they are tested. It reads `/proc` and refuses to run elsewhere, so the script stays the
 Windows driver. Flags are the script's in kebab case (`--models-file`, `--out`, `--profile`,
@@ -587,7 +587,7 @@ git add hrw/docs/reports/msl-fidelity-* ; git commit -m "hrw: MSL fidelity repor
 `fid-<stamp>.csv` — so pointed at `rumoca-runs` it found an August `fid-full.csv` on
 2026-11-07, and only the larger-report guard below stopped it promoting 2,614 stale rows.
 
-`examples/promote_run.rs` **copies** (never moves) into `docs/reports/` as `msl-fidelity-report.csv` plus a
+`tools/promote_run.rs` **copies** (never moves) into `docs/reports/` as `msl-fidelity-report.csv` plus a
 provenance sidecar, and **refuses to replace a larger report with a smaller one** unless
 forced — the likeliest accident is promoting a partial re-run over a complete sweep.
 
@@ -627,7 +627,7 @@ project acquires a false sense of coverage.
 | **Does the rendered UI look right?** | a picture (`shot`), then Doug's eyes | Claude looks; **only Doug confirms** | `gpui/examples/shot.rs` |
 | **Does HRW tell the truth about Rumoca?** | F1-F9 fidelity checks | Claude | `src/fidelity.rs`, `src/worker.rs` |
 | **Does Rumoca tell the truth about Modelica?** | the oracle (System Modeler) | Doug's tools (Windows) | `scripts/oracle.wls`, `docs/reports/specimen-oracle-report.csv` |
-| How much of Modelica does Rumoca handle? | the MSL survey | Claude | `examples/survey_msl.rs` |
+| How much of Modelica does Rumoca handle? | the MSL survey | Claude | `tools/survey_msl.rs` |
 | Do the docs still point at real code? | citation checker, provenance tags | Claude | `src/doc_citations.rs` |
 
 Row 4 is the one to stare at. **Claude can look at a picture, and a picture can still be
@@ -678,7 +678,7 @@ without "over how much".**
 alone (`fidelity::tests::each_invariant_catches_its_own_violation`). A clean run is then
 evidence rather than an absence of evidence.
 
-**Attribution discipline.** `examples/survey_msl.rs` calls `Session` directly rather than
+**Attribution discipline.** `tools/survey_msl.rs` calls `Session` directly rather than
 going through `WorkerState::compile`. Routed through HRW, a bug in HRW's stage extraction
 would be recorded as a *Rumoca* failure — the misattribution that turns a capability map
 into an unfair scorecard (`docs/upstream-strategy.md`).
@@ -691,7 +691,7 @@ joined on `name`, read by the single loader in `src/report.rs`.
 
 ### The survey, and why it looks the way it does
 
-`examples/survey_msl.rs` compiles every MSL model and records outcome plus IR shape. Its
+`tools/survey_msl.rs` compiles every MSL model and records outcome plus IR shape. Its
 shape was decided by measurement rather than design taste:
 
 - **Reduction is capped** (`--max-reduce-eq`, default 800). A full run reached model 1,400
@@ -724,7 +724,7 @@ The F1-F9 checks have **two callers**, and that is deliberate:
 | Caller | Corpus | Role |
 |---|---|---|
 | `fidelity::tests` | the 10 curated specimens | fast pre-commit gate |
-| `examples/fidelity_msl.rs` | any named subset of the MSL survey | the scale runs |
+| `tools/fidelity_msl.rs` | any named subset of the MSL survey | the scale runs |
 
 The checks themselves are ordinary module functions in `src/fidelity.rs`, not test-only code.
 They were test-only until 2026-07-31; moving them out was necessary for the second caller and

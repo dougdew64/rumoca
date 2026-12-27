@@ -1,7 +1,7 @@
 //! **The Instantiate walk's breakpoints still stop where they say.**
 //!
 //! The two "Step through Instantiate" configs in the workspace's
-//! `.vscode/launch.json` set eight breakpoints for `examples/instantiate_walk.rs`.
+//! `.vscode/launch.json` set eight breakpoints for `tools/instantiate_walk.rs`.
 //! Three are by function name and survive edits; five stop in the middle of a
 //! function and must be by line. A line breakpoint goes stale silently: when its
 //! file changes, the walk still stops, on a different statement, and the narration

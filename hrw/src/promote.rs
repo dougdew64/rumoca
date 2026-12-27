@@ -3,7 +3,7 @@
 //!
 //! Split from the script on 2026-08-01 (`docs/verification-plan.md` item 3) so
 //! the parts that can be wrong can be tested. The driver is
-//! `examples/promote_run.rs`; everything here is pure and takes its inputs as
+//! `tools/promote_run.rs`; everything here is pure and takes its inputs as
 //! values.
 //!
 //! # Why this one moved to Rust and the watchdog did not

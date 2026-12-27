@@ -225,7 +225,7 @@ fn main() {
     };
     if forced_fast && detected_full {
         eprintln!(
-            "note: --fast was given, but the working tree touches src/, examples/, \
+            "note: --fast was given, but the working tree touches src/, tools/, \
              crates/ or a Cargo.toml. That is what the FULL gate is for."
         );
     }

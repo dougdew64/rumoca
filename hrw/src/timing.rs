@@ -15,7 +15,7 @@
 //! three back-to-back runs — and hours later a single sample 20 % off that baseline was
 //! accepted without a re-run. So the fix cannot be another sentence.
 //!
-//! **The mechanism is to make the honest number the easy one to get.** `examples/measure`
+//! **The mechanism is to make the honest number the easy one to get.** `tools/measure`
 //! runs a command repeatedly and hands back a string that carries its own provenance:
 //! *"245 s (median of 3, spread 0.7 %)"*. Quoting that is less work than quoting a bare
 //! number, which is the only property that reliably changes behaviour.

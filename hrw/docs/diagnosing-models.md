@@ -337,7 +337,7 @@ done, and it is exactly what failed here — silently, across 13 of 18 traced sp
 
 ### This repository already has an instrument on this axis
 
-`examples/fidelity_msl` and `examples/survey_msl` are unattended sweeps over thousands of models
+`tools/fidelity_msl` and `tools/survey_msl` are unattended sweeps over thousands of models
 with a watchdog, one model per process, and results promoted with a provenance sidecar. The
 design lessons in [`long-runs.md`](long-runs.md) are scale-axis lessons: bound every run, guard on
 free RAM rather than process size, and never trust a sweep that cannot state what it did *not*

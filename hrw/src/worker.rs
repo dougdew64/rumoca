@@ -383,7 +383,7 @@ impl SimData {
     ///
     /// # Why one function rather than two
     ///
-    /// This body lived in `examples/gen_trace.rs`, which put the committed
+    /// This body lived in `tools/gen_trace.rs`, which put the committed
     /// notebook baseline inside an example the library cannot reach — so the
     /// live bridge had no simulation file at all, and **the plot pane was the
     /// only stage whose data Claude could not read.** On 2026-09-04 that cost
@@ -988,7 +988,7 @@ impl StageKind {
     /// (`index_reduction.json`) and its entry in `manifest.json`'s `stages` map.
     ///
     /// **Derived from [`Self::slug`] rather than hand-listed, which is the whole point.**
-    /// `examples/gen_trace.rs` used to carry its own `const STAGES: [&str; 11]`, a
+    /// `tools/gen_trace.rs` used to carry its own `const STAGES: [&str; 11]`, a
     /// second roster nothing held to the first. When `Dae` was added to the pipeline
     /// that list was not updated, so the notebook silently described an eleven-stage
     /// compiler for weeks — found 2026-08-15, with **7 of 21** manifests listing `dae`
@@ -2065,7 +2065,7 @@ struct UnitParse {
 /// This is intentionally a plain `struct` (not wrapped in `Arc<Mutex<...>>`)
 /// because the worker thread is the sole owner. Shared-state concurrency
 /// is harder to reason about and unnecessary here.
-/// **Public because a scale runner needs it.** `examples/fidelity_msl.rs`
+/// **Public because a scale runner needs it.** `tools/fidelity_msl.rs`
 /// compiles MSL models through HRW's own path — which is the thing under test —
 /// so it needs the same engine the app uses rather than a second copy. Fields
 /// stay private; only `new`, `load_libraries` and `compile_model_by_name` are
@@ -2311,7 +2311,7 @@ static MEMO_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 ///
 /// # Who should call it
 ///
-/// **One caller, and only for the whole run.** `examples/fidelity_msl` rebuilds its
+/// **One caller, and only for the whole run.** `tools/fidelity_msl` rebuilds its
 /// `WorkerState` every N models *specifically* to bound memory (`CLAUDE.md`,
 /// *Running things*: "only process exit is a memory bound"), runs under a 3 GB
 /// free-RAM watchdog, and has already lost models to memory limits. It loads the MSL
@@ -4837,7 +4837,7 @@ impl WorkerState {
 /// Compile a specimen through every pipeline stage with the given library roots,
 /// headlessly — the exact path the worker thread runs, minus the thread/channel.
 ///
-/// Used by `examples/gen_trace` (trace-log generation) and tests, so their output
+/// Used by `tools/gen_trace` (trace-log generation) and tests, so their output
 /// is byte-identical to what the running app produces. Returns the `Compiled`
 /// result, or an error if the libraries fail to load.
 ///
@@ -4935,7 +4935,7 @@ pub fn resolve_tolerance(
 pub const DEFAULT_SIM_T_END: f64 = 2.0;
 
 /// Simulate a specimen headlessly, returning the trajectory data.
-/// Used by `examples/gen_trace` for writing simulation traces.
+/// Used by `tools/gen_trace` for writing simulation traces.
 /// Same as `compile_specimen` — creates a fresh WorkerState, loads libraries,
 /// and runs `simulate()` with a no-op emit closure.
 pub fn simulate_specimen(

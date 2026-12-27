@@ -905,7 +905,7 @@ pub(crate) fn hrw_links_in_order(text: &str) -> Vec<String> {
 ///
 /// Exists so nobody performs this `+ 1` by hand. Links are **1-based**, matching
 /// the counter on screen ("Frame 3/11"); every internal frame list is 0-based.
-/// `examples/frame_index` printed the 0-based number and told the author it worked
+/// `tools/frame_index` printed the 0-based number and told the author it worked
 /// directly in a link — so every link written from its output landed **one frame
 /// early**, which is precisely the failure that tool exists to prevent: a
 /// wrong-but-valid index resolves fine and simply shows the wrong step, and no link

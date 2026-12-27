@@ -1,7 +1,7 @@
 //! The decisions of the fidelity sweep's watchdog, kept apart from its process
 //! loop so they can be tested.
 //!
-//! `examples/measure_fidelity.rs` runs `fidelity_msl` **one model per process**
+//! `tools/measure_fidelity.rs` runs `fidelity_msl` **one model per process**
 //! and samples memory while each runs. It is the portable form of
 //! `scripts/measure-fidelity.ps1` (added 2026-11-28, so the sweep no longer needs
 //! the Windows machine); `docs/long-runs.md` is the runbook for both. Everything

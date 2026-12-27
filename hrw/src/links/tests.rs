@@ -493,7 +493,7 @@ fn every_sub_view_slug_round_trips() {
 /// **A frame link built by `frame_link` seeks the frame it names.**
 ///
 /// Binds the formatter to the parser so the 0-based/1-based seam has exactly one
-/// crossing. `examples/frame_index` printed 0-based indices and told the author
+/// crossing. `tools/frame_index` printed 0-based indices and told the author
 /// they worked verbatim in `hrw://…/frame/<n>`; the parser subtracts one, so
 /// every link written from that output pointed one step early. **Nothing could
 /// have caught it** — the link parses, resolves, and lands on a real frame that
