@@ -1066,28 +1066,22 @@ fn run_configured_simulation(args: SimCommandArgs) -> Result<()> {
         model_file: args.model_file.clone(),
         model_name: args.model_options.model.clone(),
         solver_label: args.solver.map(|solver| solver.as_label().to_string()),
+        atol: args.atol,
+        rtol: args.rtol,
     };
-    let rumoca_sim::scheduled_sim::scenario::ResolvedScenario {
-        config,
-        config_dir,
-        model_path,
-        model_source,
-        model_name,
-        source_roots,
-        solver_label,
-        solver_mode,
-    } = rumoca_sim::scheduled_sim::scenario::ResolvedScenario::load(
+    let resolved = rumoca_sim::scheduled_sim::scenario::ResolvedScenario::load(
         Path::new(config_path),
         &overrides,
     )?;
-    let config_dir = config_dir.as_path();
 
-    if !config.requires_scheduled_loop() {
+    if !resolved.config.requires_scheduled_loop() {
+        let config = &resolved.config;
         let input = ModelInputArgs {
-            model_file: model_path.to_string_lossy().to_string(),
+            model_file: resolved.model_path.to_string_lossy().to_string(),
             options: ModelOptions {
-                model: Some(model_name.clone()),
-                source_roots: source_roots
+                model: Some(resolved.model_name.clone()),
+                source_roots: resolved
+                    .source_roots
                     .iter()
                     .map(|path| path.to_string_lossy().to_string())
                     .collect(),
@@ -1103,34 +1097,21 @@ fn run_configured_simulation(args: SimCommandArgs) -> Result<()> {
             model: &compiled_model,
             window: (0.0, configured_sim_t_end(args.t_end, config.sim.t_end)),
             dt: Some(configured_sim_dt(args.dt, config.sim.dt)),
-            atol: configured_sim_option(args.atol, config.sim.atol),
-            rtol: configured_sim_option(args.rtol, config.sim.rtol),
-            solver_mode,
-            solver_label: &solver_label,
+            atol: resolved.atol,
+            rtol: resolved.rtol,
+            solver_mode: resolved.solver_mode,
+            solver_label: &resolved.solver_label,
             output: args.output.as_deref().or(config.sim.output.as_deref()),
             workspace_root: workspace_root.as_deref(),
         });
     }
 
-    let (scene_script, scene_asset_dir) = resolve_scene_and_asset_dir(&config, config_dir)?;
-
+    let (script, asset_dir) =
+        resolve_scene_and_asset_dir(&resolved.config, resolved.config_dir.as_path())?;
+    let scene = rumoca_sim::scheduled_sim::scenario::ViewerScene { script, asset_dir };
+    let debug = trace_requests_viewer(&args.diagnostics);
     Ok(rumoca_sim::scheduled_sim::run(
-        rumoca_sim::scheduled_sim::ScheduledSimArgs {
-            model_source,
-            model_path: Some(model_path),
-            model_name,
-            solver_mode,
-            solver_label,
-            atol: configured_sim_option(args.atol, config.sim.atol),
-            rtol: configured_sim_option(args.rtol, config.sim.rtol),
-            http_port: config.http_port(),
-            ws_port: config.websocket_port(),
-            config,
-            scene_script,
-            scene_asset_dir,
-            source_roots,
-            debug: trace_requests_viewer(&args.diagnostics),
-        },
+        resolved.into_scheduled_args(scene, debug),
     )?)
 }
 
@@ -1146,10 +1127,6 @@ fn configured_sim_dt(cli_dt: Option<f64>, config_dt: f64) -> f64 {
         Some(dt) => dt,
         None => config_dt,
     }
-}
-
-fn configured_sim_option(cli_value: Option<f64>, config_value: Option<f64>) -> Option<f64> {
-    cli_value.or(config_value)
 }
 
 #[cfg(feature = "scheduled-sim")]

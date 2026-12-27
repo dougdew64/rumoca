@@ -23,6 +23,10 @@ pub struct ScenarioOverrides {
     pub model_name: Option<String>,
     /// Solver label (`--solver`).
     pub solver_label: Option<String>,
+    /// Absolute tolerance (`--atol`).
+    pub atol: Option<f64>,
+    /// Relative tolerance (`--rtol`).
+    pub rtol: Option<f64>,
 }
 
 /// A scenario resolved against its own folder: the run `rumoca sim -c` makes.
@@ -44,6 +48,19 @@ pub struct ResolvedScenario {
     pub solver_label: String,
     /// The solver mode the label names.
     pub solver_mode: SimSolverMode,
+    /// Absolute tolerance: the command line's, else `[sim].atol`.
+    pub atol: Option<f64>,
+    /// Relative tolerance: the command line's, else `[sim].rtol`.
+    pub rtol: Option<f64>,
+}
+
+/// The browser viewer's scene, which only a host that serves the viewer needs.
+#[derive(Debug, Clone, Default)]
+pub struct ViewerScene {
+    /// Scene script content (`None` = the placeholder scene).
+    pub script: Option<String>,
+    /// Directory served at `/assets/...`.
+    pub asset_dir: Option<PathBuf>,
 }
 
 impl ResolvedScenario {
@@ -84,6 +101,8 @@ impl ResolvedScenario {
             .or_else(|| config.sim.solver.clone())
             .unwrap_or_else(|| "auto".to_string());
         let solver_mode = SimSolverMode::from_external_name(&solver_label);
+        let atol = overrides.atol.or(config.sim.atol);
+        let rtol = overrides.rtol.or(config.sim.rtol);
 
         Ok(Self {
             config,
@@ -94,7 +113,31 @@ impl ResolvedScenario {
             source_roots,
             solver_label,
             solver_mode,
+            atol,
+            rtol,
         })
+    }
+
+    /// The arguments of the scheduled run this scenario describes, as
+    /// [`super::run`] and [`super::prepare`] take them.
+    #[must_use]
+    pub fn into_scheduled_args(self, scene: ViewerScene, debug: bool) -> super::ScheduledSimArgs {
+        super::ScheduledSimArgs {
+            model_source: self.model_source,
+            model_path: Some(self.model_path),
+            model_name: self.model_name,
+            solver_mode: self.solver_mode,
+            solver_label: self.solver_label,
+            atol: self.atol,
+            rtol: self.rtol,
+            http_port: self.config.http_port(),
+            ws_port: self.config.websocket_port(),
+            config: self.config,
+            scene_script: scene.script,
+            scene_asset_dir: scene.asset_dir,
+            source_roots: self.source_roots,
+            debug,
+        }
     }
 }
 
@@ -205,6 +248,8 @@ name = "Missing"
 
 [sim]
 solver = "bdf"
+atol = 1e-4
+rtol = 1e-5
 "#,
             MODEL,
         );
@@ -212,6 +257,8 @@ solver = "bdf"
             model_file: Some("Plant.mo".to_string()),
             model_name: Some("Plant".to_string()),
             solver_label: Some("rk-like".to_string()),
+            atol: Some(1e-8),
+            rtol: None,
         };
 
         let resolved = ResolvedScenario::load(&dir.scenario(), &overrides).unwrap();
@@ -219,6 +266,12 @@ solver = "bdf"
         assert_eq!(resolved.model_path, dir.0.join("Plant.mo"));
         assert_eq!(resolved.model_name, "Plant");
         assert_eq!(resolved.solver_mode, SimSolverMode::RkLike);
+        assert_eq!(resolved.atol, Some(1e-8), "the command line's tolerance wins");
+        assert_eq!(resolved.rtol, Some(1e-5), "else the scenario's");
+
+        let args = resolved.into_scheduled_args(ViewerScene::default(), false);
+        assert_eq!(args.atol, Some(1e-8));
+        assert_eq!(args.model_path, Some(dir.0.join("Plant.mo")));
     }
 
     #[test]
