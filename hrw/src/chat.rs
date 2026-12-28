@@ -113,6 +113,9 @@ pub enum PointAt {
     Here,
 }
 
+/// What [`Place::stage`] says of the Source tab, which is no stage.
+pub const SOURCE_TAB: &str = "source";
+
 impl Place {
     /// The words for a place: the walk's stop if one is open, then the tab, then what the
     /// plots show.

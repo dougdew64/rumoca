@@ -271,8 +271,10 @@ whole window; GPUI lays it out with flexbox rules and only then draws. Durable s
 ### Panel layout
 
 HRW has **three columns** since 2026-12-24 (`DECISIONS.md`): the **walk** (its chooser and the
-open walk, the whole height), the loaded model's **Source** (or its **Purpose** note), and the
-stages. **View → Walk** (Ctrl+J) and **View → Source** (Ctrl+B) hide the first two; the chooser
+open walk, the whole height), the **chat** (the source, until 2026-12-27), and the tabs: the
+model's **Source**, the Log, and the stages. Source has two sub-tabs: **Summary** (the model's
+description, the file's classes, its project and its purpose note; `src/source_summary.rs`) and
+**Modelica**, the text. **View → Walk** (Ctrl+J) and **View → Chat** (Ctrl+B) hide the first two; the chooser
 is part of the walk's column, and opening a walk shows it. What is shown and each column's
 width are kept with the settings (`gpui/src/settings.rs`, `Layout`). Models are opened from
 **File → Open…**, **File → Open Recent ▸** and **File → Open library model…**; **File →
@@ -280,25 +282,25 @@ Reload** recompiles.
 
 ```
 ┌──────────────────┬──────────────────┬──────────────────────────────┐
-│ Walk [Parse: …▾]✕│ Source │ Purpose │ Find variable [      ] ← → ✕ │
-│ ◀ ▶  stop 5 of 9 │ (the model's .mo,├──────────────────────────────┤
-│ (the stop's      │  lines linked to │ Log│Parse│...│▶ Simulation   │
-│  prose, its      │  the stage on    │ Summary│Tree│... (sub-views) │
-│  diagram)        │  screen)         │ Stage views                  │
+│ Walk [Parse: …▾]✕│ Chat ● listening │ Find variable [      ] ← → ✕ │
+│ ◀ ▶  stop 5 of 9 │ (questions and   ├──────────────────────────────┤
+│ (the stop's      │  answers)        │ Source│Log│Parse│...│▶ Sim.  │
+│  prose, its      ├──────────────────┤ Summary│Tree│... (sub-views) │
+│  diagram)        │ [Ask Claude…]    │ The tab's view               │
 └──────────────────┴──────────────────┴──────────────────────────────┘
 ```
 
 **Walks** (`gpui/src/window/walk.rs`, `src/walk_writer.rs`, `src/walk_marks.rs`,
 `compile_report::check_walk`) are stops Claude writes through a compile and run, each checked
 before it is shown. They are HRW's data: the walk panel's chooser lists the walks written for
-the model, and buttons beside what each walk is about write new ones (*Write a model walk* above
-the source, *Write a walk for the run* beside the run's settings, *Write a walk of Parse* on its
+the model, and buttons beside what each walk is about write new ones (*Write a model walk* on
+the Source tab's Summary, *Write a walk for the run* beside the run's settings, *Write a walk of Parse* on its
 Summary; a headless Claude following `docs/walk-writing.md`, in a job
 folder under `.hrw-bridge/walks/written/`), and a model's newest model walk opens by itself.
 `docs/walk-writing.md` is the method; `DECISIONS.md` (2026-12-17 to 12-23) the history.
 
 Each divider sets the width of the column before it (`window::column_widths`), and each column
-fits its contents into the width it is given; the stages take the rest.
+fits its contents into the width it is given; the tabs take the rest.
 
 ### Navigation links (`hrw://`)
 
@@ -317,7 +319,7 @@ inspector's fields (`gpui/src/tree_view.rs`).
 
 ### Tab bar
 
-One tab per stage of `StageKind::COMPILATION`, plus Log and Simulation, coloured by the stage's
+One tab per stage of `StageKind::COMPILATION`, plus Source, Log and Simulation, coloured by the stage's
 outcome (`theme::outcome`): red for `Failed`, amber for `Flagged`, green for a stage that
 produced a value. The `▶` button runs a simulation without switching the viewed tab.
 

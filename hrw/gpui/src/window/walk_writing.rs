@@ -1,5 +1,5 @@
 //! **Writing walks**, from the buttons beside what each walk is about (`walk.rs`, `walk_bar`):
-//! *Write a model walk* above the source, *Write a walk for the run* on the Simulation tab, and
+//! *Write a model walk* on the Source tab, *Write a walk for the run* on the Simulation tab, and
 //! *Write a walk of Parse* on its Summary. Claude writes a walk through the model, or through the model and run on screen, in
 //! the background, and the window opens it when it is ready (Doug, 2026-12-18; model walks
 //! 2026-12-23). The writing is `hrw::walk_writer`'s; this file only starts it, remembers
@@ -534,7 +534,7 @@ impl HrwWindow {
                 } else {
                     self.notice = Some(format!(
                         "The walk for {name} is ready: open {name}, and choose it in the \
-                         walk chooser above the source."
+                         walk chooser at the left."
                     ));
                 }
             }

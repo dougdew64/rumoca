@@ -427,19 +427,19 @@ pub fn stage_ir_count(stages: &StageBundle) -> usize {
 /// directly, and the painter is a label.
 pub fn always_summary(
     model: Option<&str>,
-    stage: Option<StageKind>,
+    tab: Option<&str>,
     stage_ir_count: usize,
     def_count: usize,
 ) -> String {
     let mut parts: Vec<String> = Vec::new();
     // **"<stage> tab"** (2026-11-07): the stage is the one selected in the tab row, and
     // since the bar spans the window its position no longer says so. The words must.
-    match (model, stage) {
-        (Some(model), Some(stage)) => {
-            parts.push(format!("{model} \u{00b7} {} tab", stage.name()));
+    match (model, tab) {
+        (Some(model), Some(tab)) => {
+            parts.push(format!("{model} \u{00b7} {tab} tab"));
         }
         // Mid-compile, or a compile that yielded no model name: still name the stage.
-        (None, Some(stage)) => parts.push(format!("{} tab", stage.name())),
+        (None, Some(tab)) => parts.push(format!("{tab} tab")),
         // No model. A stage name here would be a claim that a phase ran.
         (Some(model), None) => parts.push(model.to_owned()),
         (None, None) => {}
@@ -527,7 +527,7 @@ mod tests {
             focus: Focus::Stage,
             view: bridge::View {
                 stage_view: None,
-                left_tab: None,
+                source_view: None,
                 viewing_log: false,
                 animation: None,
             },
@@ -616,7 +616,7 @@ mod tests {
              not omitted: {nothing:?}",
         );
 
-        let loaded = always_summary(Some("RcCircuit"), Some(StageKind::Parse), 4, 38855);
+        let loaded = always_summary(Some("RcCircuit"), Some("Parse"), 4, 38855);
         // **"tab", because the stage is the tab's** (2026-11-07): the bar spans the
         // window now, so its position no longer says the stage came from the tab row.
         assert!(
@@ -625,7 +625,7 @@ mod tests {
         );
 
         // Mid-compile: a stage is selected but no model name has arrived yet.
-        let compiling = always_summary(None, Some(StageKind::Flatten), 1, 12);
+        let compiling = always_summary(None, Some("Flatten"), 1, 12);
         assert!(
             compiling.contains("Flatten tab"),
             "the stage is real even before the model name lands: {compiling:?}",

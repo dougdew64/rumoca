@@ -22,7 +22,7 @@ use gpui::{AppContext as _, HeadlessAppContext, px, size};
 use hrw::worker::{FromWorker, StageKind};
 use hrw_gpui::selection::Selection;
 use hrw_gpui::session::{Asked, Session};
-use hrw_gpui::window::{HrwWindow, LeftTab, Tab};
+use hrw_gpui::window::{HrwWindow, SourceView, Tab};
 
 fn main() {
     // Rumoca needs a deep stack, and this draws on the thread that compiles.
@@ -66,19 +66,12 @@ fn pictures() {
         .expect("the window is open");
     cx.run_until_parked();
 
-    // `PURPOSE=1` draws the left panel's note.
-    if std::env::var_os("PURPOSE").is_some() {
-        let _ = window.update(&mut cx, |w, _, cx| w.show_left(LeftTab::Purpose, cx));
-        cx.run_until_parked();
-    }
-
     if let Some(folder) = std::env::var_os("CHAT") {
         let _ = window.update(&mut cx, |w, _, cx| {
             w.use_chat_folder(folder.into());
             // An answer is taken in once two looks agree.
             w.look_at_chat(cx);
             w.look_at_chat(cx);
-            w.show_left(LeftTab::Chat, cx);
         });
         cx.run_until_parked();
     }
@@ -219,6 +212,13 @@ fn pictures() {
         let (stage, view) = wanted
             .split_once('/')
             .map_or((wanted.as_str(), None), |(s, v)| (s, Some(v)));
+        if stage == "Source" {
+            let view = SourceView::named(view.unwrap_or("Summary")).expect("Summary or Modelica");
+            let _ = window.update(&mut cx, |w, _, cx| w.show_source(view, cx));
+            cx.run_until_parked();
+            save(&mut cx, window, folder, &wanted.replace('/', "-"));
+            continue;
+        }
         let tab = if stage == "Log" {
             Tab::Log
         } else {

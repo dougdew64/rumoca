@@ -1,7 +1,6 @@
 //! **A walk-through**: stops Claude writes through one model's compile and run, each a place
-//! with a few sentences about it, stepped with ◀ ▶ in a panel above the source (above the
-//! tabs when the source is hidden), so the plots or trees a stop talks about keep the right
-//! side. The report's page carries the same walks (`hrw --report --walk`); this is the
+//! with a few sentences about it, stepped with ◀ ▶ in the left column, so the source, plots
+//! or trees a stop talks about keep the right side. The report's page carries the same walks (`hrw --report --walk`); this is the
 //! window's form of it.
 //!
 //! The walk is checked exactly as the page checks it (`hrw::compile_report::check_walk`):
@@ -319,7 +318,7 @@ impl HrwWindow {
             .children(again)
     }
 
-    /// **The model walk's buttons**, above the source: a model walk is about what the
+    /// **The model walk's buttons**, on the Source tab's Summary: a model walk is about what the
     /// model says, so it is asked for where the model is read.
     pub(super) fn model_walk_bar(&self, cx: &mut Context<Self>) -> gpui::Div {
         let bar = WalkBar {
@@ -916,7 +915,7 @@ impl HrwWindow {
 
     /// **With a model and no walk open, the panel is only its chooser row** (Doug,
     /// 2026-12-23): the walks written for the model are one click away, and nothing else
-    /// takes room from the source. Walks are written from what they are about (`walk_bar`).
+    /// takes room from it. Walks are written from what they are about (`walk_bar`).
     fn no_walk_panel(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         if self.session.compiled.is_none() {
             // The column is there before a model is: say what it is for.

@@ -23,32 +23,32 @@ pub struct Settings {
     pub layout: Layout,
 }
 
-/// **The window's three columns** (Doug, 2026-12-24): the walk on the left, the Modelica
-/// source in the middle, the stages on the right. The first two can be hidden (View →
-/// Walk, View → Source); each one's width is its share of the window, set by dragging the
-/// divider after it. The stages take what is left.
+/// **The window's three columns** (Doug, 2026-12-24): the walk on the left, the chat in the
+/// middle (the source until 2026-12-27, when it became the first tab on the right), the
+/// source and the stages on the right. The first two can be hidden (View → Walk, View → Chat); each one's width is its share of the window, set by dragging the
+/// divider after it. The right side takes what is left.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Layout {
     pub show_walk: bool,
-    pub show_source: bool,
+    pub show_chat: bool,
     /// The walk column's share of the window's width, from 0 to 1.
     pub walk_split: f32,
-    /// The source column's share.
-    pub source_split: f32,
+    /// The chat column's share.
+    pub chat_split: f32,
 }
 
 /// The walk column's share of the window when nothing has been dragged.
 pub const OPENING_WALK_SPLIT: f32 = 0.28;
-/// The source column's share when nothing has been dragged.
-pub const OPENING_SOURCE_SPLIT: f32 = 0.30;
+/// The chat column's share when nothing has been dragged.
+pub const OPENING_CHAT_SPLIT: f32 = 0.30;
 
 impl Default for Layout {
     fn default() -> Self {
         Self {
             show_walk: true,
-            show_source: true,
+            show_chat: true,
             walk_split: OPENING_WALK_SPLIT,
-            source_split: OPENING_SOURCE_SPLIT,
+            chat_split: OPENING_CHAT_SPLIT,
         }
     }
 }
@@ -106,6 +106,10 @@ impl Settings {
                 .collect();
         }
         let layout = &saved["layout"];
+        // The middle column was the source's until 2026-12-27, and its keys were named so.
+        let renamed = |key: &'static str, old: &'static str| {
+            if layout[key].is_null() { old } else { key }
+        };
         let flag = |key: &str, default: bool| layout[key].as_bool().unwrap_or(default);
         let share = |key: &str, default: f32| {
             layout[key]
@@ -115,9 +119,9 @@ impl Settings {
         let opening = Layout::default();
         settings.layout = Layout {
             show_walk: flag("show_walk", opening.show_walk),
-            show_source: flag("show_source", opening.show_source),
+            show_chat: flag(renamed("show_chat", "show_source"), opening.show_chat),
             walk_split: share("walk_split", opening.walk_split),
-            source_split: share("source_split", opening.source_split),
+            chat_split: share(renamed("chat_split", "source_split"), opening.chat_split),
         };
         (settings, None)
     }
@@ -157,9 +161,9 @@ impl Settings {
                 "layout".into(),
                 json!({
                     "show_walk": l.show_walk,
-                    "show_source": l.show_source,
+                    "show_chat": l.show_chat,
                     "walk_split": l.walk_split,
-                    "source_split": l.source_split,
+                    "chat_split": l.chat_split,
                 }),
             );
         }
@@ -197,12 +201,17 @@ mod tests {
         settings.libraries.push("/a library".into());
         // The columns shown and their widths are kept too.
         settings.layout.show_walk = false;
-        settings.layout.source_split = 0.5;
+        settings.layout.chat_split = 0.5;
         settings.write(&file).expect("written");
         let (read, problem) = Settings::read(&file);
         assert_eq!(read, settings);
         assert_eq!(read.scale, 1.25);
         assert_eq!(problem, None);
+        // Settings kept before the middle column was the chat's still say how wide it is.
+        let old = r#"{"layout": {"show_source": false, "source_split": 0.4}}"#;
+        std::fs::write(&file, old).expect("written");
+        let layout = Settings::read(&file).0.layout;
+        assert_eq!((layout.show_chat, layout.chat_split), (false, 0.4));
         std::fs::write(&file, r#"{"scale": 99}"#).expect("written");
         assert_eq!(Settings::read(&file).0.scale, SCALE.1, "out of range");
         let _ = std::fs::remove_file(&file);

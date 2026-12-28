@@ -129,28 +129,6 @@ pub fn purpose_file(model: &str) -> PathBuf {
     Path::new(NOTEBOOK).join(model).join("purpose.md")
 }
 
-/// What to say where a purpose note would be, when there is none: that there is none, that
-/// its model is still being compiled, or that nothing is open.
-pub fn no_purpose(model: Option<&str>, opened: Option<&Path>) -> Vec<String> {
-    match (model, opened) {
-        (Some(name), _) => vec![
-            format!("No purpose note for {name}."),
-            format!(
-                "One would live at docs/test-model-notebook/{name}/purpose.md \u{2014} why the \
-                 test model exists, and which questions it has answered."
-            ),
-        ],
-        (None, Some(path)) => {
-            let stem = path.file_stem().unwrap_or(path.as_os_str());
-            vec![
-                format!("Compiling {}\u{2026}", stem.to_string_lossy()),
-                "Its purpose note appears once the model name is known.".to_owned(),
-            ]
-        }
-        (None, None) => vec!["Select a model to see its purpose.".to_owned()],
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,18 +176,6 @@ mod tests {
                 .problem()
                 .is_some_and(|p| p.contains("/no/such/folder"))
         );
-    }
-
-    /// Each reason for having no purpose note is told from the others.
-    #[test]
-    fn no_purpose_note_says_why() {
-        let missing = no_purpose(Some("Probe"), None).join(" ");
-        assert!(missing.contains("docs/test-model-notebook/Probe/purpose.md"));
-        let waiting = no_purpose(None, Some(Path::new("/a/Probe.mo"))).join(" ");
-        assert!(waiting.contains("Compiling Probe") && !waiting.contains("No purpose"));
-        let nothing = no_purpose(None, None).join(" ");
-        assert!(nothing.contains("Select a model"));
-        assert!(purpose_file("RcCircuit").is_file());
     }
 
     #[test]

@@ -413,7 +413,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > checked to resolve before the page is written, stepped with ◀ ▶; `--open` shows it in a
 > VS Code tab. **The GPUI window shows the same walks** (a walk Claude writes in the
 > chat opens by `hrw://walk/<name.json>`, or `cargo run -- <Model.mo> --walk <walk.json>`), checked by the same
-> `compile_report::check_walk`, in a panel above the source; `WALK=<file>` makes `shot`
+> `compile_report::check_walk`, in the walk's column; `WALK=<file>` makes `shot`
 > draw each stop. **Since 2026-12-18 Doug gets walks with one click**: the walk
 > panel's chooser (since 2026-12-23 the one place for walks: it lists the model's walks
 > and opens its model walk by itself; since 2026-12-25 it only chooses, and each walk is written
@@ -466,7 +466,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > Rumoca's parse-capture scope (`rumoca_phase_parse::parse_trace`, the real parse observed
 > untrimmed), the `tokens` and `derivation` diagrams drawn from it, and walk breakpoints
 > (`hrw://breakpoint/src/…`, `ideas.md` #103 delivered; Doug hit one). Then: **three columns**
-> (walk, source, stages; `settings::Layout`), **HRW never parses to colour** (the source is
+> (walk, source, stages; since 2026-12-27 walk, chat, then *Source* as the first tab beside the stages; `settings::Layout`), **HRW never parses to colour** (the source is
 > coloured from the compile's tree, so a parser breakpoint stops only in the compile's parse),
 > and `rumoca-phase-parse` at **opt-level 0** in debug builds so its functions can be stepped.
 > Charter v1.28, Decision 24: compute once, every surface only draws. **Later that day**: Doug
@@ -527,7 +527,7 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >
 > ### ⟶ THE CHAT IN HRW (charter Decision 26; built 2026-12-27; it replaced the Question Bar)
 >
-> **HRW's Chat tab is a second view of this conversation**, never one of its own. A question typed
+> **HRW's Chat column is a second view of this conversation**, never one of its own. A question typed
 > there is a file in `.hrw-bridge/chat/`; the answer is a file you write beside it.
 >
 > 1. **Listen**: run `sh hrw/scripts/hear-question.sh` in the background (Bash,
@@ -701,7 +701,7 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
 - **[`docs/test-model-notebook/`](docs/test-model-notebook/)** — per test model: `trace/` (durable
   per-stage IR + manifest, from `cargo run --example gen_trace -- <Model>`, **generated and
   therefore correct by construction — any number about a test model is read from here**) and
-  `purpose.md` (why it exists; rendered as the Purpose tab).
+  `purpose.md` (why it exists; shown on the Source tab's Summary).
 - Architectural invariants are in Rumoca's numbered SPEC files; comments cite Modelica Language
   Specification sections. **Respect phase boundaries.**
 - **"IR crates are pure data" WAS part of that sentence and v0.10.0 falsifies it** *(corrected

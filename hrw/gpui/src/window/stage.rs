@@ -8,6 +8,48 @@ use hrw::structural_view::DAE_LINK;
 impl HrwWindow {
     pub(super) fn tab_row(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let can_run = self.session.can_simulate();
+        // While a view has lit lines of the source, the tab says which, and opens at them.
+        let lit = self.lit_lines().to_vec();
+        let count = |text: String, colour| {
+            div()
+                .text_size(theme::size(12.0))
+                .text_color(colour)
+                .child(text)
+        };
+        let state = &self.find.state;
+        let found = (state.name.is_some() && state.source_known).then_some(state.source.len());
+        let source =
+            tab(
+                "tab-source",
+                "Source",
+                "Source",
+                self.tab == Tab::Source,
+                rgb(theme::TEXT),
+            )
+            // While a variable is followed, how often the source mentions it, as on a stage.
+            .children(found.map(|n| {
+                let colour = if n == 0 {
+                    rgb(theme::WEAK)
+                } else {
+                    theme::followed()
+                };
+                count(n.to_string(), colour).debug_selector(|| "found:Source".into())
+            }))
+            .children(lines_lit(&lit).map(|says| {
+                count(says, rgb(theme::QUOTED)).debug_selector(|| "lit-in-source".into())
+            }))
+            .tooltip(tip(
+                "The model\u{2019}s Modelica source, and what the model is for",
+            ))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let view = if this.tab != Tab::Source && !lit.is_empty() {
+                    SourceView::Modelica
+                } else {
+                    this.source_view
+                };
+                this.show_source(view, cx);
+                this.forget_stage_point(cx);
+            }));
         let log = tab(
             "tab-log",
             "Log",
@@ -87,6 +129,7 @@ impl HrwWindow {
             .p_2()
             .border_b_1()
             .border_color(rgb(theme::LINE))
+            .child(source)
             .child(log)
             .children(stages)
             .child(run)
@@ -139,25 +182,14 @@ impl HrwWindow {
         &self,
         kind: StageKind,
         cx: &mut Context<Self>,
-    ) -> Option<impl IntoElement + use<>> {
+    ) -> Option<gpui::AnyElement> {
         let offered = self.sub_views(kind);
         if offered.is_empty() {
             return None;
         }
         let shown = self.view(kind);
         Some(
-            div()
-                .debug_selector(|| "sub-tabs".into())
-                .flex_none()
-                .w_full()
-                .flex()
-                .flex_wrap()
-                .gap_1()
-                .px_2()
-                .py_1()
-                .border_b_1()
-                .border_color(rgb(theme::LINE))
-                .text_size(theme::size(14.0))
+            sub_tab_bar()
                 .children(
                     offered
                         .into_iter()
@@ -179,7 +211,8 @@ impl HrwWindow {
                                 },
                             ))
                         }),
-                ),
+                )
+                .into_any_element(),
         )
     }
 
@@ -374,7 +407,7 @@ impl HrwWindow {
     ///
     /// A note is an `Entity` (GPUI's handle to state it owns), and it tells the window
     /// about a click by *emitting* `LinkClicked`; `cx.subscribe` is where the window
-    /// says what to do then, as the Purpose tab does.
+    /// says what to do then, as the Source tab's Summary does.
     fn parse_note(&mut self, cx: &mut Context<Self>) -> Option<Entity<crate::markdown::Note>> {
         if self.parse_note.is_none() {
             let page = self.session.page.as_ref()?;
@@ -556,6 +589,31 @@ impl HrwWindow {
                 }),
         )
     }
+}
+
+/// The row a tab's sub-tabs stand in.
+pub(super) fn sub_tab_bar() -> gpui::Div {
+    div()
+        .debug_selector(|| "sub-tabs".into())
+        .flex_none()
+        .w_full()
+        .flex()
+        .flex_wrap()
+        .gap_1()
+        .px_2()
+        .py_1()
+        .border_b_1()
+        .border_color(rgb(theme::LINE))
+        .text_size(theme::size(14.0))
+}
+
+/// What the Source tab says of the lines a view lit: `line 9`, or `line 9 +2` for three.
+fn lines_lit(lines: &[u32]) -> Option<String> {
+    let first = lines.first()?;
+    Some(match lines.len() {
+        1 => format!("line {first}"),
+        n => format!("line {first} +{}", n - 1),
+    })
 }
 
 fn not_in_this_window(label: &str) -> gpui::Div {

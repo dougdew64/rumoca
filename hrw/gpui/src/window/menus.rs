@@ -282,11 +282,11 @@ impl HrwWindow {
                 cx,
             ),
             Self::entry(
-                "source-column",
-                ticked(layout.show_source, "Source and chat"),
+                "chat-column",
+                ticked(layout.show_chat, "Chat"),
                 Some("Ctrl+B"),
                 true,
-                |this, _, cx| this.toggle_source_column(cx),
+                |this, _, cx| this.toggle_chat_column(cx),
                 cx,
             ),
         ];

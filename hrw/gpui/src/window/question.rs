@@ -35,7 +35,7 @@ pub(super) struct Asking {
 /// What is on screen, as the files that describe it want it.
 pub(super) struct Screen {
     sub_view: Option<String>,
-    left: Option<LeftTab>,
+    source: Option<SourceView>,
     log: bool,
     shown: Option<views::Shown>,
 }
@@ -44,7 +44,7 @@ impl Screen {
     pub(super) fn view(&self) -> bridge::View<'_> {
         bridge::View {
             stage_view: self.sub_view.as_deref(),
-            left_tab: self.left.map(LeftTab::name),
+            source_view: self.source.map(SourceView::name),
             viewing_log: self.log,
             animation: self.shown.as_ref().map(|shown| bridge::AnimationView {
                 which: shown.which,
@@ -137,7 +137,7 @@ impl HrwWindow {
         self.set_point(target, &shown, kind, stage, request, from, cx);
         if !opens_a_stage {
             // What it is pointed at for is typed in that column.
-            self.reveal_source();
+            self.reveal_chat();
         }
     }
 
@@ -159,7 +159,7 @@ impl HrwWindow {
         let origin = match area.as_ref() {
             source::SOURCE_AREA => PointOrigin::ModelSource,
             log::LOG_AREA => PointOrigin::Log,
-            crate::markdown::NOTE_AREA => PointOrigin::ModelPurpose,
+            source_summary::SUMMARY_AREA => PointOrigin::SourceSummary,
             // A walk's sections each select in their own area, and say which they are.
             other if walk::walk_section(other).is_some() => PointOrigin::Walk {
                 section: walk::walk_section(other).unwrap_or_default().to_owned(),
@@ -198,7 +198,7 @@ impl HrwWindow {
             from,
             cx,
         );
-        self.reveal_source();
+        self.reveal_chat();
     }
 
     #[allow(
@@ -494,6 +494,15 @@ impl HrwWindow {
         cx.notify();
     }
 
+    /// The reader has left the stages for the source: a stage that was the subject only
+    /// because its tab was opened no longer is.
+    pub(super) fn forget_stage_point(&mut self, cx: &mut Context<Self>) {
+        let point = self.asking.pointed_at.as_ref();
+        if point.is_some_and(|p| matches!(p.kind, PointKind::Stage)) {
+            self.clear_point(cx);
+        }
+    }
+
     /// Send the question in the field, with the context as it is now.
     pub fn ask(&mut self, cx: &mut Context<Self>) {
         let mut draft = self.asking.field.read(cx).text().to_owned();
@@ -579,8 +588,8 @@ impl HrwWindow {
     /// What is on screen now.
     pub(super) fn screen(&self, cx: &App) -> Screen {
         Screen {
-            sub_view: self.sub_view_slug(),
-            left: self.settings.layout.show_source.then_some(self.left_tab),
+            sub_view: self.sub_view_slug().filter(|_| self.tab != Tab::Source),
+            source: (self.tab == Tab::Source).then_some(self.source_view),
             log: self.tab == Tab::Log,
             shown: self.view_on_screen().and_then(|view| view.shown(cx)),
         }
@@ -648,9 +657,9 @@ impl HrwWindow {
             "window": "gpui",
             "opened": self.session.asked.as_ref().map(Asked::id),
             "model": model,
-            "left_panel_open": self.settings.layout.show_source,
+            "chat_open": self.settings.layout.show_chat,
             "walk_column_open": self.settings.layout.show_walk,
-            "left_tab": self.left_tab.name(),
+            "source_view": (self.tab == Tab::Source).then(|| self.source_view.name()),
             "stage_tab": self.stage.name(),
             "sub_view": self.sub_view_slug(),
             "view_published": published,
@@ -751,13 +760,22 @@ impl HrwWindow {
 
     // ---- The box ----
 
-    /// **Where a question is typed**, under all of the column's tabs, with a line above it
+    /// The name of the tab on screen.
+    pub(super) fn tab_name(&self) -> &'static str {
+        match self.tab {
+            Tab::Source => "Source",
+            Tab::Log => "Log",
+            Tab::Stage(stage) => stage.name(),
+        }
+    }
+
+    /// **Where a question is typed**, under the conversation, with a line above it
     /// that says what goes with it: where the reader is, and what they pointed at.
     pub(super) fn question_box(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let compiled = self.session.compiled.as_ref();
         let always = always_summary(
             compiled.and_then(|c| c.model.as_deref()),
-            self.session.asked.is_some().then_some(self.stage),
+            self.session.asked.is_some().then(|| self.tab_name()),
             compiled.map_or(0, |c| stage_ir_count(&c.stages)),
             compiled.map_or(0, |c| c.trees.definitions().len()),
         );
@@ -768,7 +786,10 @@ impl HrwWindow {
             .pointed_at
             .as_ref()
             // The tab's own name says a stage, unless it is not the one on screen.
-            .filter(|p| !matches!(p.kind, PointKind::Stage) || p.stage != Some(self.stage))
+            .filter(|p| {
+                let on_screen = self.tab != Tab::Source && p.stage == Some(self.stage);
+                !matches!(p.kind, PointKind::Stage) || !on_screen
+            })
             .map(|point| {
                 let says = place.point.as_ref().map(|p| p.says.clone());
                 div()

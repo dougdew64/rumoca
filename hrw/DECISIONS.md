@@ -8510,3 +8510,19 @@ the bottom, which Claude had argued for, was the worst of three once drawn.
   question's place anyway.
 - **An answer never takes the reader to it**: the Chat tab is marked when another is in front.
 - The text field wraps in the box (`TextField::wrapped`), because Doug's questions are paragraphs.
+
+## 2026-12-27 — The source is a tab beside the stages, and the middle column is the chat's
+
+Doug, after trying the chat: he asked to combine the source and the purpose note, and to put them
+at the right. This replaces the entry above where it says the chat is a third tab.
+
+- **Source is the first tab, with *Summary* and *Modelica***, because every stage's tab opens on a
+  Summary (Doug). The Summary starts with the file's own words (the model's description string and
+  each class's, read from Rumoca's parse), because most models have no purpose note; the project's
+  section and the note follow, each saying where it comes from (`src/source_summary.rs`).
+- **The cost, accepted: the source is no longer on screen with a stage.** So the Source tab names
+  the lines a view lit and opens at them, a line number that leads into a view goes to that
+  view's tab, and a stage keeps its place while the source is looked at. A split view is not
+  built; it waits for Doug to miss it.
+- **A file whose model Rumoca cannot infer opens on the Source tab**, where the model is chosen.
+- An answer that comes while the chat's column is hidden is said in the status line.

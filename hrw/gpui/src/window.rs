@@ -1,6 +1,6 @@
-//! The window: three columns (Doug, 2026-12-24): the walk on the left, the model's source
-//! in the middle, what the compiler did on the right. The first two can be hidden (View →
-//! Walk, View → Source); `crate::settings::Layout` keeps what is shown and how wide.
+//! The window: three columns (Doug, 2026-12-24): the walk on the left, the chat
+//! in the middle, the model's source and what the compiler made of it on the right. The
+//! first two can be hidden (View → Walk, View → Chat); `crate::settings::Layout` keeps what is shown and how wide.
 //!
 //! **How GPUI draws**, for a reader who knows Qt. `render` is called when the
 //! state changed (`cx.notify()`), and returns a *description* of the whole window. GPUI
@@ -12,7 +12,7 @@
 //! **The layout rule that matters:** each divider decides the width of the column before it
 //! ([`column_widths`]), and a column's contents fit themselves into it. `min_w_0` says a
 //! column may be narrower than its contents want, and `flex_none` that nothing may stretch
-//! it. The stages' column takes the rest.
+//! it. The right side takes the rest.
 //!
 //! **Handlers.** `cx.listener(|this, event, window, cx| …)` is a callback that gets
 //! `&mut` access to this window's state. A `debug_selector` names an element so a test
@@ -20,7 +20,7 @@
 //!
 //! This file holds the window's state, its frame and the divider. Each panel is a file
 //! beside it: `menus`, `chat`, `classes`, `dialogs`, `links`, `export`,
-//! `requests`, `purpose`, `source`, `log`, `stage`, `run`, `find`,
+//! `requests`, `source`, `source_summary`, `log`, `stage`, `run`, `find`,
 //! `question`, `debug`, `walk` and `walk_writing`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
 
 mod chat;
@@ -32,11 +32,11 @@ mod find;
 mod links;
 mod log;
 mod menus;
-mod purpose;
 mod question;
 mod requests;
 mod run;
 mod source;
+mod source_summary;
 mod stage;
 mod walk;
 mod walk_writing;
@@ -77,16 +77,16 @@ use dialogs::Dialogs;
 use find::Finder;
 use links::Goal;
 use log::LogRow;
-pub use purpose::LeftTab;
-use purpose::Purpose;
 use question::Asking;
 pub use run::StopTimeFrom;
 use source::PreparedSource;
 pub use source::coloured;
+use source_summary::SourceSummary;
+pub use source_summary::SourceView;
 pub use walk::WalkState;
 
-/// The source column's share of the window when nothing has been dragged.
-pub const OPENING_SPLIT: f32 = crate::settings::OPENING_SOURCE_SPLIT;
+/// The chat column's share of the window when nothing has been dragged.
+pub const OPENING_SPLIT: f32 = crate::settings::OPENING_CHAT_SPLIT;
 /// The narrowest either side may get: what is useful to look at, not a number the
 /// contents force.
 pub const MIN_PANEL: f32 = 160.0;
@@ -108,8 +108,8 @@ actions!(
         Reload,
         /// Run the compiled model.
         Simulate,
-        /// Show or hide the source's column.
-        ToggleSource,
+        /// Show or hide the chat's column.
+        ToggleChat,
         /// Show or hide the walk's column.
         ToggleWalk,
         /// Larger text.
@@ -136,7 +136,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("shift-f3", FindPrevious, None),
         KeyBinding::new("ctrl-r", Reload, None),
         KeyBinding::new("f5", Simulate, None),
-        KeyBinding::new("ctrl-b", ToggleSource, None),
+        KeyBinding::new("ctrl-b", ToggleChat, None),
         KeyBinding::new("ctrl-j", ToggleWalk, None),
         KeyBinding::new("ctrl-=", Larger, None),
         KeyBinding::new("ctrl-+", Larger, None),
@@ -153,6 +153,8 @@ pub fn bind_keys(cx: &mut App) {
 /// What the right side shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
+    /// The model's source, and what it is for (`source.rs`, `source_summary.rs`).
+    Source,
     Log,
     /// A compile stage, or `StageKind::Simulation`.
     Stage(StageKind),
@@ -172,7 +174,7 @@ enum Menu {
 pub struct HrwWindow {
     pub session: Session,
     tab: Tab,
-    /// The stage last looked at: the one on screen, or behind the Log.
+    /// The stage last looked at: the one on screen, or behind the Source or the Log.
     stage: StageKind,
     asking: Asking,
     /// The conversation, and where a click in it is going (`chat.rs`).
@@ -185,11 +187,12 @@ pub struct HrwWindow {
     stay_on_log: bool,
     /// The sub-tab chosen on each stage, by its slug.
     views: HashMap<StageKind, String>,
-    /// The divider being dragged, if one is: the walk column's or the source column's.
+    /// The divider being dragged, if one is: the walk column's or the chat column's.
     /// What is shown and how wide is `settings.layout`.
     dragging: Option<Divider>,
-    left_tab: LeftTab,
-    purpose: Option<Purpose>,
+    /// The Source tab's sub-tab.
+    source_view: SourceView,
+    source_summary: Option<SourceSummary>,
     menu: Option<Menu>,
     /// File → Open Recent's submenu is open, beside the File menu.
     recent_open: bool,
@@ -225,6 +228,8 @@ pub struct HrwWindow {
     unit_tree: Option<Entity<TreeView>>,
     /// Source lines a view lit, counted from 1.
     lit_lines: Vec<u32>,
+    /// The view that lit them: another view's lines are not its own.
+    lit_by: Option<(StageKind, String)>,
     /// Whether *What went wrong* is unfolded.
     show_errors: bool,
     log_rows: Vec<LogRow>,
@@ -290,11 +295,11 @@ pub struct HrwWindow {
     pretend: Option<Decorations>,
 }
 
-/// The two dividers: the one after the walk column, and the one after the source column.
+/// The two dividers: the one after the walk column, and the one after the chat column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Divider {
     Walk,
-    Source,
+    Chat,
 }
 
 /// A column's width, wanting `want`, in `room`: the space for it and everything to its right
@@ -306,20 +311,20 @@ fn fit(want: f32, room: f32) -> f32 {
 }
 
 /// One column's width in a window `window` wide, alone before the stages: the reader's
-/// share, kept inside the two minimums. The source column's when the walk's is hidden.
+/// share, kept inside the two minimums. The chat column's when the walk's is hidden.
 pub fn left_width(split: f32, window: f32) -> f32 {
     fit(split * window, window)
 }
 
-/// **The walk and source columns' widths** in a window `total` wide, each `None` when
+/// **The walk and chat columns' widths** in a window `total` wide, each `None` when
 /// hidden: each the reader's share of the window, kept so that every shown column and the
 /// stages keep [`MIN_PANEL`] while the window allows. Computed every time and never
 /// stored, so a narrow window cannot overwrite the reader's own shares (the egui window's
 /// defect of 2026-08-16).
 pub fn column_widths(layout: &crate::settings::Layout, total: f32) -> (Option<f32>, Option<f32>) {
-    // The walk column leaves room for the source column, when it is shown, as well as the
+    // The walk column leaves room for the chat column, when it is shown, as well as the
     // stages: its divider and its narrowest.
-    let after_walk = if layout.show_source {
+    let after_walk = if layout.show_chat {
         DIVIDER + MIN_PANEL
     } else {
         0.0
@@ -328,10 +333,10 @@ pub fn column_widths(layout: &crate::settings::Layout, total: f32) -> (Option<f3
         .show_walk
         .then(|| fit(layout.walk_split * total, total - after_walk));
     let used = walk.map_or(0.0, |w| w + DIVIDER);
-    let source = layout
-        .show_source
-        .then(|| fit(layout.source_split * total, total - used));
-    (walk, source)
+    let chat = layout
+        .show_chat
+        .then(|| fit(layout.chat_split * total, total - used));
+    (walk, chat)
 }
 
 impl HrwWindow {
@@ -400,8 +405,8 @@ impl HrwWindow {
             stay_on_log: false,
             views: HashMap::new(),
             dragging: None,
-            left_tab: LeftTab::default(),
-            purpose: None,
+            source_view: SourceView::default(),
+            source_summary: None,
             menu: None,
             recent_open: false,
             identifier_menu: None,
@@ -421,6 +426,7 @@ impl HrwWindow {
             parse_note: None,
             unit_tree: None,
             lit_lines: Vec::new(),
+            lit_by: None,
             show_errors: true,
             log_rows: Vec::new(),
             log_area: Area::new(log::LOG_AREA),
@@ -526,6 +532,7 @@ impl HrwWindow {
                 self.t_end_from = run::StopTimeFrom::Default;
             }
             self.tab = Tab::Log;
+            self.source_view = SourceView::default();
             self.views.clear();
             self.trees.clear();
             self.follow(None, cx);
@@ -575,7 +582,18 @@ impl HrwWindow {
             self.take_model_stop_time(job.compiled.experiment_stop_time);
             if self.tab == Tab::Log && !self.stay_on_log {
                 self.stage = self.session.furthest_stage();
-                self.tab = Tab::Stage(self.stage);
+                // Rumoca cannot tell which of the file's models is meant: nothing was
+                // compiled, and the models are chosen from on the Source tab.
+                let choose = self.session.model_choice().is_some()
+                    && self
+                        .session
+                        .compiled
+                        .as_ref()
+                        .is_some_and(|c| c.model.is_none());
+                self.tab = match choose {
+                    true => Tab::Source,
+                    false => Tab::Stage(self.stage),
+                };
             }
             hrw::diagnostics::record_action("compiled", self.status());
             self.renew_point(cx);
@@ -712,10 +730,21 @@ impl HrwWindow {
         cx.notify();
     }
 
+    /// Show the Source tab, on one of its sub-tabs. The stage behind it keeps its place, so
+    /// its tab goes back to exactly what was on screen.
+    pub fn show_source(&mut self, view: SourceView, cx: &mut Context<Self>) {
+        self.source_view = view;
+        self.select(Tab::Source, cx);
+    }
+
+    /// The Source tab's sub-tab.
+    pub fn source_view(&self) -> SourceView {
+        self.source_view
+    }
+
     /// Show a line of the source, counted from 1, and mark it.
     pub fn show_source_line(&mut self, line: u32, cx: &mut Context<Self>) {
-        self.reveal_source();
-        self.left_tab = LeftTab::Source;
+        self.show_source(SourceView::Modelica, cx);
         self.source_mark = Some(line);
         self.scroll_source_to(line);
         cx.notify();
@@ -808,6 +837,7 @@ impl HrwWindow {
         self.parse_note = None;
         self.unit_tree = None;
         self.lit_lines.clear();
+        self.lit_by = None;
     }
 
     /// The view a sub-tab shows, made the first time it is asked for; `None` when this
@@ -836,11 +866,24 @@ impl HrwWindow {
         self.drawn.get(&(kind, self.view(kind))).map(|v| v.as_ref())
     }
 
-    /// The source lines the view on screen lit.
+    /// The view of the stage on screen, or of the one behind the Source tab: what the
+    /// source's lit lines and line links are about.
+    fn view_beside_source(&self) -> Option<&dyn ViewHandle> {
+        if self.tab == Tab::Log {
+            return None;
+        }
+        let key = (self.stage, self.view(self.stage));
+        self.drawn.get(&key).map(|v| v.as_ref())
+    }
+
+    /// The source lines that view lit.
     pub fn lit_lines(&self) -> &[u32] {
-        match self.view_on_screen() {
-            Some(_) => &self.lit_lines,
-            None => &[],
+        let lit_by = self.lit_by.as_ref();
+        let its_own =
+            lit_by.is_some_and(|(kind, view)| *kind == self.stage && *view == self.view(*kind));
+        match self.view_beside_source() {
+            Some(_) if its_own => &self.lit_lines,
+            _ => &[],
         }
     }
 
@@ -864,6 +907,7 @@ impl HrwWindow {
             ViewEvent::Debug(kind) => self.debug(*kind, cx),
             ViewEvent::LightSource(lines) => {
                 self.lit_lines.clone_from(lines);
+                self.lit_by = Some((self.stage, self.view(self.stage)));
                 if let Some(first) = lines.first() {
                     self.scroll_source_to(*first);
                 }
@@ -1041,11 +1085,11 @@ impl HrwWindow {
         let layout = &mut self.settings.layout;
         match divider {
             Divider::Walk => layout.walk_split = (x / total).clamp(0.0, 1.0),
-            // The source column starts after the walk column and its divider.
-            Divider::Source => {
+            // The chat column starts after the walk column and its divider.
+            Divider::Chat => {
                 let (walk, _) = column_widths(layout, total);
                 let start = walk.map_or(0.0, |w| w + DIVIDER);
-                layout.source_split = ((x - start) / total).clamp(0.0, 1.0);
+                layout.chat_split = ((x - start) / total).clamp(0.0, 1.0);
             }
         }
         cx.notify();
@@ -1067,17 +1111,17 @@ impl HrwWindow {
         cx.notify();
     }
 
-    /// **Show or hide the source's column** (View → Source, Ctrl+B).
-    pub fn toggle_source_column(&mut self, cx: &mut Context<Self>) {
-        self.settings.layout.show_source = !self.settings.layout.show_source;
+    /// **Show or hide the chat's column** (View → Chat, Ctrl+B).
+    pub fn toggle_chat_column(&mut self, cx: &mut Context<Self>) {
+        self.settings.layout.show_chat = !self.settings.layout.show_chat;
         self.keep_settings();
         cx.notify();
     }
 
-    /// Show the source's column, for something that lights a line or opens a note in it.
-    pub(super) fn reveal_source(&mut self) {
-        if !self.settings.layout.show_source {
-            self.settings.layout.show_source = true;
+    /// Show the chat's column, for something that is asked about or read in it.
+    pub(super) fn reveal_chat(&mut self) {
+        if !self.settings.layout.show_chat {
+            self.settings.layout.show_chat = true;
             self.keep_settings();
         }
     }
@@ -1094,7 +1138,7 @@ impl HrwWindow {
     fn divider(&self, which: Divider, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let (id, selector) = match which {
             Divider::Walk => ("walk-divider", "walk-divider"),
-            Divider::Source => ("source-divider", "source-divider"),
+            Divider::Chat => ("chat-divider", "chat-divider"),
         };
         div()
             .id(id)
@@ -1162,7 +1206,7 @@ impl Render for HrwWindow {
         // Everything that is measured in rems follows this.
         window.set_rem_size(px(theme::BASE * self.settings.scale as f32));
         self.prepare_source();
-        self.read_purpose(cx);
+        self.read_source_summary(cx);
         self.record_session(window, cx);
         // Shortcuts travel from the focused element up to the window's root. If what had
         // the focus is no longer drawn (a tree on a tab just left), they would go nowhere,
@@ -1175,9 +1219,10 @@ impl Render for HrwWindow {
         let title = self.title();
         window.set_window_title(&title);
         let (_, total) = inside(self.decorations(window), window);
-        let (walk_width, source_width) = column_widths(&self.settings.layout, total);
+        let (walk_width, chat_width) = column_widths(&self.settings.layout, total);
         let (sub_tabs, body) = match self.tab {
             _ if self.classes.on_screen() => (None, self.class_body(cx)),
+            Tab::Source => (Some(self.source_tabs(cx)), self.source_body(cx)),
             Tab::Log => (None, self.log_body(cx)),
             Tab::Stage(StageKind::Simulation) => (
                 self.sub_tab_row(StageKind::Simulation, cx),
@@ -1199,12 +1244,13 @@ impl Render for HrwWindow {
                 .flex_col()
         };
         // The walk's column: its chooser and the open walk, the whole height, so a stop's
-        // text and diagram have room; its source links light lines in the next column.
+        // text and diagram have room.
         let walk_column =
             walk_width.map(|width| column("walk-column", width).children(self.walk_panel(cx)));
-        let source_column = source_width.map(|width| {
-            column("source-column", width)
-                .child(div().flex_1().min_h_0().child(self.source_panel(cx)))
+        let chat_column = chat_width.map(|width| {
+            column("chat-column", width)
+                .child(self.chat_heading())
+                .child(div().flex_1().min_h_0().child(self.chat_body(cx)))
                 .child(self.question_box(cx))
         });
         let panels = div()
@@ -1214,8 +1260,8 @@ impl Render for HrwWindow {
             .flex()
             .children(walk_column.map(|c| c.into_any_element()))
             .children(walk_width.map(|_| self.divider(Divider::Walk, cx)))
-            .children(source_column.map(|c| c.into_any_element()))
-            .children(source_width.map(|_| self.divider(Divider::Source, cx)))
+            .children(chat_column.map(|c| c.into_any_element()))
+            .children(chat_width.map(|_| self.divider(Divider::Chat, cx)))
             .child(
                 div()
                     .debug_selector(|| "right".into())
@@ -1242,7 +1288,7 @@ impl Render for HrwWindow {
             .on_action(cx.listener(|this, _: &FindPrevious, _, cx| this.step_find(false, cx)))
             .on_action(cx.listener(|this, _: &Reload, _, cx| this.reload(cx)))
             .on_action(cx.listener(|this, _: &Simulate, _, cx| this.simulate(cx)))
-            .on_action(cx.listener(|this, _: &ToggleSource, _, cx| this.toggle_source_column(cx)))
+            .on_action(cx.listener(|this, _: &ToggleChat, _, cx| this.toggle_chat_column(cx)))
             .on_action(cx.listener(|this, _: &ToggleWalk, _, cx| this.toggle_walk_column(cx)))
             .on_action(cx.listener(|this, _: &Larger, _, cx| this.change_scale(Some(0.05), cx)))
             .on_action(cx.listener(|this, _: &Smaller, _, cx| this.change_scale(Some(-0.05), cx)))

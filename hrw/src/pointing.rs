@@ -59,14 +59,15 @@ pub enum PointOrigin {
     /// true. Reading `.mo` text is also the one case where the origin alone is enough — the
     /// text *is* the source.
     ModelSource,
-    /// The model's purpose note, `docs/test-model-notebook/<model>/purpose.md`.
+    /// The Source tab's Summary (`crate::source_summary`), which ends with a test model's
+    /// purpose note, `docs/test-model-notebook/<model>/purpose.md`.
     ///
     /// **No file either, and this one is a deliberate restraint.** The path is derivable from
     /// the `model` the capture already carries, but nothing here verifies the text is in it.
     /// Naming an unverified file
     /// is exactly the defect this whole enum exists to prevent, so the origin says which pane
     /// and lets the reader derive the rest.
-    ModelPurpose,
+    SourceSummary,
     // **There was a `ModelList` origin here** — text selected in the left panel's model
     // list. It went with the list on 2026-12-04 (models are opened from the File menu).
     /// The compile log.
@@ -94,7 +95,7 @@ impl PointOrigin {
                 sub_view: None,
             } => stage.name().to_owned(),
             Self::ModelSource => "the model's Modelica source".to_owned(),
-            Self::ModelPurpose => "the model's purpose note".to_owned(),
+            Self::SourceSummary => "the Source tab's Summary (the model's description, its project and its purpose note)".to_owned(),
             Self::Log => "the compile log".to_owned(),
             Self::Walk { section } => format!("the walk-through: {section}"),
             Self::Chat {

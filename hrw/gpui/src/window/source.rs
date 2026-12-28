@@ -1,4 +1,4 @@
-//! The source's column, the middle one: the model's source. It is coloured, the names of the model's variables
+//! The Source tab and its *Modelica* sub-tab: the model's source. It is coloured, the names of the model's variables
 //! can be clicked to follow them, the followed one is marked, and a line the compiler
 //! blames is numbered in red.
 
@@ -155,14 +155,14 @@ impl HrwWindow {
         }
     }
 
-    pub(super) fn source_panel(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    /// **The Source tab**: the file's name and its models, then the sub-tab chosen.
+    pub(super) fn source_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let name = match &self.session.source {
             Some(Ok(panel)) => panel["file"].as_str().unwrap_or_default().to_owned(),
             _ => "Source".to_owned(),
         };
         let body = match (&self.session.source, &self.source) {
-            _ if self.left_tab == LeftTab::Purpose => self.purpose_body(),
-            _ if self.left_tab == LeftTab::Chat => self.chat_body(cx),
+            _ if self.source_view == SourceView::Summary => self.source_summary_body(cx),
             (Some(Err(problem)), _) => div()
                 .p_3()
                 .text_color(rgb(theme::ERROR))
@@ -211,11 +211,12 @@ impl HrwWindow {
                 .child(source_count_label(name, &state.source))
         });
         div()
-            .size_full()
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .flex()
             .flex_col()
-            .child(self.left_tabs(cx).px_2().pt_1())
-            .children((self.left_tab == LeftTab::Source).then(|| {
+            .child(
                 div()
                     .debug_selector(|| "source-name".into())
                     .flex_none()
@@ -240,18 +241,7 @@ impl HrwWindow {
                             .debug_selector(|| "source-scenario".into())
                     }))
                     .children(self.model_chooser(cx))
-                    .children(found)
-            }))
-            // The model walk is asked for where the model is read (2026-12-25).
-            .children(
-                (self.left_tab == LeftTab::Source && self.session.asked.is_some()).then(|| {
-                    self.model_walk_bar(cx)
-                        .flex_none()
-                        .px_3()
-                        .py_1()
-                        .border_b_1()
-                        .border_color(rgb(theme::LINE))
-                }),
+                    .children(found),
             )
             .child(
                 div()
@@ -260,8 +250,11 @@ impl HrwWindow {
                     .min_h_0()
                     .w_full()
                     .overflow_hidden()
+                    .flex()
+                    .flex_col()
                     .child(body),
             )
+            .into_any_element()
     }
 
     /// **The model chooser** (2026-12-25), beside the file's name when the file declares
@@ -492,8 +485,8 @@ impl HrwWindow {
             });
 
         let blamed = line.blamed.clone();
-        // A line number that leads into the view on screen, and what it would show there.
-        let links = self.view_on_screen().map(|view| view.source_links(cx));
+        // A line number that leads into the view behind this tab, and what it would show there.
+        let links = self.view_beside_source().map(|view| view.source_links(cx));
         let link = links.and_then(|l| l.into_iter().find(|(line, _)| *line == number));
         let lit = self.lit_lines().contains(&number);
         div()
@@ -504,7 +497,7 @@ impl HrwWindow {
             })
             .flex()
             .gap_3()
-            .px_2()
+            .pl_2()
             .whitespace_nowrap()
             .child(
                 div()
@@ -524,6 +517,7 @@ impl HrwWindow {
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 // Cleared first: the view lights its own lines in answer.
                                 this.source_mark = None;
+                                this.select(Tab::Stage(this.stage), cx);
                                 let key = (this.stage, this.view(this.stage));
                                 if let Some(view) = this.drawn.get(&key) {
                                     view.open_source_line(number, cx);
@@ -536,8 +530,11 @@ impl HrwWindow {
                     .child(number.to_string()),
             )
             .child(
+                // To the row's end, so a drag can start in the space after a short line.
                 holding
-                    .flex_none()
+                    .flex_grow(1.0)
+                    .flex_shrink_0()
+                    .pr_2()
                     .child(div().on_mouse_down(MouseButton::Right, right).child(text)),
             )
             .into_any_element()

@@ -92,10 +92,7 @@ impl HrwWindow {
             }
             HrwLink::ShowSource(line) => match line {
                 Some(line) => self.show_source_line(line, cx),
-                None => {
-                    self.reveal_source();
-                    self.left_tab = LeftTab::Source;
-                }
+                None => self.show_source(SourceView::Modelica, cx),
             },
             HrwLink::Follow(name) => {
                 self.follow(Some(&name), cx);

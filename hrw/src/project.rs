@@ -275,9 +275,9 @@ impl Membership {
         }
     }
 
-    /// **The Purpose tab's section**, in Markdown: what the project says about this model,
+    /// **The Source tab's Summary has this section**, in Markdown: what the project says about this model,
     /// or why it says nothing. `None` for a plain model. Links are absolute paths, which the
-    /// tab opens in VS Code.
+    /// window opens in VS Code.
     pub fn markdown(&self) -> Option<String> {
         let mut out = String::new();
         match self {

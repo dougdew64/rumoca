@@ -1,8 +1,7 @@
 //! **The chat**: the conversation in VS Code, seen from HRW (charter Decision 26). The
-//! source column's third tab shows the questions asked here and Claude's answers; the box
-//! under all three tabs is where the next question is typed, with a line above it that says
-//! what goes with it. So a line of the source can be pointed at and asked about without
-//! leaving it.
+//! middle column shows the questions asked here and Claude's answers; the box under them is
+//! where the next question is typed, with a line above it that says what goes with it. The
+//! source and the stages are beside it, so an answer is read next to what it is about.
 //!
 //! `hrw::chat` owns the files and says who writes each; this file draws them, and does one
 //! thing more: **a click on what a question was asked about goes back there**
@@ -44,8 +43,6 @@ pub(super) struct Talk {
     scroll: gpui::ScrollHandle,
     /// Every question is drawn, not only the latest.
     all: bool,
-    /// An answer came while another tab was in front.
-    unread: bool,
     /// How many times the folder has been looked at, up to two. An answer is taken in at its
     /// second look, so what the first two find is history, not news.
     looks: u8,
@@ -60,7 +57,6 @@ impl Talk {
             answers: HashMap::new(),
             scroll: gpui::ScrollHandle::new(),
             all: false,
-            unread: false,
             looks: 0,
             returning: None,
         }
@@ -132,19 +128,16 @@ impl HrwWindow {
             self.talk.scroll.scroll_to_bottom();
         } else if let Some(&number) = answered.last() {
             hrw::diagnostics::record_action("chat-answer", format!("question {number}"));
-            if self.chat_in_front() {
-                self.talk.show_turn(number);
-            } else {
-                self.talk.unread = true;
+            self.talk.show_turn(number);
+            if !self.settings.layout.show_chat {
+                self.notice = Some(format!(
+                    "Claude has answered question {number}. View \u{2192} Chat (Ctrl+B) shows it."
+                ));
             }
         }
         if changed {
             cx.notify();
         }
-    }
-
-    fn chat_in_front(&self) -> bool {
-        self.settings.layout.show_source && self.left_tab == LeftTab::Chat
     }
 
     /// Keep the conversation in this folder: a test's own, not HRW's.
@@ -157,18 +150,15 @@ impl HrwWindow {
     pub(super) fn chat_sent(&mut self, cx: &mut Context<Self>) {
         self.talk.looks = 2;
         self.look_at_chat(cx);
-        self.show_left(LeftTab::Chat, cx);
+        self.reveal_chat();
         self.talk.scroll.scroll_to_bottom();
-    }
-
-    pub(super) fn chat_seen(&mut self) {
-        self.talk.unread = false;
     }
 
     /// Bring a question of the conversation into view.
     pub fn show_question(&mut self, number: u64, cx: &mut Context<Self>) {
-        self.show_left(LeftTab::Chat, cx);
+        self.reveal_chat();
         self.talk.show_turn(number);
+        cx.notify();
     }
 
     /// The conversation as the window has it, for tests.
@@ -225,15 +215,20 @@ impl HrwWindow {
     /// **Where the reader is now**: the model, the walk's stop, the tab and what it shows.
     pub fn place_now(&self, cx: &App) -> Place {
         let stage = match self.tab {
-            Tab::Log => None,
+            Tab::Source | Tab::Log => None,
             Tab::Stage(stage) => Some(stage),
         };
         let views = stage.map(|s| self.sub_views(s)).unwrap_or_default();
-        let view = stage.filter(|_| !views.is_empty()).map(|s| self.view(s));
+        let in_source = (self.tab == Tab::Source).then(|| self.source_view.name());
+        let view = match in_source {
+            Some(name) => Some(name.to_owned()),
+            None => stage.filter(|_| !views.is_empty()).map(|s| self.view(s)),
+        };
         let label = views
             .iter()
             .find(|(slug, ..)| Some(slug) == view.as_ref())
-            .map(|(_, label, _)| label.as_str());
+            .map(|(_, label, _)| label.as_str())
+            .or(in_source);
         let plots = self
             .plots
             .as_ref()
@@ -251,14 +246,17 @@ impl HrwWindow {
         let walk = self.walk_at();
         let says = Place::describe(
             walk.as_ref().and_then(|walk| walk.stop),
-            stage.map_or("Log", StageKind::name),
+            self.tab_name(),
             label,
             plots.as_ref().map(|p| (p.from, p.to)),
         );
         Place {
             says,
             model: self.model_now(),
-            stage: stage.map(|s| s.slug().to_owned()),
+            stage: match in_source {
+                Some(_) => Some(hrw::chat::SOURCE_TAB.to_owned()),
+                None => stage.map(|s| s.slug().to_owned()),
+            },
             view,
             step: self.shown(cx).map(|shown| shown.step),
             walk,
@@ -369,8 +367,13 @@ impl HrwWindow {
             self.notice = Some(problem);
         }
         said(self);
+        let in_source = place.stage.as_deref() == Some(hrw::chat::SOURCE_TAB);
         let stage = |slug: &str| StageKind::ALL.iter().copied().find(|s| s.slug() == slug);
         match place.stage.as_deref().map(stage) {
+            _ if in_source => {
+                let view = place.view.as_deref().and_then(SourceView::named);
+                self.show_source(view.unwrap_or_default(), cx);
+            }
             None => self.select(Tab::Log, cx),
             Some(Some(StageKind::Simulation)) => self.return_to_run(place, cx),
             Some(Some(stage)) => {
@@ -481,13 +484,32 @@ impl HrwWindow {
 
     // ---- Drawing ----
 
-    /// Beside the column's tabs: whether a question asked now reaches Claude.
-    pub(super) fn chat_status(&self) -> impl IntoElement + use<> {
+    /// The column's heading: what it is, and whether Claude is listening.
+    pub(super) fn chat_heading(&self) -> gpui::Div {
+        div()
+            .debug_selector(|| "chat-heading".into())
+            .flex_none()
+            .w_full()
+            .flex()
+            // In a narrow column the status goes to a line of its own.
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .px_3()
+            .py_2()
+            .border_b_1()
+            .border_color(rgb(theme::LINE))
+            .child(div().flex_1().child("Chat"))
+            .child(self.chat_status())
+    }
+
+    /// Whether a question asked now reaches Claude.
+    fn chat_status(&self) -> impl IntoElement + use<> {
         let claude = self.talk.chat.claude;
         let (colour, says) = match claude {
             Claude::Listening => (
                 0x4ec95d,
-                "A question asked here wakes Claude, who answers in the Chat tab and in VS Code.",
+                "A question asked here wakes Claude, who answers here and in VS Code.",
             ),
             Claude::Answering => (theme::CODE, "A question has reached Claude."),
             Claude::Away => (
@@ -516,16 +538,7 @@ impl HrwWindow {
             .child(div().min_w_0().truncate().child(claude.says()))
     }
 
-    /// What the Chat tab is called: marked while an answer in it has not been looked at.
-    pub(super) fn chat_tab_label(&self) -> &'static str {
-        if self.talk.unread {
-            "Chat \u{2022}"
-        } else {
-            "Chat"
-        }
-    }
-
-    /// **The Chat tab**: the questions and their answers, the latest at the bottom.
+    /// **The conversation**: the questions and their answers, the latest at the bottom.
     pub(super) fn chat_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let shown = self.talk.shown();
         let earlier = self.talk.chat.turns.len() - shown.len();

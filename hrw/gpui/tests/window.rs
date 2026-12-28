@@ -88,6 +88,12 @@ fn ask(cx: &mut VisualTestContext, question: &str) {
     cx.run_until_parked();
 }
 
+/// Go to the source's text, as a click on its tab and sub-tab does.
+fn modelica(cx: &mut VisualTestContext) {
+    click(cx, "tab:Source");
+    click(cx, "tab:view:Modelica");
+}
+
 fn said(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> String {
     view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
 }
@@ -192,7 +198,7 @@ fn drag(cx: &mut VisualTestContext, from: gpui::Point<Pixels>, to: gpui::Point<P
 }
 
 fn drag_divider_to(cx: &mut VisualTestContext, x: f32) {
-    let from = bounds(cx, "source-divider").center();
+    let from = bounds(cx, "chat-divider").center();
     drag(cx, from, point(px(x), from.y));
 }
 
@@ -220,8 +226,8 @@ fn inside(cx: &mut VisualTestContext, outer: &str, inner: &str, when: &str) {
 /// takes the rest, and what is in each stays in it.
 fn check_panels(cx: &mut VisualTestContext, expected: f32, when: &str) {
     let (left, divider, right) = (
-        bounds(cx, "source-column"),
-        bounds(cx, "source-divider"),
+        bounds(cx, "chat-column"),
+        bounds(cx, "chat-divider"),
         bounds(cx, "right"),
     );
     assert!(
@@ -234,11 +240,12 @@ fn check_panels(cx: &mut VisualTestContext, expected: f32, when: &str) {
             && (f(divider.right()) - f(right.left())).abs() <= 1.0,
         "{when}: a gap beside the divider",
     );
-    inside(cx, "source-column", "source-name", when);
-    inside(cx, "source-column", "source-body", when);
+    inside(cx, "chat-column", "chat-heading", when);
+    inside(cx, "chat-column", "question-box", when);
     inside(cx, "right", "tabs", when);
     let mut lowest: f32 = 0.0;
-    let names = std::iter::once("Log")
+    let names = ["Source", "Log"]
+        .into_iter()
         .chain(StageKind::COMPILATION.iter().map(|k| k.name()))
         .chain(["Simulation"])
         .map(|name| format!("tab:{name}"))
@@ -305,8 +312,8 @@ fn three_columns_follow_their_dividers() {
         let order = [
             "walk-column",
             "walk-divider",
-            "source-column",
-            "source-divider",
+            "chat-column",
+            "chat-divider",
             "right",
         ];
         let at: Vec<_> = order.iter().map(|n| bounds(cx, n)).collect();
@@ -327,7 +334,7 @@ fn three_columns_follow_their_dividers() {
             );
         }
         inside(cx, "walk-column", "walk-empty", when);
-        inside(cx, "source-column", "source-body", when);
+        inside(cx, "chat-column", "chat", when);
         inside(cx, "right", "tabs", when);
     };
     check(cx, "as it opens");
@@ -336,14 +343,14 @@ fn three_columns_follow_their_dividers() {
     check(cx, "the walk's divider dragged");
     let walk_now = f(bounds(cx, "walk-column").size.width);
     assert!((walk_now - 500.0).abs() <= 1.0, "{walk_now}");
-    let from = bounds(cx, "source-divider").center();
+    let from = bounds(cx, "chat-divider").center();
     drag(cx, from, point(px(1000.0), from.y));
-    check(cx, "the source's divider dragged");
+    check(cx, "the chat's divider dragged");
     assert!(
         (f(bounds(cx, "walk-column").size.width) - walk_now).abs() <= 1.0,
         "the walk column kept its width"
     );
-    assert!((f(bounds(cx, "source-divider").left()) - 1000.0).abs() <= 2.0);
+    assert!((f(bounds(cx, "chat-divider").left()) - 1000.0).abs() <= 2.0);
 }
 
 /// Every shown column and the stages keep their narrowest while the window can hold them;
@@ -354,20 +361,20 @@ fn the_columns_keep_their_minimums() {
     let (walk, source) = column_widths(&layout, 1600.0);
     assert_eq!(walk, Some(0.28 * 1600.0));
     assert_eq!(source, Some(0.30 * 1600.0));
-    // Both dragged wide: the source and the stages still get their narrowest.
+    // Both dragged wide: the chat and the stages still get their narrowest.
     layout.walk_split = 0.95;
-    layout.source_split = 0.95;
+    layout.chat_split = 0.95;
     let (walk, source) = column_widths(&layout, 1600.0);
     let (walk, source) = (walk.unwrap(), source.unwrap());
     assert_eq!(walk, 1600.0 - 2.0 * (DIVIDER + MIN_PANEL));
     assert_eq!(source, MIN_PANEL);
-    // Hidden, a column is no width at all, and the source is measured from the left.
+    // Hidden, a column is no width at all, and the chat is measured from the left.
     layout.show_walk = false;
     assert_eq!(
         column_widths(&layout, 1000.0),
         (None, Some(left_width(0.95, 1000.0)))
     );
-    layout.show_source = false;
+    layout.show_chat = false;
     assert_eq!(column_widths(&layout, 1000.0), (None, None));
 }
 
@@ -924,7 +931,7 @@ fn a_tree_opens_by_click_and_by_key() {
     cx.simulate_keystrokes("ctrl-b");
     cx.run_until_parked();
     assert!(
-        find(cx, "source-column").is_none(),
+        find(cx, "chat-column").is_none(),
         "the window's keys still work when the tree that had the focus is gone",
     );
     click(cx, "tab:DAE");
@@ -957,9 +964,10 @@ fn a_rows_menu_copies_and_leads_to_the_source() {
     menu_on(cx, equation);
     click(cx, "menu-item:show-source");
     assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(8));
-    inside(cx, "source-column", "source-body", "the source is shown");
+    inside(cx, "right", "source-body", "the source is shown");
     bounds(cx, "source-line:8");
     assert!(find(cx, "row-menu").is_none(), "the menu closed");
+    click(cx, "tab:DAE"); // the tree, as it was left
 
     menu_on(cx, equation);
     click(cx, "menu-item:copy");
@@ -1202,7 +1210,7 @@ fn the_question_box_wraps_and_grows() {
     assert!((100.0..260.0).contains(&tall), "it stops growing: {tall}");
     inside(
         cx,
-        "source-column",
+        "chat-column",
         "field:question",
         "and stays in its column",
     );
@@ -1296,9 +1304,11 @@ fn a_followed_variable_is_counted_on_every_tab() {
         status.contains(&format!("{counted} in ")),
         "{status}, the report: {counted}"
     );
+    bounds(cx, "found:Source");
+    modelica(cx);
     inside(
         cx,
-        "source-column",
+        "right",
         "found-in-source",
         "the source says how many it has",
     );
@@ -1371,6 +1381,7 @@ fn names_can_be_clicked_to_follow_them() {
     let followed = |view: &Entity<HrwWindow>, cx: &mut VisualTestContext| {
         view.read_with(cx, |w, _| w.followed().map(str::to_owned))
     };
+    modelica(cx);
     // `Real h(start…`: the name starts 7 letters in, after the line numbers.
     let line = bounds(cx, "source-line:5");
     let letter = 8.4;
@@ -1385,6 +1396,7 @@ fn names_can_be_clicked_to_follow_them() {
     cx.run_until_parked();
     assert_eq!(followed(&view, cx), None);
 
+    click(cx, "tab:DAE");
     tree.update(cx, |t, cx| t.open_all(cx));
     cx.run_until_parked();
     let row = tree.read_with(cx, |t, _| {
@@ -1445,8 +1457,22 @@ fn the_equation_sheet_goes_both_ways() {
     });
     bounds(cx, "flat:0");
 
+    // Its line is named on the Source tab, which opens there; and a line's number leads back.
     click(cx, "tab:DAE");
+    inside(
+        cx,
+        "tab:Source",
+        "lit-in-source",
+        "the line it was written on",
+    );
+    click(cx, "tab:Source");
+    bounds(cx, "source-line:8");
+    assert_eq!(view.read_with(cx, |w, _| w.lit_lines().to_vec()), [8]);
     click(cx, "line-number:9");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.tab()),
+        Tab::Stage(StageKind::Dae)
+    );
     assert_eq!(view.read_with(cx, |w, _| w.lit_lines().to_vec()), [9]);
     assert!(find(cx, "made-from").is_none(), "the old selection is gone");
 
@@ -1474,6 +1500,7 @@ fn flattens_equations_light_from_the_tree_and_from_the_source() {
     let flatten = &page["flatten_view"];
     let connect = &flatten["connects"][0];
     let line = connect["line"].as_u64().expect("a line");
+    modelica(cx);
     click(cx, &format!("line-number:{line}"));
     assert_eq!(
         view.read_with(cx, |w, _| w.lit_lines().to_vec()),
@@ -2305,42 +2332,72 @@ fn links_reach_places_in_the_model() {
     });
 }
 
-// ---- Purpose notes ----
+// ---- The Source tab ----
 
-/// The note of the model on screen is drawn, its links lead where they say, and where there
-/// is none the panel says where one would be.
+/// **The Source tab opens on its Summary**, which holds the model's description, links to
+/// its line, and ends with a test model's purpose note; *Modelica* holds the text. A stage
+/// left for it is as it was.
 #[test]
-fn a_test_models_purpose_is_beside_its_source() {
+fn the_source_tab_has_a_summary_and_the_text() {
     let mut app = app(70);
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
-    click(cx, "tab:left:Purpose");
-    bounds(cx, "no-purpose");
+    click(cx, "tab:Source");
+    inside(cx, "right", "no-summary", "no model is open");
     open(&view, "BouncingBall", cx);
-    inside(cx, "source-column", "note", "the note");
-    assert!(find(cx, "source-name").is_none());
-    open(&view, "SingleInertia", cx);
-    inside(cx, "source-column", "note", "the next model's note");
+    click(cx, "tab:DAE");
+    click(cx, "tab:view:Tree");
+    click(cx, "tab:Source");
+    assert!(
+        view.read_with(cx, |w, _| w.pointed_at().is_none()),
+        "the stage is no longer the subject"
+    );
+    inside(cx, "right", "note", "the Summary");
+    inside(
+        cx,
+        "right",
+        "button:model-walk",
+        "asked for where the model is read",
+    );
+    let text = view.read_with(cx, |w, _| w.source_summary_text().map(str::to_owned));
+    let text = text.expect("a Summary");
+    assert!(text.starts_with("## BouncingBall"), "{text}");
+    let own = std::fs::read_to_string(hrw::models::purpose_file("BouncingBall")).expect("a note");
+    assert!(text.ends_with(&own), "{text}");
+    let place = view.read_with(cx, |w, cx| w.question_place(cx));
+    assert_eq!(place.says, "Source \u{2192} Summary");
+    assert_eq!(bridge_file("focus.json")["view"]["source_view"], "Summary");
+
     let notice = |cx: &mut VisualTestContext, target: &str| {
         view.update(cx, |w, cx| w.follow_note_link(target, cx));
+        cx.run_until_parked();
         view.read_with(cx, |w, _| w.notice().map(str::to_owned))
     };
     let gone = notice(cx, "../NoSuchModel/purpose.md").expect("a notice");
     assert!(gone.contains("is not there"), "{gone}");
     assert_eq!(notice(cx, "hrw://source/3"), None);
-    cx.run_until_parked();
     inside(
         cx,
-        "source-column",
-        "source-name",
-        "a link to the source shows the source",
+        "right",
+        "source-line:3",
+        "a link to a line shows the text",
     );
     assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(3));
+    // The tab opens on the sub-tab last used, and the stage as it was left.
+    click(cx, "tab:DAE");
+    assert_eq!(view.read_with(cx, |w, _| w.view(StageKind::Dae)), "Tree");
+    click(cx, "tab:Source");
+    bounds(cx, "source-line:3");
+    // Another model starts at its Summary again, and it is that model's.
+    open(&view, "SingleInertia", cx);
+    click(cx, "tab:Source");
+    let text = view.read_with(cx, |w, _| w.source_summary_text().map(str::to_owned));
+    assert!(text.expect("a Summary").starts_with("## SingleInertia"));
 }
 
 /// **A model in a project shows its place there, from the project's manifest**
 /// (`hrw::project`): the chapters that use it and the figures its runs draw, above
-/// anything else on the Purpose tab. A model the manifest does not list says so, rather
+/// the purpose note on the Source tab's Summary. A model the manifest does not list says so, rather
 /// than looking like a plain one.
 #[test]
 fn a_project_model_shows_its_place_in_the_project() {
@@ -2388,16 +2445,11 @@ chapters = ["ch01-the-ball"]
         cx.run_until_parked();
     };
     hear(&view, root.join("models/BouncingBall.mo"), cx);
-    click(cx, "tab:left:Purpose");
-    inside(
-        cx,
-        "source-column",
-        "note",
-        "the project's section is drawn",
-    );
-    let text = view.read_with(cx, |w, _| w.purpose_text().map(str::to_owned));
-    let text = text.expect("the Purpose tab has text for a project model");
-    assert!(text.starts_with("## In A Test Project (ATP)"), "{text}");
+    click(cx, "tab:Source");
+    inside(cx, "right", "note", "the project's section is drawn");
+    let text = view.read_with(cx, |w, _| w.source_summary_text().map(str::to_owned));
+    let text = text.expect("a Summary");
+    assert!(text.contains("## In A Test Project (ATP)"), "{text}");
     assert!(text.contains("Chapter 1, The ball"), "{text}");
     assert!(text.contains("\u{201c}The opening film\u{201d}"), "{text}");
     assert!(
@@ -2409,7 +2461,8 @@ chapters = ["ch01-the-ball"]
     assert!(text.ends_with(&own), "{text}");
 
     hear(&view, root.join("models/SingleInertia.mo"), cx);
-    let text = view.read_with(cx, |w, _| w.purpose_text().map(str::to_owned));
+    click(cx, "tab:Source");
+    let text = view.read_with(cx, |w, _| w.source_summary_text().map(str::to_owned));
     let text = text.expect("an unlisted model still says where it is");
     assert!(
         text.contains("No entry in the project's manifest lists this file"),
@@ -2838,13 +2891,11 @@ fn text_is_selected_and_copied() {
     open(&view, "BouncingBall", cx);
     let text = std::fs::read_to_string(test_model("BouncingBall")).expect("the source");
     let lines: Vec<&str> = text.lines().collect();
+    modelica(cx);
     // From the start of line 2 to the end of line 4, dragged upwards.
     let number = |cx: &mut VisualTestContext, n: u32| bounds(cx, &format!("line-number:{n}"));
     let (second, fourth) = (number(cx, 2), number(cx, 4));
-    let end = point(
-        bounds(cx, "source-column").right() - px(2.0),
-        fourth.center().y,
-    );
+    let end = point(bounds(cx, "right").right() - px(2.0), fourth.center().y);
     let start = point(second.right() + px(13.0), second.center().y);
     drag(cx, end, start);
     let got = selected(cx);
@@ -2898,7 +2949,8 @@ fn text_is_selected_and_copied() {
     drag(cx, row.origin + point(px(13.0), px(5.0)), row.center());
     let logged = &logged[last];
     assert!(!selected(cx).is_empty() && logged.contains(&selected(cx)));
-    click(cx, "tab:left:Purpose");
+    click(cx, "tab:Source");
+    click(cx, "tab:view:Summary");
     let note = bounds(cx, "note").origin;
     drag(
         cx,
@@ -2906,9 +2958,12 @@ fn text_is_selected_and_copied() {
         note + point(px(150.0), px(30.0)),
     );
     let words = selected(cx);
-    let purpose = hrw::models::purpose_file("BouncingBall");
-    let purpose = std::fs::read_to_string(purpose).expect("a note");
-    assert!(!words.is_empty() && purpose.contains(&words), "{words}");
+    let summary = view.read_with(cx, |w, _| w.source_summary_text().map(str::to_owned));
+    let summary = summary.expect("the Summary");
+    assert!(!words.is_empty() && summary.contains(&words), "{words}");
+    view.update(cx, |w, cx| w.point_at_selection(cx));
+    let from = bridge_file("focus.json")["selection"]["from"].to_string();
+    assert!(from.contains("Source tab's Summary"), "{from}");
 }
 
 /// Dragging over a variable does not follow it; clicking it does.
@@ -2918,6 +2973,7 @@ fn the_end_of_a_drag_is_not_a_click() {
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
     open(&view, "NonlinearLoop", cx);
+    modelica(cx);
     let number = bounds(cx, "line-number:15"); // `  Real error "…`
     let word = point(number.right() + px(12.0 + 8.4 * 9.0), number.center().y);
     drag(
@@ -2948,6 +3004,7 @@ fn selected_text_is_pointed_at() {
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
     open(&view, "BouncingBall", cx);
+    modelica(cx);
     let (from, to) = (bounds(cx, "line-number:1"), bounds(cx, "line-number:5"));
     let start = point(from.right() + px(13.0), from.center().y);
     let end = point(to.right() + px(60.0), to.center().y);
@@ -3019,7 +3076,8 @@ fn a_library_models_source_is_its_declaring_file() {
     let model = "Modelica.Blocks.Continuous.FirstOrder";
     view.update(cx, |w, cx| w.open_library_model(model, cx));
     cx.run_until_parked();
-    inside(cx, "source-column", "no-source", "while it compiles");
+    modelica(cx);
+    inside(cx, "right", "no-source", "while it compiles");
     assert!(find(cx, "source-line:1").is_none());
     let answer = deep(move || {
         let mut worker = hrw::worker::WorkerState::new();
@@ -3046,7 +3104,7 @@ fn a_library_models_source_is_its_declaring_file() {
     assert!(text.contains("FirstOrder"), "{text}");
     inside(
         cx,
-        "source-column",
+        "right",
         &format!("line-number:{line}"),
         "the declaration is in view",
     );
@@ -3060,6 +3118,7 @@ fn going_to_a_line_keeps_the_left_edge() {
     let (view, cx) = window(&mut app);
     resize(cx, 900.0, 420.0);
     open(&view, "RcCircuit", cx);
+    modelica(cx);
     let before = bounds(cx, "line-number:1").left();
     let last = view.read_with(cx, |w, _| {
         w.session.source_text().expect("text").lines().count()
@@ -3592,14 +3651,9 @@ fn a_walk_steps_through_its_stops() {
         "a walk that reads the run starts one"
     );
     inside(cx, "walk-column", "walk", "the walk, in its own column");
-    // With the source hidden, it stays there (Doug, 2026-12-24: three columns).
+    // With the chat hidden, it stays there (Doug, 2026-12-24: three columns).
     cx.simulate_keystrokes("ctrl-b");
-    inside(
-        cx,
-        "walk-column",
-        "walk",
-        "the walk, with the source hidden",
-    );
+    inside(cx, "walk-column", "walk", "the walk, with the chat hidden");
     cx.simulate_keystrokes("ctrl-b");
     let path = test_model("BouncingBall");
     let run_file = path.clone();
@@ -4097,6 +4151,7 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
     cx.run_until_parked();
 
     // Walk the pointer along line 3 until a right click lands on `h`.
+    modelica(cx);
     let line = bounds(cx, "source-line:3");
     let mut found = false;
     let mut x = line.left() + px(2.0);
@@ -4138,6 +4193,7 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
     assert!(!shown(cx).contains(&"lower.h".to_owned()));
 
     // Again, and All: both instances are on the plot.
+    click(cx, "tab:Source");
     let at = point(x, line.center().y);
     cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
     cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
@@ -4152,6 +4208,7 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
         );
     }
 
+    click(cx, "tab:Source");
     // A parameter has no curve: its Add to plot says so and opens nothing (Doug,
     // 2026-12-23: every entry greyed read as a defect).
     let line = bounds(cx, "source-line:5");
@@ -4238,6 +4295,7 @@ fn a_click_in_the_source_follows_every_instance() {
     view.update(cx, |w, cx| w.follow(None, cx));
 
     // Walk the pointer along line 3 until a click lands on `h`.
+    modelica(cx);
     let line = bounds(cx, "source-line:3");
     let mut x = line.left() + px(2.0);
     while x < line.right() && view.read_with(cx, |w, _| w.followed().is_none()) {
@@ -4678,20 +4736,20 @@ fn menus_open_act_and_close() {
     cx.run_until_parked();
     assert!(find(cx, "menu").is_none());
 
-    // View → Walk and View → Source hide their columns, and the stages take it all.
+    // View → Walk and View → Chat hide their columns, and the stages take it all.
     show_walk_column(&view, cx);
     click(cx, "menu:View");
     click(cx, "menu-item:walk-column");
     assert!(find(cx, "walk-column").is_none() && find(cx, "menu").is_none());
     click(cx, "menu:View");
-    click(cx, "menu-item:source-column");
-    assert!(find(cx, "source-column").is_none() && find(cx, "menu").is_none());
+    click(cx, "menu-item:chat-column");
+    assert!(find(cx, "chat-column").is_none() && find(cx, "menu").is_none());
     let right = bounds(cx, "right");
     assert_eq!(f(right.size.width), 1280.0, "the right side takes it all");
     cx.simulate_keystrokes("ctrl-b");
     cx.simulate_keystrokes("ctrl-j");
     cx.run_until_parked();
-    bounds(cx, "source-column");
+    bounds(cx, "chat-column");
     bounds(cx, "walk-column");
 }
 
@@ -4916,6 +4974,7 @@ fn a_recompile_forgets_where_a_name_was_found() {
     open(&view, "BouncingBall", cx);
     view.update(cx, |w, cx| w.follow(Some("h"), cx));
     cx.run_until_parked();
+    modelica(cx);
     bounds(cx, "found-in-source");
     bounds(cx, "found:DAE");
     cx.simulate_keystrokes("ctrl-r");
@@ -4927,7 +4986,7 @@ fn a_recompile_forgets_where_a_name_was_found() {
         "the same model keeps what is followed"
     );
     assert!(find(cx, "found-in-source").is_none());
-    assert!(find(cx, "found:DAE").is_none());
+    assert!(find(cx, "found:DAE").is_none() && find(cx, "found:Source").is_none());
     // Counted again when the compile comes.
     let again = compile("BouncingBall");
     view.update(cx, |w, cx| w.hear_last(again, cx));
@@ -5023,6 +5082,7 @@ fn a_library_model_opens_at_its_declaration() {
     });
     cx.run_until_parked();
     assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(declared));
+    modelica(cx);
     bounds(cx, &format!("source-line:{declared}"));
     assert!(
         find(cx, "source-line:1").is_none(),
@@ -5319,6 +5379,7 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     // A second click on the chooser closes its list, rather than closing and reopening it.
     click(cx, "walk-chooser");
     assert!(find(cx, "walk-list").is_none(), "the list closes");
+    click(cx, "tab:Source");
     click(cx, "button:model-walk");
     assert!(
         view.read_with(cx, |w, _| w.session.run != Run::Going),
@@ -5417,6 +5478,7 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
         view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
     };
     rewrite("A walk that does not resolve", "nothing_here");
+    click(cx, "tab:Source");
     click(cx, "button:model-walk-again");
     until(cx, "the failed rewrite", |cx| {
         notice(cx).contains("was not written")
@@ -5431,6 +5493,7 @@ fn the_walk_chooser_writes_lists_and_opens_walks() {
     let model_walk = view.read_with(cx, |w, _| w.walks_written_for_test()[0].clone());
     click(cx, "walk-chooser");
     rewrite("The ball, again", "e");
+    click(cx, "tab:Source");
     click(cx, "button:model-walk-again");
     until(cx, "the new model walk", |cx| {
         view.read_with(cx, |w, _| w.walk_title() == Some("The ball, again"))
@@ -5612,12 +5675,6 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         "cosim-controls",
         "a scenario's run is a co-simulation",
     );
-    inside(
-        cx,
-        "source-name",
-        "source-scenario",
-        "the source says which scenario the model came from",
-    );
     assert!(
         find(cx, "t-end").is_none(),
         "a co-simulation has no stop time"
@@ -5627,6 +5684,14 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         assert!(w.session.can_cosimulate());
     });
 
+    modelica(cx);
+    inside(
+        cx,
+        "source-name",
+        "source-scenario",
+        "the source says which scenario the model came from",
+    );
+    click(cx, "tab:Simulation");
     click(cx, "button:pacing");
     click(cx, "pacing:as_fast_as_possible");
     view.read_with(cx, |w, _| {
@@ -6047,49 +6112,35 @@ fn a_scenarios_model_is_not_offered_a_chooser() {
 
 // ---- The chat (charter Decision 26) ----
 
-/// **A question and its answer, as the reader sees them**: the box is under every tab; a
-/// question brings the Chat tab forward and says what it waits for; an answer that comes
-/// while another tab is in front marks the Chat tab instead of taking the reader there; and
-/// a corrected answer replaces the first.
+/// **A question and its answer, as the reader sees them**, beside whatever is on the
+/// right: a question says what it waits for; an answer that comes while the chat is hidden
+/// is announced; and a corrected answer replaces the first.
 #[test]
 fn the_chat_shows_a_question_and_its_answer() {
     let mut app = app(302);
     let (view, cx) = window(&mut app);
     resize(cx, 1400.0, 900.0);
     open(&view, "BouncingBall", cx);
-    for tab in ["Source", "Purpose", "Chat"] {
-        click(cx, &format!("tab:left:{tab}"));
-        inside(cx, "source-column", "question-box", tab);
-        inside(cx, "source-column", "chat-status", tab);
-    }
     // In a narrow window the status is still whole, on a line of its own.
     let whole = bounds(cx, "chat-status").size.width;
     resize(cx, 760.0, 900.0);
-    inside(cx, "source-column", "chat-status", "a narrow window");
+    inside(cx, "chat-column", "chat-status", "a narrow window");
     assert_eq!(bounds(cx, "chat-status").size.width, whole);
     resize(cx, 1400.0, 900.0);
-    click(cx, "tab:left:Source");
+    modelica(cx);
     ask(cx, "Why does it bounce?");
-    inside(
-        cx,
-        "chat",
-        "turn-waits:1",
-        "the Chat tab, and what it waits for",
-    );
+    inside(cx, "chat", "turn-waits:1", "what it waits for");
+    bounds(cx, "source-line:1"); // the source is still beside it
     let waits = view.read_with(cx, |w, _| w.chat().waits(&w.chat().turns[0]));
     assert!(waits.contains("Type ? in the VS Code chat"), "{waits}");
-    let label = |cx: &mut VisualTestContext| f(bounds(cx, "tab:left:Chat").size.width);
-    let read = label(cx);
 
-    click(cx, "tab:left:Source");
+    cx.simulate_keystrokes("ctrl-b");
+    assert!(find(cx, "chat").is_none());
     answer(&view, 1, "Because of `reinit`.", cx);
-    assert!(
-        find(cx, "chat").is_none(),
-        "the reader is left where they are"
-    );
-    assert!(label(cx) > read, "and the tab says there is something new");
-    click(cx, "tab:left:Chat");
-    assert_eq!(label(cx), read);
+    let notice = said(&view, cx);
+    assert!(notice.contains("answered question 1"), "{notice}");
+    assert!(find(cx, "chat").is_none(), "and the layout is left alone");
+    cx.simulate_keystrokes("ctrl-b");
     inside(cx, "chat", "turn-answer:1", "the answer");
     assert!(find(cx, "turn-waits:1").is_none());
 
@@ -6098,17 +6149,18 @@ fn the_chat_shows_a_question_and_its_answer() {
     let words = note.read_with(cx, |n, _| format!("{:?}", n.blocks()));
     assert!(words.contains("-e*pre(v)"), "{words}");
     // A second window on the same folder has the whole conversation, and calls none of it
-    // new.
+    // new, even with the chat hidden.
     let folder = view.read_with(cx, |w, _| w.chat().folder.clone());
     view.update(cx, |w, cx| {
+        w.follow_link("hrw://source/1", cx); // clears the status line
+        w.toggle_chat_column(cx);
         w.use_chat_folder(folder);
-        w.show_left(hrw_gpui::window::LeftTab::Source, cx);
         for _ in 0..3 {
             w.look_at_chat(cx);
         }
     });
     cx.run_until_parked();
-    assert_eq!(label(cx), read, "history is not news");
+    assert_eq!(said(&view, cx), "", "history is not news");
     assert!(view.read_with(cx, |w, _| w.answer_note(1).is_some()));
 }
 
@@ -6126,7 +6178,6 @@ fn a_long_conversation_offers_its_earlier_questions() {
     view.update(cx, |w, cx| {
         w.look_at_chat(cx);
         w.look_at_chat(cx);
-        w.show_left(hrw_gpui::window::LeftTab::Chat, cx);
     });
     cx.run_until_parked();
     let (chat, last) = (bounds(cx, "chat"), bounds(cx, "turn:35"));
@@ -6166,7 +6217,7 @@ fn a_click_goes_back_to_where_a_question_was_asked() {
     );
     ask(cx, "What is stored?");
     // Second: a line of the source, from another tab.
-    click(cx, "tab:left:Source");
+    modelica(cx);
     let line = bounds(cx, "line-number:3");
     let start = point(line.right() + px(13.0), line.center().y);
     drag(cx, start, start + point(px(90.0), px(0.0)));
@@ -6184,13 +6235,12 @@ fn a_click_goes_back_to_where_a_question_was_asked() {
     click(cx, "turn-place:2");
     view.read_with(cx, |w, _| {
         assert_eq!(w.source_mark(), Some(3));
-        assert_eq!(w.tab(), Tab::Stage(StageKind::Flatten), "and its tab");
+        assert_eq!(w.tab(), Tab::Source, "and its tab");
     });
-    assert!(find(cx, "chat").is_none(), "the source is in front");
+    bounds(cx, "source-line:3");
 
     // From another model: it is opened, and the return ends once its compile is here.
     open(&view, "CartesianPendulum", cx);
-    click(cx, "tab:left:Chat");
     click(cx, "turn-place:1");
     assert!(view.read_with(cx, |w, _| w.is_returning()));
     let compiled = compile("BouncingBall");
@@ -6308,7 +6358,6 @@ fn an_answers_links_and_text_are_used_with_care() {
     let notice = said(&view, cx);
     assert!(notice.contains("about BouncingBall"), "{notice}");
 
-    click(cx, "tab:left:Chat");
     let words = bounds(cx, "turn-answer:1");
     let start = point(words.left() + px(4.0), words.top() + px(14.0));
     drag(cx, start, start + point(px(60.0), px(0.0)));

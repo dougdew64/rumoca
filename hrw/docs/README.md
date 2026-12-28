@@ -110,7 +110,7 @@ Load-bearing paths, not documents. Moving any of them breaks the app or its test
 
 | Path | Used by |
 |---|---|
-| `test-model-notebook/<Model>/purpose.md` | the Purpose tab |
+| `test-model-notebook/<Model>/purpose.md` | the Source tab's Summary |
 | `test-model-notebook/<Model>/trace/` | the durable per-stage IR |
 | **`reports/msl-survey.csv`** | `fidelity_msl::corpus()` and `survey_msl` — **the corpus definition** |
 | **`reports/test-model-fidelity-report.csv`** | written by the pre-commit test in `src/fidelity.rs` |

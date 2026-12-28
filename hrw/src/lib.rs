@@ -152,6 +152,7 @@ pub mod report_source;
 pub mod simplify_view;
 pub mod simulation_view;
 pub mod source_mentions;
+pub mod source_summary;
 pub mod source_tokens;
 pub mod source_view;
 pub mod spyplot;

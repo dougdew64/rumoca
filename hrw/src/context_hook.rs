@@ -573,6 +573,13 @@ fn report_context(out: &mut Vec<String>, bridge: &Path, now_ms: u128, hrw_runnin
             place.push(format!("{label}: {}", text(&app[key])));
         }
     }
+    // The Source tab is no stage, so the stage above is the one looked at before it.
+    if present(&app["source_view"]) {
+        place.push(format!(
+            "on screen: the Source tab, {}, not that stage",
+            text(&app["source_view"])
+        ));
+    }
     say(
         out,
         if place.is_empty() {
@@ -1412,6 +1419,30 @@ mod tests {
         let out = f.run(None, SystemTime::now());
         assert!(out.starts_with(TAG), "{out}");
         assert!(out.contains("HRW has not run in this clone"), "{out}");
+    }
+
+    /// **With the Source tab in front, the hook says so**: the stage it also names is the
+    /// one looked at before, and a question's "this" is not on it.
+    #[test]
+    fn the_source_tab_is_told_from_the_stage_behind_it() {
+        let place = |name: &str, app: Value| {
+            let f = Fixture::new(name);
+            let session = serde_json::json!({ "app": app, "actions": [] });
+            let file = f.bridge().join("diagnostics").join("session.json");
+            std::fs::write(file, session.to_string()).expect("write fixture session.json");
+            f.run(None, SystemTime::now())
+        };
+        let with = place(
+            "source-tab",
+            serde_json::json!({ "stage_tab": "Dae", "source_view": "Modelica" }),
+        );
+        assert!(
+            with.contains("stage: Dae - on screen: the Source tab, Modelica, not that stage"),
+            "{with}"
+        );
+        let without = place("stage-tab", serde_json::json!({ "stage_tab": "Dae" }));
+        assert!(without.contains("stage: Dae"), "{without}");
+        assert!(!without.contains("Source tab"), "{without}");
     }
 
     /// **The hook reports a cleared point as cleared, and never cries wolf over a

@@ -1537,8 +1537,9 @@ pub struct View<'a> {
     /// The sub-view within the current stage, when the stage has sub-tabs
     /// (Structural and Flatten do; the generic tree stages do not).
     pub stage_view: Option<&'a str>,
-    /// Which left-panel tab, Source or Purpose; `None` when the left panel is hidden.
-    pub left_tab: Option<&'a str>,
+    /// Which of the Source tab's sub-tabs is on screen, `"Summary"` or `"Modelica"`; `None`
+    /// when another tab is. `stage_view` is then `None`: no stage is on screen.
+    pub source_view: Option<&'a str>,
     /// True when the Log pane has replaced the stage view.
     pub viewing_log: bool,
     /// Where an on-screen animation stands, if one is showing.
@@ -1578,7 +1579,7 @@ impl View<'_> {
                      made in a tree and one made mid-animation are different questions, \
                      and only this section can tell them apart.",
             "stage_view": self.stage_view,
-            "left_tab": self.left_tab,
+            "source_view": self.source_view,
             "viewing_log": self.viewing_log,
             "animation": self.animation.as_ref().map(|a| json!({
                 "which": a.which,
@@ -2428,7 +2429,7 @@ fn build(ask: &Ask) -> Value {
         doc["selection"] = json!({
                 // **Rewritten 2026-11-07, for two false claims.** It said the text was "NOT
                 // in any repository file" and that "there is no file it is in" — but this
-                // arm also serves `ModelSource` and `ModelPurpose`, whose text comes
+                // arm also serves `ModelSource` and `SourceSummary`, whose text comes
                 // from the opened file's `.mo` file and its `purpose.md`. Their variants'
                 // docs say why no file is *named*: HRW has not verified the text is in
                 // it, not that no file exists. It also listed "Claude's own answer
@@ -3099,7 +3100,7 @@ mod tests {
             },
             view: View {
                 stage_view: Some("Connections"),
-                left_tab: None,
+                source_view: None,
                 viewing_log: false,
                 animation: None,
             },
@@ -3155,7 +3156,7 @@ mod tests {
             },
             view: View {
                 stage_view: None,
-                left_tab: None,
+                source_view: None,
                 viewing_log: false,
                 animation: None,
             },
@@ -3552,7 +3553,7 @@ mod tests {
     fn test_view() -> View<'static> {
         View {
             stage_view: None,
-            left_tab: None,
+            source_view: None,
             viewing_log: false,
             animation: None,
         }
@@ -4015,7 +4016,7 @@ mod tests {
             focus: Focus::Stage,
             view: View {
                 stage_view: Some("MatchingAnim"),
-                left_tab: Some("Source"),
+                source_view: None,
                 viewing_log: false,
                 animation: Some(AnimationView {
                     which: "reduction",
@@ -5093,7 +5094,7 @@ mod screenshot_protocol_tests {
     fn a_view() -> View<'static> {
         View {
             stage_view: Some("Summary"),
-            left_tab: None,
+            source_view: None,
             viewing_log: false,
             animation: None,
         }
