@@ -8544,3 +8544,11 @@ increase?'"* (`ideas.md` #90.)
   and the one clicked can be just past the event.
 - **A co-simulation gives its samples only.** Rumoca prepares that run itself, so the stage tabs'
   equations are not claimed to be its own.
+
+- **2026-12-28: a pointed-at stretch of a plot carries the variables behind the curve all through
+  the stretch, not only at its ends** (`curve_point.rs`, `side_by_side`). Doug's first real
+  question, why `soviet.rho_void` rises so fast, was answered by values in the middle (`a_eq` far
+  ahead of `a`), and Claude had to run `Night` again outside HRW to get them. Each variable also
+  has its least and greatest value over every sample, since a long stretch lists only some. And a
+  variable whose two ends are equal but which moved in between now counts as having varied, so
+  the equations behind it are followed.

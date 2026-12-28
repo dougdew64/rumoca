@@ -43,6 +43,27 @@ fn strings(v: &Value) -> Vec<&str> {
         .collect()
 }
 
+/// The name of every plotted variable in the `reads` lists anywhere in `facts`.
+fn names_read(facts: &Value, out: &mut Vec<String>) {
+    match facts {
+        Value::Array(items) => items.iter().for_each(|item| names_read(item, out)),
+        Value::Object(fields) => {
+            for read in fields
+                .get("reads")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
+                if let (Some(name), Some(_)) = (read["name"].as_str(), read.get("varied")) {
+                    out.push(name.to_owned());
+                }
+            }
+            fields.values().for_each(|field| names_read(field, out));
+        }
+        _ => {}
+    }
+}
+
 /// What a pointed-at place is called: `h at t = 0.45`, or `h, t = 0.4 to 0.5`.
 pub fn describe(name: &str, from: f64, to: f64) -> String {
     let six = crate::compile_report::six_figures;
@@ -80,10 +101,47 @@ impl Run<'_> {
         })
     }
 
-    /// How a plotted variable changed from sample `from` to sample `to`.
+    /// How a plotted variable changed from sample `from` to sample `to`. `varied` looks at
+    /// every sample between them: a pulse that came and went has a `change` of zero.
     fn change(&self, series: usize, from: usize, to: usize) -> Value {
-        let (a, b) = (self.data.data[series][from], self.data.data[series][to]);
-        json!({ "name": self.data.names[series], "from": a, "to": b, "change": b - a })
+        let values = &self.data.data[series][from..=to];
+        let (a, b) = (values[0], values[to - from]);
+        json!({
+            "name": self.data.names[series], "from": a, "to": b, "change": b - a,
+            "varied": values.iter().any(|v| *v != a),
+        })
+    }
+
+    /// **The variables side by side through the stretch**, at the samples `shown`: each one
+    /// in `names` that varied from sample `from` to sample `to`. The two ends alone hide what
+    /// explains a rise when it is in the middle (one variable far ahead of another, say). A
+    /// long stretch shows only some samples, so each variable also has its least and greatest
+    /// value over all of them, with their times.
+    fn side_by_side(&self, names: &[String], shown: &[usize], from: usize, to: usize) -> Value {
+        let mut variables = serde_json::Map::new();
+        for name in names {
+            let Some(series) = self.series(name) else {
+                continue;
+            };
+            let values = &self.data.data[series];
+            if (from..=to).all(|i| values[i] == values[from]) {
+                continue;
+            }
+            let by_value = |a: &usize, b: &usize| values[*a].total_cmp(&values[*b]);
+            let at = |i: Option<usize>| i.map(|i| self.sample(series, i));
+            variables.insert(
+                name.clone(),
+                json!({
+                    "values": shown.iter().map(|&i| values[i]).collect::<Vec<_>>(),
+                    "least": at((from..=to).min_by(by_value)),
+                    "greatest": at((from..=to).max_by(by_value)),
+                }),
+            );
+        }
+        json!({
+            "t": shown.iter().map(|&i| self.data.times[i]).collect::<Vec<_>>(),
+            "variables": variables,
+        })
     }
 
     /// Each variable an equation reads, with its change where the run plots it. An array is
@@ -153,14 +211,14 @@ impl Run<'_> {
     /// **The equations behind these**: for each variable they read, its own equation, and so
     /// on back, nearest first. One equation is often only a renaming
     /// (`rho_void = steam.reactivity.rho`), which explains nothing by itself. A state is
-    /// followed through its derivative. Variables that did not change are not followed:
-    /// they are in `reads` with a change of zero.
+    /// followed through its derivative. Variables that never varied in the stretch are not
+    /// followed: they are in `reads` with `varied` false.
     fn behind(&self, name: &str, start: &[&Value], from: usize, to: usize) -> Value {
         let next = |found: &Value| -> Vec<String> {
             let equations = found["equations"].as_array().into_iter().flatten();
             equations
                 .flat_map(|e| e["reads"].as_array().into_iter().flatten())
-                .filter(|r| r["change"].as_f64().is_some_and(|c| c != 0.0))
+                .filter(|r| r["varied"] == true)
                 .filter_map(|r| r["name"].as_str().map(str::to_owned))
                 .collect()
         };
@@ -311,6 +369,13 @@ impl Run<'_> {
             (_, None, _, false) => "changes only at events",
             _ => "no equation was found for it in Rumoca's records; do not guess one",
         };
+        let mut together = vec![name.to_owned()];
+        for facts in value.iter().chain(slope.iter()).chain([&behind]) {
+            names_read(facts, &mut together);
+        }
+        at_events
+            .iter()
+            .for_each(|set| names_read(set, &mut together));
         Some(json!({
             "variable": name,
             "from": self.sample(series, from),
@@ -318,6 +383,7 @@ impl Run<'_> {
             "changes_measured_between": [start, end],
             "samples": shown.iter().map(|&i| self.sample(series, i)).collect::<Vec<_>>(),
             "samples_in_range": to - from + 1,
+            "side_by_side": self.side_by_side(&together, &shown, a, b),
             "events": events,
             "is_state": state,
             "stands_for": self.data.state_coordinate.get(series),
@@ -444,6 +510,56 @@ mod tests {
             assert!(how.contains("no one of them is the cause"), "{how}");
             let equations = facts["value_equations"]["equations"].as_array();
             assert!(equations.is_some_and(|e| e.len() > 1), "{facts}");
+        });
+    }
+
+    /// **What the equations read is given all through the stretch**, not only at its ends. From
+    /// the start of a fall to a moment after the bounce, the speed's least value is in between.
+    #[test]
+    fn the_variables_behind_a_curve_are_given_side_by_side() {
+        with_run("BouncingBall", |run| {
+            let v = run.series("v").expect("plotted");
+            let last = run.data.times.len() - 1;
+            let facts = run.facts("h", 0, last, 0.0).expect("facts");
+            let table = &facts["side_by_side"];
+            let times = table["t"].as_array().expect("times");
+            assert_eq!(times.len(), facts["samples"].as_array().map_or(0, Vec::len));
+            for name in ["h", "v"] {
+                let row = table["variables"][name]["values"].as_array();
+                assert_eq!(row.map(Vec::len), Some(times.len()), "{name}: {table}");
+            }
+            let least = run.data.data[v]
+                .iter()
+                .copied()
+                .fold(f64::INFINITY, f64::min);
+            let said = &table["variables"]["v"]["least"];
+            assert_eq!(said["value"].as_f64(), Some(least), "over every sample");
+            assert!(said["t"].is_f64(), "{said}");
+        });
+    }
+
+    /// **A pulse that came and went still counts as having varied**, so it is followed and
+    /// listed though its two ends are equal.
+    #[test]
+    fn a_pulse_between_equal_ends_is_not_called_unchanged() {
+        let run_data = |run: &Run<'_>| {
+            let mut data = run.data.clone();
+            let v = run.series("v").expect("plotted");
+            data.data[v][0..=4].copy_from_slice(&[0.0, 1.0, 2.0, 1.0, 0.0]);
+            data
+        };
+        with_run("BouncingBall", |run| {
+            let data = run_data(run);
+            let run = Run {
+                data: &data,
+                events: run.events,
+                index_reduction: run.index_reduction,
+                events_stage: run.events_stage,
+            };
+            let facts = run.facts("h", 0, 4, 0.0).expect("facts");
+            assert_eq!(facts["equations_behind"]["followed"][0]["variable"], "v");
+            let v = &facts["side_by_side"]["variables"]["v"];
+            assert_eq!(v["greatest"]["value"], 2.0, "{v}");
         });
     }
 

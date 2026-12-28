@@ -913,7 +913,9 @@ so it is null whenever `kind` is \"none\".\n\n\
 not written here.)\n\n\
 `kind: \"curve\"` is a place on a plot: `curve` has the run's own samples and events \
 there, the equation the run uses for that variable, how everything that equation reads changed, \
-and in `equations_behind` the same for those variables, step by step back. It names no cause. Where variables are solved together, none is the cause of \
+and in `equations_behind` the same for those variables, step by step back. \
+`side_by_side` has all of them at the same times through the stretch, each with its least and greatest \
+value there: read it before explaining a rise from its two ends. It names no cause. Where variables are solved together, none is the cause of \
 another; and `reads` that are not plotted have no values.\n\n\
 Three sections exist so you do not have to reconstruct by hand what HRW \
 already knew:\n\
