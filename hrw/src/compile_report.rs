@@ -1780,7 +1780,8 @@ fn place_of(data: &serde_json::Value, url: &str) -> Result<crate::walk_marks::Ta
             let found = crate::bridge::resolve_source(&target).ok_or_else(|| {
                 format!(
                     "no such code in this repository: `{target}` (the path must be a file \
-                     under the repository, and a `#symbol` must be defined in it)"
+                     under the repository, a `#symbol` must be defined in it, and a \
+                     `#line:text` must be on exactly one line)"
                 )
             })?;
             let path = target.split('#').next().unwrap_or_default().to_owned();

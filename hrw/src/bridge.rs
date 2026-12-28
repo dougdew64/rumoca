@@ -253,12 +253,12 @@ pub fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// Where a `hrw://src/<path>[#<symbol>]` link lands: a file, and a 1-based line.
+/// Where a `hrw://src/<path>[#<symbol>]` or `#line:<text>` link lands: a file, and a 1-based line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceTarget {
     /// The resolved file, always inside [`workspace_root`].
     pub path: PathBuf,
-    /// The line the symbol was found on. `None` when the link named no symbol.
+    /// The line the symbol or text was found on. `None` when the link named neither.
     pub line: Option<usize>,
 }
 
@@ -283,6 +283,9 @@ pub struct SourceTarget {
 /// **identity**, and nothing here decides identity. A miss is a finding, never a
 /// fallback to line 1, because scrolling a reader to the top of a 1,745-line file while
 /// claiming to show them `union` is exactly the quiet wrongness this repository bans.
+///
+/// **A C++ file has its own rule** ([`cpp_line_defining`]), and `#line:<text>` names a line
+/// by what it reads ([`line_reading`]), for a place that has no name.
 #[must_use]
 pub fn resolve_source(target: &str) -> Option<SourceTarget> {
     let (rel, symbol) = match target.split_once('#') {
@@ -303,11 +306,75 @@ pub fn resolve_source(target: &str) -> Option<SourceTarget> {
         return Some(SourceTarget { path, line: None });
     };
     let text = fs::read_to_string(&path).ok()?;
-    let line = line_defining(&text, symbol)?;
+    let cpp = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| ["cpp", "cc", "hpp", "h"].contains(&e));
+    let line = match symbol.strip_prefix("line:") {
+        Some(wanted) => line_reading(&text, wanted)?,
+        None if cpp => cpp_line_defining(&text, symbol)?,
+        None => line_defining(&text, symbol)?,
+    };
     Some(SourceTarget {
         path,
         line: Some(line),
     })
+}
+
+/// 1-based line whose code contains `wanted`, **spaces ignored in both**: what
+/// `#line:while(true)` names. For a place with no name of its own, such as a loop. A link
+/// has no spaces, so neither does this.
+///
+/// It must be the only such line. Text that has gone, or that a later edit made ambiguous,
+/// is `None`, so the walk's check refuses it as it does a renamed symbol. So is text that
+/// leaves a parenthesis open: Markdown would end the link early and draw it as plain text.
+fn line_reading(source: &str, wanted: &str) -> Option<usize> {
+    let closed = wanted.matches('(').count() == wanted.matches(')').count();
+    if wanted.is_empty() || !closed {
+        return None;
+    }
+    let mut found = source.lines().enumerate().filter(|(_, raw)| {
+        let code = raw.split("//").next().unwrap_or("");
+        code.split_whitespace().collect::<String>().contains(wanted)
+    });
+    let (index, _) = found.next()?;
+    found.next().is_none().then_some(index + 1)
+}
+
+/// [`line_defining`] for C++ (Doug, 2026-12-28: the tank controller's files): a type, by its
+/// keyword, or a function, which has none.
+///
+/// A function's definition is a line where the name is followed by `(` and preceded by
+/// nothing but a return type or `explicit`, so a call (`controller.update(…)`, `x = f(…)`,
+/// `return f(…)`) is not one. A line ending in `;` only declares. As shallow as the Rust
+/// one, and a miss is a finding for the same reason. Of two overloads, the first is found.
+fn cpp_line_defining(source: &str, symbol: &str) -> Option<usize> {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let defines = |raw: &str, function: bool| {
+        let code = raw.split("//").next().unwrap_or("").trim();
+        if code.ends_with(';') {
+            return false;
+        }
+        code.match_indices(symbol).any(|(at, _)| {
+            let (before, after) = (&code[..at], &code[at + symbol.len()..]);
+            if before.ends_with(is_word) || after.starts_with(is_word) {
+                return false;
+            }
+            let first = before.split_whitespace().next().unwrap_or("");
+            if function {
+                let a_type = |c: char| is_word(c) || c.is_whitespace() || ":<>,*&[]".contains(c);
+                after.trim_start().starts_with('(')
+                    && !first.is_empty()
+                    && before.chars().all(a_type)
+                    && !["return", "else", "throw", "new", "case"].contains(&first)
+            } else {
+                ["struct", "class", "enum", "namespace"].contains(&first)
+                    && !before.contains([':', '{', '('])
+            }
+        })
+    };
+    let line = |function: bool| source.lines().position(|raw| defines(raw, function));
+    line(false).or_else(|| line(true)).map(|i| i + 1)
 }
 
 /// 1-based line where `symbol` appears to be defined, or `None`.
@@ -3338,6 +3405,65 @@ mod tests {
                 .contains("pub fn parse_to_syntax("),
             "line {line}"
         );
+    }
+
+    /// **A link lands on a C++ definition, never on a call or a declaration** (Doug,
+    /// 2026-12-28). On text with the traps in it, then on the tank controller itself.
+    #[test]
+    fn a_cpp_symbol_is_found_at_its_definition() {
+        let source = "class Loop;\n\
+                      double update(double e);\n\
+                      // double update(double e) is below\n\
+                      class Loop {\n\
+                      \x20   explicit Loop(int n) : n_(n) {}\n\
+                      \x20   std::optional<char> key() const { return {}; }\n\
+                      };\n\
+                      int main() {\n\
+                      \x20   if (loop.update(1.0) > 0) {\n\
+                      \x20   return update(1.0,\n\
+                      \x20   update(1.0) + update_all(\n\
+                      double update(double e) {\n";
+        for (symbol, line) in [
+            ("Loop", Some(4)),
+            ("key", Some(6)),
+            ("main", Some(8)),
+            ("update", Some(12)),
+            ("update_all", None),
+            ("upd", None),
+            ("e", None),
+        ] {
+            assert_eq!(cpp_line_defining(source, symbol), line, "{symbol}");
+        }
+
+        let folder = "hrw/examples/cosim/tank-level/controller";
+        for (link, reads) in [
+            ("pi_controller.hpp#PiController", "class PiController {"),
+            ("pi_controller.hpp#update", "double update(double setpoint"),
+            ("main.cpp#main", "int main() try {"),
+            ("main.cpp#apply_key", "std::string apply_key("),
+            ("main.cpp#read_sensor", "const tank::Sensor* read_sensor("),
+            ("main.cpp#line:while(true)", "while (true) {"),
+        ] {
+            let found =
+                resolve_source(&format!("{folder}/{link}")).unwrap_or_else(|| panic!("{link}"));
+            let text = fs::read_to_string(&found.path).unwrap();
+            let line = text.lines().nth(found.line.unwrap() - 1).unwrap();
+            assert!(line.contains(reads), "{link}: {line}");
+        }
+        assert!(resolve_source(&format!("{folder}/main.cpp#update")).is_none());
+    }
+
+    /// **`#line:` finds the one line that reads so**, whatever its spaces, and nothing when
+    /// no line does, when two do, or when only a comment does.
+    #[test]
+    fn a_line_is_found_by_what_it_reads_only_when_it_is_the_only_one() {
+        let source = "// while (true) waits\nint a = 1;\nwhile (true) {\na = 2;\na = 2;\n";
+        assert_eq!(line_reading(source, "while(true)"), Some(3));
+        assert_eq!(line_reading(source, "inta=1"), Some(2));
+        assert_eq!(line_reading(source, "a=2;"), None, "two lines read so");
+        assert_eq!(line_reading(source, "waits"), None, "only in a comment");
+        assert_eq!(line_reading(source, ""), None);
+        assert_eq!(line_reading(source, "while(true"), None, "left open");
     }
 
     /// `hrw://src/<path>#<symbol>` finds the definition, and refuses everything else.

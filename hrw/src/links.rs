@@ -316,7 +316,8 @@ pub enum HrwLink {
     /// So this spawns `code` explicitly.
     OpenDoc(String),
     /// `hrw://src/<path>[#<symbol>]` — open a workspace source file **in VS Code**, at
-    /// the symbol's line when one is named.
+    /// the symbol's line when one is named. The symbol may be Rust's or C++'s, and
+    /// `#line:<text>` names the one line that reads so ([`crate::bridge::resolve_source`]).
     ///
     /// # The verb the code-grounding agreement needs
     ///
@@ -796,7 +797,8 @@ pub fn carry_outside(
                 .map(|e| no_vscode(target, e)),
             None => Some(format!(
                 "cannot resolve {target} \u{2014} either the path is not a file under the \
-                 workspace, or the `#symbol` after it is not defined in that file"
+                 workspace, or the `#symbol` after it is not defined in that file, or \
+                 `#line:` names text that is not on exactly one line"
             )),
         },
         // The OS association is what a double click in the file manager uses.

@@ -496,4 +496,19 @@ mod tests {
         }
         assert!(read > 20, "{read} notes");
     }
+
+    /// **A link that names a line by its text keeps the whole of it**, brackets and `&&`
+    /// included (`hrw://src/…#line:…`, 2026-12-28).
+    #[test]
+    fn a_link_to_a_line_of_code_is_drawn_whole() {
+        for line in ["while(true)", "if(!pinned_high&&!pinned_low)"] {
+            let to = format!("hrw://src/a/main.cpp#line:{line}");
+            let blocks = parse(&format!("Round [the `loop`]({to}) again."));
+            let [Block::Paragraph(rich)] = &blocks[..] else {
+                panic!("{blocks:?}");
+            };
+            assert_eq!(rich.text, "Round the loop again.");
+            assert_eq!(rich.links, [(6..14, to)]);
+        }
+    }
 }

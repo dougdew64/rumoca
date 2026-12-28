@@ -307,7 +307,10 @@ Each stop, in this order:
    the words]]`, for example
    `[[hrw://src/crates/rumoca-phase-parse/src/modelica.par#component_clause | the grammar rule]]`.
    The symbol is a function, struct, enum, const or type name, an enum variant or field that
-   opens its line, or a grammar rule's name. **The check refuses a link whose file or symbol is
+   opens its line, or a grammar rule's name. **A C++ file works too** (a function, class, struct,
+   enum or namespace). For a place with no name, such as a loop, `#line:` and the line's text
+   without its spaces: `main.cpp#line:while(true)`, which must be on exactly one line; close every
+   parenthesis it opens. **The check refuses a link whose file or symbol is
    not in this checkout**, so a link that passes points at real code; that it points at the
    *right* code is yours to make true.
 

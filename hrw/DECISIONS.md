@@ -8593,3 +8593,8 @@ increase?'"* (`ideas.md` #90.)
 - **2026-12-28: a commit of walks or readings alone runs only their own checks** (the gate's
   CONTENT verdict, `gate_policy::is_content_only`). Correcting a link in the list of readings
   counted as code, because the file sits in `hrw/src/`.
+
+- **2026-12-28: `hrw://src` links reach C++, and any line by what it reads** (`bridge::resolve_source`).
+  Doug asked why the tank lesson's `while (true)` was not a link. A C++ function or type is found by
+  name; a place with no name by `#line:` and its text, which must be on exactly one line. A line
+  number was not offered, for the old reason: it goes wrong without a word when the code moves.
