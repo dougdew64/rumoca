@@ -147,7 +147,9 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 - `[[hrw://breakpoint/src/crates/rumoca-phase-parse/src/elements.rs#process_component_clause |
   process_component_clause]]` offers a **breakpoint** at that function: one click arms it, and
   it stops there when the code next runs under the debugger (*Debug HRW (GPUI window)*, then a
-  compile). Only a Rust function in the repository; the check refuses anything else.
+  compile). Rust or C++ in the repository, by a name or by `#line:` (*Stage walks*);
+  the check refuses anything else. A C++ program needs a debug entry of its own, and VS Code
+  removes these breakpoints when a debugging session ends.
 - `prerequisites` (every walk lists them; *The method*, step 0) are what the walk builds on,
   drawn as *Before you start* under the question: each `{ "concept": "…", "why": "…",
   "read": "<id>" }`. **`read` is an id from HRW's list of verified readings,

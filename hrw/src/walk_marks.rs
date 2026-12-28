@@ -678,7 +678,7 @@ pub enum Target {
         path: String,
         line: Option<usize>,
     },
-    /// `hrw://breakpoint/src/<file>#<symbol>`: a breakpoint at that line of a Rust file,
+    /// `hrw://breakpoint/src/<file>#<symbol>`: a breakpoint at that line of a Rust or C++ file,
     /// armed when clicked (`docs/ideas.md` #103).
     Breakpoint {
         path: String,

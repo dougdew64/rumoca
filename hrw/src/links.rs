@@ -163,7 +163,7 @@ pub enum HrwLink {
     /// `hrw://breakpoint/src/<path>#<symbol>` — **arm a breakpoint at a function in
     /// Rumoca's or HRW's code** (`docs/ideas.md` #103, 2026-12-24): a walk stop's way to
     /// let Doug step through the code it describes. Resolved like `hrw://src`
-    /// ([`crate::bridge::resolve_breakpoint`]): a Rust file under the workspace and a
+    /// ([`crate::bridge::resolve_breakpoint`]): a Rust or C++ file under the workspace and a
     /// symbol defined in it, whose line the breakpoint goes on. Add-only, as
     /// [`Self::ArmBreakpoint`] is.
     ArmBreakpointInCode(String),
@@ -827,7 +827,7 @@ pub fn carry_outside(
                 Err(e) => format!("could not arm {}:{line}: {e}", path.display()),
             },
             None => format!(
-                "cannot arm {target} \u{2014} it must be a Rust file under the workspace, with \
+                "cannot arm {target} \u{2014} it must be a Rust or C++ file under the workspace, with \
                  the `#symbol` defined in it"
             ),
         }),

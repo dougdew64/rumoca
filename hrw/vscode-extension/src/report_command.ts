@@ -222,7 +222,7 @@ export function openFileTarget(
 /**
  * **The breakpoint an `arm-breakpoint` message asks for** (a walk's
  * `hrw://breakpoint/src/…` link, `docs/ideas.md` #103), or `undefined` when the
- * message is not one or names a place a breakpoint should not go: only a Rust file
+ * message is not one or names a place a breakpoint should not go: only a Rust or C++ file
  * under the repository that exists, at a line from 1. HRW's walk check resolved the
  * line from the symbol; this only keeps the page from arming anything else.
  */
@@ -239,7 +239,7 @@ export function breakpointTarget(
         { repo: repoRoot },
         exists,
     );
-    if (!target || path.extname(target.path) !== '.rs') { return undefined; }
+    if (!target || !['.rs', '.cpp', '.cc', '.hpp', '.h'].includes(path.extname(target.path))) { return undefined; }
     return { path: target.path, line: m.line };
 }
 

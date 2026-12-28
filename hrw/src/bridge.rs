@@ -306,10 +306,7 @@ pub fn resolve_source(target: &str) -> Option<SourceTarget> {
         return Some(SourceTarget { path, line: None });
     };
     let text = fs::read_to_string(&path).ok()?;
-    let cpp = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| ["cpp", "cc", "hpp", "h"].contains(&e));
+    let cpp = is_cpp(&path);
     let line = match symbol.strip_prefix("line:") {
         Some(wanted) => line_reading(&text, wanted)?,
         None if cpp => cpp_line_defining(&text, symbol)?,
@@ -319,6 +316,13 @@ pub fn resolve_source(target: &str) -> Option<SourceTarget> {
         path,
         line: Some(line),
     })
+}
+
+/// Is this a C++ file, by its extension?
+fn is_cpp(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| ["cpp", "cc", "hpp", "h"].contains(&e))
 }
 
 /// 1-based line whose code contains `wanted`, **spaces ignored in both**: what
@@ -882,17 +886,19 @@ pub fn arm_source_breakpoint(file: &str, line: usize) -> std::io::Result<()> {
 
 /// **Where a breakpoint in the code goes** (`hrw://breakpoint/src/<path>#<symbol>`,
 /// `docs/ideas.md` #103): the file, canonical, and the line the symbol is defined on.
-/// Only a Rust file under the workspace with the symbol defined in it, resolved as
-/// [`resolve_source`] resolves an `hrw://src` link, so a link cannot point the debugger
-/// anywhere else. A breakpoint on a function's `fn` line stops as the function is entered.
+/// Only a Rust or C++ file under the workspace, at a symbol defined in it or a line named
+/// by its text, resolved as [`resolve_source`] resolves an `hrw://src` link, so a link cannot
+/// point the debugger anywhere else. A breakpoint on a function's first line stops as the
+/// function is entered. C++ since 2026-12-28, for the tank controller, which runs under a
+/// debugger of its own (*Debug tank controller*).
 pub fn resolve_breakpoint(target: &str) -> Option<(PathBuf, usize)> {
     let found = resolve_source(target)?;
-    let rust = found.path.extension().is_some_and(|e| e == "rs");
+    let code = is_cpp(&found.path) || found.path.extension().is_some_and(|e| e == "rs");
     let line = found.line?;
     let path = fs::canonicalize(&found.path).ok()?;
     #[cfg(windows)]
     let path = strip_windows_prefix(&path);
-    rust.then_some((path, line))
+    code.then_some((path, line))
 }
 
 /// Arm a breakpoint at `path:line`, a place [`resolve_breakpoint`] found. Add-only, as

@@ -8598,3 +8598,6 @@ increase?'"* (`ideas.md` #90.)
   Doug asked why the tank lesson's `while (true)` was not a link. A C++ function or type is found by
   name; a place with no name by `#line:` and its text, which must be on exactly one line. A line
   number was not offered, for the old reason: it goes wrong without a word when the code moves.
+
+- **2026-12-28: a walk's breakpoint link works in C++ as in Rust** (`bridge::resolve_breakpoint`, and
+  the report page's in the extension), so the tank lesson sets the controller's breakpoint by a click.

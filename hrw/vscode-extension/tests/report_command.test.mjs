@@ -291,12 +291,13 @@ describe('report command helpers', () => {
         assert.equal(ask('repo', 'crates/x/src/lib.rs', 0)?.line, undefined, 'a line is 1-based');
     });
 
-    it('arms a breakpoint only in a Rust file of the repository, at a real line', () => {
-        const there = new Set(['/repo/crates/x/src/lib.rs', '/repo/crates/x/src/modelica.par']);
+    it('arms a breakpoint only in a Rust or C++ file of the repository, at a real line', () => {
+        const there = new Set(['/repo/crates/x/src/lib.rs', '/repo/crates/x/src/modelica.par', '/repo/hrw/examples/c/pi.hpp']);
         const exists = f => there.has(f);
         const ask = (p, line) => breakpointTarget({ kind: 'arm-breakpoint', base: 'repo', path: p, line }, '/repo', exists);
         assert.deepEqual(ask('crates/x/src/lib.rs', 256), { path: '/repo/crates/x/src/lib.rs', line: 256 });
-        assert.equal(ask('crates/x/src/modelica.par', 3), undefined, 'not Rust');
+        assert.equal(ask('crates/x/src/modelica.par', 3), undefined, 'not Rust or C++');
+        assert.deepEqual(ask('hrw/examples/c/pi.hpp', 35), { path: '/repo/hrw/examples/c/pi.hpp', line: 35 });
         assert.equal(ask('crates/x/src/lib.rs', 0), undefined, 'no line 0');
         assert.equal(ask('../etc/x.rs', 3), undefined, 'outside');
         assert.equal(breakpointTarget({ kind: 'open-file', base: 'repo', path: 'crates/x/src/lib.rs', line: 3 }, '/repo', exists), undefined);

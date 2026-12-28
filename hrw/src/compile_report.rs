@@ -1790,12 +1790,12 @@ fn place_of(data: &serde_json::Value, url: &str) -> Result<crate::walk_marks::Ta
                 line: found.line,
             });
         }
-        // **A breakpoint at a function** (`docs/ideas.md` #103): a Rust file under the
+        // **A breakpoint at a function** (`docs/ideas.md` #103): a Rust or C++ file under the
         // repository and a symbol defined in it, refused unless both resolve.
         Some(HrwLink::ArmBreakpointInCode(target)) => {
             let (_, line) = crate::bridge::resolve_breakpoint(&target).ok_or_else(|| {
                 format!(
-                    "no breakpoint can go at `{target}` (a Rust file under the repository, \
+                    "no breakpoint can go at `{target}` (a Rust or C++ file under the repository, \
                      with the `#symbol` defined in it)"
                 )
             })?;
@@ -7208,11 +7208,11 @@ pub(crate) mod tests {
         }
     }
 
-    /// **A walk's breakpoint goes only on a Rust function that is there**
+    /// **A walk's breakpoint goes only on code that is there, Rust or C++**
     /// (`docs/ideas.md` #103): the link resolves to the line the symbol is defined on, and
     /// the window and the report both render it as a link that arms it.
     #[test]
-    fn a_walk_breakpoint_resolves_to_a_rust_function() {
+    fn a_walk_breakpoint_resolves_to_code_that_is_there() {
         use crate::walk_marks::Target;
         let data = serde_json::json!({});
         let link = "hrw://breakpoint/src/crates/rumoca-compile/src/session/session_impl.rs#update_document";
@@ -7231,6 +7231,13 @@ pub(crate) mod tests {
             }
             other => panic!("not a breakpoint: {other:?}"),
         }
+        // C++ too, at a line named by its text: the tank lesson's own breakpoint.
+        let line = "hrw://breakpoint/src/hrw/examples/cosim/tank-level/controller/\
+                    pi_controller.hpp#line:constboolpinned_high";
+        assert!(matches!(
+            place_of(&data, line),
+            Ok(Target::Breakpoint { .. })
+        ));
         for wrong in [
             "hrw://breakpoint/src/crates/rumoca-phase-parse/src/modelica.par#component_clause",
             "hrw://breakpoint/src/crates/rumoca-compile/src/parse.rs#no_such_function",
