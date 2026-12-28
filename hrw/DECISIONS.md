@@ -8568,3 +8568,9 @@ increase?'"* (`ideas.md` #90.)
 - **2026-12-28: File → Open Recent lists scenarios too** (`settings::Recent`). Doug found the
   tank's missing: opening a scenario never recorded it. It is listed as a scenario, not as the
   model it names, so choosing it brings the co-simulation back.
+
+- **2026-12-28: the tank controller has a debug entry** (*Debug tank controller*, in both
+  `launch.json` files, with a task that builds it unoptimised in `build/debug`). HRW and a
+  controller run as two sessions in one VS Code window. `TANK_TIMEOUT_MS=0` keeps the controller
+  waiting while the plant is stopped at a breakpoint; by default it gives up after 1 s, as before.
+  Checked against the real plant by pausing each side for 2.5 s.

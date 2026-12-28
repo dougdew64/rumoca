@@ -30,6 +30,13 @@
 #                                                lockstep run goes in real time (10 Hz)
 #   TANK_DURATION=0 ./build/tank_controller      runs until q; in a terminal, the keys
 #                                                + - a m u d q act as an operator's panel
+#   TANK_TIMEOUT_MS=0 ./build/tank_controller    waits for ever for the plant, so the plant's
+#                                                side can stop at a breakpoint
+#
+# To debug the controller: start the plant (step 2, or Start co-simulation in HRW), then run
+# "Debug tank controller" from VS Code's Run and Debug list, in place of step 3. In lockstep
+# the plant waits while the controller is stopped. HRW can be under the debugger too, as a
+# second session in the same window.
 #
 # Relative paths below (the model, the schema, the trace log) are relative to this
 # file's folder.

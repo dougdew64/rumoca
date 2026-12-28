@@ -56,7 +56,8 @@ public:
         }
     }
 
-    // Wait up to `timeout` for one datagram. Returns its size, or nothing on timeout.
+    // Wait up to `timeout` for one datagram. Returns its size, or nothing on timeout. A
+    // timeout of 0 waits for ever (SO_RCVTIMEO's own meaning of 0).
     // A datagram larger than `buffer` is truncated by the kernel; the caller's size check
     // will then reject it.
     std::optional<std::size_t> receive(std::span<std::uint8_t> buffer,
@@ -67,7 +68,12 @@ public:
         if (::setsockopt(fd_, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv) < 0) {
             fail("setsockopt SO_RCVTIMEO");
         }
-        const ssize_t n = ::recv(fd_, buffer.data(), buffer.size(), 0);
+        // recv with a timeout returns EINTR when the process was paused and resumed, as a
+        // debugger's Pause does (signal(7)). Nothing went wrong, so wait again.
+        ssize_t n = 0;
+        do {
+            n = ::recv(fd_, buffer.data(), buffer.size(), 0);
+        } while (n < 0 && errno == EINTR);
         if (n < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
                 return std::nullopt;

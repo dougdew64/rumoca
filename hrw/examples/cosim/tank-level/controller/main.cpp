@@ -27,6 +27,10 @@
 //                    (periodic_timer.hpp), the way an embedded 10 Hz task runs. In lockstep
 //                    the plant then advances in real time, paced by the controller.
 //   TANK_DURATION    seconds of plant time to run (default 60); 0 runs until q is pressed.
+//   TANK_TIMEOUT_MS  how long to wait for a sensor packet before giving up, once the plant
+//                    has answered (default 1000); 0 waits for ever. Use 0 when the plant's
+//                    side may stop at a breakpoint: to this program a paused plant and a
+//                    dead one look the same. VS Code's "Debug tank controller" sets it.
 //
 // When run in a terminal, the operator's keys act while the loop keeps its period
 // (operator_console.hpp): + and - move the setpoint by 0.1 m, a returns to the schedule,
@@ -162,6 +166,9 @@ const tank::Sensor* read_sensor(std::span<const std::uint8_t> datagram) {
 int main() try {
     const double period_ms = setting("TANK_PERIOD_MS", 0.0);
     const double duration = setting("TANK_DURATION", 60.0);
+    // Never negative: the socket would refuse it.
+    const std::chrono::milliseconds patience(
+        static_cast<long>(std::max(0.0, setting("TANK_TIMEOUT_MS", 1000.0))));
 
     UdpSocket socket(kHost, kListenPort, kHost, kPlantPort);
     PiController controller(kGains);
@@ -199,7 +206,9 @@ int main() try {
     std::int64_t worst_late_us = 0;
 
     while (true) {
-        const auto received = socket.receive(buffer, std::chrono::milliseconds(1000));
+        // Until the plant answers, wake every second to send the first command again.
+        const auto received =
+            socket.receive(buffer, heard_from_plant ? patience : std::chrono::milliseconds(1000));
         if (!received) {
             // Before the first Sensor, a timeout usually means Rumoca was not listening yet
             // when the first Command went out, and UDP does not queue for a socket that does
@@ -212,8 +221,8 @@ int main() try {
                 socket.send({command.data(), command.size()});
                 continue;
             }
-            std::cerr << "No sensor packet for 1 s after step " << previous_step
-                      << "; did Rumoca stop?\n";
+            std::cerr << "No sensor packet for " << patience.count() << " ms after step "
+                      << previous_step << "; did Rumoca stop? (TANK_TIMEOUT_MS=0 waits for ever)\n";
             return 1;
         }
         heard_from_plant = true;

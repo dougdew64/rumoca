@@ -97,6 +97,28 @@
       "env": { "RUST_BACKTRACE": "1" }
     },
     {
+      // **The tank's C++ controller** (hrw/examples/cosim/tank-level), the other half of a
+      // co-simulation. Start the plant first: Start co-simulation in HRW, with or without
+      // HRW under the debugger; two sessions run side by side in one window, and the debug
+      // toolbar's list chooses which one the step buttons drive. In lockstep the plant waits
+      // while this is stopped at a breakpoint.
+      // For a controller of your own, copy this entry and its task, and change the folder.
+      // Tested on Linux only.
+      "type": "lldb",
+      "request": "launch",
+      "name": "Debug tank controller",
+      "program": "${workspaceFolder}/hrw/examples/cosim/tank-level/build/debug/tank_controller",
+      "args": [],
+      // Where it writes controller.csv, as when it is run by hand.
+      "cwd": "${workspaceFolder}/hrw/examples/cosim/tank-level",
+      "sourceLanguages": ["cpp"],
+      // The operator's keys (+ - a m u d q) need a real terminal.
+      "terminal": "integrated",
+      // 0: never give up on the plant, which may be stopped at a breakpoint of its own.
+      "env": { "TANK_TIMEOUT_MS": "0" },
+      "preLaunchTask": "build tank controller (debug)"
+    },
+    {
       // Rumoca's own interactive rover demo (not HRW), under the debugger.
       // Open http://127.0.0.1:8080 in a VS Code tab (Simple Browser: Show)
       // once the terminal prints `rumoca-viewer-ready`, then drive with the

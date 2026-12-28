@@ -1,0 +1,27 @@
+{
+  // Used only when `hrw/` itself is the opened VS Code folder; the repository root's
+  // .vscode/tasks.json is the authoritative one. Keep the two in sync.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      // Builds the tank controller for "Debug tank controller": unoptimised, with full
+      // variable information, in build/debug, so the normal build stays as it is. It
+      // builds the normal one too, because Rumoca reads the message schema from there
+      // (build/tank.bfbs): built apart, a change to tank.fbs would reach one side only.
+      "label": "build tank controller (debug)",
+      "type": "shell",
+      "command": "cmake -S controller -B build && cmake --build build && cmake -S controller -B build/debug -DCMAKE_BUILD_TYPE=Debug && cmake --build build/debug",
+      "options": { "cwd": "${workspaceFolder}/examples/cosim/tank-level" },
+      "group": "build",
+      "problemMatcher": {
+        "owner": "cpp",
+        "fileLocation": ["absolute"],
+        "pattern": {
+          "regexp": "^(.*):(\\d+):(\\d+):\\s+(warning|error):\\s+(.*)$",
+          "file": 1, "line": 2, "column": 3, "severity": 4, "message": 5
+        }
+      },
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    }
+  ]
+}
