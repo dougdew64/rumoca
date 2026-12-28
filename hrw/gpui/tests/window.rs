@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use gpui::VisualContext as _;
 use gpui::{
-    Bounds, Decorations, Entity, Modifiers, MouseButton, Pixels, ScrollDelta, ScrollEvent,
+    Bounds, Decorations, Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent,
     TestAppContext, TestDispatcher, Tiling, VisualTestContext, point, px, size,
 };
 use gpui_renderer_wgpu::CosmicTextSystem;
@@ -6251,6 +6251,35 @@ fn a_place_on_a_plot_is_pointed_at() {
     assert!(mark.from <= 6 && mark.to + 1 >= after, "{mark:?}");
     assert_eq!(plots.read_with(cx, |p, _| p.on_screen().1), window);
     assert!(bridge_file("focus.json")["curve"]["samples_in_range"].as_u64() > Some(5));
+
+    // **On a steep line** (Doug, 2026-12-28: a drag at a peak did nothing). The jump's two
+    // samples are far apart on screen; halfway between them, the pointer is on the line.
+    let middle = |a: Point<Pixels>, b: Point<Pixels>| point((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    let (before, end) = (at(cx, after - 1), at(cx, after));
+    assert!((before.y - end.y).abs() > px(60.0), "steep");
+    let halfway = middle(before, end);
+    cx.simulate_mouse_down(halfway, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    click(cx, "menu-item:point-at-curve");
+    let mark = marked(cx).expect("the line is near");
+    assert!(mark.from.abs_diff(after) <= 3, "{mark:?}");
+
+    // **Far from every curve**, a stretch takes the nearest one at the pointer's times, and
+    // a right click, which says what it is on, offers nothing.
+    let away = |p: Point<Pixels>| point(p.x, p.y + px(80.0));
+    let (from, to) = (away(at(cx, 5)), away(at(cx, 20)));
+    cx.simulate_mouse_down(from, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    assert!(find(cx, "plot-menu").is_none());
+    cx.simulate_mouse_down(from, MouseButton::Left, shift);
+    cx.simulate_mouse_move(to, MouseButton::Left, shift);
+    cx.simulate_mouse_up(to, MouseButton::Left, shift);
+    cx.run_until_parked();
+    let mark = marked(cx).expect("a stretch");
+    assert!(
+        mark.from.abs_diff(5) <= 1 && mark.to.abs_diff(20) <= 1,
+        "{mark:?}"
+    );
 
     // Another run is another run's samples: the point is dropped.
     run(cx);

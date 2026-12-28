@@ -94,7 +94,7 @@ const BOTTOM: f32 = 22.0;
 /// The trajectories' least height.
 const MIN_TRAJECTORIES: f32 = 180.0;
 /// How near a curve the pointer must be to name it, in pixels.
-const REACH: f32 = 24.0;
+const REACH: f64 = 24.0;
 
 type Span = (f64, f64);
 
@@ -1006,7 +1006,7 @@ impl Plots {
         let label = match panel {
             Panel::Trajectories => {
                 // The recorded sample's value, or the height under the pointer as a value.
-                let nearest = self.nearest(t, at);
+                let nearest = self.nearest(at, REACH);
                 let value = nearest.map_or(self.value_at_height(y), |(_, _, value)| value);
                 let name = nearest.map_or("", |(curve, _, _)| curve.name.as_ref());
                 trajectory_label(name, &self.times, nearest.map(|(_, i, _)| i), (t, value))
@@ -1021,34 +1021,51 @@ impl Plots {
         Some((panel, at, label))
     }
 
-    /// The recorded sample nearest the pointer, among the shown curves, if one is close.
-    fn nearest(&self, t: f64, at: Point<Pixels>) -> Option<(&Curve, usize, f64)> {
-        let after = self.times.partition_point(|x| *x < t);
+    /// The shown curve whose line passes nearest the pointer, within `reach` pixels, and the
+    /// recorded sample at the nearer end of that piece of the line.
+    ///
+    /// The distance is to the line, not to the samples: on a steep rise two samples can be a
+    /// hundred pixels apart, and a pointer on the line between them is near neither. The
+    /// two sides of a jump count as joined, so a pointer beside the jump finds it.
+    fn nearest(&self, at: Point<Pixels>, reach: f64) -> Option<(&Curve, usize, f64)> {
         let area = self.areas[0].get();
         let y = self.y_span(Panel::Trajectories);
         let per_x = f64::from(f32::from(area.size.width)) / (self.x.1 - self.x.0);
         let per_y = f64::from(f32::from(area.size.height)) / (y.1 - y.0);
-        let (px_x, px_y) = (
+        let pointer = [
             f64::from(f32::from(at.x - area.left())),
             f64::from(f32::from(at.y - area.top())),
+        ];
+        // Only the samples on screen and within reach, and one more at each end, whose line
+        // comes in from outside.
+        let t = self.x.0 + pointer[0] / per_x;
+        let (early, late) = (
+            (t - reach / per_x).max(self.x.0),
+            (t + reach / per_x).min(self.x.1),
         );
+        let first = self.times.partition_point(|x| *x < early).saturating_sub(1);
+        let end = (self.times.partition_point(|x| *x <= late) + 1).min(self.times.len());
         let mut best: Option<(f64, &Curve, usize, f64)> = None;
         for curve in self.visible(Panel::Trajectories) {
-            for i in [after.saturating_sub(1), after] {
-                // Distance is measured on the axis (a logarithm, on a log axis); the value
-                // reported is the sample as recorded.
-                let (Some(time), Some(Some(height)), Some(Some(value))) = (
-                    self.times.get(i),
-                    self.values_of(curve).get(i),
-                    curve.values.get(i),
-                ) else {
+            // Heights are measured on the axis (a logarithm, on a log axis); the value
+            // reported is the sample as recorded.
+            let heights = self.values_of(curve);
+            let place = |i: usize| -> Option<[f64; 2]> {
+                let height = (*heights.get(i)?)?;
+                Some([(self.times[i] - self.x.0) * per_x, (y.1 - height) * per_y])
+            };
+            for i in first..end {
+                let Some(from) = place(i) else {
                     continue;
                 };
-                let dx = (time - self.x.0) * per_x - px_x;
-                let dy = (y.1 - height) * per_y - px_y;
-                let distance = dx.hypot(dy);
-                if distance <= f64::from(REACH) && best.is_none_or(|b| distance < b.0) {
-                    best = Some((distance, curve, i, *value));
+                let next = (i + 1 < end).then(|| place(i + 1)).flatten();
+                let (distance, along) = to_line(pointer, from, next.unwrap_or(from));
+                let sample = if along > 0.5 { i + 1 } else { i };
+                if distance <= reach
+                    && best.is_none_or(|b| distance < b.0)
+                    && let Some(Some(value)) = curve.values.get(sample)
+                {
+                    best = Some((distance, curve, sample, *value));
                 }
             }
         }
@@ -1057,9 +1074,20 @@ impl Plots {
 
     /// The recorded sample of a shown curve nearest a window position, if one is close.
     fn place_near(&self, at: Point<Pixels>) -> Option<CurvePlace> {
-        let (t, _) = self.data_at(Panel::Trajectories, at);
-        self.nearest(t, at).map(|(curve, i, _)| CurvePlace {
+        self.nearest(at, REACH).map(|(curve, i, _)| CurvePlace {
             name: curve.name.to_string(),
+            from: i,
+            to: i,
+        })
+    }
+
+    /// Where a stretch begins: on the nearest shown curve, however far, at the pointer's
+    /// time. A drag that marked nothing would look broken; the band shows what it took.
+    fn stretch_from(&self, at: Point<Pixels>) -> Option<CurvePlace> {
+        let name = self.nearest(at, f64::INFINITY)?.0.name.to_string();
+        let i = self.sample_near(&name, at)?;
+        Some(CurvePlace {
+            name,
             from: i,
             to: i,
         })
@@ -1247,11 +1275,11 @@ impl Plots {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    // Shift marks a stretch of the curve under the pointer; it never moves
-                    // the plot, even where no curve is near.
+                    // Shift marks a stretch of the curve nearest the pointer; it never moves
+                    // the plot, even where no curve is shown.
                     if e.modifiers.shift {
                         if panel == Panel::Trajectories {
-                            this.stretching = this.place_near(e.position);
+                            this.stretching = this.stretch_from(e.position);
                         }
                     } else if e.click_count == 2 {
                         this.x = this.full_x;
@@ -1838,6 +1866,20 @@ pub fn thinned(points: &[[f64; 2]], x: Span, width: f32) -> Vec<[f64; 2]> {
         i = end;
     }
     out
+}
+
+/// How far `p` is from the line between `a` and `b`, and how far along the line the nearest
+/// place is, from 0 at `a` to 1 at `b`.
+fn to_line(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> (f64, f64) {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let length = dx * dx + dy * dy;
+    let along = if length > 0.0 {
+        (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let off = [p[0] - a[0] - along * dx, p[1] - a[1] - along * dy];
+    (off[0].hypot(off[1]), along)
 }
 
 /// Draw one panel. `log` says its height axis holds base-10 logarithms, so its ticks are

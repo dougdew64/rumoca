@@ -8552,3 +8552,9 @@ increase?'"* (`ideas.md` #90.)
   has its least and greatest value over every sample, since a long stretch lists only some. And a
   variable whose two ends are equal but which moved in between now counts as having varied, so
   the equations behind it are followed.
+
+- **2026-12-28: a pointer finds a curve by its drawn line, not by its samples, and a Shift-drag
+  takes the nearest curve however far** (`gpui/src/plots.rs`). Doug could not mark the peak of
+  `soviet.rho_dollars`: on a steep line the samples each side of the pointer are too far away to
+  count. The drag marks at the pointer's times and is never refused while a curve is shown; a right
+  click still needs a curve within reach, since its menu names the sample.
