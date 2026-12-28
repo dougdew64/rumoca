@@ -8558,3 +8558,9 @@ increase?'"* (`ideas.md` #90.)
   `soviet.rho_dollars`: on a steep line the samples each side of the pointer are too far away to
   count. The drag marks at the pointer's times and is never refused while a curve is shown; a right
   click still needs a curve within reach, since its menu names the sample.
+
+- **2026-12-28: a recorded co-simulation without a scenario text is recorded again without the
+  field** (`cosim::recording_json`). Doug saw *Write a walk for the co-simulation* offered beside
+  the tank's own open walk. The walk is found by a hash of its kept run, and the field added on
+  2026-12-27 was written as `null` when that older run was read back, which changed the hash. A
+  test now finds every committed co-simulation walk from its kept run.

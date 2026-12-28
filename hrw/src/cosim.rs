@@ -282,6 +282,12 @@ fn first_summary_line(passes: &[Pass], reached: f64) -> String {
 /// (`PassRecord`), each step's `start_time`, `accepted_time` and `order` (`MeStepRecord`),
 /// and each event's `time`, `cause`, `crossed_roots` and `crossed_deadlines`
 /// (`MeEventRecord`), its cause by Rumoca's variant name.
+///
+/// **A run read back must be written again exactly as it was kept**: a co-simulation walk
+/// is found by a hash of this text (`walk_writer::Job::cosimulation`). So a run without a
+/// `scenario_text` leaves the field out, as recordings did before it was added; writing it
+/// as `null` hid the tank's walk from its own button (2026-12-28). A field added later must
+/// be left out the same way when a recording lacks it.
 pub fn recording_json(
     scenario: &str,
     scenario_text: Option<&str>,
@@ -290,17 +296,21 @@ pub fn recording_json(
     ended: &Result<u64, String>,
 ) -> Value {
     let recorded: Vec<RecordedPass> = passes.iter().map(RecordedPass::from).collect();
-    json!({
-        "format": RECORDING_FORMAT,
-        "scenario": scenario,
-        "scenario_text": scenario_text,
-        "pacing": pacing.label(),
-        "ended": match ended {
-            Ok(passes) => json!({ "passes": passes }),
-            Err(why) => json!({ "error": why }),
-        },
-        "passes": recorded,
-    })
+    // Built field by field, in this order: the walk's key hashes this text.
+    let mut recording = serde_json::Map::new();
+    recording.insert("format".to_owned(), json!(RECORDING_FORMAT));
+    recording.insert("scenario".to_owned(), json!(scenario));
+    if let Some(text) = scenario_text {
+        recording.insert("scenario_text".to_owned(), json!(text));
+    }
+    recording.insert("pacing".to_owned(), json!(pacing.label()));
+    let ended = match ended {
+        Ok(passes) => json!({ "passes": passes }),
+        Err(why) => json!({ "error": why }),
+    };
+    recording.insert("ended".to_owned(), ended);
+    recording.insert("passes".to_owned(), json!(recorded));
+    Value::Object(recording)
 }
 
 /// What a recording's `format` says: the shape [`recording_json`] writes.
@@ -808,6 +818,55 @@ mode = "keyboard"
             exchange_json(&passes)[0].get("values").is_none(),
             "the series carry them"
         );
+    }
+
+    /// **Every committed co-simulation walk is found again from the run it keeps**: read
+    /// back and recorded again, the run gives the key its folder is named by, which is how
+    /// the Simulation tab knows the walk is written. The tank's was kept before
+    /// `scenario_text` was, and stopped being found when that field was added.
+    #[test]
+    fn a_committed_co_simulation_walk_is_found_from_its_kept_run() {
+        use crate::walk_writer::{Job, RECORDING};
+        let walks = Path::new(env!("CARGO_MANIFEST_DIR")).join("walks");
+        let folders = |dir: &Path| -> Vec<PathBuf> {
+            std::fs::read_dir(dir)
+                .expect("a folder of walks")
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| path.is_dir())
+                .collect()
+        };
+        let mut checked = 0;
+        for project in folders(&walks) {
+            for model in folders(&project) {
+                for walk in folders(&model) {
+                    let Ok(kept) = std::fs::read_to_string(walk.join(RECORDING)) else {
+                        continue;
+                    };
+                    let kept: Value = serde_json::from_str(&kept).expect("json");
+                    let run = read_recording(&kept).expect("reads back");
+                    let again = recording_json(
+                        &run.scenario,
+                        run.scenario_text.as_deref(),
+                        run.pacing,
+                        &run.passes,
+                        &run.ended,
+                    );
+                    let source = std::fs::read_to_string(walk.join("source.mo"))
+                        .expect("the walk's source")
+                        .replace("\r\n", "\n");
+                    let name = model.file_name().unwrap().to_string_lossy();
+                    let job = Job::cosimulation(Path::new("."), &name, Some(&source), &again);
+                    assert_eq!(
+                        walk.file_name().unwrap().to_string_lossy(),
+                        format!("{name}-cosim-{}", job.key),
+                        "the walk is not found from its own run"
+                    );
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked > 0, "the tank's co-simulation walk is committed");
     }
 
     /// A scenario HRW cannot observe is refused with the reason, before anything runs.
