@@ -3378,6 +3378,102 @@ fn a_walks_film_plays_and_scrubs() {
     let _ = std::fs::remove_file(file);
 }
 
+/// **An open walk redraws from its draft** (Doug, 2026-12-27): the stop on screen changes where
+/// it is being read, the paragraph the edit wrote is marked and the others are not; an edit
+/// that does not check leaves the last good version up and says why; a stop put before the
+/// one on screen does not move the reader off it; and with the draft gone the published walk
+/// is back. Must-fire: before the draft there is no draft line and nothing is marked.
+#[test]
+fn an_open_walk_redraws_from_its_draft() {
+    let mut app = app(44);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    let bridge = std::env::temp_dir().join(format!("hrw-gpui-draft-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&bridge);
+    let (store, job) = (
+        bridge.join("store/Ball-1"),
+        bridge.join("walks/written/Ball-1"),
+    );
+    for folder in [&store, &job] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    let stop = |name: &str, text: &str| serde_json::json!({ "stage": "flatten", "path": ["variables", name], "text": text });
+    let walk = |stops: Vec<Value>| serde_json::json!({ "title": "Ball", "stops": stops });
+    let published = store.join("walk.json");
+    let write = |file: &std::path::Path, walk: Value| std::fs::write(file, walk.to_string());
+    write(
+        &published,
+        walk(vec![
+            stop("h", "The height.\n\nIt falls."),
+            stop("v", "The speed."),
+        ]),
+    )
+    .unwrap();
+    let stand = hrw::walk_writer::Writer::Stand(PathBuf::from("/bin/true"));
+    view.update(cx, |w, cx| {
+        w.use_walk_writer(stand, bridge.clone());
+        w.watch_walk_file(cx);
+        w.open_walk(published.clone(), cx);
+    });
+    cx.run_until_parked();
+    show_walk_column(&view, cx);
+    click(cx, "button:walk-next");
+    // Two looks agree before an edit is taken in; a third is to spare.
+    let look = |cx: &mut VisualTestContext| {
+        for _ in 0..3 {
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(300));
+            cx.run_until_parked();
+        }
+    };
+    let at = |cx: &mut VisualTestContext| view.read_with(cx, |w, _| w.walk_state().unwrap().1);
+    let marked = |cx: &mut VisualTestContext| {
+        let note = view.read_with(cx, |w, _| w.walk_prose_note().expect("the stop's prose"));
+        note.read_with(cx, |n, _| n.changed().to_vec())
+    };
+    look(cx);
+    assert!(find(cx, "walk-draft").is_none(), "no draft yet");
+    assert!(marked(cx).is_empty() && find(cx, "changed").is_none());
+
+    // The second paragraph edited: the stop on screen has it, marked, and stays the stop.
+    let draft = job.join(hrw::walk_writer::DRAFT);
+    let edited = stop("h", "The height.\n\nIt falls, and faster.");
+    write(&draft, walk(vec![edited.clone(), stop("v", "The speed.")])).unwrap();
+    look(cx);
+    assert!(walk_stops(&view, cx)[0].prose.contains("and faster"));
+    assert_eq!((at(cx), marked(cx)), (Some(0), vec![1]));
+    inside(cx, "walk", "walk-draft", "it says it is a draft");
+    // Inside what scrolls, which cuts off anything drawn outside it.
+    inside(
+        cx,
+        "walk-prose",
+        "changed",
+        "the bar beside the new paragraph",
+    );
+
+    // An edit that does not check: said, and the last good version stays.
+    write(&draft, walk(vec![stop("nowhere", "Wrong.")])).unwrap();
+    look(cx);
+    inside(cx, "walk", "walk-edit-refused", "why it is not shown");
+    assert!(walk_stops(&view, cx)[0].prose.contains("and faster"));
+
+    // A stop put before it: the reader stays at the same stop, now the second.
+    let first = stop("e", "The bounce.");
+    write(&draft, walk(vec![first, edited, stop("v", "The speed.")])).unwrap();
+    look(cx);
+    assert!(find(cx, "walk-edit-refused").is_none(), "it checks again");
+    assert_eq!((at(cx), walk_stops(&view, cx).len()), (Some(1), 3));
+    assert!(marked(cx).is_empty(), "this edit did not touch it");
+
+    // The draft gone, the published walk is what is open.
+    std::fs::remove_file(&draft).unwrap();
+    look(cx);
+    assert_eq!(walk_stops(&view, cx).len(), 2);
+    assert!(!walk_stops(&view, cx)[0].prose.contains("and faster"));
+    let _ = std::fs::remove_dir_all(&bridge);
+}
+
 /// **A walk-through in the window** (Doug, 2026-12-17: the report's narration, in GPUI).
 /// A walk that reads the run starts one; once it ends the walk is checked against it; ▶
 /// opens a plot stop with only its curves over its window, then a stop in a stage's tree;

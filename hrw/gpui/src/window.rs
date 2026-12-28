@@ -364,6 +364,7 @@ impl HrwWindow {
         .detach();
         this.warm_debugger(cx);
         this.watch_requests(cx);
+        this.watch_walk_file(cx);
         if let Some(path) = first {
             this.open(Asked::File(path), cx);
         }

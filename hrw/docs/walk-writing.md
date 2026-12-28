@@ -485,13 +485,22 @@ Most questions are not for the walk at all, and a walk is not a record of everyt
 
 **When he asks**, the answering session revises the walk itself, in the conversation:
 
+**The window shows the revision as it is made** (Doug, 2026-12-27; `gpui/src/window/walk/draft.rs`),
+so a walk is iterated as a document is: he reads a stop, asks for a change here, and the stop
+redraws where he is reading, with a bar beside what the edit wrote. **Edit a copy of the
+published walk named `draft.json` in the job folder** (`walk_writer::DRAFT`); an open walk
+follows it within a second, no build. An edit that does not check is not shown, and the panel says
+why: after each edit read `app.walk.draft` in `.hrw-bridge/diagnostics/session.json` (`problem`,
+`changed`). **Edit only when he asks for a change; a question is answered in the chat.** Publish
+only when he says so: `revise_walk` takes the draft up and removes it. To drop a draft, delete it.
+
 1. **Find the walk's job folder**: `.hrw-bridge/walks/written/<walk>/`, named as the walk's
    folder in `hrw/walks/` is (the hook's `walk open:` line gives the walk's file). It holds the
    `report.json` the walk is checked against. When it is not on this machine, or is older than
    the Rumoca it describes, make it afresh: `cargo run -p hrw --example prepare_walk --
    <Model.mo>` for a run's walk (it puts the published walk back beside the new report), or
    *Write it again* in the window.
-2. **Edit `walk.json` there**, under every rule above. Fold in what he asked for, from the
+2. **Edit `draft.json` there** (first a copy of the published `walk.json`), under every rule above. Fold in what he asked for, from the
    answers **as they stand after the exchange**: his corrections, the settled result. An answer
    becomes the walk's prose, not a quotation of the chat: places that resolve, marks read from
    the run, stories that cite their sources. Put each in the stop it belongs to, or a stop added

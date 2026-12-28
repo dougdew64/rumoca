@@ -17,7 +17,7 @@ use crate::theme;
 pub const NOTE_AREA: &str = "note";
 
 /// Text with its styles, and the parts of it that are links.
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Rich {
     pub text: String,
     styles: Vec<(Range<usize>, Style)>,
@@ -32,7 +32,7 @@ struct Style {
     link: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Block {
     /// 1 is the largest.
     Heading(usize, Rich),
@@ -184,6 +184,22 @@ pub struct Note {
     /// As tall as its text, in something that scrolls for it; otherwise it fills the
     /// space it is given and scrolls itself.
     fitted: bool,
+    /// The blocks drawn with a bar beside them, as new ([`Note::marked_against`]).
+    changed: Vec<usize>,
+}
+
+/// **The bar beside what an edit changed**, drawn in the margin so the text does not move.
+pub fn changed_bar(whole: gpui::Div) -> gpui::Div {
+    whole.relative().child(
+        div()
+            .debug_selector(|| "changed".into())
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(px(-8.0))
+            .w(px(3.0))
+            .bg(rgb(theme::CODE)),
+    )
 }
 
 impl Note {
@@ -193,7 +209,23 @@ impl Note {
             area: Area::new(NOTE_AREA),
             area_name: NOTE_AREA,
             fitted: false,
+            changed: Vec::new(),
         }
+    }
+
+    /// The same note, with a bar beside every block that is not among `earlier`: what an
+    /// edit wrote. A rule says nothing, so it is never marked.
+    #[must_use]
+    pub fn marked_against(mut self, earlier: &[Block]) -> Self {
+        self.changed = (0..self.blocks.len())
+            .filter(|&i| self.blocks[i] != Block::Rule && !earlier.contains(&self.blocks[i]))
+            .collect();
+        self
+    }
+
+    /// The blocks marked as changed, for tests.
+    pub fn changed(&self) -> &[usize] {
+        &self.changed
     }
 
     /// The same note, selecting in an area of its own (`area_name`).
@@ -354,7 +386,12 @@ impl Style {
 impl Render for Note {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.area = Area::new(self.area_name);
-        let blocks: Vec<_> = (0..self.blocks.len()).map(|i| self.block(i, cx)).collect();
+        let blocks: Vec<_> = (0..self.blocks.len())
+            .map(|i| {
+                self.block(i, cx)
+                    .when(self.changed.contains(&i), changed_bar)
+            })
+            .collect();
         let note = div().debug_selector(|| "note".into());
         let note = if self.fitted {
             note.w_full().py_1()

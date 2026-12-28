@@ -65,12 +65,18 @@ fn prepare() -> Result<String, String> {
     let earlier = std::fs::read(job.work_walk())
         .or_else(|_| std::fs::read(job.walk_file()))
         .ok();
+    // Preparing clears the folder, and a draft is work not kept anywhere else.
+    let draft = job.dir.join(hrw::walk_writer::DRAFT);
+    let drafted = std::fs::read(&draft).ok();
     let data = compiled.walk_job_data(Some(&source), &run);
     job.prepare(&data, Some(&source), t_end)?;
     if let Some(walk) = earlier {
         for name in ["walk.json", "walk.previous.json"] {
             std::fs::write(job.dir.join(name), &walk).map_err(|e| format!("keep {name}: {e}"))?;
         }
+    }
+    if let Some(walk) = drafted {
+        std::fs::write(&draft, walk).map_err(|e| format!("keep the draft: {e}"))?;
     }
     Ok(format!("prepared {}", job.dir.display()))
 }

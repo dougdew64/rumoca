@@ -8469,3 +8469,22 @@ for the Night.mo model … include helpful graphics and text which supports thos
 - **Found on the way**: in the soviet copy the run's greatest power is on the same sample as the
   event where `rho >= beta` turns false, which the point-kinetics equation explains.
 - `prepare_walk` makes a run walk's job folder without the window, and walk marks gain `count`.
+
+## 2026-12-27 — An open walk redraws from a draft
+
+Doug asks about a walk by exporting a report, because the report is beside the chat. Out of that
+came the mode he likes best, a document in a VS Code tab that he reads, selects in and asks to have
+improved, with no build between versions. A walk is data, so it can be read and improved the same
+way, in the window.
+
+- **The window follows `draft.json` in the walk's job folder** (`walk_writer::DRAFT`,
+  `gpui/src/window/walk/draft.rs`). It has a name of its own because the folder's `walk.json` stays
+  after publishing and can be older than the committed walk.
+- **An edit is checked before it is shown**; one that fails leaves the last good version up, with
+  the reason. The reader's stop, scroll, film and plots stay unless the edit changed them.
+- **What the last edit wrote is marked by paragraph**, compared with every paragraph the walk had,
+  so inserting or moving a stop marks only what is new.
+- **The published walk changes only through `revise_walk`**, which takes the draft up, reviews it
+  and removes it. *Write it again* refuses while a draft exists, since writing clears the folder.
+- **This is the first of two pieces.** The second, a chat in the window that is a view of the
+  same conversation, needs Doug's ruling on charter Decision 19 and is not begun.

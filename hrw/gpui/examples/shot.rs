@@ -10,7 +10,9 @@
 //! larger text. `all` in place of the tabs draws every
 //! sub-tab the model has. `WALK=<walk.json>` draws a walk-through's question and each of
 //! its stops (`walk-0.png`, `walk-1.png`, …), running the model first if the walk reads a run.
-//! `FILM=6` beside it also draws six frames of each stop's film (`walk-1-frame-88.png`).
+//! `DRAFT=<draft.json>` beside it takes in that draft of the walk, as the open window does,
+//! with what the draft changed marked. `FILM=6` beside it also draws six frames of each
+//! stop's film (`walk-1-frame-88.png`).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -104,6 +106,22 @@ fn pictures() {
                 w.hear_last(FromWorker::Simulated { path, result }, cx);
             });
             cx.run_until_parked();
+        }
+        // The draft is copied to where this window looks for it: its bridge folder is not
+        // the live window's.
+        if let Some(draft) = std::env::var_os("DRAFT") {
+            let bridge = std::path::Path::new(hrw::bridge::BRIDGE_DIR);
+            let to = hrw::walk_writer::draft_file(bridge, std::path::Path::new(&walk))
+                .expect("the walk is in a folder");
+            std::fs::create_dir_all(to.parent().expect("a folder")).expect("the folder");
+            std::fs::copy(&draft, &to).expect("the draft is copied");
+            let _ = window.update(&mut cx, |w, _, cx| w.watch_walk_file(cx));
+            // An edit is taken in once two looks at the file agree.
+            for _ in 0..3 {
+                cx.advance_clock(std::time::Duration::from_millis(300));
+                cx.run_until_parked();
+            }
+            std::fs::remove_file(&to).expect("the copy is removed");
         }
         let stops = window
             .update(&mut cx, |w, _, _| match w.walk_state() {

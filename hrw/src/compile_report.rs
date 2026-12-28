@@ -1853,6 +1853,16 @@ pub struct CheckedPlot {
 }
 
 impl CheckedStop {
+    /// Whether two stops open the same place, whatever they say about it: a walk whose
+    /// prose alone was edited need not move the reader's stages or plots.
+    pub fn same_place(&self, other: &Self) -> bool {
+        self.stage == other.stage
+            && self.path == other.path
+            && self.tree == other.tree
+            && self.file == other.file
+            && self.plot == other.plot
+    }
+
     /// Where the stop is, in a line: `Simulation: low.n, low.a, t = 72.1 to 120`,
     /// `Flatten: the tree > R.p`, `DAE: storage > variables > 0`.
     pub fn place(&self) -> String {

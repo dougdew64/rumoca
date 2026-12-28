@@ -453,7 +453,9 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > rest of the cleanup is done too**: CLAUDE.md's rules keep each rule and its scope, and their old
 > text is verbatim in `DECISIONS.md`, 2026-12-23 night. **HCF integration slices 1–3 are done**
 > (HCF's `hrw-project.toml`, `src/project.rs`; `DECISIONS.md`, 2026-12-23 night); **walks are committed in
-> `hrw/walks/`, and improved from the conversation only when Doug asks** (`DECISIONS.md`, 2026-12-24).
+> `hrw/walks/`, and improved from the conversation only when Doug asks** (`DECISIONS.md`, 2026-12-24),
+> **in a `draft.json` the open window redraws from** (2026-12-27; `docs/walk-writing.md`,
+> *Improving a walk from the conversation*).
 >
 > **NOW (2026-12-24): DOUG IS LEARNING PARSE, AND PARSE ONLY, BEFORE ANY OTHER STAGE** (his choice).
 > Built that day: Parse's Summary as a table and a past-tense narrative (`src/parse_view.rs`, template

@@ -1013,12 +1013,42 @@ pub fn write(job: &Job, writer: &Writer, checker: &Path) -> Result<PathBuf, Stri
     job.publish()
 }
 
+/// **A walk's draft**, in its job folder beside `walk.json`: the walk as it is being improved
+/// from the conversation (Doug, 2026-12-27). The window shows it in place of the published
+/// walk for as long as it exists ([`live_file`]), and [`review_and_publish`] takes it up.
+/// Named apart from `walk.json`, which stays in the folder after publishing and may be older
+/// than the committed walk: only a file made to be a draft is ever shown as one.
+pub const DRAFT: &str = "draft.json";
+
+/// Where the draft of the walk in `walk_file` is or would be: the job folder has the name of
+/// the walk's own folder, whether that is the committed one or the job folder itself.
+pub fn draft_file(bridge: &Path, walk_file: &Path) -> Option<PathBuf> {
+    let name = walk_file.parent()?.file_name()?;
+    Some(bridge.join("walks/written").join(name).join(DRAFT))
+}
+
+/// **The file that says what an open walk is now**: its draft while there is one, or else
+/// the file it was opened from.
+pub fn live_file(bridge: &Path, walk_file: &Path) -> PathBuf {
+    draft_file(bridge, walk_file)
+        .filter(|draft| draft.is_file())
+        .unwrap_or_else(|| walk_file.to_path_buf())
+}
+
 /// **Review and publish a walk revised from the conversation** (Doug, 2026-12-24): the job
 /// folder's `walk.json` was edited by the answering session, after Doug asked for his
 /// questions and their answers to improve it. The previous version is kept as the draft,
 /// the review pass rereads every sentence against `report.json` as for any written walk, the
 /// check runs, and the walk is published. `done.json` is written only when both passed.
+///
+/// With a [`DRAFT`] in the folder, that is the revised walk: it becomes `walk.json` first,
+/// and is removed once the walk is published, so the window goes back to the published walk.
+/// When anything fails, it stays.
 pub fn review_and_publish(job: &Job, writer: &Writer, checker: &Path) -> Result<PathBuf, String> {
+    let live = job.dir.join(DRAFT);
+    if live.is_file() {
+        std::fs::copy(&live, job.work_walk()).map_err(|e| format!("take up the draft: {e}"))?;
+    }
     check_dir(&job.dir).map_err(|problem| format!("the revised walk does not check: {problem}"))?;
     let draft = job.dir.join("walk.draft.json");
     std::fs::copy(job.work_walk(), &draft).map_err(|e| format!("keep the draft: {e}"))?;
@@ -1027,7 +1057,11 @@ pub fn review_and_publish(job: &Job, writer: &Writer, checker: &Path) -> Result<
     let done = serde_json::json!({ "reviewed": true });
     std::fs::write(job.dir.join("done.json"), done.to_string())
         .map_err(|e| format!("write done.json: {e}"))?;
-    job.publish()
+    let published = job.publish()?;
+    if live.is_file() {
+        std::fs::remove_file(&live).map_err(|e| format!("remove the published draft: {e}"))?;
+    }
+    Ok(published)
 }
 
 impl Job {
@@ -1837,6 +1871,19 @@ mod tests {
         );
         assert_eq!(read_walk(&job.walk_file()).unwrap().title, "Revised");
         assert!(job.dir.join("review.log").is_file() && job.done());
+        // Revised as a draft: the live walk while it is there, kept when it is refused, and
+        // gone once it is the published one.
+        let draft = job.dir.join(DRAFT);
+        assert_eq!(live_file(&bridge, &job.walk_file()), job.walk_file());
+        std::fs::write(&draft, walk_at("nowhere", "Drafted")).unwrap();
+        assert_eq!(live_file(&bridge, &job.walk_file()), draft);
+        assert!(review_and_publish(&job, &writer, Path::new("/bin/true")).is_err());
+        assert!(draft.is_file(), "a refused draft is kept");
+        assert_eq!(read_walk(&job.walk_file()).unwrap().title, "Revised");
+        std::fs::write(&draft, walk_at("x", "Drafted")).unwrap();
+        review_and_publish(&job, &writer, Path::new("/bin/true")).unwrap();
+        assert_eq!(read_walk(&job.walk_file()).unwrap().title, "Drafted");
+        assert_eq!(live_file(&bridge, &job.walk_file()), job.walk_file());
         let _ = std::fs::remove_dir_all(&bridge);
     }
 

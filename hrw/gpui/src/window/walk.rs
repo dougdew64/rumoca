@@ -23,6 +23,8 @@ use hrw::compile_report::{
 };
 use links::Then;
 
+mod draft;
+
 /// The selection areas of a walk's text, one per section, so a drag in one section selects
 /// nothing in another (`markdown::Note::named`).
 const WALK_SYSTEM_AREA: &str = "walk-system";
@@ -81,6 +83,8 @@ pub(super) struct Walking {
     recording: Option<Result<hrw::cosim::Recording, String>>,
     /// The kept run is the one on screen.
     recording_shown: bool,
+    /// Where it stands with its file, which may be edited while it is open.
+    draft: draft::Draft,
 }
 
 /// Where a walk's check stands.
@@ -149,6 +153,7 @@ impl HrwWindow {
         let recording = hrw::walk_writer::written_recording(&file)
             .map(|read| read.and_then(|value| hrw::cosim::read_recording(&value)));
         self.walking = Some(Walking {
+            draft: draft::Draft::opened(&file),
             file,
             walk,
             label,
@@ -563,6 +568,7 @@ impl HrwWindow {
             "stops": walking.stops().len(),
             "stop": walking.at.map(|i| i + 1),
             "place": stop.map(CheckedStop::place),
+            "draft": walking.draft.snapshot(),
         })
     }
 
@@ -844,7 +850,8 @@ impl HrwWindow {
         // selects nothing in another.
         let note = |text: Option<String>, area: &'static str, cx: &mut Context<Self>| {
             text.map(|text| {
-                let note = cx.new(|_| Note::new(&text).fitted().named(area));
+                let note = walking.draft.mark(Note::new(&text).fitted().named(area));
+                let note = cx.new(|_| note);
                 cx.subscribe(&note, |this, _, LinkClicked(target), cx| {
                     this.follow_note_link(target, cx);
                 })
@@ -1116,11 +1123,19 @@ impl HrwWindow {
             )
             .children(walking.prose.clone())
             // A diagram drawn from the compile's data, under the text it illustrates.
-            .children(
-                stop.and_then(|stop| stop.diagram.as_ref())
-                    .map(crate::views::diagram::draw),
+            // The run's figure or film is beneath it.
+            .child(
+                div()
+                    .when(
+                        stop.is_some_and(|stop| walking.draft.picture_changed(stop)),
+                        crate::markdown::changed_bar,
+                    )
+                    .children(
+                        stop.and_then(|stop| stop.diagram.as_ref())
+                            .map(crate::views::diagram::draw),
+                    )
+                    .children(walking.film.clone()),
             )
-            .children(walking.film.clone())
             .children(why);
         Some(
             div()
@@ -1152,6 +1167,22 @@ impl HrwWindow {
                         .text_color(rgb(theme::CODE))
                         .child(format!("\u{26a0} {warning}"))
                 }))
+                // A draft says it is one, and an edit that did not check says why it is not
+                // what is on screen (`draft`).
+                .children(walking.draft.line().map(|line| {
+                    div()
+                        .debug_selector(|| "walk-draft".into())
+                        .mb_2()
+                        .text_size(theme::size(13.0))
+                        .text_color(rgb(theme::CODE))
+                        .child(line)
+                }))
+                .children(walking.draft.problem().map(|problem| {
+                    Area::new("walk-edit")
+                        .words(problem, cx)
+                        .debug_selector(|| "walk-edit-refused".into())
+                        .text_color(rgb(theme::ERROR))
+                }))
                 .child(
                     // The prose scrolls inside the panel when it is longer than the room.
                     div()
@@ -1161,6 +1192,10 @@ impl HrwWindow {
                         .min_h_0()
                         .overflow_y_scroll()
                         .track_scroll(&walking.scroll)
+                        // Out into the panel's margin and back: what scrolls is cut off at
+                        // its box, and the bar beside an edit is drawn in the margin.
+                        .ml(px(-10.0))
+                        .pl(px(10.0))
                         // The sections one above the other, with room between them.
                         .flex()
                         .flex_col()

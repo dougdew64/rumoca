@@ -634,6 +634,25 @@ fn report_walk_and_plots(out: &mut Vec<String>, app: &Value) {
                 text(&walk["file"])
             ),
         );
+        let draft = &walk["draft"];
+        if present(&draft["file"]) {
+            say(
+                out,
+                format!(
+                    "that walk is shown from its DRAFT, not published: {}",
+                    text(&draft["file"])
+                ),
+            );
+        }
+        if present(&draft["problem"]) {
+            say(
+                out,
+                format!(
+                    "the walk's last edit is NOT on screen: {}",
+                    text(&draft["problem"])
+                ),
+            );
+        }
     }
     let sim = &app["simulation"];
     let shown: Vec<String> = sim["shown"]
@@ -1868,6 +1887,21 @@ mod tests {
             shown.contains("plots show: soviet_rise.P_MW, t = 40.100000 to 40.300000"),
             "{shown}"
         );
+        assert!(!shown.contains("DRAFT") && !shown.contains("last edit"));
+        // A walk shown from its draft, whose last edit did not check: both are said.
+        let mut drafted = walk.clone();
+        drafted["draft"] = serde_json::json!({
+            "file": "/b/draft.json", "problem": "stop 2: no node", "changed": [],
+        });
+        let shown = run(
+            "draft",
+            serde_json::json!({ "model": "Night", "context": { "seq": 0 }, "walk": drafted }),
+        );
+        assert!(
+            shown.contains("DRAFT, not published: /b/draft.json"),
+            "{shown}"
+        );
+        assert!(shown.contains("NOT on screen: stop 2: no node"), "{shown}");
         // Before the first stop, and on another tab: no plot line.
         let mut before = walk.clone();
         before["stop"] = Value::Null;

@@ -451,6 +451,15 @@ impl HrwWindow {
         checker: PathBuf,
         cx: &mut Context<Self>,
     ) {
+        // Writing clears the job folder, and a draft is work kept nowhere else.
+        if job.dir.join(walk_writer::DRAFT).is_file() {
+            self.notice = Some(
+                "Not written: this walk has a draft that is not published. Ask Claude in the \
+                 chat to publish it or drop it first"
+                    .to_owned(),
+            );
+            return;
+        }
         self.walks_writing.push(job.key.clone());
         let result: Arc<Mutex<Option<Result<PathBuf, String>>>> = Arc::new(Mutex::new(None));
         let slot = result.clone();
