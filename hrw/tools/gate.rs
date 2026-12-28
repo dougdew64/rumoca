@@ -1,7 +1,7 @@
 //! **Run the pre-commit sequence in the one order that works.**
 //!
 //! ```text
-//! cargo run -p hrw --example gate            # decides DOCS, FAST or FULL from the diff
+//! cargo run -p hrw --example gate            # decides DOCS, CONTENT, FAST or FULL
 //! cargo run -p hrw --example gate -- --full  # force the full suite
 //! cargo run -p hrw --example gate -- --fast  # force the cheap suite
 //! ```
@@ -14,6 +14,12 @@
 //! more than many code changes, which Doug ruled out. The doc checkers still run, **with the
 //! next code change's gate**,
 //! and anything they find is fixed then, in a batch. `--full` still forces everything.
+//!
+//! # CONTENT runs the content's own checks (Doug, 2026-12-28)
+//!
+//! Committed walks and the list of verified readings are read while HRW runs, never compiled
+//! in, so a diff of those (documents beside them or not) runs `gate_policy::CONTENT_CHECKS`
+//! and stops.
 //!
 //! # Why this exists, measured rather than assumed
 //!
@@ -207,11 +213,13 @@ fn main() {
     // property of the diff and never of a flag.
     let docs_only = hrw::gate_policy::is_docs_only(refs.iter().copied());
 
+    let content_only = hrw::gate_policy::is_content_only(refs.iter().copied());
+
     // `hrw.exe` is the page writer now (`hrw --report`), which the bridge
     // extension runs for a moment per report; HRW's window is `hrw-gpui.exe`, checked
     // below, where the steps that relink it are chosen. Both stay checked: `clippy hrw`
     // relinks `hrw.exe`, and a report being written holds it while it runs.
-    if !docs_only {
+    if !docs_only && (!content_only || forced_full) {
         let exe = repo.join("target").join("debug").join("hrw.exe");
         refuse_if_locked(&exe, "hrw.exe", "HRW writing a page");
     }
@@ -234,7 +242,10 @@ fn main() {
     // labs were deleted on 2026-12-23). Every
     // step skipped here either reads only the Rust source, which a docs-only diff
     // cannot change, or is a test the next code gate runs anyway.
-    let light = docs_only && !full;
+    //
+    // CONTENT is light too, but for its own checks, which build the library's tests and
+    // neither binary.
+    let light = (docs_only || content_only) && !full;
 
     // **HRW's window is a binary of its own workspace** (`hrw/gpui`), and the window
     // steps below relink it: `clippy --all-targets` and `cargo test`, whose integration
@@ -288,7 +299,7 @@ fn main() {
     // gate run with HRW open, which is the whole point of the DOCS verdict; the
     // document checkers that actually read the changed files live in `--lib` and still
     // run below.
-    if !docs_only {
+    if !(docs_only || light) {
         steps.push(step(
             "clippy hrw",
             &["clippy", "-p", "hrw", "--all-targets"],
@@ -330,7 +341,17 @@ fn main() {
     // checks that verify its tables against a compile. Retired with the cost rules —
     // a lab edit is a DOCS edit, and those checks run with the next FULL gate.
     if light {
-        // No test suite: the doc checkers run with the next code change's gate.
+        // No test suite: the doc checkers run with the next code change's gate. Content has
+        // its own checks.
+        if content_only {
+            let mut args = vec!["test", "-p", "hrw", "--lib", "--", "--test-threads=1"];
+            args.extend(hrw::gate_policy::CONTENT_CHECKS);
+            steps.push(step(
+                "content checks",
+                &args,
+                "HRW refuses a walk or a list of readings that breaks its rules",
+            ));
+        }
     } else if full {
         steps.push(step(
             "gate (full)",
@@ -398,6 +419,8 @@ fn main() {
             // reader: DOCS leaves `hrw.exe` and `hrw-gpui.exe` alone, so it is the one
             // verdict that runs with HRW open.
             "DOCS \u{2014} no tests; the doc checkers run with the next code change"
+        } else if content_only && light {
+            "CONTENT \u{2014} the walks' and readings' own checks"
         } else {
             "FAST"
         },

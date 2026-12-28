@@ -8584,3 +8584,12 @@ increase?'"* (`ideas.md` #90.)
   that correcting the link needed a rebuild. A link is content, so a correction now shows the next
   time a walk is opened. A walk may still cite only the list, and a missing or malformed list
   refuses the walk and says why. The PID reading is now the second edition's Chapter 11.
+
+- **2026-12-28: Doug tries a change before the gate, one gate covers a batch, and a build in his
+  learning loop is a defect** (`CLAUDE.md`, cost rules 6 to 8). Four small fixes that day had each
+  waited for a full gate of 8 to 11 minutes before reaching his window. He accepted the cost: a
+  fault the closest tests miss shows up later, at the gate. A change to the facts HRW shows about
+  Rumoca is still gated first.
+- **2026-12-28: a commit of walks or readings alone runs only their own checks** (the gate's
+  CONTENT verdict, `gate_policy::is_content_only`). Correcting a link in the list of readings
+  counted as code, because the file sits in `hrw/src/`.

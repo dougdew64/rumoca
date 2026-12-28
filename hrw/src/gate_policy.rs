@@ -29,11 +29,50 @@
 /// rather than dropped, because the safe verdict is the costly one.
 pub fn needs_full_gate<'a>(changed: impl IntoIterator<Item = &'a str>) -> bool {
     changed.into_iter().any(|p| {
-        p.starts_with("hrw/src/")
-            || p.starts_with("hrw/tools/")
-            || p.starts_with("crates/")
-            || p.ends_with("Cargo.toml")
+        !is_checked_content(p)
+            && (p.starts_with("hrw/src/")
+                || p.starts_with("hrw/tools/")
+                || p.starts_with("crates/")
+                || p.ends_with("Cargo.toml"))
     })
+}
+
+/// The list of verified readings (`prerequisites.rs`), content that sits beside the code
+/// that reads it.
+const READINGS: &str = "hrw/src/prerequisites.json";
+
+/// The tests that check HRW's content, by name: what a [`is_content_only`] change runs.
+/// `every_content_check_exists` fails if one is renamed, since a filter that matches
+/// nothing passes.
+pub const CONTENT_CHECKS: [&str; 3] = [
+    "the_list_of_readings_is_whole",
+    "every_committed_walk_is_whole_and_reads",
+    "a_committed_co_simulation_walk_is_found_from_its_kept_run",
+];
+
+/// Is this a file HRW **reads while it runs and never compiles in**, with a check of its
+/// own: the committed walks and the list of verified readings?
+fn is_checked_content(path: &str) -> bool {
+    path == READINGS || path.starts_with("hrw/walks/")
+}
+
+/// Is this change **content**: walks or readings, with or without documents beside them?
+///
+/// Doug, 2026-12-28, on learning that a corrected web link ran the full gate: *"Friction,
+/// such as waiting for builds, greatly reduces the educational effectiveness of this
+/// project … We must do what we can to eliminate unnecessary full gate runs."* Such a
+/// change cannot alter the build, so it runs [`CONTENT_CHECKS`] and nothing else. One path
+/// of any other kind takes the verdict that path needs, as in [`is_docs_only`].
+pub fn is_content_only<'a>(changed: impl IntoIterator<Item = &'a str>) -> bool {
+    let mut any = false;
+    for p in changed {
+        if is_checked_content(p) {
+            any = true;
+        } else if !is_docs_only([p]) {
+            return false;
+        }
+    }
+    any
 }
 
 /// Does a change touch the path that decides **what HRW reports Rumoca did**?
@@ -155,6 +194,50 @@ mod tests {
         ]));
         assert!(needs_full_gate(["hrw/Cargo.toml"]));
         assert!(needs_full_gate(["Cargo.toml"]));
+    }
+
+    /// **A walk or a corrected reading runs its own checks, and nothing beside it is let
+    /// through with it** (Doug, 2026-12-28).
+    #[test]
+    fn content_runs_its_own_checks_and_shelters_nothing_else() {
+        let walk = "hrw/walks/plain/TankLevel/TankLevel-cosim-1/walk.json";
+        for change in [
+            vec![READINGS],
+            vec![walk],
+            vec![READINGS, walk, "hrw/DECISIONS.md"],
+        ] {
+            assert!(is_content_only(change.iter().copied()), "{change:?}");
+            assert!(!needs_full_gate(change.iter().copied()), "{change:?}");
+            assert!(!is_docs_only(change.iter().copied()), "{change:?}");
+        }
+        for code in [
+            "hrw/src/prerequisites.rs",
+            "hrw/src/field_help.json",
+            "crates/rumoca-sim/src/lib.rs",
+            "hrw/Cargo.toml",
+        ] {
+            assert!(!is_content_only([READINGS, code]), "{code}");
+            assert!(needs_full_gate([READINGS, code]), "{code}");
+        }
+        assert!(!is_content_only([walk, "hrw/gpui/src/window.rs"]));
+        // Documents alone are the docs verdict, and nothing changed is neither.
+        assert!(!is_content_only(["hrw/DECISIONS.md"]));
+        assert!(!is_content_only([]));
+    }
+
+    /// Each content check is a test that exists: `cargo test` with a filter that matches
+    /// nothing is green, so a renamed check would leave content unchecked in silence.
+    #[test]
+    fn every_content_check_exists() {
+        let sources = [
+            include_str!("prerequisites.rs"),
+            include_str!("walk_writer.rs"),
+            include_str!("cosim.rs"),
+        ];
+        for name in CONTENT_CHECKS {
+            let test = format!("#[test]\n    fn {name}()");
+            assert!(sources.iter().any(|s| s.contains(&test)), "no test {name}");
+        }
     }
 
     /// Docs, labs and notebooks are the fast case — the one the rule exists to make

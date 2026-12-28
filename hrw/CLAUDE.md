@@ -621,13 +621,27 @@ diagnostic tells for a hung or slept run. **Follow it step by step rather than f
 >    teach Doug something false, or broke code — or when Doug asks. Not for every observation.
 > 5. **Commit messages are short**: what changed and why, in a few lines.
 >
+> **THREE MORE — Doug, 2026-12-28**: *"Friction, such as waiting for builds, greatly reduces the
+> educational effectiveness of this project … I learn best by iterating in quick fashion with you
+> in this conversation."*
+>
+> 6. **Doug tries a change BEFORE the gate, not after it.** Make the change, run the tests closest
+>    to it, build his window, tell him to restart HRW. **Except a change to the facts HRW shows
+>    about Rumoca**, which gets the full gate before he relies on it (Decision 7).
+> 7. **One gate per batch.** Run it once, in the background, when a group of changes is settled,
+>    just before committing them; never once per small fix.
+> 8. **A build in his learning loop is a defect.** Questions, walk drafts, readings, models and
+>    controller experiments need no HRW rebuild and no gate. Content is read while HRW runs, never
+>    compiled in; when something breaks this, tell him and propose the fix.
+>
 > *Code changes keep their bar*: tests, comments and the FULL gate when `src/`, `tools/` or
-> `crates/` change. The point is that prose and conversation stopped paying it.
+> `crates/` change, before the commit. The point is that he does not wait for it.
 
 - **The gate is green before every commit that touches code**, via the runner:
-  `cargo run -p hrw --example gate`. It decides DOCS, FAST or FULL from the working tree;
-  `gate_policy` is the rule and has tests. **A DOCS diff — only `.md`/`.txt` under `hrw/` — runs
-  no tests and no clippy (cost rule 2), so HRW may stay open.** Every other verdict also gates
+  `cargo run -p hrw --example gate`. It decides DOCS, CONTENT, FAST or FULL from the working
+  tree; `gate_policy` is the rule and has tests. **CONTENT (committed walks, the list of readings)
+  runs only their own checks.** **A DOCS diff — only `.md`/`.txt` under `hrw/` — runs
+  no tests and no clippy (cost rule 2), so HRW may stay open.** FAST and FULL also gate
   the window (`hrw/gpui`: fmt, clippy, its tests); the step list in `tools/gate.rs` is the one
   home, and `docs/running-things.md` (*Match the gate to the change*) says what it cannot.
 - **ITERATING AND GATING ARE DIFFERENT ACTS.** Filter while editing; gate once, before the commit.

@@ -183,15 +183,15 @@ to restate the rule was retired 2026-08-31)*.
 cargo run -p hrw --example gate
 ```
 
-**It reads the working tree and picks DOCS, FAST or FULL** (a LAB verdict existed until
-2026-11-08). The rule itself is `gate_policy::is_docs_only` and `needs_full_gate`, each with a
-test; the runner adds the generators and `fmt`/`clippy` for any touched Rumoca crate. `--fast` /
+**It reads the working tree and picks DOCS, CONTENT, FAST or FULL** (a LAB verdict existed until
+2026-11-08). The rule itself is `gate_policy::is_docs_only`, `is_content_only` and
+`needs_full_gate`, each with a test; the runner adds the generators and `fmt`/`clippy` for any touched Rumoca crate. `--fast` /
 `--full` override.
 
 **What it runs is its own step list** (`tools/gate.rs`, printed at the start of every run),
 and that list is the one home for it; what follows is only what the list cannot say.
 
-- **HRW's window is gated too.** On every verdict but DOCS the runner ends with three steps run
+- **HRW's window is gated too.** On FAST and FULL the runner ends with three steps run
   in `hrw/gpui` (its own workspace, on stable Rust): `cargo fmt`, `cargo clippy --all-targets`
   and `cargo test` — the window's tests, `gpui/tests/window.rs` and `gpui/tests/same_compiler.rs`.
   They are last because the window's first build on a machine takes several minutes.
@@ -200,7 +200,7 @@ and that list is the one home for it; what follows is only what the list cannot 
   DOCS run left the binary byte-identical. Doug had to close HRW twice in one session to commit
   prose, and cited that cost as a reason to keep lectures out of the repository — the cost was
   this, not the repository.
-- **Any other verdict, on Windows, refuses to start while the window holds `hrw-gpui.exe`** (or
+- **FAST and FULL, on Windows, refuse to start while the window holds `hrw-gpui.exe`** (or
   something holds `hrw.exe`); see above.
 
 **And since 2026-11-08 a DOCS run runs no tests at all**, and since the labs went
