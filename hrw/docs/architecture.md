@@ -238,13 +238,13 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**92 modules, 96,984 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**92 modules, 97,098 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,726 |
 | `worker.rs` | 8,099 |
-| `compile_report.rs` | 7,346 |
+| `compile_report.rs` | 7,353 |
 | `bridge.rs` | 5,346 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
@@ -312,6 +312,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `colors.rs` | 365 |
 | `gate_policy.rs` | 344 |
 | `error_blocks.rs` | 343 |
+| `prerequisites.rs` | 336 |
 | `equation_sheet_view.rs` | 332 |
 | `machine_policy.rs` | 311 |
 | `equation_text.rs` | 301 |
@@ -321,7 +322,6 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `source_summary.rs` | 259 |
 | `matching_ledger.rs` | 239 |
 | `test_support.rs` | 233 |
-| `prerequisites.rs` | 229 |
 | `worker/test_msl.rs` | 221 |
 | `timing.rs` | 200 |
 | `report_source.rs` | 192 |
@@ -334,5 +334,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **96,984** |
+| **total** | **97,098** |
 <!-- END GENERATED module-sizes -->

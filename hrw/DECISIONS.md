@@ -8578,3 +8578,9 @@ increase?'"* (`ideas.md` #90.)
 - **2026-12-28: a walk's arrows visit its opening page**, between the last stop and the first, in
   the window and on the report page. They went round the stops only, so *Before you start* could
   not be reached again without reopening the walk, and Doug reported it.
+
+- **2026-12-28: HRW reads its list of verified readings from the repository, and no longer compiles
+  it in** (`prerequisites.rs`). Doug found a newer edition of *Feedback Systems* and was surprised
+  that correcting the link needed a rebuild. A link is content, so a correction now shows the next
+  time a walk is opened. A walk may still cite only the list, and a missing or malformed list
+  refuses the walk and says why. The PID reading is now the second edition's Chapter 11.

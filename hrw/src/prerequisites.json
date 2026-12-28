@@ -99,9 +99,9 @@
     "id": "feedback-systems-pid",
     "title": "Feedback Systems: An Introduction for Scientists and Engineers",
     "author": "Karl J. Åström and Richard M. Murray",
-    "part": "Chapter 10, PID Control (first edition, the authors' companion site)",
-    "url": "https://www.cds.caltech.edu/~murray/amwiki/PID_Control.html",
-    "verified": "2026-12-24"
+    "part": "Chapter 11, PID Control (second edition, the authors' site)",
+    "url": "https://fbswiki.org/wiki/index.php/PID_Control",
+    "verified": "2026-12-28"
   },
   {
     "id": "heath-bdf",

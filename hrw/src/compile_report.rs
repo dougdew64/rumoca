@@ -1409,12 +1409,18 @@ pub struct Walk {
 impl Walk {
     /// **What the window shows before the first stop**: the question, then *Before you
     /// start* ([`crate::prerequisites`]), as one Markdown note. The page draws the same two
-    /// from `question_html` and `before_html`. A prerequisite that does not resolve is
-    /// left out here; the check has refused such a walk before it is drawn.
+    /// from `question_html` and `before_html`. The check refuses a walk whose prerequisites
+    /// do not resolve; since the list can change after the check, the block says what is
+    /// wrong rather than go missing.
     pub fn opening_markdown(&self) -> Option<String> {
-        let before = crate::prerequisites::resolve(&self.prerequisites)
-            .ok()
-            .and_then(|list| crate::prerequisites::to_markdown(&list));
+        let before = match crate::prerequisites::resolve(&self.prerequisites) {
+            Ok(list) => crate::prerequisites::to_markdown(&list),
+            Err(problems) => Some(format!(
+                "**{}**\n\n{}",
+                crate::prerequisites::HEADING,
+                problems.join("\n\n")
+            )),
+        };
         match (self.question.clone(), before) {
             (Some(question), Some(before)) => Some(format!("{question}\n\n{before}")),
             (question, None) => question,
@@ -1996,13 +2002,14 @@ fn walk_json(data: &serde_json::Value, walk: &Walk) -> Result<serde_json::Value,
         .into_iter()
         .map(|m| serde_json::json!({ "t": m.t, "label": m.label, "detail": m.detail() }))
         .collect();
+    // Checked with the stops above; looked up again here, so refused again if the list has
+    // changed since.
+    let before = crate::prerequisites::resolve(&walk.prerequisites)
+        .map_err(|problems| problems.join("\n"))?;
     Ok(serde_json::json!({
         "title": walk.title,
         "question_html": walk.question.as_deref().map(prose_html),
-        // Checked with the stops above, so it resolves here.
-        "before_html": crate::prerequisites::resolve(&walk.prerequisites)
-            .ok()
-            .and_then(|list| crate::prerequisites::to_html(&list)),
+        "before_html": crate::prerequisites::to_html(&before),
         "no_story": NO_STORY,
         "checked_note": WALK_CHECKED_NOTE,
         "warning": walk.warning,
