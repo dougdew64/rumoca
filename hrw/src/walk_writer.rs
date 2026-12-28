@@ -1068,7 +1068,12 @@ impl Job {
     /// **The job of an existing job folder**, read back from its `job.json`: its model,
     /// kind, key and model file. `bridge` is the bridge folder it is under, which says where
     /// its walk is published ([`walks_store`]).
+    ///
+    /// The folder is made absolute: a pass runs in `hrw/` and may write only in the folder its
+    /// permission rule names, so a relative one named nowhere, and a review's corrections were
+    /// refused (2026-12-27).
     pub fn from_dir(bridge: &Path, dir: &Path) -> Result<Self, String> {
+        let dir = &std::path::absolute(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let file = dir.join("job.json");
         let job: serde_json::Value = std::fs::read_to_string(&file)
             .map_err(|e| format!("read {}: {e}", file.display()))
@@ -1128,7 +1133,16 @@ fn run_pass(pass: Pass, job: &Job, writer: &Writer, checker: &Path) -> Result<()
         }
     };
     // Recorded whether or not the pass succeeded: a failed pass was paid for too.
-    record_usage(pass, &job.dir, &log_file);
+    let refused = record_usage(pass, &job.dir, &log_file);
+    if refused > 0 {
+        // Its walk checks, being the one it was given: only this says the pass did nothing.
+        return Err(format!(
+            "the {} pass was not allowed to make {refused} of its edits, so the walk is not \
+             what it meant to leave; its log: {}",
+            pass.name(),
+            log_file.display()
+        ));
+    }
     if !status.success() {
         return Err(format!(
             "the {} pass failed ({status}); its log: {}",
@@ -1154,16 +1168,30 @@ pub const USAGE_FILE: &str = "usage.json";
 /// (`total_cost_usd`), turns and time. The reply goes back into `<pass>.log`, as plain text,
 /// and the rest into the folder's [`USAGE_FILE`] under the pass's name, beside any other
 /// pass's. A log that is not that object (a stand-in writer, a crash) is left as it is.
-fn record_usage(pass: Pass, dir: &Path, log_file: &Path) {
+///
+/// Returns how many of the pass's edits were refused (`permission_denials`).
+fn record_usage(pass: Pass, dir: &Path, log_file: &Path) -> usize {
     let Ok(text) = std::fs::read_to_string(log_file) else {
-        return;
+        return 0;
     };
     let Ok(run) = serde_json::from_str::<serde_json::Value>(text.trim()) else {
-        return;
+        return 0;
     };
     if run["type"] != "result" {
-        return;
+        return 0;
     }
+    let refused = run["permission_denials"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|denied| {
+            let tool = denied["tool_name"].as_str().unwrap_or_default();
+            // Only the walk itself: a refused note or scratch file costs the walk nothing.
+            let file = denied["tool_input"]["file_path"].as_str();
+            matches!(tool, "Edit" | "Write" | "MultiEdit")
+                && file.is_some_and(|file| file.ends_with("walk.json"))
+        })
+        .count();
     if let Some(reply) = run["result"].as_str() {
         let _ = std::fs::write(log_file, format!("{reply}\n"));
     }
@@ -1192,6 +1220,7 @@ fn record_usage(pass: Pass, dir: &Path, log_file: &Path) {
         &file,
         serde_json::to_string_pretty(&all).unwrap_or_default(),
     );
+    refused
 }
 
 /// **What writing the walk in `dir` used**, in one sentence for the status line: tokens in
@@ -1871,6 +1900,21 @@ mod tests {
         );
         assert_eq!(read_walk(&job.walk_file()).unwrap().title, "Revised");
         assert!(job.dir.join("review.log").is_file() && job.done());
+        // A reviewer whose corrections were refused has not reviewed the walk, whatever it
+        // exits with, and the walk checks all the same: said, and nothing is published.
+        let blocked = bridge.join("blocked.sh");
+        std::fs::write(
+            &blocked,
+            "#!/bin/sh\necho '{\"type\":\"result\",\"result\":\"x\",\"permission_denials\":\
+             [{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"/j/walk.json\"}}]}'\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&blocked, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::write(job.work_walk(), walk_at("x", "Blocked")).unwrap();
+        let refused =
+            review_and_publish(&job, &Writer::Stand(blocked), Path::new("/bin/true")).unwrap_err();
+        assert!(refused.contains("not allowed to make 1"), "{refused}");
+        assert_eq!(read_walk(&job.walk_file()).unwrap().title, "Revised");
         // Revised as a draft: the live walk while it is there, kept when it is refused, and
         // gone once it is the published one.
         let draft = job.dir.join(DRAFT);

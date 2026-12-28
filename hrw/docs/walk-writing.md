@@ -115,6 +115,10 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
 - A stop is a **place**: a node of a stage's IR (`stage` + `path`), a whole stage (empty
   `path`), a node of Flatten's instance tree (`tree`), or the plots (`stage: "simulation"` with
   `plot`: which curves, over which window).
+- **Every pronoun must have one clear referent; where it does not, repeat the noun** (Doug,
+  2026-12-27, on *"In this reactor steam adds it"*). It holds for *it, its, they, that, this, one*
+  and *the two*, in stories, text, *Why* and captions. Look hardest at a sentence whose neighbour
+  was edited: a sentence put in between takes the referent away.
 - **Never type a number from the run.** Write `{{event(1):.4}}`, `{{max(v)}}`,
   `{{at(solver.order, event(1))}}`: the mark is read from the run when the walk is checked, so it
   cannot be wrong and cannot go stale.
@@ -465,6 +469,7 @@ A second Claude rereads the finished walk, **as a sceptic, not as its author**. 
 - **Is it reasoning?** Then the sentence must say so, and it must be sound. A claim about why
   Rumoca did something needs Rumoca's source behind it, or a hedge.
 - **Does each place show what the sentence says it shows?** Open the node in `report.json`.
+- **Is every pronoun's referent clear?** If a reader could take it two ways, write the noun.
 - **Is a word wrong?** "Rises" of a value that falls, "first" of one that is second, "always" of
   something seen three times.
 - **In a stage walk, does each claim about Rumoca's code match the code its link opens?**
