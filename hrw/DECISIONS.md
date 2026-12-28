@@ -8574,3 +8574,7 @@ increase?'"* (`ideas.md` #90.)
   controller run as two sessions in one VS Code window. `TANK_TIMEOUT_MS=0` keeps the controller
   waiting while the plant is stopped at a breakpoint; by default it gives up after 1 s, as before.
   Checked against the real plant by pausing each side for 2.5 s.
+
+- **2026-12-28: a walk's arrows visit its opening page**, between the last stop and the first, in
+  the window and on the report page. They went round the stops only, so *Before you start* could
+  not be reached again without reopening the walk, and Doug reported it.

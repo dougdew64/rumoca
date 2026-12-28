@@ -3581,9 +3581,7 @@ const JS: &str = r#"
         walk = choices[+chooser.value].walk;
         walkView.title.textContent = walk.title;
         walkView.warning.textContent = walk.warning ? '\u26a0 ' + walk.warning : '';
-        walkAt = -1;
-        walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
-        walkView.prose.innerHTML = (walk.question_html || '') + (walk.before_html || '');
+        showOpening();
         window.hrwReportPosition();
         // The plots mark this walk's moments, not the last one's.
         const box = root.querySelector('.sim');
@@ -3667,8 +3665,26 @@ const JS: &str = r#"
       return box;
     }
 
+    // **The opening page**: the walk's question, *Before you start*, and how to begin. It is
+    // one of the places the arrows visit, between the last stop and the first, since a
+    // reader goes back to it (Doug, 2026-12-28).
+    function showOpening() {
+      stopFilm();
+      walkAt = -1;
+      walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
+      walkView.prose.innerHTML = (walk.question_html || '') + (walk.before_html || '');
+      for (const c of root.querySelectorAll('.current')) c.classList.remove('current');
+    }
+    // One place on or back, as the window's `step_walk`: -1 is the opening page.
+    function stepWalk(by) {
+      const count = walk.stops.length;
+      let to = walkAt + by;
+      if (to < -1) to = count - 1;
+      if (to < 0 || to >= count) showOpening(); else showStop(to);
+      window.hrwReportPosition();
+    }
     function showStop(i) {
-      walkAt = (i + walk.stops.length) % walk.stops.length;
+      walkAt = i;
       const stop = walk.stops[walkAt];
       walkView.status.textContent = `Stop ${walkAt + 1} of ${walk.stops.length}`;
       const tree = typeof stop.tree === 'string';
@@ -3755,12 +3771,10 @@ const JS: &str = r#"
         row.scrollIntoView({ block: 'center' });
       }
     }
-    // Before the first stop: the question, and how to begin.
-    walkView.status.textContent = `${walk.stops.length} stops \u2014 press \u25b6 to begin`;
-    walkView.prose.innerHTML = (walk.question_html || '') + (walk.before_html || '');
+    showOpening();
     // Each step tells the extension where the page now is (`hrwReportPosition`).
-    walkView.next.addEventListener('click', () => { showStop(walkAt + 1); window.hrwReportPosition(); });
-    walkView.prev.addEventListener('click', () => { showStop(walkAt < 0 ? -1 : walkAt - 1); window.hrwReportPosition(); });
+    walkView.next.addEventListener('click', () => stepWalk(1));
+    walkView.prev.addEventListener('click', () => stepWalk(-1));
     // Exported from the window mid-walk: open at the stop that was on screen.
     if (Number.isInteger(walk.start)) showStop(walk.start);
     // A source link in the prose (`walk_marks`, `[[src: …]]`): light its line in the
@@ -6265,8 +6279,9 @@ pub(crate) mod tests {
 
     /// **The walk on the page**, in real Chromium: before the first stop it shows the
     /// question; ▶ goes to stop 1, opening the tree to its node, outlining it, and
-    /// showing its prose and place; ▶ again goes on; ◀ from the first wraps to the
-    /// last. Must-fire: a panel that drew nothing or opened nothing leaves these empty.
+    /// showing its prose and place; ▶ again goes on. The question is one of the places:
+    /// ◀ from the first stop returns to it, ◀ again goes to the last stop, and ▶ from the
+    /// last returns to it. Must-fire: a panel that drew nothing or opened nothing leaves these empty.
     #[test]
     #[cfg_attr(
         not(target_os = "linux"),
@@ -6309,8 +6324,14 @@ pub(crate) mod tests {
           out.linked = linked.length === 1 ? linked[0].dataset.path : linked.length;
           next.click(); await wait(20);
           out.current2 = document.querySelector('.current').dataset.path;
+          const status = () => panel.querySelector('.walk-status').textContent;
           prev.click(); prev.click(); await wait(20);
-          out.status3 = panel.querySelector('.walk-status').textContent;
+          out.status3 = status();
+          out.question3 = panel.querySelector('.walk-prose').innerHTML;
+          prev.click(); await wait(20);
+          out.status4 = status();
+          next.click(); await wait(20);
+          out.status5 = status();
           document.getElementById('test-result').textContent = JSON.stringify(out);
         })();
         </script>"#;
@@ -6345,10 +6366,10 @@ pub(crate) mod tests {
             "the link opened its node, and it alone is marked"
         );
         assert_eq!(out["current2"], r#"["variables","x"]"#);
-        assert_eq!(
-            out["status3"], "Stop 2 of 2",
-            "back from the first wraps to the last"
-        );
+        assert_eq!(out["status3"], out["before"], "back from the first");
+        assert_eq!(out["question3"], out["question"], "the question again");
+        assert_eq!(out["status4"], "Stop 2 of 2", "back from the question");
+        assert_eq!(out["status5"], out["before"], "on from the last");
     }
 
     /// **The page tells the extension where it is** (Doug, 2026-12-24), for

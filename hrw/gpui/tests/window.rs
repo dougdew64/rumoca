@@ -3744,7 +3744,12 @@ fn a_walk_steps_through_its_stops() {
         assert_eq!(w.view(StageKind::Flatten), "Tree");
         assert_eq!(w.notice(), None, "the node was found");
     });
-    // Past the last stop it wraps to the first.
+    // Past the last stop comes the question, with the stage left as it was; then the first.
+    click(cx, "button:walk-next");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.walk_state().and_then(|(_, at)| at), None);
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Flatten));
+    });
     click(cx, "button:walk-next");
     assert_eq!(
         view.read_with(cx, |w, _| w.tab()),
@@ -5598,6 +5603,27 @@ fn legend_names_select_and_the_session_names_the_curves_and_the_walk_stop() {
     };
     assert_eq!(walk(cx)["stop"], Value::Null, "at the question");
     assert_eq!(walk(cx)["stops"], 2);
+    // The opening page is one of the places the arrows visit, between the last stop and the
+    // first (Doug, 2026-12-28: they went round the stops and never came back to it).
+    for (arrow, place, says) in [
+        ("button:walk-next", Value::from(1), "on to the first stop"),
+        ("button:walk-prev", Value::Null, "back to the question"),
+        (
+            "button:walk-prev",
+            Value::from(2),
+            "back again, the last stop",
+        ),
+        (
+            "button:walk-next",
+            Value::Null,
+            "on from the last, the question",
+        ),
+    ] {
+        click(cx, arrow);
+        assert_eq!(walk(cx)["stop"], place, "{says}");
+        let status = bounds(cx, "walk-status");
+        assert!(f(status.size.width) > 0.0, "{says}");
+    }
     click(cx, "button:walk-next");
     click(cx, "button:walk-next");
     let now = walk(cx);

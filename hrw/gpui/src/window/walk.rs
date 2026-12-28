@@ -777,9 +777,11 @@ impl HrwWindow {
         let count = walking.stops().len();
         let stop = at.and_then(|i| walking.stops().get(i).cloned());
         // An action, so `session.json` is written again and says which stop is on screen.
-        if let Some(i) = at {
-            hrw::diagnostics::record_action("walk-stop", format!("stop {} of {count}", i + 1));
-        }
+        let shown = match at {
+            Some(i) => format!("stop {} of {count}", i + 1),
+            None => "the opening page".to_owned(),
+        };
+        hrw::diagnostics::record_action("walk-stop", shown);
         self.walk_notes(stop.as_ref(), cx);
         let Some(stop) = stop else {
             cx.notify();
@@ -895,7 +897,10 @@ impl HrwWindow {
         }
     }
 
-    /// The next stop, or the one before; past either end it wraps, as on the page.
+    /// The next stop, or the one before, as on the page. **The opening page is one of the
+    /// places**, between the last stop and the first: it holds the walk's question and
+    /// *Before you start*, which a reader goes back to (Doug, 2026-12-28: the arrows went
+    /// round the stops and never returned to it).
     fn step_walk(&mut self, forward: bool, cx: &mut Context<Self>) {
         let Some(walking) = &self.walking else {
             return;
@@ -905,12 +910,13 @@ impl HrwWindow {
             return;
         }
         let at = match (walking.at, forward) {
-            (None, true) => 0,
-            (None, false) => count - 1,
-            (Some(i), true) => (i + 1) % count,
-            (Some(i), false) => (i + count - 1) % count,
+            (None, true) => Some(0),
+            (None, false) => Some(count - 1),
+            (Some(i), true) => (i + 1 < count).then_some(i + 1),
+            // `None`, the opening page, from the first stop.
+            (Some(i), false) => i.checked_sub(1),
         };
-        self.show_walk_stop(Some(at), cx);
+        self.show_walk_stop(at, cx);
     }
 
     /// **With a model and no walk open, the panel is only its chooser row** (Doug,
