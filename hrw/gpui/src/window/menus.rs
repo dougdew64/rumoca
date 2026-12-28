@@ -3,22 +3,19 @@
 use super::*;
 use hrw::links::FloatingWindow;
 
-/// A recent model as File → Open recent names it: a file's name with its folder's
-/// (`Night.mo — models`), so two files of one name can be told apart; a library model's
-/// qualified name.
-pub fn recent_label(asked: &Asked) -> String {
-    match asked {
-        Asked::File(path) => {
-            let folder = path
-                .parent()
-                .and_then(|p| p.file_name())
-                .map(|f| f.to_string_lossy().into_owned());
-            match folder {
-                Some(folder) => format!("{} \u{2014} {folder}", asked.name()),
-                None => asked.name(),
-            }
-        }
-        Asked::Library(name) => name.clone(),
+/// A recent entry as File → Open Recent names it: a file's name with its folder's
+/// (`Night.mo — models`, `rumoca-scenario.toml — tank-level`), so two files of one name can
+/// be told apart; a library model's qualified name.
+pub fn recent_label(recent: &Recent) -> String {
+    let path = match recent {
+        Recent::Model(Asked::Library(name)) => return name.clone(),
+        Recent::Model(Asked::File(path)) | Recent::Scenario(path) => path,
+    };
+    let words = |part: &std::ffi::OsStr| part.to_string_lossy().into_owned();
+    let name = path.file_name().map(words).unwrap_or_default();
+    match path.parent().and_then(|p| p.file_name()).map(words) {
+        Some(folder) => format!("{name} \u{2014} {folder}"),
+        None => name,
     }
 }
 
@@ -149,7 +146,7 @@ impl HrwWindow {
             .into_any_element()
     }
 
-    /// **The Open Recent submenu**: the models opened most recently (`Settings::recent`),
+    /// **The Open Recent submenu**: the models and scenarios opened most recently (`Settings::recent`),
     /// the latest first, each opened again by a click. A file no longer there is shown,
     /// greyed, rather than dropped without a word. An entry can't be made with
     /// [`Self::entry`], whose action is a plain function: each of these carries its own
@@ -161,26 +158,35 @@ impl HrwWindow {
             ["recent-0", "recent-1", "recent-2", "recent-3", "recent-4"];
         let mut entries = Vec::new();
         if self.settings.recent.is_empty() {
-            entries.push(menu_item("recent-none", "No models yet", None, false).into_any_element());
-        }
-        for (id, asked) in IDS.iter().zip(&self.settings.recent) {
-            let there = match asked {
-                Asked::File(path) => path.exists(),
-                Asked::Library(_) => true,
-            };
-            let asked = asked.clone();
             entries.push(
-                menu_item(id, recent_label(&asked), None, there)
-                    .tooltip(tip(match &asked {
-                        Asked::File(path) if there => path.display().to_string(),
-                        Asked::File(path) => format!("{} is no longer there", path.display()),
-                        Asked::Library(name) => format!("{name}, from a loaded library"),
-                    }))
+                menu_item("recent-none", "Nothing opened yet", None, false).into_any_element(),
+            );
+        }
+        for (id, recent) in IDS.iter().zip(&self.settings.recent) {
+            // A library model has no file of its own to be missing.
+            let (there, about) = match recent {
+                Recent::Model(Asked::Library(name)) => {
+                    (true, format!("{name}, from a loaded library"))
+                }
+                Recent::Model(Asked::File(path)) | Recent::Scenario(path) if path.exists() => {
+                    (true, path.display().to_string())
+                }
+                Recent::Model(Asked::File(path)) | Recent::Scenario(path) => {
+                    (false, format!("{} is no longer there", path.display()))
+                }
+            };
+            let recent = recent.clone();
+            entries.push(
+                menu_item(id, recent_label(&recent), None, there)
+                    .tooltip(tip(about))
                     .when(there, |item| {
                         item.on_click(cx.listener(move |this, _, _, cx| {
                             this.menu = None;
                             this.recent_open = false;
-                            this.open(asked.clone(), cx);
+                            match recent.clone() {
+                                Recent::Model(asked) => this.open(asked, cx),
+                                Recent::Scenario(file) => this.open_scenario(file, cx),
+                            }
                         }))
                     })
                     .into_any_element(),

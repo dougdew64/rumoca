@@ -65,7 +65,7 @@ use crate::frame;
 use crate::plots::{Plots, PointAtCurve};
 use crate::selection::{Area, Selection};
 use crate::session::{self, Asked, PageJob, Run, Session};
-use crate::settings::Settings;
+use crate::settings::{Recent, Settings};
 use crate::text_field::{self, FieldEvent, TextField};
 use crate::theme;
 use crate::tree_view::{self, TreeEvent, TreeView};
@@ -501,16 +501,21 @@ impl HrwWindow {
     fn open_as(&mut self, asked: Asked, same_model: bool, cx: &mut Context<Self>) {
         self.walk_meets_model(same_model);
         hrw::diagnostics::record_action("open", asked.id().display().to_string());
-        // File → Open recent lists it from now on, however it was opened. Kept in memory
-        // only while the settings file could not be read (`settings_unreadable`).
-        self.settings.remember(&asked);
-        if !self.settings_unreadable {
-            self.keep_settings();
-        }
+        self.remember_opened(Recent::Model(asked.clone()));
         self.session.open(asked);
         self.forget_model(same_model, cx);
         self.check_walk(cx);
         cx.notify();
+    }
+
+    /// **File → Open Recent lists it from now on**, a model or a scenario, however it was
+    /// opened. Kept in memory only while the settings file could not be read
+    /// (`settings_unreadable`).
+    fn remember_opened(&mut self, opened: Recent) {
+        self.settings.remember(opened);
+        if !self.settings_unreadable {
+            self.keep_settings();
+        }
     }
 
     /// Drop everything the window holds about the compile that was on screen, once a new
@@ -992,6 +997,7 @@ impl HrwWindow {
         let same_model = self.session.scenario.as_ref() == Some(&scenario);
         self.walk_meets_model(same_model);
         hrw::diagnostics::record_action("scenario", scenario.display().to_string());
+        self.remember_opened(Recent::Scenario(scenario.clone()));
         self.session.open_scenario(scenario);
         self.forget_model(same_model, cx);
         self.check_walk(cx);

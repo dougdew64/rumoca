@@ -21,6 +21,7 @@ use hrw_gpui::frame::MARGIN;
 use hrw_gpui::plots::BrowseRow;
 use hrw_gpui::selection::Selection;
 use hrw_gpui::session::{Asked, Run, Session};
+use hrw_gpui::settings::Recent;
 use hrw_gpui::tree_view::TreeView;
 use hrw_gpui::window::{
     DIVIDER, HrwWindow, MIN_PANEL, OPENING_SPLIT, StopTimeFrom, Tab, WalkState, bind_keys,
@@ -4453,8 +4454,8 @@ fn open_recent_lists_the_last_models_and_opens_one() {
     assert_eq!(
         recent,
         [
-            Asked::File(test_model("Drivetrain")),
-            Asked::File(test_model("BouncingBall"))
+            Recent::Model(Asked::File(test_model("Drivetrain"))),
+            Recent::Model(Asked::File(test_model("BouncingBall")))
         ]
     );
     click(cx, "menu:File");
@@ -4475,9 +4476,40 @@ fn open_recent_lists_the_last_models_and_opens_one() {
     let top = view.read_with(cx, |w, _| w.settings().recent[0].clone());
     assert_eq!(
         top,
-        Asked::File(test_model("BouncingBall")),
+        Recent::Model(Asked::File(test_model("BouncingBall"))),
         "now the latest"
     );
+}
+
+/// **A scenario is listed in Open Recent, and opens again as a scenario** (Doug, 2026-12-28:
+/// the tank's was missing). Must-fire: after a model is opened over it, its entry brings
+/// back the scenario, not only the model it names.
+#[test]
+fn open_recent_lists_a_scenario_and_opens_it_again() {
+    let scenario = tank_scenario("recent");
+    let mut app = app(118);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 1000.0);
+    view.update(cx, |w, cx| w.open_scenario(scenario.clone(), cx));
+    cx.run_until_parked();
+    open(&view, "BouncingBall", cx);
+    let opened = view.read_with(cx, |w, _| w.session.scenario.clone());
+    assert_eq!(opened, None, "a model on its own");
+    let recent = view.read_with(cx, |w, _| w.settings().recent.clone());
+    assert_eq!(
+        recent,
+        [
+            Recent::Model(Asked::File(test_model("BouncingBall"))),
+            Recent::Scenario(scenario.clone())
+        ]
+    );
+    click(cx, "menu:File");
+    click(cx, "menu-item:open-recent");
+    click(cx, "menu-item:recent-1");
+    let opened = view.read_with(cx, |w, _| w.session.scenario.clone());
+    assert_eq!(opened, Some(scenario.clone()), "the scenario again");
+    let top = view.read_with(cx, |w, _| w.settings().recent[0].clone());
+    assert_eq!(top, Recent::Scenario(scenario), "now the latest");
 }
 
 /// **A settings file that could not be read is left alone until the reader changes a

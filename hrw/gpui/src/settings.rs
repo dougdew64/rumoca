@@ -1,6 +1,6 @@
 //! **What the reader has set**, kept between sessions in `.hrw-bridge/gpui-settings.json`:
-//! the text size, the Modelica libraries, the models opened most recently (File → Open
-//! recent), and the columns shown and how wide they are ([`Layout`]). No drawing.
+//! the text size, the Modelica libraries, what was opened most recently (File → Open
+//! Recent), and the columns shown and how wide they are ([`Layout`]). No drawing.
 
 use std::path::{Path, PathBuf};
 
@@ -11,15 +11,26 @@ use crate::session::Asked;
 /// How small and how large the text can be made, as a multiple of normal.
 pub const SCALE: (f64, f64) = (0.75, 3.0);
 
-/// How many recently opened models File → Open recent offers (Doug, 2026-12-23: five).
+/// How many recently opened models and scenarios File → Open Recent offers (Doug,
+/// 2026-12-23: five).
 pub const RECENT_KEPT: usize = 5;
+
+/// **One thing File → Open Recent lists.** A scenario is its own kind, not the model file it
+/// names: opened again, it must bring back the co-simulation, not only the plant.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Recent {
+    Model(Asked),
+    /// A scenario's `.toml` file.
+    Scenario(PathBuf),
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     pub scale: f64,
     pub libraries: Vec<PathBuf>,
-    /// The models opened most recently, the latest first, at most [`RECENT_KEPT`].
-    pub recent: Vec<Asked>,
+    /// The models and scenarios opened most recently, the latest first, at most
+    /// [`RECENT_KEPT`].
+    pub recent: Vec<Recent>,
     pub layout: Layout,
 }
 
@@ -93,14 +104,20 @@ impl Settings {
             let roots = roots.iter().filter_map(Value::as_str);
             settings.libraries = roots.map(PathBuf::from).collect();
         }
-        // Each `{"file": path}` or `{"library": name}`; anything else is skipped.
+        // Each `{"file": path}`, `{"library": name}` or `{"scenario": path}`; anything else
+        // is skipped.
         if let Some(recent) = saved["recent"].as_array() {
             settings.recent = recent
                 .iter()
-                .filter_map(|r| match (r["file"].as_str(), r["library"].as_str()) {
-                    (Some(file), _) => Some(Asked::File(PathBuf::from(file))),
-                    (None, Some(name)) => Some(Asked::Library(name.to_owned())),
-                    _ => None,
+                .filter_map(|r| {
+                    if let Some(file) = r["file"].as_str() {
+                        Some(Recent::Model(Asked::File(PathBuf::from(file))))
+                    } else if let Some(name) = r["library"].as_str() {
+                        Some(Recent::Model(Asked::Library(name.to_owned())))
+                    } else {
+                        let scenario = r["scenario"].as_str()?;
+                        Some(Recent::Scenario(PathBuf::from(scenario)))
+                    }
                 })
                 .take(RECENT_KEPT)
                 .collect();
@@ -126,11 +143,11 @@ impl Settings {
         (settings, None)
     }
 
-    /// **Put a model at the top of the recent list**: moved there if it is already on it,
+    /// **Put what was opened at the top of the recent list**: moved there if it is already on it,
     /// and the oldest dropped past [`RECENT_KEPT`].
-    pub fn remember(&mut self, asked: &Asked) {
-        self.recent.retain(|r| r != asked);
-        self.recent.insert(0, asked.clone());
+    pub fn remember(&mut self, opened: Recent) {
+        self.recent.retain(|r| *r != opened);
+        self.recent.insert(0, opened);
         self.recent.truncate(RECENT_KEPT);
     }
 
@@ -149,8 +166,9 @@ impl Settings {
                 .recent
                 .iter()
                 .map(|r| match r {
-                    Asked::File(path) => json!({ "file": path }),
-                    Asked::Library(name) => json!({ "library": name }),
+                    Recent::Model(Asked::File(path)) => json!({ "file": path }),
+                    Recent::Model(Asked::Library(name)) => json!({ "library": name }),
+                    Recent::Scenario(path) => json!({ "scenario": path }),
                 })
                 .collect();
             saved.insert("recent".into(), Value::Array(recent));
@@ -218,21 +236,21 @@ mod tests {
         assert_eq!(Settings::read(&file), (Settings::default(), None), "absent");
     }
 
-    /// **The recent list keeps the latest five, newest first, each once**, files and
-    /// library models alike, and survives a write and a read.
+    /// **The recent list keeps the latest five, newest first, each once**, files, library
+    /// models and scenarios alike, and survives a write and a read.
     #[test]
     fn the_recent_list_keeps_the_last_five_opened() {
         let mut settings = Settings::default();
-        let file = |n: usize| Asked::File(PathBuf::from(format!("/m/M{n}.mo")));
+        let file = |n: usize| Recent::Model(Asked::File(PathBuf::from(format!("/m/M{n}.mo"))));
         for n in 0..7 {
-            settings.remember(&file(n));
+            settings.remember(file(n));
         }
         assert_eq!(
             settings.recent,
             [file(6), file(5), file(4), file(3), file(2)],
             "the latest five, newest first"
         );
-        settings.remember(&file(3));
+        settings.remember(file(3));
         assert_eq!(settings.recent[0], file(3), "opened again, it moves up");
         assert_eq!(
             settings.recent.len(),
@@ -240,12 +258,15 @@ mod tests {
             "and is not listed twice"
         );
         let library = Asked::Library("Modelica.Blocks.Examples.PID_Controller".to_owned());
-        settings.remember(&library);
+        let library = Recent::Model(library);
+        settings.remember(library.clone());
+        let scenario = Recent::Scenario(PathBuf::from("/m/rumoca-scenario.toml"));
+        settings.remember(scenario.clone());
         let name = format!("hrw-settings-recent-{}.json", std::process::id());
         let kept = std::env::temp_dir().join(name);
         settings.write(&kept).expect("written");
         assert_eq!(Settings::read(&kept).0.recent, settings.recent);
-        assert_eq!(Settings::read(&kept).0.recent[0], library);
+        assert_eq!(Settings::read(&kept).0.recent[..2], [scenario, library]);
         let _ = std::fs::remove_file(&kept);
     }
 

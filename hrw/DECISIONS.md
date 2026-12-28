@@ -8564,3 +8564,7 @@ increase?'"* (`ideas.md` #90.)
   the tank's own open walk. The walk is found by a hash of its kept run, and the field added on
   2026-12-27 was written as `null` when that older run was read back, which changed the hash. A
   test now finds every committed co-simulation walk from its kept run.
+
+- **2026-12-28: File → Open Recent lists scenarios too** (`settings::Recent`). Doug found the
+  tank's missing: opening a scenario never recorded it. It is listed as a scenario, not as the
+  model it names, so choosing it brings the co-simulation back.
