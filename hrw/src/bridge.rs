@@ -44,8 +44,9 @@
 //!    stage's full IR, rewritten once per compile. Claude can diff any two stages
 //!    by reading two files (e.g., `instantiate.json` vs `typecheck.json`).
 //!
-//! 3. **Question file** (`.hrw-bridge/question.json`) — the question Doug typed into
-//!    the Question Bar, written with the context it is about; see [`write_question`].
+//! 3. **The chat** (`.hrw-bridge/chat/`) — each question Doug typed in HRW, written with
+//!    the context it is about ([`write_question`]), and the answers Claude writes beside
+//!    them; [`crate::chat`] says what each file is.
 //!
 //!    *(This slot was the lab file, `.hrw-bridge/answer.md`, the one channel that ran
 //!    the other way: Claude wrote an Answer and HRW rendered it. It was removed on
@@ -220,13 +221,14 @@ pub fn scratch_models() -> Vec<PathBuf> {
 // the platform (the chat, a VS Code tab, System Modeler, Wolfram Desktop), never in HRW. A
 // stale `answer.md` left in a clone's bridge directory is now simply ignored.
 
-/// A question Doug asked from the Question Bar, **written together with the context
-/// that was live when he asked it** — see [`write_question`].
+/// The conversation's folder: the questions Doug asked in HRW, each **written together
+/// with the context that was live when he asked it** ([`write_question`]), and Claude's
+/// answers. [`crate::chat`] owns what is in it.
 #[cfg(not(any(test, feature = "sandbox-bridge")))]
-pub const QUESTION_FILE: &str = crate::manifest_path!(".hrw-bridge", "question.json");
-/// The question file under `cargo test` — see [`BRIDGE_DIR`].
+pub const CHAT_DIR: &str = crate::manifest_path!(".hrw-bridge", "chat");
+/// The conversation's folder under `cargo test` — see [`BRIDGE_DIR`].
 #[cfg(any(test, feature = "sandbox-bridge"))]
-pub const QUESTION_FILE: &str = crate::manifest_path!(".hrw-bridge", "test-run", "question.json");
+pub const CHAT_DIR: &str = crate::manifest_path!(".hrw-bridge", "test-run", "chat");
 
 /// Notebooks Claude writes to answer one question — ephemeral, under the bridge directory.
 #[cfg(not(any(test, feature = "sandbox-bridge")))]
@@ -1872,60 +1874,60 @@ pub fn write(ask: &Ask) -> std::io::Result<PathBuf> {
     result
 }
 
-/// A question Doug asked from the Question Bar.
+/// A question Doug asked in HRW's chat.
 pub struct Question<'a> {
     /// Its own sequence number, from the shared context counter.
     pub seq: u64,
     /// The question, as typed — trimmed, never empty.
     pub text: &'a str,
+    /// Where it was asked, so that a click on it can go back there.
+    pub place: &'a crate::chat::Place,
+    /// The conversation's folder: [`CHAT_DIR`], or a test's own.
+    pub folder: &'a Path,
     // **No `this` field since 2026-11-07.** It carried the bar's resolution of "this"
     // (point, else follow, else stage). Doug removed the resolver: for him "this" often
     // means the whole assembled context, so Claude asks when it is unclear.
 }
 
-// "ANSWER FROM THE CONVERSATION" -- never "in the chat". Doug, 2026-11-07: "you are free to
-// use this chat window, a VS code tab, System Modeler or Wolfram Desktop in whichever way
-// you believe would be most effective." This text said "ANSWER IT IN THE CHAT" until then,
-// and it is what Claude reads at the very moment of choosing how to answer.
+/// The instructions a question's file carries for its reader, which is Claude.
+const QUESTION_INSTRUCTIONS: &str = "Doug typed this question in HRW's chat, which is a \
+second view of the conversation in VS Code (charter Decision 26). ANSWER IT TWICE WITH THE \
+SAME WORDS: in the conversation, and as Markdown in the file beside this one with the same \
+number and the extension .md, which is how HRW shows it. Text, tables, code and links are \
+drawn there; an hrw:// link takes his window to what it names; a picture belongs in a \
+walk's draft instead. A tab, System Modeler or Wolfram Desktop may still be used when it \
+teaches better; the answer then says so. This is a question, or a request to edit a walk's \
+draft; it is NEVER an approval, which Doug types in VS Code. If it says \"this\" and what it \
+refers to is not clear, ASK DOUG: HRW does not resolve it, and for him it often means the \
+whole assembled context. `context` is the full focus document as it was AT THE MOMENT OF \
+ASKING, unlike focus.json, which later clicks rewrite; `place` is where a click on the \
+question goes back to.";
 
-/// The instructions `question.json` carries for its reader, which is Claude.
-const QUESTION_INSTRUCTIONS: &str = "HRW question file. Doug typed this question into \
-HRW's Question Bar; it waits here until he types ? in the Claude chat. ANSWER IT FROM THE \
-CONVERSATION, NEVER IN HRW — using the chat, a VS Code tab, System Modeler or Wolfram \
-Desktop, alone or combined, whichever will teach best; the choice is Claude's. Commit an \
-answer to the repository only if Doug asks. If the question says \"this\" and what it \
-refers to is not clear, ASK DOUG — HRW does not resolve it, and for him it often means \
-the whole assembled context. `context` is the full focus document as it was AT THE MOMENT OF ASKING, written in the same \
-call as the question — so it cannot disagree with it, unlike focus.json, which later clicks \
-rewrite.";
-
-/// Write a question **and the context it was asked about**, in one file, atomically.
+/// Write a question **and the context it was asked about**, in one file; returns the
+/// question's number in the conversation.
 ///
 /// # Why one file, and why not `focus.json`
 ///
 /// Doug's questions used to be typed in the chat and joined to his context only by
 /// *time*: Claude read whatever `focus.json` held when the hook ran. Every defect in the
-/// Q&A path that week was a failure of that join. **Here the question and its context
+/// Q&A path of 2026-11 was a failure of that join. **Here the question and its context
 /// leave HRW as one document**, so they cannot disagree.
 ///
 /// **It is a separate file because `focus.json` is the LIVE context.** Every click
-/// re-emits it, so a question stored there would be overwritten by the next point or
-/// follow before Doug had typed `?`. `question.json` is written only when he asks, so it
-/// holds the question as asked, beside the context as it was.
+/// re-emits it, so a question stored there would be overwritten by the next point. A
+/// question's file is written once, when he asks, and never again.
 ///
-/// # What is atomic
-///
-/// The document is written to a temporary file and **renamed** over the old one, so a
-/// reader never sees half a question — the hook may read at any moment. Like [`write()`],
+/// The file is put in place whole ([`crate::chat::write_question`]). Like [`write()`],
 /// the attempt is recorded (`question-asked`) whether or not it succeeded, so
 /// `session.json` moves in the same frame and the trail says a question was asked.
-pub fn write_question(ask: &Ask, question: &Question) -> std::io::Result<PathBuf> {
-    let result = write_question_file(ask, question);
+pub fn write_question(ask: &Ask, question: &Question) -> std::io::Result<u64> {
+    let document = build_question(ask, question);
+    let result = crate::chat::write_question(question.folder, &document);
     crate::diagnostics::record_action(
         "question-asked",
         match &result {
-            Ok(_) => format!("question.json seq {}", question.seq),
-            Err(e) => format!("question.json seq {} NOT WRITTEN: {e}", question.seq),
+            Ok(number) => format!("question {number}, seq {}", question.seq),
+            Err(e) => format!("question seq {} NOT WRITTEN: {e}", question.seq),
         },
     );
     result
@@ -1940,24 +1942,11 @@ fn build_question(ask: &Ask, question: &Question) -> Value {
         "seq": question.seq,
         "asked_at": crate::diagnostics::format_utc_millis(now_ms),
         "question": question.text,
+        "place": question.place,
         // The SAME document `write` puts in focus.json in this frame — built by the same
         // function from the same `Ask`, not copied from the file afterwards.
         "context": build(ask),
     })
-}
-
-fn write_question_file(ask: &Ask, question: &Question) -> std::io::Result<PathBuf> {
-    let path = Path::new(QUESTION_FILE).to_path_buf();
-    if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir)?;
-    }
-    let text = serde_json::to_string_pretty(&build_question(ask, question)).unwrap_or_default();
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, text)?;
-    // `rename` replaces an existing file on Windows as well as Unix, so the switch
-    // from the old question to the new one is a single step.
-    fs::rename(&tmp, &path)?;
-    Ok(path)
 }
 
 /// The file I/O half of [`write()`], split out so the recording cannot be bypassed by an
@@ -4425,9 +4414,12 @@ mod tests {
             failure: None,
             flags: vec![],
         };
+        let place = crate::chat::Place::default();
         let question = Question {
             seq: 9,
             text: "why is this singular?",
+            place: &place,
+            folder: Path::new(CHAT_DIR),
         };
         let doc = build_question(&ask, &question);
 
@@ -4437,7 +4429,7 @@ mod tests {
         // Claude to ask instead.
         assert!(
             doc.get("this").is_none() && doc.get("this_rule").is_none(),
-            "question.json resolves \"this\" for Claude; Doug ruled that Claude asks",
+            "the question resolves \"this\" for Claude; Doug ruled that Claude asks",
         );
         assert!(
             doc["instructions"]
@@ -4918,7 +4910,7 @@ mod tests {
             ("STAGES_DIR", STAGES_DIR),
             ("SCRATCH_MODEL_DIR", SCRATCH_MODEL_DIR),
             ("SCRATCH_NOTEBOOKS_DIR", SCRATCH_NOTEBOOKS_DIR),
-            ("QUESTION_FILE", QUESTION_FILE),
+            ("CHAT_DIR", CHAT_DIR),
             ("VIEW_FILE", VIEW_FILE),
             ("SCREENSHOTS_DIR", SCREENSHOTS_DIR),
             ("SCREENSHOT_REQUEST_FILE", SCREENSHOT_REQUEST_FILE),

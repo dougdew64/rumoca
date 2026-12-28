@@ -292,7 +292,7 @@ mod tests {
             // rest by source scan; these are checked by value.
             ("bridge::BRIDGE_DIR", bridge::BRIDGE_DIR),
             ("bridge::STAGES_DIR", bridge::STAGES_DIR),
-            ("bridge::QUESTION_FILE", bridge::QUESTION_FILE),
+            ("bridge::CHAT_DIR", bridge::CHAT_DIR),
             ("bridge::VIEW_FILE", bridge::VIEW_FILE),
             (
                 "diagnostics::DIAGNOSTICS_DIR",

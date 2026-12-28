@@ -467,10 +467,11 @@ const USING_HRW: [(&str, &str); 8] = [
     ),
     (
         "Ask Claude",
-        "Click a tree row, a matrix cell or a stage tab to point at it. Type a question in the \
-         Question Bar and press Ask, then type ? in the Claude Code chat. Claude gets the \
-         question with what you pointed at and what was on screen. Answers are given in the \
-         conversation, never here.",
+        "Type a question in the box under the source and press Enter. Claude gets it with what \
+         was on screen, and with what you pointed at: a tree row or a matrix cell you clicked, \
+         or selected text you right-clicked. The answer comes in the Chat tab and in VS Code. \
+         Click what a question was asked about to go back there. If Claude is not listening, \
+         type ? in the VS Code chat.",
     ),
     (
         "Take a walk",

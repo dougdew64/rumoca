@@ -20,6 +20,8 @@ pub const WEAK: u32 = 0x929292;
 pub const MUTED: u32 = 0xb4b4b4;
 pub const SELECTED: u32 = 0x0b5a82;
 pub const ERROR: u32 = 0xff6b6b;
+/// Behind a question the reader asked, in the chat.
+pub const ASKED: u32 = 0x173f57;
 /// Text values in a tree, so a quoted string is told from a number at a glance.
 pub const QUOTED: u32 = 0x7cb7f0;
 /// Code inside a sentence.

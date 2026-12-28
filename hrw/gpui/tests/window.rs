@@ -48,8 +48,48 @@ fn window(cx: &mut TestAppContext) -> (Entity<HrwWindow>, &mut VisualTestContext
         let mut layout = w.settings().layout;
         layout.show_walk = false;
         w.set_layout(layout, cx);
+        w.use_chat_folder(chat_folder());
     });
     (view, cx)
+}
+
+/// An empty folder for one test's conversation.
+fn chat_folder() -> PathBuf {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let folder = std::env::temp_dir().join(format!("hrw-gpui-chat-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    folder
+}
+
+/// The file of a question asked in this window, by its number.
+fn asked_file(view: &Entity<HrwWindow>, number: u64, cx: &mut VisualTestContext) -> Value {
+    let folder = view.read_with(cx, |w, _| w.chat().folder.clone());
+    let text = std::fs::read_to_string(folder.join(format!("{number:04}.json")));
+    serde_json::from_str(&text.expect("the question was written")).expect("JSON")
+}
+
+/// Answer a question as Claude does, and let the window take the answer in.
+fn answer(view: &Entity<HrwWindow>, number: u64, text: &str, cx: &mut VisualTestContext) {
+    let folder = view.read_with(cx, |w, _| w.chat().folder.clone());
+    std::fs::write(folder.join(format!("{number:04}.md")), text).expect("written");
+    for _ in 0..2 {
+        view.update(cx, |w, cx| w.look_at_chat(cx));
+    }
+    cx.run_until_parked();
+}
+
+/// Type a question and press Enter.
+fn ask(cx: &mut VisualTestContext, question: &str) {
+    click(cx, "field:question");
+    cx.simulate_input(question);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+}
+
+fn said(view: &Entity<HrwWindow>, cx: &mut VisualTestContext) -> String {
+    view.read_with(cx, |w, _| w.notice().unwrap_or_default().to_owned())
 }
 
 /// Show the walk's column, as the window does by default.
@@ -982,7 +1022,7 @@ fn a_question_carries_what_is_pointed_at() {
     let tree = open_dae_tree(&view, cx);
     let row = row_of(&tree, "storage", cx);
     click(cx, &format!("tree-row:{row}"));
-    inside(cx, "question-bar", "pointing-at", "the bar names the point");
+    inside(cx, "question-box", "pointing-at", "the bar names the point");
     let target = view.read_with(cx, |w, _| w.pointed_at().map(|p| p.target.clone()));
     assert_eq!(target.as_deref(), Some("storage"));
     assert_eq!(bridge_file("focus.json")["stage"], "Dae");
@@ -995,7 +1035,7 @@ fn a_question_carries_what_is_pointed_at() {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
 
-    let asked = bridge_file("question.json");
+    let asked = asked_file(&view, 1, cx);
     assert_eq!(asked["question"], "why are there two?");
     let context = &asked["context"];
     assert_eq!(context["stage"], "Dae");
@@ -1007,12 +1047,11 @@ fn a_question_carries_what_is_pointed_at() {
         "the node's value is there"
     );
     assert_eq!(field.read_with(cx, |f, _| f.text().to_owned()), "");
-    view.read_with(cx, |w, _| {
-        assert!(
-            w.notice()
-                .is_some_and(|n| n.contains("type ? in the Claude chat"))
-        );
-    });
+    // What was pointed at has gone with the question, and Claude's live file says so.
+    assert!(view.read_with(cx, |w, _| w.pointed_at().is_none()));
+    assert_eq!(bridge_file("focus.json")["kind"], "none");
+    assert!(find(cx, "pointing-at").is_none());
+    inside(cx, "chat", "turn:1", "the question is in the conversation");
 }
 
 /// An empty field asks nothing.
@@ -1024,8 +1063,10 @@ fn an_empty_question_is_not_sent() {
     open(&view, "BouncingBall", cx);
     click(cx, "field:question");
     cx.simulate_input("   ");
-    click(cx, "button:ask");
-    assert!(view.read_with(cx, |w, _| w.notice().is_none()));
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    view.update(cx, |w, cx| w.look_at_chat(cx));
+    assert!(view.read_with(cx, |w, _| w.chat().turns.is_empty() && w.notice().is_none()));
 }
 
 /// A stage tab, the whole model, and the debugger's entry each point; × stops pointing,
@@ -1109,16 +1150,61 @@ fn the_text_field_edits_whole_letters() {
     assert_eq!(text(cx), "n λ λ");
     cx.simulate_keystrokes("ctrl-a delete");
     assert_eq!(text(cx), "");
-    // Text wider than the field scrolls inside it, and the field keeps its size.
-    let before = bounds(cx, "field:question");
+    // Text wider than a one-line field scrolls inside it, and the field keeps its size.
+    let before = bounds(cx, "field:find");
+    click(cx, "field:find");
     cx.simulate_input(&"wide ".repeat(80));
     cx.run_until_parked();
-    assert_eq!(bounds(cx, "field:question"), before);
+    assert_eq!(bounds(cx, "field:find"), before);
+}
+
+/// **The question box grows with its text**, up to a height, and then scrolls to the cursor;
+/// ↑ and ↓ go by the lines as drawn, and Shift+Enter starts one without sending.
+#[test]
+fn the_question_box_wraps_and_grows() {
+    let mut app = app(301);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    let field = view.read_with(cx, |w, _| w.question_field());
+    let text = |cx: &mut VisualTestContext| field.read_with(cx, |f, _| f.text().to_owned());
+    let height = |cx: &mut VisualTestContext| f(bounds(cx, "field:question").size.height);
+    click(cx, "field:question");
+    let one = height(cx);
+    cx.simulate_input("first");
+    cx.simulate_keystrokes("shift-enter");
+    cx.simulate_input("second");
+    cx.run_until_parked();
+    assert_eq!(text(cx), "first\nsecond");
+    assert!(height(cx) > one + 10.0, "two lines are taller than one");
+    cx.simulate_keystrokes("home");
+    cx.simulate_keystrokes("down");
+    cx.simulate_input("X");
+    assert_eq!(text(cx), "first\nXsecond", "down is the line below");
+    cx.simulate_keystrokes("up");
+    cx.simulate_input("Y");
+    assert_eq!(
+        text(cx),
+        "fYirst\nXsecond",
+        "up is the line above, as far along"
+    );
+    // A click lands on the letter under it, on the line under it.
+    let at = bounds(cx, "field:question");
+    cx.simulate_click(
+        point(at.left() + px(9.0), at.bottom() - px(14.0)),
+        Modifiers::default(),
+    );
+    cx.simulate_input("Z");
+    assert_eq!(text(cx), "fYirst\nZXsecond");
+    cx.simulate_keystrokes("end");
+    cx.simulate_input(&"many words that wrap ".repeat(60));
+    cx.run_until_parked();
+    let tall = height(cx);
+    assert!((100.0..260.0).contains(&tall), "it stops growing: {tall}");
     inside(
         cx,
-        "question-bar",
-        "button:ask",
-        "the button stays beside it",
+        "source-column",
+        "field:question",
+        "and stays in its column",
     );
 }
 
@@ -1840,7 +1926,7 @@ fn a_question_at_a_step_carries_the_step() {
     field.update(cx, |field, cx| field.set_text("why this one?", cx));
     view.update(cx, |w, cx| w.ask(cx));
     let shown = view.read_with(cx, |w, cx| w.shown(cx)).expect("a replay");
-    let animation = bridge_file("question.json")["context"]["view"]["animation"].clone();
+    let animation = asked_file(&view, 1, cx)["context"]["view"]["animation"].clone();
     assert_eq!(animation["which"], "matching", "{animation}");
     assert_eq!(animation["frame"], 2);
     assert_eq!(animation["frame_count"], shown.steps);
@@ -2887,7 +2973,7 @@ fn selected_text_is_pointed_at() {
         "{}",
         focus["selection"]
     );
-    inside(cx, "question-bar", "pointing-at", "a long selection");
+    inside(cx, "question-box", "pointing-at", "a long selection");
     view.read_with(cx, |w, _| {
         let point = w.pointed_at().expect("a point");
         assert!(point.stage.is_none() && point.request.is_none());
@@ -3127,10 +3213,10 @@ fn a_later_click_does_not_change_the_question() {
     let field = view.read_with(cx, |w, _| w.question_field());
     field.update(cx, |field, cx| field.set_text("why two?", cx));
     view.update(cx, |w, cx| w.ask(cx));
-    let asked = bridge_file("question.json");
+    let asked = asked_file(&view, 1, cx);
     click(cx, "tab:DAE");
     click(cx, "tab:view:EquationSheet");
-    assert_eq!(bridge_file("question.json"), asked);
+    assert_eq!(asked_file(&view, 1, cx), asked);
     assert_eq!(bridge_file("focus.json")["stage"], "Dae");
     let shown = view.read_with(cx, |w, _| w.snapshot());
     assert_eq!(shown["stage_tab"], "DAE");
@@ -5957,4 +6043,277 @@ fn a_scenarios_model_is_not_offered_a_chooser() {
         );
     });
     let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
+}
+
+// ---- The chat (charter Decision 26) ----
+
+/// **A question and its answer, as the reader sees them**: the box is under every tab; a
+/// question brings the Chat tab forward and says what it waits for; an answer that comes
+/// while another tab is in front marks the Chat tab instead of taking the reader there; and
+/// a corrected answer replaces the first.
+#[test]
+fn the_chat_shows_a_question_and_its_answer() {
+    let mut app = app(302);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    for tab in ["Source", "Purpose", "Chat"] {
+        click(cx, &format!("tab:left:{tab}"));
+        inside(cx, "source-column", "question-box", tab);
+        inside(cx, "source-column", "chat-status", tab);
+    }
+    // In a narrow window the status is still whole, on a line of its own.
+    let whole = bounds(cx, "chat-status").size.width;
+    resize(cx, 760.0, 900.0);
+    inside(cx, "source-column", "chat-status", "a narrow window");
+    assert_eq!(bounds(cx, "chat-status").size.width, whole);
+    resize(cx, 1400.0, 900.0);
+    click(cx, "tab:left:Source");
+    ask(cx, "Why does it bounce?");
+    inside(
+        cx,
+        "chat",
+        "turn-waits:1",
+        "the Chat tab, and what it waits for",
+    );
+    let waits = view.read_with(cx, |w, _| w.chat().waits(&w.chat().turns[0]));
+    assert!(waits.contains("Type ? in the VS Code chat"), "{waits}");
+    let label = |cx: &mut VisualTestContext| f(bounds(cx, "tab:left:Chat").size.width);
+    let read = label(cx);
+
+    click(cx, "tab:left:Source");
+    answer(&view, 1, "Because of `reinit`.", cx);
+    assert!(
+        find(cx, "chat").is_none(),
+        "the reader is left where they are"
+    );
+    assert!(label(cx) > read, "and the tab says there is something new");
+    click(cx, "tab:left:Chat");
+    assert_eq!(label(cx), read);
+    inside(cx, "chat", "turn-answer:1", "the answer");
+    assert!(find(cx, "turn-waits:1").is_none());
+
+    answer(&view, 1, "Because of `reinit(v, -e*pre(v))`.", cx);
+    let note = view.read_with(cx, |w, _| w.answer_note(1).expect("drawn"));
+    let words = note.read_with(cx, |n, _| format!("{:?}", n.blocks()));
+    assert!(words.contains("-e*pre(v)"), "{words}");
+    // A second window on the same folder has the whole conversation, and calls none of it
+    // new.
+    let folder = view.read_with(cx, |w, _| w.chat().folder.clone());
+    view.update(cx, |w, cx| {
+        w.use_chat_folder(folder);
+        w.show_left(hrw_gpui::window::LeftTab::Source, cx);
+        for _ in 0..3 {
+            w.look_at_chat(cx);
+        }
+    });
+    cx.run_until_parked();
+    assert_eq!(label(cx), read, "history is not news");
+    assert!(view.read_with(cx, |w, _| w.answer_note(1).is_some()));
+}
+
+/// A long conversation shows its latest questions, and the earlier ones when asked.
+#[test]
+fn a_long_conversation_offers_its_earlier_questions() {
+    let mut app = app(303);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1400.0, 900.0);
+    let folder = view.read_with(cx, |w, _| w.chat().folder.clone());
+    for i in 0..35 {
+        let question = serde_json::json!({ "question": format!("Question {i}?") });
+        hrw::chat::write_question(&folder, &question).expect("written");
+    }
+    view.update(cx, |w, cx| {
+        w.look_at_chat(cx);
+        w.look_at_chat(cx);
+        w.show_left(hrw_gpui::window::LeftTab::Chat, cx);
+    });
+    cx.run_until_parked();
+    let (chat, last) = (bounds(cx, "chat"), bounds(cx, "turn:35"));
+    assert!(
+        last.bottom() <= chat.bottom() && last.top() > chat.top(),
+        "it opens at the end"
+    );
+    assert!(find(cx, "turn:5").is_none() && find(cx, "turn:6").is_some());
+    view.update(cx, |w, cx| {
+        let first = w.chat().turns[0].number;
+        w.show_question(first, cx);
+    });
+    cx.run_until_parked();
+    let (chat, first) = (bounds(cx, "chat"), bounds(cx, "turn:1"));
+    assert!(
+        first.top() >= chat.top() && first.bottom() <= chat.bottom(),
+        "an earlier one is reached"
+    );
+}
+
+/// **A click on what a question was asked about goes back there**: a line of the source, a
+/// tree's row, and the same in a model that is no longer open. It says so when the place is
+/// not as it was, and does not pretend.
+#[test]
+fn a_click_goes_back_to_where_a_question_was_asked() {
+    let mut app = app(304);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1500.0, 900.0);
+    let tree = open_dae_tree(&view, cx);
+    let row = row_of(&tree, "storage", cx);
+    click(cx, &format!("tree-row:{row}"));
+    // Opening a stage does not replace what was pointed at on purpose.
+    click(cx, "tab:Flatten");
+    assert_eq!(
+        view.read_with(cx, |w, _| w.pointed_at().map(|p| p.target.clone())),
+        Some("storage".to_owned())
+    );
+    ask(cx, "What is stored?");
+    // Second: a line of the source, from another tab.
+    click(cx, "tab:left:Source");
+    let line = bounds(cx, "line-number:3");
+    let start = point(line.right() + px(13.0), line.center().y);
+    drag(cx, start, start + point(px(90.0), px(0.0)));
+    view.update(cx, |w, cx| w.point_at_selection(cx));
+    cx.run_until_parked();
+    inside(cx, "question-box", "pointing-at", "the line pointed at");
+    ask(cx, "What is this line?");
+
+    click(cx, "tab:Parse");
+    click(cx, "turn-place:1");
+    view.read_with(cx, |w, _| assert_eq!(w.tab(), Tab::Stage(StageKind::Dae)));
+    let found = tree_of(&view, StageKind::Dae, cx).read_with(cx, |t, _| t.found_row());
+    assert!(found.is_some(), "the row itself is marked");
+    assert_eq!(said(&view, cx), "");
+    click(cx, "turn-place:2");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.source_mark(), Some(3));
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Flatten), "and its tab");
+    });
+    assert!(find(cx, "chat").is_none(), "the source is in front");
+
+    // From another model: it is opened, and the return ends once its compile is here.
+    open(&view, "CartesianPendulum", cx);
+    click(cx, "tab:left:Chat");
+    click(cx, "turn-place:1");
+    assert!(view.read_with(cx, |w, _| w.is_returning()));
+    let compiled = compile("BouncingBall");
+    view.update(cx, |w, cx| w.hear_last(compiled, cx));
+    cx.run_until_parked();
+    view.read_with(cx, |w, _| {
+        assert!(!w.is_returning());
+        assert_eq!(w.tab(), Tab::Stage(StageKind::Dae));
+    });
+    assert_eq!(said(&view, cx), "");
+
+    // Asked of another text: the tab is shown, the row is not, and it is said.
+    let folder = view.read_with(cx, |w, _| w.chat().folder.clone());
+    let mut old = asked_file(&view, 1, cx);
+    old["place"]["model"]["text"] = "another".into();
+    hrw::chat::write_question(&folder, &old).expect("written");
+    let mut gone = asked_file(&view, 2, cx);
+    gone["place"]["point"]["at"]["text"] = "nobody wrote this".into();
+    hrw::chat::write_question(&folder, &gone).expect("written");
+    view.update(cx, |w, cx| {
+        w.look_at_chat(cx);
+        w.go_back(3, cx);
+    });
+    let notice = said(&view, cx);
+    assert!(notice.contains("text has changed"), "{notice}");
+    view.update(cx, |w, cx| w.go_back(4, cx));
+    let notice = said(&view, cx);
+    assert!(notice.contains("Line 3 no longer says that"), "{notice}");
+}
+
+/// **A question asked at a walk's stop goes back to the stop**, with its run's curves and
+/// their window; an edited walk, and a run that is not on screen, are said.
+#[test]
+fn a_click_goes_back_to_a_walks_stop_and_its_run() {
+    let mut app = app(305);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1500.0, 1000.0);
+    open(&view, "BouncingBall", cx);
+    run(&view, "BouncingBall", cx);
+    let file = chat_folder().with_extension("walk.json");
+    let walk = |name: &str| {
+        serde_json::json!({ "title": "Ball", "stops": [
+            { "stage": "flatten", "path": ["variables", "h"], "text": "The height." },
+            { "stage": "simulation", "text": "It falls.",
+              "plot": { "show": [name], "from": "0", "to": "0.5" } },
+        ]})
+    };
+    std::fs::write(&file, walk("h").to_string()).expect("written");
+    view.update(cx, |w, cx| {
+        w.open_walk(file.clone(), cx);
+        w.show_walk_stop(Some(1), cx);
+    });
+    cx.run_until_parked();
+    let place = view.read_with(cx, |w, cx| w.question_place(cx));
+    assert_eq!(place.says, "Stop 2 \u{b7} Plots, t = 0 to 0.5");
+    ask(cx, "How fast?");
+
+    view.update(cx, |w, cx| {
+        w.close_walk(cx);
+        w.follow_link("hrw://plot/v/0/1", cx);
+    });
+    cx.run_until_parked();
+    click(cx, "turn-place:1");
+    assert_eq!(said(&view, cx), "");
+    view.read_with(cx, |w, cx| {
+        assert_eq!(w.walk_state().expect("the walk is open").1, Some(1));
+        let (curves, window, _) = w.plots().expect("plots").read(cx).on_screen();
+        assert_eq!((curves, window), (vec!["h".to_owned()], (0.0, 0.5)));
+    });
+
+    // The walk edited since: its stop 2 is about something else, so it is not shown as the
+    // place.
+    std::fs::write(&file, walk("v").to_string()).expect("written");
+    view.update(cx, |w, cx| {
+        w.close_walk(cx);
+        w.go_back(1, cx);
+    });
+    let notice = said(&view, cx);
+    assert!(notice.contains("The walk was edited"), "{notice}");
+
+    // No walk and no run: the tab, and what to do.
+    let _ = std::fs::remove_file(&file);
+    let compiled = compile("BouncingBall");
+    view.update(cx, |w, cx| {
+        w.close_walk(cx);
+        w.open(Asked::File(test_model("BouncingBall")), cx);
+        w.hear_last(compiled, cx);
+    });
+    cx.run_until_parked();
+    view.update(cx, |w, cx| w.go_back(1, cx));
+    let notice = said(&view, cx);
+    assert!(
+        notice.contains("walk it was asked in is no longer there"),
+        "{notice}"
+    );
+    assert!(notice.contains("not on screen"), "{notice}");
+}
+
+/// An answer's link goes where it says, and one into a model is refused while another model
+/// is on screen, where the same path would be something else. Text of an answer can be
+/// pointed at, and says which answer it is from.
+#[test]
+fn an_answers_links_and_text_are_used_with_care() {
+    let mut app = app(306);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1500.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    ask(cx, "Where?");
+    answer(&view, 1, "On [line 3](hrw://source/3), I think.", cx);
+    view.update(cx, |w, cx| w.follow_answer_link(1, "hrw://source/3", cx));
+    assert_eq!(view.read_with(cx, |w, _| w.source_mark()), Some(3));
+    open(&view, "CartesianPendulum", cx);
+    view.update(cx, |w, cx| w.follow_answer_link(1, "hrw://source/3", cx));
+    assert_eq!(view.read_with(cx, |w, _| w.source_mark()), None);
+    let notice = said(&view, cx);
+    assert!(notice.contains("about BouncingBall"), "{notice}");
+
+    click(cx, "tab:left:Chat");
+    let words = bounds(cx, "turn-answer:1");
+    let start = point(words.left() + px(4.0), words.top() + px(14.0));
+    drag(cx, start, start + point(px(60.0), px(0.0)));
+    assert!(!selected(cx).is_empty());
+    view.update(cx, |w, cx| w.point_at_selection(cx));
+    let from = bridge_file("focus.json").to_string();
+    assert!(from.contains("answer to question 1"), "{from}");
 }

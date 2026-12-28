@@ -15,6 +15,8 @@ pub enum LeftTab {
     #[default]
     Source,
     Purpose,
+    /// The conversation (`chat.rs`).
+    Chat,
 }
 
 impl LeftTab {
@@ -22,6 +24,7 @@ impl LeftTab {
         match self {
             Self::Source => "Source",
             Self::Purpose => "Purpose",
+            Self::Chat => "Chat",
         }
     }
 }
@@ -43,22 +46,35 @@ impl HrwWindow {
             .debug_selector(|| "left-tabs".into())
             .flex_none()
             .flex()
+            // In a narrow column the status goes to a line of its own.
+            .flex_wrap()
+            .items_center()
             .gap_1()
-            .children([LeftTab::Source, LeftTab::Purpose].map(|which| {
-                tab(
-                    which.name(),
-                    &format!("left:{}", which.name()),
-                    which.name(),
-                    self.left_tab == which,
-                    rgb(theme::TEXT),
-                )
-                .on_click(cx.listener(move |this, _, _, cx| this.show_left(which, cx)))
-            }))
+            .children(
+                [LeftTab::Source, LeftTab::Purpose, LeftTab::Chat].map(|which| {
+                    tab(
+                        which.name(),
+                        &format!("left:{}", which.name()),
+                        match which {
+                            LeftTab::Chat => self.chat_tab_label(),
+                            _ => which.name(),
+                        },
+                        self.left_tab == which,
+                        rgb(theme::TEXT),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| this.show_left(which, cx)))
+                }),
+            )
+            .child(div().flex_1())
+            .child(self.chat_status())
     }
 
     pub fn show_left(&mut self, which: LeftTab, cx: &mut Context<Self>) {
         self.reveal_source();
         self.left_tab = which;
+        if which == LeftTab::Chat {
+            self.chat_seen();
+        }
         cx.notify();
     }
 

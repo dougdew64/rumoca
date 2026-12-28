@@ -40,6 +40,7 @@ impl HrwWindow {
         hrw::diagnostics::record_action("link", action.describe());
         self.notice = None;
         self.goal = None;
+        self.talk.forget_return();
         self.show_dialog(None, cx); // it would cover where the link leads
         if action.requires_model() && self.session.asked.is_none() {
             self.notice = Some(links::NEEDS_A_MODEL.to_owned());
@@ -161,7 +162,7 @@ impl HrwWindow {
     /// them (`Plots::show_stop`, as a walk's plot stop). Refused whole, with the reason in
     /// the status line, when there is no run on screen, a name is not one of the run's, or
     /// the window is empty or misses the run.
-    fn plot_from_link(
+    pub(super) fn plot_from_link(
         &mut self,
         names: Vec<String>,
         from: Option<f64>,

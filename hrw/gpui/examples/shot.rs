@@ -12,7 +12,8 @@
 //! its stops (`walk-0.png`, `walk-1.png`, …), running the model first if the walk reads a run.
 //! `DRAFT=<draft.json>` beside it takes in that draft of the walk, as the open window does,
 //! with what the draft changed marked. `FILM=6` beside it also draws six frames of each
-//! stop's film (`walk-1-frame-88.png`).
+//! stop's film (`walk-1-frame-88.png`). `CHAT=<folder>` draws with the conversation in that
+//! folder, in the Chat tab, and `ASK=<text>` with that text in the question box.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -69,6 +70,23 @@ fn pictures() {
     if std::env::var_os("PURPOSE").is_some() {
         let _ = window.update(&mut cx, |w, _, cx| w.show_left(LeftTab::Purpose, cx));
         cx.run_until_parked();
+    }
+
+    if let Some(folder) = std::env::var_os("CHAT") {
+        let _ = window.update(&mut cx, |w, _, cx| {
+            w.use_chat_folder(folder.into());
+            // An answer is taken in once two looks agree.
+            w.look_at_chat(cx);
+            w.look_at_chat(cx);
+            w.show_left(LeftTab::Chat, cx);
+        });
+        cx.run_until_parked();
+    }
+    if let Ok(text) = std::env::var("ASK") {
+        let _ = window.update(&mut cx, |w, _, cx| {
+            w.question_field()
+                .update(cx, |field, cx| field.set_text(text, cx));
+        });
     }
 
     // `FOLLOW=x` draws with a variable followed, and its first mention found.

@@ -92,7 +92,7 @@ pub struct Inputs {
 
 /// Build the report. Never panics on bad input: every unreadable file becomes a
 /// tagged line saying so, because a crash here would be the silence this exists to
-/// prevent. It does write one file, `question-seen.json`, when a question is shown.
+/// prevent.
 pub fn report(inputs: &Inputs) -> Vec<String> {
     let mut out = Vec::new();
     let bridge = inputs.root.join("hrw").join(".hrw-bridge");
@@ -100,7 +100,7 @@ pub fn report(inputs: &Inputs) -> Vec<String> {
 
     // The question block runs first, before anything that can exit early, so an
     // unreadable session.json cannot hide a waiting question.
-    report_question(&mut out, &bridge, inputs.prompt.as_deref(), now_ms);
+    report_question(&mut out, inputs, &bridge, now_ms);
     report_items(&mut out, &bridge, now_ms);
     report_context(&mut out, &bridge, now_ms, inputs.hrw_running);
     // Last, and outside `report_context`, whose early returns must not hide a stop.
@@ -234,106 +234,99 @@ fn strip_ide_notes(prompt: &str) -> String {
 // THE QUESTION DOUG ASKED IN HRW (2026-11-07)
 // ===========================================================================
 
-/// Report the waiting question, or deliver it on `?`.
+/// Say which of HRW's questions are waiting, or deliver them on `?`.
 ///
-/// Doug asks HRW questions in HRW's Question Bar. HRW writes the question TOGETHER
-/// WITH the context it is about to `question.json`, and cannot wake Claude — so the
-/// question waits until Doug types `?` here. On `?` this prints it; on any other
-/// prompt it says, in one line, that a question is waiting, so a question can never
-/// sit unanswered because the trigger was forgotten.
+/// Doug asks questions in HRW's chat, and each waits there until it has an answer file
+/// ([`crate::chat`]). Usually the listener wakes Claude with it. When nobody was listening,
+/// this is the other way it arrives: on `?` this prints it; on any other prompt it says, in
+/// one line, that a question is waiting. **Waiting is read from the files and never
+/// remembered here**, so a question stops being announced when it is answered and not
+/// before.
 ///
 /// **The question's context is not the live context, and the output says so.** The
 /// lines printed after this describe what HRW holds NOW; the question was asked about
-/// the context frozen in question.json. If Doug clicked after asking, they differ — and
+/// the context frozen in its own file. If Doug clicked after asking, they differ — and
 /// reading the live `pointing at:` line as the question's referent would be the exact
 /// join-by-time defect this design removes.
-fn report_question(out: &mut Vec<String>, bridge: &Path, prompt: Option<&str>, now_ms: u128) {
-    let question_path = bridge.join("question.json");
-    let seen_path = bridge.join("question-seen.json");
+fn report_question(out: &mut Vec<String>, inputs: &Inputs, bridge: &Path, now_ms: u128) {
+    let folder = bridge.join("chat");
+    let waiting = crate::chat::waiting(&folder);
 
     // `?` on its own is a PROTOCOL TOKEN, matched exactly. It is never a substring
     // search over Doug's words, which docs/identity-and-provenance.md forbids.
+    let prompt = inputs.prompt.as_deref();
     let asks_for_question = prompt.is_some_and(|p| strip_ide_notes(p).trim() == "?");
 
-    let Some(question_mtime) = mtime_ms(&question_path) else {
+    // A new session listens only once it starts to, and nothing else would tell it.
+    if inputs.hrw_running == Some(true)
+        && !crate::chat::is_listening(&folder, inputs.now)
+        && !waiting.iter().any(|(_, _, heard)| *heard)
+    {
+        say(
+            out,
+            "NOBODY IS LISTENING FOR QUESTIONS ASKED IN HRW'S CHAT - run `sh hrw/scripts/hear-question.sh` in the background (its ending is a question; answer it, then start it again)",
+        );
+    }
+
+    if waiting.is_empty() {
         if asks_for_question {
-            say(
-                out,
-                "no HRW question has been asked - type one into HRW's Question Bar first",
-            );
-        }
-        return;
-    };
-
-    // "Seen" is keyed to the question file's own mtime: question.json is written only
-    // when Doug asks, so a new mtime is exactly a new question, and nothing needs
-    // parsing on the prompts that are not `?`. (The script stored .NET ticks as
-    // `question_mtime_ticks`; a seen-file from it reads as unseen, which costs one
-    // extra reminder and nothing else.)
-    let seen = read_json(&seen_path)
-        .ok()
-        .and_then(|v| v.get("question_mtime_ms").and_then(Value::as_u64));
-    let already_shown = seen.is_some_and(|s| u128::from(s) == question_mtime);
-    let age = format_age(seconds_between(question_mtime, now_ms));
-
-    if !asks_for_question {
-        if !already_shown {
-            say(
-                out,
-                format!(
-                    "AN HRW QUESTION IS WAITING (asked {age}) - Doug has not typed ? yet; if this message is not about it, say so"
-                ),
-            );
+            say(out, "no HRW question is waiting - every one has an answer");
         }
         return;
     }
-
-    let q = match read_json(&question_path) {
-        Ok(q) => q,
-        Err(e) => {
-            say(out, format!("question.json exists but is unreadable: {e}"));
-            return;
+    for (number, file, heard) in &waiting {
+        let age = mtime_ms(file).map_or_else(
+            || "at an unknown time".to_owned(),
+            |asked| format_age(seconds_between(asked, now_ms)),
+        );
+        if !asks_for_question {
+            let heard = if *heard {
+                "it was heard, and has no answer file yet"
+            } else {
+                "nobody has heard it"
+            };
+            say(
+                out,
+                format!(
+                    "HRW QUESTION {number} IS WAITING (asked {age}; {heard}) - if this message is not about it, say so"
+                ),
+            );
+            continue;
         }
-    };
-    let again = if already_shown {
-        " (shown before - this is the same question)"
-    } else {
-        ""
-    };
-    // Doug, 2026-11-07: "you are free to use this chat window, a VS code tab, System
-    // Modeler or Wolfram Desktop in whichever way you believe would be most effective."
-    // This line said "ANSWER IT HERE, in the chat" until then — narrower than his
-    // ruling, and the line Claude reads at the very moment of choosing.
-    say(
-        out,
-        format!(
-            "HRW QUESTION #{}, asked {age}{again} - answer from this conversation, NEVER in HRW, using the chat, a VS Code tab, System Modeler or Wolfram Desktop - whichever teaches best:",
-            text(&q["seq"])
-        ),
-    );
-    say(out, format!("  question: {}", text(&q["question"])));
-    // A resolved "this = ..." line stood here until 2026-11-07. Doug: "for me, 'this'
-    // often means the entire assembled context. ... If ever I use 'this' in a question
-    // and you need clarification, then you should ask."
-    say(
-        out,
-        "  if the question says 'this' and its referent is unclear, ASK Doug - HRW does not resolve it, and for him it often means the whole assembled context",
-    );
-    say(
-        out,
-        "  the context it was asked about is question.json's \"context\" - the SAME document focus.json held at that moment; open it for node detail",
-    );
-    say(
-        out,
-        "  the lines below are the LIVE context NOW; if Doug clicked after asking they differ, and the question is about the one above",
-    );
-
-    // Remember it was shown, so the "waiting" reminder stops.
-    let seen = serde_json::json!({ "question_mtime_ms": question_mtime as u64, "seq": q["seq"] });
-    if let Err(e) = std::fs::write(&seen_path, seen.to_string()) {
+        let q = match read_json(file) {
+            Ok(q) => q,
+            Err(e) => {
+                say(out, format!("HRW question {number} is unreadable: {e}"));
+                continue;
+            }
+        };
         say(
             out,
-            format!("could not record the question as shown ({e}) - the reminder will repeat"),
+            format!(
+                "HRW QUESTION {number}, asked {age} - answer it in this conversation, and with the same words as Markdown in {}, where HRW shows it:",
+                file.with_extension("md").display()
+            ),
+        );
+        say(out, format!("  question: {}", text(&q["question"])));
+        say(out, format!("  asked at: {}", text(&q["place"]["says"])));
+        // Doug, 2026-11-07: "for me, 'this' often means the entire assembled context. ...
+        // If ever I use 'this' in a question and you need clarification, then you should ask."
+        say(
+            out,
+            "  if the question says 'this' and its referent is unclear, ASK Doug - HRW does not resolve it, and for him it often means the whole assembled context",
+        );
+        say(
+            out,
+            format!(
+                "  the context it was asked about is \"context\" in {} - the SAME document focus.json held at that moment; open it for node detail",
+                file.display()
+            ),
+        );
+    }
+    if asks_for_question {
+        say(
+            out,
+            "  the lines below are the LIVE context NOW; if Doug clicked after asking they differ, and a question is about its own",
         );
     }
 }
@@ -1618,26 +1611,19 @@ mod tests {
         );
     }
 
-    /// **`?` answers the question asked in HRW, and a waiting question is never silent.**
+    /// **`?` delivers a question asked in HRW, and a waiting question is never silent.**
     ///
-    /// Doug's protocol, 2026-11-07: he types a question into HRW's Question Bar, HRW
-    /// writes it with its context to `question.json`, and he types `?` here to have it
-    /// answered. HRW cannot wake Claude, so the hook is the whole of the delivery — and
-    /// like every reporter in this repository it gets a test that runs it.
+    /// One fixture is driven through a **sequence**, because "waiting" is read from the
+    /// chat's own files:
     ///
-    /// One fixture is driven through a **sequence**, because "seen" is state the hook
-    /// keeps between prompts:
+    /// 1. an ordinary prompt → *a question is waiting*, not its text;
+    /// 2. `?` → the question, where to write the answer, the instruction to ask when
+    ///    "this" is unclear, and the warning that the live context may differ;
+    /// 3. an ordinary prompt → still waiting: being shown is not being answered;
+    /// 4. an answer file → no reminder, and `?` says that nothing waits.
     ///
-    /// 1. an ordinary prompt → *a question is waiting* (the trigger was forgotten);
-    /// 2. `?` → the question, the instruction to ask when "this" is unclear (it printed
-    ///    a resolved `this` until 2026-11-07), and the warning that the live context
-    ///    below may differ from the one it was asked about;
-    /// 3. an ordinary prompt → **no** reminder, since it has been shown;
-    /// 4. `?` again → the same question, marked as shown before.
-    ///
-    /// Steps 1 and 3 are the must-fire pair: a hook that always printed the reminder
-    /// would fail 3, and one that never did would fail 1. Like the test above, this
-    /// spawned `powershell` and was `#[cfg(windows)]` until 2026-11-26.
+    /// Steps 3 and 4 are the must-fire pair: a hook that always printed the reminder
+    /// would fail 4, and one that never did would fail 3.
     #[test]
     fn the_hook_delivers_an_hrw_question_on_question_mark_and_never_lets_one_wait_silently() {
         let now = SystemTime::now();
@@ -1656,63 +1642,33 @@ mod tests {
             let question = serde_json::json!({
                 "seq": 12,
                 "question": "why is this singular?",
+                "place": { "says": "Structural" },
                 "context": { "kind": "stage" },
             });
-            std::fs::write(f.bridge().join("question.json"), question.to_string())
-                .expect("fixture question.json");
+            crate::chat::write_question(&f.bridge().join("chat"), &question).expect("asked");
             f
         };
 
         let asked = make("asked");
-
-        // 1. The trigger was forgotten: the question must not sit unmentioned.
+        for _ in 0..2 {
+            // 1 and 3: said, and not delivered without ?.
+            let out = asked.run(Some("what does the matching do?"), now);
+            assert!(out.contains("HRW QUESTION 1 IS WAITING"), "{out}");
+            assert!(!out.contains("why is this singular?"), "{out}");
+            // 2: delivered.
+            let out = asked.run(Some("?"), now);
+            assert!(out.contains("why is this singular?"), "{out}");
+            assert!(out.contains("0001.md"), "where to answer: {out}");
+            assert!(out.contains("asked at: Structural"), "{out}");
+            assert!(out.contains("ASK Doug"), "{out}");
+            assert!(out.contains("LIVE context NOW"), "{out}");
+        }
+        // 4. Answered.
+        std::fs::write(asked.bridge().join("chat/0001.md"), "Because.").expect("answered");
         let out = asked.run(Some("what does the matching do?"), now);
-        assert!(
-            out.contains("AN HRW QUESTION IS WAITING"),
-            "a waiting question is said:\n{out}"
-        );
-        assert!(
-            !out.contains("why is this singular?"),
-            "but not delivered without ?:\n{out}"
-        );
-
-        // 2. `?` delivers it, with the instruction to ask about an unclear "this", and the
-        //    live-context warning.
-        let out = asked.run(Some("?"), now);
-        assert!(
-            out.contains("HRW QUESTION #12"),
-            "? delivers the question:\n{out}"
-        );
-        assert!(
-            out.contains("why is this singular?"),
-            "with its text:\n{out}"
-        );
-        assert!(
-            !out.contains("this ="),
-            "the hook resolves \"this\"; Doug ruled that Claude asks instead:\n{out}"
-        );
-        assert!(
-            out.contains("ASK Doug"),
-            "and says to ask when \"this\" is unclear:\n{out}"
-        );
-        assert!(
-            out.contains("LIVE context NOW"),
-            "and says the live context may not be the one it was asked about:\n{out}",
-        );
-
-        // 3. Shown, so no reminder — the must-fire partner of step 1.
-        let out = asked.run(Some("what does the matching do?"), now);
-        assert!(
-            !out.contains("WAITING"),
-            "a shown question stops being announced:\n{out}"
-        );
-
-        // 4. `?` again repeats it, honestly marked.
+        assert!(!out.contains("WAITING"), "{out}");
         let out = asked.run(Some(" ? "), now);
-        assert!(
-            out.contains("shown before"),
-            "a repeat says it is a repeat:\n{out}"
-        );
+        assert!(out.contains("no HRW question is waiting"), "{out}");
 
         // 5. WHAT VS CODE ACTUALLY SENDS — found on the first real use, 2026-11-07. Doug
         //    had just opened a file, and the extension put its note in front of his `?`.
@@ -1724,22 +1680,38 @@ mod tests {
                     task.</ide_opened_file>";
         let ide = make("ide-prefixed");
         let out = ide.run(Some(&format!("{note}?")), now);
-        assert!(
-            out.contains("HRW QUESTION #12"),
-            "the editor's note in front of `?` must not hide the token:\n{out}",
-        );
-        assert!(
-            !out.contains("has not typed ? yet"),
-            "and the hook must never tell Claude that a `?` was not typed:\n{out}",
-        );
+        assert!(out.contains("why is this singular?"), "{out}");
 
         // 6. The must-not partner: a REAL question after the note is not the token.
-        let real = make("ide-real-question");
-        let out = real.run(Some(&format!("{note}what is this?")), now);
-        assert!(
-            !out.contains("HRW QUESTION #12"),
-            "a question typed in the chat is not `?`, even with the note stripped:\n{out}",
-        );
+        let out = ide.run(Some(&format!("{note}what is this?")), now);
+        assert!(!out.contains("why is this singular?"), "{out}");
+    }
+
+    /// **A session that is not listening is told to**, while HRW is open; a listening one,
+    /// and one in the middle of an answer, are not.
+    #[test]
+    fn the_hook_says_when_nobody_is_listening() {
+        let f = Fixture::new("listening");
+        let chat = f.bridge().join("chat");
+        std::fs::create_dir_all(&chat).expect("the folder");
+        let told = |running: Option<bool>| {
+            let inputs = Inputs {
+                root: f.0.clone(),
+                prompt: Some("hello".to_owned()),
+                now: SystemTime::now(),
+                hrw_running: running,
+            };
+            report(&inputs).join("\n").contains("NOBODY IS LISTENING")
+        };
+        assert!(told(Some(true)));
+        assert!(!told(Some(false)), "HRW is closed");
+        std::fs::write(chat.join("listening"), "").expect("listening");
+        assert!(!told(Some(true)));
+        std::fs::remove_file(chat.join("listening")).expect("it ended");
+        let question = serde_json::json!({ "question": "why?" });
+        crate::chat::write_question(&chat, &question).expect("asked");
+        std::fs::write(chat.join("0001.heard"), "").expect("heard");
+        assert!(!told(Some(true)), "it is answering");
     }
 
     /// The process probe sees a process that is certainly running — this test's own,

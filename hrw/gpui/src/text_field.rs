@@ -1,6 +1,11 @@
-//! A one-line text field. GPUI has no such widget: it gives an app the keyboard, the
-//! clipboard and shaped text, and leaves the field to the app. This follows GPUI's own
-//! `examples/input.rs`.
+//! A text field: one line, or as many as its text needs ([`TextField::wrapped`]). GPUI has
+//! no such widget: it gives an app the keyboard, the clipboard and shaped text, and leaves
+//! the field to the app. This follows GPUI's own `examples/input.rs`.
+//!
+//! **The two kinds differ only in drawing.** One line is shaped and painted here, and moved
+//! left when it is longer than the field. Wrapped text is an ordinary GPUI text element,
+//! which wraps and gives the field its height; the cursor is painted over it, at the place
+//! that element's own layout gives for it.
 //!
 //! **Two ways keys arrive.** Editing keys (←, Backspace, Ctrl+V) are *actions*, bound in
 //! [`keys`]. Ordinary typing is not: the desktop sends finished text, because one letter
@@ -11,10 +16,11 @@
 use std::ops::Range;
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
-    EventEmitter, FocusHandle, Focusable, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent,
-    Pixels, Point, Render, ShapedLine, SharedString, TextAlign, TextRun, UTF16Selection,
-    UnderlineStyle, Window, actions, canvas, div, fill, point, prelude::*, px, rgb, size,
+    AnyElement, App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler,
+    EntityInputHandler, EventEmitter, FocusHandle, Focusable, HighlightStyle, KeyBinding,
+    MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, ScrollHandle, ShapedLine,
+    SharedString, StyledText, TextAlign, TextLayout, TextRun, UTF16Selection, UnderlineStyle,
+    Window, actions, canvas, combine_highlights, div, fill, point, prelude::*, px, rgb, size,
 };
 use unicode_segmentation::UnicodeSegmentation as _;
 
@@ -36,8 +42,19 @@ actions!(
         Cut,
         Copy,
         Submit,
+        /// To the line above, in a field that wraps.
+        Up,
+        /// To the line below, in a field that wraps.
+        Down,
+        /// Start another line, in a field that wraps.
+        NewLine,
     ]
 );
+
+/// How tall a wrapped field may grow, in lines, before it scrolls.
+const MOST_LINES: f32 = 8.0;
+/// About how tall one of its lines is, in pixels before scaling.
+const LINE: f32 = 23.0;
 
 /// The field's keys, which apply only inside a `key_context("TextField")`.
 pub fn keys() -> Vec<KeyBinding> {
@@ -56,6 +73,9 @@ pub fn keys() -> Vec<KeyBinding> {
         KeyBinding::new("ctrl-x", Cut, here),
         KeyBinding::new("ctrl-c", Copy, here),
         KeyBinding::new("enter", Submit, here),
+        KeyBinding::new("up", Up, Some("Wrapped")),
+        KeyBinding::new("down", Down, Some("Wrapped")),
+        KeyBinding::new("shift-enter", NewLine, Some("Wrapped")),
     ]
 }
 
@@ -85,7 +105,19 @@ pub struct TextField {
     scroll: Pixels,
     /// Where and how the text was last drawn, to turn a click into a position in it.
     drawn: Option<(Bounds<Pixels>, ShapedLine)>,
+    /// Set for a field that wraps: how it was last laid out, and how far it is scrolled.
+    lines: Option<Lines>,
     focus: FocusHandle,
+}
+
+/// What a field that wraps keeps.
+#[derive(Default)]
+struct Lines {
+    layout: Option<TextLayout>,
+    scroll: ScrollHandle,
+    /// The cursor has moved, so it is to be scrolled into view; the wheel is otherwise the
+    /// reader's.
+    follow: bool,
 }
 
 impl TextField {
@@ -100,7 +132,21 @@ impl TextField {
             selecting: false,
             scroll: px(0.0),
             drawn: None,
+            lines: None,
             focus: cx.focus_handle(),
+        }
+    }
+
+    /// The same field, wrapping its text and growing with it.
+    #[must_use]
+    pub fn wrapped(mut self) -> Self {
+        self.lines = Some(Lines::default());
+        self
+    }
+
+    fn follow_cursor(&mut self) {
+        if let Some(lines) = &mut self.lines {
+            lines.follow = true;
         }
     }
 
@@ -130,6 +176,7 @@ impl TextField {
     fn move_to(&mut self, at: usize, cx: &mut Context<Self>) {
         self.selected = at..at;
         self.reversed = false;
+        self.follow_cursor();
         cx.notify();
     }
 
@@ -163,6 +210,20 @@ impl TextField {
     }
 
     fn position_at(&self, at: Point<Pixels>) -> usize {
+        if let Some(lines) = &self.lines {
+            // Past either end of a line, or below them all, is that end.
+            return lines.layout.as_ref().map_or(0, |layout| {
+                let (Ok(i) | Err(i)) = layout.index_for_position(at);
+                let i = i.min(self.text.len());
+                // That is the letter under `at`; the cursor goes to its nearer side.
+                let next = self.after(i);
+                let place = |i| layout.position_for_index(i);
+                match (place(i), place(next)) {
+                    (Some(a), Some(b)) if a.y == b.y && b.x - at.x < at.x - a.x => next,
+                    _ => i,
+                }
+            });
+        }
         self.drawn.as_ref().map_or(0, |(bounds, line)| {
             line.closest_index_for_x(at.x - bounds.left() + self.scroll)
                 .min(self.text.len())
@@ -170,6 +231,38 @@ impl TextField {
     }
 
     // ---- Keys ----
+
+    /// Move the cursor by whole lines, as they are drawn, keeping its distance from the left.
+    fn move_lines(&mut self, down: bool, cx: &mut Context<Self>) {
+        let layout = self.lines.as_ref().and_then(|lines| lines.layout.as_ref());
+        let Some(layout) = layout else { return };
+        let Some(at) = layout.position_for_index(self.cursor()) else {
+            return;
+        };
+        let height = layout.line_height();
+        let y = at.y + height * if down { 1.5 } else { -0.5 };
+        let bounds = layout.bounds();
+        let to = if y < bounds.top() {
+            0
+        } else if y > bounds.bottom() {
+            self.text.len()
+        } else {
+            self.position_at(point(at.x, y))
+        };
+        self.move_to(to, cx);
+    }
+
+    fn up(&mut self, _: &Up, _: &mut Window, cx: &mut Context<Self>) {
+        self.move_lines(false, cx);
+    }
+
+    fn down(&mut self, _: &Down, _: &mut Window, cx: &mut Context<Self>) {
+        self.move_lines(true, cx);
+    }
+
+    fn new_line(&mut self, _: &NewLine, _: &mut Window, cx: &mut Context<Self>) {
+        self.replace(self.selected.clone(), "\n", cx);
+    }
 
     fn left(&mut self, _: &Left, _: &mut Window, cx: &mut Context<Self>) {
         let at = if self.selected.is_empty() {
@@ -238,8 +331,11 @@ impl TextField {
 
     fn paste(&mut self, _: &Paste, _: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            // The field is one line.
-            let text = text.replace(['\r', '\n'], " ");
+            let text = match &self.lines {
+                Some(_) => text.replace('\r', ""),
+                // The field is one line.
+                None => text.replace(['\r', '\n'], " "),
+            };
             self.replace(self.selected.clone(), &text, cx);
         }
     }
@@ -258,6 +354,7 @@ impl TextField {
         self.selected = end..end;
         self.reversed = false;
         self.composing = None;
+        self.follow_cursor();
         cx.emit(FieldEvent::Changed);
         cx.notify();
     }
@@ -382,6 +479,11 @@ impl EntityInputHandler for TextField {
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
         // Where the desktop puts an input method's list of candidates.
+        if let Some(lines) = &self.lines {
+            let layout = lines.layout.as_ref()?;
+            let from = layout.position_for_index(self.range_from_utf16(&range).start)?;
+            return Some(Bounds::new(from, size(px(1.0), layout.line_height())));
+        }
         let (_, line) = self.drawn.as_ref()?;
         let range = self.range_from_utf16(&range);
         let x = |at: usize| bounds.left() + line.x_for_index(at) - self.scroll;
@@ -483,16 +585,133 @@ impl TextField {
     }
 }
 
+/// A field that wraps.
+impl TextField {
+    /// The text, wrapped by GPUI, with the cursor painted over it.
+    fn draw_lines(&mut self, cx: &mut Context<Self>) -> AnyElement {
+        let empty = self.text.is_empty();
+        let words: SharedString = if empty {
+            self.hint.clone()
+        } else {
+            self.text.clone().into()
+        };
+        let mark = HighlightStyle {
+            background_color: Some(rgb(theme::SELECTED).into()),
+            ..Default::default()
+        };
+        let underline = HighlightStyle {
+            underline: Some(UnderlineStyle {
+                thickness: px(1.0),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let marks = |range: Range<usize>, style| (!range.is_empty()).then_some((range, style));
+        let selected = marks(self.selected.clone(), mark);
+        let composing = self.composing.clone().and_then(|r| marks(r, underline));
+        let styles: Vec<_> = combine_highlights(selected, composing).collect();
+        let text = StyledText::new(words).with_highlights(styles);
+        let Some(lines) = &mut self.lines else {
+            return div().into_any_element();
+        };
+        lines.layout = Some(text.layout().clone());
+        let this = cx.entity();
+        div()
+            .id("lines")
+            .w_full()
+            .max_h(theme::size(LINE * MOST_LINES))
+            .overflow_y_scroll()
+            .track_scroll(&lines.scroll)
+            .child(
+                div()
+                    .relative()
+                    .w_full()
+                    .when(empty, |text| text.text_color(rgb(theme::WEAK)))
+                    .child(text)
+                    .child(
+                        // After the text, so its layout is known when this is painted.
+                        canvas(
+                            |_, _, _| (),
+                            move |bounds, (), window, cx| {
+                                Self::paint_cursor(&this, bounds, window, cx);
+                            },
+                        )
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Tell the desktop that typing goes here, draw the cursor, and scroll to it if it has
+    /// moved out of sight.
+    fn paint_cursor(
+        this: &gpui::Entity<Self>,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let focus = this.read(cx).focus.clone();
+        window.handle_input(&focus, ElementInputHandler::new(bounds, this.clone()), cx);
+        let field = this.read(cx);
+        let cursor = if field.text.is_empty() {
+            0
+        } else {
+            field.cursor()
+        };
+        let Some(lines) = &field.lines else { return };
+        let Some(layout) = &lines.layout else { return };
+        let Some(at) = layout.position_for_index(cursor) else {
+            return;
+        };
+        let (height, scroll, follow) = (layout.line_height(), lines.scroll.clone(), lines.follow);
+        if focus.is_focused(window) && field.selected.is_empty() {
+            let bar = size(px(1.5), height);
+            window.paint_quad(fill(Bounds::new(at, bar), rgb(theme::TEXT)));
+        }
+        if !follow {
+            return;
+        }
+        let view = scroll.bounds();
+        let hidden = if at.y < view.top() {
+            view.top() - at.y
+        } else if at.y + height > view.bottom() {
+            view.bottom() - at.y - height
+        } else {
+            px(0.0)
+        };
+        this.update(cx, |field, cx| {
+            if let Some(lines) = &mut field.lines {
+                lines.follow = false;
+            }
+            if hidden != px(0.0) {
+                scroll.set_offset(scroll.offset() + point(px(0.0), hidden));
+                cx.notify();
+            }
+        });
+    }
+}
+
 impl Render for TextField {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let name = self.name;
         let focused = self.focus.is_focused(window);
-        let (layout, painting) = (cx.entity(), cx.entity());
+        let wraps = self.lines.is_some();
+        let text = if wraps {
+            self.draw_lines(cx)
+        } else {
+            Self::draw_line(window, cx)
+        };
         div()
             .id(name)
             .debug_selector(move || format!("field:{name}"))
             .w_full()
-            .h(theme::size(28.0))
+            .map(|field| match wraps {
+                false => field.h(theme::size(28.0)),
+                true => field.min_h(theme::size(34.0)).py(px(5.0)),
+            })
             .px_2()
             .flex()
             .items_center()
@@ -505,7 +724,12 @@ impl Render for TextField {
             }))
             .bg(rgb(theme::BACKGROUND))
             .cursor(CursorStyle::IBeam)
-            .key_context("TextField")
+            // A context may have several names; a key bound to any of them applies.
+            .key_context(if wraps {
+                "TextField Wrapped"
+            } else {
+                "TextField"
+            })
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::backspace))
             .on_action(cx.listener(Self::delete))
@@ -520,6 +744,9 @@ impl Render for TextField {
             .on_action(cx.listener(Self::cut))
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::submit))
+            .on_action(cx.listener(Self::up))
+            .on_action(cx.listener(Self::down))
+            .on_action(cx.listener(Self::new_line))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
@@ -544,22 +771,29 @@ impl Render for TextField {
                 MouseButton::Left,
                 cx.listener(|this, _, _, _| this.selecting = false),
             )
+            .child(text)
+    }
+}
+
+impl TextField {
+    /// The one line of a field that does not wrap.
+    fn draw_line(window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let (layout, painting) = (cx.entity(), cx.entity());
+        div()
+            .w_full()
+            .h(window.line_height())
+            .overflow_hidden()
             .child(
-                div()
-                    .w_full()
-                    .h(window.line_height())
-                    .overflow_hidden()
-                    .child(
-                        canvas(
-                            move |bounds, window, cx| {
-                                layout.update(cx, |field, _| field.lay_out(bounds, window))
-                            },
-                            move |bounds, line, window, cx| {
-                                Self::paint(&painting, bounds, &line, window, cx);
-                            },
-                        )
-                        .size_full(),
-                    ),
+                canvas(
+                    move |bounds, window, cx| {
+                        layout.update(cx, |field, _| field.lay_out(bounds, window))
+                    },
+                    move |bounds, line, window, cx| {
+                        Self::paint(&painting, bounds, &line, window, cx);
+                    },
+                )
+                .size_full(),
             )
+            .into_any_element()
     }
 }

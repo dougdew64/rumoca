@@ -86,6 +86,7 @@ macro_rules! manifest_path {
 pub mod arch_doc;
 pub mod asking;
 pub mod bridge;
+pub mod chat;
 pub mod colors;
 pub mod compile_report;
 pub mod compiled;

@@ -2,20 +2,20 @@
 //! what HRW was showing. No drawing.
 //!
 //! [`emit`] writes `.hrw-bridge/focus.json` (the live context, rewritten by each point)
-//! and, when a question is asked, `question.json` beside it, both from one
+//! and, when a question is asked, the question's own file ([`crate::chat`]), both from one
 //! [`bridge::Ask`], so the two cannot disagree. The GPUI window (`hrw/gpui`) calls it.
 //! It was the egui window's own until 2026-12-10, and moved here so both windows could
 //! share it until the egui one was deleted on 2026-12-11.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::{Value, json};
 
 use crate::bridge::{self, Ask, Focus, Seg};
 use crate::worker::{DefInfo, Outcome, Stage, StageBundle, StageKind};
 
-/// The last deliberate capture, retained so the Question Bar can state it and so
+/// The last deliberate capture, retained so the question box can state it and so
 /// re-emission preserves it.
 ///
 /// `stage` is the stage the capture was **made** in, not the one currently on
@@ -115,9 +115,10 @@ pub struct Emitted {
     /// `focus.json`: `None` when it was left as it was, because the pointed-at stage has
     /// no IR at the moment. It still describes the same point, so nothing disagrees.
     pub written: Option<Result<(), String>>,
-    /// `question.json`: `None` when no question was asked, or when the context could not
-    /// be put together, in which case the question was not written either.
-    pub asked: Option<std::io::Result<PathBuf>>,
+    /// The question's number in the conversation: `None` when no question was asked, or
+    /// when the context could not be put together, in which case the question was not
+    /// written either.
+    pub asked: Option<std::io::Result<u64>>,
 }
 
 /// Write the context, and a question about it if there is one.
@@ -127,7 +128,7 @@ pub fn emit(
     capture: Capture<'_>,
     point: Option<&PointedAt>,
     seq: u64,
-    question: Option<(u64, &str)>,
+    question: Option<&bridge::Question<'_>>,
 ) -> Emitted {
     // The stage the point was MADE in, not the one now on screen: a bar reading
     // "Structural" for a point made in Flatten would describe context Claude does not
@@ -202,8 +203,7 @@ pub fn emit(
         flags,
     };
     let written = bridge::write(&ask);
-    let asked =
-        question.map(|(seq, text)| bridge::write_question(&ask, &bridge::Question { seq, text }));
+    let asked = question.map(|question| bridge::write_question(&ask, question));
     Emitted {
         written: Some(written.map(|_| ()).map_err(|e| e.to_string())),
         asked,
@@ -215,19 +215,13 @@ fn stage_of(stages: &StageBundle, kind: StageKind) -> Option<&Stage> {
     (kind != StageKind::Simulation).then(|| stages.get(kind))
 }
 
-/// What to say after a question was asked: `Ok` when it was written, and what to do next;
-/// `Err` when it was not, so the caller puts the question back in the field. A question is
-/// never cleared on the promise of a write that did not happen.
-pub fn question_outcome(
-    seq: u64,
-    asked: Option<std::io::Result<PathBuf>>,
-) -> Result<String, String> {
+/// What became of a question: `Ok` with its number when it was written, and then the chat
+/// itself shows where it stands; `Err` with what to say when it was not, so the caller
+/// leaves the question in the field. A question is never cleared on the promise of a write
+/// that did not happen.
+pub fn question_outcome(asked: Option<std::io::Result<u64>>) -> Result<u64, String> {
     let failure = match asked {
-        Some(Ok(_)) => {
-            return Ok(format!(
-                "Question #{seq} written \u{2014} type ? in the Claude chat to have it answered"
-            ));
-        }
+        Some(Ok(number)) => return Ok(number),
         Some(Err(e)) => format!("it could not be written: {e}"),
         None => "the context could not be assembled, because the pointed-at stage's IR is \
                  missing"
@@ -363,7 +357,7 @@ pub fn pipeline_context(
 /// ## Why success is silent now
 ///
 /// The status bar used to confirm every capture ("captured equations.3.lhs —
-/// now ask me about it in the chat"). The Question Bar makes that redundant, and
+/// now ask me about it in the chat"). The question box makes that redundant, and
 /// worse than redundant: the bar states the point *persistently and by name*,
 /// while the status line stated it once and then went stale, so the two could
 /// disagree about what Claude had. Two places claiming to describe the same
@@ -371,7 +365,7 @@ pub fn pipeline_context(
 /// confirmation is the weaker of the two, so it goes.
 ///
 /// A failure still returns text, because a failure is precisely the case the
-/// Question Bar cannot show on its own: it renders the point either way, and
+/// question box cannot show on its own: it renders the point either way, and
 /// silence would leave it describing context that was never written. (The bar
 /// *also* flags it via `point_error`; this is the second, transient channel for
 /// the moment it happens.)
@@ -461,10 +455,11 @@ pub fn always_summary(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     /// A successful point says nothing in the status bar.
     ///
-    /// The Question Bar names the point persistently; a second, transient
+    /// The question box names the point persistently; a second, transient
     /// description of the same thing could only go stale and disagree with it.
     /// Two places claiming to describe what Claude has is the failure mode this
     /// design keeps running into, and the weaker one is the one to drop.
@@ -478,11 +473,11 @@ mod tests {
         );
         assert_eq!(
             msg, None,
-            "the Question Bar states this; the status bar must not repeat it"
+            "the question box states this; the status bar must not repeat it"
         );
     }
 
-    /// A failure must still be stated. This is the one case the Question Bar
+    /// A failure must still be stated. This is the one case the question box
     /// cannot cover alone — it renders the point either way, so silence would
     /// leave it describing context that was never written.
     #[test]

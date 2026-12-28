@@ -572,6 +572,17 @@ impl HrwWindow {
         })
     }
 
+    /// The open walk and its stop, as a question keeps where it was asked.
+    pub(super) fn walk_at(&self) -> Option<hrw::chat::WalkAt> {
+        let walking = self.walking.as_ref()?;
+        let stop = walking.at.and_then(|i| walking.stops().get(i));
+        Some(hrw::chat::WalkAt {
+            file: walking.file.clone(),
+            stop: walking.at.map(|i| i + 1),
+            place: stop.map(CheckedStop::place),
+        })
+    }
+
     /// Where the walk's check stands, and the stop on screen, for tests.
     pub fn walk_state(&self) -> Option<(&WalkState, Option<usize>)> {
         self.walking.as_ref().map(|w| (&w.state, w.at))

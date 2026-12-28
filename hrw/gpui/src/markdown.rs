@@ -180,7 +180,7 @@ pub struct Note {
     /// place in a named area (line, byte), so notes sharing a name share their lines, and
     /// a drag in one lit the same lines in the others (Doug, 2026-12-23, in a walk's
     /// three sections).
-    area_name: &'static str,
+    area_name: SharedString,
     /// As tall as its text, in something that scrolls for it; otherwise it fills the
     /// space it is given and scrolls itself.
     fitted: bool,
@@ -207,7 +207,7 @@ impl Note {
         Self {
             blocks: parse(markdown),
             area: Area::new(NOTE_AREA),
-            area_name: NOTE_AREA,
+            area_name: NOTE_AREA.into(),
             fitted: false,
             changed: Vec::new(),
         }
@@ -230,9 +230,9 @@ impl Note {
 
     /// The same note, selecting in an area of its own (`area_name`).
     #[must_use]
-    pub fn named(mut self, area: &'static str) -> Self {
-        self.area = Area::new(area);
-        self.area_name = area;
+    pub fn named(mut self, area: impl Into<SharedString>) -> Self {
+        self.area_name = area.into();
+        self.area = Area::new(self.area_name.clone());
         self
     }
 
@@ -385,7 +385,7 @@ impl Style {
 
 impl Render for Note {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.area = Area::new(self.area_name);
+        self.area = Area::new(self.area_name.clone());
         let blocks: Vec<_> = (0..self.blocks.len())
             .map(|i| {
                 self.block(i, cx)

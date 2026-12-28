@@ -238,24 +238,24 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**89 modules, 95,374 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**90 modules, 95,885 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
 | `worker/tests.rs` | 11,715 |
 | `worker.rs` | 7,998 |
 | `compile_report.rs` | 7,325 |
-| `bridge.rs` | 5,340 |
+| `bridge.rs` | 5,332 |
 | `fidelity.rs` | 3,617 |
 | `doc_citations.rs` | 3,357 |
 | `figure.rs` | 2,389 |
-| `context_hook.rs` | 2,160 |
+| `context_hook.rs` | 2,132 |
 | `walk_writer.rs` | 2,058 |
 | `equation_sheet.rs` | 1,798 |
 | `diagnostics.rs` | 1,559 |
 | `stage_summaries.rs` | 1,547 |
 | `survey.rs` | 1,336 |
-| `lib.rs` | 1,280 |
+| `lib.rs` | 1,281 |
 | `matching_anim.rs` | 1,233 |
 | `simulation_view.rs` | 1,204 |
 | `walk_marks.rs` | 1,191 |
@@ -280,7 +280,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `reduction_anim.rs` | 768 |
 | `pantelides_ladder.rs` | 741 |
 | `expr_format.rs` | 672 |
-| `asking.rs` | 661 |
+| `asking.rs` | 656 |
 | `plot_labels.rs` | 655 |
 | `live_trace.rs` | 654 |
 | `playback.rs` | 631 |
@@ -290,6 +290,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `modelica_lex.rs` | 595 |
 | `project.rs` | 568 |
 | `promote.rs` | 558 |
+| `chat.rs` | 540 |
 | `report_plot.rs` | 536 |
 | `simplify_view.rs` | 536 |
 | `source_tokens.rs` | 525 |
@@ -323,7 +324,7 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `timing.rs` | 200 |
 | `report_source.rs` | 192 |
 | `walk_breakpoints.rs` | 150 |
-| `pointing.rs` | 128 |
+| `pointing.rs` | 139 |
 | `json_read.rs` | 119 |
 | `matrix_marks.rs` | 114 |
 | `log_view.rs` | 107 |
@@ -331,5 +332,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **95,374** |
+| **total** | **95,885** |
 <!-- END GENERATED module-sizes -->

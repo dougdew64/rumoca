@@ -96,7 +96,7 @@ pub fn key(model: &str, source_text: Option<&str>, t_end: f64, tolerance: Option
 }
 
 /// FNV-1a over `parts`, each followed by a separator, as 16 hex digits.
-fn fnv(parts: &[&[u8]]) -> String {
+pub(crate) fn fnv(parts: &[&[u8]]) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for part in parts {
         for byte in *part {

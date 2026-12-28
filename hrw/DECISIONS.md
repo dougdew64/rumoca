@@ -8488,3 +8488,25 @@ way, in the window.
   and removes it. *Write it again* refuses while a draft exists, since writing clears the folder.
 - **This is the first of two pieces.** The second, a chat in the window that is a view of the
   same conversation, needs Doug's ruling on charter Decision 19 and is not begun.
+
+## 2026-12-27 — The chat in HRW is built, and the Question Bar is gone
+
+Charter Decision 26. Doug chose the layout from mock-ups drawn on his own window: the chat is the
+source column's third tab, and the box a question is typed in stays under all three. A panel along
+the bottom, which Claude had argued for, was the worst of three once drawn.
+
+- **One file per question and one per answer, each with one writer** (`src/chat.rs`). A question
+  waits exactly while it has no answer file, so `question.json`, `question-seen.json` and the
+  hook's memory of what it had shown are gone.
+- **A shell script wakes Claude** (`scripts/hear-question.sh`): the session runs it in the
+  background and its ending is the event. It touches a file while it waits, which is how the
+  window can say whether anybody is listening, rather than promise it.
+- **A question keeps its place** (model, walk and stop, tab, replay step, curves and time, and
+  what was pointed at), and a click goes back. **Whatever can have become something else is
+  checked first**: the text by fingerprint, a source line by its words, a walk's stop by its
+  place, a run by its end. What differs is said.
+- **An answer's `hrw://` link into a model is refused while another model is on screen.**
+- **Opening a stage tab no longer replaces something pointed at on purpose**: the tab is in the
+  question's place anyway.
+- **An answer never takes the reader to it**: the Chat tab is marked when another is in front.
+- The text field wraps in the box (`TextField::wrapped`), because Doug's questions are paragraphs.

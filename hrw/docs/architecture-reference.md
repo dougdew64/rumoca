@@ -886,16 +886,13 @@ on the platform, never in HRW.)*
 2. **`stages/<name>.json`** — one file per pipeline stage's full IR, rewritten
    each compile. Claude can diff any two stages by reading two files.
 
-2b. **`question.json`** *(2026-11-07)* — a question Doug typed into the Question Bar
-   (the Context Bar until 2026-11-07), **written in the same call as the context it is about**:
-   `bridge::write_question` builds its `context` from the same `Ask` that
-   `bridge::write` puts in `focus.json` that frame, so the two cannot disagree. It does
-   **not** say what *"this"* means: a `this` field resolved it by the bar's rule (point,
-   then follow, then stage) until Doug removed that the same day, and the instructions now
-   tell Claude to ask when the referent is unclear.
-   **A separate file because `focus.json` is the live context** and later clicks rewrite
-   it; `question.json` is written only on asking, atomically (temp file + rename), and
-   recorded as a `question-asked` action. It waits there until Doug types `?` in the chat.
+2b. **`chat/`** *(2026-12-27, charter Decision 26; `question.json` until then)* — the
+   conversation as HRW shows it. HRW writes each question as `0007.json`, **in the same call
+   as the context it is about** (`bridge::write_question`, from the same `Ask` that
+   `bridge::write` puts in `focus.json`) and with its `place`, which a click goes back to.
+   Claude writes the answer beside it, `0007.md`. `src/chat.rs` says what each file is, who
+   writes it, and why a question waits exactly while it has no answer file.
+   `gpui/src/window/chat.rs` draws them; `scripts/hear-question.sh` wakes Claude.
 
 3. **`screenshot-request.json` / `screenshot-result.json` / `screenshots/*.png`** —
    capture and inspect, below.

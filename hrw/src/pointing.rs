@@ -76,6 +76,9 @@ pub enum PointOrigin {
     /// `"the question"`. Added 2026-12-23: until then a walk's text selected as the
     /// model's purpose note, and was reported as coming from it.
     Walk { section: String },
+    /// The chat: question `number`, or its answer when `answer` is set. A sentence of an
+    /// answer is a natural thing to ask the next question about.
+    Chat { number: u64, answer: bool },
 }
 
 impl PointOrigin {
@@ -94,6 +97,14 @@ impl PointOrigin {
             Self::ModelPurpose => "the model's purpose note".to_owned(),
             Self::Log => "the compile log".to_owned(),
             Self::Walk { section } => format!("the walk-through: {section}"),
+            Self::Chat {
+                number,
+                answer: true,
+            } => format!("Claude\u{2019}s answer to question {number} in the chat"),
+            Self::Chat {
+                number,
+                answer: false,
+            } => format!("question {number} in the chat"),
         }
     }
 }

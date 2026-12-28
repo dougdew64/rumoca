@@ -162,6 +162,7 @@ impl HrwWindow {
         };
         let body = match (&self.session.source, &self.source) {
             _ if self.left_tab == LeftTab::Purpose => self.purpose_body(),
+            _ if self.left_tab == LeftTab::Chat => self.chat_body(cx),
             (Some(Err(problem)), _) => div()
                 .p_3()
                 .text_color(rgb(theme::ERROR))

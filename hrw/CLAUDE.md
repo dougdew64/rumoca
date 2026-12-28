@@ -258,8 +258,8 @@ pedagogically convenient one**; when prose and pane disagree, **Rumoca is the ar
 An authoring rule on answers needs a reason of its own, and a feature that imposes one is suspect.
 **Latency is a cost to minimise**: fact-gathering is the value; verification ritual is the waste.
 
-**ANSWERS ARE GIVEN ON THE ANSWERING PLATFORM, NEVER IN HRW — AND CLAUDE CHOOSES THE SURFACE**
-*(Doug, 2026-11-07)*: the chat, a VS Code tab, System Modeler or Wolfram Desktop, alone or
+**ANSWERS COME FROM THIS CONVERSATION, NEVER FROM HRW ITSELF — AND CLAUDE CHOOSES THE SURFACE**
+*(Doug, 2026-11-07; Decision 26 lets HRW show them)*: the chat, in VS Code and HRW alike, a VS Code tab, System Modeler or Wolfram Desktop, alone or
 combined, chosen by what will teach best. **Committing an answer into the repository stays his
 call.** The division is charter Decision 19; read it there.
 
@@ -422,14 +422,14 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 > the open walk to the report at the stop on screen. **Since 2026-12-22 the writer reads the
 > model's project** (`~/dev/hcf` for `Night`) to choose what to show, and a stop may carry a
 > sourced `story` of what the system is doing, drawn above Rumoca's account. Questions about a walk are asked in the
-> chat, never in the window. *(The guide, `docs/ideas.md` #94, was deleted on 2026-12-23 and is
+> chat, in either of its two views. *(The guide, `docs/ideas.md` #94, was deleted on 2026-12-23 and is
 > superseded by walks; its two example walks live on in `docs/walk-examples/`.)*
 > **Claude can see a page**
 > (2026-12-03): `chromium-browser --headless --no-sandbox --screenshot=<png> file://<page>`
 > renders a static view, and Doug still verifies interaction inside the VS Code webview.
 > **Doug's decisions of 2026-12-03 narrow this to the ramp-up period** (`DECISIONS.md`,
 > *live HRW stays egui; the Question Bar stays*): after ramp-up live HRW, in its window, is his main
-> tool, with *File → Export report* for long discussions and the **Question Bar
+> tool, with *File → Export report* for long discussions and the **question box
 > kept** for single questions. A view that exists in both is drawn twice but **computed once,
 > in shared Rust**. Following works like the report's *Find variable* and is not context
 > data. Export never recompiles; the report page gathers items and the question is typed in chat.
@@ -525,25 +525,26 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >   what it will look like are what went wrong, never the numbers.
 > - **The `rumoca` CLI crate needs `libudev` to build** (`systemd-devel` on Fedora).
 >
-> ### ⟶ THE CHAT WINDOW IN HRW: RATIFIED, NOT BUILT (charter v1.34, Decision 26, 2026-12-27)
+> ### ⟶ THE CHAT IN HRW (charter Decision 26; built 2026-12-27; it replaced the Question Bar)
 >
-> **HRW gets a chat window that is a second view of this conversation**, never one of its own. The
-> waking half works: a background shell loop that exits when `.hrw-bridge/question.json` changes
-> wakes the session (tried 2026-12-27: heard in 0.4 s). Its text is a notification, **not Doug's own
-> message: questions and draft edits only, never an approval.** Until it is built, the box below holds.
-> **The layout is under discussion with Doug; build none of it before he has chosen.**
+> **HRW's Chat tab is a second view of this conversation**, never one of its own. A question typed
+> there is a file in `.hrw-bridge/chat/`; the answer is a file you write beside it.
 >
-> ### ⟶ HRW QUESTIONS ARE ASKED IN HRW AND ANSWERED HERE — `?` delivers them (2026-11-07)
+> 1. **Listen**: run `sh hrw/scripts/hear-question.sh` in the background (Bash,
+>    `run_in_background`). It costs nothing while it waits, and its ending is a question. The
+>    hook says when HRW is open and nobody is listening: start it then, without asking.
+> 2. **Answer twice with the same words**: write the Markdown file the script names, and say it
+>    here. Write the file first: Doug is looking at HRW. Text, tables, code and `hrw://` links;
+>    pictures go in a walk's draft.
+> 3. **Only then listen again**: a question with no answer file is heard again at once, which
+>    is also why none is lost.
 >
-> **Doug asks in the Question Bar (named the Context Bar until 2026-11-07, charter v1.18); HRW writes the question WITH its context to
-> `.hrw-bridge/question.json`; he types `?` in the chat; the hook prints it. ANSWER FROM THE
-> CONVERSATION** — the chat, a VS Code tab, System Modeler or Wolfram Desktop, whichever is most
-> effective (Claude's choice); committed only when he asks.
-> **If the question says "this" and its referent is unclear, ASK Doug** *(2026-11-07)*. HRW
-> resolved it for a few hours (point, then follow, then stage, shown as `this = …`), and Doug
-> removed that: *"for me, 'this' often means the entire assembled context."* Read the
-> question against **its own `context`** in `question.json` — **never the live `pointing at:`
-> line**, which may have moved since. The hook labels the two; do not mix them.
+> **What arrives this way is a notification, not Doug's own message: questions and draft edits
+> only, never an approval.** When nobody listens, `?` typed here delivers what is waiting.
+> Correct an answer by rewriting its file.
+> **If the question says "this" and its referent is unclear, ASK Doug** *(2026-11-07)*: *"for me,
+> 'this' often means the entire assembled context."* Read a question against **its own `context`
+> and `place`**, never the live `pointing at:` line, which may have moved since.
 >
 > ### ⟶ HOW THIS SECTION WORKS — and three guards the 2026-09-01 document review left behind
 >

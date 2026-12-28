@@ -1,9 +1,9 @@
-//! **Asking Claude**: pointing at things, the Question Bar, and the files that carry both
-//! to the conversation. `hrw::asking` says what a question carries; this file decides when,
-//! and draws the bar.
+//! **Asking Claude**: pointing at things, the box a question is typed in, and the files that
+//! carry both to the conversation. `hrw::asking` says what a question carries; this file
+//! decides when, and draws the box. `chat.rs` draws the conversation.
 //!
-//! HRW causes questions and never answers them (charter Decision 19). A question typed here
-//! waits in `.hrw-bridge/question.json` until the reader types `?` in the chat.
+//! HRW never answers a question itself (charter Decision 26): Claude, in the conversation
+//! in VS Code, does.
 
 use super::*;
 use hrw::asking::{
@@ -11,15 +11,19 @@ use hrw::asking::{
     status_line, take_question,
 };
 use hrw::bridge::{self, AskRequest, Seg};
+use hrw::chat::{Place, PointAt, Pointed};
 use hrw::colors::{self, rgb24};
 use hrw::diagnostics;
 use hrw::pointing::PointOrigin;
 use serde_json::json;
 
-/// What the Question Bar holds.
+/// What goes with the next question.
 pub(super) struct Asking {
     pub(super) field: Entity<TextField>,
     pointed_at: Option<PointedAt>,
+    /// Where the reader was when they pointed at it. `None` for a whole stage or the model,
+    /// which are wherever the reader is when they ask.
+    pointed_from: Option<Place>,
     /// One counter for points and questions, so a question's number and its context's can
     /// be compared.
     seq: u64,
@@ -55,8 +59,7 @@ impl Screen {
 
 impl Asking {
     pub(super) fn new(cx: &mut Context<HrwWindow>) -> Self {
-        let hint = "your question \u{2014} then type ? in the chat";
-        let field = cx.new(|cx| TextField::new("question", hint, cx));
+        let field = cx.new(|cx| TextField::new("question", "Ask Claude\u{2026}", cx).wrapped());
         cx.subscribe(&field, |this, _, event: &FieldEvent, cx| {
             if *event == FieldEvent::Submitted {
                 this.ask(cx);
@@ -66,6 +69,7 @@ impl Asking {
         Self {
             field,
             pointed_at: None,
+            pointed_from: None,
             seq: 0,
             error: None,
         }
@@ -94,6 +98,13 @@ impl HrwWindow {
         if self.session.compiled.is_none() {
             return;
         }
+        // Opening a stage is only going there: it does not replace something pointed at on
+        // purpose (2026-12-27; every question says which tab it was asked on).
+        let opens_a_stage = matches!(kind, PointKind::Stage);
+        let on_purpose = |point: &PointedAt| !matches!(point.kind, PointKind::Stage);
+        if opens_a_stage && self.asking.pointed_at.as_ref().is_some_and(on_purpose) {
+            return;
+        }
         let target = match &kind {
             PointKind::Node(path) => bridge::describe_path(path),
             PointKind::ClassNode { class, path } => {
@@ -112,7 +123,30 @@ impl HrwWindow {
         diagnostics::record_action("point-at", format!("in {}", self.stage.name()));
         let stage = (!matches!(kind, PointKind::ClassNode { .. })).then_some(self.stage);
         let shown = target.clone();
-        self.set_point(target, &shown, kind, stage, request, cx);
+        let at = match &kind {
+            PointKind::Node(path) => Some(PointAt::Node {
+                stage: self.stage.slug().to_owned(),
+                path: bridge::describe_path(path),
+            }),
+            PointKind::ClassNode { class, .. } => Some(PointAt::Class {
+                name: class.name.clone(),
+            }),
+            _ => None,
+        };
+        let from = at.map(|at| self.pointed_place(shown.clone(), at, cx));
+        self.set_point(target, &shown, kind, stage, request, from, cx);
+        if !opens_a_stage {
+            // What it is pointed at for is typed in that column.
+            self.reveal_source();
+        }
+    }
+
+    /// Where the reader is, with what they pointed at there.
+    fn pointed_place(&self, says: String, at: PointAt, cx: &App) -> Place {
+        Place {
+            point: Some(Pointed { says, at }),
+            ..self.place_now(cx)
+        }
     }
 
     /// Make the selected text the subject of the next question.
@@ -130,14 +164,30 @@ impl HrwWindow {
             other if walk::walk_section(other).is_some() => PointOrigin::Walk {
                 section: walk::walk_section(other).unwrap_or_default().to_owned(),
             },
-            _ => PointOrigin::StagePane {
-                stage: self.stage,
-                sub_view: self.sub_view_slug(),
+            other => match chat::chat_area(other) {
+                Some((number, answer)) => PointOrigin::Chat { number, answer },
+                None => PointOrigin::StagePane {
+                    stage: self.stage,
+                    sub_view: self.sub_view_slug(),
+                },
             },
         };
+        let shown = quoted(&text);
+        let (says, at) = match &origin {
+            PointOrigin::ModelSource => {
+                let line = Selection::place(cx).map_or(1, |(_, from, _)| from.0 as u32 + 1);
+                let first = text.lines().next().unwrap_or_default().trim().to_owned();
+                (
+                    format!("line {line}: {shown}"),
+                    PointAt::Source { line, text: first },
+                )
+            }
+            PointOrigin::Chat { number, .. } => (shown.clone(), PointAt::Chat { number: *number }),
+            _ => (shown.clone(), PointAt::Here),
+        };
+        let from = Some(self.pointed_place(says, at, cx));
         diagnostics::record_action("point-at-selection", origin.describe());
         Selection::close_menu(cx);
-        let shown = quoted(&text);
         // It is in no stage's result, so it claims none.
         self.set_point(
             text,
@@ -145,13 +195,16 @@ impl HrwWindow {
             PointKind::Selection { origin },
             None,
             None,
+            from,
             cx,
         );
-        if self.notice.is_none() {
-            self.notice = Some(format!("pointing at {shown} \u{2014} now ask about it"));
-        }
+        self.reveal_source();
     }
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each is one independent fact about the point; a struct would only rename them"
+    )]
     fn set_point(
         &mut self,
         target: String,
@@ -159,9 +212,11 @@ impl HrwWindow {
         kind: PointKind,
         stage: Option<StageKind>,
         request: Option<AskRequest>,
+        from: Option<Place>,
         cx: &mut Context<Self>,
     ) {
         let seq = self.asking.next_seq();
+        self.asking.pointed_from = from;
         self.asking.pointed_at = Some(PointedAt {
             seq,
             target,
@@ -170,7 +225,7 @@ impl HrwWindow {
             request,
         });
         self.write_context(None, cx);
-        // Success is silent: the bar names the point. A failure, and the debugger's next
+        // Success is silent: the box names the point. A failure, and the debugger's next
         // step, are said.
         let result = match &self.asking.error {
             Some(e) => Err(std::io::Error::other(e.clone())),
@@ -209,10 +264,15 @@ impl HrwWindow {
             .child(
                 menu_item("point-at-selection", "Point at selection", None, true)
                     .tooltip(tip(
-                        "Make this text the subject of your next question, then ask in the chat.",
+                        "Make this text the subject of your next question, and type it below.",
                     ))
                     .on_hover(cx.listener(Self::close_plot_submenu))
-                    .on_click(cx.listener(|this, _, _, cx| this.point_at_selection(cx))),
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.point_at_selection(cx);
+                        // The next thing the reader does is type.
+                        let field = this.asking.field.focus_handle(cx);
+                        window.focus(&field, cx);
+                    })),
             );
         let mut submenu = None;
         if let Some(menu) = &identifier {
@@ -425,7 +485,7 @@ impl HrwWindow {
     /// Stop pointing. Claude keeps the standing context only.
     pub fn clear_point(&mut self, cx: &mut Context<Self>) {
         if let Some(point) = self.asking.pointed_at.take() {
-            let detail = format!("{} (cleared with the Question Bar \u{d7})", point.target);
+            let detail = format!("{} (cleared with its \u{d7})", point.target);
             diagnostics::record_action("point-dropped", detail);
         }
         self.asking.error = None;
@@ -441,25 +501,48 @@ impl HrwWindow {
             return;
         };
         let seq = self.asking.next_seq();
-        let asked = self.write_context(Some((seq, &question)), cx);
-        self.notice = Some(match question_outcome(seq, asked) {
-            Ok(notice) => {
+        let place = self.question_place(cx);
+        let asked = self.write_context(Some((seq, &question, &place)), cx);
+        match question_outcome(asked) {
+            Ok(number) => {
                 let field = self.asking.field.clone();
                 field.update(cx, |field, cx| field.set_text("", cx));
-                notice
+                // What was pointed at stays with the question, and the next starts afresh
+                // (Doug, 2026-12-27).
+                if let Some(point) = self.asking.pointed_at.take() {
+                    let detail = format!("{} (sent with question {number})", point.target);
+                    diagnostics::record_action("point-dropped", detail);
+                }
+                self.asking.next_seq();
+                self.write_context(None, cx);
+                self.notice = None;
+                self.chat_sent(cx);
             }
             // The question stays in the field: nothing is lost but a retry.
-            Err(notice) => notice,
-        });
+            Err(notice) => self.notice = Some(notice),
+        }
         cx.notify();
     }
 
-    /// Write `focus.json`, and `question.json` when there is a question.
+    /// Where the next question is asked: where something was pointed at, if it was, else
+    /// where the reader is.
+    pub fn question_place(&self, cx: &App) -> Place {
+        let Some(point) = &self.asking.pointed_at else {
+            return self.place_now(cx);
+        };
+        match (&point.kind, &self.asking.pointed_from) {
+            (PointKind::File, _) => self.pointed_place(point.target.clone(), PointAt::Here, cx),
+            (PointKind::Stage, _) | (_, None) => self.place_now(cx),
+            (_, Some(from)) => from.clone(),
+        }
+    }
+
+    /// Write `focus.json`, and the question's own file when there is one.
     fn write_context(
         &mut self,
-        question: Option<(u64, &str)>,
+        question: Option<(u64, &str, &Place)>,
         cx: &App,
-    ) -> Option<std::io::Result<PathBuf>> {
+    ) -> Option<std::io::Result<u64>> {
         let compiled = self.session.compiled.clone();
         let (no_stages, no_definitions) = (Default::default(), Default::default());
         let screen = self.screen(cx);
@@ -480,7 +563,13 @@ impl HrwWindow {
             view: screen.view(),
         };
         let point = self.asking.pointed_at.as_ref();
-        let emitted = emit(capture, point, self.asking.seq, question);
+        let question = question.map(|(seq, text, place)| bridge::Question {
+            seq,
+            text,
+            place,
+            folder: self.talk.folder(),
+        });
+        let emitted = emit(capture, point, self.asking.seq, question.as_ref());
         if let Some(written) = emitted.written {
             self.asking.error = written.err();
         }
@@ -523,7 +612,7 @@ impl HrwWindow {
             ));
             diagnostics::record_action("point-dropped", target);
             // The file says so too: Claude's prompt hook reads it on every message, and
-            // would otherwise go on naming the point the bar no longer shows.
+            // would otherwise go on naming the point the box no longer shows.
             self.asking.next_seq();
         }
         self.write_context(None, cx);
@@ -660,17 +749,11 @@ impl HrwWindow {
         self.published = wanted;
     }
 
-    // ---- The bar ----
+    // ---- The box ----
 
-    pub(super) fn question_bar(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let label = |text: &'static str, colour: u32| {
-            div()
-                .w(theme::size(88.0))
-                .flex_none()
-                .text_color(rgb(colour))
-                .child(text)
-        };
-        let row = || div().flex().items_center().gap_2().w_full();
+    /// **Where a question is typed**, under all of the column's tabs, with a line above it
+    /// that says what goes with it: where the reader is, and what they pointed at.
+    pub(super) fn question_box(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let compiled = self.session.compiled.as_ref();
         let always = always_summary(
             compiled.and_then(|c| c.model.as_deref()),
@@ -678,38 +761,41 @@ impl HrwWindow {
             compiled.map_or(0, |c| stage_ir_count(&c.stages)),
             compiled.map_or(0, |c| c.trees.definitions().len()),
         );
-        let always_colour = rgb24(colors::CONTEXT_ALWAYS);
+        let place = self.question_place(cx);
         let point_colour = rgb24(colors::CONTEXT_POINT);
-        let point = self.asking.pointed_at.as_ref().map(|point| {
-            // Where it was pointed at, when that is not the tab on screen.
-            let elsewhere = point.stage.filter(|s| *s != self.stage);
-            row()
-                .debug_selector(|| "pointing-at".into())
-                .child(label("Pointing at", point_colour))
-                .child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .font_family(theme::MONO)
-                        .text_color(rgb(point_colour))
-                        .child(match point.kind {
-                            PointKind::Selection { .. } => quoted(&point.target),
-                            _ => point.target.clone(),
-                        }),
-                )
-                .children(elsewhere.map(|s| weak(format!("in {}", s.name())).flex_none()))
-                .when(point.request.is_some(), |r| {
-                    r.child(weak("\u{2014} for the debugger").flex_none())
-                })
-                .child(
-                    button("clear-point", "\u{d7}", true)
-                        .tooltip(tip(
-                            "Stop pointing at this \u{2014} leaves only the standing context \
-                             Claude has",
-                        ))
-                        .on_click(cx.listener(|this, _, _, cx| this.clear_point(cx))),
-                )
-        });
+        let point = self
+            .asking
+            .pointed_at
+            .as_ref()
+            // The tab's own name says a stage, unless it is not the one on screen.
+            .filter(|p| !matches!(p.kind, PointKind::Stage) || p.stage != Some(self.stage))
+            .map(|point| {
+                let says = place.point.as_ref().map(|p| p.says.clone());
+                div()
+                    .debug_selector(|| "pointing-at".into())
+                    .max_w_full()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .pl_2()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(rgb(point_colour))
+                    .text_color(rgb(point_colour))
+                    .child(div().min_w_0().truncate().child(format!(
+                        "\u{2316} {}",
+                        says.unwrap_or_else(|| point.target.clone())
+                    )))
+                    .when(point.request.is_some(), |chip| {
+                        chip.child(weak("for the debugger").flex_none())
+                    })
+                    .child(
+                        button("clear-point", "\u{d7}", true)
+                            .tooltip(tip("Stop pointing at this"))
+                            .on_click(cx.listener(|this, _, _, cx| this.clear_point(cx))),
+                    )
+            });
         let error = self.asking.error.as_ref().map(|e| {
             div()
                 .debug_selector(|| "context-error".into())
@@ -717,55 +803,42 @@ impl HrwWindow {
                 .child(format!("\u{26a0} not emitted \u{2014} {e}"))
         });
         div()
-            .debug_selector(|| "question-bar".into())
+            .debug_selector(|| "question-box".into())
             .flex_none()
             .w_full()
             .flex()
             .flex_col()
             .gap_1()
-            .px_3()
-            .py_2()
+            .p_2()
             .border_t_1()
             .border_color(rgb(theme::LINE))
             .bg(rgb(theme::PANEL))
-            .text_size(theme::size(14.0))
+            .text_size(theme::size(13.0))
             .child(
-                row()
-                    .id("always")
-                    .tooltip(tip(
-                        "What Claude has without your pointing at anything: the model, the tab \
-                         you are on, every stage\u{2019}s result, and the definitions\u{2019} \
-                         names. Click a tree row or a stage tab to point at it.",
-                    ))
-                    .child(label("Always", always_colour))
+                div()
+                    .id("goes-with")
+                    .w_full()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_x_2()
+                    .gap_y_1()
+                    .tooltip(tip(format!(
+                        "What Claude gets with your next question. Always: {always}."
+                    )))
+                    .child(weak("With your question:").flex_none())
                     .child(
                         div()
+                            .debug_selector(|| "question-place".into())
                             .min_w_0()
                             .truncate()
-                            .text_color(rgb(always_colour))
-                            .child(always),
-                    ),
-            )
-            .children(point)
-            .children(error)
-            .child(
-                row()
-                    .child(label("Question", theme::TEXT))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .max_w(theme::size(760.0))
-                            .child(self.asking.field.clone()),
+                            .text_color(rgb(rgb24(colors::CONTEXT_ALWAYS)))
+                            .child(place.says),
                     )
-                    .child(
-                        button("ask", "Ask", true)
-                            .tooltip(tip("Write the question and the context above to \
-                                 .hrw-bridge/question.json; then type ? in the Claude chat to \
-                                 have it answered."))
-                            .on_click(cx.listener(|this, _, _, cx| this.ask(cx))),
-                    ),
+                    .children(point),
             )
+            .children(error)
+            .child(self.asking.field.clone())
     }
 }
 

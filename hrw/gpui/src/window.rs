@@ -19,10 +19,11 @@
 //! can ask where it was drawn (`tests/`).
 //!
 //! This file holds the window's state, its frame and the divider. Each panel is a file
-//! beside it: `menus`, `classes`, `dialogs`, `links`, `export`,
+//! beside it: `menus`, `chat`, `classes`, `dialogs`, `links`, `export`,
 //! `requests`, `purpose`, `source`, `log`, `stage`, `run`, `find`,
 //! `question`, `debug`, `walk` and `walk_writing`. They are all `impl HrwWindow`: Rust lets one type's methods be spread over several files of the same module.
 
+mod chat;
 mod classes;
 mod debug;
 mod dialogs;
@@ -174,6 +175,8 @@ pub struct HrwWindow {
     /// The stage last looked at: the one on screen, or behind the Log.
     stage: StageKind,
     asking: Asking,
+    /// The conversation, and where a click in it is going (`chat.rs`).
+    talk: chat::Talk,
     find: Finder,
     /// Something that just happened, in the status line until something else does.
     notice: Option<String>,
@@ -365,6 +368,7 @@ impl HrwWindow {
         this.warm_debugger(cx);
         this.watch_requests(cx);
         this.watch_walk_file(cx);
+        this.watch_chat(cx);
         if let Some(path) = first {
             this.open(Asked::File(path), cx);
         }
@@ -390,6 +394,7 @@ impl HrwWindow {
             tab: Tab::Log,
             stage: StageKind::Parse,
             asking: Asking::new(cx),
+            talk: chat::Talk::new(),
             find: Finder::new(cx),
             notice: None,
             stay_on_log: false,
@@ -532,6 +537,7 @@ impl HrwWindow {
         self.find.state.invalidate();
         self.find.state.source_known = false;
         self.goal = None;
+        self.talk.forget_return();
         self.export_after_run = false;
         self.write_walk_after_run = false;
         self.source_mark = None;
@@ -610,6 +616,8 @@ impl HrwWindow {
             // A walk reads its numbers from the run on screen, so it is checked again.
             self.check_walk(cx);
         }
+        // A question's place may have waited for this run.
+        self.continue_return(cx);
         self.take_in_log();
         cx.notify();
     }
@@ -645,6 +653,7 @@ impl HrwWindow {
                 this.reach_goal(cx);
                 this.check_walk(cx);
                 this.open_model_walk_if_due(cx);
+                this.continue_return(cx);
                 cx.notify();
             });
         })
@@ -1196,6 +1205,7 @@ impl Render for HrwWindow {
         let source_column = source_width.map(|width| {
             column("source-column", width)
                 .child(div().flex_1().min_h_0().child(self.source_panel(cx)))
+                .child(self.question_box(cx))
         });
         let panels = div()
             .flex_1()
@@ -1258,7 +1268,6 @@ impl Render for HrwWindow {
             .text_size(theme::size(15.0))
             .child(self.menu_bar(cx))
             .child(panels)
-            .child(self.question_bar(cx))
             .child(
                 div()
                     .debug_selector(|| "status".into())
