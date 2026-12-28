@@ -1,0 +1,90 @@
+{
+  "title": "TankLevel co-simulation: the pump at its two limits",
+  "question": "Twice in this run the controller held the pump at a limit and sent the same command several times in a row: full on after t = 5 s, off after t = 35 s. While the command stayed the same, the solver ran on without restarting. Why did it climb to order 4 the first time, and go no higher than order 2 the second time while taking the longest step of the run?",
+  "prerequisites": [
+    {
+      "concept": "Equations in Modelica, and der()",
+      "why": "The plant is two equations, one with der(h). Every stop assumes you can read them.",
+      "read": "modelica-by-example-equations"
+    },
+    {
+      "concept": "PI control and integrator windup",
+      "why": "The controller is a PI controller with a limited output. Stops 2 to 4 use its proportional and integral terms without teaching them.",
+      "read": "feedback-systems-pid"
+    },
+    {
+      "concept": "Backward differentiation formulas (BDF)",
+      "why": "The solver is a BDF method, which builds each step from the steps before it. Every stop uses this.",
+      "read": "heath-bdf"
+    },
+    {
+      "concept": "The order of a BDF method",
+      "why": "Stops 3 and 4 compare the orders the solver reached.",
+      "read": "wikipedia-bdf"
+    },
+    {
+      "concept": "Events in Modelica",
+      "why": "Stop 5 explains why the run reports no event although the pump flow jumps.",
+      "read": "modelica-spec-8"
+    }
+  ],
+  "stops": [
+    {
+      "stage": "simulation",
+      "plot": { "show": ["h", "q_in"], "from": "0", "to": "end" },
+      "story": {
+        "text": "The controller holds the water level at a setpoint by commanding the pump. Its schedule asks for 0.5 m at first, 1 m from t = 5 s, and 0.7 m from t = 35 s. The pump can deliver from 0 to 1 m³/s.",
+        "from": [
+          "examples/cosim/tank-level/controller/main.cpp: scheduled_setpoint, kGains"
+        ]
+      },
+      "text": "**The whole run.** Rumoca integrated the tank, and a separate C++ process computed the pump flow `q_in`. They exchanged one message each way per **pass**, and a pass is 0.1 s of plant time. The run made {{count(h):.0}} passes.\n\nFind the two places where `q_in` lies flat against a limit. Just after t = 5 s it is at {{max(q_in):.0}} m³/s, and just after t = 35 s it is at {{min(q_in, from 35):.0}}.\n\nNow look at the BDF order plot. The order reaches {{max(solver.order):.0}} only during the first of those two flat stretches. In the last second of the run it never leaves {{max(solver.order, from 59):.0}}.\n\nThe curves have one sample per pass, taken as the pass ended. The lines between samples are only drawn: in the model, `q_in` was constant during each pass and changed only between passes.\n\n**Before the next stop:** what does the solver do at the instant a new command arrives?",
+      "why": "The plant is [[src: A * der(h) = q_in - q_out;]] with [[src: q_out = k * sqrt(max(h, 0));]]. The model declares [[src: input Real q_in]], so the value of `q_in` has to come from outside the model.\n\nHolding a computed command constant until the next one arrives is called **sample and hold**. It turns the run into a chain of short problems, one per pass, each with its own constant `q_in`. When two commands in a row are equal, two of those problems are really one."
+    },
+    {
+      "stage": "simulation",
+      "plot": { "show": ["h"], "from": "34.85", "to": "35.15" },
+      "story": {
+        "text": "At t = 35 s the setpoint drops from 1 m to 0.7 m, with the level still near 1 m. The controller adds 2 times the error to an integral, which grows by 0.4 times the error times the elapsed plant time. The integral still holds about what kept the level at 1 m. The sum comes to {{2.04 * (0.7 - at(h, 35.05)) + at(q_in, 35.05) - 2 * (1 - at(h, 34.95)):.3}}, and the pump cannot run backwards, so the controller sends 0.",
+        "from": [
+          "examples/cosim/tank-level/controller/main.cpp: scheduled_setpoint, kGains",
+          "examples/cosim/tank-level/controller/pi_controller.hpp: update"
+        ]
+      },
+      "text": "**One pass, close up: from t = 35 to 35.1 s.** In lockstep, Rumoca does four things in this order:\n\n1. It waits for a command. The command received was {{at(q_in, 35.15):.0}}. That command answers the level sent at the end of the pass before, {{at(h, 35.05):.5}} m.\n2. It sets `q_in` to that value. Until then `q_in` had been {{at(q_in, 35.05):.5}}.\n3. It advances the model by 0.1 s.\n4. It sends the new level, {{at(h, 35.15):.5}} m.\n\nIn the solver plots, the step under way as t = 35 s arrived was {{at(solver.h, 34.99) * 1000:.0}} ms long. The first step begun at t = 35 s was {{at(solver.h, 35.0001) * 1000:.3}} ms, at order {{at(solver.order, 35.0001):.0}}. The solver had started again.\n\n**Before the next stop:** the next command is also 0. Does the solver start again for that one too?",
+      "why": "The order of the four parts is in [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#run_one_frame | run_one_frame]]: it calls [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#wait_for_command | wait_for_command]], then [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#apply_model_inputs | apply_model_inputs]], then `advance_session_to`, then [[hrw://src/crates/rumoca-sim/src/scheduled_sim/executor.rs#emit_payloads | emit_payloads]].\n\nThe decision to start again is made in [[hrw://src/crates/rumoca-solver/src/fmi_me/session/inputs.rs#set_inputs | set_inputs]]. It compares the new values with the current ones, bit for bit. If all are identical it returns, and the solver is not touched. If one differs, the slope of h jumps at that instant. Rumoca then cuts the step under way at that instant, where the pass before ended, and restarts the solver from h and its new slope, with no earlier values."
+    },
+    {
+      "stage": "simulation",
+      "plot": { "show": ["q_in", "h"], "from": "4.95", "to": "5.65" },
+      "story": {
+        "text": "At t = 5 s the setpoint steps up to 1 m. The controller's formula asks for more than the pump can give, so the command is held at the pump's upper limit, 1 m³/s.",
+        "from": [
+          "examples/cosim/tank-level/controller/main.cpp: scheduled_setpoint, kGains",
+          "examples/cosim/tank-level/controller/pi_controller.hpp: update"
+        ]
+      },
+      "text": "**The pump full on: five equal commands.** The first, at t = 5 s, was a change, and the solver restarted at order {{at(solver.order, 5.00005):.0}}. The four after it were the same number, and the solver was not disturbed at t = 5.1, 5.2, 5.3 or 5.4 s.\n\nThe solver began its first step at order {{at(solver.order, 5.3):.0}} at t = {{first(solver.order >= 4):.3}} s, shortly before the second command, and stayed at that order until t = 5.5 s. Its steps grew from {{at(solver.h, 5.00005) * 1000:.3}} ms to {{max(solver.h, from 5, to 5.49) * 1000:.0}} ms. It began {{count(solver.h, from 4.9999, to 5.4999):.0}} steps across the five passes, and {{count(solver.h, from 4.9999, to 5.0999):.0}} of those were in the first pass.\n\nAt t = 5.5 s the command changed to {{at(q_in, 5.65):.4}}, and the order was back at {{at(solver.order, 5.50005):.0}}.\n\nNow look at how much the level rose in each of the four undisturbed passes: {{at(h, 5.25) - at(h, 5.15):.5}}, {{at(h, 5.35) - at(h, 5.25):.5}}, {{at(h, 5.45) - at(h, 5.35):.5}} and {{at(h, 5.55) - at(h, 5.45):.5}} m. Each rise is smaller than the one before, but not by a constant amount.\n\n**Before the next stop:** keep that last fact in mind. With the pump off, the amounts behave differently.",
+      "why": "With `q_in` = 1 the equation is A · der(h) = 1 − k√h. Its solution is a smooth curve, but not a polynomial. My reasoning is that a higher-order formula therefore still has something to gain.\n\nThe rule is in diffsol, the solver library Rumoca uses (`bdf.rs`, `step`). After k + 1 equal steps at order k, the solver estimates how long a step the orders k − 1, k and k + 1 would each allow within the tolerance. It takes the order that allows the longest. You can see the rule in the plot: at order 4 the step size changes only after five equal steps."
+    },
+    {
+      "stage": "simulation",
+      "plot": { "show": ["h"], "from": "34.95", "to": "35.75" },
+      "story": {
+        "text": "The pump stays off while the controller's formula asks for less than nothing. During that time the controller keeps its integral frozen (anti-windup). As the level falls, the error shrinks, and after six commands of 0 the formula asks for a small flow again.",
+        "from": [
+          "examples/cosim/tank-level/controller/main.cpp: scheduled_setpoint, kGains",
+          "examples/cosim/tank-level/controller/pi_controller.hpp: update"
+        ]
+      },
+      "text": "**The pump off: six equal commands.** The solver restarted at t = 35 s and was then left alone until t = 35.6 s. This time the order never went above {{max(solver.order, from 35, to 35.59):.0}}. Yet the steps grew longer than before, up to {{max(solver.h, from 35, to 35.59) * 1000:.0}} ms, the longest step in the run. The solver began {{count(solver.h, from 35, to 35.6):.0}} steps across six passes. The next six passes, each with a new command, needed {{count(solver.h, from 35.6, to 36.2):.0}}.\n\nThat longest step began at t = {{tmax(solver.h):.3}} s and ran past both t = 35.5 and t = 35.6 s. So the pass from 35.5 to 35.6 s began {{count(solver.h, from 35.5, to 35.6):.0}} steps of its own. Rumoca read both levels it sent, at 35.5 and at 35.6 s, from inside that one step.\n\nHere is how far the level fell in each of the last five of the six passes: {{at(h, 35.15) - at(h, 35.25):.5}}, {{at(h, 35.25) - at(h, 35.35):.5}}, {{at(h, 35.35) - at(h, 35.45):.5}}, {{at(h, 35.45) - at(h, 35.55):.5}} and {{at(h, 35.55) - at(h, 35.65):.5}} m. Each fall is smaller than the one before by the same {{(at(h, 35.15) - at(h, 35.25)) - (at(h, 35.25) - at(h, 35.35)):.4}} m. Equal second differences are the mark of a quadratic.",
+      "why": "With `q_in` = 0 the equation can be solved by hand. Write s = √h. Then A · der(h) = −k√h becomes der(s) = −k / (2A), a constant, {{0 - param(k) / (2 * param(A)):.1}} per second. So s falls along a straight line, and h = s² is **exactly a quadratic in t**. The second difference over a pass must be 2 · (0.1 · k / 2A)² = {{2 * (0.1 * param(k) / (2 * param(A))) * (0.1 * param(k) / (2 * param(A))):.4}} m, which is what the run shows.\n\nA BDF formula of order 2 is exact for a quadratic: its error comes from the third derivative of h, and here the third derivative is zero. My reasoning, from reading diffsol's rule, is that order 3 then has nothing better to offer, so the solver stays at order 2. The step doubles after every three equal steps, sooner than at order 4, which has to wait for five.\n\nThe pass with no step works because this session has no stop time. Rumoca lets the solver take its natural step ([[hrw://src/crates/rumoca-solver/src/fmi_me/session.rs#take_one_numerical_step | take_one_numerical_step]]). While later passes end inside that step, [[hrw://src/crates/rumoca-solver/src/fmi_me/session.rs#serve_deferred | serve_deferred]] answers them by interpolation. At t = 35.6 s a different command arrived, so the rest of the step was thrown away."
+    },
+    {
+      "stage": "solve_lowering",
+      "path": ["continuous", "derivative_rhs", "nodes", 0, "ScalarPrograms", "programs", 0],
+      "text": "**One program for both stretches.** This is what solve lowering made of the equation for der(h). Its first instruction loads `q_in` from [[hrw://stage/SolveLowering/node/layout.bindings.q_in | its slot in p]], the array that also holds the parameters A and k. The second loads `q_out`. The rest subtracts, guards A, and divides by it.\n\nNothing in the program says which stretch the run is in. With 1 in the slot, h follows a curve that is not a polynomial. With 0 in the slot, h follows a quadratic. **The number the controller sent decided which kind of curve h followed. My reasoning, from reading diffsol's rule, is that the solver learned of the difference only through its own error estimates.**\n\n**Why there is no event.** The pump flow jumped at almost every pass, yet the run's Summary says Rumoca entered Event Mode at no time. This model has no event for a jump to trigger: DAE construction recorded [[hrw://stage/Events/node/roots | no roots]], and solve lowering has [[hrw://stage/SolveLowering/node/events.root_conditions | no root conditions]]. A new command needs the solver restarted, and nothing more.\n\n**A question to take away:** the quadratic holds only while there is water in the tank. If the controller left the pump off until the tank ran dry, what would happen to the third derivative of h at that moment, and what would you expect the solver to do?",
+      "why": "`set_inputs` has two paths for a changed input. If the input can reach something that handles events, Rumoca runs an input event, and the pass records it as an `InputEvent`. If it cannot, and nothing else calls for an event at that instant, Rumoca writes the value while staying in continuous-time mode and only restarts the solver. [[hrw://src/crates/rumoca-solver/src/fmi_me/kernel/input_transaction.rs#admits_continuous_input_write | admits_continuous_input_write]] makes that choice, with a last check of the event indicators when the value is written. No pass in this run recorded an event, so the changed commands took the second path.\n\nThe restart is [[hrw://src/crates/rumoca-solver/src/fmi_me/session.rs#restart_plugin_history | restart_plugin_history]], which has the BDF solver [[hrw://src/crates/rumoca-solver-diffsol/src/me_integrator.rs#rebuild | rebuilt]] from the current time, h and its slope. The equal commands of stops 3 and 4 never got that far, so the solver kept its history and went on lengthening its steps across several passes."
+    }
+  ]
+}
