@@ -2,7 +2,7 @@
   "model": "BenchActuator",
   "file": "test-models/BenchActuator.mo",
   "file_fnv1a": "716b198fefef781d",
-  "rumoca_rev": "4959e78ca",
+  "rumoca_rev": "bdf7dbd87",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

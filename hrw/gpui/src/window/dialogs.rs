@@ -470,7 +470,8 @@ const USING_HRW: [(&str, &str); 8] = [
         "Ask Claude",
         "Type a question in the box in the middle column and press Enter. Claude gets it with what \
          was on screen, and with what you pointed at: a tree row or a matrix cell you clicked, \
-         or selected text you right-clicked. The answer comes above the box and in VS Code. \
+         selected text or a plotted curve you right-clicked, or a stretch of a curve you \
+         dragged along with Shift held. The answer comes above the box and in VS Code. \
          Click what a question was asked about to go back there. If Claude is not listening, \
          type ? in the VS Code chat.",
     ),

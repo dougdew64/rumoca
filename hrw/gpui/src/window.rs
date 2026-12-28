@@ -62,7 +62,7 @@ use hrw::worker::{Answer, FromWorker, LogLevel, StageKind};
 use serde_json::Value;
 
 use crate::frame;
-use crate::plots::Plots;
+use crate::plots::{Plots, PointAtCurve};
 use crate::selection::{Area, Selection};
 use crate::session::{self, Asked, PageJob, Run, Session};
 use crate::settings::Settings;
@@ -610,14 +610,11 @@ impl HrwWindow {
         }
         if let (true, Run::Done(run)) = (was_running, &self.session.run) {
             let followed = self.followed_names();
-            self.plots = Plots::new(run).map(|plots| {
-                cx.new(|cx| {
-                    let mut plots = plots;
-                    plots.attach_filter(cx);
-                    plots.follow(followed, cx);
-                    plots
-                })
-            });
+            let plots = Plots::new(run);
+            self.set_plots(plots, cx);
+            if let Some(plots) = &self.plots {
+                plots.update(cx, |plots, cx| plots.follow(followed, cx));
+            }
         }
         if self.session.cosim_updated {
             self.session.cosim_updated = false;
@@ -1056,13 +1053,25 @@ impl HrwWindow {
         {
             return;
         }
-        self.plots = Plots::new(&run).map(|plots| {
+        self.set_plots(Plots::new(&run), cx);
+    }
+
+    /// Show another run's plots. A place pointed at on the last run's is not on this one's.
+    fn set_plots(&mut self, plots: Option<Plots>, cx: &mut Context<Self>) {
+        self.forget_curve_point(cx);
+        self.plots = plots.map(|plots| {
             cx.new(|cx| {
                 let mut plots = plots;
                 plots.attach_filter(cx);
                 plots
             })
         });
+        if let Some(plots) = &self.plots {
+            cx.subscribe(plots, |this, _, event: &PointAtCurve, cx| {
+                this.point_at_curve(event.0.clone(), cx);
+            })
+            .detach();
+        }
     }
 
     // ---- The divider ----

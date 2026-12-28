@@ -375,7 +375,22 @@
             1
           ],
           "equation_text": "0 = errorA - (reference - plantA*commandA)",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "reference",
+            "plantA",
+            "errorA",
+            "commandA"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/TwoLoops.mo",
+            "line": 20,
+            "column": 3,
+            "excerpt": "errorA = reference - plantA * commandA",
+            "line_text": "  errorA = reference - plantA * commandA;   // ┐ coupled block A (2×2)",
+            "byte_start": 1210,
+            "byte_end": 1248
+          }
         },
         {
           "equation": "f_x[1] (commandA = gainA * errorA)",
@@ -385,7 +400,21 @@
             1
           ],
           "equation_text": "0 = commandA - gainA*errorA",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "gainA",
+            "errorA",
+            "commandA"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/TwoLoops.mo",
+            "line": 21,
+            "column": 3,
+            "excerpt": "commandA = gainA * errorA",
+            "line_text": "  commandA = gainA * errorA;                // ┘",
+            "byte_start": 1284,
+            "byte_end": 1309
+          }
         },
         {
           "equation": "f_x[2] (errorB = commandA - plantB * commandB)",
@@ -396,7 +425,22 @@
             3
           ],
           "equation_text": "0 = errorB - (commandA - plantB*commandB)",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "plantB",
+            "commandA",
+            "errorB",
+            "commandB"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/TwoLoops.mo",
+            "line": 22,
+            "column": 3,
+            "excerpt": "errorB = commandA - plantB * commandB",
+            "line_text": "  errorB = commandA - plantB * commandB;    // ┐ coupled block B (2×2), driven by commandA",
+            "byte_start": 1335,
+            "byte_end": 1372
+          }
         },
         {
           "equation": "f_x[3] (commandB = gainB * errorB)",
@@ -406,7 +450,21 @@
             3
           ],
           "equation_text": "0 = commandB - gainB*errorB",
-          "owner": 3
+          "owner": 3,
+          "reads": [
+            "gainB",
+            "errorB",
+            "commandB"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/TwoLoops.mo",
+            "line": 23,
+            "column": 3,
+            "excerpt": "commandB = gainB * errorB",
+            "line_text": "  commandB = gainB * errorB;                // ┘",
+            "byte_start": 1429,
+            "byte_end": 1454
+          }
         }
       ]
     },

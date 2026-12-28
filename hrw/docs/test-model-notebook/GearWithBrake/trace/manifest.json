@@ -2,7 +2,7 @@
   "model": "GearWithBrake",
   "file": "test-models/GearWithBrake.mo",
   "file_fnv1a": "c654f7f73d16270d",
-  "rumoca_rev": "4959e78ca",
+  "rumoca_rev": "bdf7dbd87",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

@@ -131,7 +131,11 @@ fn lowered_facts(
     source_map: &rumoca_core::SourceMap,
 ) -> LoweredFacts {
     let problem = &model.model().problem;
-    let mut after = prepared_system_json(model.prepared(), model.model().state_scalar_count());
+    let mut after = prepared_system_json(
+        model.prepared(),
+        model.model().state_scalar_count(),
+        source_map,
+    );
     let after_blocks_bare = after["blocks"].clone();
     let run_tearings = run_tearings(model);
     attach_run_tearing(&mut after["blocks"], &run_tearings);
@@ -320,6 +324,7 @@ fn run_tearing_note(structural: &serde_json::Value, run: &serde_json::Value) -> 
 fn prepared_system_json(
     prepared: &rumoca_phase_structural::PreparedDae<'_>,
     state_scalars: usize,
+    source_map: &rumoca_core::SourceMap,
 ) -> serde_json::Value {
     let counts = crate::dae_counts::DaeCounts::of(prepared.as_dae());
     let mut json = prepared.inspect(|system| {
@@ -340,6 +345,7 @@ fn prepared_system_json(
                 &incidence,
             );
             json["incidence"] = captured_incidence_json(&captured);
+            attach_reads(&mut json["incidence"]["rows"], system.view, source_map);
         }
         json["n_manifold_constraints"] = serde_json::json!(system.manifold.len());
     });
@@ -348,6 +354,40 @@ fn prepared_system_json(
     json["n_algebraics"] = serde_json::json!(counts.algebraics);
     json["n_equations"] = serde_json::json!(counts.continuous_scalar_rows);
     json
+}
+
+/// **What each equation of the prepared system reads, and where it was written.** The
+/// incidence lists only a row's unknowns, so `0 = der(h) - v` names `der(h)` and not `v`,
+/// a state. `reads` is every variable the equation reads at the same instant, by Rumoca's
+/// own identities (2026-12-27, for `crate::curve_point`).
+fn attach_reads(
+    rows: &mut serde_json::Value,
+    view: rumoca_ir_dae::DaeView<'_>,
+    source_map: &rumoca_core::SourceMap,
+) {
+    use rumoca_ir_dae::ContinuousOwnerView as Owner;
+    for row in rows.as_array_mut().into_iter().flatten() {
+        let owner = row["owner"].as_u64().map(|n| n as usize);
+        let Some(owner) = owner.and_then(|index| view.continuous_owner(index)) else {
+            continue;
+        };
+        let mut reads = std::collections::BTreeSet::new();
+        let mut read = |expression| {
+            rumoca_phase_structural::collect_same_instant_reads(view, expression, &mut reads);
+        };
+        let provenance = match owner {
+            Owner::Residual { equation, .. } => {
+                read(equation.residual());
+                equation.provenance()
+            }
+            Owner::Structured { family, .. } => {
+                family.bodies().iter().for_each(&mut read);
+                family.provenance()
+            }
+        };
+        row["reads"] = serde_json::json!(super::read_names(view, &reads));
+        row["written_at"] = serde_json::json!(span_location(source_map, &provenance.span()));
+    }
 }
 
 /// Rumoca's lowered initialization plan: what each residual row does.

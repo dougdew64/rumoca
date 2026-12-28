@@ -58,6 +58,32 @@
     }
   ],
   "event_actions": [],
+  "discrete_real_equations": [],
+  "discrete_value_definitions": [
+    {
+      "targets": [
+        "braking"
+      ],
+      "branches": [
+        {
+          "values": [
+            "true"
+          ],
+          "reads": [],
+          "trigger": "load.w > maxSpeed",
+          "guard": "load.w > maxSpeed"
+        },
+        {
+          "values": [
+            "false"
+          ],
+          "reads": [],
+          "trigger": "load.w < maxSpeed*0.5",
+          "guard": "load.w < maxSpeed*0.5"
+        }
+      ]
+    }
+  ],
   "lowered": {
     "events": {
       "root_conditions": {

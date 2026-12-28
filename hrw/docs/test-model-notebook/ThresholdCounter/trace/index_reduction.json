@@ -138,7 +138,19 @@
             0
           ],
           "equation_text": "0 = der(x) - v",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ThresholdCounter.mo",
+            "line": 32,
+            "column": 3,
+            "excerpt": "der(x) = v",
+            "line_text": "  der(x) = v;",
+            "byte_start": 2191,
+            "byte_end": 2201
+          }
         },
         {
           "equation": "f_x[1] (der(v) = -omega ^ 2 * x)",
@@ -147,7 +159,20 @@
             1
           ],
           "equation_text": "0 = der(v) - -(omega^2*x)",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "omega",
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ThresholdCounter.mo",
+            "line": 33,
+            "column": 3,
+            "excerpt": "der(v) = -omega ^ 2 * x",
+            "line_text": "  der(v) = -omega ^ 2 * x;",
+            "byte_start": 2205,
+            "byte_end": 2228
+          }
         }
       ]
     },

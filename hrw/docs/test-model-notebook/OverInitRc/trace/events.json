@@ -43,10 +43,14 @@
     {
       "kind": "assert",
       "detail": "\"Temperature outside scope of model!\"",
+      "state": null,
+      "reads": [],
       "trigger": "always",
       "guard": "not (1 + R.alpha*(R.T_heatPort - R.T_ref) >= 0.0000000000000002220446049250313)"
     }
   ],
+  "discrete_real_equations": [],
+  "discrete_value_definitions": [],
   "lowered": {
     "events": {
       "root_conditions": {

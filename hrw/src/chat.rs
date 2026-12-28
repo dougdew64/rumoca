@@ -106,6 +106,8 @@ pub enum PointAt {
     /// Text in the model's source: the line it starts on, from 1, and what was selected of
     /// that line.
     Source { line: u32, text: String },
+    /// A place on a plotted curve, by its times (equal for one moment).
+    Curve { name: String, from: f64, to: f64 },
     /// Text in the chat itself.
     Chat { number: u64 },
     /// What the rest of the place already leads to: a whole stage, the model, or text in a

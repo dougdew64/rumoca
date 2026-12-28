@@ -35,10 +35,16 @@
     {
       "kind": "reinitialize",
       "detail": "v := -(e*pre(v))",
+      "state": "v",
+      "reads": [
+        "e"
+      ],
       "trigger": "h <= 0",
       "guard": "h <= 0"
     }
   ],
+  "discrete_real_equations": [],
+  "discrete_value_definitions": [],
   "lowered": {
     "events": {
       "root_conditions": {

@@ -1790,7 +1790,20 @@
             10
           ],
           "equation_text": "0 = motor.phi - (rotor.phi - 0)",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "motor.phi",
+            "rotor.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialTorque.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "phi = flange.phi - phi_support",
+            "line_text": "  phi = flange.phi - phi_support;",
+            "byte_start": 346,
+            "byte_end": 376
+          }
         },
         {
           "equation": "f_x[1] (phi_support = 0)",
@@ -1799,7 +1812,19 @@
             2
           ],
           "equation_text": "0 = motor.phi_support - 0",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "motor.phi_support"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialElementaryOneFlangeAndSupport2.mo",
+            "line": 20,
+            "column": 5,
+            "excerpt": "phi_support = 0",
+            "line_text": "    phi_support = 0;",
+            "byte_start": 910,
+            "byte_end": 925
+          }
         },
         {
           "equation": "f_x[2] (w = der(phi))",
@@ -1809,7 +1834,20 @@
             44
           ],
           "equation_text": "0 = $formal_derivative.1.motor.phi - motor.w",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "motor.w",
+            "$formal_derivative.1.motor.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Sources/ConstantTorque.mo",
+            "line": 11,
+            "column": 3,
+            "excerpt": "w = der(phi)",
+            "line_text": "  w = der(phi);",
+            "byte_start": 469,
+            "byte_end": 481
+          }
         },
         {
           "equation": "f_x[3] (tau = -flange.tau)",
@@ -1819,7 +1857,20 @@
             5
           ],
           "equation_text": "0 = motor.tau + motor.flange.tau",
-          "owner": 3
+          "owner": 3,
+          "reads": [
+            "motor.flange.tau",
+            "motor.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Sources/ConstantTorque.mo",
+            "line": 12,
+            "column": 3,
+            "excerpt": "tau = -flange.tau",
+            "line_text": "  tau = -flange.tau;",
+            "byte_start": 485,
+            "byte_end": 502
+          }
         },
         {
           "equation": "f_x[4] (tau = tau_constant)",
@@ -1828,7 +1879,20 @@
             1
           ],
           "equation_text": "0 = -motor.flange.tau - motor.tau_constant",
-          "owner": 4
+          "owner": 4,
+          "reads": [
+            "motor.flange.tau",
+            "motor.tau_constant"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Sources/ConstantTorque.mo",
+            "line": 13,
+            "column": 3,
+            "excerpt": "tau = tau_constant",
+            "line_text": "  tau = tau_constant;",
+            "byte_start": 506,
+            "byte_end": 524
+          }
         },
         {
           "equation": "f_x[5] (phi = flange_a.phi)",
@@ -1838,7 +1902,20 @@
             10
           ],
           "equation_text": "0 = rotor.flange_a.phi - rotor.phi",
-          "owner": 5
+          "owner": 5,
+          "reads": [
+            "rotor.flange_a.phi",
+            "rotor.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 19,
+            "column": 3,
+            "excerpt": "phi = flange_a.phi",
+            "line_text": "  phi = flange_a.phi;",
+            "byte_start": 881,
+            "byte_end": 899
+          }
         },
         {
           "equation": "f_x[6] (phi = flange_b.phi)",
@@ -1848,7 +1925,20 @@
             10
           ],
           "equation_text": "0 = rotor.flange_b.phi - rotor.phi",
-          "owner": 6
+          "owner": 6,
+          "reads": [
+            "rotor.flange_b.phi",
+            "rotor.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 20,
+            "column": 3,
+            "excerpt": "phi = flange_b.phi",
+            "line_text": "  phi = flange_b.phi;",
+            "byte_start": 903,
+            "byte_end": 921
+          }
         },
         {
           "equation": "f_x[7] (w = der(phi))",
@@ -1858,7 +1948,20 @@
             11
           ],
           "equation_text": "0 = rotor.w - motor.w",
-          "owner": 7
+          "owner": 7,
+          "reads": [
+            "motor.w",
+            "rotor.w"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 21,
+            "column": 3,
+            "excerpt": "w = der(phi)",
+            "line_text": "  w = der(phi);",
+            "byte_start": 925,
+            "byte_end": 937
+          }
         },
         {
           "equation": "f_x[8] (a = der(w))",
@@ -1868,7 +1971,20 @@
             47
           ],
           "equation_text": "0 = $formal_derivative.1.rotor.w - rotor.a",
-          "owner": 8
+          "owner": 8,
+          "reads": [
+            "rotor.a",
+            "$formal_derivative.1.rotor.w"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 22,
+            "column": 3,
+            "excerpt": "a = der(w)",
+            "line_text": "  a = der(w);",
+            "byte_start": 941,
+            "byte_end": 951
+          }
         },
         {
           "equation": "f_x[9] (J*a = flange_a.tau + flange_b.tau)",
@@ -1879,7 +1995,22 @@
             12
           ],
           "equation_text": "0 = rotor.J*rotor.a - (-motor.flange.tau + rotor.flange_b.tau)",
-          "owner": 9
+          "owner": 9,
+          "reads": [
+            "motor.flange.tau",
+            "rotor.flange_b.tau",
+            "rotor.J",
+            "rotor.a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 23,
+            "column": 3,
+            "excerpt": "J*a = flange_a.tau + flange_b.tau",
+            "line_text": "  J*a = flange_a.tau + flange_b.tau;",
+            "byte_start": 955,
+            "byte_end": 988
+          }
         },
         {
           "equation": "f_x[10] (phi_support = 0)",
@@ -1888,7 +2019,19 @@
             17
           ],
           "equation_text": "0 = gear.phi_support - 0",
-          "owner": 10
+          "owner": 10,
+          "reads": [
+            "gear.phi_support"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialElementaryTwoFlangesAndSupport2.mo",
+            "line": 22,
+            "column": 5,
+            "excerpt": "phi_support = 0",
+            "line_text": "    phi_support = 0;",
+            "byte_start": 1054,
+            "byte_end": 1069
+          }
         },
         {
           "equation": "f_x[11] (phi_a = flange_a.phi - phi_support)",
@@ -1898,7 +2041,20 @@
             18
           ],
           "equation_text": "0 = gear.phi_a - (rotor.phi - 0)",
-          "owner": 11
+          "owner": 11,
+          "reads": [
+            "rotor.phi",
+            "gear.phi_a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 14,
+            "column": 3,
+            "excerpt": "phi_a = flange_a.phi - phi_support",
+            "line_text": "  phi_a = flange_a.phi - phi_support;",
+            "byte_start": 476,
+            "byte_end": 510
+          }
         },
         {
           "equation": "f_x[12] (phi_b = flange_b.phi - phi_support)",
@@ -1908,7 +2064,20 @@
             24
           ],
           "equation_text": "0 = gear.phi_b - (load.phi - 0)",
-          "owner": 12
+          "owner": 12,
+          "reads": [
+            "gear.phi_b",
+            "load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 15,
+            "column": 3,
+            "excerpt": "phi_b = flange_b.phi - phi_support",
+            "line_text": "  phi_b = flange_b.phi - phi_support;",
+            "byte_start": 514,
+            "byte_end": 548
+          }
         },
         {
           "equation": "f_x[13] (phi_a = ratio*phi_b)",
@@ -1918,7 +2087,21 @@
             19
           ],
           "equation_text": "0 = gear.phi_a - gear.ratio*gear.phi_b",
-          "owner": 13
+          "owner": 13,
+          "reads": [
+            "gear.ratio",
+            "gear.phi_a",
+            "gear.phi_b"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 16,
+            "column": 3,
+            "excerpt": "phi_a = ratio*phi_b",
+            "line_text": "  phi_a = ratio*phi_b;",
+            "byte_start": 552,
+            "byte_end": 571
+          }
         },
         {
           "equation": "f_x[14] (0 = ratio*flange_a.tau + flange_b.tau)",
@@ -1928,7 +2111,21 @@
             16
           ],
           "equation_text": "0 = 0 - (gear.ratio*-rotor.flange_b.tau + gear.flange_b.tau)",
-          "owner": 14
+          "owner": 14,
+          "reads": [
+            "rotor.flange_b.tau",
+            "gear.flange_b.tau",
+            "gear.ratio"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 17,
+            "column": 3,
+            "excerpt": "0 = ratio*flange_a.tau + flange_b.tau",
+            "line_text": "  0 = ratio*flange_a.tau + flange_b.tau;",
+            "byte_start": 575,
+            "byte_end": 612
+          }
         },
         {
           "equation": "f_x[15] (phi = flange_a.phi)",
@@ -1938,7 +2135,20 @@
             24
           ],
           "equation_text": "0 = load.flange_a.phi - load.phi",
-          "owner": 15
+          "owner": 15,
+          "reads": [
+            "load.flange_a.phi",
+            "load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 19,
+            "column": 3,
+            "excerpt": "phi = flange_a.phi",
+            "line_text": "  phi = flange_a.phi;",
+            "byte_start": 881,
+            "byte_end": 899
+          }
         },
         {
           "equation": "f_x[16] (phi = flange_b.phi)",
@@ -1948,7 +2158,20 @@
             24
           ],
           "equation_text": "0 = load.flange_b.phi - load.phi",
-          "owner": 16
+          "owner": 16,
+          "reads": [
+            "load.flange_b.phi",
+            "load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 20,
+            "column": 3,
+            "excerpt": "phi = flange_b.phi",
+            "line_text": "  phi = flange_b.phi;",
+            "byte_start": 903,
+            "byte_end": 921
+          }
         },
         {
           "equation": "f_x[17] (w = der(phi))",
@@ -1958,7 +2181,20 @@
             28
           ],
           "equation_text": "0 = load.w + spring.w_rel",
-          "owner": 17
+          "owner": 17,
+          "reads": [
+            "load.w",
+            "spring.w_rel"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 21,
+            "column": 3,
+            "excerpt": "w = der(phi)",
+            "line_text": "  w = der(phi);",
+            "byte_start": 925,
+            "byte_end": 937
+          }
         },
         {
           "equation": "f_x[18] (a = der(w))",
@@ -1968,7 +2204,20 @@
             54
           ],
           "equation_text": "0 = $formal_derivative.1.load.w - load.a",
-          "owner": 18
+          "owner": 18,
+          "reads": [
+            "load.a",
+            "$formal_derivative.1.load.w"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 22,
+            "column": 3,
+            "excerpt": "a = der(w)",
+            "line_text": "  a = der(w);",
+            "byte_start": 941,
+            "byte_end": 951
+          }
         },
         {
           "equation": "f_x[19] (J*a = flange_a.tau + flange_b.tau)",
@@ -1979,7 +2228,22 @@
             26
           ],
           "equation_text": "0 = load.J*load.a - (-gear.flange_b.tau + load.flange_b.tau)",
-          "owner": 19
+          "owner": 19,
+          "reads": [
+            "gear.flange_b.tau",
+            "load.flange_b.tau",
+            "load.J",
+            "load.a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 23,
+            "column": 3,
+            "excerpt": "J*a = flange_a.tau + flange_b.tau",
+            "line_text": "  J*a = flange_a.tau + flange_b.tau;",
+            "byte_start": 955,
+            "byte_end": 988
+          }
         },
         {
           "equation": "f_x[20] (phi_rel = flange_b.phi - flange_a.phi)",
@@ -1990,7 +2254,21 @@
             33
           ],
           "equation_text": "0 = spring.phi_rel - (spring.flange_b.phi - load.phi)",
-          "owner": 20
+          "owner": 20,
+          "reads": [
+            "load.phi",
+            "spring.phi_rel",
+            "spring.flange_b.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 29,
+            "column": 3,
+            "excerpt": "phi_rel = flange_b.phi - flange_a.phi",
+            "line_text": "  phi_rel = flange_b.phi - flange_a.phi;",
+            "byte_start": 1355,
+            "byte_end": 1392
+          }
         },
         {
           "equation": "f_x[21] (w_rel = der(phi_rel))",
@@ -2000,7 +2278,20 @@
             55
           ],
           "equation_text": "0 = $formal_derivative.1.spring.phi_rel - spring.w_rel",
-          "owner": 21
+          "owner": 21,
+          "reads": [
+            "spring.w_rel",
+            "$formal_derivative.1.spring.phi_rel"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 30,
+            "column": 3,
+            "excerpt": "w_rel = der(phi_rel)",
+            "line_text": "  w_rel = der(phi_rel);",
+            "byte_start": 1396,
+            "byte_end": 1416
+          }
         },
         {
           "equation": "f_x[22] (a_rel = der(w_rel))",
@@ -2010,7 +2301,20 @@
             29
           ],
           "equation_text": "0 = spring.a_rel + load.a",
-          "owner": 22
+          "owner": 22,
+          "reads": [
+            "load.a",
+            "spring.a_rel"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 31,
+            "column": 3,
+            "excerpt": "a_rel = der(w_rel)",
+            "line_text": "  a_rel = der(w_rel);",
+            "byte_start": 1420,
+            "byte_end": 1438
+          }
         },
         {
           "equation": "f_x[23] (flange_b.tau = tau)",
@@ -2020,7 +2324,20 @@
             34
           ],
           "equation_text": "0 = spring.flange_b.tau - spring.tau",
-          "owner": 23
+          "owner": 23,
+          "reads": [
+            "spring.tau",
+            "spring.flange_b.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 32,
+            "column": 3,
+            "excerpt": "flange_b.tau = tau",
+            "line_text": "  flange_b.tau = tau;",
+            "byte_start": 1442,
+            "byte_end": 1460
+          }
         },
         {
           "equation": "f_x[24] (flange_a.tau = -tau)",
@@ -2030,7 +2347,20 @@
             32
           ],
           "equation_text": "0 = spring.flange_a.tau + spring.tau",
-          "owner": 24
+          "owner": 24,
+          "reads": [
+            "spring.tau",
+            "spring.flange_a.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 33,
+            "column": 3,
+            "excerpt": "flange_a.tau = -tau",
+            "line_text": "  flange_a.tau = -tau;",
+            "byte_start": 1464,
+            "byte_end": 1483
+          }
         },
         {
           "equation": "f_x[25] (tau_c = c*(phi_rel - phi_rel0))",
@@ -2040,7 +2370,22 @@
             36
           ],
           "equation_text": "0 = spring.tau_c - spring.c*(spring.phi_rel - spring.phi_rel0)",
-          "owner": 25
+          "owner": 25,
+          "reads": [
+            "spring.c",
+            "spring.phi_rel0",
+            "spring.phi_rel",
+            "spring.tau_c"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/SpringDamper.mo",
+            "line": 16,
+            "column": 3,
+            "excerpt": "tau_c = c*(phi_rel - phi_rel0)",
+            "line_text": "  tau_c = c*(phi_rel - phi_rel0);",
+            "byte_start": 645,
+            "byte_end": 675
+          }
         },
         {
           "equation": "f_x[26] (tau_d = d*w_rel)",
@@ -2050,7 +2395,21 @@
             37
           ],
           "equation_text": "0 = spring.tau_d - spring.d*spring.w_rel",
-          "owner": 26
+          "owner": 26,
+          "reads": [
+            "spring.d",
+            "spring.w_rel",
+            "spring.tau_d"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/SpringDamper.mo",
+            "line": 17,
+            "column": 3,
+            "excerpt": "tau_d = d*w_rel",
+            "line_text": "  tau_d = d*w_rel;",
+            "byte_start": 679,
+            "byte_end": 694
+          }
         },
         {
           "equation": "f_x[27] (tau = tau_c + tau_d)",
@@ -2061,7 +2420,21 @@
             37
           ],
           "equation_text": "0 = spring.tau - (spring.tau_c + spring.tau_d)",
-          "owner": 27
+          "owner": 27,
+          "reads": [
+            "spring.tau",
+            "spring.tau_c",
+            "spring.tau_d"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/SpringDamper.mo",
+            "line": 18,
+            "column": 3,
+            "excerpt": "tau = tau_c + tau_d",
+            "line_text": "  tau = tau_c + tau_d;",
+            "byte_start": 698,
+            "byte_end": 717
+          }
         },
         {
           "equation": "f_x[28] (lossPower = tau_d*w_rel)",
@@ -2072,7 +2445,21 @@
             37
           ],
           "equation_text": "0 = spring.lossPower - spring.tau_d*spring.w_rel",
-          "owner": 28
+          "owner": 28,
+          "reads": [
+            "spring.w_rel",
+            "spring.lossPower",
+            "spring.tau_d"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/SpringDamper.mo",
+            "line": 19,
+            "column": 3,
+            "excerpt": "lossPower = tau_d*w_rel",
+            "line_text": "  lossPower = tau_d*w_rel;",
+            "byte_start": 721,
+            "byte_end": 744
+          }
         },
         {
           "equation": "f_x[29] (flange.phi = phi0)",
@@ -2081,7 +2468,20 @@
             33
           ],
           "equation_text": "0 = spring.flange_b.phi - frame.phi0",
-          "owner": 29
+          "owner": 29,
+          "reads": [
+            "spring.flange_b.phi",
+            "frame.phi0"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Fixed.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "flange.phi = phi0",
+            "line_text": "  flange.phi = phi0;",
+            "byte_start": 316,
+            "byte_end": 333
+          }
         },
         {
           "equation": "f_x[30] (phi_support = 0)",
@@ -2090,7 +2490,19 @@
             42
           ],
           "equation_text": "0 = brakeTorque.phi_support - 0",
-          "owner": 30
+          "owner": 30,
+          "reads": [
+            "brakeTorque.phi_support"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialElementaryOneFlangeAndSupport2.mo",
+            "line": 20,
+            "column": 5,
+            "excerpt": "phi_support = 0",
+            "line_text": "    phi_support = 0;",
+            "byte_start": 910,
+            "byte_end": 925
+          }
         },
         {
           "equation": "f_x[31] (flange.tau = -tau)",
@@ -2100,7 +2512,20 @@
             43
           ],
           "equation_text": "0 = brakeTorque.tau + brakeTorque.flange.tau",
-          "owner": 31
+          "owner": 31,
+          "reads": [
+            "brakeTorque.flange.tau",
+            "brakeTorque.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Sources/Torque.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "flange.tau = -tau",
+            "line_text": "  flange.tau = -tau;",
+            "byte_start": 406,
+            "byte_end": 423
+          }
         },
         {
           "equation": "f_x[32] (brakeTorque.tau = if braking then\n    (if load.w > 0 then -brakeForce else brakeForce)\n  else 0)",
@@ -2110,7 +2535,22 @@
             41
           ],
           "equation_text": "0 = -brakeTorque.flange.tau - if braking then if -spring.w_rel > 0 then -brakeForce else brakeForce else 0",
-          "owner": 32
+          "owner": 32,
+          "reads": [
+            "spring.w_rel",
+            "brakeTorque.flange.tau",
+            "brakeForce",
+            "braking"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 64,
+            "column": 3,
+            "excerpt": "brakeTorque.tau = if braking then\n    (if load.w > 0 then -brakeForce else brakeForce)\n  else 0",
+            "line_text": "  brakeTorque.tau = if braking then\n    (if load.w > 0 then -brakeForce else brakeForce)\n  else 0;",
+            "byte_start": 3255,
+            "byte_end": 3350
+          }
         },
         {
           "equation": "f_x[33] (motor)",
@@ -2120,7 +2560,20 @@
             7
           ],
           "equation_text": "0 = rotor.flange_a.tau + motor.flange.tau",
-          "owner": 33
+          "owner": 33,
+          "reads": [
+            "motor.flange.tau",
+            "rotor.flange_a.tau"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 45,
+            "column": 11,
+            "excerpt": "motor",
+            "line_text": "  connect(motor.flange, rotor.flange_a);",
+            "byte_start": 2691,
+            "byte_end": 2696
+          }
         },
         {
           "equation": "f_x[34] (rotor)",
@@ -2130,7 +2583,20 @@
             14
           ],
           "equation_text": "0 = gear.flange_a.tau + rotor.flange_b.tau",
-          "owner": 34
+          "owner": 34,
+          "reads": [
+            "rotor.flange_b.tau",
+            "gear.flange_a.tau"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 46,
+            "column": 11,
+            "excerpt": "rotor",
+            "line_text": "  connect(rotor.flange_b, gear.flange_a);",
+            "byte_start": 2732,
+            "byte_end": 2737
+          }
         },
         {
           "equation": "f_x[35] (gear)",
@@ -2140,7 +2606,20 @@
             21
           ],
           "equation_text": "0 = load.flange_a.tau + gear.flange_b.tau",
-          "owner": 35
+          "owner": 35,
+          "reads": [
+            "gear.flange_b.tau",
+            "load.flange_a.tau"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 47,
+            "column": 11,
+            "excerpt": "gear",
+            "line_text": "  connect(gear.flange_b, load.flange_a);",
+            "byte_start": 2774,
+            "byte_end": 2778
+          }
         },
         {
           "equation": "f_x[36] (load)",
@@ -2151,7 +2630,21 @@
             41
           ],
           "equation_text": "0 = load.flange_b.tau + -spring.tau + brakeTorque.flange.tau",
-          "owner": 36
+          "owner": 36,
+          "reads": [
+            "load.flange_b.tau",
+            "spring.tau",
+            "brakeTorque.flange.tau"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 50,
+            "column": 11,
+            "excerpt": "load",
+            "line_text": "  connect(load.flange_b, spring.flange_a);",
+            "byte_start": 2870,
+            "byte_end": 2874
+          }
         },
         {
           "equation": "f_x[37] (spring)",
@@ -2161,7 +2654,20 @@
             39
           ],
           "equation_text": "0 = frame.flange.tau + spring.tau",
-          "owner": 37
+          "owner": 37,
+          "reads": [
+            "spring.tau",
+            "frame.flange.tau"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 51,
+            "column": 11,
+            "excerpt": "spring",
+            "line_text": "  connect(spring.flange_b, frame.flange);",
+            "byte_start": 2913,
+            "byte_end": 2919
+          }
         },
         {
           "equation": "f_x[38] (motor)",
@@ -2171,7 +2677,20 @@
             10
           ],
           "equation_text": "0 = motor.flange.phi - rotor.phi",
-          "owner": 38
+          "owner": 38,
+          "reads": [
+            "motor.flange.phi",
+            "rotor.phi"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 45,
+            "column": 11,
+            "excerpt": "motor",
+            "line_text": "  connect(motor.flange, rotor.flange_a);",
+            "byte_start": 2691,
+            "byte_end": 2696
+          }
         },
         {
           "equation": "f_x[39] (rotor)",
@@ -2181,7 +2700,20 @@
             13
           ],
           "equation_text": "0 = gear.flange_a.phi - rotor.phi",
-          "owner": 39
+          "owner": 39,
+          "reads": [
+            "rotor.phi",
+            "gear.flange_a.phi"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 46,
+            "column": 11,
+            "excerpt": "rotor",
+            "line_text": "  connect(rotor.flange_b, gear.flange_a);",
+            "byte_start": 2732,
+            "byte_end": 2737
+          }
         },
         {
           "equation": "f_x[40] (gear)",
@@ -2191,7 +2723,20 @@
             24
           ],
           "equation_text": "0 = gear.flange_b.phi - load.phi",
-          "owner": 40
+          "owner": 40,
+          "reads": [
+            "gear.flange_b.phi",
+            "load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 47,
+            "column": 11,
+            "excerpt": "gear",
+            "line_text": "  connect(gear.flange_b, load.flange_a);",
+            "byte_start": 2774,
+            "byte_end": 2778
+          }
         },
         {
           "equation": "f_x[41] (load)",
@@ -2201,7 +2746,20 @@
             31
           ],
           "equation_text": "0 = spring.flange_a.phi - load.phi",
-          "owner": 41
+          "owner": 41,
+          "reads": [
+            "load.phi",
+            "spring.flange_a.phi"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 50,
+            "column": 11,
+            "excerpt": "load",
+            "line_text": "  connect(load.flange_b, spring.flange_a);",
+            "byte_start": 2870,
+            "byte_end": 2874
+          }
         },
         {
           "equation": "f_x[42] (load)",
@@ -2211,7 +2769,20 @@
             40
           ],
           "equation_text": "0 = brakeTorque.flange.phi - load.phi",
-          "owner": 42
+          "owner": 42,
+          "reads": [
+            "load.phi",
+            "brakeTorque.flange.phi"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 50,
+            "column": 11,
+            "excerpt": "load",
+            "line_text": "  connect(load.flange_b, spring.flange_a);",
+            "byte_start": 2870,
+            "byte_end": 2874
+          }
         },
         {
           "equation": "f_x[43] (spring)",
@@ -2221,7 +2792,20 @@
             38
           ],
           "equation_text": "0 = frame.flange.phi - spring.flange_b.phi",
-          "owner": 43
+          "owner": 43,
+          "reads": [
+            "spring.flange_b.phi",
+            "frame.flange.phi"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/GearWithBrake.mo",
+            "line": 51,
+            "column": 11,
+            "excerpt": "spring",
+            "line_text": "  connect(spring.flange_b, frame.flange);",
+            "byte_start": 2913,
+            "byte_end": 2919
+          }
         },
         {
           "equation": "f_x[44] (phi = flange.phi - phi_support)",
@@ -2231,7 +2815,20 @@
             45
           ],
           "equation_text": "0 = $formal_derivative.1.rotor.phi - motor.w",
-          "owner": 44
+          "owner": 44,
+          "reads": [
+            "motor.w",
+            "$formal_derivative.1.rotor.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialTorque.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "phi = flange.phi - phi_support",
+            "line_text": "  phi = flange.phi - phi_support;",
+            "byte_start": 346,
+            "byte_end": 376
+          }
         },
         {
           "equation": "f_x[45] (w = der(phi))",
@@ -2241,7 +2838,20 @@
             46
           ],
           "equation_text": "0 = $formal_derivative.2.rotor.phi - rotor.a",
-          "owner": 45
+          "owner": 45,
+          "reads": [
+            "rotor.a",
+            "$formal_derivative.2.rotor.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 21,
+            "column": 3,
+            "excerpt": "w = der(phi)",
+            "line_text": "  w = der(phi);",
+            "byte_start": 925,
+            "byte_end": 937
+          }
         },
         {
           "equation": "f_x[46] (phi_a = flange_a.phi - phi_support)",
@@ -2251,7 +2861,20 @@
             48
           ],
           "equation_text": "0 = $formal_derivative.1.gear.phi_a - motor.w",
-          "owner": 46
+          "owner": 46,
+          "reads": [
+            "motor.w",
+            "$formal_derivative.1.gear.phi_a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 14,
+            "column": 3,
+            "excerpt": "phi_a = flange_a.phi - phi_support",
+            "line_text": "  phi_a = flange_a.phi - phi_support;",
+            "byte_start": 476,
+            "byte_end": 510
+          }
         },
         {
           "equation": "f_x[47] (phi_a = flange_a.phi - phi_support)",
@@ -2261,7 +2884,20 @@
             49
           ],
           "equation_text": "0 = $formal_derivative.2.gear.phi_a - rotor.a",
-          "owner": 47
+          "owner": 47,
+          "reads": [
+            "rotor.a",
+            "$formal_derivative.2.gear.phi_a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 14,
+            "column": 3,
+            "excerpt": "phi_a = flange_a.phi - phi_support",
+            "line_text": "  phi_a = flange_a.phi - phi_support;",
+            "byte_start": 476,
+            "byte_end": 510
+          }
         },
         {
           "equation": "f_x[48] (phi_b = flange_b.phi - phi_support)",
@@ -2271,7 +2907,20 @@
             50
           ],
           "equation_text": "0 = $formal_derivative.1.gear.phi_b + spring.w_rel",
-          "owner": 48
+          "owner": 48,
+          "reads": [
+            "spring.w_rel",
+            "$formal_derivative.1.gear.phi_b"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 15,
+            "column": 3,
+            "excerpt": "phi_b = flange_b.phi - phi_support",
+            "line_text": "  phi_b = flange_b.phi - phi_support;",
+            "byte_start": 514,
+            "byte_end": 548
+          }
         },
         {
           "equation": "f_x[49] (phi_b = flange_b.phi - phi_support)",
@@ -2281,7 +2930,20 @@
             51
           ],
           "equation_text": "0 = $formal_derivative.2.gear.phi_b - load.a",
-          "owner": 49
+          "owner": 49,
+          "reads": [
+            "load.a",
+            "$formal_derivative.2.gear.phi_b"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 15,
+            "column": 3,
+            "excerpt": "phi_b = flange_b.phi - phi_support",
+            "line_text": "  phi_b = flange_b.phi - phi_support;",
+            "byte_start": 514,
+            "byte_end": 548
+          }
         },
         {
           "equation": "f_x[50] (phi_a = ratio*phi_b)",
@@ -2291,7 +2953,21 @@
             28
           ],
           "equation_text": "0 = +(motor.w - gear.ratio*-spring.w_rel)",
-          "owner": 50
+          "owner": 50,
+          "reads": [
+            "motor.w",
+            "gear.ratio",
+            "spring.w_rel"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 16,
+            "column": 3,
+            "excerpt": "phi_a = ratio*phi_b",
+            "line_text": "  phi_a = ratio*phi_b;",
+            "byte_start": 552,
+            "byte_end": 571
+          }
         },
         {
           "equation": "f_x[51] (phi_a = ratio*phi_b)",
@@ -2301,7 +2977,21 @@
             26
           ],
           "equation_text": "0 = +(rotor.a - gear.ratio*load.a)",
-          "owner": 51
+          "owner": 51,
+          "reads": [
+            "rotor.a",
+            "gear.ratio",
+            "load.a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/IdealGear.mo",
+            "line": 16,
+            "column": 3,
+            "excerpt": "phi_a = ratio*phi_b",
+            "line_text": "  phi_a = ratio*phi_b;",
+            "byte_start": 552,
+            "byte_end": 571
+          }
         },
         {
           "equation": "f_x[52] (w = der(phi))",
@@ -2311,7 +3001,20 @@
             53
           ],
           "equation_text": "0 = $formal_derivative.2.load.phi - load.a",
-          "owner": 52
+          "owner": 52,
+          "reads": [
+            "load.a",
+            "$formal_derivative.2.load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 21,
+            "column": 3,
+            "excerpt": "w = der(phi)",
+            "line_text": "  w = der(phi);",
+            "byte_start": 925,
+            "byte_end": 937
+          }
         },
         {
           "equation": "f_x[53] (phi_rel = flange_b.phi - flange_a.phi)",
@@ -2321,7 +3024,20 @@
             52
           ],
           "equation_text": "0 = $formal_derivative.1.load.phi + spring.w_rel",
-          "owner": 53
+          "owner": 53,
+          "reads": [
+            "spring.w_rel",
+            "$formal_derivative.1.load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 29,
+            "column": 3,
+            "excerpt": "phi_rel = flange_b.phi - flange_a.phi",
+            "line_text": "  phi_rel = flange_b.phi - flange_a.phi;",
+            "byte_start": 1355,
+            "byte_end": 1392
+          }
         },
         {
           "equation": "f_x[54] (phi_rel = flange_b.phi - flange_a.phi)",
@@ -2331,7 +3047,20 @@
             56
           ],
           "equation_text": "0 = $formal_derivative.2.spring.phi_rel + load.a",
-          "owner": 54
+          "owner": 54,
+          "reads": [
+            "load.a",
+            "$formal_derivative.2.spring.phi_rel"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 29,
+            "column": 3,
+            "excerpt": "phi_rel = flange_b.phi - flange_a.phi",
+            "line_text": "  phi_rel = flange_b.phi - flange_a.phi;",
+            "byte_start": 1355,
+            "byte_end": 1392
+          }
         },
         {
           "equation": "f_x[55] (w_rel = der(phi_rel))",
@@ -2341,7 +3070,20 @@
             57
           ],
           "equation_text": "0 = $formal_derivative.1.spring.w_rel + load.a",
-          "owner": 55
+          "owner": 55,
+          "reads": [
+            "load.a",
+            "$formal_derivative.1.spring.w_rel"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 30,
+            "column": 3,
+            "excerpt": "w_rel = der(phi_rel)",
+            "line_text": "  w_rel = der(phi_rel);",
+            "byte_start": 1396,
+            "byte_end": 1416
+          }
         },
         {
           "equation": "f_x[56] (SI.Angle phi_rel)",
@@ -2350,7 +3092,21 @@
             27
           ],
           "equation_text": "0 = $state_coordinates - {spring.phi_rel, spring.w_rel} for <domain 0>",
-          "owner": 56
+          "owner": 56,
+          "reads": [
+            "spring.phi_rel",
+            "spring.w_rel",
+            "$state_coordinates"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 5,
+            "column": 3,
+            "excerpt": "SI.Angle phi_rel",
+            "line_text": "  SI.Angle phi_rel(",
+            "byte_start": 251,
+            "byte_end": 267
+          }
         },
         {
           "equation": "f_x[57] (SI.Angle phi_rel)",
@@ -2359,7 +3115,21 @@
             28
           ],
           "equation_text": "0 = $state_coordinates - {spring.phi_rel, spring.w_rel} for <domain 0>",
-          "owner": 56
+          "owner": 56,
+          "reads": [
+            "spring.phi_rel",
+            "spring.w_rel",
+            "$state_coordinates"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 5,
+            "column": 3,
+            "excerpt": "SI.Angle phi_rel",
+            "line_text": "  SI.Angle phi_rel(",
+            "byte_start": 251,
+            "byte_end": 267
+          }
         },
         {
           "equation": "f_x[58] (SI.Angle phi_rel)",
@@ -2369,7 +3139,20 @@
             58
           ],
           "equation_text": "0 = der($state_coordinates) - {spring.w_rel, -load.a} for <domain 1>",
-          "owner": 57
+          "owner": 57,
+          "reads": [
+            "load.a",
+            "spring.w_rel"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 5,
+            "column": 3,
+            "excerpt": "SI.Angle phi_rel",
+            "line_text": "  SI.Angle phi_rel(",
+            "byte_start": 251,
+            "byte_end": 267
+          }
         },
         {
           "equation": "f_x[59] (SI.Angle phi_rel)",
@@ -2379,7 +3162,20 @@
             59
           ],
           "equation_text": "0 = der($state_coordinates) - {spring.w_rel, -load.a} for <domain 1>",
-          "owner": 57
+          "owner": 57,
+          "reads": [
+            "load.a",
+            "spring.w_rel"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialCompliantWithRelativeStates.mo",
+            "line": 5,
+            "column": 3,
+            "excerpt": "SI.Angle phi_rel",
+            "line_text": "  SI.Angle phi_rel(",
+            "byte_start": 251,
+            "byte_end": 267
+          }
         }
       ]
     },

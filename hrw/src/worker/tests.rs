@@ -10925,6 +10925,17 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
              one writer serves both; it formats, it runs no phase",
         ),
         (
+            "src/worker/preparation.rs",
+            "rumoca_phase_structural::collect_same_instant_reads(",
+            "not a phase: a query that walks one finished expression and lists the variables \
+             it reads, on the prepared system inside that preparation's observer",
+        ),
+        (
+            "src/worker.rs",
+            "rumoca_phase_structural::collect_same_instant_reads(",
+            "not a phase: the same query, on the DAE the Events tab already reads",
+        ),
+        (
             "src/live_trace.rs",
             "rumoca_sim::prepare_runtime_observed(",
             "a live session: the same call, on the same DAE",

@@ -1480,7 +1480,20 @@
             35
           ],
           "equation_text": "0 = emf.internalSupport.tau + emf.tau",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "emf.tau",
+            "emf.internalSupport.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 34,
+            "column": 71,
+            "excerpt": "-tau",
+            "line_text": "  Mechanics.Rotational.Interfaces.InternalSupport internalSupport(tau=-tau) \"Internal support\"",
+            "byte_start": 1647,
+            "byte_end": 1651
+          }
         },
         {
           "equation": "f_x[1] (0 = p.i + n.i)",
@@ -1489,7 +1502,20 @@
             4
           ],
           "equation_text": "0 = src.n.i - L.i",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "src.n.i",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "0 = p.i + n.i",
+            "line_text": "  0 = p.i + n.i;",
+            "byte_start": 224,
+            "byte_end": 237
+          }
         },
         {
           "equation": "f_x[2] (i = p.i)",
@@ -1498,7 +1524,20 @@
             5
           ],
           "equation_text": "0 = src.i + L.i",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "src.i",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 8,
+            "column": 3,
+            "excerpt": "i = p.i",
+            "line_text": "  i = p.i;",
+            "byte_start": 241,
+            "byte_end": 248
+          }
         },
         {
           "equation": "f_x[3] (v = p.v - n.v)",
@@ -1508,7 +1547,20 @@
             1
           ],
           "equation_text": "0 = src.v - (src.p.v - 0)",
-          "owner": 3
+          "owner": 3,
+          "reads": [
+            "src.v",
+            "src.p.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/TwoPin.mo",
+            "line": 10,
+            "column": 3,
+            "excerpt": "v = p.v - n.v",
+            "line_text": "  v = p.v - n.v;",
+            "byte_start": 407,
+            "byte_end": 420
+          }
         },
         {
           "equation": "f_x[4] (v = V)",
@@ -1517,7 +1569,20 @@
             0
           ],
           "equation_text": "0 = src.v - src.V",
-          "owner": 4
+          "owner": 4,
+          "reads": [
+            "src.V",
+            "src.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Sources/ConstantVoltage.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "v = V",
+            "line_text": "  v = V;",
+            "byte_start": 257,
+            "byte_end": 262
+          }
         },
         {
           "equation": "f_x[5] (0 = p.i + n.i)",
@@ -1526,7 +1591,20 @@
             8
           ],
           "equation_text": "0 = R.p.i - L.i",
-          "owner": 5
+          "owner": 5,
+          "reads": [
+            "R.p.i",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "0 = p.i + n.i",
+            "line_text": "  0 = p.i + n.i;",
+            "byte_start": 224,
+            "byte_end": 237
+          }
         },
         {
           "equation": "f_x[6] (i = p.i)",
@@ -1535,7 +1613,20 @@
             11
           ],
           "equation_text": "0 = R.i - L.i",
-          "owner": 6
+          "owner": 6,
+          "reads": [
+            "R.i",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 8,
+            "column": 3,
+            "excerpt": "i = p.i",
+            "line_text": "  i = p.i;",
+            "byte_start": 241,
+            "byte_end": 248
+          }
         },
         {
           "equation": "f_x[7] (v = p.v - n.v)",
@@ -1546,7 +1637,21 @@
             9
           ],
           "equation_text": "0 = R.v - (src.p.v - R.n.v)",
-          "owner": 7
+          "owner": 7,
+          "reads": [
+            "src.p.v",
+            "R.v",
+            "R.n.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/TwoPin.mo",
+            "line": 10,
+            "column": 3,
+            "excerpt": "v = p.v - n.v",
+            "line_text": "  v = p.v - n.v;",
+            "byte_start": 407,
+            "byte_end": 420
+          }
         },
         {
           "equation": "f_x[8] (T_heatPort = T)",
@@ -1555,7 +1660,20 @@
             13
           ],
           "equation_text": "0 = R.T_heatPort - R.T",
-          "owner": 8
+          "owner": 8,
+          "reads": [
+            "R.T",
+            "R.T_heatPort"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/ConditionalHeatPort.mo",
+            "line": 17,
+            "column": 6,
+            "excerpt": "T_heatPort = T",
+            "line_text": "     T_heatPort = T;",
+            "byte_start": 912,
+            "byte_end": 926
+          }
         },
         {
           "equation": "f_x[9] (R_actual = R*(1 + alpha*(T_heatPort - T_ref)))",
@@ -1565,7 +1683,23 @@
             14
           ],
           "equation_text": "0 = R.R_actual - R.R*(1 + R.alpha*(R.T_heatPort - R.T_ref))",
-          "owner": 9
+          "owner": 9,
+          "reads": [
+            "R.R",
+            "R.T_ref",
+            "R.alpha",
+            "R.T_heatPort",
+            "R.R_actual"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Resistor.mo",
+            "line": 17,
+            "column": 3,
+            "excerpt": "R_actual = R*(1 + alpha*(T_heatPort - T_ref))",
+            "line_text": "  R_actual = R*(1 + alpha*(T_heatPort - T_ref));",
+            "byte_start": 724,
+            "byte_end": 769
+          }
         },
         {
           "equation": "f_x[10] (v = R_actual*i)",
@@ -1575,7 +1709,21 @@
             14
           ],
           "equation_text": "0 = R.v - R.R_actual*L.i",
-          "owner": 10
+          "owner": 10,
+          "reads": [
+            "R.v",
+            "R.R_actual",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Resistor.mo",
+            "line": 18,
+            "column": 3,
+            "excerpt": "v = R_actual*i",
+            "line_text": "  v = R_actual*i;",
+            "byte_start": 773,
+            "byte_end": 787
+          }
         },
         {
           "equation": "f_x[11] (LossPower = v*i)",
@@ -1585,7 +1733,21 @@
             12
           ],
           "equation_text": "0 = R.LossPower - R.v*L.i",
-          "owner": 11
+          "owner": 11,
+          "reads": [
+            "R.v",
+            "R.LossPower",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Resistor.mo",
+            "line": 19,
+            "column": 3,
+            "excerpt": "LossPower = v*i",
+            "line_text": "  LossPower = v*i;",
+            "byte_start": 791,
+            "byte_end": 806
+          }
         },
         {
           "equation": "f_x[12] (0 = p.i + n.i)",
@@ -1594,7 +1756,20 @@
             19
           ],
           "equation_text": "0 = L.n.i + L.i",
-          "owner": 12
+          "owner": 12,
+          "reads": [
+            "L.n.i",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "0 = p.i + n.i",
+            "line_text": "  0 = p.i + n.i;",
+            "byte_start": 224,
+            "byte_end": 237
+          }
         },
         {
           "equation": "f_x[13] (i = p.i)",
@@ -1603,7 +1778,20 @@
             17
           ],
           "equation_text": "0 = L.p.i - L.i",
-          "owner": 13
+          "owner": 13,
+          "reads": [
+            "L.p.i",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 8,
+            "column": 3,
+            "excerpt": "i = p.i",
+            "line_text": "  i = p.i;",
+            "byte_start": 241,
+            "byte_end": 248
+          }
         },
         {
           "equation": "f_x[14] (v = p.v - n.v)",
@@ -1614,7 +1802,21 @@
             18
           ],
           "equation_text": "0 = L.v - (R.n.v - L.n.v)",
-          "owner": 14
+          "owner": 14,
+          "reads": [
+            "R.n.v",
+            "L.v",
+            "L.n.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/TwoPin.mo",
+            "line": 10,
+            "column": 3,
+            "excerpt": "v = p.v - n.v",
+            "line_text": "  v = p.v - n.v;",
+            "byte_start": 407,
+            "byte_end": 420
+          }
         },
         {
           "equation": "f_x[15] (L*der(i) = v)",
@@ -1624,7 +1826,20 @@
             20
           ],
           "equation_text": "0 = L.L*der(L.i) - L.v",
-          "owner": 15
+          "owner": 15,
+          "reads": [
+            "L.v",
+            "L.L"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Inductor.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "L*der(i) = v",
+            "line_text": "  L*der(i) = v;",
+            "byte_start": 196,
+            "byte_end": 208
+          }
         },
         {
           "equation": "f_x[16] (flange.phi = phi0)",
@@ -1633,7 +1848,20 @@
             33
           ],
           "equation_text": "0 = emf.fixed.flange.phi - emf.fixed.phi0",
-          "owner": 16
+          "owner": 16,
+          "reads": [
+            "emf.fixed.phi0",
+            "emf.fixed.flange.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Fixed.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "flange.phi = phi0",
+            "line_text": "  flange.phi = phi0;",
+            "byte_start": 316,
+            "byte_end": 333
+          }
         },
         {
           "equation": "f_x[17] (flange.tau = tau)",
@@ -1643,7 +1871,20 @@
             38
           ],
           "equation_text": "0 = emf.internalSupport.flange.tau + emf.tau",
-          "owner": 17
+          "owner": 17,
+          "reads": [
+            "emf.tau",
+            "emf.internalSupport.flange.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/InternalSupport.mo",
+            "line": 11,
+            "column": 3,
+            "excerpt": "flange.tau = tau",
+            "line_text": "  flange.tau = tau;",
+            "byte_start": 590,
+            "byte_end": 606
+          }
         },
         {
           "equation": "f_x[18] (flange.phi = phi)",
@@ -1653,7 +1894,20 @@
             36
           ],
           "equation_text": "0 = emf.internalSupport.phi - emf.fixed.flange.phi",
-          "owner": 18
+          "owner": 18,
+          "reads": [
+            "emf.fixed.flange.phi",
+            "emf.internalSupport.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/InternalSupport.mo",
+            "line": 12,
+            "column": 3,
+            "excerpt": "flange.phi = phi",
+            "line_text": "  flange.phi = phi;",
+            "byte_start": 610,
+            "byte_end": 626
+          }
         },
         {
           "equation": "f_x[19] (v = p.v - n.v)",
@@ -1663,7 +1917,20 @@
             21
           ],
           "equation_text": "0 = emf.v - (L.n.v - 0)",
-          "owner": 19
+          "owner": 19,
+          "reads": [
+            "L.n.v",
+            "emf.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 37,
+            "column": 3,
+            "excerpt": "v = p.v - n.v",
+            "line_text": "  v = p.v - n.v;",
+            "byte_start": 1756,
+            "byte_end": 1769
+          }
         },
         {
           "equation": "f_x[20] (0 = p.i + n.i)",
@@ -1672,7 +1939,20 @@
             30
           ],
           "equation_text": "0 = emf.n.i + L.i",
-          "owner": 20
+          "owner": 20,
+          "reads": [
+            "L.i",
+            "emf.n.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 38,
+            "column": 3,
+            "excerpt": "0 = p.i + n.i",
+            "line_text": "  0 = p.i + n.i;",
+            "byte_start": 1773,
+            "byte_end": 1786
+          }
         },
         {
           "equation": "f_x[21] (i = p.i)",
@@ -1681,7 +1961,20 @@
             22
           ],
           "equation_text": "0 = emf.i - L.i",
-          "owner": 21
+          "owner": 21,
+          "reads": [
+            "L.i",
+            "emf.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 39,
+            "column": 3,
+            "excerpt": "i = p.i",
+            "line_text": "  i = p.i;",
+            "byte_start": 1790,
+            "byte_end": 1797
+          }
         },
         {
           "equation": "f_x[22] (phi = flange.phi - internalSupport.phi)",
@@ -1691,7 +1984,21 @@
             33
           ],
           "equation_text": "0 = emf.phi - (load.phi - emf.fixed.flange.phi)",
-          "owner": 22
+          "owner": 22,
+          "reads": [
+            "emf.phi",
+            "emf.fixed.flange.phi",
+            "load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 41,
+            "column": 3,
+            "excerpt": "phi = flange.phi - internalSupport.phi",
+            "line_text": "  phi = flange.phi - internalSupport.phi;",
+            "byte_start": 1802,
+            "byte_end": 1840
+          }
         },
         {
           "equation": "f_x[23] (w = der(phi))",
@@ -1700,7 +2007,20 @@
             24
           ],
           "equation_text": "0 = emf.w - load.w",
-          "owner": 23
+          "owner": 23,
+          "reads": [
+            "emf.w",
+            "load.w"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 42,
+            "column": 3,
+            "excerpt": "w = der(phi)",
+            "line_text": "  w = der(phi);",
+            "byte_start": 1844,
+            "byte_end": 1856
+          }
         },
         {
           "equation": "f_x[24] (k*w = v)",
@@ -1710,7 +2030,21 @@
             24
           ],
           "equation_text": "0 = emf.k*emf.w - emf.v",
-          "owner": 24
+          "owner": 24,
+          "reads": [
+            "emf.k",
+            "emf.v",
+            "emf.w"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 43,
+            "column": 3,
+            "excerpt": "k*w = v",
+            "line_text": "  k*w = v;",
+            "byte_start": 1860,
+            "byte_end": 1867
+          }
         },
         {
           "equation": "f_x[25] (tau = -k*i)",
@@ -1719,7 +2053,21 @@
             25
           ],
           "equation_text": "0 = emf.tau - -(emf.k*L.i)",
-          "owner": 25
+          "owner": 25,
+          "reads": [
+            "L.i",
+            "emf.k",
+            "emf.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 44,
+            "column": 3,
+            "excerpt": "tau = -k*i",
+            "line_text": "  tau = -k*i;",
+            "byte_start": 1871,
+            "byte_end": 1881
+          }
         },
         {
           "equation": "f_x[26] (tauElectrical = -tau)",
@@ -1729,7 +2077,20 @@
             26
           ],
           "equation_text": "0 = emf.tauElectrical + emf.tau",
-          "owner": 26
+          "owner": 26,
+          "reads": [
+            "emf.tau",
+            "emf.tauElectrical"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 45,
+            "column": 3,
+            "excerpt": "tauElectrical = -tau",
+            "line_text": "  tauElectrical = -tau;",
+            "byte_start": 1885,
+            "byte_end": 1905
+          }
         },
         {
           "equation": "f_x[27] (tau = flange.tau)",
@@ -1739,7 +2100,20 @@
             32
           ],
           "equation_text": "0 = emf.flange.tau - emf.tau",
-          "owner": 27
+          "owner": 27,
+          "reads": [
+            "emf.tau",
+            "emf.flange.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 46,
+            "column": 3,
+            "excerpt": "tau = flange.tau",
+            "line_text": "  tau = flange.tau;",
+            "byte_start": 1909,
+            "byte_end": 1925
+          }
         },
         {
           "equation": "f_x[28] (p.v = 0)",
@@ -1748,7 +2122,19 @@
             3
           ],
           "equation_text": "0 = src.n.v - 0",
-          "owner": 28
+          "owner": 28,
+          "reads": [
+            "src.n.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Ground.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "p.v = 0",
+            "line_text": "  p.v = 0;",
+            "byte_start": 222,
+            "byte_end": 229
+          }
         },
         {
           "equation": "f_x[29] (phi = flange_a.phi)",
@@ -1757,7 +2143,20 @@
             41
           ],
           "equation_text": "0 = load.flange_a.phi - load.phi",
-          "owner": 29
+          "owner": 29,
+          "reads": [
+            "load.flange_a.phi",
+            "load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 19,
+            "column": 3,
+            "excerpt": "phi = flange_a.phi",
+            "line_text": "  phi = flange_a.phi;",
+            "byte_start": 881,
+            "byte_end": 899
+          }
         },
         {
           "equation": "f_x[30] (phi = flange_b.phi)",
@@ -1766,7 +2165,20 @@
             43
           ],
           "equation_text": "0 = load.flange_b.phi - load.phi",
-          "owner": 30
+          "owner": 30,
+          "reads": [
+            "load.flange_b.phi",
+            "load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 20,
+            "column": 3,
+            "excerpt": "phi = flange_b.phi",
+            "line_text": "  phi = flange_b.phi;",
+            "byte_start": 903,
+            "byte_end": 921
+          }
         },
         {
           "equation": "f_x[31] (w = der(phi))",
@@ -1775,7 +2187,19 @@
             45
           ],
           "equation_text": "0 = load.w - der(load.phi)",
-          "owner": 31
+          "owner": 31,
+          "reads": [
+            "load.w"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 21,
+            "column": 3,
+            "excerpt": "w = der(phi)",
+            "line_text": "  w = der(phi);",
+            "byte_start": 925,
+            "byte_end": 937
+          }
         },
         {
           "equation": "f_x[32] (a = der(w))",
@@ -1785,7 +2209,19 @@
             47
           ],
           "equation_text": "0 = load.a - der(load.w)",
-          "owner": 32
+          "owner": 32,
+          "reads": [
+            "load.a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 22,
+            "column": 3,
+            "excerpt": "a = der(w)",
+            "line_text": "  a = der(w);",
+            "byte_start": 941,
+            "byte_end": 951
+          }
         },
         {
           "equation": "f_x[33] (J*a = flange_a.tau + flange_b.tau)",
@@ -1796,7 +2232,22 @@
             47
           ],
           "equation_text": "0 = load.J*load.a - (-emf.tau + load.flange_b.tau)",
-          "owner": 33
+          "owner": 33,
+          "reads": [
+            "emf.tau",
+            "load.flange_b.tau",
+            "load.J",
+            "load.a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 23,
+            "column": 3,
+            "excerpt": "J*a = flange_a.tau + flange_b.tau",
+            "line_text": "  J*a = flange_a.tau + flange_b.tau;",
+            "byte_start": 955,
+            "byte_end": 988
+          }
         },
         {
           "equation": "f_x[34] (internalSupport)",
@@ -1806,7 +2257,20 @@
             34
           ],
           "equation_text": "0 = emf.fixed.flange.tau - emf.tau",
-          "owner": 34
+          "owner": 34,
+          "reads": [
+            "emf.tau",
+            "emf.fixed.flange.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 50,
+            "column": 11,
+            "excerpt": "internalSupport",
+            "line_text": "  connect(internalSupport.flange, fixed.flange) annotation (Line(",
+            "byte_start": 2034,
+            "byte_end": 2049
+          }
         },
         {
           "equation": "f_x[35] (src)",
@@ -1815,7 +2279,20 @@
             2
           ],
           "equation_text": "0 = src.p.i + L.i",
-          "owner": 35
+          "owner": 35,
+          "reads": [
+            "src.p.i",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 46,
+            "column": 11,
+            "excerpt": "src",
+            "line_text": "  connect(src.p, R.p);",
+            "byte_start": 2739,
+            "byte_end": 2742
+          }
         },
         {
           "equation": "f_x[36] (R)",
@@ -1824,7 +2301,20 @@
             10
           ],
           "equation_text": "0 = R.n.i + L.i",
-          "owner": 36
+          "owner": 36,
+          "reads": [
+            "R.n.i",
+            "L.i"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 47,
+            "column": 11,
+            "excerpt": "R",
+            "line_text": "  connect(R.n, L.p);",
+            "byte_start": 2762,
+            "byte_end": 2763
+          }
         },
         {
           "equation": "f_x[37] (L)",
@@ -1833,7 +2323,20 @@
             28
           ],
           "equation_text": "0 = emf.p.i - L.i",
-          "owner": 37
+          "owner": 37,
+          "reads": [
+            "L.i",
+            "emf.p.i"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 48,
+            "column": 11,
+            "excerpt": "L",
+            "line_text": "  connect(L.n, emf.p);",
+            "byte_start": 2783,
+            "byte_end": 2784
+          }
         },
         {
           "equation": "f_x[38] (emf)",
@@ -1842,7 +2345,20 @@
             40
           ],
           "equation_text": "0 = -L.i + L.i + gnd.p.i",
-          "owner": 38
+          "owner": 38,
+          "reads": [
+            "L.i",
+            "gnd.p.i"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 49,
+            "column": 11,
+            "excerpt": "emf",
+            "line_text": "  connect(emf.n, src.n);",
+            "byte_start": 2806,
+            "byte_end": 2809
+          }
         },
         {
           "equation": "f_x[39] (emf)",
@@ -1852,7 +2368,20 @@
             42
           ],
           "equation_text": "0 = load.flange_a.tau + emf.tau",
-          "owner": 39
+          "owner": 39,
+          "reads": [
+            "emf.tau",
+            "load.flange_a.tau"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 53,
+            "column": 11,
+            "excerpt": "emf",
+            "line_text": "  connect(emf.flange, load.flange_a);",
+            "byte_start": 2883,
+            "byte_end": 2886
+          }
         },
         {
           "equation": "f_x[40] (internalSupport)",
@@ -1862,7 +2391,20 @@
             37
           ],
           "equation_text": "0 = emf.internalSupport.flange.phi - emf.fixed.flange.phi",
-          "owner": 40
+          "owner": 40,
+          "reads": [
+            "emf.fixed.flange.phi",
+            "emf.internalSupport.flange.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/RotationalEMF.mo",
+            "line": 50,
+            "column": 11,
+            "excerpt": "internalSupport",
+            "line_text": "  connect(internalSupport.flange, fixed.flange) annotation (Line(",
+            "byte_start": 2034,
+            "byte_end": 2049
+          }
         },
         {
           "equation": "f_x[41] (src)",
@@ -1872,7 +2414,20 @@
             7
           ],
           "equation_text": "0 = R.p.v - src.p.v",
-          "owner": 41
+          "owner": 41,
+          "reads": [
+            "src.p.v",
+            "R.p.v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 46,
+            "column": 11,
+            "excerpt": "src",
+            "line_text": "  connect(src.p, R.p);",
+            "byte_start": 2739,
+            "byte_end": 2742
+          }
         },
         {
           "equation": "f_x[42] (R)",
@@ -1882,7 +2437,20 @@
             16
           ],
           "equation_text": "0 = L.p.v - R.n.v",
-          "owner": 42
+          "owner": 42,
+          "reads": [
+            "R.n.v",
+            "L.p.v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 47,
+            "column": 11,
+            "excerpt": "R",
+            "line_text": "  connect(R.n, L.p);",
+            "byte_start": 2762,
+            "byte_end": 2763
+          }
         },
         {
           "equation": "f_x[43] (L)",
@@ -1892,7 +2460,20 @@
             27
           ],
           "equation_text": "0 = emf.p.v - L.n.v",
-          "owner": 43
+          "owner": 43,
+          "reads": [
+            "L.n.v",
+            "emf.p.v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 48,
+            "column": 11,
+            "excerpt": "L",
+            "line_text": "  connect(L.n, emf.p);",
+            "byte_start": 2783,
+            "byte_end": 2784
+          }
         },
         {
           "equation": "f_x[44] (emf)",
@@ -1901,7 +2482,19 @@
             29
           ],
           "equation_text": "0 = emf.n.v - 0",
-          "owner": 44
+          "owner": 44,
+          "reads": [
+            "emf.n.v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 49,
+            "column": 11,
+            "excerpt": "emf",
+            "line_text": "  connect(emf.n, src.n);",
+            "byte_start": 2806,
+            "byte_end": 2809
+          }
         },
         {
           "equation": "f_x[45] (emf)",
@@ -1910,7 +2503,19 @@
             39
           ],
           "equation_text": "0 = gnd.p.v - 0",
-          "owner": 45
+          "owner": 45,
+          "reads": [
+            "gnd.p.v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 49,
+            "column": 11,
+            "excerpt": "emf",
+            "line_text": "  connect(emf.n, src.n);",
+            "byte_start": 2806,
+            "byte_end": 2809
+          }
         },
         {
           "equation": "f_x[46] (emf)",
@@ -1919,7 +2524,20 @@
             31
           ],
           "equation_text": "0 = emf.flange.phi - load.phi",
-          "owner": 46
+          "owner": 46,
+          "reads": [
+            "emf.flange.phi",
+            "load.phi"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MotorWithBrake.mo",
+            "line": 53,
+            "column": 11,
+            "excerpt": "emf",
+            "line_text": "  connect(emf.flange, load.flange_a);",
+            "byte_start": 2883,
+            "byte_end": 2886
+          }
         },
         {
           "equation": "f_x[47] (SI.Torque tau)",
@@ -1928,7 +2546,19 @@
             44
           ],
           "equation_text": "0 = load.flange_b.tau",
-          "owner": 47
+          "owner": 47,
+          "reads": [
+            "load.flange_b.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/Flange.mo",
+            "line": 5,
+            "column": 8,
+            "excerpt": "SI.Torque tau",
+            "line_text": "  flow SI.Torque tau \"Cut torque in the flange\";",
+            "byte_start": 162,
+            "byte_end": 175
+          }
         }
       ]
     },

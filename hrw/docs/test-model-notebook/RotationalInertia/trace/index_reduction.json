@@ -494,7 +494,20 @@
             0
           ],
           "equation_text": "0 = inertia.flange_a.phi - inertia.phi",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "inertia.flange_a.phi",
+            "inertia.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 19,
+            "column": 3,
+            "excerpt": "phi = flange_a.phi",
+            "line_text": "  phi = flange_a.phi;",
+            "byte_start": 881,
+            "byte_end": 899
+          }
         },
         {
           "equation": "f_x[1] (phi = flange_b.phi)",
@@ -503,7 +516,20 @@
             2
           ],
           "equation_text": "0 = inertia.flange_b.phi - inertia.phi",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "inertia.flange_b.phi",
+            "inertia.phi"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 20,
+            "column": 3,
+            "excerpt": "phi = flange_b.phi",
+            "line_text": "  phi = flange_b.phi;",
+            "byte_start": 903,
+            "byte_end": 921
+          }
         },
         {
           "equation": "f_x[2] (w = der(phi))",
@@ -512,7 +538,19 @@
             4
           ],
           "equation_text": "0 = inertia.w - der(inertia.phi)",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "inertia.w"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 21,
+            "column": 3,
+            "excerpt": "w = der(phi)",
+            "line_text": "  w = der(phi);",
+            "byte_start": 925,
+            "byte_end": 937
+          }
         },
         {
           "equation": "f_x[3] (a = der(w))",
@@ -522,7 +560,19 @@
             6
           ],
           "equation_text": "0 = inertia.a - der(inertia.w)",
-          "owner": 3
+          "owner": 3,
+          "reads": [
+            "inertia.a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 22,
+            "column": 3,
+            "excerpt": "a = der(w)",
+            "line_text": "  a = der(w);",
+            "byte_start": 941,
+            "byte_end": 951
+          }
         },
         {
           "equation": "f_x[4] (J*a = flange_a.tau + flange_b.tau)",
@@ -533,7 +583,22 @@
             6
           ],
           "equation_text": "0 = inertia.J*inertia.a - (inertia.flange_a.tau + inertia.flange_b.tau)",
-          "owner": 4
+          "owner": 4,
+          "reads": [
+            "inertia.flange_a.tau",
+            "inertia.flange_b.tau",
+            "inertia.J",
+            "inertia.a"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Components/Inertia.mo",
+            "line": 23,
+            "column": 3,
+            "excerpt": "J*a = flange_a.tau + flange_b.tau",
+            "line_text": "  J*a = flange_a.tau + flange_b.tau;",
+            "byte_start": 955,
+            "byte_end": 988
+          }
         },
         {
           "equation": "f_x[5] (phi_support = 0)",
@@ -542,7 +607,19 @@
             9
           ],
           "equation_text": "0 = torque.phi_support - 0",
-          "owner": 5
+          "owner": 5,
+          "reads": [
+            "torque.phi_support"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/PartialElementaryOneFlangeAndSupport2.mo",
+            "line": 20,
+            "column": 5,
+            "excerpt": "phi_support = 0",
+            "line_text": "    phi_support = 0;",
+            "byte_start": 910,
+            "byte_end": 925
+          }
         },
         {
           "equation": "f_x[6] (flange.tau = -tau)",
@@ -552,7 +629,20 @@
             10
           ],
           "equation_text": "0 = torque.tau - inertia.flange_a.tau",
-          "owner": 6
+          "owner": 6,
+          "reads": [
+            "inertia.flange_a.tau",
+            "torque.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Sources/Torque.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "flange.tau = -tau",
+            "line_text": "  flange.tau = -tau;",
+            "byte_start": 406,
+            "byte_end": 423
+          }
         },
         {
           "equation": "f_x[7] (y = k)",
@@ -561,7 +651,20 @@
             1
           ],
           "equation_text": "0 = inertia.flange_a.tau - tau.k",
-          "owner": 7
+          "owner": 7,
+          "reads": [
+            "inertia.flange_a.tau",
+            "tau.k"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Blocks/Sources.mo",
+            "line": 170,
+            "column": 5,
+            "excerpt": "y = k",
+            "line_text": "    y = k;",
+            "byte_start": 6893,
+            "byte_end": 6898
+          }
         },
         {
           "equation": "f_x[8] (torque)",
@@ -571,7 +674,20 @@
             8
           ],
           "equation_text": "0 = torque.flange.tau + inertia.flange_a.tau",
-          "owner": 8
+          "owner": 8,
+          "reads": [
+            "inertia.flange_a.tau",
+            "torque.flange.tau"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/RotationalInertia.mo",
+            "line": 8,
+            "column": 11,
+            "excerpt": "torque",
+            "line_text": "  connect(torque.flange, inertia.flange_a);",
+            "byte_start": 427,
+            "byte_end": 433
+          }
         },
         {
           "equation": "f_x[9] (tau)",
@@ -581,7 +697,20 @@
             11
           ],
           "equation_text": "0 = tau.y - inertia.flange_a.tau",
-          "owner": 9
+          "owner": 9,
+          "reads": [
+            "inertia.flange_a.tau",
+            "tau.y"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/RotationalInertia.mo",
+            "line": 7,
+            "column": 11,
+            "excerpt": "tau",
+            "line_text": "  connect(tau.y, torque.tau);",
+            "byte_start": 397,
+            "byte_end": 400
+          }
         },
         {
           "equation": "f_x[10] (torque)",
@@ -590,7 +719,20 @@
             7
           ],
           "equation_text": "0 = torque.flange.phi - inertia.phi",
-          "owner": 10
+          "owner": 10,
+          "reads": [
+            "inertia.phi",
+            "torque.flange.phi"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/RotationalInertia.mo",
+            "line": 8,
+            "column": 11,
+            "excerpt": "torque",
+            "line_text": "  connect(torque.flange, inertia.flange_a);",
+            "byte_start": 427,
+            "byte_end": 433
+          }
         },
         {
           "equation": "f_x[11] (SI.Torque tau)",
@@ -599,7 +741,19 @@
             3
           ],
           "equation_text": "0 = inertia.flange_b.tau",
-          "owner": 11
+          "owner": 11,
+          "reads": [
+            "inertia.flange_b.tau"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Mechanics/Rotational/Interfaces/Flange.mo",
+            "line": 5,
+            "column": 8,
+            "excerpt": "SI.Torque tau",
+            "line_text": "  flow SI.Torque tau \"Cut torque in the flange\";",
+            "byte_start": 162,
+            "byte_end": 175
+          }
         }
       ]
     },

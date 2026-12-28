@@ -138,7 +138,19 @@
             0
           ],
           "equation_text": "0 = der(phi) - w",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "w"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/SingleInertia.mo",
+            "line": 8,
+            "column": 3,
+            "excerpt": "der(phi) = w",
+            "line_text": "  der(phi) = w;",
+            "byte_start": 346,
+            "byte_end": 358
+          }
         },
         {
           "equation": "f_x[1] (J * der(w) = tau)",
@@ -147,7 +159,20 @@
             1
           ],
           "equation_text": "0 = J*der(w) - tau",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "J",
+            "tau"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/SingleInertia.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "J * der(w) = tau",
+            "line_text": "  J * der(w) = tau;",
+            "byte_start": 362,
+            "byte_end": 378
+          }
         }
       ]
     },

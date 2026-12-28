@@ -465,6 +465,19 @@ impl HrwWindow {
                 }
             }
             PointAt::Node { .. } | PointAt::Here => {}
+            // Marked only on the very samples it was asked about.
+            PointAt::Curve { name, from, to } => {
+                let Some(plots) = self.plots.clone() else {
+                    return; // `return_to_run` has said there is no run.
+                };
+                let place = plots.read(cx).place_at(name, *from, *to);
+                if place.is_none() && self.notice.is_none() {
+                    self.notice = Some(format!(
+                        "The run on screen has no sample of {name} at that time."
+                    ));
+                }
+                plots.update(cx, |plots, cx| plots.mark(place, cx));
+            }
             PointAt::Class { name } => self.go_to_class(name, cx),
             PointAt::Source { line, text } => {
                 let there = self
@@ -544,8 +557,9 @@ impl HrwWindow {
         let earlier = self.talk.chat.turns.len() - shown.len();
         let first = if shown.is_empty() {
             div().p_1().child(weak(
-                "Ask about anything on screen in the box below. Right-click selected text, or \
-                 click a tree row, to point at it. The answers appear here and in VS Code.",
+                "Ask about anything on screen in the box below. Right-click selected text or a \
+                 plotted curve, or click a tree row, to point at it. The answers appear here and in \
+                 VS Code.",
             ))
         } else {
             div().children((earlier > 0).then(|| {

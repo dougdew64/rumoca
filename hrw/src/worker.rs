@@ -6459,6 +6459,16 @@ fn events_from_condition_algebra(view: rumoca_ir_dae::DaeView<'_>) -> serde_json
         .event_actions()
         .map(|(_id, action)| {
             use rumoca_ir_dae::EventActionOperation as Action;
+            // What a `reinit` sets, and what its new value reads: the one kind of action
+            // that changes a trajectory (`crate::curve_point`).
+            let mut reads = std::collections::BTreeSet::new();
+            let state = match action.operation() {
+                Action::Reinitialize { state, value } => {
+                    rumoca_phase_structural::collect_same_instant_reads(view, value, &mut reads);
+                    view.variable(state.into()).map(|v| v.name().to_string())
+                }
+                _ => None,
+            };
             let (kind, detail) = match action.operation() {
                 Action::Assert { message, .. } => {
                     ("assert", crate::dae_expr_format::format_expr(view, message))
@@ -6501,6 +6511,8 @@ fn events_from_condition_algebra(view: rumoca_ir_dae::DaeView<'_>) -> serde_json
             serde_json::json!({
                 "kind": kind,
                 "detail": detail,
+                "state": state,
+                "reads": read_names(view, &reads),
                 "trigger": render_condition(view, action.trigger(), CONDITION_DEPTH),
                 "guard": render_condition(view, action.guard(), CONDITION_DEPTH),
             })
@@ -6528,7 +6540,96 @@ fn events_from_condition_algebra(view: rumoca_ir_dae::DaeView<'_>) -> serde_json
         "relations": relations,
         "roots": roots,
         "event_actions": event_actions,
+        "discrete_real_equations": discrete_real_equations(view, CONDITION_DEPTH),
+        "discrete_value_definitions": discrete_value_definitions(view, CONDITION_DEPTH),
     })
+}
+
+/// The names of the variables `reads` holds, which are Rumoca's own variable identities
+/// (`collect_same_instant_reads`), never names found in printed text.
+fn read_names(
+    view: rumoca_ir_dae::DaeView<'_>,
+    reads: &std::collections::BTreeSet<u32>,
+) -> Vec<String> {
+    view.variables()
+        .filter(|(id, _)| reads.contains(&id.index()))
+        .map(|(_, variable)| variable.name().to_string())
+        .collect()
+}
+
+/// **The `when` equations of discrete Reals** (`f_z`), each as the residual Rumoca keeps,
+/// when it is active, and what it reads. Listed since 2026-12-27, to answer why a variable
+/// that changes only at events changed; until then they were only counted.
+fn discrete_real_equations(view: rumoca_ir_dae::DaeView<'_>, depth: u8) -> Vec<serde_json::Value> {
+    use rumoca_ir_dae::DiscreteRealActivation as Active;
+    view.discrete_real_equations()
+        .map(|equation| {
+            let mut reads = std::collections::BTreeSet::new();
+            rumoca_phase_structural::collect_same_instant_reads(
+                view,
+                equation.residual(),
+                &mut reads,
+            );
+            let (trigger, guard) = match equation.activation() {
+                Active::Always => (None, None),
+                Active::When { trigger, guard } => (Some(trigger), Some(guard)),
+            };
+            serde_json::json!({
+                "residual": crate::dae_expr_format::format_expr(view, equation.residual()),
+                "reads": read_names(view, &reads),
+                "trigger": trigger.map(|c| render_condition(view, c, depth)),
+                "guard": guard.map(|c| render_condition(view, c, depth)),
+            })
+        })
+        .collect()
+}
+
+/// **The definitions of discrete values** (`f_m`: Boolean, Integer and the like): the
+/// variables each defines and, branch by branch, the values it gives them and when.
+fn discrete_value_definitions(
+    view: rumoca_ir_dae::DaeView<'_>,
+    depth: u8,
+) -> Vec<serde_json::Value> {
+    use rumoca_ir_dae::DiscreteBranchActivation as Active;
+    (0..)
+        .map_while(|index| view.discrete_value_owner_id(index))
+        .filter_map(|id| view.discrete_value_owner(id))
+        .map(|owner| {
+            let targets: Vec<String> = owner
+                .targets()
+                .iter()
+                .map(|target| {
+                    view.variable(target.variable().into())
+                        .map_or_else(|| "<unresolved>".to_owned(), |v| v.name().to_string())
+                })
+                .collect();
+            let branches: Vec<serde_json::Value> = owner
+                .branches()
+                .iter()
+                .map(|branch| {
+                    let mut reads = std::collections::BTreeSet::new();
+                    let mut values = Vec::new();
+                    for (value, _) in branch.values().iter() {
+                        rumoca_phase_structural::collect_same_instant_reads(
+                            view, value, &mut reads,
+                        );
+                        values.push(crate::dae_expr_format::format_expr(view, value));
+                    }
+                    let (trigger, guard) = match branch.activation() {
+                        Active::Always => (None, None),
+                        Active::When { trigger, guard } => (Some(trigger), Some(guard)),
+                    };
+                    serde_json::json!({
+                        "values": values,
+                        "reads": read_names(view, &reads),
+                        "trigger": trigger.map(|c| render_condition(view, c, depth)),
+                        "guard": guard.map(|c| render_condition(view, c, depth)),
+                    })
+                })
+                .collect();
+            serde_json::json!({ "targets": targets, "branches": branches })
+        })
+        .collect()
 }
 
 /// **Every MLS §3.7.5 history-operator site the compile lowered, and what each

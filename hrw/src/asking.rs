@@ -71,6 +71,10 @@ pub enum PointKind {
         class: std::sync::Arc<crate::tree_facts::ClassIr>,
         path: Vec<Seg>,
     },
+    /// **A place on a plotted curve**: one recorded sample, or a stretch. `facts` is what
+    /// the run and its records say there ([`crate::curve_point`]), gathered when it was
+    /// pointed at, so a later run cannot change what the question was about.
+    Curve { facts: std::sync::Arc<Value> },
     /// A whole stage's IR.
     Stage,
     /// The opened file as a whole.
@@ -142,6 +146,8 @@ pub fn emit(
             origin,
             text: &p.target,
         },
+        // The facts were gathered from the run, which is no stage's result.
+        Some((PointKind::Curve { facts }, _)) => Focus::Curve { facts },
         Some((PointKind::ClassNode { class, path }, _)) => Focus::Node {
             key_path: path.clone(),
             stage_value: &class.value,
@@ -242,6 +248,9 @@ pub fn point_json(p: &PointedAt) -> Value {
             PointKind::ClassNode { class, path } => {
                 format!("node {} of class {}", bridge::describe_path(path), class.name)
             }
+            PointKind::Curve { .. } => "place on a plotted curve; its facts are `curve` in \
+                 focus.json"
+                .to_owned(),
             PointKind::Stage => "stage".to_owned(),
             PointKind::File => "file".to_owned(),
             // Named with its lab, because "lab passage" alone would

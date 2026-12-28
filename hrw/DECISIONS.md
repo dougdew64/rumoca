@@ -8526,3 +8526,21 @@ at the right. This replaces the entry above where it says the chat is a third ta
   built; it waits for Doug to miss it.
 - **A file whose model Rumoca cannot infer opens on the Source tab**, where the model is chosen.
 - An answer that comes while the chat's column is hidden is said in the status line.
+
+## 2026-12-27 — A place on a plot can be pointed at, and it carries the equations behind it
+
+Doug: *"point at a plot and then ask a question such as 'Why did this variable's value suddenly
+increase?'"* (`ideas.md` #90.)
+
+- **The facts are gathered when it is pointed at** (`src/curve_point.rs`), so a later run cannot
+  change what the question was about. They name no cause; variables solved together are said to be.
+- **They follow the equations back** through every variable that changed, up to 16. One equation is
+  often a renaming (`rho_void = steam.reactivity.rho`), which explains nothing by itself.
+- **What an equation reads comes from Rumoca's variable identities**
+  (`collect_same_instant_reads`), because the incidence lists only unknowns and so leaves out
+  states. The prepared system's rows gained `reads` and `written_at`, and the Events stage lists the
+  definitions of discrete variables, which it only counted. No Rumoca crate changed.
+- **The facts cover the time the mark covers on screen**: at a jump several samples share a pixel,
+  and the one clicked can be just past the event.
+- **A co-simulation gives its samples only.** Rumoca prepares that run itself, so the stage tabs'
+  equations are not claimed to be its own.

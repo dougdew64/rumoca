@@ -40,6 +40,57 @@
     }
   ],
   "event_actions": [],
+  "discrete_real_equations": [],
+  "discrete_value_definitions": [
+    {
+      "targets": [
+        "above"
+      ],
+      "branches": [
+        {
+          "values": [
+            "x > threshold"
+          ],
+          "reads": [
+            "threshold",
+            "x"
+          ],
+          "trigger": null,
+          "guard": null
+        }
+      ]
+    },
+    {
+      "targets": [
+        "rises"
+      ],
+      "branches": [
+        {
+          "values": [
+            "pre(rises) + 1"
+          ],
+          "reads": [],
+          "trigger": "above and not pre(above)",
+          "guard": "above and not pre(above)"
+        }
+      ]
+    },
+    {
+      "targets": [
+        "crossings"
+      ],
+      "branches": [
+        {
+          "values": [
+            "pre(crossings) + 1"
+          ],
+          "reads": [],
+          "trigger": "above <> pre(above)",
+          "guard": "above <> pre(above)"
+        }
+      ]
+    }
+  ],
   "lowered": {
     "events": {
       "root_conditions": {

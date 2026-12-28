@@ -2,7 +2,7 @@
   "model": "TwoLoops",
   "file": "test-models/TwoLoops.mo",
   "file_fnv1a": "5955efec1865143e",
-  "rumoca_rev": "4959e78ca",
+  "rumoca_rev": "bdf7dbd87",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

@@ -2,7 +2,7 @@
   "model": "BouncingBall",
   "file": "test-models/BouncingBall.mo",
   "file_fnv1a": "b5af7f4daae91f1b",
-  "rumoca_rev": "4959e78ca",
+  "rumoca_rev": "bdf7dbd87",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

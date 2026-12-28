@@ -344,7 +344,19 @@
             0
           ],
           "equation_text": "0 = der(x) - vx",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "vx"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/StabilizedPendulum.mo",
+            "line": 14,
+            "column": 3,
+            "excerpt": "der(x) = vx",
+            "line_text": "  der(x) = vx;",
+            "byte_start": 816,
+            "byte_end": 827
+          }
         },
         {
           "equation": "f_x[1] (der(y) = vy)",
@@ -353,7 +365,19 @@
             1
           ],
           "equation_text": "0 = der(y) - vy",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "vy"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/StabilizedPendulum.mo",
+            "line": 15,
+            "column": 3,
+            "excerpt": "der(y) = vy",
+            "line_text": "  der(y) = vy;",
+            "byte_start": 831,
+            "byte_end": 842
+          }
         },
         {
           "equation": "f_x[2] (m * der(vx) = -lambda * x)",
@@ -363,7 +387,22 @@
             5
           ],
           "equation_text": "0 = m*$derivative.vx - -(lambda*x)",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "m",
+            "x",
+            "lambda",
+            "$derivative.vx"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/StabilizedPendulum.mo",
+            "line": 16,
+            "column": 3,
+            "excerpt": "m * der(vx) = -lambda * x",
+            "line_text": "  m * der(vx) = -lambda * x;",
+            "byte_start": 846,
+            "byte_end": 871
+          }
         },
         {
           "equation": "f_x[3] (m * der(vy) = -lambda * y - m * g)",
@@ -373,7 +412,23 @@
             6
           ],
           "equation_text": "0 = m*$derivative.vy - (-(lambda*y) - m*g)",
-          "owner": 3
+          "owner": 3,
+          "reads": [
+            "m",
+            "g",
+            "y",
+            "lambda",
+            "$derivative.vy"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/StabilizedPendulum.mo",
+            "line": 17,
+            "column": 3,
+            "excerpt": "m * der(vy) = -lambda * y - m * g",
+            "line_text": "  m * der(vy) = -lambda * y - m * g;",
+            "byte_start": 875,
+            "byte_end": 908
+          }
         },
         {
           "equation": "f_x[4] (2 * (vx ^ 2 + vy ^ 2) + 2 * (x * der(vx) + y * der(vy)) + 4 * alpha * (x * vx + y * vy) + beta ^ 2 * (x ^ 2 + y ^ 2 - L ^ 2) = 0)",
@@ -383,7 +438,27 @@
             6
           ],
           "equation_text": "0 = 2*(vx^2 + vy^2) + 2*(x*$derivative.vx + y*$derivative.vy) + 4*alpha*(x*vx + y*vy) + beta^2*(x^2 + y^2 - L^2) - 0",
-          "owner": 4
+          "owner": 4,
+          "reads": [
+            "L",
+            "alpha",
+            "beta",
+            "x",
+            "y",
+            "vx",
+            "vy",
+            "$derivative.vx",
+            "$derivative.vy"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/StabilizedPendulum.mo",
+            "line": 20,
+            "column": 3,
+            "excerpt": "2 * (vx ^ 2 + vy ^ 2) + 2 * (x * der(vx) + y * der(vy)) + 4 * alpha * (x * vx + y * vy) + beta ^ 2 * (x ^ 2 + y ^ 2 - L ^ 2) = 0",
+            "line_text": "  2 * (vx ^ 2 + vy ^ 2) + 2 * (x * der(vx) + y * der(vy)) + 4 * alpha * (x * vx + y * vy) + beta ^ 2 * (x ^ 2 + y ^ 2 - L ^ 2) = 0;",
+            "byte_start": 1067,
+            "byte_end": 1195
+          }
         },
         {
           "equation": "f_x[5] (Real vx)",
@@ -393,7 +468,19 @@
             5
           ],
           "equation_text": "0 = der(vx) - $derivative.vx",
-          "owner": 5
+          "owner": 5,
+          "reads": [
+            "$derivative.vx"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/StabilizedPendulum.mo",
+            "line": 10,
+            "column": 3,
+            "excerpt": "Real vx",
+            "line_text": "  Real vx(start = 0.0) \"horizontal velocity\";",
+            "byte_start": 647,
+            "byte_end": 654
+          }
         },
         {
           "equation": "f_x[6] (Real vy)",
@@ -403,7 +490,19 @@
             6
           ],
           "equation_text": "0 = der(vy) - $derivative.vy",
-          "owner": 6
+          "owner": 6,
+          "reads": [
+            "$derivative.vy"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/StabilizedPendulum.mo",
+            "line": 11,
+            "column": 3,
+            "excerpt": "Real vy",
+            "line_text": "  Real vy(start = 0.0) \"vertical velocity\";",
+            "byte_start": 693,
+            "byte_end": 700
+          }
         }
       ]
     },

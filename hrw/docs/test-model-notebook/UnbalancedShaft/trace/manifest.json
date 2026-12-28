@@ -2,7 +2,7 @@
   "model": "UnbalancedShaft",
   "file": "test-models/UnbalancedShaft.mo",
   "file_fnv1a": "c1283a6cc791ba0e",
-  "rumoca_rev": "4959e78ca",
+  "rumoca_rev": "bdf7dbd87",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

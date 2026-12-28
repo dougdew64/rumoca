@@ -260,7 +260,19 @@
             0
           ],
           "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ArrayFamily.mo",
+            "line": 25,
+            "column": 7,
+            "excerpt": "i",
+            "line_text": "  for i in 1:8 loop",
+            "byte_start": 1558,
+            "byte_end": 1559
+          }
         },
         {
           "equation": "f_x[1] (i)",
@@ -269,7 +281,19 @@
             1
           ],
           "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ArrayFamily.mo",
+            "line": 25,
+            "column": 7,
+            "excerpt": "i",
+            "line_text": "  for i in 1:8 loop",
+            "byte_start": 1558,
+            "byte_end": 1559
+          }
         },
         {
           "equation": "f_x[2] (i)",
@@ -278,7 +302,19 @@
             2
           ],
           "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ArrayFamily.mo",
+            "line": 25,
+            "column": 7,
+            "excerpt": "i",
+            "line_text": "  for i in 1:8 loop",
+            "byte_start": 1558,
+            "byte_end": 1559
+          }
         },
         {
           "equation": "f_x[3] (i)",
@@ -287,7 +323,19 @@
             3
           ],
           "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ArrayFamily.mo",
+            "line": 25,
+            "column": 7,
+            "excerpt": "i",
+            "line_text": "  for i in 1:8 loop",
+            "byte_start": 1558,
+            "byte_end": 1559
+          }
         },
         {
           "equation": "f_x[4] (i)",
@@ -296,7 +344,19 @@
             4
           ],
           "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ArrayFamily.mo",
+            "line": 25,
+            "column": 7,
+            "excerpt": "i",
+            "line_text": "  for i in 1:8 loop",
+            "byte_start": 1558,
+            "byte_end": 1559
+          }
         },
         {
           "equation": "f_x[5] (i)",
@@ -305,7 +365,19 @@
             5
           ],
           "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ArrayFamily.mo",
+            "line": 25,
+            "column": 7,
+            "excerpt": "i",
+            "line_text": "  for i in 1:8 loop",
+            "byte_start": 1558,
+            "byte_end": 1559
+          }
         },
         {
           "equation": "f_x[6] (i)",
@@ -314,7 +386,19 @@
             6
           ],
           "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ArrayFamily.mo",
+            "line": 25,
+            "column": 7,
+            "excerpt": "i",
+            "line_text": "  for i in 1:8 loop",
+            "byte_start": 1558,
+            "byte_end": 1559
+          }
         },
         {
           "equation": "f_x[7] (i)",
@@ -323,7 +407,19 @@
             7
           ],
           "equation_text": "0 = der(x)[<domain 0 binder 0>] - -x[<domain 0 binder 0>] for <domain 0>",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ArrayFamily.mo",
+            "line": 25,
+            "column": 7,
+            "excerpt": "i",
+            "line_text": "  for i in 1:8 loop",
+            "byte_start": 1558,
+            "byte_end": 1559
+          }
         }
       ]
     },

@@ -205,6 +205,7 @@ fn pictures() {
                 })
                 .expect("the window is open");
             cx.run_until_parked();
+            point_at_plot(&mut cx, window);
             let name = wanted.trim_start_matches("hrw://").replace(['/', '.'], "-");
             save(&mut cx, window, folder, &name);
             continue;
@@ -283,6 +284,7 @@ fn pictures() {
             });
             cx.run_until_parked();
         }
+        point_at_plot(&mut cx, window);
         // `SELECT=1` draws with some of the source selected, and the menu of a right click on it.
         if std::env::var_os("SELECT").is_some() {
             let _ = window.update(&mut cx, |w, _, cx| {
@@ -323,4 +325,21 @@ fn save(
     let out = PathBuf::from(folder).join(format!("{name}.png"));
     picture.save(&out).expect("the picture is written");
     println!("{}", out.display());
+}
+
+/// `POINT=<variable>@<t>` draws with that place on its curve pointed at, if the plots are up.
+fn point_at_plot(cx: &mut HeadlessAppContext, window: gpui::WindowHandle<HrwWindow>) {
+    let Ok(place) = std::env::var("POINT") else {
+        return;
+    };
+    let (name, t) = place.split_once('@').expect("POINT=<variable>@<t>");
+    let t: f64 = t.parse().expect("POINT=<variable>@<t>");
+    let _ = window.update(cx, |w, _, cx| {
+        let plots = w.plots()?;
+        let place = plots.read(cx).place_nearest(name, t)?;
+        plots.update(cx, |plots, cx| plots.mark(Some(place.clone()), cx));
+        w.point_at_curve(place, cx);
+        Some(())
+    });
+    cx.run_until_parked();
 }

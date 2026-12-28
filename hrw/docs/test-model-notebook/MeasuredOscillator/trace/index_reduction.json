@@ -210,7 +210,19 @@
             0
           ],
           "equation_text": "0 = der(x) - v",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MeasuredOscillator.mo",
+            "line": 23,
+            "column": 3,
+            "excerpt": "der(x) = v",
+            "line_text": "  der(x) = v;",
+            "byte_start": 1522,
+            "byte_end": 1532
+          }
         },
         {
           "equation": "f_x[1] (m * der(v) = -k * x)",
@@ -219,7 +231,21 @@
             1
           ],
           "equation_text": "0 = m*der(v) - -(k*x)",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "m",
+            "k",
+            "x"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MeasuredOscillator.mo",
+            "line": 24,
+            "column": 3,
+            "excerpt": "m * der(v) = -k * x",
+            "line_text": "  m * der(v) = -k * x;",
+            "byte_start": 1536,
+            "byte_end": 1555
+          }
         },
         {
           "equation": "f_x[2] (v_meas = v)",
@@ -228,7 +254,20 @@
             2
           ],
           "equation_text": "0 = v_meas - v",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "v",
+            "v_meas"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MeasuredOscillator.mo",
+            "line": 25,
+            "column": 3,
+            "excerpt": "v_meas = v",
+            "line_text": "  v_meas = v;",
+            "byte_start": 1559,
+            "byte_end": 1569
+          }
         },
         {
           "equation": "f_x[3] (T * der(v_filt) = v_meas - v_filt)",
@@ -238,7 +277,21 @@
             3
           ],
           "equation_text": "0 = T*der(v_filt) - (v_meas - v_filt)",
-          "owner": 3
+          "owner": 3,
+          "reads": [
+            "T",
+            "v_meas",
+            "v_filt"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MeasuredOscillator.mo",
+            "line": 26,
+            "column": 3,
+            "excerpt": "T * der(v_filt) = v_meas - v_filt",
+            "line_text": "  T * der(v_filt) = v_meas - v_filt;",
+            "byte_start": 1573,
+            "byte_end": 1606
+          }
         }
       ]
     },

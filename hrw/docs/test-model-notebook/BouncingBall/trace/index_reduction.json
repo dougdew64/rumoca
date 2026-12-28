@@ -138,7 +138,19 @@
             0
           ],
           "equation_text": "0 = der(h) - v",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/BouncingBall.mo",
+            "line": 8,
+            "column": 3,
+            "excerpt": "der(h) = v",
+            "line_text": "  der(h) = v;",
+            "byte_start": 396,
+            "byte_end": 406
+          }
         },
         {
           "equation": "f_x[1] (der(v) = -g)",
@@ -147,7 +159,19 @@
             1
           ],
           "equation_text": "0 = der(v) - -g",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "g"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/BouncingBall.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "der(v) = -g",
+            "line_text": "  der(v) = -g;",
+            "byte_start": 410,
+            "byte_end": 421
+          }
         }
       ]
     },

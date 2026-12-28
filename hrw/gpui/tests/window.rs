@@ -6164,6 +6164,100 @@ fn the_chat_shows_a_question_and_its_answer() {
     assert!(view.read_with(cx, |w, _| w.answer_note(1).is_some()));
 }
 
+/// **"Why did this suddenly increase?"** (Doug, 2026-12-27): a place on a curve is pointed
+/// at by a right click, or a stretch by a drag with Shift; the question carries what the
+/// run recorded there and the equation behind it; the mark goes when the question is sent,
+/// and a click on the question brings it back.
+#[test]
+fn a_place_on_a_plot_is_pointed_at() {
+    let mut app = app(330);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1500.0, 950.0);
+    open(&view, "BouncingBall", cx);
+    let run = |cx: &mut VisualTestContext| {
+        click(cx, "button:run");
+        let path = test_model("BouncingBall");
+        let result = {
+            let file = path.clone();
+            deep(move || compiled_then_simulated(&file, "BouncingBall", 1.0, Vec::new()))
+        };
+        view.update(cx, |w, cx| {
+            w.hear_last(FromWorker::Simulated { path, result }, cx);
+        });
+        cx.run_until_parked();
+        view.update(cx, |w, cx| w.follow_link("hrw://plot/v", cx));
+        cx.run_until_parked();
+        view.read_with(cx, |w, _| w.plots().expect("plots"))
+    };
+    let plots = run(cx);
+    let samples = plots.read_with(cx, |p, _| {
+        let all = hrw_gpui::plots::CurvePlace {
+            name: "v".into(),
+            from: 0,
+            to: 400,
+        };
+        p.samples(&all)
+    });
+    let after = samples
+        .windows(2)
+        .position(|w| w[1].1 > w[0].1.map(|v| v + 1.0))
+        .expect("a bounce")
+        + 1;
+    let at = |cx: &mut VisualTestContext, i: usize| {
+        plots
+            .read_with(cx, |p, _| p.where_is("v", i))
+            .expect("drawn")
+    };
+
+    let place = at(cx, after);
+    cx.simulate_mouse_down(place, MouseButton::Right, Modifiers::default());
+    cx.run_until_parked();
+    click(cx, "menu-item:point-at-curve");
+    assert!(find(cx, "plot-menu").is_none());
+    let marked = |cx: &mut VisualTestContext| plots.read_with(cx, |p, _| p.marked().cloned());
+    let mark = marked(cx).expect("marked");
+    // Several samples share the jump's pixel; whichever was taken, the event is included.
+    assert!(mark.name == "v" && mark.from == mark.to, "{mark:?}");
+    assert!(mark.from.abs_diff(after) <= 3, "{mark:?}");
+    let focus = bridge_file("focus.json");
+    assert_eq!(focus["kind"], "curve");
+    assert_eq!(
+        focus["curve"]["set_at_events"][0]["reinit"],
+        "v := -(e*pre(v))"
+    );
+    let events = focus["curve"]["events"].as_array().expect("events");
+    assert!(!events.is_empty(), "{focus}");
+    assert_eq!(events[0]["roots"][0]["text"], "h <= 0", "{focus}");
+
+    ask(cx, "Why did this suddenly increase?");
+    let question = asked_file(&view, 1, cx);
+    assert_eq!(question["context"]["curve"]["variable"], "v");
+    assert_eq!(question["place"]["point"]["at"]["kind"], "curve");
+    assert_eq!(marked(cx), None, "sent, so no longer the subject");
+    click(cx, "tab:DAE");
+    click(cx, "turn-place:1");
+    assert_eq!(said(&view, cx), "");
+    assert_eq!(marked(cx), Some(mark), "marked again");
+
+    // A stretch, dragged backwards; the plot does not move.
+    let window = plots.read_with(cx, |p, _| p.on_screen().1);
+    let (late, early) = (at(cx, after), at(cx, 5));
+    let shift = Modifiers::shift();
+    cx.simulate_mouse_down(late, MouseButton::Left, shift);
+    cx.simulate_mouse_move(early, MouseButton::Left, shift);
+    cx.simulate_mouse_up(early, MouseButton::Left, shift);
+    cx.run_until_parked();
+    let mark = marked(cx).expect("a stretch");
+    assert!(mark.from <= 6 && mark.to + 1 >= after, "{mark:?}");
+    assert_eq!(plots.read_with(cx, |p, _| p.on_screen().1), window);
+    assert!(bridge_file("focus.json")["curve"]["samples_in_range"].as_u64() > Some(5));
+
+    // Another run is another run's samples: the point is dropped.
+    run(cx);
+    assert!(view.read_with(cx, |w, _| w.pointed_at().is_none()));
+    assert_eq!(bridge_file("focus.json")["kind"], "none");
+}
+
 /// A long conversation shows its latest questions, and the earlier ones when asked.
 #[test]
 fn a_long_conversation_offers_its_earlier_questions() {

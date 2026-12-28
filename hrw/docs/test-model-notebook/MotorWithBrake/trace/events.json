@@ -69,8 +69,36 @@
     {
       "kind": "assert",
       "detail": "\"Temperature outside scope of model!\"",
+      "state": null,
+      "reads": [],
       "trigger": "always",
       "guard": "not (1 + R.alpha*(R.T_heatPort - R.T_ref) >= 0.0000000000000002220446049250313)"
+    }
+  ],
+  "discrete_real_equations": [],
+  "discrete_value_definitions": [
+    {
+      "targets": [
+        "overSpeed"
+      ],
+      "branches": [
+        {
+          "values": [
+            "true"
+          ],
+          "reads": [],
+          "trigger": "load.w > maxSpeed",
+          "guard": "load.w > maxSpeed"
+        },
+        {
+          "values": [
+            "false"
+          ],
+          "reads": [],
+          "trigger": "load.w < maxSpeed*0.5",
+          "guard": "load.w < maxSpeed*0.5"
+        }
+      ]
     }
   ],
   "lowered": {

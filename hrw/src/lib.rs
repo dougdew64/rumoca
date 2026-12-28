@@ -93,6 +93,7 @@ pub mod compiled;
 pub mod connection_anim;
 pub mod context_hook;
 pub mod cosim;
+pub mod curve_point;
 pub mod dae_construction;
 pub mod dae_counts;
 pub mod dae_expr_format;

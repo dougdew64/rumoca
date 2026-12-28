@@ -6,6 +6,7 @@
 //! in VS Code, does.
 
 use super::*;
+use crate::plots::CurvePlace;
 use hrw::asking::{
     Capture, PointedAt, always_summary, emit, point_json, question_outcome, stage_ir_count,
     status_line, take_question,
@@ -30,6 +31,8 @@ pub(super) struct Asking {
     /// Why the last context could not be written. Shown, because the bar would otherwise
     /// claim something Claude does not have.
     error: Option<String>,
+    /// Whether the plot is marked at what is pointed at (`keep_mark_with_point`).
+    curve_marked: bool,
 }
 
 /// What is on screen, as the files that describe it want it.
@@ -72,6 +75,7 @@ impl Asking {
             pointed_from: None,
             seq: 0,
             error: None,
+            curve_marked: false,
         }
     }
 
@@ -139,6 +143,90 @@ impl HrwWindow {
             // What it is pointed at for is typed in that column.
             self.reveal_chat();
         }
+    }
+
+    /// **Make a place on a plotted curve the subject of the next question**, with what the
+    /// run and its records say there (`hrw::curve_point`).
+    pub fn point_at_curve(&mut self, place: CurvePlace, cx: &mut Context<Self>) {
+        let (Some(plots), Some(compiled)) = (&self.plots, &self.session.compiled) else {
+            return;
+        };
+        let samples = plots.read(cx).samples(&place);
+        let reach = plots.read(cx).mark_reach();
+        let (Some(first), Some(last)) = (samples.first(), samples.last()) else {
+            return;
+        };
+        let (from, to) = (first.0, last.0);
+        let events = match &self.session.run {
+            Run::Done(run) => run["events"].clone(),
+            _ => Value::Null,
+        };
+        let data = self
+            .session
+            .ran
+            .as_ref()
+            .and_then(|r| r.result.as_ref().ok());
+        let facts = data.and_then(|data| {
+            // The plot's samples are the run's, in its order.
+            let same = |i: usize, t: f64| data.times.get(i) == Some(&t);
+            if !(same(place.from, from) && same(place.to, to)) {
+                return None;
+            }
+            let run = hrw::curve_point::Run {
+                data,
+                events: &events,
+                index_reduction: compiled.stages.index_reduction.value.as_ref(),
+                events_stage: compiled.stages.events.value.as_ref(),
+            };
+            run.facts(&place.name, place.from, place.to, reach)
+        });
+        let facts = facts.unwrap_or_else(|| hrw::curve_point::samples_only(&place.name, &samples));
+        let says = hrw::curve_point::describe(&place.name, from, to);
+        let at = PointAt::Curve {
+            name: place.name.clone(),
+            from,
+            to,
+        };
+        let from = Some(self.pointed_place(says.clone(), at, cx));
+        diagnostics::record_action("point-at-curve", says.clone());
+        self.set_point(
+            says.clone(),
+            &says,
+            PointKind::Curve {
+                facts: std::sync::Arc::new(facts),
+            },
+            Some(StageKind::Simulation),
+            None,
+            from,
+            cx,
+        );
+        self.reveal_chat();
+    }
+
+    /// Whether what is pointed at is a place on a curve.
+    fn points_at_curve(&self) -> bool {
+        let point = self.asking.pointed_at.as_ref();
+        point.is_some_and(|p| matches!(p.kind, PointKind::Curve { .. }))
+    }
+
+    /// Drop a point on a curve whose run is going away.
+    pub(super) fn forget_curve_point(&mut self, cx: &App) {
+        if self.points_at_curve() {
+            self.forget_point(cx);
+        }
+    }
+
+    /// The plot's mark goes when the point does. Called as the window is drawn, because a
+    /// point is dropped in several places.
+    pub(super) fn keep_mark_with_point(&mut self, cx: &mut Context<Self>) {
+        let points = self.points_at_curve();
+        if self.asking.curve_marked
+            && !points
+            && let Some(plots) = &self.plots
+        {
+            plots.update(cx, |plots, cx| plots.mark(None, cx));
+        }
+        self.asking.curve_marked = points;
     }
 
     /// Where the reader is, with what they pointed at there.
@@ -611,13 +699,15 @@ impl HrwWindow {
                 let value = &compiled.stages.get(stage).value;
                 !value.as_ref().is_some_and(|v| bridge::node_exists(v, path))
             }
+            // The run it is on belongs to the last compile.
+            (PointKind::Curve { .. }, ..) => true,
             _ => false,
         };
         if gone {
             let target = point.target.clone();
             self.asking.pointed_at = None;
             self.notice = Some(format!(
-                "point dropped \u{2014} {target} no longer exists in the recompiled IR"
+                "point dropped \u{2014} {target} is not in the recompiled model"
             ));
             diagnostics::record_action("point-dropped", target);
             // The file says so too: Claude's prompt hook reads it on every message, and
@@ -707,6 +797,7 @@ impl HrwWindow {
     /// writes only when something was done since the last time.
     pub(super) fn record_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.publish_view();
+        self.keep_mark_with_point(cx);
         diagnostics::set_snapshot(self.snapshot_with_plots(cx));
         let compiled = self.session.compiled.as_ref();
         let model = compiled.and_then(|c| c.model.clone());

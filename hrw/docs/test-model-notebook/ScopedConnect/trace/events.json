@@ -64,16 +64,22 @@
     {
       "kind": "assert",
       "detail": "\"Temperature outside scope of model!\"",
+      "state": null,
+      "reads": [],
       "trigger": "always",
       "guard": "not (1 + seg1.R.alpha*(seg1.R.T_heatPort - seg1.R.T_ref) >= 0.0000000000000002220446049250313)"
     },
     {
       "kind": "assert",
       "detail": "\"Temperature outside scope of model!\"",
+      "state": null,
+      "reads": [],
       "trigger": "always",
       "guard": "not (1 + seg2.R.alpha*(seg2.R.T_heatPort - seg2.R.T_ref) >= 0.0000000000000002220446049250313)"
     }
   ],
+  "discrete_real_equations": [],
+  "discrete_value_definitions": [],
   "lowered": {
     "events": {
       "root_conditions": {

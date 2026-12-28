@@ -2,7 +2,7 @@
   "model": "HarmonicOscillator",
   "file": "test-models/HarmonicOscillator.mo",
   "file_fnv1a": "67b86c3a26b1f038",
-  "rumoca_rev": "4959e78ca",
+  "rumoca_rev": "bdf7dbd87",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

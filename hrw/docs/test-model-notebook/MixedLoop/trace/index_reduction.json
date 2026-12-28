@@ -343,7 +343,21 @@
             0
           ],
           "equation_text": "0 = setpoint - sensorGain*reference",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "reference",
+            "sensorGain",
+            "setpoint"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MixedLoop.mo",
+            "line": 22,
+            "column": 3,
+            "excerpt": "setpoint = sensorGain * reference",
+            "line_text": "  setpoint = sensorGain * reference;      // scalar block (source): depends only on a parameter",
+            "byte_start": 1418,
+            "byte_end": 1451
+          }
         },
         {
           "equation": "f_x[1] (error = setpoint - measurement)",
@@ -354,7 +368,21 @@
             3
           ],
           "equation_text": "0 = error - (setpoint - measurement)",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "setpoint",
+            "error",
+            "measurement"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MixedLoop.mo",
+            "line": 23,
+            "column": 3,
+            "excerpt": "error = setpoint - measurement",
+            "line_text": "  error = setpoint - measurement;         // ┐",
+            "byte_start": 1514,
+            "byte_end": 1544
+          }
         },
         {
           "equation": "f_x[2] (command = controllerGain * error)",
@@ -364,7 +392,21 @@
             2
           ],
           "equation_text": "0 = command - controllerGain*error",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "controllerGain",
+            "error",
+            "command"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MixedLoop.mo",
+            "line": 24,
+            "column": 3,
+            "excerpt": "command = controllerGain * error",
+            "line_text": "  command = controllerGain * error;       // ├ coupled 3×3 algebraic loop",
+            "byte_start": 1563,
+            "byte_end": 1595
+          }
         },
         {
           "equation": "f_x[3] (measurement = plantGain * command)",
@@ -374,7 +416,21 @@
             3
           ],
           "equation_text": "0 = measurement - plantGain*command",
-          "owner": 3
+          "owner": 3,
+          "reads": [
+            "plantGain",
+            "command",
+            "measurement"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MixedLoop.mo",
+            "line": 25,
+            "column": 3,
+            "excerpt": "measurement = plantGain * command",
+            "line_text": "  measurement = plantGain * command;      // ┘",
+            "byte_start": 1640,
+            "byte_end": 1673
+          }
         },
         {
           "equation": "f_x[4] (result = outputGain * measurement)",
@@ -384,7 +440,21 @@
             4
           ],
           "equation_text": "0 = result - outputGain*measurement",
-          "owner": 4
+          "owner": 4,
+          "reads": [
+            "outputGain",
+            "measurement",
+            "result"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/MixedLoop.mo",
+            "line": 26,
+            "column": 3,
+            "excerpt": "result = outputGain * measurement",
+            "line_text": "  result = outputGain * measurement;      // scalar block (sink): depends only on the loop's result",
+            "byte_start": 1689,
+            "byte_end": 1722
+          }
         }
       ]
     },

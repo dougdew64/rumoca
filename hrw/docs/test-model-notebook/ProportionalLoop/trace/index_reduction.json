@@ -272,7 +272,21 @@
             2
           ],
           "equation_text": "0 = error - (reference - measurement)",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "reference",
+            "error",
+            "measurement"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ProportionalLoop.mo",
+            "line": 22,
+            "column": 3,
+            "excerpt": "error = reference - measurement",
+            "line_text": "  error = reference - measurement;",
+            "byte_start": 1436,
+            "byte_end": 1467
+          }
         },
         {
           "equation": "f_x[1] (command = controllerGain * error)",
@@ -282,7 +296,21 @@
             1
           ],
           "equation_text": "0 = command - controllerGain*error",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "controllerGain",
+            "error",
+            "command"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ProportionalLoop.mo",
+            "line": 23,
+            "column": 3,
+            "excerpt": "command = controllerGain * error",
+            "line_text": "  command = controllerGain * error;",
+            "byte_start": 1471,
+            "byte_end": 1503
+          }
         },
         {
           "equation": "f_x[2] (measurement = plantGain * command)",
@@ -292,7 +320,21 @@
             2
           ],
           "equation_text": "0 = measurement - plantGain*command",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "plantGain",
+            "command",
+            "measurement"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/ProportionalLoop.mo",
+            "line": 24,
+            "column": 3,
+            "excerpt": "measurement = plantGain * command",
+            "line_text": "  measurement = plantGain * command;",
+            "byte_start": 1507,
+            "byte_end": 1540
+          }
         }
       ]
     },

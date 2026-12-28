@@ -308,7 +308,20 @@
             2
           ],
           "equation_text": "0 = inertia*der(w) - command",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "inertia",
+            "command"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/LoopWithInertia.mo",
+            "line": 31,
+            "column": 3,
+            "excerpt": "inertia * der(w) = command",
+            "line_text": "  inertia * der(w) = command;",
+            "byte_start": 1972,
+            "byte_end": 1998
+          }
         },
         {
           "equation": "f_x[1] (measurement = w + sensorFeedthrough * command)",
@@ -318,7 +331,22 @@
             3
           ],
           "equation_text": "0 = measurement - (w + sensorFeedthrough*command)",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "sensorFeedthrough",
+            "w",
+            "command",
+            "measurement"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/LoopWithInertia.mo",
+            "line": 32,
+            "column": 3,
+            "excerpt": "measurement = w + sensorFeedthrough * command",
+            "line_text": "  measurement = w + sensorFeedthrough * command;",
+            "byte_start": 2002,
+            "byte_end": 2047
+          }
         },
         {
           "equation": "f_x[2] (error = reference - measurement)",
@@ -328,7 +356,21 @@
             3
           ],
           "equation_text": "0 = error - (reference - measurement)",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "reference",
+            "error",
+            "measurement"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/LoopWithInertia.mo",
+            "line": 33,
+            "column": 3,
+            "excerpt": "error = reference - measurement",
+            "line_text": "  error = reference - measurement;",
+            "byte_start": 2051,
+            "byte_end": 2082
+          }
         },
         {
           "equation": "f_x[3] (command = controllerGain * error)",
@@ -338,7 +380,21 @@
             2
           ],
           "equation_text": "0 = command - controllerGain*error",
-          "owner": 3
+          "owner": 3,
+          "reads": [
+            "controllerGain",
+            "error",
+            "command"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/LoopWithInertia.mo",
+            "line": 34,
+            "column": 3,
+            "excerpt": "command = controllerGain * error",
+            "line_text": "  command = controllerGain * error;",
+            "byte_start": 2086,
+            "byte_end": 2118
+          }
         }
       ]
     },

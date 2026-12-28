@@ -893,7 +893,20 @@
             4
           ],
           "equation_text": "0 = src.n.i + src.p.i",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "src.p.i",
+            "src.n.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "0 = p.i + n.i",
+            "line_text": "  0 = p.i + n.i;",
+            "byte_start": 224,
+            "byte_end": 237
+          }
         },
         {
           "equation": "f_x[1] (i = p.i)",
@@ -903,7 +916,20 @@
             5
           ],
           "equation_text": "0 = src.i - src.p.i",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "src.p.i",
+            "src.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 8,
+            "column": 3,
+            "excerpt": "i = p.i",
+            "line_text": "  i = p.i;",
+            "byte_start": 241,
+            "byte_end": 248
+          }
         },
         {
           "equation": "f_x[2] (v = p.v - n.v)",
@@ -913,7 +939,20 @@
             1
           ],
           "equation_text": "0 = src.v - (src.p.v - 0)",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "src.v",
+            "src.p.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/TwoPin.mo",
+            "line": 10,
+            "column": 3,
+            "excerpt": "v = p.v - n.v",
+            "line_text": "  v = p.v - n.v;",
+            "byte_start": 407,
+            "byte_end": 420
+          }
         },
         {
           "equation": "f_x[3] (v = V)",
@@ -922,7 +961,20 @@
             0
           ],
           "equation_text": "0 = src.v - src.V",
-          "owner": 3
+          "owner": 3,
+          "reads": [
+            "src.V",
+            "src.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Sources/ConstantVoltage.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "v = V",
+            "line_text": "  v = V;",
+            "byte_start": 257,
+            "byte_end": 262
+          }
         },
         {
           "equation": "f_x[4] (0 = p.i + n.i)",
@@ -932,7 +984,20 @@
             10
           ],
           "equation_text": "0 = R.n.i - src.p.i",
-          "owner": 4
+          "owner": 4,
+          "reads": [
+            "src.p.i",
+            "R.n.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "0 = p.i + n.i",
+            "line_text": "  0 = p.i + n.i;",
+            "byte_start": 224,
+            "byte_end": 237
+          }
         },
         {
           "equation": "f_x[5] (i = p.i)",
@@ -942,7 +1007,20 @@
             11
           ],
           "equation_text": "0 = R.i + src.p.i",
-          "owner": 5
+          "owner": 5,
+          "reads": [
+            "src.p.i",
+            "R.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 8,
+            "column": 3,
+            "excerpt": "i = p.i",
+            "line_text": "  i = p.i;",
+            "byte_start": 241,
+            "byte_end": 248
+          }
         },
         {
           "equation": "f_x[6] (v = p.v - n.v)",
@@ -953,7 +1031,21 @@
             9
           ],
           "equation_text": "0 = R.v - (src.p.v - R.n.v)",
-          "owner": 6
+          "owner": 6,
+          "reads": [
+            "src.p.v",
+            "R.v",
+            "R.n.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/TwoPin.mo",
+            "line": 10,
+            "column": 3,
+            "excerpt": "v = p.v - n.v",
+            "line_text": "  v = p.v - n.v;",
+            "byte_start": 407,
+            "byte_end": 420
+          }
         },
         {
           "equation": "f_x[7] (T_heatPort = T)",
@@ -962,7 +1054,20 @@
             13
           ],
           "equation_text": "0 = R.T_heatPort - R.T",
-          "owner": 7
+          "owner": 7,
+          "reads": [
+            "R.T",
+            "R.T_heatPort"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/ConditionalHeatPort.mo",
+            "line": 17,
+            "column": 6,
+            "excerpt": "T_heatPort = T",
+            "line_text": "     T_heatPort = T;",
+            "byte_start": 912,
+            "byte_end": 926
+          }
         },
         {
           "equation": "f_x[8] (R_actual = R*(1 + alpha*(T_heatPort - T_ref)))",
@@ -972,7 +1077,23 @@
             14
           ],
           "equation_text": "0 = R.R_actual - R.R*(1 + R.alpha*(R.T_heatPort - R.T_ref))",
-          "owner": 8
+          "owner": 8,
+          "reads": [
+            "R.R",
+            "R.T_ref",
+            "R.alpha",
+            "R.T_heatPort",
+            "R.R_actual"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Resistor.mo",
+            "line": 17,
+            "column": 3,
+            "excerpt": "R_actual = R*(1 + alpha*(T_heatPort - T_ref))",
+            "line_text": "  R_actual = R*(1 + alpha*(T_heatPort - T_ref));",
+            "byte_start": 724,
+            "byte_end": 769
+          }
         },
         {
           "equation": "f_x[9] (v = R_actual*i)",
@@ -983,7 +1104,21 @@
             14
           ],
           "equation_text": "0 = R.v - R.R_actual*-src.p.i",
-          "owner": 9
+          "owner": 9,
+          "reads": [
+            "src.p.i",
+            "R.v",
+            "R.R_actual"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Resistor.mo",
+            "line": 18,
+            "column": 3,
+            "excerpt": "v = R_actual*i",
+            "line_text": "  v = R_actual*i;",
+            "byte_start": 773,
+            "byte_end": 787
+          }
         },
         {
           "equation": "f_x[10] (LossPower = v*i)",
@@ -994,7 +1129,21 @@
             12
           ],
           "equation_text": "0 = R.LossPower - R.v*-src.p.i",
-          "owner": 10
+          "owner": 10,
+          "reads": [
+            "src.p.i",
+            "R.v",
+            "R.LossPower"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Resistor.mo",
+            "line": 19,
+            "column": 3,
+            "excerpt": "LossPower = v*i",
+            "line_text": "  LossPower = v*i;",
+            "byte_start": 791,
+            "byte_end": 806
+          }
         },
         {
           "equation": "f_x[11] (0 = p.i + n.i)",
@@ -1004,7 +1153,20 @@
             19
           ],
           "equation_text": "0 = C.n.i - src.p.i",
-          "owner": 11
+          "owner": 11,
+          "reads": [
+            "src.p.i",
+            "C.n.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "0 = p.i + n.i",
+            "line_text": "  0 = p.i + n.i;",
+            "byte_start": 224,
+            "byte_end": 237
+          }
         },
         {
           "equation": "f_x[12] (i = p.i)",
@@ -1014,7 +1176,20 @@
             20
           ],
           "equation_text": "0 = C.i + src.p.i",
-          "owner": 12
+          "owner": 12,
+          "reads": [
+            "src.p.i",
+            "C.i"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/OnePort.mo",
+            "line": 8,
+            "column": 3,
+            "excerpt": "i = p.i",
+            "line_text": "  i = p.i;",
+            "byte_start": 241,
+            "byte_end": 248
+          }
         },
         {
           "equation": "f_x[13] (v = p.v - n.v)",
@@ -1023,7 +1198,20 @@
             9
           ],
           "equation_text": "0 = C.v - (R.n.v - 0)",
-          "owner": 13
+          "owner": 13,
+          "reads": [
+            "R.n.v",
+            "C.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Interfaces/TwoPin.mo",
+            "line": 10,
+            "column": 3,
+            "excerpt": "v = p.v - n.v",
+            "line_text": "  v = p.v - n.v;",
+            "byte_start": 407,
+            "byte_end": 420
+          }
         },
         {
           "equation": "f_x[14] (i = C*der(v))",
@@ -1033,7 +1221,20 @@
             15
           ],
           "equation_text": "0 = -src.p.i - C.C*der(C.v)",
-          "owner": 14
+          "owner": 14,
+          "reads": [
+            "src.p.i",
+            "C.C"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Capacitor.mo",
+            "line": 7,
+            "column": 3,
+            "excerpt": "i = C*der(v)",
+            "line_text": "  i = C*der(v);",
+            "byte_start": 200,
+            "byte_end": 212
+          }
         },
         {
           "equation": "f_x[15] (p.v = 0)",
@@ -1042,7 +1243,19 @@
             3
           ],
           "equation_text": "0 = src.n.v - 0",
-          "owner": 15
+          "owner": 15,
+          "reads": [
+            "src.n.v"
+          ],
+          "written_at": {
+            "file": "hrw/vendor/msl/Modelica 4.1.0/Electrical/Analog/Basic/Ground.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "p.v = 0",
+            "line_text": "  p.v = 0;",
+            "byte_start": 222,
+            "byte_end": 229
+          }
         },
         {
           "equation": "f_x[16] (src)",
@@ -1052,7 +1265,20 @@
             8
           ],
           "equation_text": "0 = R.p.i + src.p.i",
-          "owner": 16
+          "owner": 16,
+          "reads": [
+            "src.p.i",
+            "R.p.i"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/OverInitRc.mo",
+            "line": 8,
+            "column": 11,
+            "excerpt": "src",
+            "line_text": "  connect(src.p, R.p);",
+            "byte_start": 457,
+            "byte_end": 460
+          }
         },
         {
           "equation": "f_x[17] (R)",
@@ -1062,7 +1288,20 @@
             17
           ],
           "equation_text": "0 = C.p.i + src.p.i",
-          "owner": 17
+          "owner": 17,
+          "reads": [
+            "src.p.i",
+            "C.p.i"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/OverInitRc.mo",
+            "line": 9,
+            "column": 11,
+            "excerpt": "R",
+            "line_text": "  connect(R.n, C.p);",
+            "byte_start": 480,
+            "byte_end": 481
+          }
         },
         {
           "equation": "f_x[18] (C)",
@@ -1072,7 +1311,20 @@
             22
           ],
           "equation_text": "0 = src.p.i + -src.p.i + gnd.p.i",
-          "owner": 18
+          "owner": 18,
+          "reads": [
+            "src.p.i",
+            "gnd.p.i"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/OverInitRc.mo",
+            "line": 10,
+            "column": 11,
+            "excerpt": "C",
+            "line_text": "  connect(C.n, src.n);",
+            "byte_start": 501,
+            "byte_end": 502
+          }
         },
         {
           "equation": "f_x[19] (src)",
@@ -1082,7 +1334,20 @@
             7
           ],
           "equation_text": "0 = R.p.v - src.p.v",
-          "owner": 19
+          "owner": 19,
+          "reads": [
+            "src.p.v",
+            "R.p.v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/OverInitRc.mo",
+            "line": 8,
+            "column": 11,
+            "excerpt": "src",
+            "line_text": "  connect(src.p, R.p);",
+            "byte_start": 457,
+            "byte_end": 460
+          }
         },
         {
           "equation": "f_x[20] (R)",
@@ -1092,7 +1357,20 @@
             16
           ],
           "equation_text": "0 = C.p.v - R.n.v",
-          "owner": 20
+          "owner": 20,
+          "reads": [
+            "R.n.v",
+            "C.p.v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/OverInitRc.mo",
+            "line": 9,
+            "column": 11,
+            "excerpt": "R",
+            "line_text": "  connect(R.n, C.p);",
+            "byte_start": 480,
+            "byte_end": 481
+          }
         },
         {
           "equation": "f_x[21] (C)",
@@ -1101,7 +1379,19 @@
             18
           ],
           "equation_text": "0 = C.n.v - 0",
-          "owner": 21
+          "owner": 21,
+          "reads": [
+            "C.n.v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/OverInitRc.mo",
+            "line": 10,
+            "column": 11,
+            "excerpt": "C",
+            "line_text": "  connect(C.n, src.n);",
+            "byte_start": 501,
+            "byte_end": 502
+          }
         },
         {
           "equation": "f_x[22] (C)",
@@ -1110,7 +1400,19 @@
             21
           ],
           "equation_text": "0 = gnd.p.v - 0",
-          "owner": 22
+          "owner": 22,
+          "reads": [
+            "gnd.p.v"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/OverInitRc.mo",
+            "line": 10,
+            "column": 11,
+            "excerpt": "C",
+            "line_text": "  connect(C.n, src.n);",
+            "byte_start": 501,
+            "byte_end": 502
+          }
         }
       ]
     },

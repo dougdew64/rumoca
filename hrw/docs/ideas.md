@@ -2996,6 +2996,11 @@ should be designed knowing it is coming, not retrofitted.
 
 ## 90. Point at GRAPHICS, not only text — RAISED 2026-09-22 by Doug
 
+**PLOTS ARE DONE (2026-12-27).** Doug gave the real question this entry asked for: *"Why did this
+variable's value suddenly increase?"* A right click points at a recorded sample, a drag with Shift
+at a stretch, and `src/curve_point.rs` gathers what the run says there. Matrix cells' pairs and
+diagram nodes are still open, each waiting for its own question.
+
 > *"Eventually, I will want to work with you to enable point-at for graphics."*
 
 **What is missing.** The 2026-09-22 work made every *text* HRW draws a referent: highlight it,

@@ -911,6 +911,10 @@ or from whatever was pointed at before. `request` is a property of the point, \
 so it is null whenever `kind` is \"none\".\n\n\
 (Finding a variable is navigation in HRW, not context, since 2026-12-03: it is \
 not written here.)\n\n\
+`kind: \"curve\"` is a place on a plot: `curve` has the run's own samples and events \
+there, the equation the run uses for that variable, how everything that equation reads changed, \
+and in `equations_behind` the same for those variables, step by step back. It names no cause. Where variables are solved together, none is the cause of \
+another; and `reads` that are not plotted have no values.\n\n\
 Three sections exist so you do not have to reconstruct by hand what HRW \
 already knew:\n\
   • `view` — what was ON SCREEN. A point made in a tree and one made paused \
@@ -1155,6 +1159,9 @@ pub enum Focus<'a> {
         key_path: Vec<Seg>,
         stage_value: &'a Value,
     },
+    /// A place on a plotted curve, with what the run records there
+    /// ([`crate::curve_point`]).
+    Curve { facts: &'a Value },
     /// The current stage's IR as a whole.
     Stage,
     /// The whole opened file (the `.mo` file) — captured from the model list.
@@ -2314,6 +2321,7 @@ fn build(ask: &Ask) -> Value {
         Focus::File => "file",
         Focus::Nothing => "none",
         Focus::Selection { .. } => "selection",
+        Focus::Curve { .. } => "curve",
     };
     // **The slug, not the display name.** This used to emit `StageKind::name`, which
     // reads "Index reduction" with a space — so the capture named a stage that
@@ -2425,6 +2433,9 @@ fn build(ask: &Ask) -> Value {
     // applies: there is no stage IR to navigate, no key path, and no cross-stage diff.
     // (A lab passage had a second arm naming its file, verified to contain the text; it
     // went with the lab panel on 2026-12-04, and no other region names a file.)
+    if let Focus::Curve { facts } = &ask.focus {
+        doc["curve"] = (*facts).clone();
+    }
     if let Focus::Selection { origin, text } = &ask.focus {
         doc["selection"] = json!({
                 // **Rewritten 2026-11-07, for two false claims.** It said the text was "NOT

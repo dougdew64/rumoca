@@ -138,7 +138,20 @@
             0
           ],
           "equation_text": "0 = der(slow) - -(slowRate*slow)",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "slowRate",
+            "slow"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/StiffDecay.mo",
+            "line": 8,
+            "column": 3,
+            "excerpt": "der(slow) = -slowRate * slow",
+            "line_text": "  der(slow) = -slowRate * slow;",
+            "byte_start": 554,
+            "byte_end": 582
+          }
         },
         {
           "equation": "f_x[1] (der(fast) = -fastRate * fast)",
@@ -147,7 +160,20 @@
             1
           ],
           "equation_text": "0 = der(fast) - -(fastRate*fast)",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "fastRate",
+            "fast"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/StiffDecay.mo",
+            "line": 9,
+            "column": 3,
+            "excerpt": "der(fast) = -fastRate * fast",
+            "line_text": "  der(fast) = -fastRate * fast;",
+            "byte_start": 586,
+            "byte_end": 614
+          }
         }
       ]
     },

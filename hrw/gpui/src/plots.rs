@@ -16,9 +16,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, Bounds, ContentMask, Context, Entity, MouseButton, MouseDownEvent, MouseMoveEvent,
-    PathBuilder, Pixels, Point, Render, Rgba, ScrollEvent, SharedString, TextAlign, TextRun,
-    Window, canvas, div, fill, font, point, prelude::*, px, rgb, size,
+    App, Bounds, ContentMask, Context, Entity, EventEmitter, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Point, Render, Rgba, ScrollEvent,
+    SharedString, TextAlign, TextRun, Window, canvas, div, fill, font, point, prelude::*, px, rgb,
+    size,
 };
 use hrw::plot_labels::{log_step_tick, trajectory_label};
 use serde_json::Value;
@@ -27,7 +28,7 @@ use crate::selection::Area;
 use crate::text_field::{FieldEvent, TextField};
 use crate::theme;
 use crate::views::text;
-use crate::widgets::{checkbox, tip};
+use crate::widgets::{checkbox, menu_box, menu_item, tip};
 
 /// **A branch or a variable of the browser's tree** (`hrw::variable_browser::tree`): its
 /// last name part, its whole path, the run's variable at that path if there is one, and
@@ -172,6 +173,20 @@ struct Mark {
     label: Option<String>,
 }
 
+/// **A place on a curve**: its samples `from` to `to` in the run's order, the same one for a
+/// single moment. Always recorded samples, never a point between two.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CurvePlace {
+    pub name: String,
+    pub from: usize,
+    pub to: usize,
+}
+
+/// The reader pointed at a place on a curve.
+pub struct PointAtCurve(pub CurvePlace);
+
+impl EventEmitter<PointAtCurve> for Plots {}
+
 /// The plots, and what the reader has done to them: zoom, hidden curves, the pointer.
 pub struct Plots {
     times: Arc<Vec<f64>>,
@@ -225,6 +240,12 @@ pub struct Plots {
     /// The curve drawn over the others, in gold: the followed variable's.
     followed: Vec<String>,
     grabbed: Option<(Panel, Point<Pixels>, Span, Span)>,
+    /// The place marked: what a question is about.
+    marked: Option<CurvePlace>,
+    /// A right click's menu: where it is, and the place it offers.
+    menu: Option<(Point<Pixels>, CurvePlace)>,
+    /// A stretch being marked by a drag with Shift held.
+    stretching: Option<CurvePlace>,
     areas: [Rc<Cell<Bounds<Pixels>>>; 3],
 }
 
@@ -426,6 +447,9 @@ impl Plots {
             pointer: None,
             followed: Vec::new(),
             grabbed: None,
+            marked: None,
+            menu: None,
+            stretching: None,
             areas: Default::default(),
         })
     }
@@ -1031,6 +1055,155 @@ impl Plots {
         best.map(|(_, curve, i, value)| (curve, i, value))
     }
 
+    /// The recorded sample of a shown curve nearest a window position, if one is close.
+    fn place_near(&self, at: Point<Pixels>) -> Option<CurvePlace> {
+        let (t, _) = self.data_at(Panel::Trajectories, at);
+        self.nearest(t, at).map(|(curve, i, _)| CurvePlace {
+            name: curve.name.to_string(),
+            from: i,
+            to: i,
+        })
+    }
+
+    /// The sample of `name` nearest in time to a window position.
+    fn sample_near(&self, name: &str, at: Point<Pixels>) -> Option<usize> {
+        let (t, _) = self.data_at(Panel::Trajectories, at);
+        let curve = self.curves[0].iter().find(|c| c.name.as_ref() == name)?;
+        let far = |i: &usize| (self.times[*i] - t).abs();
+        (0..self.times.len())
+            .filter(|&i| curve.values.get(i).is_some_and(Option::is_some))
+            .min_by(|a, b| far(a).total_cmp(&far(b)))
+    }
+
+    /// Point at a place: mark it, and tell the window, which makes it the next question's
+    /// subject.
+    fn point_at(&mut self, place: CurvePlace, cx: &mut Context<Self>) {
+        self.menu = None;
+        self.marked = Some(place.clone());
+        cx.emit(PointAtCurve(place));
+        cx.notify();
+    }
+
+    /// The stretch being marked ends at the pointer. A click without a drag is one moment.
+    fn end_stretch(&mut self, cx: &mut Context<Self>) {
+        if let Some(place) = self.stretching.take() {
+            let (from, to) = (place.from.min(place.to), place.from.max(place.to));
+            self.point_at(CurvePlace { from, to, ..place }, cx);
+        }
+    }
+
+    /// Mark a place, or nothing.
+    pub fn mark(&mut self, place: Option<CurvePlace>, cx: &mut Context<Self>) {
+        if self.marked != place {
+            self.marked = place;
+            cx.notify();
+        }
+    }
+
+    pub fn marked(&self) -> Option<&CurvePlace> {
+        self.marked.as_ref()
+    }
+
+    /// The place with these times, if the run has those very samples.
+    pub fn place_at(&self, name: &str, from: f64, to: f64) -> Option<CurvePlace> {
+        self.curves[0].iter().find(|c| c.name.as_ref() == name)?;
+        let first = self.times.iter().position(|t| *t == from)?;
+        let last = self.times.iter().rposition(|t| *t == to)?;
+        Some(CurvePlace {
+            name: name.to_owned(),
+            from: first,
+            to: if from == to { first } else { last },
+        })
+    }
+
+    /// The recorded sample of `name` nearest to time `t`, for pictures.
+    pub fn place_nearest(&self, name: &str, t: f64) -> Option<CurvePlace> {
+        self.curves[0].iter().find(|c| c.name.as_ref() == name)?;
+        let far = |i: &usize| (self.times[*i] - t).abs();
+        let i = (0..self.times.len()).min_by(|a, b| far(a).total_cmp(&far(b)))?;
+        Some(CurvePlace {
+            name: name.to_owned(),
+            from: i,
+            to: i,
+        })
+    }
+
+    /// The samples of a place: times, and values as recorded.
+    pub fn samples(&self, place: &CurvePlace) -> Vec<(f64, Option<f64>)> {
+        let curve = self.curves[0]
+            .iter()
+            .find(|c| c.name.as_ref() == place.name.as_str());
+        curve
+            .into_iter()
+            .flat_map(|c| (place.from..=place.to).map(|i| (i, c.values.get(i).copied().flatten())))
+            .filter_map(|(i, value)| Some((*self.times.get(i)?, value)))
+            .collect()
+    }
+
+    /// How much time the mark on one sample covers to each side, at this zoom.
+    pub fn mark_reach(&self) -> f64 {
+        let width = f64::from(f32::from(self.areas[0].get().size.width).max(1.0));
+        f64::from(MARK_SIZE) / width * (self.x.1 - self.x.0)
+    }
+
+    /// Where a sample of a shown curve is in the window, for tests.
+    pub fn where_is(&self, name: &str, i: usize) -> Option<Point<Pixels>> {
+        let curve = self.curves[0].iter().find(|c| c.name.as_ref() == name)?;
+        let (t, v) = (*self.times.get(i)?, (*self.values_of(curve).get(i)?)?);
+        let (area, y) = (self.areas[0].get(), self.y_span(Panel::Trajectories));
+        let share = |v: f64, s: Span| ((v - s.0) / (s.1 - s.0)) as f32;
+        Some(point(
+            area.left() + area.size.width * share(t, self.x),
+            area.bottom() - area.size.height * share(v, y),
+        ))
+    }
+
+    /// What is drawn of the marked place: its samples on the axis, and its curve's colour.
+    fn mark_drawn(&self, panel: Panel) -> Option<MarkDrawn> {
+        let place = self.stretching.as_ref().or(self.marked.as_ref())?;
+        if panel != Panel::Trajectories {
+            return None;
+        }
+        let curve = self
+            .visible(panel)
+            .into_iter()
+            .find(|c| c.name.as_ref() == place.name.as_str())?;
+        let at = |i: usize| Some([*self.times.get(i)?, (*self.values_of(curve).get(i)?)?]);
+        Some(MarkDrawn {
+            from: at(place.from)?,
+            to: at(place.to)?,
+        })
+    }
+
+    /// The right click's menu.
+    fn point_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let (at, place) = self.menu.clone()?;
+        let t = *self.times.get(place.from)?;
+        let says = hrw::curve_point::describe(&place.name, t, t);
+        Some(gpui::deferred(
+            gpui::anchored()
+                .position(at + point(px(2.0), px(2.0)))
+                .snap_to_window()
+                .child(
+                    menu_box("plot-menu")
+                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                            this.menu = None;
+                            cx.notify();
+                        }))
+                        .child(
+                            menu_item("point-at-curve", format!("Point at {says}"), None, true)
+                                .tooltip(tip(
+                                    "Make this the subject of your next question. To point at \
+                                     a stretch of time, hold Shift and drag along the curve.",
+                                ))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.point_at(place.clone(), cx)
+                                })),
+                        ),
+                ),
+        ))
+    }
+
     fn panel(&self, panel: Panel, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let area = self.areas[panel as usize].clone();
         let (x, y) = (self.x, self.y_span(panel));
@@ -1050,6 +1223,7 @@ impl Plots {
             })
             .collect();
         let marks = self.marks(panel);
+        let marked = self.mark_drawn(panel);
         div()
             .id(panel.name())
             .debug_selector(move || panel.name().into())
@@ -1073,7 +1247,13 @@ impl Plots {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                    if e.click_count == 2 {
+                    // Shift marks a stretch of the curve under the pointer; it never moves
+                    // the plot, even where no curve is near.
+                    if e.modifiers.shift {
+                        if panel == Panel::Trajectories {
+                            this.stretching = this.place_near(e.position);
+                        }
+                    } else if e.click_count == 2 {
                         this.x = this.full_x;
                         this.y = [None; 3];
                         this.fit_to = None;
@@ -1084,8 +1264,31 @@ impl Plots {
                     cx.notify();
                 }),
             )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                    let place = (panel == Panel::Trajectories)
+                        .then(|| this.place_near(e.position))
+                        .flatten();
+                    this.menu = place.map(|place| (e.position, place));
+                    cx.notify();
+                }),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, cx| this.end_stretch(cx)),
+            )
             .on_mouse_move(cx.listener(move |this, e: &MouseMoveEvent, _, cx| {
                 this.pointer = Some((panel, e.position));
+                if e.pressed_button != Some(MouseButton::Left) {
+                    // Released where the plot did not hear it.
+                    this.end_stretch(cx);
+                } else if let Some(name) = this.stretching.as_ref().map(|s| s.name.clone())
+                    && let Some(i) = this.sample_near(&name, e.position)
+                    && let Some(stretch) = &mut this.stretching
+                {
+                    stretch.to = i;
+                }
                 if e.pressed_button != Some(MouseButton::Left) {
                     this.grabbed = None;
                 }
@@ -1116,7 +1319,7 @@ impl Plots {
                         inner
                     },
                     move |_, inner, window, cx| {
-                        paint(panel, log, inner, x, y, &lines, &marks, window, cx);
+                        paint(panel, log, inner, x, y, &lines, &marks, marked, window, cx);
                     },
                 )
                 .size_full(),
@@ -1497,28 +1700,33 @@ impl Render for Plots {
             .size_full()
             .overflow_y_scroll()
             .child(page)
-            .children(readout.map(|(_, at, label)| {
-                // Drawn last and over everything, beside the pointer, and kept inside
-                // the window (`anchored` moves it when it would not fit).
-                gpui::deferred(
-                    gpui::anchored()
-                        .position(at + point(px(14.0), px(14.0)))
-                        .snap_to_window()
-                        .child(
-                            div()
-                                .debug_selector(|| "plot-readout".into())
-                                .px_2()
-                                .py_1()
-                                .rounded_md()
-                                .border_1()
-                                .border_color(rgb(theme::HOVER))
-                                .bg(rgb(theme::RAISED))
-                                .font_family(theme::MONO)
-                                .text_sm()
-                                .children(label.lines().map(|l| div().child(l.to_owned()))),
-                        ),
-                )
-            }))
+            .children(self.point_menu(cx))
+            .children(
+                readout
+                    .filter(|_| self.menu.is_none())
+                    .map(|(_, at, label)| {
+                        // Drawn last and over everything, beside the pointer, and kept inside
+                        // the window (`anchored` moves it when it would not fit).
+                        gpui::deferred(
+                            gpui::anchored()
+                                .position(at + point(px(14.0), px(14.0)))
+                                .snap_to_window()
+                                .child(
+                                    div()
+                                        .debug_selector(|| "plot-readout".into())
+                                        .px_2()
+                                        .py_1()
+                                        .rounded_md()
+                                        .border_1()
+                                        .border_color(rgb(theme::HOVER))
+                                        .bg(rgb(theme::RAISED))
+                                        .font_family(theme::MONO)
+                                        .text_sm()
+                                        .children(label.lines().map(|l| div().child(l.to_owned()))),
+                                ),
+                        )
+                    }),
+            )
     }
 }
 
@@ -1643,6 +1851,7 @@ fn paint(
     y: Span,
     curves: &[Drawn],
     marks: &[Mark],
+    marked: Option<MarkDrawn>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -1695,6 +1904,15 @@ fn paint(
         window.paint_quad(fill(line, grid));
     }
     window.with_content_mask(Some(ContentMask { bounds: area }), |window| {
+        // The stretch pointed at, a band behind everything.
+        if let Some(mark) = &marked {
+            let (left, right) = (at_x(mark.from[0]), at_x(mark.to[0]));
+            let band = Bounds::new(
+                point(left.min(right), area.top()),
+                size((right - left).abs(), area.size.height),
+            );
+            window.paint_quad(fill(band, rgb(theme::ASKED)));
+        }
         // The markers first, so every curve is drawn over them.
         paint_marks(marks, area, at_x, s, window, cx);
         for Drawn {
@@ -1731,6 +1949,20 @@ fn paint(
                 let corner = middle - point(radius, radius);
                 let dot = Bounds::new(corner, size(radius * 2.0, radius * 2.0));
                 window.paint_quad(fill(dot, *colour).corner_radii(radius));
+            }
+        }
+        // Over the curves: an outlined square on each end's sample.
+        for end in marked.iter().flat_map(|m| [m.from, m.to]) {
+            let half = px(MARK_SIZE * s / 2.0);
+            let at = point(at_x(end[0]) - half, at_y(end[1]) - half);
+            let mut ring = PathBuilder::stroke(px(2.0));
+            ring.move_to(at);
+            ring.line_to(at + point(half * 2.0, px(0.0)));
+            ring.line_to(at + point(half * 2.0, half * 2.0));
+            ring.line_to(at + point(px(0.0), half * 2.0));
+            ring.close();
+            if let Ok(ring) = ring.build() {
+                window.paint_path(ring, rgb(theme::TEXT));
             }
         }
     });
@@ -1805,6 +2037,16 @@ fn paint_marks(
         let _ = line.paint(at, px(14.0 * s), TextAlign::Left, None, window, cx);
     }
 }
+
+/// The ends of the place pointed at, on the plot's axes.
+#[derive(Clone, Copy)]
+struct MarkDrawn {
+    from: [f64; 2],
+    to: [f64; 2],
+}
+
+/// The size of the square around a sample pointed at.
+const MARK_SIZE: f32 = 11.0;
 
 /// A lone sample's dot, as a multiple of its curve's line width (a radius).
 const LONE_DOT: f32 = 1.5;

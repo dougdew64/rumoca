@@ -2,7 +2,7 @@
   "model": "MissingComponentClass",
   "file": "test-models/MissingComponentClass.mo",
   "file_fnv1a": "3d0e276edae63e8f",
-  "rumoca_rev": "4959e78ca",
+  "rumoca_rev": "bdf7dbd87",
   "rumoca_version": "0.11.1",
   "stages": {
     "parse": {

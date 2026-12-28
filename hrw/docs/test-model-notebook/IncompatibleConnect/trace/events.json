@@ -15,5 +15,7 @@
   "conditions": [],
   "relations": [],
   "roots": [],
-  "event_actions": []
+  "event_actions": [],
+  "discrete_real_equations": [],
+  "discrete_value_definitions": []
 }

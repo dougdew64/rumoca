@@ -272,7 +272,21 @@
             2
           ],
           "equation_text": "0 = error - (reference - measurement)",
-          "owner": 0
+          "owner": 0,
+          "reads": [
+            "reference",
+            "error",
+            "measurement"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/NonlinearLoop.mo",
+            "line": 19,
+            "column": 3,
+            "excerpt": "error = reference - measurement",
+            "line_text": "  error = reference - measurement;",
+            "byte_start": 1249,
+            "byte_end": 1280
+          }
         },
         {
           "equation": "f_x[1] (command = controllerGain * error)",
@@ -282,7 +296,21 @@
             1
           ],
           "equation_text": "0 = command - controllerGain*error",
-          "owner": 1
+          "owner": 1,
+          "reads": [
+            "controllerGain",
+            "error",
+            "command"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/NonlinearLoop.mo",
+            "line": 20,
+            "column": 3,
+            "excerpt": "command = controllerGain * error",
+            "line_text": "  command = controllerGain * error;",
+            "byte_start": 1284,
+            "byte_end": 1316
+          }
         },
         {
           "equation": "f_x[2] (measurement = plantGain * command * command)",
@@ -292,7 +320,21 @@
             2
           ],
           "equation_text": "0 = measurement - plantGain*command*command",
-          "owner": 2
+          "owner": 2,
+          "reads": [
+            "plantGain",
+            "command",
+            "measurement"
+          ],
+          "written_at": {
+            "file": "hrw/test-models/NonlinearLoop.mo",
+            "line": 21,
+            "column": 3,
+            "excerpt": "measurement = plantGain * command * command",
+            "line_text": "  measurement = plantGain * command * command;   // nonlinear in the loop variable",
+            "byte_start": 1320,
+            "byte_end": 1363
+          }
         }
       ]
     },
