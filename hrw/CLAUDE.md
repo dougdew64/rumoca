@@ -525,6 +525,14 @@ triggers and the debt itself are in [`docs/tech-debt.md`](docs/tech-debt.md).
 >   what it will look like are what went wrong, never the numbers.
 > - **The `rumoca` CLI crate needs `libudev` to build** (`systemd-devel` on Fedora).
 >
+> ### ⟶ THE CHAT WINDOW IN HRW: RATIFIED, NOT BUILT (charter v1.34, Decision 26, 2026-12-27)
+>
+> **HRW gets a chat window that is a second view of this conversation**, never one of its own. The
+> waking half works: a background shell loop that exits when `.hrw-bridge/question.json` changes
+> wakes the session (tried 2026-12-27: heard in 0.4 s). Its text is a notification, **not Doug's own
+> message: questions and draft edits only, never an approval.** Until it is built, the box below holds.
+> **The layout is under discussion with Doug; build none of it before he has chosen.**
+>
 > ### ⟶ HRW QUESTIONS ARE ASKED IN HRW AND ANSWERED HERE — `?` delivers them (2026-11-07)
 >
 > **Doug asks in the Question Bar (named the Context Bar until 2026-11-07, charter v1.18); HRW writes the question WITH its context to
