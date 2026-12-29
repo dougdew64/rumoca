@@ -5,26 +5,37 @@ use super::*;
 impl HrwWindow {
     pub(super) fn simulation_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let area = Area::new("page:Simulation");
+        // With this on screen, nothing below it may say to start the controller.
+        let no_controller = self.session.no_controller_note();
         let content = match &self.session.run {
             Run::Going => page_of()
                 .child(weak("simulating\u{2026}").debug_selector(|| "simulating".into()))
                 .into_any_element(),
             Run::None => page_of()
-                .child(weak(if self.session.can_cosimulate() {
-                    "Choose a pacing and press Start co-simulation, then start the controller."
-                } else if self.session.scenario.is_some() {
-                    "A scenario can be co-simulated once its model has compiled through Solve \
+                .child(weak(
+                    if self.session.can_cosimulate() && no_controller.is_some() {
+                        "Choose a pacing and press Start co-simulation."
+                    } else if self.session.can_cosimulate() {
+                        "Choose a pacing and press Start co-simulation, then start the controller."
+                    } else if self.session.scenario.is_some() {
+                        "A scenario can be co-simulated once its model has compiled through Solve \
                      lowering."
-                } else if self.session.can_simulate() {
-                    "Press \u{25b6} to run the model."
-                } else {
-                    "A model can be run once it has compiled through Solve lowering."
-                }))
+                    } else if self.session.can_simulate() {
+                        "Press \u{25b6} to run the model."
+                    } else {
+                        "A model can be run once it has compiled through Solve lowering."
+                    },
+                ))
                 .into_any_element(),
             Run::Done(run) => {
                 let settings = run["settings"].as_str().map(str::to_owned);
                 if let Some(waiting) = run["not_run"].as_str() {
                     // A co-simulation with no pass yet, or stopped before one.
+                    let waiting = if no_controller.is_some() && self.session.cosim_running() {
+                        "The co-simulation is running and has made no pass yet."
+                    } else {
+                        waiting
+                    };
                     page_of()
                         .child(
                             area.words(waiting.to_owned(), cx)
@@ -65,6 +76,16 @@ impl HrwWindow {
             .flex()
             .flex_col()
             .child(self.run_controls(cx))
+            .children(no_controller.map(|note| {
+                div()
+                    .debug_selector(|| "no-controller".into())
+                    .flex_none()
+                    .w_full()
+                    .px_3()
+                    .pb_2()
+                    .text_color(rgb(hrw::colors::rgb24(hrw::colors::WARN_AMBER)))
+                    .child(area.words(note, cx))
+            }))
             .child(content)
             .into_any_element()
     }

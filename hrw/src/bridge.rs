@@ -890,7 +890,7 @@ pub fn arm_source_breakpoint(file: &str, line: usize) -> std::io::Result<()> {
 /// by its text, resolved as [`resolve_source`] resolves an `hrw://src` link, so a link cannot
 /// point the debugger anywhere else. A breakpoint on a function's first line stops as the
 /// function is entered. C++ since 2026-12-28, for the tank controller, which runs under a
-/// debugger of its own (*Debug tank controller*).
+/// debugger of its own (*Debug co-simulation controller*).
 pub fn resolve_breakpoint(target: &str) -> Option<(PathBuf, usize)> {
     let found = resolve_source(target)?;
     let code = is_cpp(&found.path) || found.path.extension().is_some_and(|e| e == "rs");

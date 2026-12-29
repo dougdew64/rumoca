@@ -34,7 +34,7 @@
 #                                                side can stop at a breakpoint
 #
 # To debug the controller: start the plant (step 2, or Start co-simulation in HRW), then run
-# "Debug tank controller" from VS Code's Run and Debug list, in place of step 3. In lockstep
+# "Debug co-simulation controller" from VS Code's Run and Debug list, in place of step 3. In lockstep
 # the plant waits while the controller is stopped. HRW can be under the debugger too, as a
 # second session in the same window.
 #

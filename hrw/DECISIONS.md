@@ -8601,3 +8601,11 @@ increase?'"* (`ideas.md` #90.)
 
 - **2026-12-28: a walk's breakpoint link works in C++ as in Rust** (`bridge::resolve_breakpoint`, and
   the report page's in the extension), so the tank lesson sets the controller's breakpoint by a click.
+
+- **2026-12-29: one debug entry for every co-simulation's controller** (Doug's request): *Debug
+  co-simulation controller* replaces *Debug tank controller*. `scripts/build-controller.sh` finds the
+  co-simulation the focused file belongs to, builds it, and points a fixed link at it, because a launch
+  entry can name the focused file's own folder but cannot look above it for the scenario.
+- **2026-12-29: the Simulation tab warns when no controller can reach the scenario**, naming the
+  sections it lacks (`cosim::missing_for_controller`, Rumoca's own `has_fb` test). A warning, not a
+  refusal: a plant driven by the scenario's own inputs is a run Rumoca supports.

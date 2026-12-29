@@ -5750,8 +5750,17 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         "the source says which scenario the model came from",
     );
     click(cx, "tab:Simulation");
+    // This scenario has no controller connection, which the tab says before a run is
+    // started, and says what that means for the pacing chosen (Doug, 2026-12-29).
+    inside(cx, "right", "no-controller", "no controller can connect");
+    let note = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |w, _| w.session.no_controller_note())
+            .expect("a warning")
+    };
+    assert!(note(cx).contains("cannot advance"), "lockstep waits");
     click(cx, "button:pacing");
     click(cx, "pacing:as_fast_as_possible");
+    assert!(!note(cx).contains("cannot advance"), "this pacing runs");
     view.read_with(cx, |w, _| {
         assert_eq!(w.session.pacing, SimPacingMode::AsFastAsPossible)
     });

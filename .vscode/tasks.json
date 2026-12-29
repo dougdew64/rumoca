@@ -35,14 +35,13 @@
       "presentation": { "reveal": "always", "panel": "shared" }
     },
     {
-      // Builds the tank controller for "Debug tank controller": unoptimised, with full
-      // variable information, in build/debug, so the normal build stays as it is. It
-      // builds the normal one too, because Rumoca reads the message schema from there
-      // (build/tank.bfbs): built apart, a change to tank.fbs would reach one side only.
-      "label": "build tank controller (debug)",
-      "type": "shell",
-      "command": "cmake -S controller -B build && cmake --build build && cmake -S controller -B build/debug -DCMAKE_BUILD_TYPE=Debug && cmake --build build/debug",
-      "options": { "cwd": "${workspaceFolder}/hrw/examples/cosim/tank-level" },
+      // Builds the controller for "Debug co-simulation controller": unoptimised, with full
+      // variable information, in build/debug, so the normal build stays as it is. Which
+      // controller: the one the focused file belongs to. The script says the rest.
+      "label": "build co-simulation controller (debug)",
+      "type": "process",
+      "command": "sh",
+      "args": ["${workspaceFolder}/hrw/scripts/build-controller.sh", "${file}"],
       "group": "build",
       "problemMatcher": {
         "owner": "cpp",

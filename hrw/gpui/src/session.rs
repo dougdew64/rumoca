@@ -147,6 +147,9 @@ pub struct Session {
     /// The scenario's text as it was opened and compiled: a co-simulation starts only
     /// while the file still says this ([`Self::cosimulate`]), and the run keeps it.
     scenario_text: Option<String>,
+    /// What the open scenario lacks for a controller to reach it, read when it was opened
+    /// (`hrw::cosim::missing_for_controller`); `None` when one can.
+    lacks_for_controller: Option<Vec<&'static str>>,
     /// The pacing the next co-simulation runs with: one of Rumoca's own
     /// (`hrw::cosim::PACINGS`).
     pub pacing: hrw::cosim::SimPacingMode,
@@ -268,6 +271,7 @@ impl Session {
             scenario: None,
             pacing: hrw::cosim::SimPacingMode::Lockstep,
             scenario_text: None,
+            lacks_for_controller: None,
             cosim: None,
             cosim_updated: false,
         }
@@ -339,6 +343,7 @@ impl Session {
         // The worker's answer names the model file, or the scenario when it names none.
         self.asked = Some(Asked::File(model.unwrap_or_else(|_| scenario.clone())));
         self.scenario_text = std::fs::read_to_string(&scenario).ok();
+        self.lacks_for_controller = hrw::cosim::missing_for_controller(&scenario);
         self.scenario = Some(scenario);
     }
 
@@ -349,6 +354,7 @@ impl Session {
         self.cosim = None;
         self.cosim_updated = false;
         self.scenario_text = None;
+        self.lacks_for_controller = None;
         self.compiling = true;
         self.log.clear();
         self.stages.clear();
@@ -370,6 +376,12 @@ impl Session {
                 .compiled
                 .as_ref()
                 .is_some_and(|c| c.stages.solve_lowering.value.is_some())
+    }
+
+    /// The warning that no controller can reach the open scenario, under the pacing chosen.
+    pub fn no_controller_note(&self) -> Option<String> {
+        let missing = self.lacks_for_controller.as_ref()?;
+        Some(hrw::cosim::no_controller_note(missing, self.pacing))
     }
 
     /// Whether a co-simulation started here is still going.

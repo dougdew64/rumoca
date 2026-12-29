@@ -95,6 +95,55 @@ pub fn model_file(scenario: &Path) -> Result<PathBuf, String> {
         .ok_or_else(|| "the resolved scenario names no model file".to_owned())
 }
 
+/// **The sections a scenario lacks to connect to a controller**, or `None` when Rumoca will
+/// connect it to one (and for a scenario that does not resolve, whose error is shown
+/// instead).
+///
+/// The test is Rumoca's own, `SimulationConfig::has_fb`. Rumoca refuses a scenario with only
+/// one or two of `[schema]`, `[receive]` and `[send]`, and one with all three and no
+/// transport. With **none** of the three it runs the loop standalone, `[transport.udp]` or
+/// not, and says so only in its log; that silent case is the one this finds (2026-12-29: the
+/// Rumoca extension's form had written such a scenario for a new controller).
+pub fn missing_for_controller(scenario: &Path) -> Option<Vec<&'static str>> {
+    let config = scheduled_args(scenario).ok()?.config;
+    if config.has_fb() {
+        return None;
+    }
+    let transport = config.transport.as_ref();
+    let connected = transport.is_some_and(|t| t.udp.is_some() || t.zenoh.is_some());
+    let sections = [
+        ("[transport.udp]", connected),
+        ("[schema]", config.schema.is_some()),
+        ("[receive]", config.receive.is_some()),
+        ("[send]", config.send.is_some()),
+    ];
+    Some(
+        sections
+            .into_iter()
+            .filter(|(_, present)| !present)
+            .map(|(name, _)| name)
+            .collect(),
+    )
+}
+
+/// What the Simulation tab says of a scenario with no controller connection
+/// ([`missing_for_controller`]), under the pacing chosen. Not a refusal: a plant driven by
+/// the scenario's own inputs is a run Rumoca supports, in the pacings that do not wait.
+pub fn no_controller_note(missing: &[&str], pacing: SimPacingMode) -> String {
+    let effect = match pacing {
+        SimPacingMode::Lockstep => {
+            "In lockstep the plant waits for a controller's packet, so this run cannot advance."
+        }
+        SimPacingMode::Realtime | SimPacingMode::AsFastAsPossible => {
+            "The plant will run without one."
+        }
+    };
+    format!(
+        "No controller can connect to this scenario: it has no {}. {effect}",
+        missing.join(", ")
+    )
+}
+
 /// **One pass of the loop, as HRW keeps it**: Rumoca's [`PassRecord`], field for field,
 /// with its steps as the rows the solver plots draw ([`StepRow`]) and its events as
 /// [`SimEvent`]s.
@@ -759,6 +808,48 @@ mode = "keyboard"
         for pair in data.solver_steps.windows(2) {
             assert_eq!(pair[1].start, pair[0].t, "{pair:?}");
         }
+    }
+
+    /// **A scenario no controller can reach says so, and names what it lacks** (Doug,
+    /// 2026-12-29). `[transport.udp]` alone is not a connection to Rumoca, so it is not one
+    /// here; the tank's scenario, which has every section, gets no note.
+    #[test]
+    fn a_scenario_no_controller_can_reach_names_what_it_lacks() {
+        let dir = std::env::temp_dir().join(format!("hrw-cosim-lacks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("scenario folder");
+        std::fs::write(dir.join("TankLevel.mo"), TANK).expect("model");
+        let scenario = dir.join("rumoca-scenario.toml");
+        let alone = "[rumoca]\nversion = \"1\"\n[model]\nfile = \"TankLevel.mo\"\n\
+                     name = \"TankLevel\"\n[sim]\ndt = 0.1\nmode = \"lockstep\"\n\
+                     [input]\nmode = \"keyboard\"\n";
+        std::fs::write(&scenario, alone).expect("scenario");
+        let all = vec!["[transport.udp]", "[schema]", "[receive]", "[send]"];
+        assert_eq!(missing_for_controller(&scenario), Some(all.clone()));
+
+        let udp = "[transport.udp]\nlisten = \"127.0.0.1:4244\"\nsend = \"127.0.0.1:4242\"\n";
+        std::fs::write(&scenario, format!("{alone}{udp}")).expect("scenario");
+        assert_eq!(missing_for_controller(&scenario), Some(all[1..].to_vec()));
+
+        // Some of the three is Rumoca's error to report, not a warning of HRW's.
+        std::fs::write(&scenario, format!("{alone}[schema]\nbfbs = []\n")).expect("scenario");
+        let refused = scheduled_args(&scenario)
+            .err()
+            .expect("a partial connection is refused");
+        assert!(refused.contains("missing [receive, send]"), "{refused}");
+        assert_eq!(missing_for_controller(&scenario), None);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let tank = crate::manifest_path!("examples", "cosim", "tank-level", "rumoca-scenario.toml");
+        assert!(
+            scheduled_args(Path::new(&tank)).is_ok(),
+            "the tank resolves"
+        );
+        assert_eq!(missing_for_controller(Path::new(&tank)), None);
+
+        let waits = no_controller_note(&all, SimPacingMode::Lockstep);
+        assert!(waits.contains("[schema], [receive]") && waits.contains("cannot advance"));
+        let runs = no_controller_note(&all, SimPacingMode::Realtime);
+        assert!(!runs.contains("cannot advance"), "{runs}");
     }
 
     /// **A recording reads back as the run it kept**: every field of every pass, its steps

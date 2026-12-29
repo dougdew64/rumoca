@@ -11,6 +11,7 @@ procedure is [`../docs/long-runs.md`](../docs/long-runs.md); this page is only t
 | Script | Does |
 |---|---|
 | [`hear-question.sh`](hear-question.sh) | **Not a run driver**: waits for a question asked in HRW's chat, prints it and ends, which wakes Claude (2026-12-27; `../src/chat.rs` says what the files are). |
+| [`build-controller.sh`](build-controller.sh) | **Not a run driver**: builds the controller of the co-simulation the focused file belongs to, for VS Code's *Debug co-simulation controller* (2026-12-29). |
 | ~~`check-machine.ps1`~~ | **Moved to Rust 2026-08-23** — `cargo run -p hrw --example check_machine`. It was refused by an execution policy on the second machine it ran on, which is the exact failure it existed to prevent. |
 | [`measure-fidelity.ps1`](measure-fidelity.ps1) | Runs F1-F9 **one model per process**, with a watchdog sampling free RAM and process size every 500 ms. Writes the fidelity report and a memory profile. **The Windows driver**; on Linux, `tools/measure_fidelity.rs` is the same driver (2026-11-28, `docs/long-runs.md`). |
 | ~~`promote-run.ps1`~~ | **Moved to Rust 2026-08-01** — `cargo run -p hrw --example promote_run`. See *The split* below. |
