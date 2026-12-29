@@ -32,13 +32,13 @@ pub mod algorithm_block {
 }
 
 pub use rumoca_solver::{
-    BackendOptions, BackendOptionsError, DataSeries, HotpathStatsSnapshot, NumericalBackend,
-    ObjectiveGradient, ProjectionFallback, ProjectionFallbackCounts, ProjectionFallbackReport,
-    ProjectionSite, RunningKind, RunningTerm, RuntimeProgressSnapshot, RuntimeStopSchedule,
-    RuntimeTraceContext, SimBackend, SimExecutionEngine, SimExecutionPolicy, SimExecutionReceipt,
-    SimNativeDecline, SimNativeRefusal, SimOptions, SimPacingMode, SimResult, SimSolverMode,
-    SimVariableMeta, SimulationRequestSummary, SimulationRunMetrics, SolverDeadlineGuard,
-    TerminalTerm, TimeoutBudget, TimeoutExceeded, TrajectoryObjective,
+    BackendOptions, BackendOptionsError, DataSeries, HostStopGuard, HotpathStatsSnapshot,
+    NumericalBackend, ObjectiveGradient, ProjectionFallback, ProjectionFallbackCounts,
+    ProjectionFallbackReport, ProjectionSite, RunningKind, RunningTerm, RuntimeProgressSnapshot,
+    RuntimeStopSchedule, RuntimeTraceContext, SimBackend, SimExecutionEngine, SimExecutionPolicy,
+    SimExecutionReceipt, SimNativeDecline, SimNativeRefusal, SimOptions, SimPacingMode, SimResult,
+    SimSolverMode, SimVariableMeta, SimulationRequestSummary, SimulationRunMetrics,
+    SolverDeadlineGuard, TerminalTerm, TimeoutBudget, TimeoutExceeded, TrajectoryObjective,
     build_simulation_metrics_value, build_simulation_payload, is_solver_timeout_panic,
     panic_on_expired_solver_deadline, projection_fallbacks, projection_fallbacks_value,
     reset_projection_fallbacks, reset_step_counts, run_timeout_result, run_timeout_step,
@@ -420,6 +420,10 @@ pub struct RunObservation {
     /// Reported on both integrators. `None` exactly when `trace_roles` is: with
     /// no session finished, an empty list would claim a run with no events.
     pub events: Option<Vec<rumoca_solver::fmi_me::step_observation::MeEventRecord>>,
+    /// Where the run stood when the host stopped it ([`HostStopGuard`]), before
+    /// its stop time: the result is the run up to there. `None` when the host
+    /// did not stop it.
+    pub host_stop: Option<f64>,
 }
 
 /// [`simulate_prepared_runtime_with_optional_step_records`], also reporting
@@ -432,6 +436,20 @@ pub fn simulate_prepared_runtime_observed(
     runtime: PreparedRuntime,
     opts: &SimOptions,
 ) -> Result<(SimResult, RunObservation), SimulationDiagnosticError> {
+    simulate_prepared_runtime_watched(runtime, opts, &mut ())
+}
+
+/// [`simulate_prepared_runtime_observed`], also telling `watcher` everything as
+/// the run goes, the trace so far included
+/// ([`MeStepObserver::observe_trace`](rumoca_solver::fmi_me::step_observation::MeStepObserver::observe_trace)),
+/// so a host can show a run before it ends. The same run: a watcher is handed
+/// only shared borrows and can return nothing.
+#[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
+pub fn simulate_prepared_runtime_watched(
+    runtime: PreparedRuntime,
+    opts: &SimOptions,
+    watcher: &mut dyn rumoca_solver::fmi_me::step_observation::MeStepObserver,
+) -> Result<(SimResult, RunObservation), SimulationDiagnosticError> {
     use rumoca_solver::fmi_me::step_observation::MeStepRecorder;
 
     refuse_non_auto_preparation(opts)?;
@@ -440,6 +458,7 @@ pub fn simulate_prepared_runtime_observed(
         execution_backend,
     } = runtime;
     let mut recorder = MeStepRecorder::new();
+    let mut observer = (&mut recorder, watcher);
     let (result, backend_reports_steps) =
         match diffsol::select_auto_integrator(&artifact, opts, execution_backend.clone())
             // Converted as `simulate_artifact_auto` converts, so a failure here reads
@@ -447,7 +466,7 @@ pub fn simulate_prepared_runtime_observed(
             .map_err(SimulationDiagnosticError::from)?
         {
             diffsol::SelectedAutoIntegrator::Bdf(Some(prepared)) => (
-                diffsol::simulate_probed_observed(&prepared, &mut recorder)
+                diffsol::simulate_probed_observed(&prepared, &mut observer)
                     .map_err(SimulationDiagnosticError::from)?,
                 true,
             ),
@@ -456,7 +475,7 @@ pub fn simulate_prepared_runtime_observed(
                     artifact,
                     opts,
                     execution_backend,
-                    &mut recorder,
+                    &mut observer,
                 )
                 .map_err(SimulationDiagnosticError::from)?,
                 true,
@@ -470,12 +489,13 @@ pub fn simulate_prepared_runtime_observed(
                     artifact,
                     opts,
                     execution_backend,
-                    &mut recorder,
+                    &mut WithoutSteps(&mut observer),
                 )
                 .map_err(SimulationDiagnosticError::from)?,
                 false,
             ),
         };
+    let host_stop = recorder.host_stop();
     let events = recorder.take_events();
     let (steps, trace_roles) = recorder.into_parts();
     Ok((
@@ -484,8 +504,40 @@ pub fn simulate_prepared_runtime_observed(
             steps: backend_reports_steps.then_some(steps),
             events: trace_roles.is_some().then_some(events),
             trace_roles,
+            host_stop,
         },
     ))
+}
+
+/// An observer told everything but the accepted steps: the RK-like run's are not
+/// part of what this entry reports, so its watcher is not shown them either.
+#[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
+struct WithoutSteps<T>(T);
+
+#[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
+impl<T: rumoca_solver::fmi_me::step_observation::MeStepObserver>
+    rumoca_solver::fmi_me::step_observation::MeStepObserver for WithoutSteps<T>
+{
+    fn observe(&mut self, _event: rumoca_solver::fmi_me::step_observation::MeStepEvent) {}
+
+    fn observe_event(&mut self, event: &rumoca_solver::fmi_me::step_observation::MeEventRecord) {
+        self.0.observe_event(event);
+    }
+
+    fn observe_trace_roles(
+        &mut self,
+        roles: &[rumoca_solver::fmi_me::step_observation::MeTraceRole],
+    ) {
+        self.0.observe_trace_roles(roles);
+    }
+
+    fn observe_trace(&mut self, trace: &rumoca_solver::fmi_me::step_observation::MeTraceSoFar<'_>) {
+        self.0.observe_trace(trace);
+    }
+
+    fn observe_host_stop(&mut self, time: f64) {
+        self.0.observe_host_stop(time);
+    }
 }
 
 /// Refuse a split `Auto` entry asked to honour a mode it cannot.

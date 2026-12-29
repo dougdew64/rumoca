@@ -676,6 +676,7 @@ impl MeSimulationSession<'_, '_> {
                 return Ok(MeAdvanceOutcome::Terminated);
             }
             self.host.budget.check()?;
+            self.lend_trace();
             let resolved = self.resolve_without_advance(yield_time, cursor)?;
             if let LoopStep::Finished(outcome) = resolved {
                 self.snap_to_yield(defer, outcome, yield_time);

@@ -20,7 +20,7 @@ pub(crate) fn simulate_artifact_observed(
     artifact: rumoca_solver::fmi_me::MeModelArtifact,
     opts: &rumoca_solver::SimOptions,
     execution_backend: Option<rumoca_solver::fmi_me::MeExecutionBackend>,
-    observer: &mut (impl MeStepObserver + 'static),
+    observer: &mut impl MeStepObserver,
 ) -> Result<rumoca_solver::SimResult, SimError> {
     let prepared = instantiate_prepared_simulation(artifact, opts, execution_backend)
         .map_err(|error| error.at_stage(SimFailureStage::BackendBuild))?;
@@ -36,7 +36,7 @@ pub(crate) fn simulate_artifact_observed(
 #[cfg(all(feature = "solver-diffsol", feature = "solver-rk45"))]
 pub(crate) fn simulate_probed_observed(
     prepared: &PreparedSimulation,
-    observer: &mut (impl MeStepObserver + 'static),
+    observer: &mut impl MeStepObserver,
 ) -> Result<rumoca_solver::SimResult, SimError> {
     simulate_prepared_observed(prepared, observer)
 }
@@ -49,7 +49,7 @@ pub(crate) fn simulate_probed_observed(
 /// recorder afterwards.
 fn simulate_prepared_observed(
     prepared: &PreparedSimulation,
-    observer: &mut (impl MeStepObserver + 'static),
+    observer: &mut impl MeStepObserver,
 ) -> Result<rumoca_solver::SimResult, SimError> {
     let options = batch_options(&prepared.root_location, &prepared.opts)?;
     let mut cursor = rumoca_solver::fmi_me::driver::batch_output_cursor(&options)?;
@@ -68,7 +68,7 @@ fn simulate_prepared_observed(
     let plugin = plugin_for_host(&host, &prepared.opts, BDF_INTEGRATOR)?;
     let mut session = host.into_session(plugin)?;
     session.observe_steps(Box::new(observer));
-    session.run_to_stop(&mut cursor)?;
+    session.run_to_stop_or_host_stop(&mut cursor)?;
     Ok(session.finish())
 }
 

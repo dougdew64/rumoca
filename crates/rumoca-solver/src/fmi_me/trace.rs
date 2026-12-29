@@ -200,6 +200,24 @@ impl MeTraceRecorder {
         })
     }
 
+    /// The coordinate of every retained row.
+    pub(super) fn times(&self) -> &[f64] {
+        &self.times
+    }
+
+    /// The retained rows, copied into the result they would publish now.
+    pub(super) fn copied_result(&self) -> SimResult {
+        SimResult {
+            times: self.times.clone(),
+            names: self.names.clone(),
+            data: self.columns.clone(),
+            n_states: self.state_count,
+            variable_meta: self.meta.clone(),
+            termination: None,
+            diagnostics: Vec::new(),
+        }
+    }
+
     /// The coordinate of the most recently retained row, if any.
     #[must_use]
     pub(super) fn last_time(&self) -> Option<f64> {

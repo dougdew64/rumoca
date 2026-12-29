@@ -149,6 +149,21 @@ pub trait MeStepObserver {
     fn observe_trace_roles(&mut self, roles: &[MeTraceRole]) {
         let _ = roles;
     }
+
+    /// Look at the trace recorded so far, lent before each step the session
+    /// takes. The default ignores it. Lending copies nothing; an observer that
+    /// copies the rows chooses how often.
+    fn observe_trace(&mut self, trace: &MeTraceSoFar<'_>) {
+        let _ = trace;
+    }
+
+    /// The host stopped the run
+    /// ([`HostStopGuard`](crate::runtime::timeout::HostStopGuard)) with the
+    /// session standing at `time`, before the experiment's stop time. The result
+    /// that follows is the run up to there. The default ignores it.
+    fn observe_host_stop(&mut self, time: f64) {
+        let _ = time;
+    }
 }
 
 impl MeStepObserver for () {
@@ -176,6 +191,80 @@ impl<T: MeStepObserver + ?Sized> MeStepObserver for &mut T {
 
     fn observe_event(&mut self, event: &MeEventRecord) {
         (**self).observe_event(event);
+    }
+
+    fn observe_trace(&mut self, trace: &MeTraceSoFar<'_>) {
+        (**self).observe_trace(trace);
+    }
+
+    fn observe_host_stop(&mut self, time: f64) {
+        (**self).observe_host_stop(time);
+    }
+}
+
+/// Two observers of one session, each told everything, the first one first.
+impl<A: MeStepObserver, B: MeStepObserver> MeStepObserver for (A, B) {
+    fn observe(&mut self, event: MeStepEvent) {
+        self.0.observe(event);
+        self.1.observe(event);
+    }
+
+    fn observe_trace_roles(&mut self, roles: &[MeTraceRole]) {
+        self.0.observe_trace_roles(roles);
+        self.1.observe_trace_roles(roles);
+    }
+
+    fn observe_event(&mut self, event: &MeEventRecord) {
+        self.0.observe_event(event);
+        self.1.observe_event(event);
+    }
+
+    fn observe_trace(&mut self, trace: &MeTraceSoFar<'_>) {
+        self.0.observe_trace(trace);
+        self.1.observe_trace(trace);
+    }
+
+    fn observe_host_stop(&mut self, time: f64) {
+        self.0.observe_host_stop(time);
+        self.1.observe_host_stop(time);
+    }
+}
+
+/// The trace a running session has recorded so far, borrowed from it.
+///
+/// Lent to [`MeStepObserver::observe_trace`], so a host can show a run while it
+/// goes. Reading it costs nothing until [`Self::to_result`] copies it, and
+/// nothing here can change it.
+///
+/// **The last row may still change.** An event's settled row replaces a row
+/// already recorded at the same coordinate, so a consumer that keeps rows
+/// between calls must take the last one again.
+#[derive(Clone, Copy)]
+pub struct MeTraceSoFar<'a> {
+    trace: &'a super::trace::MeTraceRecorder,
+}
+
+impl<'a> MeTraceSoFar<'a> {
+    pub(super) fn new(trace: &'a super::trace::MeTraceRecorder) -> Self {
+        Self { trace }
+    }
+
+    /// The coordinate of each row.
+    #[must_use]
+    pub fn times(&self) -> &'a [f64] {
+        self.trace.times()
+    }
+
+    /// The role of each row, aligned with [`Self::times`].
+    pub fn roles(&self) -> impl Iterator<Item = MeTraceRole> + 'a {
+        self.trace.published_roles()
+    }
+
+    /// A copy of the rows as a `SimResult`, with no termination and no
+    /// diagnostics: the run has not ended.
+    #[must_use]
+    pub fn to_result(&self) -> crate::solver::SimResult {
+        self.trace.copied_result()
     }
 }
 
@@ -212,6 +301,7 @@ pub struct MeStepRecorder {
     records: Vec<MeStepRecord>,
     trace_roles: Option<Vec<MeTraceRole>>,
     events: Vec<MeEventRecord>,
+    host_stop: Option<f64>,
 }
 
 impl MeStepRecorder {
@@ -257,6 +347,13 @@ impl MeStepRecorder {
         &self.events
     }
 
+    /// Where the session stood when the host stopped the run, or `None` when
+    /// the host did not stop it.
+    #[must_use]
+    pub fn host_stop(&self) -> Option<f64> {
+        self.host_stop
+    }
+
     /// Take the events, leaving the recorder with none.
     #[must_use]
     pub fn take_events(&mut self) -> Vec<MeEventRecord> {
@@ -285,6 +382,10 @@ impl MeStepObserver for MeStepRecorder {
 
     fn observe_event(&mut self, event: &MeEventRecord) {
         self.events.push(event.clone());
+    }
+
+    fn observe_host_stop(&mut self, time: f64) {
+        self.host_stop = Some(time);
     }
 }
 
@@ -376,6 +477,29 @@ mod tests {
         let (steps, kept) = recorder.into_parts();
         assert!(steps.is_empty());
         assert_eq!(kept.as_deref(), Some(&roles[..]));
+    }
+
+    /// A pair tells both observers everything, through a borrow too.
+    #[test]
+    fn a_pair_tells_both_observers() {
+        let (mut first, mut second) = (MeStepRecorder::new(), MeStepRecorder::new());
+        let mut pair = (&mut first, &mut second);
+        let mut borrow = &mut pair;
+        MeStepObserver::observe(
+            &mut borrow,
+            MeStepEvent::Accepted {
+                start_time: 0.0,
+                accepted_time: 0.5,
+                order: 1,
+            },
+        );
+        MeStepObserver::observe_trace_roles(&mut borrow, &[MeTraceRole::Nominal]);
+        MeStepObserver::observe_host_stop(&mut borrow, 0.5);
+        for recorder in [&first, &second] {
+            assert_eq!(recorder.records().len(), 1);
+            assert_eq!(recorder.trace_roles(), Some(&[MeTraceRole::Nominal][..]));
+            assert_eq!(recorder.host_stop(), Some(0.5));
+        }
     }
 
     /// The recorder keeps each event it is given, in order, through a borrow; the

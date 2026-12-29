@@ -107,7 +107,7 @@ pub use runtime::time::{
 };
 #[cfg(not(kani))]
 pub use runtime::timeout::{
-    SolverDeadlineGuard, TimeoutBudget, TimeoutExceeded, is_solver_timeout_panic,
+    HostStopGuard, SolverDeadlineGuard, TimeoutBudget, TimeoutExceeded, is_solver_timeout_panic,
     panic_on_expired_solver_deadline, run_timeout_result, run_timeout_step,
     run_timeout_step_result,
 };

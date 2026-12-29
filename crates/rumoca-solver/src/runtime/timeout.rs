@@ -1,7 +1,9 @@
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 use instant::Instant;
 use std::any::Any;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::time::Instant;
@@ -44,9 +46,11 @@ impl TimeoutBudget {
         Self { deadline, seconds }
     }
 
+    /// Refuses once the deadline has passed, or once the host's stop flag is
+    /// set ([`HostStopGuard`]). Both end the run as an exhausted budget.
     #[inline]
     pub fn check(&self) -> Result<(), TimeoutExceeded> {
-        if self.deadline.is_some_and(wall_clock_expired) {
+        if self.deadline.is_some_and(wall_clock_expired) || host_stop_requested() {
             return Err(self.timeout_error());
         }
         Ok(())
@@ -63,6 +67,49 @@ impl TimeoutBudget {
     pub fn deadline(&self) -> Option<WallClockInstant> {
         self.deadline
     }
+}
+
+thread_local! {
+    static HOST_STOP: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
+}
+
+/// Lets a host end a batch run on this thread before its stop time, by setting
+/// `stop` from another thread.
+///
+/// While the guard lives, every [`TimeoutBudget::check`] on the installing
+/// thread also reads the flag, so a run ends where a wall-clock limit would end
+/// it, with the same error. The host tells the two apart because it knows
+/// whether it set the flag. An observed run keeps what it had recorded instead
+/// (`MeSimulationSession::run_to_stop_or_host_stop`). A flag never set changes
+/// nothing about the run.
+pub struct HostStopGuard {
+    prev: Option<Arc<AtomicBool>>,
+}
+
+impl HostStopGuard {
+    #[must_use]
+    pub fn install(stop: Arc<AtomicBool>) -> Self {
+        Self {
+            prev: HOST_STOP.with(|cell| cell.replace(Some(stop))),
+        }
+    }
+}
+
+impl Drop for HostStopGuard {
+    fn drop(&mut self) {
+        let prev = self.prev.take();
+        HOST_STOP.with(|cell| cell.replace(prev));
+    }
+}
+
+/// Whether the flag of the guard installed on this thread, if any, is set.
+#[inline]
+pub(crate) fn host_stop_requested() -> bool {
+    HOST_STOP.with(|cell| {
+        cell.borrow()
+            .as_ref()
+            .is_some_and(|stop| stop.load(Ordering::Relaxed))
+    })
 }
 
 #[derive(Debug)]
@@ -146,6 +193,25 @@ mod tests {
         let budget = TimeoutBudget::new(Some(f64::MAX));
         assert_eq!(budget.deadline(), None);
         assert_eq!(budget.timeout_error().seconds, f64::MAX);
+        assert_eq!(budget.check(), Ok(()));
+    }
+
+    /// A budget with no deadline is exhausted by the host's flag, only while the
+    /// guard lives, and an inner guard gives way to the outer one.
+    #[test]
+    fn a_host_stop_exhausts_the_budget_while_its_guard_lives() {
+        let budget = TimeoutBudget::new(None);
+        let stop = Arc::new(AtomicBool::new(false));
+        let guard = HostStopGuard::install(Arc::clone(&stop));
+        assert_eq!(budget.check(), Ok(()), "a flag not set changes nothing");
+        stop.store(true, Ordering::Relaxed);
+        assert!(budget.check().is_err());
+        {
+            let _inner = HostStopGuard::install(Arc::new(AtomicBool::new(false)));
+            assert_eq!(budget.check(), Ok(()));
+        }
+        assert!(budget.check().is_err());
+        drop(guard);
         assert_eq!(budget.check(), Ok(()));
     }
 }

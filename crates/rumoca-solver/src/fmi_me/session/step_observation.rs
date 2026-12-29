@@ -1,7 +1,8 @@
 //! Report accepted steps to an optional observer without changing the solve.
 
 use super::*;
-use crate::fmi_me::step_observation::{MeEventRecord, MeStepEvent, MeStepObserver};
+use crate::fmi_me::step_observation::{MeEventRecord, MeStepEvent, MeStepObserver, MeTraceSoFar};
+use crate::runtime::timeout::host_stop_requested;
 
 impl<'plugin> MeSimulationSession<'_, 'plugin> {
     /// Watch this session's accepted steps.
@@ -25,6 +26,32 @@ impl<'plugin> MeSimulationSession<'_, 'plugin> {
         observer: Box<dyn MeStepObserver + 'plugin>,
     ) -> Option<Box<dyn MeStepObserver + 'plugin>> {
         self.step_observer.replace(observer)
+    }
+
+    /// [`Self::run_to_stop`], keeping the run when the host stops it.
+    ///
+    /// A host's stop ([`HostStopGuard`](crate::runtime::timeout::HostStopGuard))
+    /// exhausts the budget, which `run_to_stop` reports as a timeout. Here it ends
+    /// the run normally, so the caller can [`finish`](Self::finish) with the rows
+    /// recorded so far, and the observer is told where it ended
+    /// ([`MeStepObserver::observe_host_stop`]). **Without an observer the timeout
+    /// is returned**: a partial result nobody was told about would pass for the
+    /// whole run. Every other failure is returned as it is.
+    pub fn run_to_stop_or_host_stop(
+        &mut self,
+        cursor: &mut MeOutputCursor,
+    ) -> Result<(), MeSessionError> {
+        let Err(error) = self.run_to_stop(cursor) else {
+            return Ok(());
+        };
+        let time = self.time();
+        match self.step_observer.as_mut() {
+            Some(observer) if error.is_timeout() && host_stop_requested() => {
+                observer.observe_host_stop(time);
+                Ok(())
+            }
+            _ => Err(error),
+        }
     }
 }
 
@@ -58,6 +85,13 @@ impl MeSimulationSession<'_, '_> {
         if let Some(observer) = self.step_observer.as_mut() {
             let roles: Vec<_> = self.host.trace.published_roles().collect();
             observer.observe_trace_roles(&roles);
+        }
+    }
+
+    /// Lend an installed step observer the trace recorded so far.
+    pub(super) fn lend_trace(&mut self) {
+        if let Some(observer) = self.step_observer.as_mut() {
+            observer.observe_trace(&MeTraceSoFar::new(&self.host.trace));
         }
     }
 

@@ -4,6 +4,7 @@
 //! These pin that splitting it changes nothing about the run.
 
 use super::*;
+use crate::SimResult;
 
 const OSCILLATOR: &str = r#"
 model PreparedOscillator
@@ -621,6 +622,104 @@ fn the_observed_run_reports_each_event_and_the_root_that_crossed() {
         assert_eq!(event.cause, MeEventCause::StateEvent, "{event:?}");
         assert_eq!(event.crossed_roots, [0], "the one root crossed: {event:?}");
         assert!(event.crossed_deadlines.is_empty());
+    }
+}
+
+/// Copies the trace each time it is lent, and sets the host's stop flag once a
+/// row at or past `stop_at` is recorded.
+struct Watcher {
+    lent: Vec<SimResult>,
+    steps: usize,
+    stop_at: f64,
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl rumoca_solver::fmi_me::step_observation::MeStepObserver for Watcher {
+    fn observe(&mut self, _: rumoca_solver::fmi_me::step_observation::MeStepEvent) {
+        self.steps += 1;
+    }
+
+    fn observe_trace(&mut self, trace: &rumoca_solver::fmi_me::step_observation::MeTraceSoFar<'_>) {
+        self.lent.push(trace.to_result());
+        if trace.times().last().is_some_and(|t| *t >= self.stop_at) {
+            self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
+
+/// The first `rows` rows of two results are the same.
+fn assert_same_beginning(part: &SimResult, whole: &SimResult, rows: usize) {
+    assert_eq!(part.names, whole.names);
+    assert_eq!(part.times[..rows], whole.times[..rows]);
+    for (name, (part, whole)) in part.names.iter().zip(part.data.iter().zip(&whole.data)) {
+        assert_eq!(part[..rows], whole[..rows], "{name}");
+    }
+}
+
+/// **A watched run is the unwatched run, and what the watcher is lent is its
+/// beginning; a run its host stops keeps the beginning it had.** On both
+/// integrators. Only a lent trace's last row may differ from the final one: a
+/// settled row may replace it.
+#[test]
+fn a_watched_run_is_the_same_run_and_a_stopped_one_is_its_beginning() {
+    for (source, name, t_end) in [
+        (BOUNCING, "PreparedBounce", 2.0),
+        (
+            UNDEFINED_INITIAL_LINEARIZATION,
+            "UndefinedInitialLinearization",
+            auto_options().t_end,
+        ),
+    ] {
+        let model = compile(source, name);
+        let opts = SimOptions {
+            t_end,
+            ..auto_options()
+        };
+        let run = |stop_at: f64| {
+            let runtime = crate::prepare_runtime_observed(&model, &opts, |_| {}).unwrap();
+            let mut watcher = Watcher {
+                lent: Vec::new(),
+                steps: 0,
+                stop_at,
+                stop: Default::default(),
+            };
+            let _guard = crate::HostStopGuard::install(watcher.stop.clone());
+            let (result, run) =
+                crate::simulate_prepared_runtime_watched(runtime, &opts, &mut watcher).unwrap();
+            assert_eq!(
+                watcher.steps,
+                run.steps.as_ref().map_or(0, Vec::len),
+                "{name}: told the steps the run reports, and no others"
+            );
+            (result, run, watcher.lent)
+        };
+        let runtime = crate::prepare_runtime_observed(&model, &opts, |_| {}).unwrap();
+        let (whole, unwatched) = crate::simulate_prepared_runtime_observed(runtime, &opts).unwrap();
+        assert_eq!(unwatched.host_stop, None);
+
+        let (watched, observation, lent) = run(f64::INFINITY);
+        assert_eq!(watched.times.len(), whole.times.len(), "{name}");
+        assert_same_beginning(&watched, &whole, whole.times.len());
+        assert_eq!(observation.steps, unwatched.steps, "{name}");
+        assert_eq!(observation.trace_roles, unwatched.trace_roles, "{name}");
+        assert_eq!(observation.events, unwatched.events, "{name}");
+        assert_eq!(observation.host_stop, None, "{name}");
+        assert!(lent.len() > 2, "{name}: lent as the run went");
+        for part in &lent {
+            assert_same_beginning(part, &whole, part.times.len() - 1);
+        }
+
+        let (stopped, observation, _) = run(t_end / 2.0);
+        let at = observation.host_stop.expect("the host stopped it");
+        let rows = stopped.times.len();
+        assert!(at < t_end, "{name}: stopped at {at}");
+        assert!(rows > 1 && rows < whole.times.len(), "{name}: {rows} rows");
+        assert_same_beginning(&stopped, &whole, rows - 1);
+        assert_eq!(
+            observation.trace_roles.map(|roles| roles.len()),
+            Some(rows),
+            "{name}"
+        );
     }
 }
 

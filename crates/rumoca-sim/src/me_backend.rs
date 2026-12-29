@@ -247,7 +247,7 @@ pub(crate) fn simulate_artifact_step_observed(
     if let Some(step_observer) = step_observer {
         session.observe_steps(Box::new(step_observer));
     }
-    session.run_to_stop(&mut cursor)?;
+    session.run_to_stop_or_host_stop(&mut cursor)?;
     Ok(session.finish())
 }
 
