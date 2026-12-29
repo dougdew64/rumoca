@@ -787,6 +787,8 @@ no MSL MultiBody, and the differential-comparison protocol: §4.1 and §4.3, Dec
 - **Every test model carries a one-line `// purpose:` comment**, phenomenon-focused, plus a
   `docs/test-model-notebook/<Model>/` trace and `purpose.md`. **A new test model must also be wired
   into the corpus outcome baseline**, or `the_corpus_outcome_matrix_is_unchanged` fails by name.
+- **A new plant, controller or controller test goes in HCSF, not here**, unless it demonstrates or
+  tests a feature of HRW (charter §5, *To HCSF*).
 - **Scratch models live in `.hrw-bridge/scratch-models/`** — written mid-conversation to answer a
   question, opened by name (`hrw://load/<Model>`, `models::ModelFiles`) within a second, and
   **ephemeral by construction**, so they are not held to the

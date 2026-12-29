@@ -1,6 +1,6 @@
 # Controller testing — the everyday skills HRW teaches
 
-**Purpose:** the controller-testing skills Doug learns in HRW by writing controllers in C++ and
+**Purpose:** the controller-testing skills Doug learns with HRW by writing controllers in C++ and
 testing them against Rumoca simulations, and the order they are learned in.
 **Status:** plan. Doug's learning goals, stated 2026-12-17; within CHARTER §2's existing scope (the
 full pipeline from Modelica source to simulation results), so no amendment.
@@ -37,7 +37,15 @@ Each is checked against a stated requirement, never judged by eye.
 
 ## The order
 
-Each skill is learned here by hand, one test at a time. How Controlled Systems Fail (HCSF), a
-separate project that builds on HRW, then makes them systematic: plants and controllers produced
-at scale, including deliberately flawed controllers, with the failures they cause shown in HRW's
-views.
+Each skill is learned with HRW, by hand, one test at a time.
+
+## Where the files live
+
+**In How Controlled Systems Fail (HCSF)**, a separate public project that builds on HRW: the plants,
+the controllers and their tests, healthy or broken. That covers these hand-written ones and, later,
+the systematic ones: plants and controllers produced at scale, including deliberately flawed
+controllers, with the failures they cause shown in HRW's views.
+
+**HRW keeps only what demonstrates or tests a feature of its own**, such as
+`hrw/examples/cosim/tank-level`, the worked example of co-simulation, which HCSF uses at a recorded
+commit. The rule is [`CHARTER.md`](CHARTER.md) §5, *To HCSF*.
