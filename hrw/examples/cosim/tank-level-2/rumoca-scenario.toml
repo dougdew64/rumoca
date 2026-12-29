@@ -1,0 +1,125 @@
+# Co-simulation of TankLevel.mo (the plant, run by Rumoca) with a C++ PI controller
+# (controller/, a separate process). They talk over UDP, one FlatBuffers packet each way
+# per step, in lockstep: neither side runs ahead of the other.
+#
+# How to run (two terminals, both in this folder):
+#
+#   1. Build the controller once:
+#        cmake -S controller -B build && cmake --build build
+#      This also compiles tank.fbs into build/tank.bfbs, which Rumoca reads below.
+#
+#   2. Terminal 1, the plant:
+#        ../../../../target/release/rumoca sim -c rumoca-scenario.toml
+#      Rumoca compiles the model, opens its sockets and waits for the first command.
+#
+#   3. Terminal 2, the controller:
+#        ./build/tank_controller
+#      It sends the first command, then answers every sensor packet with a command,
+#      for 60 s of plant time, and writes controller.csv.
+#
+#   4. When the controller has finished, press q in terminal 1. Rumoca writes
+#      rumoca_trace.csv (the plant's side of the same run) as it exits.
+#
+# Or in HRW, in place of terminal 1: File → Open scenario… and choose this file, then on
+# the Simulation tab choose a pacing and press Start co-simulation, and start the
+# controller (step 3). HRW runs Rumoca's own loop and plots the plant as it goes; Stop
+# ends the run.
+#
+# The controller's settings (controller/main.cpp says more):
+#   TANK_PERIOD_MS=100 ./build/tank_controller   paces each cycle to 100 ms, so a
+#                                                lockstep run goes in real time (10 Hz)
+#   TANK_DURATION=0 ./build/tank_controller      runs until q; in a terminal, the keys
+#                                                + - a m u d q act as an operator's panel
+#   TANK_TIMEOUT_MS=0 ./build/tank_controller    waits for ever for the plant, so the plant's
+#                                                side can stop at a breakpoint
+#
+# To debug the controller: start the plant (step 2, or Start co-simulation in HRW), then run
+# "Debug co-simulation controller" from VS Code's Run and Debug list, in place of step 3. In lockstep
+# the plant waits while the controller is stopped. HRW can be under the debugger too, as a
+# second session in the same window.
+#
+# Relative paths below (the model, the schema, the trace log) are relative to this
+# file's folder.
+
+[rumoca]
+version = "1"
+task = "simulate"
+
+[model]
+file = "TankLevel2.mo"
+name = "TankLevel2"
+
+[sim]
+dt = 0.1           # plant time per step (s); the controller therefore runs at 10 Hz
+mode = "lockstep"  # wait for a command packet before every step
+steps_per_packet = 1
+
+# ── The coupling: one UDP socket pair and the two FlatBuffers messages ──────────────
+[transport.udp]
+listen = "127.0.0.1:4244"  # Rumoca receives commands here
+send = "127.0.0.1:4242"    # and sends sensor packets here, where the controller listens
+
+[schema]
+bfbs = ["build/tank.bfbs"]
+
+# Each received Command is stored in a local, and [signals.model_inputs] copies the local
+# into the model's input q_in before every step. Why not write q_in directly
+# ({ to = "model:q_in" } also works)? Rumoca builds the simulation, and solves its initial
+# equations, before any packet has arrived, and it refuses an input with no value at t = 0.
+# A local has a default, and Rumoca routes it into q_in for that first solve.
+[receive]
+root_type = "tank.Command"
+
+[receive.route]
+"inflow" = { to = "local:inflow" }
+
+[locals.inflow]
+type = "float"
+default = 0.0      # pump off until the controller's first command
+
+[signals.model_inputs]
+q_in = "local:inflow"
+
+# After each step Rumoca packs a Sensor: each schema field takes the value of a
+# signal named in [signals.send] below.
+[send]
+root_type = "tank.Sensor"
+
+[send.route]
+"step" = { key = "step" }
+"time" = { key = "time" }
+"level" = { key = "level" }
+
+[signals.send]
+step = "runtime:frame_num"
+time = "model:time"
+level = "model:h"
+
+# ── What the browser viewer shows (rumoca sim -c starts one; open the URL it prints. HRW starts none:
+#    its window is the viewer) ──
+[signals.viewer]
+t = "model:time"
+h = "model:h"
+q_in = "model:q_in"
+q_out = "model:q_out"
+
+[transport.http]
+port = 8080
+
+[transport.websocket]
+port = 8081
+
+# ── The plant's record of the run, written when Rumoca exits ────────────────────────
+[debug_log]
+ring_size = 1
+trigger_signal = "unused"
+path = "rumoca_trace.csv"
+capture = ["model:time", "model:h", "model:q_in", "model:q_out", "runtime:frame_num"]
+
+# ── Keyboard: q stops Rumoca (Ctrl-C works too) ─────────────────────────────────────
+[input]
+mode = "keyboard"
+
+[input.keyboard.keys.q]
+action = "signal"
+signal = "quit"
