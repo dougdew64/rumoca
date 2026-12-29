@@ -8627,3 +8627,6 @@ increase?'"* (`ideas.md` #90.)
   what is in view, so it changes as the run goes; zooming or moving the plots pauses the sliding.
   Only the view changes: every sample is kept. The whole run stays the default, and the choice holds
   from one run to the next until HRW closes.
+- **2026-12-29: the Simulation tab shows *Summary* and *Plots* before there is a run** (Doug found it
+  unlike the other tabs, and its controls moved down when a run started). The controls stay beneath
+  the sub-tabs, the same under both; a view with nothing yet says what it waits for.

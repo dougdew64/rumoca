@@ -3652,7 +3652,36 @@ fn a_failed_run_says_why() {
     });
     cx.run_until_parked();
     inside(cx, "right", "run-error", "the reason");
-    assert!(find(cx, "tab:view:Plots").is_none(), "and offers no plots");
+    click(cx, "tab:view:Plots");
+    inside(cx, "right", "run-error", "in place of the plots too");
+}
+
+/// **The Simulation tab has its sub-tabs before a run, as the other tabs have theirs**
+/// (Doug, 2026-12-29), so nothing moves when a run starts, and a view chosen before the run
+/// is the one it is watched in.
+#[test]
+fn the_simulation_tab_keeps_its_shape_when_a_run_starts() {
+    let mut app = app(332);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1280.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    click(cx, "tab:Simulation");
+    let chosen =
+        |cx: &mut VisualTestContext| view.read_with(cx, |w, _| w.view(StageKind::Simulation));
+    assert_eq!(chosen(cx), "Summary");
+    inside(cx, "right", "tab:view:Summary", "before any run");
+    let before = bounds(cx, "run-controls");
+    click(cx, "tab:view:Plots");
+    assert_eq!(bounds(cx, "run-controls"), before, "under both sub-tabs");
+    run(&view, "BouncingBall", cx);
+    assert_eq!(chosen(cx), "Plots");
+    inside(
+        cx,
+        "right",
+        "plots-page",
+        "the run is drawn where it was awaited",
+    );
+    assert_eq!(bounds(cx, "run-controls").origin, before.origin);
 }
 
 // ---- A walk-through ----

@@ -68,6 +68,10 @@ impl HrwWindow {
                         .p_3()
                         .child(plots.clone())
                         .into_any_element()
+                } else if self.view(StageKind::Simulation) == "Plots" {
+                    page_of()
+                        .child(weak("This run has nothing to plot."))
+                        .into_any_element()
                 } else {
                     page_of()
                         .children(settings.map(|s| area.words(s, cx)))
