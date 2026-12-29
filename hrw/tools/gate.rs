@@ -439,6 +439,18 @@ fn main() {
         let _ = std::io::Write::flush(&mut std::io::stdout());
 
         let mut cargo = Command::new("cargo");
+        // `cargo run` describes this gate's own package in the environment. `ring`'s build
+        // script reruns when that changes, so each gate made the next build of the window
+        // compile `ring` and everything above it again (Doug, 2026-12-29).
+        for (name, _) in std::env::vars_os() {
+            let name = name.to_string_lossy();
+            if name == "OUT_DIR"
+                || name.starts_with("CARGO_PKG_")
+                || name.starts_with("CARGO_MANIFEST_")
+            {
+                cargo.env_remove(&*name);
+            }
+        }
         cargo
             .current_dir(&repo)
             .args(&s.args)

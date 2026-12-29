@@ -8630,3 +8630,7 @@ increase?'"* (`ideas.md` #90.)
 - **2026-12-29: the Simulation tab shows *Summary* and *Plots* before there is a run** (Doug found it
   unlike the other tabs, and its controls moved down when a run started). The controls stay beneath
   the sub-tabs, the same under both; a view with nothing yet says what it waits for.
+- **2026-12-29: the gate hides its own package from the builds it starts** (`tools/gate.rs`). Doug
+  found HRW compiling many crates again after a gate, with no code changed: `cargo run` sets
+  `CARGO_MANIFEST_DIR`, `CARGO_PKG_*` and
+  `OUT_DIR`, and `ring`'s build script reruns when they change.
