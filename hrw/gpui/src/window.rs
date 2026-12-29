@@ -41,9 +41,11 @@ mod stage;
 mod walk;
 mod walk_writing;
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use futures::{StreamExt as _, channel::mpsc};
@@ -62,7 +64,7 @@ use hrw::worker::{Answer, FromWorker, LogLevel, StageKind};
 use serde_json::Value;
 
 use crate::frame;
-use crate::plots::{Plots, PointAtCurve};
+use crate::plots::{Plots, PointAtCurve, Showing};
 use crate::selection::{Area, Selection};
 use crate::session::{self, Asked, PageJob, Run, Session};
 use crate::settings::{Recent, Settings};
@@ -238,6 +240,9 @@ pub struct HrwWindow {
     log_longest: usize,
     log_scroll: UniformListScrollHandle,
     plots: Option<Entity<Plots>>,
+    /// Whether the plots show a whole run or its end: kept here, so each run's plots start
+    /// with the reader's choice.
+    showing: Rc<Cell<Showing>>,
     /// The walk-through being shown, if any (`walk.rs`).
     walking: Option<walk::Walking>,
     /// The walks the walk panel's chooser lists while it is open, read from disk when it
@@ -434,6 +439,7 @@ impl HrwWindow {
             log_longest: 0,
             log_scroll: UniformListScrollHandle::new(),
             plots: None,
+            showing: Default::default(),
             walking: None,
             walk_choices: None,
             walk_chooser_at: Default::default(),
@@ -1079,10 +1085,12 @@ impl HrwWindow {
     /// Show another run's plots. A place pointed at on the last run's is not on this one's.
     fn set_plots(&mut self, plots: Option<Plots>, cx: &mut Context<Self>) {
         self.forget_curve_point(cx);
+        let showing = self.showing.clone();
         self.plots = plots.map(|plots| {
             cx.new(|cx| {
                 let mut plots = plots;
                 plots.attach_filter(cx);
+                plots.attach_showing(showing, cx);
                 plots
             })
         });

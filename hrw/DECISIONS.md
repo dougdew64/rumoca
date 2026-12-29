@@ -8622,3 +8622,8 @@ increase?'"* (`ideas.md` #90.)
   described (`RunEnd`), and a walk is never written about one. Past 20,000 solver steps a run going
   shows its curves without its steps, so the window stays free to press *Stop*. Found on the way: the
   steps' hover labels were made in time quadratic in the steps, 22 s for 100,000; now one pass.
+- **2026-12-29: the plots can show only a run's last seconds, sliding along with it** (Doug asked;
+  `plots/showing.rs`). In the model's seconds, not solver steps, whose sizes vary. The height fits
+  what is in view, so it changes as the run goes; zooming or moving the plots pauses the sliding.
+  Only the view changes: every sample is kept. The whole run stays the default, and the choice holds
+  from one run to the next until HRW closes.

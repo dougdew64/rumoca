@@ -3279,6 +3279,82 @@ fn a_batch_runs_plots_grow_while_it_goes() {
     });
 }
 
+/// **The plots can show only a run's last seconds, sliding along with it** (Doug,
+/// 2026-12-29). A zoom pauses it, a click resumes it, and the next run starts with the choice.
+#[test]
+fn the_plots_can_slide_along_with_a_run() {
+    let mut app = app(331);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1600.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    start_simulation(cx);
+    let whole = deep(|| {
+        let file = test_model("BouncingBall");
+        compiled_then_simulated(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
+    })
+    .expect("it runs");
+    let so_far = |rows: usize| FromWorker::SimulatedSoFar {
+        path: test_model("BouncingBall"),
+        data: Box::new(up_to(&whole, rows, RunEnd::Going { steps: 0 })),
+        held: Default::default(),
+    };
+    let grow = |rows: usize, cx: &mut VisualTestContext| {
+        view.update(cx, |w, cx| w.hear_last(so_far(rows), cx));
+        cx.run_until_parked();
+    };
+    grow(100, cx);
+    click(cx, "tab:view:Plots");
+    inside(cx, "plots-page", "plot-show", "whole run, or its end");
+    let plots = view.read_with(cx, |w, _| w.plots().expect("plots"));
+    let spans = |cx: &mut VisualTestContext| {
+        plots.read_with(cx, |p, _| (p.on_screen().1, p.full_span(), p.following()))
+    };
+    click(cx, "field:plot-showing");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("0.1");
+    cx.run_until_parked();
+    let slid = |cx: &mut VisualTestContext| {
+        let (x, full, following) = spans(cx);
+        assert_eq!(x, (full.1 - 0.1, full.1), "the run's last 0.1 s");
+        assert!(following);
+        x
+    };
+    let first = slid(cx);
+    grow(150, cx);
+    assert!(slid(cx).0 > first.0, "it slides");
+
+    let at = find(cx, "plot:trajectories").expect("the plot").center();
+    cx.simulate_event(ScrollEvent {
+        position: at,
+        delta: ScrollDelta::Pixels(gpui::point(gpui::px(0.0), gpui::px(40.0))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    let (held, _, following) = spans(cx);
+    assert!(!following);
+    inside(cx, "plots-page", "plot-show-note", "it says it is paused");
+    grow(200, cx);
+    assert_eq!(spans(cx).0, held, "it stays where the reader put it");
+    click(cx, "plot-last");
+    slid(cx);
+    click(cx, "plot-whole");
+    let (x, full, _) = spans(cx);
+    assert_eq!(x, full, "nothing was thrown away");
+    click(cx, "plot-last");
+
+    view.update(cx, |w, cx| {
+        w.hear_last(
+            FromWorker::Simulated {
+                path: test_model("BouncingBall"),
+                result: Ok(whole.clone()),
+            },
+            cx,
+        )
+    });
+    cx.run_until_parked();
+    slid(cx);
+}
+
 /// A stage that reported a problem the compiler went on from is not the one it stopped at,
 /// and a compile that stopped at a flagged stage opens there.
 #[test]

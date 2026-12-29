@@ -735,6 +735,31 @@ pub fn fitted_span<'a>(
     (lo - pad, hi + pad)
 }
 
+/// **The lowest and highest a drawn line gets between two times**, including where it crosses
+/// them, so a line that spans the whole window without a point in it still counts. Infinite
+/// (`lo > hi`) when none of it is there.
+pub fn heights_within(points: &[[f64; 2]], from: f64, to: f64) -> (f64, f64) {
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    let mut reach = |y: f64| {
+        lo = lo.min(y);
+        hi = hi.max(y);
+    };
+    for [t, y] in points {
+        if (from..=to).contains(t) {
+            reach(*y);
+        }
+    }
+    for pair in points.windows(2) {
+        let ([t0, y0], [t1, y1]) = (pair[0], pair[1]);
+        for edge in [from, to] {
+            if t0 < edge && edge < t1 {
+                reach(y0 + (y1 - y0) * (edge - t0) / (t1 - t0));
+            }
+        }
+    }
+    (lo, hi)
+}
+
 /// **The most curves the window's plot shows before the reader chooses.** One y-axis for
 /// `Night`'s 276 variables shows none of them: a few large ones flatten the rest (Doug,
 /// 2026-12-22). Up to this many, every curve starts shown, as before; past it, none does,
@@ -781,6 +806,20 @@ pub fn trajectory_axis(log: bool) -> &'static str {
 mod tests {
     use super::*;
     use crate::plot_labels::StepRow;
+
+    /// A line that crosses the window with no point inside it still has a height there.
+    #[test]
+    fn heights_within_a_window_include_its_edges() {
+        let line = [[0.0, 0.0], [10.0, 100.0], [20.0, 100.0]];
+        assert_eq!(heights_within(&line, 4.0, 6.0), (40.0, 60.0));
+        assert_eq!(heights_within(&line, 5.0, 20.0), (50.0, 100.0));
+        assert_eq!(
+            heights_within(&line, f64::NEG_INFINITY, f64::INFINITY),
+            (0.0, 100.0)
+        );
+        let (lo, hi) = heights_within(&line, 30.0, 40.0);
+        assert!(lo > hi, "nothing there");
+    }
 
     /// Only the samples inside the window count, and a flat or empty window still gets a
     /// span to draw in.

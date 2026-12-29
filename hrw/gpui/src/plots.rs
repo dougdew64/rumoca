@@ -30,6 +30,9 @@ use crate::theme;
 use crate::views::text;
 use crate::widgets::{checkbox, menu_box, menu_item, tip};
 
+mod showing;
+pub use showing::Showing;
+
 /// **A branch or a variable of the browser's tree** (`hrw::variable_browser::tree`): its
 /// last name part, its whole path, the run's variable at that path if there is one, and
 /// what is under it.
@@ -234,8 +237,11 @@ pub struct Plots {
     y: [Option<Span>; 3],
     /// The time window a walk's stop set (`show_stop`): adding or hiding a curve fits the
     /// height to the curves inside it, as the page does (`fitTo`). `None`: the whole run.
-    /// A double click, back to the whole run, forgets it.
+    /// A double click, back to the view chosen, forgets it.
     fit_to: Option<Span>,
+    /// Whether the whole run is shown or only its end, and the field its length is typed in.
+    showing: Rc<Cell<Showing>>,
+    showing_field: Option<Entity<TextField>>,
     pointer: Option<(Panel, Point<Pixels>)>,
     /// The curve drawn over the others, in gold: the followed variable's.
     followed: Vec<String>,
@@ -444,6 +450,8 @@ impl Plots {
             x: full_x,
             y: [None; 3],
             fit_to: None,
+            showing: Default::default(),
+            showing_field: None,
             pointer: None,
             followed: Vec::new(),
             grabbed: None,
@@ -457,7 +465,7 @@ impl Plots {
     /// **A run still going has more samples**: a co-simulation's passes arrive in
     /// batches (`hrw::cosim`), a batch run's samples as `SimulatedSoFar`. Take the newer run's samples, keeping what the reader chose
     /// (the curves shown, the browser, its filter, a zoom), and follow the run's growing
-    /// end unless the reader zoomed in. `false` when the newer run's variables differ,
+    /// end, whole or only its last seconds (`showing`), unless the reader zoomed in. `false` when the newer run's variables differ,
     /// so the caller makes new plots instead.
     pub fn grow(&mut self, simulation: &Value, cx: &mut Context<Self>) -> bool {
         let Some(newer) = Plots::new(simulation) else {
@@ -471,7 +479,7 @@ impl Plots {
         if !same_variables {
             return false;
         }
-        let following_the_run = self.x == self.full_x;
+        let following_the_run = self.following();
         self.times = newer.times;
         self.curves = newer.curves;
         // The solver's steps and the run's events grow with it too: the step-size and
@@ -487,7 +495,7 @@ impl Plots {
         self.start_here = newer.start_here;
         self.full_x = newer.full_x;
         if following_the_run {
-            self.x = self.full_x;
+            self.x = self.followed_span();
         }
         cx.notify();
         true
@@ -944,11 +952,18 @@ impl Plots {
         if let Some(chosen) = self.y[panel as usize] {
             return chosen;
         }
+        // A sliding view fits what is in it; otherwise the height is the whole run's.
+        let (from, to) = if self.showing.get().on && self.following() {
+            self.x
+        } else {
+            (f64::NEG_INFINITY, f64::INFINITY)
+        };
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
         for curve in self.visible(panel) {
-            for p in self.lines_of(panel, curve).iter().flat_map(|l| &l.points) {
-                lo = lo.min(p[1]);
-                hi = hi.max(p[1]);
+            for line in self.lines_of(panel, curve) {
+                let (low, high) = hrw::simulation_view::heights_within(&line.points, from, to);
+                lo = lo.min(low);
+                hi = hi.max(high);
             }
         }
         if lo > hi {
@@ -985,6 +1000,7 @@ impl Plots {
         let x = about(self.x, cx);
         // Past this the arithmetic of the axis itself runs out of digits.
         if x.1 - x.0 > 1e-12 * self.full_x.1.abs().max(1.0) {
+            self.hold();
             self.x = x;
             if !time_only {
                 self.y[panel as usize] = Some(y);
@@ -997,6 +1013,7 @@ impl Plots {
     fn move_in_time(&mut self, panel: Panel, by: f32) {
         let width = f64::from(f32::from(self.areas[panel as usize].get().size.width).max(1.0));
         let shift = f64::from(by) / width * (self.x.1 - self.x.0);
+        self.hold();
         self.x = (self.x.0 + shift, self.x.1 + shift);
     }
 
@@ -1287,10 +1304,7 @@ impl Plots {
                             this.stretching = this.stretch_from(e.position);
                         }
                     } else if e.click_count == 2 {
-                        this.x = this.full_x;
-                        this.y = [None; 3];
-                        this.fit_to = None;
-                        this.grabbed = None;
+                        this.follow_the_run();
                     } else {
                         this.grabbed = Some((panel, e.position, this.x, this.y_span(panel)));
                     }
@@ -1325,7 +1339,10 @@ impl Plots {
                 if e.pressed_button != Some(MouseButton::Left) {
                     this.grabbed = None;
                 }
-                if let Some((of, from, x, y)) = this.grabbed {
+                if let Some((of, from, x, y)) = this.grabbed
+                    && e.position != from
+                {
+                    this.hold();
                     let size = this.areas[of as usize].get().size;
                     let share = |d: Pixels, whole: Pixels| {
                         f64::from(f32::from(d)) / f64::from(f32::from(whole).max(1.0))
@@ -1675,6 +1692,7 @@ impl Render for Plots {
                         )
                     }),
             )
+            .child(self.showing_row(cx))
             .children(self.none_shown().map(|note| {
                 div()
                     .debug_selector(|| "plot-none-shown".into())

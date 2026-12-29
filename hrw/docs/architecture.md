@@ -238,7 +238,7 @@ only the slug.
 Every module of `hrw/src` (not `gpui/`), largest first.
 
 <!-- BEGIN GENERATED module-sizes -->
-**92 modules, 97,816 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
+**92 modules, 97,855 lines**, largest first. Every `.rs` file under `src/` at any depth, including the test-only ones (`test_support.rs`, `worker/tests.rs`); a module in a subdirectory is keyed by its path relative to `src/`.
 
 | module | lines |
 |---|---:|
@@ -255,8 +255,8 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `diagnostics.rs` | 1,559 |
 | `stage_summaries.rs` | 1,547 |
 | `survey.rs` | 1,336 |
+| `simulation_view.rs` | 1,308 |
 | `lib.rs` | 1,283 |
-| `simulation_view.rs` | 1,269 |
 | `matching_anim.rs` | 1,233 |
 | `walk_marks.rs` | 1,191 |
 | `tree_facts.rs` | 1,148 |
@@ -334,5 +334,5 @@ Every module of `hrw/src` (not `gpui/`), largest first.
 | `doc_sizes.rs` | 79 |
 | `bin/hrw-context.rs` | 48 |
 | `main.rs` | 16 |
-| **total** | **97,816** |
+| **total** | **97,855** |
 <!-- END GENERATED module-sizes -->
