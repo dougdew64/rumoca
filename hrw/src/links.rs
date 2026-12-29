@@ -253,7 +253,7 @@ pub enum HrwLink {
     ///
     /// Doug, 2026-09-04, after a walk through `v` that ended at the Simulation tab:
     /// *"we need to enable the Answer (link) to start the simulation."* The pane starts
-    /// nothing by design — the tab row's ▶ is the only control — so an Answer could take a
+    /// nothing by design — *Start simulation* is the only control — so an Answer could take a
     /// reader to the plot and then had to say *"now press the button"*, which is the one
     /// instruction in a click-through walk that is not a click.
     ///

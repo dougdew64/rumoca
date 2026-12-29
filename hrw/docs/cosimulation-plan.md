@@ -193,7 +193,7 @@ view's data (`cosim::simulation_json`); `compile_scenario` takes its refusals fr
 `ToWorker::CoSimulate` runs on a thread of its own (`spawn_cosimulation`), streaming
 `FromWorker::CoSimPasses` and ending with `FromWorker::CoSimEnded`. The window: **File → Open
 scenario…**, and on a scenario's Simulation tab a pacing dropdown, *Start co-simulation*, *Stop*
-and a pass count in place of the stop time, tolerance and ▶; the plot grows as passes arrive
+and a pass count in place of a model's stop time, tolerance and *Start simulation*; the plot grows as passes arrive
 (`Plots::grow`) without losing the reader's curves or zoom. **The pacing chooser offers Rumoca's
 three modes by Rumoca's names** (`lockstep`, `realtime`, `as_fast_as_possible`); pacing by the
 controller's timer is the controller's setting (step 4), so HRW does not present it as its own.

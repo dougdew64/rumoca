@@ -7,11 +7,18 @@ impl HrwWindow {
         let area = Area::new("page:Simulation");
         // With this on screen, nothing below it may say to start the controller.
         let no_controller = self.session.no_controller_note();
-        let content = match &self.session.run {
-            Run::Going => page_of()
-                .child(weak("simulating\u{2026}").debug_selector(|| "simulating".into()))
+        let content = match (&self.session.run, self.session.run_shown()) {
+            (Run::Going, None) => page_of()
+                .child(
+                    weak(if self.session.can_stop_simulation() {
+                        "simulating\u{2026}"
+                    } else {
+                        "stopping\u{2026}"
+                    })
+                    .debug_selector(|| "simulating".into()),
+                )
                 .into_any_element(),
-            Run::None => page_of()
+            (_, None) => page_of()
                 .child(weak(
                     if self.session.can_cosimulate() && no_controller.is_some() {
                         "Choose a pacing and press Start co-simulation."
@@ -21,16 +28,16 @@ impl HrwWindow {
                         "A scenario can be co-simulated once its model has compiled through Solve \
                      lowering."
                     } else if self.session.can_simulate() {
-                        "Press \u{25b6} to run the model."
+                        "Choose a stop time and press Start simulation."
                     } else {
                         "A model can be run once it has compiled through Solve lowering."
                     },
                 ))
                 .into_any_element(),
-            Run::Done(run) => {
+            (_, Some(run)) => {
                 let settings = run["settings"].as_str().map(str::to_owned);
                 if let Some(waiting) = run["not_run"].as_str() {
-                    // A co-simulation with no pass yet, or stopped before one.
+                    // A co-simulation with no pass yet, or a run stopped before it had a result.
                     let waiting = if no_controller.is_some() && self.session.cosim_running() {
                         "The co-simulation is running and has made no pass yet."
                     } else {
@@ -147,7 +154,7 @@ impl HrwWindow {
                     self.session.can_cosimulate(),
                 )
                 .tooltip(tip(
-                    "Run the scenario as rumoca sim -c runs it, inside HRW. Start the \
+                    "Run the scenario as rumoca sim -c runs it, inside HRW (F5). Start the \
                      controller too: in lockstep the plant waits for its first command.",
                 ))
                 .on_click(cx.listener(|this, _, _, cx| this.cosimulate(cx))),
@@ -167,8 +174,9 @@ impl HrwWindow {
             .into_any_element()
     }
 
-    /// Stop time and tolerance. Changing them does not run anything; ▶ does. A scenario
-    /// has [`Self::cosim_controls`] instead.
+    /// **A model's controls**: the stop time and tolerance, *Start simulation* and *Stop*,
+    /// in the places a scenario's row ([`Self::cosim_controls`]) has its own (Doug,
+    /// 2026-12-29). Changing a setting does not run anything.
     fn run_controls(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         if self.session.scenario.is_some() {
             return self.cosim_controls(cx);
@@ -257,6 +265,35 @@ impl HrwWindow {
                 None,
                 cx,
             )))
+            .child({
+                let can_run = self.session.can_simulate();
+                button("run", "Start simulation", can_run)
+                    .tooltip(tip("Run the model to the stop time (F5)"))
+                    .when(can_run, |b| {
+                        b.on_click(cx.listener(|this, _, _, cx| this.simulate(cx)))
+                    })
+            })
+            .child({
+                let can_stop = self.session.can_stop_simulation();
+                button("run-stop", "Stop", can_stop)
+                    .tooltip(tip(
+                        "End the run now, and keep what it has computed so far.",
+                    ))
+                    .when(can_stop, |b| {
+                        b.on_click(cx.listener(|this, _, _, cx| this.stop_simulation(cx)))
+                    })
+            })
+            // How far a run going has got, where a co-simulation's passes are.
+            .children(self.session.so_far.as_ref().and_then(|run| {
+                let reached = run["times"].as_array()?.last()?.as_f64()?;
+                Some(
+                    weak(format!(
+                        "t = {reached:.1} of {:.1}",
+                        self.session.run_stop_time()
+                    ))
+                    .debug_selector(|| "run-reached".into()),
+                )
+            }))
             // The run's walk is asked for beside the run's settings (2026-12-25), which
             // decide the run it will be about.
             .child(self.run_walk_bar(cx).flex_none())

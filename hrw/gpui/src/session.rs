@@ -135,6 +135,8 @@ pub struct Session {
     compile_request: u64,
     /// The number of the request of the run now going.
     run_request: u64,
+    /// The flag that stops the batch run going ([`Self::stop_simulation`]).
+    run_stop: Arc<std::sync::atomic::AtomicBool>,
     /// **Which of a file's models the reader chose** (2026-12-25), and for which file. A
     /// file may declare several; without a choice the worker compiles the one Rumoca
     /// infers. Kept while the same file is compiled again, so an edit and a save do not
@@ -158,6 +160,11 @@ pub struct Session {
     /// A co-simulation's passes or its end arrived since the window last looked: the
     /// plots are grown or made from [`Self::run`]. The window clears it.
     pub cosim_updated: bool,
+    /// The batch run going, as far as it has got; `None` once it has ended.
+    pub so_far: Option<Arc<Value>>,
+    /// Whether [`Self::so_far`] is newer than the plots.
+    pub so_far_updated: bool,
+    run_facts: Option<Arc<hrw::simulation_view::RunFacts>>,
 }
 
 /// **A finished co-simulation on screen** ([`Session::finished_cosim`]), borrowed.
@@ -267,6 +274,7 @@ impl Session {
             sent: 0,
             compile_request: 0,
             run_request: 0,
+            run_stop: Arc::default(),
             chosen_model: None,
             scenario: None,
             pacing: hrw::cosim::SimPacingMode::Lockstep,
@@ -274,6 +282,9 @@ impl Session {
             lacks_for_controller: None,
             cosim: None,
             cosim_updated: false,
+            so_far: None,
+            so_far_updated: false,
+            run_facts: None,
         }
     }
 
@@ -347,12 +358,16 @@ impl Session {
         self.scenario = Some(scenario);
     }
 
-    /// What every open drops: the last model's compile, log and run, and a
-    /// co-simulation still going, which is stopped.
+    /// What every open drops: the last model's compile, log and run. A run still going is
+    /// stopped, batch or co-simulated; the worker would finish a batch run before it
+    /// began this compile.
     fn clear_for_open(&mut self) {
+        self.stop_simulation();
         self.stop_cosimulation();
         self.cosim = None;
         self.cosim_updated = false;
+        self.so_far = None;
+        self.so_far_updated = false;
         self.scenario_text = None;
         self.lacks_for_controller = None;
         self.compiling = true;
@@ -563,7 +578,7 @@ impl Session {
         self.source_text.as_deref()
     }
 
-    /// Whether ▶ may start a run: compiled, lowered, and nothing going.
+    /// Whether *Start simulation* may start a run: compiled, lowered, and nothing going.
     pub fn can_simulate(&self) -> bool {
         // A scenario's run is a co-simulation (`can_cosimulate`); a batch run of its
         // model would be a run Rumoca never makes for it.
@@ -589,21 +604,76 @@ impl Session {
         };
         self.run = Run::Going;
         self.ran = None;
+        self.so_far = None;
+        self.run_facts = None;
         self.run_settings = (self.t_end, self.tolerance);
+        self.run_stop = Arc::default();
         self.run_request = self.send(ToWorker::Simulate {
             path: asked.id(),
             model,
             t_end: self.t_end,
             tolerance: self.tolerance,
             is_library: matches!(asked, Asked::Library(_)),
+            stop: Arc::clone(&self.run_stop),
         });
     }
 
-    /// Whether the run on screen was made with the stop time and tolerance set now. A
+    /// What Solve lowering says about this run's variables and events, read once a run.
+    /// Each root an event crossed is named by its source, as the report names it: Solve
+    /// lowering's span, in the compile unit's files as the run compiled them
+    /// (`SimData::unit_sources`). With the variables the root conditions read, for the
+    /// plots' browser.
+    fn facts_of(&mut self, data: &hrw::worker::SimData) -> Arc<hrw::simulation_view::RunFacts> {
+        let lowering = self
+            .compiled
+            .as_ref()
+            .and_then(|c| c.stages.solve_lowering.value.as_ref());
+        self.run_facts
+            .get_or_insert_with(|| {
+                Arc::new(hrw::simulation_view::RunFacts::read(
+                    lowering,
+                    &data.unit_sources,
+                ))
+            })
+            .clone()
+    }
+
+    /// The stop time of the run going or last made, which the slider may have left.
+    pub fn run_stop_time(&self) -> f64 {
+        self.run_settings.0
+    }
+
+    /// The run to show: the finished one, or the one going as far as it has got.
+    pub fn run_shown(&self) -> Option<&Arc<Value>> {
+        match &self.run {
+            Run::Done(run) => Some(run),
+            Run::Going => self.so_far.as_ref(),
+            Run::None => None,
+        }
+    }
+
+    /// Whether *Stop* may stop a batch run: one is going, and has not been told to.
+    pub fn can_stop_simulation(&self) -> bool {
+        self.run == Run::Going && !self.run_stop.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Ask the batch run going to stop. Its end arrives as an answer, as a
+    /// co-simulation's does.
+    pub fn stop_simulation(&mut self) {
+        self.run_stop
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// Whether the run on screen was made with the stop time and tolerance set now, and
+    /// not stopped before that stop time. A
     /// walk is written about the run those settings describe, so with other settings the
     /// model is run again first.
     pub fn ran_with_current_settings(&self) -> bool {
-        self.ran.is_some() && self.run_settings == (self.t_end, self.tolerance)
+        let whole = |run: &ReportSimulation| match &run.result {
+            Ok(data) => data.end == hrw::worker::RunEnd::Whole,
+            Err(_) => true,
+        };
+        self.ran.as_ref().is_some_and(whole) && self.run_settings == (self.t_end, self.tolerance)
     }
 
     /// Run a phase of the compiled model live, with a breakpoint or without.
@@ -673,6 +743,38 @@ impl Session {
             {
                 self.stages = stage_states(&stages);
             }
+            // The run going, as far as it has got. It stays `Run::Going`: what waits for
+            // the run waits for all of it.
+            FromWorker::SimulatedSoFar { path, data, .. }
+                if request == self.run_request
+                    && self.is_current(&path)
+                    && self.run == Run::Going =>
+            {
+                let facts = self.facts_of(&data);
+                let so_far = ReportSimulation {
+                    result: Ok(*data),
+                    settings: Some(self.run_settings),
+                };
+                self.so_far = Some(Arc::new(hrw::simulation_view::to_json_with_facts(
+                    Some(&so_far),
+                    None,
+                    &facts,
+                )));
+                self.so_far_updated = true;
+            }
+            // Stopped before Rumoca began integrating: there is nothing to show.
+            FromWorker::Simulated { path, result }
+                if request == self.run_request
+                    && self.is_current(&path)
+                    && self.run == Run::Going
+                    && matches!(&result, Err(why) if why == hrw::worker::RUN_STOPPED) =>
+            {
+                self.so_far = None;
+                self.run = Run::Done(Arc::new(serde_json::json!({
+                    "simulated": false,
+                    "not_run": "The simulation was stopped before it began.",
+                })));
+            }
             // Only the run this session is waiting for. The path alone is not enough: a
             // model compiled again (Ctrl+R) keeps its path, and the run started before
             // that belongs to the compile before.
@@ -685,19 +787,11 @@ impl Session {
                     result,
                     settings: Some(self.run_settings),
                 };
-                // Each root an event crossed is named by its source, as the report names
-                // it: Solve lowering's span, in the compile unit's files as the run
-                // compiled them (`SimData::unit_sources`).
-                let lowering = self
-                    .compiled
-                    .as_ref()
-                    .and_then(|c| c.stages.solve_lowering.value.as_ref());
-                let unit: &[(String, String)] = match &run.result {
-                    Ok(data) => &data.unit_sources,
-                    Err(_) => &[],
+                let facts = match &run.result {
+                    Ok(data) => self.facts_of(data),
+                    Err(_) => Arc::default(),
                 };
-                // With the variables the root conditions read, for the plots' browser.
-                let facts = hrw::simulation_view::RunFacts::read(lowering, unit);
+                self.so_far = None;
                 self.run = Run::Done(Arc::new(hrw::simulation_view::to_json_with_facts(
                     Some(&run),
                     None,
@@ -759,6 +853,7 @@ impl Session {
             // IR (`DefTree`) is taken by the window before it reaches here.
             FromWorker::CompileProgress { .. }
             | FromWorker::Simulated { .. }
+            | FromWorker::SimulatedSoFar { .. }
             | FromWorker::DefTree { .. } => {}
         }
         None

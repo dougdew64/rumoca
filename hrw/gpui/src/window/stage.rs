@@ -7,7 +7,6 @@ use hrw::structural_view::DAE_LINK;
 
 impl HrwWindow {
     pub(super) fn tab_row(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let can_run = self.session.can_simulate();
         // While a view has lit lines of the source, the tab says which, and opens at them.
         let lit = self.lit_lines().to_vec();
         let count = |text: String, colour| {
@@ -93,6 +92,8 @@ impl HrwWindow {
         let simulation = StageKind::Simulation;
         let colour = match &self.session.run {
             Run::None | Run::Going => rgb(theme::WEAK),
+            // Stopped by the reader, or waiting for its first pass: not a failure.
+            Run::Done(run) if run["not_run"].is_string() => rgb(theme::WEAK),
             Run::Done(run) if run["simulated"] == true => {
                 theme::outcome(hrw::worker::Outcome::Ok, true)
             }
@@ -107,17 +108,6 @@ impl HrwWindow {
         )
         .when_some(stage_hover(simulation), |t, text| t.tooltip(tip(text)))
         .on_click(cx.listener(move |this, _, _, cx| this.select(Tab::Stage(simulation), cx)));
-        let play = button("run", "\u{25b6}", can_run)
-            .tooltip(tip(if can_run {
-                "Run the simulation (F5)"
-            } else if self.session.run == Run::Going {
-                "The simulation is running"
-            } else {
-                "A model can be run once it has compiled through Solve lowering"
-            }))
-            .when(can_run, |b| {
-                b.on_click(cx.listener(|this, _, _, cx| this.simulate(cx)))
-            });
         div()
             .debug_selector(|| "tabs".into())
             .flex_none()
@@ -133,7 +123,6 @@ impl HrwWindow {
             .child(log)
             .children(stages)
             .child(run)
-            .child(play)
     }
 
     /// The sub-tabs a stage offers: `(slug, label, hover)`, from the page data, so they

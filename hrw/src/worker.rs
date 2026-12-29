@@ -148,6 +148,10 @@ pub enum ToWorker {
         /// and is where the reasoning lives.
         tolerance: Option<f64>,
         is_library: bool,
+        /// Set by the window's *Stop*: the integration ends at Rumoca's next budget check
+        /// (`rumoca_sim::HostStopGuard`), and the answer is [`RUN_STOPPED`]. A compile the
+        /// run makes first is not interrupted.
+        stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
     },
     /// Enable or disable Rumoca's internal `tracing` subscriber on this thread.
     SetTracing(bool),
@@ -196,6 +200,164 @@ pub enum ToWorker {
         pacing: Option<rumoca_sim::SimPacingMode>,
         stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
     },
+}
+
+/// What a batch run the reader stopped answers with when it had not begun integrating, so
+/// Rumoca had recorded nothing. Stopped later, it answers with the run up to there
+/// ([`RunEnd::Stopped`]).
+pub const RUN_STOPPED: &str = "the simulation was stopped before it began";
+
+/// How often, at most, a batch run going sends the window what it has so far
+/// ([`FromWorker::SimulatedSoFar`]).
+const SO_FAR_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// The most solver steps a run still going is shown with. Each is drawn and labelled, so a
+/// run of millions would freeze the window at every update, *Stop* included; past this
+/// they are shown when the run ends.
+const STEPS_WHILE_GOING: usize = 20_000;
+
+/// Where a run's data ends.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum RunEnd {
+    /// At its stop time, or where the model called `terminate()`.
+    #[default]
+    Whole,
+    /// Where the reader stopped it, `at` this time (`RunObservation::host_stop`).
+    Stopped { at: f64 },
+    /// Nowhere yet: the run is going, and this is what it had recorded. The solver has
+    /// taken this many `steps`, which `SimData::solver_steps` leaves out past
+    /// [`STEPS_WHILE_GOING`].
+    Going { steps: usize },
+}
+
+/// What a run's data says beside what Rumoca returned.
+#[derive(Clone)]
+struct RunSettings {
+    has_discontinuities: bool,
+    t_end: f64,
+    tolerance: Option<f64>,
+    unit_sources: Vec<(String, String)>,
+}
+
+impl RunSettings {
+    /// The run's data for the window, the same for a run that ended and for one going.
+    fn data(
+        self,
+        res: rumoca_sim::SimResult,
+        steps: Option<&[rumoca_solver::fmi_me::step_observation::MeStepRecord]>,
+        trace_roles: Option<Vec<MeTraceRole>>,
+        events: Option<Vec<SimEvent>>,
+        end: RunEnd,
+    ) -> SimData {
+        // **Rumoca's own per-variable facts, carried rather than re-derived.** The
+        // metadata is aligned with `names` by position in `SimResult`; it is lifted
+        // into two parallel vectors so `SimData` keeps no borrow and the UI thread
+        // needs no solver type. `source_name()` is the solver's own rendering of a
+        // coordinate — `y`, or `der(y)` for a formal derivative — so HRW invents no
+        // notation for it.
+        let is_state = res.variable_meta.iter().map(|m| m.is_state).collect();
+        let state_coordinate = res
+            .variable_meta
+            .iter()
+            .map(|m| m.state_coordinate.as_ref().map(|c| c.source_name()))
+            .collect();
+        SimData {
+            times: res.times,
+            names: res.names,
+            data: res.data,
+            n_states: res.n_states,
+            is_state,
+            state_coordinate,
+            has_discontinuities: self.has_discontinuities,
+            solver_steps: solver_steps_from_integrator(steps),
+            t_end: self.t_end,
+            tolerance: self.tolerance,
+            termination: res.termination,
+            end,
+            trace_roles,
+            events,
+            unit_sources: self.unit_sources,
+        }
+    }
+}
+
+/// **Shows a batch run while it goes** (Doug, 2026-12-29): it is lent the run's own trace
+/// before each step (`rumoca_sim::simulate_prepared_runtime_watched`) and sends a copy to
+/// the window, at most every [`SO_FAR_INTERVAL`], never while the window still holds the
+/// last one, and then only after four times as long as it held it, so a long run or a large
+/// model leaves the window free most of the time. Rumoca hands it only what it may
+/// read, so the run is the same run.
+struct RunWatcher<'a> {
+    emit: &'a dyn Fn(FromWorker),
+    path: PathBuf,
+    settings: RunSettings,
+    steps: Vec<rumoca_solver::fmi_me::step_observation::MeStepRecord>,
+    events: Vec<SimEvent>,
+    sent: std::time::Instant,
+    /// How long after `sent` the next may go; `None` while the window holds the last one.
+    wait: Option<std::time::Duration>,
+    /// Shared with the last message sent; ours alone once the window has let it go.
+    held: Arc<()>,
+}
+
+impl rumoca_solver::fmi_me::step_observation::MeStepObserver for RunWatcher<'_> {
+    fn observe(&mut self, event: rumoca_solver::fmi_me::step_observation::MeStepEvent) {
+        use rumoca_solver::fmi_me::step_observation::{MeStepEvent, MeStepRecord};
+        if let MeStepEvent::Accepted {
+            start_time,
+            accepted_time,
+            order,
+        } = event
+        {
+            self.steps.push(MeStepRecord {
+                start_time,
+                accepted_time,
+                order,
+            });
+        }
+    }
+
+    fn observe_event(&mut self, event: &rumoca_solver::fmi_me::step_observation::MeEventRecord) {
+        self.events.push(SimEvent::from(event));
+    }
+
+    fn observe_trace(&mut self, trace: &rumoca_solver::fmi_me::step_observation::MeTraceSoFar<'_>) {
+        if self.wait.is_none() && Arc::strong_count(&self.held) == 1 {
+            self.wait = Some(SO_FAR_INTERVAL.max(5 * self.sent.elapsed()));
+        }
+        // One row is no curve.
+        if trace.times().len() < 2 || self.wait.is_none_or(|wait| self.sent.elapsed() < wait) {
+            return;
+        }
+        let steps = self.steps.len();
+        let data = self.settings.clone().data(
+            trace.to_result(),
+            (steps <= STEPS_WHILE_GOING).then_some(&self.steps),
+            Some(trace.roles().collect()),
+            Some(self.events.clone()),
+            RunEnd::Going { steps },
+        );
+        (self.emit)(FromWorker::SimulatedSoFar {
+            path: self.path.clone(),
+            data: Box::new(data),
+            held: Arc::clone(&self.held),
+        });
+        self.sent = std::time::Instant::now();
+        self.wait = None;
+    }
+}
+
+/// Whether Rumoca ended an integration because its budget ran out. HRW sets no wall-clock
+/// limit (`preparation_options`), so during a run with a stop flag this means the flag.
+fn budget_ran_out(error: &rumoca_sim::SimulationDiagnosticError) -> bool {
+    let rumoca_sim::SimulationDiagnosticError::Simulation(error) = error else {
+        return false;
+    };
+    match error.kind() {
+        rumoca_sim::SimError::Timeout { .. } => true,
+        rumoca_sim::SimError::ModelExchangeSession(refused) => refused.is_timeout(),
+        _ => false,
+    }
 }
 
 /// Simulation output for plotting — one time axis and, per output variable,
@@ -280,6 +442,8 @@ pub struct SimData {
     /// its samples stop early: Doug, 2026-12-17, scrolled a 300 s run to an empty plot,
     /// because VoidFeedback terminates at about 72.6 s.
     pub termination: Option<SimTermination>,
+    /// Whether this is the whole run, one the reader stopped, or one still going.
+    pub end: RunEnd,
     /// **Rumoca's role for each sample row** (`MeTraceRole`), aligned with `times`, or
     /// `None` when Rumoca reported none (a model that terminated during initialization).
     /// At an event the run publishes two rows at one instant, an `EventLeft` row (the
@@ -452,6 +616,11 @@ impl SimData {
             "has_discontinuities": self.has_discontinuities,
             "t_start": self.times.first().copied().unwrap_or(0.0),
             "t_final": self.times.last().copied().unwrap_or(0.0),
+            // Where the reader stopped the run, before `t_end`; null for a whole run.
+            "stopped_at": match self.end {
+                RunEnd::Stopped { at } => Some(at),
+                _ => None,
+            },
             "variables": variables,
         })
     }
@@ -1615,6 +1784,14 @@ pub enum FromWorker {
         path: PathBuf,
         result: Result<SimData, String>,
     },
+    /// A batch run going, as far as it has got ([`RunWatcher`]). The whole run comes as
+    /// [`FromWorker::Simulated`].
+    SimulatedSoFar {
+        path: PathBuf,
+        data: Box<SimData>,
+        /// Dropped with this message, which tells the worker another may be sent.
+        held: Arc<()>,
+    },
     /// Passes of a co-simulation still going ([`ToWorker::CoSimulate`]), in order.
     CoSimPasses {
         scenario: PathBuf,
@@ -2512,7 +2689,9 @@ impl WorkerState {
                 t_end,
                 tolerance,
                 is_library,
+                stop,
             } => {
+                let _stop = rumoca_sim::HostStopGuard::install(stop);
                 // `path` carries a qualified name when `is_library`; the lossy
                 // conversion is exact for one, because that is where it came from.
                 let name = path.to_string_lossy().to_string();
@@ -2569,7 +2748,7 @@ impl WorkerState {
     ///    prepared under observation, when this Run is for exactly that model,
     ///    document and text (see `RETAINED`). Otherwise the same observed
     ///    preparation runs here, and the log says the tabs describe an earlier one.
-    /// 3. **Integrate** — `rumoca_sim::simulate_prepared_runtime_observed`,
+    /// 3. **Integrate** — `rumoca_sim::simulate_prepared_runtime_watched`,
     ///    the integration half of the entry this called until 2026-11-26, so the
     ///    integrator choice and the step records are unchanged (it also reports
     ///    Rumoca's row roles since 2026-12-17).
@@ -2766,7 +2945,7 @@ impl WorkerState {
         );
 
         // --- Phase 3: Integrate (run the ODE/DAE solver) ---
-        // Rumoca API: `simulate_prepared_runtime_observed`
+        // Rumoca API: `simulate_prepared_runtime_watched`
         // integrates the runtime the preparation above produced (Auto picks BDF or
         // the RK-like solver, as the unobserved run does) from t=0 to t_end. The
         // options are `preparation_options`'s, the same ones lowering received.
@@ -2839,7 +3018,7 @@ impl WorkerState {
         // already headed for the error path.
         // **The observed integration, so the diagnostics plots have data and the
         // trajectory plots know where events are** (step records since 2026-11-03;
-        // `simulate_prepared_runtime_observed`, the integration half of
+        // `simulate_prepared_runtime_watched`, the integration half of
         // `simulate_with_optional_step_records`'s `Auto` arm, since 2026-12-17, when it
         // began reporting Rumoca's row roles too). `Auto` resolves through the same
         // selector as `simulate_with_diagnostics`, so observing never changes which
@@ -2851,49 +3030,75 @@ impl WorkerState {
         // `steps: None` is the backend saying it has no steps to report (the RK-like
         // run is not observed for its steps) and is kept distinct from `Some(empty)`,
         // which would claim a solve that took no steps. Roles come from both.
-        let (res, run) = match rumoca_sim::simulate_prepared_runtime_observed(runtime, &opts) {
-            Ok(pair) => pair,
-            Err(e) => {
-                let msg = format!("{e}");
-                if !rumoca_sim::nan_trace::nan_trace_enabled()
-                    && rumoca_sim::nan_trace::error_suggests_nonfinite(&msg)
-                {
-                    log(
-                        LogLevel::Info,
-                        "the error suggests a non-finite value \u{2014} re-running with \
+        let settings = RunSettings {
+            has_discontinuities,
+            t_end,
+            tolerance: tolerance_override,
+            unit_sources: if prepared_as_shown {
+                self.unit_sources(&uri, &source, opened_file)
+            } else {
+                Vec::new()
+            },
+        };
+        let mut watcher = RunWatcher {
+            emit,
+            path: target.id(),
+            settings: settings.clone(),
+            steps: Vec::new(),
+            events: Vec::new(),
+            sent: Instant::now(),
+            wait: Some(SO_FAR_INTERVAL),
+            held: Arc::new(()),
+        };
+        let (res, run) =
+            match rumoca_sim::simulate_prepared_runtime_watched(runtime, &opts, &mut watcher) {
+                Ok(pair) => pair,
+                Err(e) if budget_ran_out(&e) => {
+                    drain_traces(&log);
+                    log(LogLevel::Info, RUN_STOPPED.to_owned());
+                    return Err(RUN_STOPPED.to_owned());
+                }
+                Err(e) => {
+                    let msg = format!("{e}");
+                    if !rumoca_sim::nan_trace::nan_trace_enabled()
+                        && rumoca_sim::nan_trace::error_suggests_nonfinite(&msg)
+                    {
+                        log(
+                            LogLevel::Info,
+                            "the error suggests a non-finite value \u{2014} re-running with \
                          NaN tracing to name the variable"
-                            .to_owned(),
-                    );
-                    let mut capture = OutputCapture::start();
-                    rumoca_sim::nan_trace::set_nan_trace(true);
-                    let _ = rumoca_sim::simulate_with_diagnostics(&cr.dae, &opts);
-                    rumoca_sim::nan_trace::set_nan_trace(false);
-                    match capture.as_mut() {
-                        Some(cap) => {
-                            let (out, err) = cap.drain();
-                            for line in out.lines().chain(err.lines()) {
-                                if !line.is_empty() {
-                                    log(LogLevel::Stderr, line.to_owned());
+                                .to_owned(),
+                        );
+                        let mut capture = OutputCapture::start();
+                        rumoca_sim::nan_trace::set_nan_trace(true);
+                        let _ = rumoca_sim::simulate_with_diagnostics(&cr.dae, &opts);
+                        rumoca_sim::nan_trace::set_nan_trace(false);
+                        match capture.as_mut() {
+                            Some(cap) => {
+                                let (out, err) = cap.drain();
+                                for line in out.lines().chain(err.lines()) {
+                                    if !line.is_empty() {
+                                        log(LogLevel::Stderr, line.to_owned());
+                                    }
                                 }
                             }
-                        }
-                        // Stating the absence rather than losing the trace quietly:
-                        // without a capture the report went somewhere Doug cannot see,
-                        // and a silent nothing here reads as "the trace found nothing".
-                        None => log(
-                            LogLevel::Info,
-                            "stderr could not be captured, so the NaN trace went to the \
+                            // Stating the absence rather than losing the trace quietly:
+                            // without a capture the report went somewhere Doug cannot see,
+                            // and a silent nothing here reads as "the trace found nothing".
+                            None => log(
+                                LogLevel::Info,
+                                "stderr could not be captured, so the NaN trace went to the \
                              terminal rather than this log"
-                                .to_owned(),
-                        ),
+                                    .to_owned(),
+                            ),
+                        }
+                        drop(capture);
                     }
-                    drop(capture);
+                    drain_traces(&log);
+                    log(LogLevel::Error, format!("simulation failed: {msg}"));
+                    return Err(format!("simulation failed: {msg}"));
                 }
-                drain_traces(&log);
-                log(LogLevel::Error, format!("simulation failed: {msg}"));
-                return Err(format!("simulation failed: {msg}"));
-            }
-        };
+            };
         drain_traces(&log);
         log(
             LogLevel::StageEnd,
@@ -2924,6 +3129,12 @@ impl WorkerState {
         };
         let solver_steps = run.steps;
 
+        if let Some(at) = run.host_stop {
+            log(
+                LogLevel::Info,
+                format!("stopped at t = {at}, before the stop time {t_end}"),
+            );
+        }
         if let Some(stop) = &res.termination {
             log(
                 LogLevel::Info,
@@ -2938,41 +3149,13 @@ impl WorkerState {
             format!("done ({:.1}ms total)", t0.elapsed().as_secs_f64() * 1000.0),
         );
 
-        // **Rumoca's own per-variable facts, carried rather than re-derived.** The
-        // metadata is aligned with `names` by position in `SimResult`; it is lifted
-        // into two parallel vectors so `SimData` keeps no borrow and the UI thread
-        // needs no solver type. `source_name()` is the solver's own rendering of a
-        // coordinate — `y`, or `der(y)` for a formal derivative — so HRW invents no
-        // notation for it.
-        let is_state: Vec<bool> = res.variable_meta.iter().map(|m| m.is_state).collect();
-        let state_coordinate: Vec<Option<String>> = res
-            .variable_meta
-            .iter()
-            .map(|m| m.state_coordinate.as_ref().map(|c| c.source_name()))
-            .collect();
-
-        Ok(SimData {
-            times: res.times,
-            names: res.names,
-            data: res.data,
-            n_states: res.n_states,
-            is_state,
-            state_coordinate,
-            has_discontinuities,
-            solver_steps: solver_steps_from_integrator(solver_steps.as_deref()),
-            t_end,
-            tolerance: tolerance_override,
-            termination: res.termination,
-            trace_roles,
-            events: run
-                .events
-                .map(|events| events.iter().map(SimEvent::from).collect()),
-            unit_sources: if prepared_as_shown {
-                self.unit_sources(&uri, &source, opened_file)
-            } else {
-                Vec::new()
-            },
-        })
+        let events = run
+            .events
+            .map(|events| events.iter().map(SimEvent::from).collect());
+        let end = run
+            .host_stop
+            .map_or(RunEnd::Whole, |at| RunEnd::Stopped { at });
+        Ok(settings.data(res, solver_steps.as_deref(), trace_roles, events, end))
     }
 
     /// Extract a class from the resolved tree by qualified name for navigation.

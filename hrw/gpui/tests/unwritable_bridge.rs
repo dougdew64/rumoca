@@ -127,6 +127,7 @@ fn every_write_to_the_bridge_that_fails_is_said() {
     assert!(said.contains("The stages were not written"), "{said}");
 
     // A finished run is written for Claude too.
+    click(cx, "tab:Simulation");
     click(cx, "button:run");
     let path = file.clone();
     view.update(cx, |w, cx| {

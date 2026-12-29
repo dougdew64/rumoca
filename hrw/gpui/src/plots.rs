@@ -455,7 +455,7 @@ impl Plots {
     }
 
     /// **A run still going has more samples**: a co-simulation's passes arrive in
-    /// batches (`hrw::cosim`). Take the newer run's samples, keeping what the reader chose
+    /// batches (`hrw::cosim`), a batch run's samples as `SimulatedSoFar`. Take the newer run's samples, keeping what the reader chose
     /// (the curves shown, the browser, its filter, a zoom), and follow the run's growing
     /// end unless the reader zoomed in. `false` when the newer run's variables differ,
     /// so the caller makes new plots instead.
@@ -480,6 +480,11 @@ impl Plots {
         self.axis_names = newer.axis_names;
         self.no_diagnostics = newer.no_diagnostics;
         self.events = newer.events;
+        // What is said about the run, and which variables have changed in it so far.
+        self.warning = newer.warning;
+        self.termination = newer.termination;
+        self.marks = newer.marks;
+        self.start_here = newer.start_here;
         self.full_x = newer.full_x;
         if following_the_run {
             self.x = self.full_x;

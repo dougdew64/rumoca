@@ -613,17 +613,10 @@ impl HrwWindow {
             }
             self.build_page(job, cx);
         }
-        if let (true, Run::Done(run)) = (was_running, &self.session.run) {
-            let followed = self.followed_names();
-            let plots = Plots::new(run);
-            self.set_plots(plots, cx);
-            if let Some(plots) = &self.plots {
-                plots.update(cx, |plots, cx| plots.follow(followed, cx));
-            }
-        }
-        if self.session.cosim_updated {
-            self.session.cosim_updated = false;
-            self.show_cosimulation(cx);
+        let ended = was_running && self.session.run != Run::Going;
+        let batch_news = std::mem::take(&mut self.session.so_far_updated) || ended;
+        if std::mem::take(&mut self.session.cosim_updated) || batch_news {
+            self.show_run(cx);
         }
         if was_running && self.session.run != Run::Going {
             let ran = self.session.ran.clone();
@@ -935,6 +928,24 @@ impl HrwWindow {
         self.select(tab, cx);
     }
 
+    /// Stop the batch run going. A report or a walk that waited for the run is not made:
+    /// there will be no result to make it from.
+    pub fn stop_simulation(&mut self, cx: &mut Context<Self>) {
+        self.session.stop_simulation();
+        self.export_after_run = false;
+        self.write_walk_after_run = false;
+        cx.notify();
+    }
+
+    /// F5: start whichever run the thing on screen has, a scenario's or a model's.
+    fn start_run(&mut self, cx: &mut Context<Self>) {
+        if self.session.scenario.is_some() {
+            self.cosimulate(cx);
+        } else {
+            self.simulate(cx);
+        }
+    }
+
     pub fn simulate(&mut self, cx: &mut Context<Self>) {
         if self.session.can_simulate() {
             self.session.simulate();
@@ -1049,17 +1060,20 @@ impl HrwWindow {
     /// The co-simulation's passes or its end arrived: grow the plots it is drawn in, or
     /// make them once it has its first pass. Their curves, browser and zoom are kept as
     /// passes arrive (`Plots::grow`).
-    fn show_cosimulation(&mut self, cx: &mut Context<Self>) {
-        let Run::Done(run) = &self.session.run else {
+    fn show_run(&mut self, cx: &mut Context<Self>) {
+        let Some(run) = self.session.run_shown().cloned() else {
             return;
         };
-        let run = run.clone();
         if let Some(plots) = &self.plots
             && plots.update(cx, |plots, cx| plots.grow(&run, cx))
         {
             return;
         }
         self.set_plots(Plots::new(&run), cx);
+        let followed = self.followed_names();
+        if let Some(plots) = &self.plots {
+            plots.update(cx, |plots, cx| plots.follow(followed, cx));
+        }
     }
 
     /// Show another run's plots. A place pointed at on the last run's is not on this one's.
@@ -1302,7 +1316,7 @@ impl Render for HrwWindow {
             .on_action(cx.listener(|this, _: &FindNext, _, cx| this.step_find(true, cx)))
             .on_action(cx.listener(|this, _: &FindPrevious, _, cx| this.step_find(false, cx)))
             .on_action(cx.listener(|this, _: &Reload, _, cx| this.reload(cx)))
-            .on_action(cx.listener(|this, _: &Simulate, _, cx| this.simulate(cx)))
+            .on_action(cx.listener(|this, _: &Simulate, _, cx| this.start_run(cx)))
             .on_action(cx.listener(|this, _: &ToggleChat, _, cx| this.toggle_chat_column(cx)))
             .on_action(cx.listener(|this, _: &ToggleWalk, _, cx| this.toggle_walk_column(cx)))
             .on_action(cx.listener(|this, _: &Larger, _, cx| this.change_scale(Some(0.05), cx)))

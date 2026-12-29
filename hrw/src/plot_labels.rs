@@ -67,10 +67,42 @@ pub struct StepRow {
 /// When no step covers the cursor, `index` is `None` and the cursor position is reported instead —
 /// still at full precision, because a cursor reading of `0.000` is the defect this module exists
 /// to fix.
+#[cfg(test)]
 pub(crate) fn solver_step_label(
     steps: &[StepRow],
     index: Option<usize>,
     cursor: (f64, f64),
+) -> String {
+    let restart = index.and_then(|i| restarted_inside(steps, i));
+    step_label(steps, index, cursor, restart)
+}
+
+/// Every step's hover label, in one pass. Asking step by step searches all the
+/// later steps each time, which froze the window on a run of 100,000 steps (2026-12-29).
+pub(crate) fn solver_step_labels(steps: &[StepRow]) -> Vec<String> {
+    // The earliest start among the steps after each one: a step nothing later starts
+    // before is one integration never went back into, and needs no search.
+    let mut earliest_after = vec![f64::INFINITY; steps.len()];
+    for i in (1..steps.len()).rev() {
+        earliest_after[i - 1] = earliest_after[i].min(steps[i].start);
+    }
+    steps
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let restart = (earliest_after[i] < s.t - restart_tolerance(s.t))
+                .then(|| restarted_inside(steps, i))
+                .flatten();
+            step_label(steps, Some(i), (s.t, s.h), restart)
+        })
+        .collect()
+}
+
+fn step_label(
+    steps: &[StepRow],
+    index: Option<usize>,
+    cursor: (f64, f64),
+    restart: Option<f64>,
 ) -> String {
     match index.and_then(|i| steps.get(i).map(|s| (i, s))) {
         Some((i, s)) => {
@@ -105,7 +137,7 @@ pub(crate) fn solver_step_label(
             // **Say when the solver went back over this step.** A later step that starts
             // before this one ended means integration restarted inside it — at a state event,
             // whose crossing is only found after a step has gone past it.
-            if let Some(restart) = restarted_inside(steps, i) {
+            if let Some(restart) = restart {
                 label.push_str(&format!(
                     "\nintegration restarted inside this step, at t = {restart:.6}"
                 ));
@@ -375,6 +407,33 @@ mod tests {
             row(0.45152364, 0.45156161, 1),
             row(0.45156161, 0.45159957, 2),
         ]
+    }
+
+    /// **The labels made in one pass are the ones made step by step**, restarts included:
+    /// one inside a step just before, and one inside two at once.
+    #[test]
+    fn every_steps_label_is_its_own() {
+        let step = |start: f64, t: f64| StepRow {
+            start,
+            t,
+            h: t - start,
+            order: 1,
+        };
+        let rows = [
+            step(0.0, 0.5),
+            step(0.5, 1.0),
+            step(0.75, 1.5),
+            step(1.5, 2.0),
+            step(2.0, 2.5),
+            step(1.75, 3.0),
+        ];
+        let labels = solver_step_labels(&rows);
+        let one_by_one: Vec<String> = (0..rows.len())
+            .map(|i| solver_step_label(&rows, Some(i), (0.0, 0.0)))
+            .collect();
+        assert_eq!(labels, one_by_one);
+        let restarted = labels.iter().filter(|l| l.contains("restarted")).count();
+        assert_eq!(restarted, 3);
     }
 
     /// **The defect, pinned: a step of `1e-4` must not render as `0.000`.**

@@ -619,7 +619,7 @@ impl HrwWindow {
                     walking.recording_shown = true;
                 }
                 self.session.cosim_updated = false;
-                self.show_cosimulation(cx);
+                self.show_run(cx);
                 None
             }
             Err(problem) => Some(problem),
@@ -649,7 +649,10 @@ impl HrwWindow {
         // The stop time the run reached, which a written walk's job records; what was asked
         // of it when it did not succeed.
         let ran_to = self.session.ran.as_ref().and_then(|r| match &r.result {
-            Ok(run) => Some(run.t_end),
+            Ok(run) => Some(match run.end {
+                hrw::worker::RunEnd::Stopped { at } => at,
+                _ => run.t_end,
+            }),
             Err(_) => r.settings.map(|s| s.0),
         });
         let suits = simulation

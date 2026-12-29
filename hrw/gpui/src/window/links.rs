@@ -169,7 +169,7 @@ impl HrwWindow {
         let Some(plots) = self.plots.clone() else {
             self.notice = Some(
                 "nothing was plotted \u{2014} there is no run on screen. Run the model first \
-                 (\u{25b6}, or hrw://simulate)."
+                 (Start simulation, or hrw://simulate)."
                     .to_owned(),
             );
             return;

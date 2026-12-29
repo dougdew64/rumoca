@@ -19,7 +19,7 @@
 //! worded in Rust (`simulation_view::markers_json`, `compile_report::CheckedMoment::detail`).
 //!
 //! What the window has that the page does not is live: the stop-time slider, the
-//! tolerance menu and ▶ start runs; the page states what its run used.
+//! tolerance menu and *Start simulation* start runs; the page states what its run used.
 
 /// Styles for the tab.
 pub const PLOT_CSS: &str = r#"

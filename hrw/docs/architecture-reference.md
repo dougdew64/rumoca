@@ -321,7 +321,8 @@ inspector's fields (`gpui/src/tree_view.rs`).
 
 One tab per stage of `StageKind::COMPILATION`, plus Source, Log and Simulation, coloured by the stage's
 outcome (`theme::outcome`): red for `Failed`, amber for `Flagged`, green for a stage that
-produced a value. The `▶` button runs a simulation without switching the viewed tab.
+produced a value. A run is started and stopped on
+the Simulation tab, *Start simulation* or *Start co-simulation* and *Stop*, or started by F5.
 
 *History: until 2026-12-11 this section described the egui window — `app.rs`'s `App` struct
 and its generated field-group table, egui's immediate mode, `egui_commonmark` link hooks and
@@ -761,7 +762,7 @@ constants in `hrw/src` that the page and the window both call. The Simulation ta
 same colours, labels and sentences. `hrw --report` simulates on the compile's thread right after the
 compile (`compile_report::simulate_for_report`), so the run integrates the retained
 preparation the stage tabs show; the window's export carries the run on screen, or starts
-one exactly as ▶ does and writes the page when it lands (`export_after_run`,
+one exactly as *Start simulation* does and writes the page when it lands (`export_after_run`,
 `gpui/src/window/export.rs`); a run's
 stop time and tolerance travel on `SimData`. The replays are in (step 4;
 `report_replay.rs`): one player laid out as the window's control row, without the Debug button
@@ -1195,7 +1196,7 @@ HRW depends on these Rumoca crates (all via path deps on `../crates/`):
 | `rumoca-ir-dae` | `Dae` and `DaeView`, reached only through `dae.inspect(…)`; `Equation` types for expression formatting |
 | `rumoca-phase-solve` | `preparation_trace` (transforms, route, selection); `LoweredSolveModel` |
 | `rumoca-ir-solve` | the lowered `SolveProblem`'s typed initialization plan |
-| `rumoca-sim` | `prepare_runtime_observed()` and `simulate_prepared_runtime_observed()` |
+| `rumoca-sim` | `prepare_runtime_observed()` and `simulate_prepared_runtime_watched()` |
 
 **Instrumentation discipline:** any modification to the Rumoca crates must be:
 

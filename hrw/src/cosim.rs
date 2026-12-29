@@ -258,6 +258,7 @@ pub fn sim_data(passes: &[Pass]) -> SimData {
         t_end: passes.last().map_or(0.0, |pass| pass.time),
         tolerance: None,
         termination: None,
+        end: crate::worker::RunEnd::Whole,
         trace_roles: None,
         events: Some(events),
         unit_sources: Vec::new(),

@@ -7493,6 +7493,92 @@ fn stage_kind_all_is_exhaustive() {
     assert_eq!(unique.len(), names.len(), "duplicate stage names in ALL");
 }
 
+/// **A batch run is seen while it goes, and one told to stop keeps what it had** (Doug,
+/// 2026-12-29). Two oscillators run toward t = 1e5, far longer than this test: one plain,
+/// one with an event every second. The second time the run shows itself, the flag is set,
+/// as the window's *Stop* sets it. What was shown, and what the stopped run returns, are
+/// the same rows. The model then runs again to its end, so a stop leaves nothing behind.
+#[test]
+fn a_run_is_seen_as_it_goes_and_a_stopped_one_is_kept() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let dir = std::env::temp_dir().join(format!("hrw-stop-{}", std::process::id()));
+    let plain = "model Swing\n  Real x(start = 1, fixed = true);\n  Real v(start = 0, fixed = true);\n\
+                 equation\n  der(x) = v;\n  der(v) = -x;\nend Swing;\n";
+    let events = "model Swing\n  Real x(start = 1, fixed = true);\n  Real v(start = 0, fixed = true);\n  \
+                  discrete Real n(start = 0, fixed = true);\nequation\n  der(x) = v;\n  der(v) = -x;\n  \
+                  when sample(1, 1) then\n    n = pre(n) + 1;\n  end when;\nend Swing;\n";
+    for (name, text) in [("plain", plain), ("events", events)] {
+        // A folder each: Rumoca reads a model's neighbours, and both declare `Swing`.
+        let folder = dir.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("Swing.mo");
+        std::fs::write(&path, text).unwrap();
+        let mut w = WorkerState::new();
+        let mut run = |t_end: f64, stop: &Arc<AtomicBool>, emit: &dyn Fn(FromWorker)| {
+            let asked = ToWorker::Simulate {
+                path: path.clone(),
+                model: "Swing".to_owned(),
+                t_end,
+                tolerance: None,
+                is_library: false,
+                stop: Arc::clone(stop),
+            };
+            match w.handle(asked, &|m: FromWorker| emit(m)) {
+                Some(FromWorker::Simulated { result, .. }) => result,
+                _ => panic!("a run answers with its result"),
+            }
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        let shown = std::sync::Mutex::new(Vec::new());
+        let result = run(1e5, &stop, &|m| {
+            if let FromWorker::SimulatedSoFar { data, .. } = m {
+                let mut shown = shown.lock().unwrap();
+                shown.push(data);
+                if shown.len() == 2 {
+                    stop.store(true, Ordering::Relaxed);
+                }
+            }
+        });
+        let stopped = result.unwrap_or_else(|why| panic!("{name}: {why}"));
+        let RunEnd::Stopped { at } = stopped.end else {
+            panic!("{name}: it says {:?}", stopped.end);
+        };
+        let rows = stopped.times.len();
+        assert!(at < 1e5 && stopped.times[rows - 1] <= at, "{name}: {at}");
+        assert_eq!(stopped.to_bridge_json(1e5)["stopped_at"], at, "{name}");
+        assert_eq!(stopped.trace_roles.as_ref().map(Vec::len), Some(rows));
+        assert!(!stopped.solver_steps.is_empty(), "{name}: with its steps");
+        assert_eq!(
+            stopped.events.as_ref().is_some_and(|e| !e.is_empty()),
+            name == "events",
+            "{name}: with its events"
+        );
+        let shown = shown.into_inner().unwrap();
+        assert_eq!(shown.len(), 2, "{name}: stopped soon after it was told");
+        for so_far in &shown {
+            let RunEnd::Going { steps: taken } = so_far.end else {
+                panic!("{name}: it says {:?}", so_far.end);
+            };
+            // The last row shown may since have been replaced by an event's settled one.
+            let kept = so_far.times.len() - 1;
+            assert!(kept > 0 && kept < rows, "{name}: {kept} of {rows}");
+            assert_eq!(so_far.names, stopped.names);
+            assert_eq!(so_far.times[..kept], stopped.times[..kept], "{name}");
+            for (so_far, stopped) in so_far.data.iter().zip(&stopped.data) {
+                assert_eq!(so_far[..kept], stopped[..kept], "{name}");
+            }
+            let steps = so_far.solver_steps.len();
+            assert!(steps == taken || taken > STEPS_WHILE_GOING && steps == 0);
+            assert!(taken > 0 && taken <= stopped.solver_steps.len(), "{name}");
+        }
+
+        let whole = run(2.0, &Arc::new(AtomicBool::new(false)), &|_| {});
+        let end = whole.expect("it runs again").times.last().copied();
+        assert_eq!(end, Some(2.0), "{name}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn simulate_nonexistent_file_reports_error() {
     let mut w = WorkerState::new();
@@ -8192,7 +8278,8 @@ fn is_terminal(msg: &FromWorker) -> bool {
         | FromWorker::CoSimEnded { .. } => true,
         FromWorker::Log(_)
         | FromWorker::CompileProgress { .. }
-        | FromWorker::CoSimPasses { .. } => false,
+        | FromWorker::CoSimPasses { .. }
+        | FromWorker::SimulatedSoFar { .. } => false,
     }
 }
 
@@ -8259,6 +8346,7 @@ fn every_request_the_worker_answers_produces_exactly_one_response() {
                 t_end: 0.1,
                 tolerance: None,
                 is_library: false,
+                stop: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             },
         ),
         ("SetTracing", ToWorker::SetTracing(false)),
@@ -9610,6 +9698,7 @@ fn a_simulation_that_succeeded_still_reports_its_non_finite_values() {
         t_end: 1.0,
         tolerance: None,
         termination: None,
+        end: crate::worker::RunEnd::Whole,
         trace_roles: None,
         unit_sources: Vec::new(),
         events: None,
@@ -9669,6 +9758,7 @@ fn a_reconstructed_algebraic_is_not_reported_as_a_state() {
         t_end: 1.0,
         tolerance: None,
         termination: None,
+        end: crate::worker::RunEnd::Whole,
         trace_roles: None,
         unit_sources: Vec::new(),
         events: None,
@@ -9753,6 +9843,7 @@ fn the_simulation_summary_distinguishes_a_flat_trajectory_from_a_moving_one() {
         t_end: 1.0,
         tolerance: None,
         termination: None,
+        end: crate::worker::RunEnd::Whole,
         trace_roles: None,
         unit_sources: Vec::new(),
         events: None,
@@ -10880,7 +10971,7 @@ fn no_tab_is_built_from_a_phase_hrw_runs_itself() {
         ),
         (
             "src/worker.rs",
-            "rumoca_sim::simulate_prepared_runtime_observed(",
+            "rumoca_sim::simulate_prepared_runtime_watched(",
             "the run itself",
         ),
         (

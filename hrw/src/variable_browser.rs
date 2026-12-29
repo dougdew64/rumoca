@@ -431,6 +431,7 @@ mod tests {
             t_end: 1.0,
             tolerance: None,
             termination: None,
+            end: crate::worker::RunEnd::Whole,
             trace_roles: None,
             unit_sources: Vec::new(),
             events: None,

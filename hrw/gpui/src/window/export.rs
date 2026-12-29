@@ -45,6 +45,7 @@ impl HrwWindow {
             let mut unwritten = None;
             if self.session.run != Run::Going {
                 self.session.simulate();
+                self.plots = None;
                 unwritten = self.write_run(None);
             }
             self.export_after_run = true;

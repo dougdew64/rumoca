@@ -8609,3 +8609,16 @@ increase?'"* (`ideas.md` #90.)
 - **2026-12-29: the Simulation tab warns when no controller can reach the scenario**, naming the
   sections it lacks (`cosim::missing_for_controller`, Rumoca's own `has_fb` test). A warning, not a
   refusal: a plant driven by the scenario's own inputs is a run Rumoca supports.
+- **2026-12-29: a batch run is started and stopped as a co-simulation is** (Doug found the two
+  inconsistent): *Start simulation* and *Stop* in the Simulation tab's row, and no ▶ beside the tab; F5
+  starts either kind. Stop is real: Rumoca's `HostStopGuard` ends the integration at its next budget
+  check.
+- **2026-12-29: a batch run is drawn while it goes, and a stopped one is kept** (Doug: he stops a
+  run because of something he saw early in it). Rumoca already held the rows and dropped them, and
+  showed them to nobody before the end; now an installed observer is lent the trace so far
+  (`MeStepObserver::observe_trace`) and a host's stop returns the run up to there, to a caller that is
+  told so (`RunObservation::host_stop`). In HRW the run stays *going* until all of it is in, so
+  reports and walks still wait for the whole run; a stopped run says so first wherever it is
+  described (`RunEnd`), and a walk is never written about one. Past 20,000 solver steps a run going
+  shows its curves without its steps, so the window stays free to press *Stop*. Found on the way: the
+  steps' hover labels were made in time quadratic in the steps, 22 s for 100,000; now one pass.

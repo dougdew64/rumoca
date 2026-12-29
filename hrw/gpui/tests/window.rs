@@ -16,7 +16,9 @@ use gpui_renderer_wgpu::CosmicTextSystem;
 use hrw::compile_report::CheckedStop;
 use hrw::compiled::Compiled;
 use hrw::links::FloatingWindow;
-use hrw::worker::{Answer, DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, StageKind};
+use hrw::worker::{
+    Answer, DEFAULT_SIM_T_END, FromWorker, LogEntry, LogLevel, RunEnd, SimData, StageKind,
+};
 use hrw_gpui::frame::MARGIN;
 use hrw_gpui::plots::BrowseRow;
 use hrw_gpui::selection::Selection;
@@ -138,9 +140,15 @@ fn open(view: &Entity<HrwWindow>, model: &str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-/// Press ▶ and hear the run.
-fn run(view: &Entity<HrwWindow>, model: &'static str, cx: &mut VisualTestContext) {
+/// Press *Start simulation*, on the Simulation tab.
+fn start_simulation(cx: &mut VisualTestContext) {
+    click(cx, "tab:Simulation");
     click(cx, "button:run");
+}
+
+/// Press *Start simulation* and hear the run.
+fn run(view: &Entity<HrwWindow>, model: &'static str, cx: &mut VisualTestContext) {
+    start_simulation(cx);
     assert!(view.read_with(cx, |w, _| w.session.run == Run::Going));
     inside(cx, "right", "simulating", "a run in progress is announced");
     let file = test_model(model);
@@ -249,8 +257,7 @@ fn check_panels(cx: &mut VisualTestContext, expected: f32, when: &str) {
         .into_iter()
         .chain(StageKind::COMPILATION.iter().map(|k| k.name()))
         .chain(["Simulation"])
-        .map(|name| format!("tab:{name}"))
-        .chain(["button:run".to_owned()]);
+        .map(|name| format!("tab:{name}"));
     for name in names {
         inside(cx, "right", &name, when);
         lowest = lowest.max(f(bounds(cx, &name).bottom()));
@@ -677,7 +684,7 @@ fn a_failed_compile_says_where_and_why() {
     click(cx, "errors-title");
     assert!(find(cx, "errors-body").is_none());
     click(cx, "errors-title");
-    click(cx, "button:run");
+    start_simulation(cx);
     assert!(view.read_with(cx, |w, _| w.session.run == Run::None));
 }
 
@@ -3050,7 +3057,7 @@ fn the_run_is_published_while_it_is_current() {
     run(&view, "BouncingBall", cx);
     let run = bridge_file("stages/simulation.json");
     assert!(run.to_string().contains("\"h\""), "{run:.300}");
-    click(cx, "button:run");
+    start_simulation(cx);
     assert!(!file.exists(), "a new run is going");
     view.update(cx, |w, cx| {
         let result = Err("stopped".to_owned());
@@ -3130,17 +3137,146 @@ fn going_to_a_line_keeps_the_left_edge() {
     assert_eq!(bounds(cx, &format!("line-number:{last}")).left(), before);
 }
 
-/// ▶ is after the Simulation tab, which stays where it is when a run starts.
+/// **A batch run is started and stopped where a co-simulation is** (Doug, 2026-12-29): by
+/// buttons in the Simulation tab's row, not by one beside the tab. *Stop* is offered only
+/// while a run goes. A stopped run keeps what it had and says it was stopped, a report that
+/// waited for it is not written, and the model can be run again.
 #[test]
-fn the_run_button_follows_its_tab() {
+fn a_batch_run_is_started_and_stopped_on_its_tab() {
     let mut app = app(92);
     let (view, cx) = window(&mut app);
     resize(cx, 1600.0, 900.0);
     open(&view, "BouncingBall", cx);
-    let tab = bounds(cx, "tab:Simulation");
-    assert!(bounds(cx, "button:run").left() >= tab.right());
+    assert!(find(cx, "button:run").is_none(), "not in the tab row");
+    click(cx, "tab:Simulation");
+    inside(
+        cx,
+        "run-controls",
+        "button:run",
+        "beside the run's settings",
+    );
+    inside(cx, "run-controls", "button:run-stop", "beside the start");
+    view.read_with(cx, |w, _| assert!(!w.session.can_stop_simulation()));
+
     click(cx, "button:run");
-    assert_eq!(bounds(cx, "tab:Simulation"), tab);
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.session.run, Run::Going);
+        assert!(w.session.can_stop_simulation());
+    });
+    view.update(cx, |w, cx| w.export_report(cx));
+    click(cx, "button:run-stop");
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.session.run, Run::Going, "until Rumoca answers");
+        assert!(!w.session.can_stop_simulation(), "asked once");
+    });
+    let whole = deep(|| {
+        let file = test_model("BouncingBall");
+        compiled_then_simulated(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
+    })
+    .expect("it runs");
+    let stopped = FromWorker::Simulated {
+        path: test_model("BouncingBall"),
+        result: Ok(up_to(&whole, 100, RunEnd::Stopped { at: 0.5 })),
+    };
+    view.update(cx, |w, cx| w.hear_last(stopped, cx));
+    cx.run_until_parked();
+    click(cx, "tab:view:Plots");
+    inside(
+        cx,
+        "right",
+        "plot-termination",
+        "it says the run was stopped",
+    );
+    view.read_with(cx, |w, _| {
+        assert!(!w.session.ran_with_current_settings(), "not the whole run");
+        assert!(w.session.can_simulate(), "and can be run again");
+        assert_ne!(
+            w.session.run,
+            Run::Going,
+            "the waiting report started no run"
+        );
+    });
+
+    // Stopped before Rumoca began: told as stopped, not as a failure.
+    click(cx, "button:run");
+    click(cx, "button:run-stop");
+    let nothing = FromWorker::Simulated {
+        path: test_model("BouncingBall"),
+        result: Err(hrw::worker::RUN_STOPPED.to_owned()),
+    };
+    view.update(cx, |w, cx| w.hear_last(nothing, cx));
+    cx.run_until_parked();
+    inside(cx, "right", "run-not-yet", "it says the run was stopped");
+    assert!(find(cx, "run-error").is_none(), "not a failure");
+}
+
+/// The first `rows` samples of a run, ending as `end` says.
+fn up_to(whole: &SimData, rows: usize, end: RunEnd) -> SimData {
+    let mut part = whole.clone();
+    part.times.truncate(rows);
+    for values in &mut part.data {
+        values.truncate(rows);
+    }
+    if let Some(roles) = &mut part.trace_roles {
+        roles.truncate(rows);
+    }
+    let last = part.times.last().copied().unwrap_or_default();
+    part.solver_steps.retain(|step| step.t <= last);
+    if let Some(events) = &mut part.events {
+        events.retain(|event| event.time <= last);
+    }
+    part.end = end;
+    part
+}
+
+/// **A batch run's plots grow while it goes** (Doug, 2026-12-29), as a co-simulation's do:
+/// the run is still going to everything that waits for it, a zoom made meanwhile stays,
+/// and its end completes the same plots.
+#[test]
+fn a_batch_runs_plots_grow_while_it_goes() {
+    let mut app = app(95);
+    let (view, cx) = window(&mut app);
+    resize(cx, 1600.0, 900.0);
+    open(&view, "BouncingBall", cx);
+    start_simulation(cx);
+    let whole = deep(|| {
+        let file = test_model("BouncingBall");
+        compiled_then_simulated(&file, "BouncingBall", DEFAULT_SIM_T_END, Vec::new())
+    })
+    .expect("it runs");
+    let so_far = |rows: usize| FromWorker::SimulatedSoFar {
+        path: test_model("BouncingBall"),
+        data: Box::new(up_to(&whole, rows, RunEnd::Going { steps: 0 })),
+        held: Default::default(),
+    };
+    view.update(cx, |w, cx| w.hear_last(so_far(50), cx));
+    cx.run_until_parked();
+    click(cx, "tab:view:Plots");
+    inside(cx, "run-controls", "run-reached", "how far it has got");
+    let plots = view.read_with(cx, |w, _| {
+        assert_eq!(w.session.run, Run::Going, "until all of it is here");
+        assert!(w.session.ran.is_none() && w.session.can_stop_simulation());
+        w.plots().expect("plots of the run so far")
+    });
+    let window = |cx: &mut VisualTestContext| plots.read_with(cx, |p, _| p.on_screen().1);
+    let first = window(cx);
+    view.update(cx, |w, cx| w.hear_last(so_far(100), cx));
+    cx.run_until_parked();
+    assert!(window(cx).1 > first.1, "the plot follows the run's end");
+
+    let end = FromWorker::Simulated {
+        path: test_model("BouncingBall"),
+        result: Ok(whole.clone()),
+    };
+    view.update(cx, |w, cx| w.hear_last(end, cx));
+    cx.run_until_parked();
+    assert_eq!(window(cx).0, first.0);
+    assert!(window(cx).1 >= DEFAULT_SIM_T_END, "to the end");
+    assert!(find(cx, "run-reached").is_none());
+    view.read_with(cx, |w, _| {
+        assert_eq!(w.plots(), Some(plots.clone()), "the same plots, grown");
+        assert!(w.session.so_far.is_none() && w.session.ran.is_some());
+    });
 }
 
 /// A stage that reported a problem the compiler went on from is not the one it stopped at,
@@ -3364,7 +3500,7 @@ fn a_terminated_run_says_so_above_its_plots() {
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
     open(&view, "BouncingBall", cx);
-    click(cx, "button:run");
+    start_simulation(cx);
     let file = test_model("BouncingBall");
     let path = file.clone();
     let result =
@@ -3432,7 +3568,7 @@ fn a_failed_run_says_why() {
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
     open(&view, "BouncingBall", cx);
-    click(cx, "button:run");
+    start_simulation(cx);
     let path = test_model("BouncingBall");
     view.update(cx, |w, cx| {
         let result = Err("the solver gave up".to_owned());
@@ -4022,7 +4158,7 @@ fn curves_are_chosen_from_a_browser_in_the_models_structure() {
     view.update(cx, |w, cx| w.open(Asked::File(path.clone()), cx));
     view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
-    click(cx, "button:run");
+    start_simulation(cx);
     let result = {
         let file = path.clone();
         deep(move || compiled_then_simulated(&file, "Tanks", 1.0, Vec::new()))
@@ -4137,7 +4273,7 @@ fn a_right_click_on_a_name_offers_follow_and_add_to_plot() {
     view.update(cx, |w, cx| w.open(Asked::File(file.clone()), cx));
     view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
-    click(cx, "button:run");
+    start_simulation(cx);
     let result = {
         let file = file.clone();
         deep(move || compiled_then_simulated(&file, "Tanks", 1.0, Vec::new()))
@@ -4279,7 +4415,7 @@ fn a_click_in_the_source_follows_every_instance() {
     view.update(cx, |w, cx| w.open(Asked::File(file.clone()), cx));
     view.update(cx, |w, cx| w.hear_last(answer, cx));
     cx.run_until_parked();
-    click(cx, "button:run");
+    start_simulation(cx);
     let result = {
         let file = file.clone();
         deep(move || compiled_then_simulated(&file, "Tanks", 1.0, Vec::new()))
@@ -4874,7 +5010,7 @@ fn the_compiler_thread_answers_the_window() {
             w.status()
         );
     });
-    click(cx, "button:run");
+    start_simulation(cx);
     wait(cx, "the run", |w| matches!(w.session.run, Run::Done(_)));
     view.read_with(cx, |w, _| {
         let Run::Done(run) = &w.session.run else {
@@ -4929,7 +5065,7 @@ fn a_run_of_the_compile_before_is_dropped() {
     let (view, cx) = window(&mut app);
     resize(cx, 1280.0, 900.0);
     open(&view, "BouncingBall", cx);
-    click(cx, "button:run");
+    start_simulation(cx);
     assert!(view.read_with(cx, |w, _| w.session.run == Run::Going));
     cx.simulate_keystrokes("ctrl-r");
     cx.run_until_parked();
@@ -5764,7 +5900,8 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
     view.read_with(cx, |w, _| {
         assert_eq!(w.session.pacing, SimPacingMode::AsFastAsPossible)
     });
-    click(cx, "button:cosimulate");
+    // F5 starts a scenario's co-simulation, as it starts a model's run.
+    cx.simulate_keystrokes("f5");
     view.read_with(cx, |w, _| assert!(w.session.cosim_running()));
     inside(
         cx,
@@ -6242,7 +6379,7 @@ fn a_place_on_a_plot_is_pointed_at() {
     resize(cx, 1500.0, 950.0);
     open(&view, "BouncingBall", cx);
     let run = |cx: &mut VisualTestContext| {
-        click(cx, "button:run");
+        start_simulation(cx);
         let path = test_model("BouncingBall");
         let result = {
             let file = path.clone();

@@ -6,17 +6,17 @@
 //! report in `crate::report_plot`, the GPUI window in `gpui/src/plots.rs`. The sentences
 //! either surface shows — the non-finite warning, the no-diagnostics note, the hover
 //! labels — are here or in `crate::plot_labels`. What differs is what is live: the
-//! window's stop-time slider, tolerance menu and ▶ start runs, and the report, which
+//! window's stop-time slider, tolerance menu and *Start simulation* start runs, and the report, which
 //! starts nothing, states the settings its run used.
 //!
 //! **The report's run is a real one.** `hrw --report` compiles and then simulates on the
 //! same thread, so the run integrates the preparation the stage tabs show (the retained
 //! runtime, `worker::simulate`); live HRW's export uses the run on screen, or starts one
-//! exactly as ▶ does and writes the page when it lands.
+//! exactly as *Start simulation* does and writes the page when it lands.
 
 use serde_json::{Value, json};
 
-use crate::worker::SimData;
+use crate::worker::{RunEnd, SimData};
 
 /// A simulation as a report carries it: the run's result and the settings it ran with.
 #[derive(Clone)]
@@ -49,6 +49,18 @@ pub(crate) const NO_DIAGNOSTICS: &str = "This run used a backend that reports no
      record. Rumoca reports step size and BDF order for the BDF/diffsol integrator; the \
      RK-like run's steps pass through the same Model Exchange session, but Rumoca's entry \
      for that run does not report them. The trajectory above is unaffected.";
+
+/// Why no solver steps are shown: the backend reports none, or a run still going has taken
+/// too many to draw at every update (`worker::RunEnd::Going`).
+fn no_steps_note(data: &SimData) -> String {
+    match data.end {
+        RunEnd::Going { steps } if steps > 0 => format!(
+            "The solver has taken {steps} steps so far, too many to draw while the run goes. \
+             They are drawn when it ends."
+        ),
+        _ => NO_DIAGNOSTICS.to_owned(),
+    }
+}
 
 /// The Simulation tab's plots tab, beside its Summary, on both surfaces.
 pub(crate) const PLOTS_LABEL: &str = "Plots";
@@ -117,6 +129,19 @@ pub(crate) fn termination_sentence(data: &SimData) -> Option<String> {
         "The model called terminate() at t = {}, before the stop time {}, so the run ends \
          there: \u{201c}{}\u{201d}",
         stop.time, data.t_end, stop.message
+    ))
+}
+
+/// **A run the reader stopped, said where the plots are**: the time it had reached and
+/// the stop time it was given. `None` for a whole run, and for one still going.
+pub(crate) fn stopped_sentence(data: &SimData) -> Option<String> {
+    let RunEnd::Stopped { at } = data.end else {
+        return None;
+    };
+    Some(format!(
+        "Stopped at t = {} of {}: this is the run up to there.",
+        crate::compile_report::six_figures(at),
+        data.t_end
     ))
 }
 
@@ -450,14 +475,19 @@ pub(crate) fn summary_lines_with_roots(
 fn summary_core(data: &SimData) -> Vec<String> {
     let states = data.is_state.iter().filter(|s| **s).count();
     let t_last = data.times.last().copied().unwrap_or_default();
-    let mut out = vec![format!(
-        "The run integrated to t = {t_last} (stop time {}): {} samples of {} variables, {} of \
+    let mut out: Vec<String> = stopped_sentence(data).into_iter().collect();
+    let did = match data.end {
+        RunEnd::Going { .. } => "is going, and has reached",
+        RunEnd::Whole | RunEnd::Stopped { .. } => "integrated to",
+    };
+    out.push(format!(
+        "The run {did} t = {t_last} (stop time {}): {} samples of {} variables, {} of \
          them states.",
         data.t_end,
         data.times.len(),
         data.names.len(),
         states,
-    )];
+    ));
     out.extend(termination_sentence(data));
     let named: Vec<&str> = data
         .names
@@ -471,7 +501,7 @@ fn summary_core(data: &SimData) -> Vec<String> {
     }
     let steps = &data.solver_steps;
     if steps.is_empty() {
-        out.push(NO_DIAGNOSTICS.to_owned());
+        out.push(no_steps_note(data));
         return out;
     }
     let (h_lo, h_hi) = steps
@@ -513,12 +543,13 @@ fn finite(v: f64) -> Value {
 /// **The Simulation tab's data for the report.** `not_run` is why there is no run, when
 /// there is none (the compile stopped before solve lowering, say).
 ///
-/// - `settings`, `error`, `non_finite`, `termination`: sentences, as above.
+/// - `settings`, `error`, `non_finite`, `termination` (the model's `terminate()`, or the
+///   reader's stop): sentences, as above.
 /// - `times`, and per series its `name`, its `color` (`colors::series_color`), its
 ///   `values`, and the `segments` it is drawn in (broken only where Rumoca published an
 ///   event's two sides, `worker::event_segments`).
 /// - `x_span`, and `diagnostics`: per step its interval and hover label
-///   (`plot_labels::solver_step_label`), and the drawn runs of step size (on a log axis,
+///   (`plot_labels::solver_step_labels`), and the drawn runs of step size (on a log axis,
 ///   `plot_labels::log_step`) and BDF order (`plot_labels::run_drawings`); or `null` and
 ///   the note, when the backend reported no steps.
 /// - `label`: the trajectory hover's format (`plot_labels::trajectory_label`), as decimal
@@ -582,8 +613,9 @@ pub fn to_json_with_facts(
         });
     };
     let settings = match &sim.result {
-        // A terminated run did not simulate to its stop time, so it is not said to.
-        Ok(data) if data.termination.is_some() => {
+        // A run that ended early, or has not ended, did not simulate to its stop time, so
+        // it is not said to.
+        Ok(data) if data.termination.is_some() || data.end != RunEnd::Whole => {
             Some(failed_settings_sentence(data.t_end, data.tolerance))
         }
         Ok(data) => Some(settings_sentence(data.t_end, data.tolerance)),
@@ -625,12 +657,12 @@ pub fn to_json_with_facts(
                 .collect::<Vec<_>>()
         };
         json!({
-            "steps": rows.iter().enumerate().map(|(i, r)| json!({
+            "steps": rows.iter().zip(crate::plot_labels::solver_step_labels(rows)).map(|(r, label)| json!({
                 "start": r.start,
                 "t": r.t,
                 "h": r.h,
                 "order": r.order,
-                "label": crate::plot_labels::solver_step_label(rows, Some(i), (r.t, r.h)),
+                "label": label,
             })).collect::<Vec<_>>(),
             "step_size": runs(&|r| crate::plot_labels::log_step(r.h)),
             "order": runs(&|r| r.order as f64),
@@ -651,7 +683,8 @@ pub fn to_json_with_facts(
         "event_color": crate::colors::EVENT_MARKER.hex(),
         "moment_color": crate::colors::MOMENT_MARKER.hex(),
         "non_finite": non_finite_sentence(data),
-        "termination": termination_sentence(data),
+        // Why the curves end before the stop time, when they do.
+        "termination": stopped_sentence(data).or_else(|| termination_sentence(data)),
         "times": data.times,
         "legend": LEGEND_HEADING,
         // Whether the curves start shown, and what the plot says while none is: the
@@ -663,7 +696,7 @@ pub fn to_json_with_facts(
         "x_span": x_span(data),
         "diagnostics_heading": DIAGNOSTICS_HEADING,
         "diagnostics": diagnostics,
-        "no_diagnostics": NO_DIAGNOSTICS,
+        "no_diagnostics": no_steps_note(data),
         "label": {
             "t_decimals": crate::plot_labels::TRAJECTORY_T_DECIMALS,
             "value_decimals": crate::plot_labels::TRAJECTORY_VALUE_DECIMALS,
@@ -1012,6 +1045,37 @@ mod tests {
         );
     }
 
+    /// **A run the reader stopped says so first, wherever the run is described**, and does
+    /// not claim its stop time; one still going says that.
+    #[test]
+    fn a_stopped_run_says_how_far_it_got() {
+        let mut run = data(Vec::new());
+        run.t_end = 50.0;
+        run.end = RunEnd::Stopped { at: 1.25 };
+        let json = |run: &SimData| {
+            to_json(
+                Some(&ReportSimulation {
+                    result: Ok(run.clone()),
+                    settings: None,
+                }),
+                None,
+            )
+        };
+        let said = "Stopped at t = 1.25 of 50: this is the run up to there.";
+        let j = json(&run);
+        assert_eq!(j["summary"][0], said);
+        assert_eq!(j["termination"], said, "beside the plots too");
+        let asked = |j: &Value| j["settings"].as_str().unwrap().starts_with("Asked to");
+        assert!(asked(&j), "{}", j["settings"]);
+        run.end = RunEnd::Going { steps: 30_000 };
+        let j = json(&run);
+        assert!(asked(&j) && j["termination"].is_null());
+        let first = j["summary"][0].as_str().unwrap();
+        assert!(first.starts_with("The run is going"), "{first}");
+        let note = j["no_diagnostics"].as_str().unwrap();
+        assert!(note.contains("30000 steps so far"), "{note}");
+    }
+
     fn data(steps: Vec<StepRow>) -> SimData {
         SimData {
             times: vec![0.0, 0.5, 1.0],
@@ -1025,6 +1089,7 @@ mod tests {
             t_end: 1.0,
             tolerance: Some(1e-6),
             termination: None,
+            end: crate::worker::RunEnd::Whole,
             trace_roles: None,
             unit_sources: Vec::new(),
             events: None,

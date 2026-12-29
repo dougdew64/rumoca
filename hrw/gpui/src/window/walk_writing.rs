@@ -45,7 +45,12 @@ impl HrwWindow {
             .compiled
             .as_ref()
             .filter(|_| !self.session.compiling)?;
-        let ran = self.session.ran.as_ref().filter(|r| r.result.is_ok())?;
+        let ran = self.session.ran.as_ref().filter(|r| {
+            // A walk is about a whole run: its job is named by the run's stop time.
+            r.result
+                .as_ref()
+                .is_ok_and(|run| run.end == hrw::worker::RunEnd::Whole)
+        })?;
         Some(compiled.walk_job(&self.bridge_folder(), self.session.source_text(), ran))
     }
 
