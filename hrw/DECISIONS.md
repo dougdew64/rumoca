@@ -8640,3 +8640,6 @@ increase?'"* (`ideas.md` #90.)
 - **2026-12-29: a finished reload says so in the status line, and says what changed** (Doug reloaded
   while watching the source and saw nothing happen: only the Log tab showed it). It compares the
   model's text, the scenario's, and what else the compile read.
+- **2026-12-29: `examples/walk_video.rs` draws a co-simulation walk as a video** (Doug, to share):
+  HRW's own window, off screen, joined by `ffmpeg`. Its gliding time axis is the video's alone. The
+  videos themselves stay out of git.
