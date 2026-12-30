@@ -8682,3 +8682,12 @@ increase?'"* (`ideas.md` #90.)
 - **2026-12-30: controller development leads what Doug learns, beside a front-to-back foundational
   study** (his words and what follows from them: `docs/working-with-doug.md`, *Two modes of
   learning*). It ends "Parse only, before any other stage" (2026-12-24).
+- **2026-12-30: a comprehensive tech-debt sweep** (Doug), over the diff since 2026-12-27, with three
+  read-only reviewers. Its defects are in `docs/tech-debt.md`'s ledger. The choices: a location's
+  file is found by its source id among the names the compile recorded, and an excerpt is refused
+  rather than guessed (`bridge::SourceFiles`); DefIds are labelled at every stage, since they are
+  derived from the declaration and agreed at all 1,530 places compared in the committed traces;
+  Rumoca reports accepted steps only when something is integrated, and a live session leaves out
+  the RK-like integrator's as a batch run does; a long co-simulation's drawings are spaced by what
+  the last one cost, never dropped; edits to `hrw/tests/` and `hrw/test-models/` take the full
+  gate, which alone runs them.

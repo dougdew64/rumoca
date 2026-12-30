@@ -611,7 +611,7 @@ impl Fit {
         match self {
             Fit::EditedSince => Some(
                 "Written for an earlier version of this model's source (its own file or another \
-                 file of its compile unit): some statements may no longer hold. Write it again from the walk chooser to get a current one.",
+                 file of its compile unit): some statements may no longer hold. Write it again to get a current one.",
             ),
             _ => None,
         }
@@ -768,6 +768,11 @@ pub fn other_run_warning(written_for: f64, on_screen: f64) -> String {
          t = {written_for} s to see the run it describes."
     )
 }
+
+/// What the window says above a batch run's walk opened on a scenario.
+pub const OTHER_KIND_OF_RUN: &str = "Written about a run of the model alone, and a scenario is \
+     open, whose run is a co-simulation: its numbers are that run's, and its sentences may not \
+     fit it. Open the model itself to see the run it describes.";
 
 /// What writes the walks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1043,11 +1048,12 @@ pub fn live_file(bridge: &Path, walk_file: &Path) -> PathBuf {
 ///
 /// With a [`DRAFT`] in the folder, that is the revised walk: it becomes `walk.json` first,
 /// and is removed once the walk is published, so the window goes back to the published walk.
-/// When anything fails, it stays.
+/// When anything fails, or the draft was edited during the review, it stays.
 pub fn review_and_publish(job: &Job, writer: &Writer, checker: &Path) -> Result<PathBuf, String> {
     let live = job.dir.join(DRAFT);
-    if live.is_file() {
-        std::fs::copy(&live, job.work_walk()).map_err(|e| format!("take up the draft: {e}"))?;
+    let taken_up = std::fs::read(&live).ok();
+    if let Some(taken_up) = &taken_up {
+        std::fs::write(job.work_walk(), taken_up).map_err(|e| format!("take up the draft: {e}"))?;
     }
     check_dir(&job.dir).map_err(|problem| format!("the revised walk does not check: {problem}"))?;
     let draft = job.dir.join("walk.draft.json");
@@ -1058,7 +1064,8 @@ pub fn review_and_publish(job: &Job, writer: &Writer, checker: &Path) -> Result<
     std::fs::write(job.dir.join("done.json"), done.to_string())
         .map_err(|e| format!("write done.json: {e}"))?;
     let published = job.publish()?;
-    if live.is_file() {
+    // A draft edited while the review ran is not what was published: it stays a draft.
+    if taken_up.is_some() && std::fs::read(&live).ok() == taken_up {
         std::fs::remove_file(&live).map_err(|e| format!("remove the published draft: {e}"))?;
     }
     Ok(published)
@@ -1928,6 +1935,22 @@ mod tests {
         review_and_publish(&job, &writer, Path::new("/bin/true")).unwrap();
         assert_eq!(read_walk(&job.walk_file()).unwrap().title, "Drafted");
         assert_eq!(live_file(&bridge, &job.walk_file()), job.walk_file());
+        // A draft edited again while its review runs is still a draft afterwards.
+        std::fs::write(&draft, walk_at("x", "Reviewed")).unwrap();
+        let later = bridge.join("later.sh");
+        std::fs::write(
+            &later,
+            format!(
+                "#!/bin/sh\necho '{}' > '{}'\n",
+                walk_at("x", "Later"),
+                draft.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&later, std::fs::Permissions::from_mode(0o755)).unwrap();
+        review_and_publish(&job, &Writer::Stand(later), Path::new("/bin/true")).unwrap();
+        assert_eq!(read_walk(&job.walk_file()).unwrap().title, "Reviewed");
+        assert_eq!(read_walk(&draft).unwrap().title, "Later");
         let _ = std::fs::remove_dir_all(&bridge);
     }
 

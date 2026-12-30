@@ -18,7 +18,6 @@
       // **HRW's GPUI window** (hrw/gpui, a workspace of its own). Cargo must run IN that
       // folder: its rust-toolchain.toml chooses stable Rust, which GPUI needs, and
       // rustup picks the toolchain by folder. From here it would be Rumoca's nightly.
-      // Debug on a replay view sets the breakpoint; Continue (F5) goes to the next step.
       // Tested on Linux only.
       "type": "lldb",
       "request": "launch",

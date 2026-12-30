@@ -8260,7 +8260,7 @@ fn expects_a_response(msg: &ToWorker) -> bool {
         | ToWorker::OpenDef(_)
         | ToWorker::Simulate { .. }
         | ToWorker::CoSimulate { .. } => true,
-        ToWorker::SetTracing(_) => false,
+        ToWorker::SetTracing(_) | ToWorker::Panic => false,
     }
 }
 
@@ -8516,6 +8516,46 @@ fn a_dead_worker_thread_is_detected_on_the_next_send() {
         "a send to a dead worker must set send_failed; it is the only way the UI \
          ever learns the thread is gone",
     );
+}
+
+/// **A panic loses neither the libraries nor the tracing the reader set**: the fresh state
+/// loads the same roots, and says so. The status line went on naming libraries that the new
+/// session did not have (2026-12-30).
+#[test]
+fn a_panic_does_not_lose_the_libraries() {
+    let root = std::env::temp_dir().join(format!("hrw-panic-library-{}", std::process::id()));
+    let package = root.join("Parts");
+    std::fs::create_dir_all(&package).expect("a library folder");
+    std::fs::write(
+        package.join("package.mo"),
+        "package Parts\n  model Tank\n    Real h(start = 1, fixed = true);\n  equation\n    \
+         der(h) = -h;\n  end Tank;\nend Parts;\n",
+    )
+    .expect("a library");
+    let mut worker = Worker::spawn_waking(|| {});
+    worker.send(ToWorker::SetLibraries(vec![package.clone()]));
+    worker.send(ToWorker::Panic);
+    worker.send(ToWorker::CompileLibraryModel("Parts.Tank".to_owned()));
+    let mut loads = Vec::new();
+    let compiled = loop {
+        let answer = worker
+            .rx
+            .recv_timeout(std::time::Duration::from_secs(60))
+            .expect("the worker answers");
+        match answer.message {
+            FromWorker::Libraries(result) => loads.push((answer.request, result.is_ok())),
+            FromWorker::Compiled { stages, .. } => break stages,
+            _ => {}
+        }
+    };
+    assert_eq!(
+        loads,
+        [(1, true), (2, true)],
+        "loaded again after the panic"
+    );
+    let resolve = compiled.get(StageKind::Resolve);
+    assert!(resolve.value.is_some(), "{:?}", resolve.note);
+    let _ = std::fs::remove_dir_all(&root);
 }
 
 /// **The worker numbers its answers by request, 1 for the first message it receives**,
@@ -11740,6 +11780,37 @@ fn a_scenarios_model_compiles_to_the_same_dae_as_its_file() {
         "non-vacuity: the serialized DAE holds the model"
     );
     assert_eq!(hrw, without_source_map(&run.compiled.dae));
+}
+
+/// **Every answer to a scenario is about its model file, once the scenario names one**: the
+/// window matches answers by it, and one about the scenario was dropped, which left the
+/// window on "Compiling…" for good when the model did not prepare (2026-12-30).
+#[test]
+fn a_refused_scenario_answers_about_its_model_file() {
+    let folder = ScenarioFolder::new("typo", TANK_SCENARIO);
+    let answered = |scenario: &std::path::Path| match compile_scenario(scenario, Vec::new())
+        .expect("no libraries")
+    {
+        FromWorker::Compiled { path, .. } => path,
+        _ => panic!("a compile's answer"),
+    };
+    let expected = crate::cosim::model_file(&folder.scenario()).expect("the scenario names it");
+    assert_eq!(
+        answered(&folder.scenario()),
+        expected,
+        "a model that prepares"
+    );
+    for broken in [
+        TANK_MODEL.replace("sqrt(", "sqroot("),
+        "model Tank".to_owned(),
+    ] {
+        std::fs::write(folder.model(), broken).expect("a typo");
+        assert_eq!(answered(&folder.scenario()), expected);
+    }
+    match panic_reply(&ToWorker::CompileScenario(folder.scenario())) {
+        PanicReply::Compiled(path) => assert_eq!(path, expected),
+        _ => panic!("a compile's answer"),
+    }
 }
 
 /// A scenario HRW cannot observe is refused before anything compiles, with the

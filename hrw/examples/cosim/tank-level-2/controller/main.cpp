@@ -30,7 +30,8 @@
 //   TANK_TIMEOUT_MS   how long to wait for a sensor packet before giving up, once the plant
 //                     has answered (default 1000); 0 waits forever. Use 0 when the plant's
 //                     side may stop at a breakpoint; to this program a paused plant and a
-//                     dead one look the same. VS Code's "Debug tank controller" sets it.
+//                     dead one look the same. VS Code's "Debug co-simulation controller" sets
+//                     it.
 
 // When run in a terminal, the operator's keys act while the loop keeps its period
 // (operator_console.hpp): + and - move the setpoint by 0.1 m, a returns to the schedule,

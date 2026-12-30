@@ -644,6 +644,10 @@ impl HrwWindow {
         let screen = self.screen(cx);
         let capture = Capture {
             opened_file: compiled.as_ref().map(|c| c.path.as_path()),
+            unit: compiled
+                .as_ref()
+                .and_then(|c| c.parse_facts.as_ref())
+                .map_or(&[], |facts| &facts.files),
             model: compiled.as_ref().and_then(|c| c.model.as_deref()),
             stages: compiled.as_ref().map_or(&no_stages, |c| &c.stages),
             def_index: compiled
@@ -698,15 +702,19 @@ impl HrwWindow {
                 let value = &compiled.stages.get(stage).value;
                 !value.as_ref().is_some_and(|v| bridge::node_exists(v, path))
             }
-            // The run it is on belongs to the last compile.
-            (PointKind::Curve { .. }, ..) => true,
+            // The run it is on belongs to the last compile, and so do a class's own tree
+            // and the selected text, which the point carries as they were.
+            (
+                PointKind::Curve { .. } | PointKind::ClassNode { .. } | PointKind::Selection { .. },
+                ..,
+            ) => true,
             _ => false,
         };
         if gone {
             let target = point.target.clone();
             self.asking.pointed_at = None;
             self.notice = Some(format!(
-                "point dropped \u{2014} {target} is not in the recompiled model"
+                "point dropped \u{2014} {target} is from before this compile; point at it again"
             ));
             diagnostics::record_action("point-dropped", target);
             // The file says so too: Claude's prompt hook reads it on every message, and

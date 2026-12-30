@@ -181,6 +181,8 @@ impl HrwWindow {
         }
         let about = self.talk.chat.turn(number).and_then(|t| t.place.as_ref());
         let about = about.and_then(|place| place.model.clone());
+        let asked_text = about.as_ref().and_then(|model| model.text.clone());
+        let text_now = self.session.source_text().map(hrw::chat::text_key);
         let into_a_model =
             hrw::links::parse_hrw_link(target).is_some_and(|link| link.requires_model());
         if let Some(model) = about.filter(|m| into_a_model && !self.is_on_screen(m)) {
@@ -193,6 +195,14 @@ impl HrwWindow {
             return;
         }
         self.follow_link(target, cx);
+        // The lines and nodes the answer named are those of the text it was asked about.
+        if into_a_model && asked_text.is_some() && asked_text != text_now && self.notice.is_none() {
+            self.notice = Some(format!(
+                "This model's source has changed since question {number} was asked, so the link \
+                 may show another line or node than the answer meant."
+            ));
+            cx.notify();
+        }
     }
 
     // ---- Where a question is asked ----

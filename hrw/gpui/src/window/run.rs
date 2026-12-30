@@ -42,6 +42,32 @@ impl HrwWindow {
         }));
     }
 
+    /// Draw the passes that arrived too soon after the last drawing, once it is time
+    /// ([`Session::cosim_wait`]): no answer need follow them.
+    pub(super) fn draw_late_passes(&mut self, cx: &mut Context<Self>) {
+        if !self.session.cosim_behind {
+            self.late_passes = None;
+            return;
+        }
+        if self.late_passes.is_some() {
+            return;
+        }
+        let wait = self.session.cosim_wait();
+        self.late_passes = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(wait).await;
+            // An error means the window has closed.
+            let _ = this.update(cx, |this, cx| {
+                this.late_passes = None;
+                this.session.catch_up_cosim();
+                if std::mem::take(&mut this.session.cosim_updated) {
+                    this.show_run(cx);
+                    this.session.cosim_drawn();
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
     /// What to say of a co-simulation that has made no pass for a while: Rumoca goes on
     /// waiting for a controller that has finished, so only the reader can end the run.
     fn quiet_note(&self) -> Option<String> {

@@ -31,7 +31,7 @@ Claude writes `.hrw-bridge/breakpoint-request.json`:
     {
       "path": "/home/dougdew/dev/rumoca/crates/rumoca-phase-resolve/src/registration.rs",
       "line": 22,
-      "condition": "def_id.0 == 85"
+      "condition": "def_id.0 == 817946241971236748"
     }
   ]
 }
@@ -63,8 +63,8 @@ not rebuilt since. HRW itself no longer reads the file *(since 2026-12-30)*; Cla
 
 ## Notes on triggering / conditions
 
-- **First-hit convenience:** `RotationalInertia` is the first source class registered (DefId 85, right
-  after ~84 builtins), so the registration breakpoints stop on it almost immediately — no condition
+- **First-hit convenience:** `RotationalInertia` is the first source class registered, right after the
+  builtins, so the registration breakpoints stop on it almost immediately — no condition
   needed; check the `name` variable and Continue if it isn't the one you want.
 - **`type_def_id` in a loop:** `contents.rs` resolves every component's type, including MSL ones, so
   that breakpoint hits many times. Continue until the surrounding component/class is the one captured

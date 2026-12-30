@@ -498,10 +498,9 @@ impl HrwWindow {
             return (Vec::new(), (0, None));
         };
         // The run's walk: a batch run's, or the co-simulation's on screen.
-        let this_run = self.walk_job_file_on_screen().or_else(|| {
-            self.cosim_walk_job_on_screen()
-                .map(|(job, _)| job.walk_file())
-        });
+        let this_run = self
+            .walk_job_file_on_screen()
+            .or_else(|| self.cosim_walk_job_on_screen().map(|job| job.walk_file()));
         let written = written_walks(
             &self.bridge_folder(),
             &compiled.name(),
@@ -610,6 +609,16 @@ impl HrwWindow {
         let walking = self.walking.as_ref()?;
         let recording = walking.recording.clone()?;
         if walking.recording_shown || self.session.scenario.is_none() || self.session.compiling {
+            return None;
+        }
+        // Another model's walk is refused below, and its run must not be on this model's
+        // Simulation tab first. The scenario's name does not tell them apart: every one is
+        // `rumoca-scenario.toml`.
+        let model = self.session.compiled.as_ref().and_then(|c| c.model.clone());
+        if let Some(model) = model
+            && let hrw::walk_writer::Fit::OtherModel { .. } =
+                hrw::walk_writer::fit(&walking.file, &model, None, None)
+        {
             return None;
         }
         let shown = recording.and_then(|run| self.session.show_recorded_cosim(run));
@@ -725,6 +734,11 @@ impl HrwWindow {
                 }
                 _ => None,
             };
+            // A scenario's run is its co-simulation, which has no stop time to compare.
+            let other_run = other_run.or_else(|| {
+                (needs_run && wanted.is_some() && self.session.scenario.is_some())
+                    .then(|| hrw::walk_writer::OTHER_KIND_OF_RUN.to_owned())
+            });
             if let Some(other) = other_run {
                 warning = Some(match warning {
                     Some(first) => format!("{first} {other}"),
@@ -754,6 +768,8 @@ impl HrwWindow {
         };
         walking.state = state;
         walking.warning = warning;
+        // An edit refused for what was on screen then is tried again on what is now.
+        walking.draft.try_again();
         walking.moments = moments;
         self.mark_moments(cx);
         let Some(walking) = &mut self.walking else {

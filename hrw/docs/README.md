@@ -55,7 +55,7 @@ on a tab showing 48 equations.
 | Document | Binds |
 |---|---|
 | 👤 [`CHARTER.md`](CHARTER.md) | Purpose, scope, method, and the binding decisions. The most binding document here. |
-| [`fidelity-plan.md`](fidelity-plan.md) | What F1-F9 check, when they run, and the standing boundary against optimising HRW for test scope. |
+| [`fidelity-plan.md`](fidelity-plan.md) | What the checks F2–F7, F9 and F10 check, when they run, and the standing boundary against optimising HRW for test scope. |
 | 👤 [`reports.md`](reports.md) | How the survey, fidelity and oracle reports compose. **Authority for the oracle's admissibility rule** (fidelity green before a mismatch counts). |
 | [`visualizing-rumoca.md`](visualizing-rumoca.md) | **Lessons from building views and animations of Rumoca**, proved first on Flatten: the two kinds (a result, a process), why an animation needs captured steps, and what each build taught. Read before building a view of any phase. |
 | [`upstream-strategy.md`](upstream-strategy.md) | How engaging Rumoca's maintainers serves Doug's education, and the planning rules that follow. |

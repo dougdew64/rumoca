@@ -487,6 +487,7 @@ impl Plots {
         // order plots, their hover labels, and the note shown while there are none.
         self.steps = newer.steps;
         self.axis_names = newer.axis_names;
+        self.name_trajectory_axis();
         self.no_diagnostics = newer.no_diagnostics;
         self.events = newer.events;
         // What is said about the run, and which variables have changed in it so far.
@@ -897,6 +898,11 @@ impl Plots {
         hrw::simulation_view::none_shown_note(self.shown.len(), shown)
     }
 
+    /// The heading above the trajectories, for tests.
+    pub fn trajectory_axis(&self) -> &str {
+        &self.axis_names[0]
+    }
+
     /// Whether the trajectories' axis is logarithmic, for tests.
     pub fn log_scale(&self) -> bool {
         self.log
@@ -934,9 +940,14 @@ impl Plots {
     /// fitted again, since a span in one means nothing in the other.
     pub fn set_log(&mut self, log: bool, cx: &mut Context<Self>) {
         self.log = log;
-        self.axis_names[0] = hrw::simulation_view::trajectory_axis(log).to_owned();
+        self.name_trajectory_axis();
         self.y[Panel::Trajectories as usize] = None;
         cx.notify();
+    }
+
+    /// The trajectories' axis says whether it is logarithmic.
+    fn name_trajectory_axis(&mut self) {
+        self.axis_names[0] = hrw::simulation_view::trajectory_axis(self.log).to_owned();
     }
 
     fn visible(&self, panel: Panel) -> Vec<&Curve> {

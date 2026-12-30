@@ -300,30 +300,6 @@ pub fn declaring_classes(
     out
 }
 
-/// **The def index, only for the stage whose tree issued its ids** (found 2026-12-04).
-/// `def_index` is built from the Resolve stage's tree, and the compile instantiates from
-/// a tree with its own DefId numbering: in Drivetrain, Instantiate's `emf` is DefId 104
-/// while Resolve's 104 is `src`. Handing the index to the Instantiate, Typecheck or
-/// Flatten tree would label a DefId with another definition's name and send *Go to* to
-/// the wrong class, in the inspector and in what the bridge publishes. So every other
-/// stage gets none.
-///
-/// **Since 0.11.1 DefIds are derived from the definition itself**, so the two trees
-/// should agree and this guard may now withhold correct labels (Drivetrain's Resistor
-/// is one id in both). Withholding is safe; lifting it waits on checking that every
-/// test model's DefIds agree (`docs/tech-debt.md`, item 7).
-pub fn def_index_for(
-    stage: Option<StageKind>,
-    def_index: &BTreeMap<u64, DefInfo>,
-) -> &BTreeMap<u64, DefInfo> {
-    static NO_DEFS: BTreeMap<u64, DefInfo> = BTreeMap::new();
-    if stage == Some(StageKind::Resolve) {
-        def_index
-    } else {
-        &NO_DEFS
-    }
-}
-
 /// The previous stage's IR, aligned to the *current* stage's tree root, for
 /// the "changed by this stage" green highlight. `None` for Parse (no
 /// previous). Where structures differ (e.g. Resolve's class tree vs the
@@ -434,13 +410,12 @@ impl TreeSource {
         &self.declaring_classes
     }
 
-    /// Every definition Resolve numbered, whatever the stage.
+    /// **What each DefId names, in any stage's tree.** Built from the Resolve stage's tree.
+    /// Rumoca derives a DefId from the declaration itself (since 0.11.1), so a later stage's
+    /// ids mean the same: `a_def_id_names_one_declaration_in_every_stage`. An id Resolve's
+    /// tree does not hold (a library's) has no entry.
     pub fn definitions(&self) -> &BTreeMap<u64, DefInfo> {
         &self.def_index
-    }
-
-    pub fn def_index(&self, stage: StageKind) -> &BTreeMap<u64, DefInfo> {
-        def_index_for(Some(stage), &self.def_index)
     }
 }
 
@@ -995,7 +970,7 @@ mod tests {
         let opts = compiled.tree_options(stage, &[]);
         let help = crate::field_help::FieldHelp::load();
         let help = help.for_stage(stage);
-        let def_index = compiled.trees.def_index(stage);
+        let def_index = compiled.trees.definitions();
         // Open everything.
         let mut open = opened(&[&[]]);
         let rows = loop {
@@ -1115,34 +1090,73 @@ mod tests {
         assert!(previous_value(StageKind::Instantiate, &stages, None).is_some());
     }
 
-    /// **The def index labels only the Resolve stage, whose tree issued its ids.** The
-    /// compile instantiates from a tree with its own DefId numbering, so in Drivetrain
-    /// Instantiate's DefId 104 is `emf` while the index's 104 is Resolve's `src`. Every
-    /// other stage, and a capture with no stage, gets an empty index. Must-fire: handing
-    /// the index to every stage, as the inspector and bridge did until 2026-12-04, fails.
+    /// **A DefId names the declaration Resolve gave it, in every stage that carries it**,
+    /// across every test model's committed traces: a part of a component reference spells the
+    /// declaration its id is for. That is what lets the Instantiate, Typecheck, Flatten and
+    /// DAE trees be labelled from Resolve's index. (Until 0.11.1 each tree had its own
+    /// numbering, and labelling one from another's index named the wrong class.)
     #[test]
-    fn the_def_index_labels_only_the_stage_that_issued_it() {
-        let mut index = BTreeMap::new();
-        index.insert(
-            104,
-            DefInfo {
-                name: "src".to_owned(),
-                kind: crate::worker::DefKind::Definition,
-                class_type: None,
-                file_name: None,
-                line: None,
-            },
-        );
-        assert_eq!(def_index_for(Some(StageKind::Resolve), &index).len(), 1);
-        for stage in [
-            StageKind::Parse,
-            StageKind::Instantiate,
-            StageKind::Typecheck,
-            StageKind::Flatten,
-            StageKind::Dae,
-        ] {
-            assert!(def_index_for(Some(stage), &index).is_empty(), "{stage:?}");
+    fn a_def_id_names_one_declaration_in_every_stage() {
+        /// Each object with an id and a name of its own.
+        fn named(value: &Value, see: &mut impl FnMut(u64, &str)) {
+            match value {
+                Value::Object(fields) => {
+                    let id = fields.get("def_id").and_then(crate::bridge::wide_id);
+                    let name = ["ident", "name"]
+                        .into_iter()
+                        .find_map(|key| fields.get(key)?.as_str());
+                    if let (Some(id), Some(name)) = (id, name) {
+                        see(id, name);
+                    }
+                    fields.values().for_each(|v| named(v, see));
+                }
+                Value::Array(items) => items.iter().for_each(|v| named(v, see)),
+                _ => {}
+            }
         }
-        assert!(def_index_for(None, &index).is_empty());
+        /// Resolve's declarations: a component or class sits under its own name.
+        fn declared(value: &Value, under: &str, into: &mut BTreeMap<u64, String>) {
+            match value {
+                Value::Object(fields) => {
+                    if let Some(id) = fields.get("def_id").and_then(crate::bridge::wide_id)
+                        && !fields.contains_key("ident")
+                    {
+                        let name = fields.get("name").and_then(|n| n["text"].as_str());
+                        into.insert(id, name.unwrap_or(under).to_owned());
+                    }
+                    for (key, v) in fields {
+                        declared(v, key, into);
+                    }
+                }
+                Value::Array(items) => items.iter().for_each(|v| declared(v, under, into)),
+                _ => {}
+            }
+        }
+        let notebook = std::path::Path::new(crate::manifest_path!("docs", "test-model-notebook"));
+        let mut agreed: BTreeMap<&str, usize> = BTreeMap::new();
+        for model in std::fs::read_dir(notebook).unwrap().flatten() {
+            let read = |stage: &str| -> Option<Value> {
+                let file = model.path().join("trace").join(format!("{stage}.json"));
+                serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()
+            };
+            let Some(resolve) = read("resolve") else {
+                continue;
+            };
+            let mut index = BTreeMap::new();
+            declared(&resolve, "", &mut index);
+            for stage in ["instantiate", "typecheck", "flatten", "dae"] {
+                let Some(later) = read(stage) else { continue };
+                named(&later, &mut |id, name| {
+                    let Some(declaration) = index.get(&id) else {
+                        return;
+                    };
+                    assert_eq!(declaration, name, "{:?}, {stage}: DefId {id}", model.path());
+                    *agreed.entry(stage).or_default() += 1;
+                });
+            }
+        }
+        // Must-fire: hundreds of ids were compared, in more than one stage.
+        assert!(agreed["instantiate"] > 300, "{agreed:?}");
+        assert!(agreed.len() > 2, "{agreed:?}");
     }
 }

@@ -32,6 +32,9 @@ pub fn needs_full_gate<'a>(changed: impl IntoIterator<Item = &'a str>) -> bool {
         !is_checked_content(p)
             && (p.starts_with("hrw/src/")
                 || p.starts_with("hrw/tools/")
+                // Only the full gate runs these tests, and the baseline over these models.
+                || p.starts_with("hrw/tests/")
+                || p.starts_with("hrw/test-models/")
                 || p.starts_with("crates/")
                 || p.ends_with("Cargo.toml"))
     })
@@ -100,7 +103,7 @@ pub fn is_content_only<'a>(changed: impl IntoIterator<Item = &'a str>) -> bool {
 pub fn touches_the_compile_path<'a>(changed: impl IntoIterator<Item = &'a str>) -> bool {
     changed
         .into_iter()
-        .any(|p| p.starts_with("hrw/src/worker.rs") || p.starts_with("crates/"))
+        .any(|p| p.starts_with("hrw/src/worker") || p.starts_with("crates/"))
 }
 
 /// The `crates/<name>/…` packages a change touches, deduplicated.
@@ -192,6 +195,8 @@ mod tests {
         assert!(needs_full_gate([
             "crates/rumoca-phase-structural/src/matching.rs"
         ]));
+        assert!(needs_full_gate(["hrw/tests/msl_resolve.rs"]));
+        assert!(needs_full_gate(["hrw/test-models/Drivetrain.mo"]));
         assert!(needs_full_gate(["hrw/Cargo.toml"]));
         assert!(needs_full_gate(["Cargo.toml"]));
     }
@@ -320,6 +325,7 @@ mod tests {
     #[test]
     fn a_change_to_what_the_compiler_reports_asks_for_the_notebook_check() {
         assert!(touches_the_compile_path(["hrw/src/worker.rs"]));
+        assert!(touches_the_compile_path(["hrw/src/worker/preparation.rs"]));
         assert!(touches_the_compile_path([
             "crates/rumoca-phase-structural/src/matching.rs"
         ]));

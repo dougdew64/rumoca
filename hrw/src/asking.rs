@@ -103,10 +103,11 @@ pub enum PointKind {
 pub struct Capture<'a> {
     /// What was opened: a file, or a library model's name.
     pub opened_file: Option<&'a Path>,
+    /// The compile unit's files as they were compiled (`parse_view::ParseFacts::files`).
+    pub unit: &'a [crate::parse_view::FileFacts],
     pub model: Option<&'a str>,
     pub stages: &'a StageBundle,
-    /// The Resolve stage's definitions; [`emit`] hands them only to a Resolve capture
-    /// (`tree_facts::def_index_for`).
+    /// What each DefId names (`tree_facts::TreeSource::definitions`).
     pub def_index: &'a BTreeMap<u64, DefInfo>,
     pub libraries: Vec<String>,
     /// The stage on screen.
@@ -194,12 +195,13 @@ pub fn emit(
         seq: point.map_or(seq, |p| p.seq),
         request: point.and_then(|p| p.request),
         opened_file: capture.opened_file,
+        unit: capture.unit,
         model: class.map_or(capture.model, |c| Some(&c.name)),
         stage,
         libraries: capture.libraries,
         def_index: match class {
             Some(class) => &class.definitions,
-            None => crate::tree_facts::def_index_for(stage, capture.def_index),
+            None => capture.def_index,
         },
         parse_value: capture.stages.parse.value.as_ref(),
         resolve_value: capture.stages.resolve.value.as_ref(),
@@ -527,6 +529,7 @@ mod tests {
             seq: 1,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("Drivetrain"),
             stage: Some(StageKind::Structural),
             libraries: Vec::new(),

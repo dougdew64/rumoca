@@ -36,6 +36,15 @@ fn written_note(file: &std::path::Path) -> String {
     }
 }
 
+/// A co-simulation walk's job, and what it was worked out from.
+pub(super) struct CosimJob {
+    run: Arc<Value>,
+    compiled: Arc<hrw::compiled::Compiled>,
+    source: Option<String>,
+    folder: PathBuf,
+    job: Job,
+}
+
 impl HrwWindow {
     /// The walk job for the model and run on screen: `None` without a finished compile and
     /// a successful run.
@@ -182,36 +191,57 @@ impl HrwWindow {
         );
     }
 
-    /// **The co-simulation walk's job for the finished co-simulation on screen**, and the
-    /// run it keeps (`hrw::cosim::recording_json`): `None` without a finished compile, or
-    /// while the co-simulation runs or before it has made a pass.
-    pub(super) fn cosim_walk_job_on_screen(&self) -> Option<(Job, Value)> {
+    /// **The co-simulation walk's job for the finished co-simulation on screen**: `None`
+    /// without a finished compile, or while the co-simulation runs or before it has made a
+    /// pass. Worked out once per run, since the job is named by a fingerprint of all of it
+    /// and every drawing of the tab asks.
+    pub(super) fn cosim_walk_job_on_screen(&self) -> Option<Job> {
         let compiled = self
             .session
             .compiled
             .as_ref()
             .filter(|_| !self.session.compiling)?;
         let finished = self.session.finished_cosim()?;
-        let recording = finished.recording();
+        let Run::Done(run) = &self.session.run else {
+            return None;
+        };
+        let folder = self.bridge_folder();
+        let kept = self.cosim_job.borrow().as_ref().and_then(|kept| {
+            let same = Arc::ptr_eq(&kept.run, run)
+                && Arc::ptr_eq(&kept.compiled, compiled)
+                && kept.folder == folder
+                && kept.source.as_deref() == self.session.source_text();
+            same.then(|| kept.job.clone())
+        });
+        if kept.is_some() {
+            return kept;
+        }
         let job = compiled.cosim_walk_job(
-            &self.bridge_folder(),
+            &folder,
             self.session.source_text(),
-            &recording,
+            &finished.recording(),
             finished.scenario,
         );
-        Some((job, recording))
+        *self.cosim_job.borrow_mut() = Some(CosimJob {
+            run: run.clone(),
+            compiled: compiled.clone(),
+            source: self.session.source_text().map(str::to_owned),
+            folder,
+            job: job.clone(),
+        });
+        Some(job)
     }
 
     /// Whether a walk of the co-simulation on screen is being written now.
     pub fn writing_cosim_walk(&self) -> bool {
         self.cosim_walk_job_on_screen()
-            .is_some_and(|(job, _)| self.walks_writing.contains(&job.key))
+            .is_some_and(|job| self.walks_writing.contains(&job.key))
     }
 
     /// Whether a walk is written for the co-simulation on screen.
     pub(super) fn cosim_walk_written(&self) -> bool {
         self.cosim_walk_job_on_screen()
-            .is_some_and(|(job, _)| job.done())
+            .is_some_and(|job| job.done())
     }
 
     /// **Write a walk of the co-simulation on screen** (2026-12-27), once it has ended, or
@@ -231,7 +261,7 @@ impl HrwWindow {
             return;
         };
         let name = compiled.name();
-        let Some((job, recording)) = self.cosim_walk_job_on_screen() else {
+        let Some(job) = self.cosim_walk_job_on_screen() else {
             self.notice = Some(if self.session.cosim_running() {
                 "Stop the co-simulation first: a walk is about a run that has ended".to_owned()
             } else {
@@ -274,6 +304,7 @@ impl HrwWindow {
         let Some(finished) = self.session.finished_cosim() else {
             return;
         };
+        let recording = finished.recording();
         let run = finished.kept();
         let t_end = run.passes.last().map_or(0.0, |pass| pass.time);
         hrw::diagnostics::record_action("write-cosim-walk", name.clone());
@@ -528,7 +559,7 @@ impl HrwWindow {
                 let on_screen = self.walk_job_on_screen().is_some_and(|j| j.key == job.key)
                     || self
                         .cosim_walk_job_on_screen()
-                        .is_some_and(|(j, _)| j.key == job.key)
+                        .is_some_and(|j| j.key == job.key)
                     || self
                         .compile_walk_job_on_screen(job.kind)
                         .is_some_and(|j| j.key == job.key);

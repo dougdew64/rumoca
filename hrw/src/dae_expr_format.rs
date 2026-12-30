@@ -98,25 +98,6 @@ pub fn format_family<'dae>(
     format!("0 = {body} for <domain {}>", family.domain().index())
 }
 
-/// Render the equation that owns scalar row `scalar_row`: its residual equation, or
-/// the structured family the row belongs to. `None` when the row is out of range.
-///
-/// **A row is not an equation index.** A structural `EquationRef` (spelled
-/// `f_x[k]`) counts **scalar rows**, and Rumoca maps a row to its owner with
-/// `continuous_owner_for_scalar_row`. A family owns several rows (a continuous
-/// residual is always one: Rumoca projects an array equation onto a family), so
-/// after the first family the row number and the equation index part ways. Rendering `continuous_equation(row)` was right only
-/// while every owner was one scalar residual; on CartesianPendulum's prepared
-/// system it left rows 9–12, four rows of `$state_coordinates` families, with no
-/// text (2026-12-09), and where a family came first it would have shown another
-/// equation's text under the row's name.
-pub fn format_row_owner(view: dae::DaeView<'_>, scalar_row: usize) -> Option<String> {
-    Some(match view.continuous_owner_for_scalar_row(scalar_row)? {
-        dae::ContinuousOwnerView::Residual { equation, .. } => format_equation(view, equation),
-        dae::ContinuousOwnerView::Structured { family, .. } => format_family(view, family),
-    })
-}
-
 /// Render one arena expression as Modelica-like text.
 pub fn format_expr<'dae>(view: dae::DaeView<'dae>, id: dae::ExprId<'dae>) -> String {
     let mut out = String::new();

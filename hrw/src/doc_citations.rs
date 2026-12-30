@@ -2074,6 +2074,23 @@ mod tests {
         ];
         let kinds: Vec<&str> = lists.iter().flat_map(|l| l.iter().copied()).collect();
 
+        // And the other way: every point gesture the window records is one the hook counts,
+        // or it reports the age of an older gesture (`point-at-curve`, 2026-12-30).
+        let question = include_str!("../gpui/src/window/question.rs");
+        let recorded: Vec<&str> = question
+            .split("record_action(\"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .filter(|kind| kind.starts_with("point-"))
+            .collect();
+        assert!(recorded.len() >= 4, "{recorded:?}");
+        for kind in recorded {
+            assert!(
+                crate::context_hook::POINT_KINDS.contains(&kind),
+                "the window records {kind:?}, which the hook does not count as pointing"
+            );
+        }
+
         // Non-vacuity: an empty list would satisfy the loop below and prove nothing,
         // which is the shape of guard this repository keeps catching itself writing.
         assert!(

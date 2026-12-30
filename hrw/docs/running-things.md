@@ -341,7 +341,7 @@ behaviour look mysterious:
 
 **So HRW reloads the MSL every launch and re-resolves it every compile; what it does not do is
 re-parse it** — that result is cached on disk (218,558 files on Doug's machine, since 2026-07-29).
-The cost lands on the *first compile* rather than at launch because `App::new` sends
+The cost lands on the *first compile* rather than at launch because `Session::start` sends
 `SetLibraries` and **the worker is one thread processing messages in order**, so an early compile
 queues behind the library load.
 
@@ -454,8 +454,9 @@ is set, or why it is not, from memory: read the line.
 - **`variables: null` means NOT FETCHED**, with `variablesError` saying why. `[]` means fetched
   and empty. Never report the first as "no locals".
 - **`frameCount` is the truth; `frames` may be capped** (`framesTruncated`). Depth matters:
-  for `augment_traced` the stack **is** the augmenting path — N nested frames is an N-edge
-  alternating path with each frame's `eq` a node on it. **It became true on 2026-09-02** — the
+  in a recursive function it is the answer. (Rumoca's matching is no longer one: in
+  `run_augment_search` the local `stack` holds the augmenting path, each entry's `eq` a node on
+  it.) **It became true on 2026-09-02** — the
   extension asked for exactly `DEFAULT_FRAME_LIMIT` levels, so a deeper stack returned exactly
   that many and `framesTruncated` computed `40 > 40 == false`. It now over-requests by one and
   reads DAP's `totalFrames`; `stackAttempts` shows both (`"levels=41 -> 24 of 24"`).

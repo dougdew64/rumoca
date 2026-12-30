@@ -94,10 +94,7 @@ git log --oneline <base>..v0.11.0                 # what the tag adds
 
 ## 1. Rebase the `hrw` branch on upstream
 
-**THE `upstream` REMOTE DOES NOT EXIST — add it first** *(found 2026-09-04; this step opened with
-`git fetch upstream` and `git remote -v` lists only `origin`, which is Doug's fork)*. **The whole
-procedure was blocked at its first command** and nothing said so, because a rebase has not been
-run since HRW moved in-workspace:
+**A fresh clone has no `upstream` remote**: add it if `git remote -v` does not list it.
 
 ```text
 git remote add upstream https://github.com/CogniPilot/rumoca.git
@@ -152,8 +149,8 @@ vendor/msl/Modelica 4.1.0    vendor/msl/ModelicaServices 4.1.0    vendor/msl/Com
 On 0.10.0 that combination fails at *resolve* with `unresolved component reference` on
 `Integer_inf`. **Passing the parent `vendor/msl` as a single root works.** So it is a runtime
 resolution failure on a real model, not a type error — `cargo build` is green and every
-MSL-dependent test fails instead. `msl_roots()` is duplicated across `worker.rs` and several
-examples, so grep for it rather than fixing the first one.
+MSL-dependent test fails instead. `msl_roots()` is in `src/lib.rs`, with a second copy in
+`tests/msl_resolve.rs`.
 - `cargo build`. Rust flags every API change HRW's code relies on: `Session` methods,
   `parse_to_ast`, `ClassTree` lookups (`def_map`, `get_class_by_qualified_name`), the `DefInfo`
   extraction in `src/worker.rs`, serde field access, etc. Fix each error.
@@ -234,15 +231,15 @@ someone else's code, in a public repository, with Doug's name on it.
   than editing the old text, because a half-updated entry reads as authoritative.
 
 **Un-ignore the acceptance tests.** Open entries carry `#[ignore]`d tests naming the defect as the
-reason — `worker::tests::rc_circuit_charges_its_capacitor` is one. Running the ignored set is the cheapest
+reason. Running the ignored set is the cheapest
 possible survey of what a release repaired:
 
 ```text
 cargo test -p hrw --lib --features slow-tests -- --test-threads=1 --ignored
 ```
 
-**Then re-run the oracle**, which costs almost nothing now: System Modeler is reachable from the
-Wolfram MCP server (recipe in [`ideas.md`](ideas.md) #43), so "did this release make Rumoca agree
+**Then re-run the oracle**, which costs almost nothing now: `scripts/oracle.wls` runs System
+Modeler (step 10), so "did this release make Rumoca agree
 with a reference implementation on our test models?" is a script, not an afternoon. That comparison
 is the strongest single statement this project can make about a release.
 
@@ -327,7 +324,7 @@ fix the tab before closing the rebase**, and give the fix a test that reaches th
   was last generated: the committed table had been two names stale for two days, and nothing
   checks it against the sources.
 - **Review the diff.** New/renamed/removed fields are a signal: a renamed field the app reads
-  (e.g. in `worker.rs` or `tree.rs`) may need a matching code change; new fields may be worth
+  (e.g. in `worker.rs` or `tree_facts.rs`) may need a matching code change; new fields may be worth
   surfacing. Removed fields hint at API breakage step 2 should also have caught.
 
 ## 5. Regenerate test-model traces
@@ -564,7 +561,7 @@ exception**: it is its own workspace on stable Rust, so run it from `hrw/gpui`
 read `cargo build` / `cargo test` for brevity — this note sits at the end of the document, so
 "below" pointed at nothing.
 - Still manual (prose, not derived): **check the pinned base SHA and version in `CLAUDE.md`'s
-  rebase box** — the line reading `upstream/main@<sha>` (version `<x.y.z>`) — and add a
+  rebase box** — the line reading *Base: the `v<x.y.z>` tag* — and add a
   `DECISIONS.md` entry recording the bump and anything non-trivial it required.
   - *(Corrected 2026-11-06: this said "the pinned rev noted in `CLAUDE.md` (Reference
     documentation)". There is no such section, and a step that sends the next rebase looking for

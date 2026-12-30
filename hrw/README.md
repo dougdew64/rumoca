@@ -96,7 +96,7 @@ GPUI, so far built and run on Linux only. The short version:
 
 ```sh
 git clone https://github.com/dougdew64/rumoca.git && cd rumoca && git checkout hrw-rebase-0.11.1
-# (not `hrw`: that branch is frozen before the 0.10.4 rebase)
+# (the only HRW branch; the older ones are `archive/…` tags)
 # stage MSL 4.1.0 into hrw/vendor/msl/  — a fresh clone has none; see the setup guide
 cd hrw/gpui    # the window is its own workspace, on stable Rust
 cargo run -- ../test-models/CartesianPendulum.mo
@@ -126,6 +126,7 @@ hrw/
 ├── examples/          # Doug's worked examples: Modelica by Example, the tank-level co-simulation
 ├── tests/             # Integration tests
 ├── test-models/       # Modelica models, authored in Wolfram System Modeler
+├── walks/             # The finished walks, by project and model
 ├── lib/               # Modelica libraries a test loads (PlanarMechanics)
 ├── vendor/msl/        # Gitignored — staged MSL 4.1.0
 ├── vscode-extension/  # The HRW Debugger Bridge (out/ gitignored)

@@ -3,9 +3,9 @@
   // falling back to the cpptools/GDB engine.
   //
   // NOTE: the CodeLens builds its own debug configuration and does NOT read
-  // launch.json — so it gets neither WGPU_BACKEND=gl nor the all-threads
-  // stepping aliases. Launch from the launch-configuration
-  // dropdown instead. See hrw/docs/architecture.md.
+  // launch.json — so for HRW's window it builds in the wrong folder, with the wrong
+  // toolchain. Launch from the launch-configuration dropdown instead. See
+  // hrw/docs/setup-windows.md, *Launch*.
   "rust-analyzer.debug.engine": "vadimcn.vscode-lldb",
 
   // Run rust-analyzer's cargo and rustc under STABLE, even though the workspace pins

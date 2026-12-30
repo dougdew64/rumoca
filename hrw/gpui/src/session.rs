@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use hrw::compiled::Compiled;
 use hrw::simulation_view::ReportSimulation;
@@ -159,6 +160,14 @@ pub struct Session {
     /// A co-simulation's passes or its end arrived since the window last looked: the
     /// plots are grown or made from [`Self::run`]. The window clears it.
     pub cosim_updated: bool,
+    /// Passes or an end have arrived since the window last looked, drawn or not.
+    pub cosim_news: bool,
+    /// Passes have arrived that are not in [`Self::run`] yet.
+    pub cosim_behind: bool,
+    /// When the drawing under way began.
+    cosim_drawing: Option<Instant>,
+    /// When the passes were last drawn, and how long it took.
+    cosim_draw_cost: Option<(Instant, Duration)>,
     /// The batch run going, as far as it has got; `None` once it has ended.
     pub so_far: Option<Arc<Value>>,
     /// Whether [`Self::so_far`] is newer than the plots.
@@ -209,6 +218,9 @@ fn file_name(path: &Path) -> String {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
 }
+
+/// A co-simulation drawn faster than this is drawn whenever passes arrive.
+const DRAWN_AT_ONCE: Duration = Duration::from_millis(50);
 
 /// A co-simulation the window started: what stops it, and what it has sent so far.
 struct CoSim {
@@ -281,6 +293,10 @@ impl Session {
             lacks_for_controller: None,
             cosim: None,
             cosim_updated: false,
+            cosim_news: false,
+            cosim_behind: false,
+            cosim_drawing: None,
+            cosim_draw_cost: None,
             so_far: None,
             so_far_updated: false,
             run_facts: None,
@@ -365,6 +381,7 @@ impl Session {
         self.stop_cosimulation();
         self.cosim = None;
         self.cosim_updated = false;
+        self.cosim_behind = false;
         self.so_far = None;
         self.so_far_updated = false;
         self.scenario_text = None;
@@ -470,6 +487,9 @@ impl Session {
             self.pacing,
         )));
         self.cosim_updated = true;
+        self.cosim_news = true;
+        self.cosim_behind = false;
+        self.cosim_draw_cost = None;
         Ok(())
     }
 
@@ -480,6 +500,52 @@ impl Session {
             && cosim.ended.is_none()
         {
             cosim.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// Put the co-simulation's passes so far on screen.
+    fn draw_cosim(&mut self) {
+        if let Some(cosim) = &self.cosim {
+            self.cosim_drawing = Some(Instant::now());
+            self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
+                &cosim.passes,
+                cosim.ended.as_ref(),
+                cosim.pacing,
+            )));
+            self.cosim_updated = true;
+            self.cosim_behind = false;
+        }
+    }
+
+    /// The window has drawn the passes [`Self::draw_cosim`] gave it: how long both took
+    /// says how soon the next are worth drawing ([`Self::cosim_wait`]).
+    pub fn cosim_drawn(&mut self) {
+        if let Some(began) = self.cosim_drawing.take() {
+            self.cosim_draw_cost = Some((Instant::now(), began.elapsed()));
+        }
+    }
+
+    /// As if drawing the passes took this long, for tests.
+    pub fn drawing_takes(&mut self, cost: Duration) {
+        self.cosim_draw_cost = Some((Instant::now(), cost));
+    }
+
+    /// **How long until the passes are drawn again**, so that drawing a long run takes at
+    /// most about a fifth of the window's time. Every drawing rebuilds the whole run, which
+    /// takes milliseconds for hundreds of passes and seconds for tens of thousands; drawn
+    /// at each arrival, a long run left the window no time to answer the mouse.
+    pub fn cosim_wait(&self) -> Duration {
+        match self.cosim_draw_cost {
+            Some((at, cost)) if cost > DRAWN_AT_ONCE => (cost * 4).saturating_sub(at.elapsed()),
+            _ => Duration::ZERO,
+        }
+    }
+
+    /// Draw the passes that arrived too soon after the last drawing. A run stopped at a
+    /// breakpoint sends no more, so the window calls this when the wait is over.
+    pub fn catch_up_cosim(&mut self) {
+        if self.cosim_behind {
+            self.draw_cosim();
         }
     }
 
@@ -540,6 +606,7 @@ impl Session {
             ended: Some(run.ended),
         });
         self.cosim_updated = true;
+        self.cosim_behind = false;
         Ok(())
     }
 
@@ -838,23 +905,19 @@ impl Session {
             FromWorker::CoSimPasses { passes, .. } => {
                 if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == Some(request)) {
                     cosim.passes.extend(passes);
-                    self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
-                        &cosim.passes,
-                        cosim.ended.as_ref(),
-                        cosim.pacing,
-                    )));
-                    self.cosim_updated = true;
+                    self.cosim_news = true;
+                    if self.cosim_wait().is_zero() {
+                        self.draw_cosim();
+                    } else {
+                        self.cosim_behind = true;
+                    }
                 }
             }
             FromWorker::CoSimEnded { result, .. } => {
                 if let Some(cosim) = self.cosim.as_mut().filter(|c| c.request == Some(request)) {
                     cosim.ended = Some(result);
-                    self.run = Run::Done(Arc::new(hrw::cosim::simulation_json(
-                        &cosim.passes,
-                        cosim.ended.as_ref(),
-                        cosim.pacing,
-                    )));
-                    self.cosim_updated = true;
+                    self.cosim_news = true;
+                    self.draw_cosim();
                 }
             }
             // About a model no longer on screen, or a run no longer waited for. A class's

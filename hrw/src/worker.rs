@@ -95,6 +95,9 @@ use rumoca_compile::{Session, SessionConfig};
 /// requires `Send` — all variants must contain only `Send`-able types (no `Rc`,
 /// no raw pointers). `PathBuf`, `String`, and `f64` are all `Send`.
 pub enum ToWorker {
+    /// Panic while handling the request, as a defect in a phase does.
+    #[cfg(test)]
+    Panic,
     /// Replace the library source roots (reloads them into a fresh session).
     SetLibraries(Vec<PathBuf>),
     /// Run parse → resolve on an opened file.
@@ -149,8 +152,9 @@ pub enum ToWorker {
         tolerance: Option<f64>,
         is_library: bool,
         /// Set by the window's *Stop*: the integration ends at Rumoca's next budget check
-        /// (`rumoca_sim::HostStopGuard`), and the answer is [`RUN_STOPPED`]. A compile the
-        /// run makes first is not interrupted.
+        /// (`rumoca_sim::HostStopGuard`), and the answer is the run as far as it got
+        /// ([`RunEnd::Stopped`]), or [`RUN_STOPPED`] before any of it was integrated. A
+        /// compile the run makes first is not interrupted.
         stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
     },
     /// Enable or disable Rumoca's internal `tracing` subscriber on this thread.
@@ -1789,10 +1793,19 @@ enum PanicReply {
 /// How to answer `msg` if handling it panics.
 fn panic_reply(msg: &ToWorker) -> PanicReply {
     match msg {
+        #[cfg(test)]
+        ToWorker::Panic => PanicReply::Silent,
         ToWorker::SetLibraries(_) => PanicReply::Libraries,
         ToWorker::Compile(p) => PanicReply::Compiled(p.clone()),
         ToWorker::CompileFileAs { path, .. } => PanicReply::Compiled(path.clone()),
-        ToWorker::CompileScenario(scenario) => PanicReply::Compiled(scenario.clone()),
+        // About the model file, as every answer to it is once the scenario names one. Read
+        // under a guard of its own: this runs before the one that guards the request.
+        ToWorker::CompileScenario(scenario) => PanicReply::Compiled(
+            guard(|| crate::cosim::model_file(scenario))
+                .ok()
+                .and_then(Result::ok)
+                .unwrap_or_else(|| scenario.clone()),
+        ),
         ToWorker::CompileLibraryModel(name) => PanicReply::Compiled(PathBuf::from(name)),
         ToWorker::OpenDef(name) => PanicReply::DefTree(name.clone()),
         ToWorker::Simulate { path, .. } => PanicReply::Simulated(path.clone()),
@@ -2025,6 +2038,9 @@ impl Worker {
                 // `rx_req.recv()` blocks until a message arrives (or the sender
                 // is dropped, returning `Err`). This is the worker's event loop:
                 // one message at a time, fully serial — no concurrent compilations.
+                // What the reader set, to put back into a fresh state after a panic.
+                let mut libraries: Vec<PathBuf> = Vec::new();
+                let mut tracing = false;
                 while let Ok(msg) = rx_req.recv() {
                     request += 1;
                     // **A co-simulation runs until the window stops it**, so it gets a
@@ -2080,9 +2096,14 @@ impl Worker {
                     // in whatever half-mutated condition the unwind produced; carrying
                     // it into the next compile risks IR that is subtly wrong rather
                     // than absent, which this project ranks as worse than a hang. So
-                    // the panic is reported and the session is thrown away. The cost
-                    // is one MSL reload on the next compile; the alternative is a
-                    // fiction.
+                    // the panic is reported and the session is thrown away. What the
+                    // reader set is put back into the new one: tracing, and the
+                    // libraries, which costs loading them again.
+                    match &msg {
+                        ToWorker::SetLibraries(roots) => libraries.clone_from(roots),
+                        ToWorker::SetTracing(on) => tracing = *on,
+                        _ => {}
+                    }
                     let reply = panic_reply(&msg);
                     // **Started here so a panic can be timed — 2026-08-26.** This entry
                     // used to hardcode `elapsed_secs: 0.0`, reporting a panic forty
@@ -2113,6 +2134,21 @@ impl Worker {
                                 model: reply.model(),
                             }));
                             state = WorkerState::new();
+                            let _ = state.handle(ToWorker::SetTracing(tracing), &emit);
+                            // Guarded, since the libraries may be what panicked; and not
+                            // tried again for a request that was itself loading them.
+                            if !matches!(reply, PanicReply::Libraries) && !libraries.is_empty() {
+                                let roots = ToWorker::SetLibraries(libraries.clone());
+                                match guard(|| state.handle(roots, &emit)) {
+                                    Ok(Some(loaded)) => emit(loaded),
+                                    Ok(None) => {}
+                                    Err(note) => {
+                                        state = WorkerState::new();
+                                        libraries.clear();
+                                        emit(FromWorker::Libraries(Err(note)));
+                                    }
+                                }
+                            }
                             panic_response(reply, &note)
                         }
                     };
@@ -2599,6 +2635,8 @@ impl WorkerState {
     /// produce a response back to the UI.
     fn handle(&mut self, msg: ToWorker, emit: &impl Fn(FromWorker)) -> Option<FromWorker> {
         match msg {
+            #[cfg(test)]
+            ToWorker::Panic => panic!("asked to"),
             ToWorker::SetLibraries(roots) => {
                 Some(FromWorker::Libraries(self.load_libraries(roots)))
             }
@@ -2607,8 +2645,7 @@ impl WorkerState {
                 Some(self.compile_target(CompileTarget::File(&path, Some(&model)), None, emit))
             }
             ToWorker::CompileScenario(scenario) => Some(self.compile_scenario(&scenario, emit)),
-            // Headless: run to the end here, with no debugger to stop in. The app's worker
-            // never gets here; it gives a co-simulation a thread of its own
+            // Headless: run to the end here. The app's worker never gets here; it gives a co-simulation a thread of its own
             // (`spawn_cosimulation`).
             ToWorker::CoSimulate {
                 scenario,
@@ -3508,6 +3545,13 @@ impl WorkerState {
         let args = match crate::cosim::scheduled_args(scenario) {
             Ok(args) => args,
             Err(why) => return refuse(why),
+        };
+        // Once the scenario has named its model file, every answer is about that file:
+        // the window matches an answer by it, and dropped one about the scenario.
+        let model_file = args.model_path.clone();
+        let refuse = |why: String| match &model_file {
+            Some(file) => refused_scenario(file.clone(), &why),
+            None => refuse(why),
         };
         let prepared = match rumoca_sim::scheduled_sim::prepare(&args) {
             Ok(prepared) => prepared,

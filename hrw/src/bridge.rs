@@ -912,7 +912,7 @@ pub const STAGE_FILE_NAMES: &[&str] = &[
     "events.json",
     "solve_lowering.json",
     // **Written on a simulate, not on a compile** — the only entry here that is. Kept in
-    // step with `App::sim_data` by `App::set_sim_data`, so its presence means *this*
+    // step with the window's run by `HrwWindow` (`gpui/src/window.rs`), so its presence means *this*
     // model's run and never a previous one's.
     "simulation.json",
 ];
@@ -1788,6 +1788,10 @@ pub struct Ask<'a> {
     pub request: Option<AskRequest>,
     /// Path to the Modelica source file (`.mo`). `None` if no model is loaded.
     pub opened_file: Option<&'a Path>,
+    /// The files of the compile unit, with the fingerprint of each text as it was compiled
+    /// (`parse_view::ParseFacts::files`), so that an excerpt comes from the file and the
+    /// text a location is about.
+    pub unit: &'a [crate::parse_view::FileFacts],
     /// The class name being compiled (e.g., "RotationalInertia"). An opened file
     /// can contain multiple classes; this names the one currently viewed.
     pub model: Option<&'a str>,
@@ -2243,7 +2247,7 @@ fn build(ask: &Ask) -> Value {
         stage_value,
     } = &ask.focus
     {
-        doc["node"] = build_node(key_path, stage_value, ask.opened_file);
+        doc["node"] = build_node(key_path, stage_value, &SourceFiles::of(ask));
         doc["cross_stage"] = build_cross_stage(ask, key_path);
     }
     // **A selection carries its own section**, because none of the IR machinery above
@@ -2598,7 +2602,7 @@ fn def_resolutions(index: &BTreeMap<u64, DefInfo>) -> Value {
 // - `key_path`: the machine-readable path segments (for Claude to navigate)
 // - `subtree`: the node's value (inlined if small, shape if large)
 // - `provenance`: the source-code excerpt this node came from (via span-ascent)
-fn build_node(key_path: &[Seg], root: &Value, opened_file: Option<&Path>) -> Value {
+fn build_node(key_path: &[Seg], root: &Value, files: &SourceFiles<'_>) -> Value {
     let key_path_json: Vec<Value> = key_path.iter().map(Seg::as_json).collect();
 
     let subtree = match navigate(root, key_path) {
@@ -2615,7 +2619,7 @@ fn build_node(key_path: &[Seg], root: &Value, opened_file: Option<&Path>) -> Val
         // hand. `neighbourhood` carries the enclosing object and the node's
         // position among its siblings, so the subject arrives whole.
         "neighbourhood": neighbourhood(root, key_path),
-        "provenance": ascend_provenance(root, key_path, opened_file),
+        "provenance": ascend_provenance(root, key_path, files),
     })
 }
 
@@ -2681,19 +2685,19 @@ pub fn segs_of(root: &Value, steps: &[String]) -> Option<Vec<Seg>> {
 // or `span` field. `location` is still preferred, but **not for the reason this
 // comment used to give**: it said `location` "includes a `file_name`" while
 // `span` has "an opaque `source` id instead of a filename". On v0.10.0
-// `Location` carries `source: SourceId` too, so neither can name its own file
-// and both rely on the opened file path. `location` is preferred now because it
-// additionally carries line and column.
-fn ascend_provenance(root: &Value, path: &[Seg], opened_file: Option<&Path>) -> Value {
+// `Location` carries `source: SourceId` too, so neither names its own file
+// and both are looked up by that id ([`SourceFiles`]). `location` is preferred now
+// because it additionally carries line and column.
+fn ascend_provenance(root: &Value, path: &[Seg], files: &SourceFiles<'_>) -> Value {
     for depth in (0..=path.len()).rev() {
         let Some(Value::Object(map)) = navigate(root, &path[..depth]) else {
             continue;
         };
         if let Some(loc) = map.get("location").filter(|v| is_location(v)) {
-            return provenance(loc, "location", depth, opened_file);
+            return provenance(loc, "location", depth, files);
         }
         if let Some(span) = map.get("span").filter(|v| is_span(v)) {
-            return provenance(span, "span", depth, opened_file);
+            return provenance(span, "span", depth, files);
         }
     }
     json!({ "found": false, "note": "no location/span on this node or its ancestors" })
@@ -2705,7 +2709,7 @@ fn ascend_provenance(root: &Value, path: &[Seg], opened_file: Option<&Path>) -> 
 // had over `Span`: it identified the source by filename, so an excerpt could be
 // read without being told which file to look in. `Location` now carries
 // `source: SourceId`, the same opaque id `Span` does, so **both** provenance
-// types need the opened file path handed to them. The old comment claiming
+// types are looked up in [`SourceFiles`]. The old comment claiming
 // `location` is "preferred (it includes a `file_name`)" stopped being true.
 //
 // It is still worth distinguishing, for a different reason: a `Location` also
@@ -2722,8 +2726,7 @@ fn is_location(v: &Value) -> bool {
 
 // Check if a JSON value is a `rumoca_core::Span` (byte offsets + opaque source id).
 // A Span is the fallback provenance type — it has byte offsets but the source
-// is identified by an opaque `SourceId` rather than a filename, so we fall
-// back to using the opened file path to read the source.
+// is identified by an opaque `SourceId` rather than a filename ([`SourceFiles`]).
 fn is_span(v: &Value) -> bool {
     v.get("start").and_then(Value::as_u64).is_some()
         && v.get("end").and_then(Value::as_u64).is_some()
@@ -2742,11 +2745,14 @@ fn is_span(v: &Value) -> bool {
 // - `file`: resolved source file path
 // - `excerpt`: the exact bytes from [start, end)
 // - `line_context`: the enclosing full source line(s)
-fn provenance(raw: &Value, kind: &str, depth: usize, opened_file: Option<&Path>) -> Value {
+fn provenance(raw: &Value, kind: &str, depth: usize, files: &SourceFiles<'_>) -> Value {
     let start = raw.get("start").and_then(Value::as_u64).unwrap_or(0) as usize;
     let end = raw.get("end").and_then(Value::as_u64).unwrap_or(0) as usize;
-    let file_name = raw.get("file_name").and_then(Value::as_str).unwrap_or("");
-    let sliced = slice_source(file_name, opened_file, start, end);
+    let sliced = files.text(raw).and_then(|(file, text)| {
+        let (excerpt, line_context) =
+            slice_source(&text, start, end).ok_or("these offsets are not in the file")?;
+        Ok((file, excerpt, line_context))
+    });
 
     let mut out = json!({
         "found": true,
@@ -2756,60 +2762,75 @@ fn provenance(raw: &Value, kind: &str, depth: usize, opened_file: Option<&Path>)
         "byte_range": [start, end],
     });
     match sliced {
-        Some((file, excerpt, line_context)) => {
+        Ok((file, excerpt, line_context)) => {
             out["file"] = json!(file);
             out["excerpt"] = json!(excerpt);
             out["line_context"] = json!(line_context);
         }
-        None => {
+        Err(why) => {
             out["excerpt"] = Value::Null;
-            out["note"] = json!("could not resolve/read the source file for these offsets");
+            out["note"] = json!(format!("no excerpt: {why}"));
         }
     }
     out
 }
 
-// Resolve the source file and slice the byte range into an excerpt.
-//
-// Tries two strategies to find the source file:
-// 1. Use `file_name` from a Location (if non-empty and the file exists)
-// 2. Fall back to the opened file path (for Spans with opaque source ids)
-//
-// Then slices `bytes[start..end]` for the exact excerpt, and expands to
-// the enclosing full lines for `line_context` (so Claude sees the complete
-// Modelica statement, not just a fragment).
-//
-// Returns `(file_path, excerpt, line_context)` or None if the file can't
-// be read or the byte range is invalid.
-fn slice_source(
-    file_name: &str,
-    opened_file: Option<&Path>,
-    start: usize,
-    end: usize,
-) -> Option<(String, String, String)> {
-    // **Absolute only.** `Path::new(file_name).is_file()` is resolved against the
-    // *current working directory*, so a bare `"Resistor.mo"` would match a
-    // same-named file wherever HRW happened to be launched from — and the excerpt
-    // would be sliced out of a stranger's file and emitted as fact.
-    //
-    // Nothing observed it: every `Location` HRW emits today carries a full
-    // document URI, because the session parses each document under its URI
-    // (`worker.rs`, Parse). This is a
-    // guard on the *shape of the input*, not a fix for a live bug — which is
-    // exactly when it is cheapest to add, and it is the failure mode this project
-    // treats as unrecoverable: a **confident wrong answer**, indistinguishable
-    // from a right one.
-    //
-    // Falling back to the opened file when the name is relative is right, not a
-    // degradation: a relative `file_name` means the location came from a document
-    // this process cannot identify, and the opened file is the only file it *can*.
-    let named = Path::new(file_name);
-    let path = if !file_name.is_empty() && named.is_absolute() && named.is_file() {
-        PathBuf::from(file_name)
-    } else {
-        opened_file?.to_path_buf()
-    };
-    let src = fs::read_to_string(&path).ok()?;
+/// **The files a location may be in**, found by the id the location carries.
+///
+/// A `SourceId` is a hash of the file's name (`rumoca_core::source_id_for_name`), so the
+/// file is the one whose name hashes to it. Until 2026-12-30 the opened file was sliced
+/// whatever the id said: a node that came from another file of the compile unit, or from a
+/// library, was given the opened file's text at the other file's offsets, as fact.
+struct SourceFiles<'a> {
+    opened: Option<&'a Path>,
+    unit: &'a [crate::parse_view::FileFacts],
+    definitions: &'a BTreeMap<u64, DefInfo>,
+}
+
+impl<'a> SourceFiles<'a> {
+    fn of(ask: &Ask<'a>) -> Self {
+        Self {
+            opened: ask.opened_file,
+            unit: ask.unit,
+            definitions: ask.def_index,
+        }
+    }
+
+    /// The name of the file `raw` is in, and its text; or why there is none to show.
+    /// Never another file, nor a text edited since it was compiled: the offsets would
+    /// point at something else.
+    fn text(&self, raw: &Value) -> Result<(String, String), &'static str> {
+        let id = raw
+            .get("source")
+            .and_then(wide_id)
+            .ok_or("the location names no source file")?;
+        let opened = self.opened.map(|path| path.to_string_lossy());
+        let unit = self.unit.iter().map(|file| file.path.as_str());
+        let declaring = self
+            .definitions
+            .values()
+            .filter_map(|d| d.file_name.as_deref());
+        let name = unit
+            .chain(opened.as_deref())
+            .chain(declaring)
+            .find(|name| rumoca_core::source_id_for_name(name).0 == id)
+            .ok_or("it is in a file this compile's records do not name")?;
+        let text = fs::read_to_string(name).map_err(|_| "its file could not be read")?;
+        let compiled = self.unit.iter().find(|file| file.path == name);
+        if compiled.is_some_and(|f| f.fingerprint != crate::walk_writer::fingerprint(&text)) {
+            return Err(
+                "its file is not the text that was compiled: it was edited since, or \
+                        Rumoca rewrote it before parsing",
+            );
+        }
+        Ok((name.to_owned(), text))
+    }
+}
+
+// The exact bytes `[start, end)` of `src`, and the whole lines that hold them (so Claude
+// sees the complete Modelica statement, not just a fragment). `None` when the range is not
+// in the text.
+fn slice_source(src: &str, start: usize, end: usize) -> Option<(String, String)> {
     let bytes = src.as_bytes();
     if start > end || end > bytes.len() {
         return None;
@@ -2825,7 +2846,7 @@ fn slice_source(
         .position(|&b| b == b'\n')
         .map_or(bytes.len(), |i| end + i);
     let line_context = String::from_utf8_lossy(&bytes[line_start..line_end]).into_owned();
-    Some((path.to_string_lossy().into_owned(), excerpt, line_context))
+    Some((excerpt, line_context))
 }
 
 // A compact shape summary for an over-large node that was truncated from
@@ -2913,6 +2934,7 @@ mod tests {
             seq: 4,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("RcCircuit"),
             stage: None,
             libraries: Vec::new(),
@@ -2972,6 +2994,7 @@ mod tests {
             seq: 13,
             request: None,
             opened_file: Some(std::path::Path::new("hrw/test-models/RcCircuit.mo")),
+            unit: &[],
             model: Some("RcCircuit"),
             stage: None,
             libraries: Vec::new(),
@@ -3464,6 +3487,7 @@ mod tests {
             seq: 1,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("UnbalancedShaft"),
             // Doug is looking at Structural, which is downstream of the real failure.
             stage: Some(StageKind::Structural),
@@ -3516,6 +3540,7 @@ mod tests {
             seq: 1,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("RcCircuit"),
             stage: Some(StageKind::Structural),
             libraries: vec![],
@@ -3563,6 +3588,7 @@ mod tests {
                     "location": {
                         "start": start,
                         "end": end,
+                        "source": rumoca_core::source_id_for_name(&file.to_string_lossy()).0.to_string(),
                         "start_line": 2,
                         "start_column": 3
                     },
@@ -3576,7 +3602,7 @@ mod tests {
             Seg::Key("name".into()),
         ];
 
-        let prov = ascend_provenance(&root, &path, Some(&file));
+        let prov = ascend_provenance(&root, &path, &only(&file));
         assert_eq!(prov["found"], json!(true));
         assert_eq!(prov["kind"], json!("location"));
         // Ascended one level from the leaf to the component object.
@@ -3592,7 +3618,8 @@ mod tests {
     fn provenance_holds_over_real_parsed_test_model() {
         let opened_file = Path::new(crate::manifest_path!("test-models", "RotationalInertia.mo"));
         let source = fs::read_to_string(opened_file).expect("read test model");
-        let ast = rumoca_phase_parse::parse_to_ast(&source, "RotationalInertia.mo").expect("parse");
+        let ast = rumoca_phase_parse::parse_to_ast(&source, &opened_file.to_string_lossy())
+            .expect("parse");
         let root = serde_json::to_value(&ast).expect("to_value");
 
         // Find a path to some object carrying a real (non-dummy) location.
@@ -3603,7 +3630,7 @@ mod tests {
             "expected at least one located node in the parsed AST"
         );
 
-        let prov = ascend_provenance(&root, &path, Some(opened_file));
+        let prov = ascend_provenance(&root, &path, &only(opened_file));
         assert_eq!(prov["found"], json!(true), "provenance: {prov}");
         let excerpt = prov["excerpt"].as_str().expect("excerpt string");
         assert!(
@@ -3635,6 +3662,7 @@ mod tests {
             seq: 1,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("M"),
             stage: Some(StageKind::Resolve),
             libraries: vec![],
@@ -3894,6 +3922,7 @@ mod tests {
             seq: 1,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("M"),
             stage: Some(StageKind::Events),
             libraries: vec![],
@@ -3971,7 +4000,7 @@ mod tests {
     #[test]
     fn a_captured_node_carries_its_neighbourhood() {
         let root = json!({ "def_id": 85, "name": "MotorWithBrake", "class_type": "model" });
-        let node = build_node(&[Seg::Key("def_id".into())], &root, None);
+        let node = build_node(&[Seg::Key("def_id".into())], &root, &NO_FILES);
 
         assert_eq!(node["neighbourhood"]["value"], json!(85));
         assert_eq!(
@@ -3999,6 +4028,7 @@ mod tests {
             seq: 1,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("M"),
             stage: Some(StageKind::Parse),
             libraries: vec![],
@@ -4026,6 +4056,7 @@ mod tests {
             seq: 1,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("M"),
             stage: Some(StageKind::Parse),
             libraries: vec![],
@@ -4183,6 +4214,7 @@ mod tests {
             seq: 1,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("M"),
             stage: Some(StageKind::Typecheck),
             libraries: vec![],
@@ -4236,6 +4268,7 @@ mod tests {
             seq: 1,
             request,
             opened_file: None,
+            unit: &[],
             model: Some("M"),
             stage: None,
             libraries: Vec::new(),
@@ -4286,6 +4319,7 @@ mod tests {
             seq: 4,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("M"),
             stage: None,
             libraries: Vec::new(),
@@ -4345,6 +4379,7 @@ mod tests {
             seq: 1,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("M"),
             stage: None,
             libraries: vec![],
@@ -4391,6 +4426,7 @@ mod tests {
             seq: 99,
             request: None,
             opened_file: None,
+            unit: &[],
             model: Some("TestWriteModel"),
             stage: None,
             libraries: Vec::new(),
@@ -4467,81 +4503,80 @@ mod tests {
         );
     }
 
-    fn test_file_path() -> String {
-        format!("{}/src/bridge.rs", env!("CARGO_MANIFEST_DIR"))
+    const NO_FILES: SourceFiles<'static> = SourceFiles {
+        opened: None,
+        unit: &[],
+        definitions: &BTreeMap::new(),
+    };
+
+    /// A compile of one file.
+    fn only(file: &Path) -> SourceFiles<'_> {
+        SourceFiles {
+            opened: Some(file),
+            ..NO_FILES
+        }
     }
 
     #[test]
-    fn slice_source_zero_length() {
-        let path = test_file_path();
-        let (_, excerpt, _) = slice_source(&path, None, 0, 0).expect("zero-length should succeed");
-        assert!(excerpt.is_empty());
+    fn slice_source_stays_in_the_text() {
+        let text = "ab\ncd";
+        let slice = |start, end| slice_source(text, start, end);
+        assert_eq!(slice(0, 0), Some((String::new(), "ab".to_owned())));
+        assert_eq!(slice(3, 5), Some(("cd".to_owned(), "cd".to_owned())));
+        assert_eq!(slice(3, 2), None);
+        assert_eq!(slice(0, 6), None);
     }
 
+    /// **An excerpt comes from the file its location is in, as that file was compiled, or
+    /// there is none.** The same offsets are in range in both files here, so a slice of the
+    /// wrong one would look like an answer.
     #[test]
-    fn slice_source_file_start() {
-        let path = test_file_path();
-        let (_, excerpt, _) = slice_source(&path, None, 0, 2).expect("file start should succeed");
-        assert_eq!(excerpt.len(), 2);
-    }
+    fn an_excerpt_is_from_the_locations_own_file_as_compiled() {
+        let dir = std::env::temp_dir().join(format!("hrw-excerpt-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("a folder");
+        let file = |name: &str, text: &str| {
+            let path = dir.join(name);
+            fs::write(&path, text).expect("written");
+            crate::parse_view::FileFacts {
+                path: path.to_string_lossy().into_owned(),
+                fingerprint: crate::walk_writer::fingerprint(text),
+                ..Default::default()
+            }
+        };
+        let unit = [
+            file("Opened.mo", "model Opened end;"),
+            file("Part.mo", "model Part2x end;"),
+        ];
+        let opened = PathBuf::from(&unit[0].path);
+        let files = SourceFiles {
+            opened: Some(&opened),
+            unit: &unit,
+            ..NO_FILES
+        };
+        let at = |name: &str| {
+            let id = rumoca_core::source_id_for_name(name).0.to_string();
+            let root = json!({ "span": { "start": 6, "end": 12, "source": id } });
+            ascend_provenance(&root, &[], &files)
+        };
+        assert_eq!(at(&unit[0].path)["excerpt"], "Opened");
+        assert_eq!(at(&unit[1].path)["excerpt"], "Part2x");
+        assert_eq!(at(&unit[1].path)["file"], json!(unit[1].path));
 
-    /// A **relative** `file_name` is never resolved against the working directory.
-    ///
-    /// `Path::new("Cargo.toml").is_file()` is true whenever HRW runs from a crate
-    /// root — so the old code would open *that* file and emit an excerpt from it,
-    /// attributed to whatever location produced the name. Nothing crashes; the
-    /// answer is simply about a different file.
-    ///
-    /// **This guards a shape, not a live bug.** Every `Location` HRW emits today
-    /// carries a full document URI. That is precisely when the guard is cheapest,
-    /// and the failure it prevents — a confident wrong excerpt — is the one this
-    /// project treats as unrecoverable.
-    ///
-    /// Uses `Cargo.toml` deliberately: it is real, it is readable, and it is
-    /// nothing to do with Modelica, so a slice taken from it could only have come
-    /// from resolving the name against the wrong directory.
-    #[test]
-    fn slice_source_refuses_a_relative_name() {
-        let opened_file = test_file_path();
+        let unknown = at("/elsewhere/Library.mo");
+        assert_eq!(unknown["excerpt"], Value::Null);
         assert!(
-            Path::new("Cargo.toml").is_file(),
-            "precondition: the test runs from the crate root, so a relative name WOULD \
-             resolve — without this the test proves nothing",
+            unknown["note"].as_str().unwrap().contains("do not name"),
+            "{unknown}"
         );
 
-        let (used, _, _) = slice_source("Cargo.toml", Some(Path::new(&opened_file)), 0, 2)
-            .expect("it must fall back to the opened file, not fail");
-
-        assert_eq!(
-            used, opened_file,
-            "a relative name must be ignored in favour of the opened file; resolving it \
-             against the working directory slices a stranger's file and reports it as \
-             the model's source",
-        );
-    }
-
-    #[test]
-    fn slice_source_file_end() {
-        let path = test_file_path();
-        let src = fs::read_to_string(&path).unwrap();
-        let len = src.len();
+        fs::write(&opened, "// new\nmodel Opened end;").expect("edited");
+        let edited = at(&unit[0].path);
+        assert_eq!(edited["excerpt"], Value::Null);
         assert!(
-            slice_source(&path, None, len - 2, len).is_some(),
-            "file end should succeed"
+            edited["note"].as_str().unwrap().contains("edited since"),
+            "{edited}"
         );
-    }
-
-    #[test]
-    fn slice_source_invalid_range() {
-        let path = test_file_path();
-        assert!(slice_source(&path, None, 5, 3).is_none());
-    }
-
-    #[test]
-    fn slice_source_past_end() {
-        let path = test_file_path();
-        let src = fs::read_to_string(&path).unwrap();
-        assert!(slice_source(&path, None, 0, src.len() + 1).is_none());
+        let _ = fs::remove_dir_all(&dir);
     }
 }
 

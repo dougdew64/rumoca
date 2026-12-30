@@ -2,8 +2,8 @@
 
 **Purpose:** how Claude writes a walk-through of one model's compile and run, unasked, and how a
 second pass reviews it.
-**Status:** live. Followed by the headless Claude that HRW's window starts (*Write a model walk* above
-the source, *Write a walk for the run* on the Simulation tab, *Write a walk for the
+**Status:** live. Followed by the headless Claude that HRW's window starts (*Write a model walk* on
+the Source tab's Summary, *Write a walk for the run* on the Simulation tab, *Write a walk for the
 co-simulation* on a scenario's, a stage's *Write a walk of …*, `src/walk_writer.rs`), and by any session writing a walk by hand.
 **Read when:** writing or reviewing a walk.
 
@@ -148,7 +148,8 @@ carry are listed at the top of `src/walk_marks.rs`. **Read both before writing.*
   process_component_clause]]` offers a **breakpoint** at that function: one click arms it, and
   it stops there when the code next runs under the debugger (*Debug HRW (GPUI window)*, then a
   compile). Rust or C++ in the repository, by a name or by `#line:` (*Stage walks*);
-  the check refuses anything else. A C++ program needs a debug entry of its own, and VS Code
+  the check refuses anything else. A co-simulation's controller stops under *Debug co-simulation
+  controller*; any other C++ program needs an entry of its own. VS Code
   removes these breakpoints when a debugging session ends.
 - `prerequisites` (every walk lists them; *The method*, step 0) are what the walk builds on,
   drawn as *Before you start* under the question: each `{ "concept": "…", "why": "…",

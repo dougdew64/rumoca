@@ -119,7 +119,7 @@ impl Of {
 
     fn definitions(&self) -> &BTreeMap<u64, DefInfo> {
         match self {
-            Self::Stage(compiled, stage) => compiled.trees.def_index(*stage),
+            Self::Stage(compiled, _) => compiled.trees.definitions(),
             Self::Class(class) => &class.definitions,
             Self::Unit(_) => &NO_DEFINITIONS,
         }

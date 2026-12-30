@@ -239,11 +239,9 @@ pub fn versions() -> [String; 2] {
 ///
 /// # This reports PRESENCE, and presence is not the corpus
 ///
-/// The single root also exposes two libraries the old three-entry list did not, while
-/// the surveyed model count did not change across the consolidation. Whether those are
-/// correctly outside the corpus or silently missing from it is **unresolved** and
-/// recorded in `docs/tech-debt.md`. The field is named for presence so that it cannot
-/// be read as the answer: it says what is on disk under the roots, nothing more.
+/// This says what is on disk under the roots, nothing more. What the survey covered is
+/// its own rows: they include `ModelicaReference` and `ObsoleteModelica4`, the two
+/// libraries the old three-entry root list did not name (checked 2026-12-30).
 ///
 /// Directories and `.mo` files only — a `LICENSE` or `README.md` beside them is not a
 /// library.

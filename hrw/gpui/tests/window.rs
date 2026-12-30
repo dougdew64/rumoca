@@ -5862,6 +5862,12 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         .expect("the first passes make the plot");
     assert_eq!(plots.read_with(cx, |p, _| p.full_span()).1, 1.0);
     assert_eq!(plots.read_with(cx, |p, _| p.solver_step_count()), 10);
+    let axis =
+        |cx: &mut VisualTestContext| plots.read_with(cx, |p, _| p.trajectory_axis().to_owned());
+    let linear = axis(cx);
+    plots.update(cx, |p, cx| p.set_log(true, cx));
+    let logarithmic = axis(cx);
+    assert_ne!(logarithmic, linear);
 
     view.update(cx, |w, cx| {
         w.hear_last(
@@ -5881,7 +5887,29 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         20,
         "the solver's steps grow with the run"
     );
+    assert_eq!(axis(cx), logarithmic, "a logarithmic axis still says so");
     inside(cx, "right", "cosim-passes", "how far the run has got");
+
+    // When drawing takes long, passes that follow at once are counted and drawn later,
+    // with no answer to prompt it: a run stopped at a breakpoint sends none.
+    view.update(cx, |w, cx| {
+        w.session.drawing_takes(std::time::Duration::from_secs(1));
+        w.hear_last(
+            FromWorker::CoSimPasses {
+                scenario: scenario.clone(),
+                passes: (21..=22).map(pass).collect(),
+            },
+            cx,
+        );
+        assert_eq!(w.session.cosim_passes(), 22);
+    });
+    cx.run_until_parked();
+    let drawn = |cx: &mut VisualTestContext| grown.read_with(cx, |p, _| p.solver_step_count());
+    assert_eq!(drawn(cx), 20, "not drawn at once");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(5));
+    cx.run_until_parked();
+    assert_eq!(drawn(cx), 22, "and never left out");
 
     // A lockstep run whose controller has finished waits for ever, and says what to do. This
     // run is `as_fast_as_possible`, which waits for nobody, so it says nothing.
@@ -5895,7 +5923,7 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
         w.hear_last(
             FromWorker::CoSimEnded {
                 scenario: scenario.clone(),
-                result: Ok(20),
+                result: Ok(22),
             },
             cx,
         )
@@ -5904,7 +5932,7 @@ fn a_scenario_is_co_simulated_with_a_growing_plot() {
     view.read_with(cx, |w, _| {
         assert!(!w.session.cosim_running());
         assert!(w.session.can_cosimulate(), "it can be run again");
-        assert_eq!(w.session.cosim_passes(), 20, "the passes stay on screen");
+        assert_eq!(w.session.cosim_passes(), 22, "the passes stay on screen");
     });
     let _ = std::fs::remove_dir_all(scenario.parent().unwrap());
 }
@@ -6232,6 +6260,21 @@ fn a_co_simulation_walk_is_written_and_keeps_its_run() {
             cx,
         )
     });
+    // Another model's walk is refused, and its run does not reach this model's Simulation
+    // tab on the way, though both scenarios have the same file name.
+    view.update(cx, |w, cx| w.close_walk(cx));
+    let job_file = folder.join("job.json");
+    let job_text = std::fs::read_to_string(&job_file).unwrap();
+    let mut job: Value = serde_json::from_str(&job_text).unwrap();
+    job["model"] = "Heater".into();
+    std::fs::write(&job_file, job.to_string()).unwrap();
+    let passes = view.read_with(cx, |w, _| w.session.cosim_passes());
+    view.update(cx, |w, cx| w.open_walk(walk_file.clone(), cx));
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |w, _| w.session.cosim_passes()), passes);
+    let state = view.read_with(cx, |w, _| w.walk_state().map(|(s, _)| s.clone()));
+    assert!(!matches!(&state, Some(WalkState::Ready(_))), "{state:?}");
+    std::fs::write(&job_file, job_text).unwrap();
     // A run kept from a scenario of another name is refused: the stage tabs would show
     // another preparation than the run's.
     view.update(cx, |w, cx| w.close_walk(cx));

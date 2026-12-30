@@ -279,43 +279,12 @@ to tell the two apart.
 **`settings.local.json` stays ignored**, which is the split it exists for: anything genuinely
 machine-specific goes there.
 
-`cargo run -p hrw --example check_machine` verifies both the allowlist and the hook, and fails if
+`cargo run -p hrw --example check_machine` verifies the hook, not the list of allowed commands, and fails if
 the file is present but the hook has been removed.
 
-The committed file, for reference — at the **repository root**:
-
-```json
-{
-  "permissions": {
-    "allow": [
-      "Bash(cargo test -p hrw --lib *)",
-      "Bash(cargo clippy -p hrw --all-targets)",
-      "Bash(rustfmt --edition 2024 --check *)",
-      "Bash(cargo fmt -p hrw -- --check)",
-      "Bash(cargo fmt --all -- --check)"
-    ]
-  }
-}
-```
-
-**Why only these five.** Everything else Claude runs often is either already auto-allowed by
-Claude Code (`grep`, `sed -n`, `cat`, `echo`, `git status`, `git diff`) or genuinely mutating and
-*should* keep asking — `git push`, `git commit`, and `cargo run --example gen_*`, which rewrites
-`architecture.md`, field help and traces.
-
-**The two `--check` forms are read-only** and pair with the rule that every `crates/rumoca-*` edit
-runs `fmt` as well as `clippy` (`CLAUDE.md`). The bare `cargo fmt -p hrw` that *rewrites* files is
-deliberately not here.
-
-**THIS BLOCK DRIFTED FROM THE LIVE FILE WITHIN TWO DAYS, AND NOTHING COULD NOTICE.** The two `fmt`
-entries were added on 2026-08-16 and this section still listed three on 2026-08-17 — found only
-because Doug asked, before travelling, whether everything needed to resume on another machine had
-been pushed. **A durable record of an uncommittable file is itself uncheckable**: no test can
-compare a block of JSON in a document against a gitignored file, and the whole reason this section
-exists is that the file cannot be tracked. So the discipline has to be manual and it belongs here:
-**after editing `.claude/settings.json`, paste it into this block in the same act.** The failure is
-silent and its cost is paid on a different machine, weeks later, by the person who cannot see the
-prompts.
+It is committed and arrives with the clone; read it there. What Claude runs often is otherwise
+either auto-allowed by Claude Code or genuinely mutating (`git push`, `git commit`, the
+generators), which *should* keep asking.
 
 **The one judgement call, recorded so it can be revisited rather than rediscovered:** `cargo test`
 executes code, and the general rule is not to allowlist patterns permitting arbitrary execution. It
@@ -382,9 +351,9 @@ this one is what actually happened.)*
    `ln -sfn "$PWD" ~/.vscode/extensions/dougdew64.hrw-debugger-bridge-0.1.0`.
 
 5. **The window and debugging:** `cargo run -- <Model.mo>` from `hrw/gpui` (step 5), and the
-   **CodeLLDB** config *"Debug HRW (GPUI window)"* (step 9). Stepping a replay under it works
-   on Linux: [`running-things.md`](running-things.md), *Stepping a replay in the GPUI window, on
-   Linux*. `hrw/gpui` builds for Wayland only; its `Cargo.toml` says what X11 would need. Two
+   **CodeLLDB** config *"Debug HRW (GPUI window)"* (step 9). To stop in Rumoca:
+   [`debug-set-sites.md`](debug-set-sites.md), *Stepping through Rumoca*; on Linux see also
+   [`running-things.md`](running-things.md), *Stopping HRW at a breakpoint, on Linux*. `hrw/gpui` builds for Wayland only; its `Cargo.toml` says what X11 would need. Two
    traps found on the first launch (2026-11-26, the egui window's entry):
    - **Start VS Code from a shell that has `~/.cargo/bin` on `PATH`.** A VS Code opened before
      rustup was installed keeps its old environment through *Reload Window*; quit it entirely.
@@ -478,9 +447,8 @@ breakpoint binds, stepping teaches nothing.
 
 `[profile.dev.package.<crate>] opt-level = 0` overrides it per crate. Note this
 *lowers* opt-level for debuggability, opposite in purpose to the four overrides
-above it, which *raise* it for speed. Two crates carry it today:
-`rumoca-phase-structural` (matching, tearing, index reduction) and `rumoca-phase-dae` (DAE
-construction — `pre()` lowering, when-equation lowering, event structure).
+above it, which *raise* it for speed. The root `Cargo.toml` names the crates that carry it
+(and `hrw/gpui/Cargo.toml` the same ones, for the window).
 
 **Extend this to any crate the moment you first try to set a breakpoint in it**,
 not after losing time to the failure — because the failure is quiet. A
@@ -555,7 +523,7 @@ real wall-clock time.)
 reduction advanced the animation with plain F10 — no aliases involved. Doug used
 cppvsdbg from then until the egui window was deleted.
 
-**A standing caution about the CodeLLDB finding.** `launch.json` records that
+**A standing caution about the CodeLLDB finding.** The egui window's `launch.json` recorded that
 CodeLLDB mis-binds breakpoints in path-dep `crates/rumoca-*`, pointing them at
 unrelated addresses. That note predates the discovery of Rumoca's compile cache
 (precaution 5), which produces a *very* similar symptom — a phase breakpoint that never
@@ -575,12 +543,11 @@ HRW does remove and re-add the document before each compile (`worker.rs`, "so
 the session treats it as new"), which defeats *document* caching — but not this
 one.
 
-The failure is deeply confusing because it is **selective**. Breakpoints in
-`rumoca-phase-structural` keep firing on every reselect, because HRW calls
-`build_structural_report` **itself**, on the returned DAE, outside the cached
-call. So one phase crate stops and another does not, with identical build flags
-— which reads exactly like a debug-info or adapter defect and sends you to precaution 1
-and precaution 2. It cost four rounds of misdiagnosis on 2026-07-28, including a wrongly
+The failure was confusing because it was **selective**. Until 2026-11-26 HRW called
+`build_structural_report` **itself**, outside the cached call, so breakpoints in
+`rumoca-phase-structural` fired on every reselect and those of other phases did not, with
+identical build flags — which read exactly like a debug-info or adapter defect. HRW now
+shows the compile's own run. It cost four rounds of misdiagnosis on 2026-07-28, including a wrongly
 blamed `opt-level` and a wrongly blamed PDB reader.
 
 **How to tell in one step:** load a model this process has **not** compiled yet.
@@ -611,7 +578,6 @@ git history.
 |---------|-------|
 | Locals show `<optimized out>` | `opt-level` above 0 for the crate (precaution 2) |
 | Breakpoint looks verified but never fires, and the code definitely runs | Line-table entry dropped at `opt-level` above 0 — add the crate to precaution 2 |
-| Breakpoint in a *compiler phase* never fires, but one in `rumoca-phase-structural` does | Rumoca's **compile cache** (precaution 5) — the phase only runs on the first compile of that model per process |
 | Breakpoint in HRW's own code will not bind at all | Fixed 2026-07-28 — `hrw` now has an `opt-level = 0` override (precaution 2) |
 | Visuals freeze, then exit code 101, nothing in the Debug Console | In the egui window: GPU device loss after a long pause (precaution 3); look in the terminal |
 

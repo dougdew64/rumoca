@@ -477,10 +477,9 @@ const USING_HRW: [(&str, &str); 8] = [
     ),
     (
         "Take a walk",
-        "The Walk row, at the top of the walk\u{2019}s column, lists the walks written for this model, and writes \
-         new ones: a model walk, about the model itself, or a walk through the run to the \
-         stop time shown; one already written can be written again, and the new one replaces it once it \
-         has passed. A model walk opens by itself when the model is opened. \u{25c0} \
+        "The Walk row, at the top of the walk\u{2019}s column, lists the walks written for this model. A \
+         new one is written from the button beside what it is about: the Source tab, Parse\u{2019}s Summary, \
+         or a run on the Simulation tab. A model walk opens by itself when the model is opened. \u{25c0} \
          and \u{25b6} step through a walk, and its links light what it talks about.",
     ),
     (

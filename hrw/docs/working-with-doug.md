@@ -212,8 +212,8 @@ The operational rule:
 
 - **Answer the question asked, at the depth asked, and stop.**
 - **Detail that is true but premature is simply not said yet — and it does not need storing.**
-  Charter Decision 14 makes the conversation part of the run: Doug selects the sentence, presses
-  🎯 and asks, so the detail arrives *at the moment he wants it*. **A question he can now ask is
+  Charter Decision 14 makes the conversation part of the run: Doug selects the sentence, right-clicks
+  *Point at selection* and asks, so the detail arrives *at the moment he wants it*. **A question he can now ask is
   better than a paragraph he did not.** *(Until 2026-09-01 this bullet sent such detail to
   `compiler-phases/`. That directory is Rumoca reference documentation, not a deferral store, and
   the capture removed the need for one.)*

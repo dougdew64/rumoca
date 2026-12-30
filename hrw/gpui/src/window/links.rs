@@ -195,9 +195,14 @@ impl HrwWindow {
             );
         } else if !self.session.can_simulate() {
             self.notice = Some(
-                "nothing was simulated \u{2014} a run is going, or this model did not compile \
-                 through Solve lowering"
-                    .to_owned(),
+                if self.session.scenario.is_some() {
+                    "nothing was simulated \u{2014} a scenario is open, and its run is a \
+                     co-simulation, started from the Simulation tab"
+                } else {
+                    "nothing was simulated \u{2014} a run is going, or this model did not \
+                     compile through Solve lowering"
+                }
+                .to_owned(),
             );
         } else {
             if let Some(t_end) = t_end {

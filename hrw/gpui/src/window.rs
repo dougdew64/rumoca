@@ -265,6 +265,11 @@ pub struct HrwWindow {
     model_walk_due: bool,
     /// The keys of the walks Claude is writing now (`walk_writing.rs`).
     walks_writing: Vec<String>,
+    /// The job of the co-simulation on screen (`cosim_walk_job_on_screen`), kept because
+    /// its key is a fingerprint of the whole run.
+    cosim_job: std::cell::RefCell<Option<walk_writing::CosimJob>>,
+    /// The wait until late passes are drawn (`draw_late_passes`).
+    late_passes: Option<gpui::Task<()>>,
     /// A walk is to be written when the run going now has ended.
     write_walk_after_run: bool,
     /// What writes walks, and the folder their jobs go under, when a test chose them;
@@ -481,6 +486,8 @@ impl HrwWindow {
             menu_title_at: Default::default(),
             model_walk_due: false,
             walks_writing: Vec::new(),
+            cosim_job: Default::default(),
+            late_passes: None,
             write_walk_after_run: false,
             walk_writer: None,
             quiet: run::Quiet::default(),
@@ -665,12 +672,14 @@ impl HrwWindow {
         let ended = was_running && self.session.run != Run::Going;
         let batch_news = std::mem::take(&mut self.session.so_far_updated) || ended;
         let cosim_news = std::mem::take(&mut self.session.cosim_updated);
-        if cosim_news {
+        if std::mem::take(&mut self.session.cosim_news) {
             self.watch_for_quiet(cx);
         }
         if cosim_news || batch_news {
             self.show_run(cx);
         }
+        self.session.cosim_drawn();
+        self.draw_late_passes(cx);
         if was_running && self.session.run != Run::Going {
             let ran = self.session.ran.clone();
             let unwritten = self.write_run(ran.as_ref().and_then(|ran| ran.result.as_ref().ok()));

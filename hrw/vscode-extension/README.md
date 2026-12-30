@@ -11,14 +11,15 @@ been armed was not.
 **It lets HRW arm a breakpoint on a debug session that is already running**, without a
 restart.
 
-That is the whole feature, and it exists because of a specific friction: to study how Rumoca
+That was its first feature (it also opens reports, and publishes the debugger's state, your
+breakpoints and the report tab's place), and it exists because of a specific friction: to study how Rumoca
 computes something, you want a breakpoint at the line that computes it — but finding that line
 means knowing the compiler's internals, which is the thing you are trying to learn. So HRW
 offers *"show this being set"* on an IR field, and something has to turn that into a real
 breakpoint. VS Code's debug API can do it; a Rust application cannot reach that API. Hence a
 small extension.
 
-**The protocol is three files in `../.hrw-bridge/`** (gitignored, and already where HRW and
+**The breakpoint protocol is two files in `../.hrw-bridge/`** (gitignored, and already where HRW and
 Claude exchange context):
 
 ```
@@ -91,12 +92,11 @@ end it writes a *running* payload instead.
 Each write is logged to the "HRW Bridge" channel, so the feature is visibly working:
 
 ```
-#7 stopped at matching.rs:189 in augment_traced — 3 frame(s), 12 var(s)
+#7 stopped at matching.rs:790 in run_augment_search — 9 frame(s), 12 var(s)
 ```
 
-**Why the stack matters most.** For `augment_traced`, recursion depth *is* the augmenting path:
-three nested frames is a two-edge alternating path, and each frame's `eq` is a node on it. The
-structure `matching.md` spends three acts animating is exactly what the stack pane holds.
+**What it shows.** In `run_augment_search` the local `stack` is the augmenting path the matching
+animation draws: each entry's `eq` is a node on it.
 
 Four properties are load-bearing, because a wrong answer here is Claude describing a program state
 that never existed:

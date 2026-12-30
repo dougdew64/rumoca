@@ -334,9 +334,11 @@ impl Chat {
                     answered.push(turn.number);
                 }
             }
-            if turn.heard.is_none() {
-                turn.heard = written(&file_of(&self.folder, turn.number, "heard"));
-                changed |= turn.heard.is_some();
+            // Read at every look: a question whose listener ended is heard again by the next.
+            if turn.answer.is_none() {
+                let heard = written(&file_of(&self.folder, turn.number, "heard"));
+                changed |= heard != turn.heard;
+                turn.heard = heard;
             }
         }
         let claude = self.claude_now(now);
@@ -455,6 +457,14 @@ mod tests {
         chat.look(soon + ANSWERING_FOR * 2);
         assert_eq!(chat.claude, Claude::Away);
         assert!(chat.waits(&chat.turns[0]).contains("ask again"));
+        // Another session hears it again.
+        let heard = std::fs::File::options()
+            .write(true)
+            .open(folder.join("0001.heard"))
+            .unwrap();
+        heard.set_modified(soon + ANSWERING_FOR * 2).unwrap();
+        chat.look(soon + ANSWERING_FOR * 2);
+        assert_eq!(chat.claude, Claude::Answering);
 
         let answer = folder.join("0001.md");
         std::fs::write(&answer, "Because").unwrap();

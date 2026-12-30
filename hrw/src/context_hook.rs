@@ -67,7 +67,12 @@ pub const TAG: &str = "[hrw-context]";
 /// capture"* forever, a false absence replacing a merely-unreliable age.
 /// `doc_citations::the_hook_matches_real_action_kinds` fails by name if any name here
 /// stops being a `record_action` literal in `src/`.
-pub const POINT_KINDS: &[&str] = &["point-at", "point-at-selection", "point-dropped"];
+pub const POINT_KINDS: &[&str] = &[
+    "point-at",
+    "point-at-selection",
+    "point-at-curve",
+    "point-dropped",
+];
 
 /// The action `bridge::write` records whenever it writes `focus.json` — the
 /// cross-check's reference. Checked by the same test as [`POINT_KINDS`].

@@ -34,8 +34,8 @@ Two channels, one in each direction:
 
 | Direction | Type | Purpose |
 |-----------|------|---------|
-| UI → Worker | `Sender<ToWorker>` | Commands: Compile, Simulate, SetLibraries, OpenDef, SetTracing |
-| Worker → UI | `Sender<Answer>` | Results (`FromWorker`: Log, CompileProgress, Compiled, Simulated, DefTree, Libraries), each numbered by the request it answers |
+| UI → Worker | `Sender<ToWorker>` | Requests: the variants of `ToWorker` (`src/worker.rs`) |
+| Worker → UI | `Sender<Answer>` | Results: the variants of `FromWorker`, each numbered by the request it answers |
 
 The worker is started with `Worker::spawn_waking(wake)`, and calls `wake` after
 sending each result, so the window wakes even if the user isn't interacting. The
@@ -165,10 +165,10 @@ log closures from a shared helper, avoiding the identical closure pattern.
 
 ### Simulation
 
-`WorkerState::simulate()` is a separate pipeline: compile → solve-lower →
-`simulate_solve_model()`. It re-compiles rather than reusing the compilation state
-because `SolveModel` borrows from `CompileResult`, and the borrow semantics don't
-allow storing the intermediate. The result is `SimData` — a plain struct with
+`WorkerState::simulate()` compiles the model (for the experiment's tolerance and whether it
+has discontinuities), then integrates the runtime the shown compile prepared
+(`src/worker/preparation.rs`), so the run is of what the tabs show. When there is none that
+fits, it prepares afresh and says so in the log. The result is `SimData` — a plain struct with
 `times`, `names`, `data[var][t]`, and `solver_steps` (per-step diagnostics from
 the BDF integrator: time `t`, step size `h`, and BDF order `k` at each internal
 solver step). `SimData` carries no Rumoca types into the UI.
@@ -255,7 +255,7 @@ lets the generic tree inspector render any stage without knowing its Rust type.
 ## The UI shell
 
 **Files:** `gpui/src/window.rs` and the files beside it in `gpui/src/window/` (one per
-panel: `menus`, `source`, `stage`, `run`, `links`, `question`, `debug`, …). The window is a
+panel: `menus`, `source`, `stage`, `run`, `links`, `question`, `chat`, `walk`, …). The window is a
 cargo workspace of its own, on stable Rust, and depends on `hrw` by path. **It draws what
 `hrw` computes and computes nothing itself**: a view's data is built in `hrw/src` first,
 usually as the page data the report draws too (`hrw::compiled`).
@@ -270,8 +270,8 @@ whole window; GPUI lays it out with flexbox rules and only then draws. Durable s
 
 ### Panel layout
 
-HRW has **three columns** since 2026-12-24 (`DECISIONS.md`): the **walk** (its chooser and the
-open walk, the whole height), the **chat** (the source, until 2026-12-27), and the tabs: the
+HRW has **three columns** since 2026-12-24 (`DECISIONS.md`): the **chat**, the **walk** (its chooser
+and the open walk, the whole height), and the tabs: the
 model's **Source**, the Log, and the stages. Source has two sub-tabs: **Summary** (the model's
 description, the file's classes, its project and its purpose note; `src/source_summary.rs`) and
 **Modelica**, the text. **View → Walk** (Ctrl+J) and **View → Chat** (Ctrl+B) hide the first two; the chooser
@@ -282,11 +282,11 @@ Reload** recompiles.
 
 ```
 ┌──────────────────┬──────────────────┬──────────────────────────────┐
-│ Walk [Parse: …▾]✕│ Chat ● listening │ Find variable [      ] ← → ✕ │
-│ ◀ ▶  stop 5 of 9 │ (questions and   ├──────────────────────────────┤
-│ (the stop's      │  answers)        │ Source│Log│Parse│...│▶ Sim.  │
-│  prose, its      ├──────────────────┤ Summary│Tree│... (sub-views) │
-│  diagram)        │ [Ask Claude…]    │ The tab's view               │
+│ Chat ● listening │ Walk [Parse: …▾]✕│ Find variable [      ] ← → ✕ │
+│ (questions and   │ ◀ ▶  stop 5 of 9 ├──────────────────────────────┤
+│  answers)        │ (the stop's      │ Source│Log│Parse│...│▶ Sim.  │
+├──────────────────┤  prose, its      │ Summary│Tree│... (sub-views) │
+│ [Ask Claude…]    │  diagram)        │ The tab's view               │
 └──────────────────┴──────────────────┴──────────────────────────────┘
 ```
 
@@ -340,7 +340,7 @@ stages — not per-stage bespoke widgets. It shows any `serde_json::Value`:
 
 - **Objects** → collapsible nodes (keys as labels)
 - **Arrays** → indexed child lists
-- **Scalars** → colored leaf values (strings green, numbers blue, booleans orange)
+- **Scalars** → colored leaf values (strings blue, numbers and booleans plain, null weak; green marks a changed value)
 
 ### Path accumulation
 
@@ -512,8 +512,6 @@ taken before anything else can run.
 > until `qualified_citations_resolve` was extended to cover this file on
 > 2026-08-23 and the dead name surfaced. **The old text is quoted here rather than
 > silently replaced, because a document that has been wrong once should say where.**
-matters, since it is what makes an incompatible-connector model fail rather than
-expand.
 
 ### Index reduction summary (`reduction_view.rs`; drawn by `gpui/src/views/search.rs`)
 
@@ -664,7 +662,7 @@ The `Ask` struct aggregates all context needed to write one focus file. It borro
 everything (lifetime `'a`) to avoid cloning large IR trees. The `request` field is
 `Option<AskRequest>` — **a verb a gesture declared, or `None`**, which is the ordinary
 case. `AskRequest` has one variant, `DebugWhereSet`, declared by the tree's
-**🐞 Show this being set (debugger)** menu item. The `stage` field is `Option<StageKind>` —
+**Show this being set (debugger)** menu item. The `stage` field is `Option<StageKind>` —
 `None` for navigated library definitions that don't correspond to a pipeline stage.
 
 **There is no `Explain` variant, deliberately** *(2026-11-07)*. There was one, every capture
@@ -789,7 +787,7 @@ The bridge supports two bare-keyword shortcuts in the Claude Code chat:
 - **`debug`** — Claude reads `focus.json`, finds the Rumoca source line where the
   captured item is processed, and writes a breakpoint request to
   `.hrw-bridge/breakpoint-request.json` with a **conditional** breakpoint keyed on
-  the captured item's identity (e.g. `def_id.0 == 85`). The HRW Debugger Bridge
+  the captured item's identity (e.g. `def_id.0 == 817946241971236748`). The HRW Debugger Bridge
   extension (see below) picks up the request and arms it on the running debug
   session. The user then chooses **File → Reload** to run the compiler again and
   hit the breakpoint.
@@ -813,7 +811,7 @@ startup, finds the `.hrw-bridge/` directory, and watches for
     {
       "path": "/absolute/path/to/registration.rs",
       "line": 22,
-      "condition": "def_id.0 == 85"
+      "condition": "def_id.0 == 817946241971236748"
     }
   ]
 }
@@ -923,9 +921,9 @@ those four are the state changes that reach the compiler and the bridge.
 
 **Design constraints, for anyone editing it:**
 
-- **A panic hook cannot borrow `App`** — it is `'static + Send + Sync` and runs
-  on whichever thread panicked. So `ui()` pushes a snapshot into a global each
-  frame and the hook reads that global. The snapshot is rebuilt every frame,
+- **A panic hook cannot borrow the window** — it is `'static + Send + Sync` and runs
+  on whichever thread panicked. So `HrwWindow::record_session` pushes a snapshot into a global each
+  time the window is drawn and the hook reads that global. The snapshot is rebuilt every frame,
   not throttled: its entire value is describing state *at the instant of the
   crash*, and a stale one misdirects exactly when it matters.
 - **The hook must never panic**, or the process aborts and the file is lost.
@@ -975,7 +973,6 @@ Used by:
 
 Shared color constants used across multiple view modules. Contains:
 - `OK_GREEN` — the fixed dark-mode success green, used in canvas painters
-- `ok_color(dark_mode: bool)` — theme-aware variant (brighter on dark, darker on light)
 - `stage_start_color(dark_mode: bool)` — theme-aware stage-start marker (log view)
 - `WARN_AMBER` — fixed warning color (log view)
 - `INCIDENCE_CELL` / `INCIDENCE_HOVER` — incidence matrix colors
@@ -988,8 +985,8 @@ blocks duplicated across `app.rs`, `spyplot.rs`, `incidence_view.rs`, `reduction
 
 ### Log view (`log_view.rs`)
 
-Renders timestamped compilation and simulation log entries in a scrollable panel
-with stick-to-bottom behavior. Each entry is color-coded by level (green for Info,
+`log_view.rs` holds the level prefixes; `gpui/src/window/log.rs` draws the timestamped
+compilation and simulation entries in a scrollable panel with stick-to-bottom behavior. Each entry is color-coded by level (green for Info,
 yellow for Warn, red for Error) and prefixed with a relative timestamp. The log
 view is the proof that the in-workspace migration was worthwhile — per-phase
 timing and tracing detail were impossible when phases 5–9 came from one opaque
@@ -1051,10 +1048,9 @@ over.
 
 ### Why does simulation re-compile?
 
-`SolveModel` borrows from `CompileResult`. Rust's borrow checker prevents storing
-both the `CompileResult` and the `SolveModel` that references it simultaneously in
-a way that survives across the channel send. So `simulate()` runs its own fresh
-compilation. This is fast (~0.3s) because the MSL is already loaded.
+For the experiment's tolerance and whether the model has discontinuities, which choose the
+integrator. What is integrated is the shown compile's own prepared runtime (*Simulation*,
+above). The compile is fast (~0.3s) because the MSL is already loaded.
 
 ### Why HRW no longer replicates the index-reduction funnel
 
@@ -1124,8 +1120,8 @@ extension) would be significantly harder.
 **Rumoca's strict phase boundaries.** Rumoca's pipeline is a chain of pure
 functions: each phase takes an IR data structure, produces the next one, and has
 no side effects on shared state. The IR crates (`rumoca-ir-ast`, `rumoca-ir-flat`,
-etc.) are pure data — no behavior, no mutation methods, no hidden invariants.
-This means HRW can freely snapshot any phase's output, render it, re-render it,
+etc.) were pure data until v0.10.0; `rumoca-ir-dae` now carries behaviour (`hrw/CLAUDE.md`,
+*Where things live*), and a phase's output still does not change under a reader. This means HRW can freely snapshot any phase's output, render it, re-render it,
 diff it against a previous version, or hand it to a background thread, all without
 worrying about stale references or concurrent mutation. The strict phase
 boundaries also make instrumentation safe: adding observation hooks inside a phase

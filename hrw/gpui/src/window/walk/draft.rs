@@ -71,6 +71,13 @@ impl Draft {
         }
     }
 
+    /// Take the file in again at the next look, if its last edit was refused.
+    pub(super) fn try_again(&mut self) {
+        if self.problem.is_some() {
+            self.taken = None;
+        }
+    }
+
     /// Mark the paragraphs of `note` that the last edit wrote.
     pub(super) fn mark(&self, note: Note) -> Note {
         match &self.before {
@@ -182,6 +189,19 @@ impl HrwWindow {
         // The run it is about is the open walk's: a written walk names none itself.
         if walk.t_end.is_none() {
             walk.t_end = self.walking.as_ref().and_then(|w| w.walk.t_end);
+        }
+        // A walk about something else is refused before its stops are checked, as it is when
+        // it is opened: its places may happen to resolve here too.
+        if let Some(walking) = &self.walking {
+            if walking.recording.is_some() && !walking.recording_shown {
+                return Err("the co-simulation it is about is not on screen".to_owned());
+            }
+            if let Some(open) = self.session.compiled.as_ref().map(|c| c.name())
+                && let Some(refusal) =
+                    hrw::walk_writer::fit(&walking.file, &open, None, None).refusal(&open)
+            {
+                return Err(refusal);
+            }
         }
         let page = self.session.page.as_ref().ok_or("nothing is compiled")?;
         let null = Value::Null;

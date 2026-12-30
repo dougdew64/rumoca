@@ -50,7 +50,12 @@ pub(crate) const NO_DIAGNOSTICS: &str = "This run used a backend that reports no
      RK-like run's steps pass through the same Model Exchange session, but Rumoca's entry \
      for that run does not report them. The trajectory above is unaffected.";
 
-/// Why no solver steps are shown: the backend reports none, or a run still going has taken
+/// The same, for a model with no continuous states.
+const NOTHING_INTEGRATED: &str = "This model has no continuous states, so there was nothing to \
+     integrate: the run evaluates its equations at each output time, and no solver steps or \
+     BDF orders exist.";
+
+/// Why no solver steps are shown: there was nothing to integrate, the backend reports none, or a run still going has taken
 /// too many to draw at every update (`worker::RunEnd::Going`).
 fn no_steps_note(data: &SimData) -> String {
     match data.end {
@@ -58,6 +63,7 @@ fn no_steps_note(data: &SimData) -> String {
             "The solver has taken {steps} steps so far, too many to draw while the run goes. \
              They are drawn when it ends."
         ),
+        _ if data.n_states == 0 => NOTHING_INTEGRATED.to_owned(),
         _ => NO_DIAGNOSTICS.to_owned(),
     }
 }
@@ -1113,6 +1119,10 @@ mod tests {
         assert!(first.starts_with("The run is going"), "{first}");
         let note = j["no_diagnostics"].as_str().unwrap();
         assert!(note.contains("30000 steps so far"), "{note}");
+        run.end = RunEnd::Whole;
+        run.n_states = 0;
+        let note = json(&run)["no_diagnostics"].to_string();
+        assert!(note.contains("no continuous states"), "{note}");
     }
 
     fn data(steps: Vec<StepRow>) -> SimData {
